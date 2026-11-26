@@ -117,6 +117,7 @@
     "cost": {
       "type": "object",
       "required": ["wall_ms", "model_turns", "input_tokens", "output_tokens", "cached_input_tokens_reported",
+                   "uncached_input_tokens",
                    "shell_calls", "shell_output_bytes", "truncated_shell_calls", "cli_calls", "discovery_calls",
                    "discovery_bytes", "onboard_calls", "evidence_bytes", "note_read_bytes", "note_write_bytes",
                    "preparation_calls", "first_receipt_call", "first_onboard_call", "first_note_call",
@@ -127,6 +128,7 @@
         "input_tokens": {"type": "integer"},
         "output_tokens": {"type": "integer"},
         "cached_input_tokens_reported": {"type": "integer"},
+        "uncached_input_tokens": {"type": "integer"},
         "shell_calls": {"type": "integer"},
         "shell_output_bytes": {"type": "integer"},
         "truncated_shell_calls": {"type": "integer"},
@@ -146,7 +148,7 @@
         "read_categories": {"$ref": "#/$defs/depth"},
         "metering": {
           "type": "object",
-          "required": ["tokens", "cached_input_tokens", "trace", "cli_calls"],
+          "required": ["tokens", "cached_input_tokens", "budget_input", "trace", "cli_calls"],
           "properties": {
             "trace": {"enum": ["strace", null]},
             "cli_calls": {"enum": ["trace", "bridge", "no tool in this arm"]}
@@ -157,6 +159,7 @@
     "total": {
       "type": "object",
       "required": ["wall_ms", "model_turns", "input_tokens", "output_tokens", "cached_input_tokens_reported",
+                   "uncached_input_tokens",
                    "shell_calls", "shell_output_bytes", "truncated_shell_calls", "cli_calls", "discovery_calls",
                    "discovery_bytes", "onboard_calls", "evidence_bytes", "note_read_bytes", "note_write_bytes",
                    "preparation_calls", "read_depth"],

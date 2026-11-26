@@ -94,16 +94,45 @@ DOCUMENTS = ("source.txt", "update.txt")
 FSIZE = "--fsize=2097152"
 NOFILE = "--nofile=128"
 COST_FIELDS = (
-    "wall_ms", "model_turns", "input_tokens", "output_tokens", "cached_input_tokens_reported",
+    "wall_ms", "model_turns", "input_tokens", "output_tokens", "cached_input_tokens_reported", "uncached_input_tokens",
     "shell_calls", "shell_output_bytes", "truncated_shell_calls", "cli_calls", "discovery_calls",
     "discovery_bytes", "onboard_calls", "evidence_bytes", "note_read_bytes", "note_write_bytes",
     "preparation_calls", "first_receipt_call", "first_onboard_call", "first_note_call",
     "calls_from_onboard_to_receipt", "read_depth", "read_categories", "metering",
 )
-SUMMED = ("wall_ms", "model_turns", "input_tokens", "output_tokens", "cached_input_tokens_reported",
+SUMMED = ("wall_ms", "model_turns", "input_tokens", "output_tokens", "cached_input_tokens_reported", "uncached_input_tokens",
           "shell_calls", "shell_output_bytes", "truncated_shell_calls", "cli_calls", "discovery_calls",
           "discovery_bytes", "onboard_calls", "evidence_bytes", "note_read_bytes", "note_write_bytes",
           "preparation_calls")
+# The input budget counts newly evaluated input only: each turn's prompt_eval_count. Reported cached
+# input is recorded (cached_input_tokens_reported, and inside input_tokens) but not counted against
+# the budget. The pilot's harness rule added cached input when reported, but its local engine
+# reported none, so the budgets were sized on newly evaluated input. A hosted backend resends the
+# whole conversation each turn and reports the reused part as cached. Owner decision 2026-11-25
+# (bn-2amv), disclosed as a deviation in docs/release-trial.md.
+BUDGET_INPUT_METER = ("uncached_input_tokens: the sum of each turn's prompt_eval_count (newly evaluated input); "
+                      "reported cached input (prompt_eval_cached_count) is recorded but not counted")
+
+
+def meter_turn(counters, response):
+    """Add one backend reply's token counts to a session's counters. Returns whether the backend
+    reported cached input on this turn."""
+    uncached = int(response["prompt_eval_count"])
+    cached = response.get("prompt_eval_cached_count")
+    counters["input_tokens"] += uncached + int(cached or 0)
+    counters["uncached_input_tokens"] += uncached
+    if cached is not None:
+        counters["cached_input_tokens_reported"] += int(cached)
+    counters["output_tokens"] += int(response["eval_count"])
+    counters["model_turns"] += 1
+    return cached is not None
+
+
+def budget_input(counters):
+    """The input the budget counts (BUDGET_INPUT_METER)."""
+    return counters["uncached_input_tokens"]
+
+
 TRACE_FIELDS = ("discovery_calls", "onboard_calls", "discovery_bytes", "evidence_bytes", "note_read_bytes",
                 "note_write_bytes", "preparation_calls")
 
@@ -902,6 +931,7 @@ def session(run, phase, spec):
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": spec["prompt"]}]
     session_id = str(uuid.uuid4())
     counters = Counter({key: 0 for key in ("input_tokens", "output_tokens", "cached_input_tokens_reported",
+                                           "uncached_input_tokens",
                                            "model_turns", "shell_calls", "shell_output_bytes",
                                            "truncated_shell_calls", "first_receipt_call", "first_onboard_call",
                                            "first_note_call", *TRACE_FIELDS)})
@@ -923,7 +953,7 @@ def session(run, phase, spec):
             if remaining() <= 0:
                 status = "timed_out"
                 break
-            if any(counters[key] >= budget[key] for key in ("input_tokens", "output_tokens")):
+            if budget_input(counters) >= budget["input_tokens"] or counters["output_tokens"] >= budget["output_tokens"]:
                 status = "budget_exhausted"
                 break
             tool_limit = counters["shell_calls"] >= budget["tool_calls"]
@@ -938,13 +968,7 @@ def session(run, phase, spec):
                 response = run.backend.chat(run.assignment["model"], messages, tools, options, session_id,
                                             max(0.01, remaining()))
                 reply = response["message"]
-                cached = response.get("prompt_eval_cached_count")
-                counters["input_tokens"] += int(response["prompt_eval_count"]) + int(cached or 0)
-                if cached is not None:
-                    cached_reported = True
-                    counters["cached_input_tokens_reported"] += int(cached)
-                counters["output_tokens"] += int(response["eval_count"])
-                counters["model_turns"] += 1
+                cached_reported = meter_turn(counters, response) or cached_reported
             except TimeoutError:
                 record("deadline", seconds=budget["seconds"])
                 status = "timed_out"
@@ -955,7 +979,7 @@ def session(run, phase, spec):
                 break
             messages.append(reply)
             record("model", response=response)
-            if counters["input_tokens"] > budget["input_tokens"] or remaining() <= 0:
+            if budget_input(counters) > budget["input_tokens"] or remaining() <= 0:
                 status = "timed_out" if remaining() <= 0 else "budget_exhausted"
                 break
             calls = reply.get("tool_calls") or []
@@ -1176,6 +1200,7 @@ exec bwrap --unshare-all --hostname trial --die-with-parent --new-session {mount
         cost["metering"] = {
             "tokens": self.trial.plan["backend"]["description"].get("metering", "backend-reported"),
             "cached_input_tokens": "reported" if cached_reported else "not reported by the backend",
+            "budget_input": BUDGET_INPUT_METER,
             "trace": "strace" if self.trace else None,
             "cli_calls": self.cli_meter or "no tool in this arm",
         }
@@ -1495,7 +1520,8 @@ def make_plan(args):
                      "trial_tasks": case_set.trial_tasks, "trial_task_roots": case_set.task_roots,
                      "trial_task_index_sha256": index_sha256},
         "backend": backend_config, "models": args.model,
-        "inference": INFERENCE, "budgets": BUDGETS, "role_budgets": ROLE_BUDGET, "shell_seconds": SHELL_SECONDS,
+        "inference": INFERENCE, "budgets": BUDGETS, "budget_input_meter": BUDGET_INPUT_METER,
+        "role_budgets": ROLE_BUDGET, "shell_seconds": SHELL_SECONDS,
         "shell_output_bytes": SHELL_BYTES,
         "prompts": {"system": SYSTEM, "investigate": INVESTIGATE, "resume": RESUME, "answer_format": ANSWER_FORMAT},
         "sandbox": {"mode": mode, "trace": trace,
@@ -1889,6 +1915,50 @@ def schema_check(value, schema, definitions=None, path="$"):
     return errors
 
 
+CACHED_PER_TURN = 100_000
+
+
+def caching(chat):
+    """A stub chat that also reports CACHED_PER_TURN cached input tokens on every turn, as a hosted
+    backend does when it resends the whole conversation. Under BUDGET_INPUT_METER the cached part is
+    recorded but not budgeted; a meter that added it would exhaust a 180,000-token budget in two turns."""
+    def chat_with_cache(self, *args, **kwargs):
+        return dict(chat(self, *args, **kwargs), prompt_eval_cached_count=CACHED_PER_TURN)
+    return chat_with_cache
+
+
+def budget_meter_self_test(binary, directory, sandbox, check):
+    """A family run in the CLI arm, with a backend that reports 100,000 cached input tokens per
+    turn, completes: the budget counts only newly evaluated input (bn-2amv)."""
+    args = argparse.Namespace(split="development", bin=binary, binary_commit=git_head(), output=str(directory),
+                              model=["dry-run-a"], seed=1405, backend="stub", backend_command=None, opened=None,
+                              trial_tasks=None, families_only=False, secondary=[], sandbox=sandbox, trace="none",
+                              adapter_sha256=[])
+    trial = Path(make_plan(args))
+    plan = read_json(trial / "plan.json")
+    check("plan_records_budget_input_meter", plan.get("budget_input_meter") == BUDGET_INPUT_METER, plan.get("budget_input_meter"))
+    target = next(item for item in plan["assignments"] if item["task_type"] == "family" and item["arm"] == "inv")
+    original = Stub.chat
+    Stub.chat = caching(original)
+    try:
+        run_trial(trial, only={target["id"]}, quiet=True)
+    finally:
+        Stub.chat = original
+    record = read_json(trial / "runs" / target["id"] / "run.json")
+    phases = record["phases"]
+    check("cached_input_not_budgeted", record["status"] == "completed"
+          and all(phase["status"] == "completed" for phase in phases.values()),
+          {name: phase["status"] for name, phase in phases.items()})
+    check("cached_input_recorded", all(
+        phase["cost"]["cached_input_tokens_reported"] == CACHED_PER_TURN * phase["cost"]["model_turns"]
+        and phase["cost"]["input_tokens"] == phase["cost"]["uncached_input_tokens"] + phase["cost"]["cached_input_tokens_reported"]
+        and phase["cost"]["input_tokens"] > plan["budgets"][plan["role_budgets"][phase["role"]]]["input_tokens"]
+        and phase["cost"]["metering"]["budget_input"] == BUDGET_INPUT_METER for phase in phases.values()),
+        {name: {key: phase["cost"][key] for key in ("input_tokens", "uncached_input_tokens",
+                                                     "cached_input_tokens_reported", "model_turns")}
+         for name, phase in phases.items()})
+
+
 def adapter_self_test(scratch, adapter, check):
     """The conformance checks pass a conforming stub adapter (written to a temporary directory, never to
     the repository) and fail a broken one; the plan pins the script, not only its interpreter."""
@@ -2113,6 +2183,7 @@ def self_test(binary, keep=None, sandbox="auto"):
         check("adapter_protocol", described["models"] == {"m1": "example:m1"} and described["adapter"]["sha256"]
               and RUNNER["validate_answer"](reply["message"]["tool_calls"][0]["function"]["arguments"]), reply)
         adapter_self_test(scratch, adapter, check)
+        budget_meter_self_test(binary, scratch / "budget-meter", sandbox, check)
         trial_task_self_test(scratch / "trial-tasks", check)
         key_file = next((DRY_RUN / "keys").glob("*.json"))
         shutil.copyfile(key_file, work / "copied.json")

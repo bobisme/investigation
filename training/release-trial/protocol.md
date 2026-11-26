@@ -42,7 +42,7 @@ Tasks 9 and 10 are graded on journals, and their specifications define no notes 
 - **Inputs.** The plan stores the digest of every file the harness reads: the harness and the scripts it loads, the registry, the case-set manifest, the task 8–10 specification, the preregistration, and every trial-task input (each task or instance file, each task 5–7 key and source file, and each task 8–10 instance source or drill). `run` and `grade` refuse to continue if any of them changed.
 - **Case set.** `development` reads `training/release-trial/dry-run/manifest.json` and loads sources from `fixtures/`. `sealed` reads the W14.01 manifest and an opened bundle outside the repository. It reads objectives and sources from `<opened>/sealed/` and keys from `<opened>/evaluator/`. Each file is checked against its registered digest when it is used. Keys are read only by `grade`. The plan stores key digests, never key content.
 - **Backend, models and inference.** The plan records the backend kind, the model names and the identifiers the backend reports, the adapter's command line, the digest of every adapter file (see [Pinning the adapter](#pinning-the-adapter)), the conformance result, the inference options (the pilot's: temperature 0, a 2,048-token cap per response) and the metering statement.
-- **Budgets, prompts and sandbox.** The plan records the pilot budgets: an investigator, reviewer or closer gets 210 s, 28 shell calls, 180,000 input and 14,000 output tokens; a successor gets 120 s, 14 shell calls, 95,000 input and 6,000 output tokens. It also records each shell call's limit of 12 s and 12,000 bytes, the prompt templates, the sandbox mode, the trace, the sandbox limits and the versions of bubblewrap, strace, bash and Python.
+- **Budgets, prompts and sandbox.** The plan records the pilot budgets: an investigator, reviewer or closer gets 210 s, 28 shell calls, 180,000 input and 14,000 output tokens; a successor gets 120 s, 14 shell calls, 95,000 input and 6,000 output tokens. The input budget counts newly evaluated input only, and the plan records that rule in `budget_input_meter` (see [Input budget meter](#input-budget-meter)). It also records each shell call's limit of 12 s and 12,000 bytes, the prompt templates, the sandbox mode, the trace, the sandbox limits and the versions of bubblewrap, strace, bash and Python.
 - **Schedule.** The plan stores the seed and every assignment. See [Schedule](#schedule).
 
 The sealed split refuses the following: the stub backend, fewer than two models, a trial directory inside the repository, an opened bundle inside the repository, a missing bubblewrap sandbox or syscall trace, and a command adapter that fails the [conformance checks](#adapter-conformance), lives inside the repository or has no `--adapter-sha256`. It also needs either `--trial-tasks FILE` or an explicit `--families-only`. It checks that the primary assignment count equals the preregistered 672.
@@ -113,11 +113,17 @@ Each phase gets a cost record with fixed keys. A key is `null` only when no mete
 | Fields | Meter |
 |---|---|
 | `wall_ms` | Monotonic clock, per phase. The run total is investigator plus successor time, the preregistered burden quantity. Setup and grading time is kept apart in `setup_and_harness_ms`. |
-| `model_turns`, `input_tokens`, `output_tokens`, `cached_input_tokens_reported` | Backend-reported. Input includes cached tokens when they are reported. |
+| `model_turns`, `input_tokens`, `output_tokens`, `cached_input_tokens_reported`, `uncached_input_tokens` | Backend-reported. `uncached_input_tokens` is the sum of `prompt_eval_count`, `cached_input_tokens_reported` the sum of `prompt_eval_cached_count`, and `input_tokens` the two together. `metering.budget_input` names the count the input budget used. |
 | `shell_calls`, `shell_output_bytes`, `truncated_shell_calls` | The session loop. |
 | `discovery_calls`, `discovery_bytes`, `onboard_calls`, `evidence_bytes`, `note_read_bytes`, `note_write_bytes`, `preparation_calls` | The A-gate syscall trace (`a-gate-cost.py`), as in the pilot. Without the trace, the CLI-level counts come from the bridge log, and the file-level counts are `null`. |
 | `first_receipt_call`, `first_onboard_call`, `first_note_call`, `calls_from_onboard_to_receipt` | As in the pilot. |
 | `cli_calls`, `read_depth`, `read_categories` | The call log, classified by `trial-tasks-8-10.py`: calls and bytes per read category (`brief.compact`, `show.full`, `evidence.read`, raw and journal file reads and so on) and per depth group (`discovery`, `layered`, `deep`, `raw`, `notes`, `write`). |
+
+### Input budget meter
+
+The input budget counts `uncached_input_tokens`: the input the backend newly evaluated. Reported cached input is recorded but is not counted against the budget. The budget is the same for both arms. Before each model turn, the session stops as `budget_exhausted` when the uncached input or the output has reached its budget. After a turn, it stops when the uncached input has exceeded it.
+
+This is a disclosed deviation from the pilot's meter (owner decision 2026-11-25, [preregistration](../../docs/release-trial.md#disclosed-deviations)). The pilot's harness rule added cached input when the backend reported it. The pilot's local engine reported none, so the budgets were sized on newly evaluated input only. A hosted backend resends the whole conversation each turn and reports the reused part as cached. Under the old rule, development sessions exhausted the budget after 6 to 20 turns. The new rule keeps the count the budgets were sized on. It relies on the backend's split: a backend that reports no cached count has all its input budgeted.
 
 ## Grading, reconciliation and freezing
 
@@ -193,6 +199,7 @@ The checks also confirm these points:
 - Grading is blind, and every mechanics grader runs without error.
 - Reconciliation is complete.
 - The frozen tree is read-only, refuses a rerun, and an edited record fails `verify`.
+- A CLI-arm family run completes when the stub also reports 100,000 cached input tokens per turn. The cached input is recorded and is not counted against the budget.
 
 The stub's placeholder answers score 0, apart from an incidental citation hit on task 8. The mechanics graders give the expected results for a participant that only reads: the task 5 and task 7 journal checks pass because nothing was written; task 6 passes in the notes arm, where the stub's appended line triggers the fault and the colleague's line survives, and fails in the CLI arm, where the conclusion was never brought up to date; task 8 fails on the missing caveat; and the task 9 and 10 checks fail because no review or closure was recorded. These scores are not results. They show only that every grader runs on real run records. `--sandbox none` runs the same dry run without isolation or a trace, and the self-test passes in that mode as well. CI hosts without a usable bubblewrap use that mode automatically.
 
