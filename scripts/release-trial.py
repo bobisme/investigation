@@ -137,6 +137,24 @@ TRACE_FIELDS = ("discovery_calls", "onboard_calls", "discovery_bytes", "evidence
                 "note_write_bytes", "preparation_calls")
 
 
+# Development-only adapter switches. The adapter inherits the harness's environment, so a sealed
+# plan or run refuses to start while any of these is set (bn-1xdb: ADAPTER_DEBUG_DIR makes the
+# operator's adapter keep host debug output, which can carry conversation content).
+SEALED_FORBIDDEN_ENVIRONMENT = ("ADAPTER_DEBUG_DIR",)
+
+
+def refuse_development_environment(split, environ=None):
+    environ = os.environ if environ is None else environ
+    found = [name for name in SEALED_FORBIDDEN_ENVIRONMENT if name in environ]
+    if split == "sealed" and found:
+        raise HarnessError(f"a sealed trial refuses {', '.join(found)} in the environment the adapter inherits; "
+                           "it is for development diagnosis only, so unset it")
+
+
+class StoppedBeforeAssignment(Exception):
+    """--before-each exited non-zero: the run stopped between assignments."""
+
+
 class HarnessError(Exception):
     pass
 
@@ -1426,6 +1444,7 @@ def harness_inputs(case_set):
 
 def make_plan(args):
     output = Path(args.output).resolve()
+    refuse_development_environment(args.split)
     if args.split == "sealed":
         if output.is_relative_to(ROOT):
             raise HarnessError("a sealed trial directory must be outside the repository")
@@ -1578,10 +1597,16 @@ class Trial:
             log.write(json.dumps({"at": now(), "kind": kind, **fields}, sort_keys=True) + "\n")
 
 
-def run_trial(directory, only=(), parallel=1, opened=None, backend_command=None, quiet=False):
+def run_trial(directory, only=(), parallel=1, opened=None, backend_command=None, quiet=False, before_each=None):
+    """Run the pending assignments. `before_each` (an argv) runs before each one, with
+    RELEASE_TRIAL_NEXT naming it; a non-zero exit stops the run there, before the assignment starts,
+    so nothing is recorded as attempted, and a later `run` resumes from it."""
+    refuse_development_environment(read_json(Path(directory) / "plan.json").get("split"))
     trial = Trial(directory, opened, backend_command)
     if parallel != 1 and trial.plan["split"] != "development":
         raise HarnessError("sealed assignments run serially")
+    if parallel != 1 and before_each:
+        raise HarnessError("--before-each runs assignments serially; drop --parallel")
     pending = []
     for assignment in trial.plan["assignments"]:
         if only and assignment["id"] not in only:
@@ -1597,6 +1622,23 @@ def run_trial(directory, only=(), parallel=1, opened=None, backend_command=None,
             trial.deviation("aborted_run_moved", assignment=assignment["id"], moved_to=relative(target))
         pending.append(assignment)
 
+    def gate(index, assignment):
+        try:
+            done = subprocess.run(before_each, env=dict(os.environ, RELEASE_TRIAL_NEXT=assignment["id"]),
+                                  timeout=600, check=False)
+            code = done.returncode
+        except (OSError, subprocess.TimeoutExpired) as error:
+            code = f"{type(error).__name__}: {error}"
+        if code == 0:
+            return
+        waiting = [item["id"] for item in pending[index:]]
+        trial.deviation("run_stopped_before_assignment", assignment=assignment["id"], before_each=before_each,
+                        exit=code, not_started=waiting)
+        raise StoppedBeforeAssignment(
+            f"--before-each exited {code} before {assignment['id']}; the run stopped between assignments, and "
+            f"{len(waiting)} assignment(s) from {assignment['id']} on were not started or recorded as attempted. "
+            "Fix the cause (for a login, refresh it), then run the same command again to resume.")
+
     def one(assignment):
         record = Run(trial, assignment).execute()
         if not quiet:
@@ -1605,7 +1647,11 @@ def run_trial(directory, only=(), parallel=1, opened=None, backend_command=None,
         return record
 
     if parallel == 1:
-        results = [one(assignment) for assignment in pending]
+        results = []
+        for index, assignment in enumerate(pending):
+            if before_each:
+                gate(index, assignment)
+            results.append(one(assignment))
     else:
         # Development dry runs only: start the slowest task types first so no long run is left for the end.
         slow = {"task-8": 0, "task-5": 1, "task-7": 1}
@@ -1957,6 +2003,62 @@ def budget_meter_self_test(binary, directory, sandbox, check):
         {name: {key: phase["cost"][key] for key in ("input_tokens", "uncached_input_tokens",
                                                      "cached_input_tokens_reported", "model_turns")}
          for name, phase in phases.items()})
+    return trial
+
+
+def operator_gates_self_test(trial, scratch, check):
+    """A sealed plan or run refuses ADAPTER_DEBUG_DIR in the adapter's environment (a development
+    trial does not), and --before-each stops a run before an assignment starts, or lets it run
+    (bn-1xdb)."""
+    scratch.mkdir(parents=True)
+    sealed = scratch / "sealed-trial"
+    sealed.mkdir()
+    (sealed / "plan.json").write_text(json.dumps({"split": "sealed"}), encoding="utf-8")
+    args = argparse.Namespace(split="sealed", output=str(scratch / "sealed-plan"), backend="command",
+                              model=["m1", "m2"], trial_tasks=None, families_only=True, opened=None)
+    previous = os.environ.get("ADAPTER_DEBUG_DIR")
+    os.environ["ADAPTER_DEBUG_DIR"] = str(scratch / "debug")
+    refusals = []
+    try:
+        for attempt in (lambda: make_plan(args), lambda: run_trial(sealed, quiet=True)):
+            try:
+                attempt()
+                refusals.append(None)
+            except Exception as error:  # noqa: BLE001 - any other failure fails the check
+                refusals.append(f"{type(error).__name__}: {error}")
+        refuse_development_environment("development")
+        development_allowed = True
+    except HarnessError:
+        development_allowed = False
+    finally:
+        if previous is None:
+            os.environ.pop("ADAPTER_DEBUG_DIR", None)
+        else:
+            os.environ["ADAPTER_DEBUG_DIR"] = previous
+    for name, refusal in zip(("sealed_plan_refuses_debug_dir", "sealed_run_refuses_debug_dir"), refusals):
+        check(name, bool(refusal) and refusal.startswith("HarnessError") and "ADAPTER_DEBUG_DIR" in refusal, refusal)
+    check("development_allows_debug_dir", development_allowed)
+
+    plan = read_json(trial / "plan.json")
+    target = next(item for item in plan["assignments"] if item["task_type"] == "lookup" and item["arm"] == "notes")
+    marker = scratch / "before-each.txt"
+    try:
+        run_trial(trial, only={target["id"]}, quiet=True, before_each=[sys.executable, "-c", "raise SystemExit(3)"])
+        stopped = None
+    except StoppedBeforeAssignment as stop:
+        stopped = str(stop)
+    deviations = [json.loads(line) for line in (trial / "deviations.jsonl").read_text().splitlines()] if (
+        trial / "deviations.jsonl").is_file() else []
+    check("before_each_stops_before_the_assignment", stopped is not None and target["id"] in stopped
+          and not (trial / "runs" / target["id"]).exists()
+          and any(item["kind"] == "run_stopped_before_assignment" and item["assignment"] == target["id"]
+                  and item["exit"] == 3 for item in deviations), stopped)
+    run_trial(trial, only={target["id"]}, quiet=True, before_each=[
+        sys.executable, "-c", "import os, sys; open(sys.argv[1], 'a').write(os.environ['RELEASE_TRIAL_NEXT'])",
+        str(marker)])
+    record = trial / "runs" / target["id"] / "run.json"
+    check("before_each_passes_and_names_the_assignment", marker.is_file() and marker.read_text() == target["id"]
+          and record.is_file() and read_json(record)["status"] == "completed")
 
 
 def adapter_self_test(scratch, adapter, check):
@@ -2183,7 +2285,8 @@ def self_test(binary, keep=None, sandbox="auto"):
         check("adapter_protocol", described["models"] == {"m1": "example:m1"} and described["adapter"]["sha256"]
               and RUNNER["validate_answer"](reply["message"]["tool_calls"][0]["function"]["arguments"]), reply)
         adapter_self_test(scratch, adapter, check)
-        budget_meter_self_test(binary, scratch / "budget-meter", sandbox, check)
+        gated = budget_meter_self_test(binary, scratch / "budget-meter", sandbox, check)
+        operator_gates_self_test(gated, scratch / "operator-gates", check)
         trial_task_self_test(scratch / "trial-tasks", check)
         key_file = next((DRY_RUN / "keys").glob("*.json"))
         shutil.copyfile(key_file, work / "copied.json")
@@ -2300,6 +2403,9 @@ def main():
     run.add_argument("--parallel", type=int, default=1)
     run.add_argument("--opened")
     run.add_argument("--backend-command", help="the same adapter at another path; its digest must match")
+    run.add_argument("--before-each", metavar="COMMAND",
+                     help="run before each assignment (RELEASE_TRIAL_NEXT names it); a non-zero exit stops the run "
+                          "before that assignment starts, e.g. the adapter's --check-login 30")
     grade = commands.add_parser("grade", help="blind, grade, reconcile and freeze")
     grade.add_argument("trial")
     grade.add_argument("--opened")
@@ -2324,7 +2430,12 @@ def main():
         if args.command == "plan":
             print(make_plan(args))
         elif args.command == "run":
-            run_trial(args.trial, set(args.only), args.parallel, args.opened, args.backend_command)
+            try:
+                run_trial(args.trial, set(args.only), args.parallel, args.opened, args.backend_command,
+                          before_each=shlex.split(args.before_each) if args.before_each else None)
+            except StoppedBeforeAssignment as stop:
+                print(f"release-trial: {stop}", file=sys.stderr)
+                sys.exit(3)
         elif args.command == "grade":
             print(json.dumps(grade_trial(args.trial, args.opened), indent=2))
         elif args.command == "adapter-check":

@@ -60,7 +60,7 @@ Assignments come from a recorded seed.
 - **Blocks.** A block is one variant, one model and its arms in order, with one `block_seed` that both arms use. A variant is always a fresh session, so no session ever sees both variants of a family. Blocks are shuffled within each model, and models run one after another.
 - **Sequence.** `sequence` numbers the assignments, and the IDs `r0001`, `r0002` and so on follow that order. An ID reveals neither the arm nor the model.
 
-Sealed assignments run serially (`--parallel` is refused). `run` skips assignments that already have a `run.json`. It moves a partial run directory to `aborted/` and logs the move in `deviations.jsonl`.
+Sealed assignments run serially (`--parallel` is refused). `run` skips assignments that already have a `run.json`. It moves a partial run directory to `aborted/` and logs the move in `deviations.jsonl`. `run --before-each COMMAND` runs the command before each assignment, with `RELEASE_TRIAL_NEXT` naming it. A non-zero exit stops the run before that assignment starts: nothing is recorded as attempted, the stop is logged as `run_stopped_before_assignment`, and `run` exits 3. Running it again resumes from that assignment (see [Login lifetime](hosted-adapter.md#login-lifetime)). In the sealed split, `plan` and `run` refuse to start while a development-only adapter variable (`ADAPTER_DEBUG_DIR`) is set in the environment.
 
 ## Sessions, sandbox and isolation
 
@@ -200,6 +200,7 @@ The checks also confirm these points:
 - Reconciliation is complete.
 - The frozen tree is read-only, refuses a rerun, and an edited record fails `verify`.
 - A CLI-arm family run completes when the stub also reports 100,000 cached input tokens per turn. The cached input is recorded and is not counted against the budget.
+- A sealed `plan` and `run` refuse `ADAPTER_DEBUG_DIR`, and a development trial accepts it. A failing `--before-each` stops a run before the assignment starts and logs the stop. A passing one lets the assignment run and sees its ID.
 
 The stub's placeholder answers score 0, apart from an incidental citation hit on task 8. The mechanics graders give the expected results for a participant that only reads: the task 5 and task 7 journal checks pass because nothing was written; task 6 passes in the notes arm, where the stub's appended line triggers the fault and the colleague's line survives, and fails in the CLI arm, where the conclusion was never brought up to date; task 8 fails on the missing caveat; and the task 9 and 10 checks fail because no review or closure was recorded. These scores are not results. They show only that every grader runs on real run records. `--sandbox none` runs the same dry run without isolation or a trace, and the self-test passes in that mode as well. CI hosts without a usable bubblewrap use that mode automatically.
 
