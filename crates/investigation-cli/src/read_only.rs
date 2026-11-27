@@ -65,6 +65,8 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
     ("receipt", Effect::Read),
     ("show", Effect::Read),
     ("brief", Effect::Read),
+    // Serves reads on 127.0.0.1; it has no route that writes.
+    ("web", Effect::Read),
     ("explain", Effect::Read),
     ("review-packet", Effect::Read),
     ("retrospective", Effect::ReadUnlessFlag(&["consult"])),

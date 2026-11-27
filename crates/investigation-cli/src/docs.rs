@@ -344,6 +344,8 @@ mod tests {
         let word = word.trim_matches(|c| matches!(c, '[' | ']' | '(' | ')' | ',' | '.'));
         word.contains(['<', '$', '…'])
             || word.contains("...")
+            // One capital letter, as in `--port N`.
+            || (word.len() == 1 && word.chars().all(|c| c.is_ascii_uppercase()))
             || word.split(['/', '=', '-', ':']).next().is_some_and(|head| {
                 head.len() > 1
                     && head
@@ -596,21 +598,6 @@ mod tests {
     /// why: (file, text the problem names, reason).
     const ALLOWED: &[(&str, &str, &str)] = &[
         (
-            "docs/adr/0025-investigation-web.md",
-            "`investigation web",
-            "ADR 0025 proposes the command; slice 1 (bn-2r8w) adds it and removes this entry",
-        ),
-        (
-            "docs/adr/README.md",
-            "`investigation web`",
-            "ADR 0025 proposes the command; slice 1 (bn-2r8w) adds it and removes this entry",
-        ),
-        (
-            "docs/deferred.md",
-            "`investigation web`",
-            "ADR 0025 proposes the command; slice 1 (bn-2r8w) adds it and removes this entry",
-        ),
-        (
             "docs/cli-conventions-audit.md",
             "`investigation doctor --fix`",
             "the audit quotes the wrong usage whose error it checked",
@@ -637,6 +624,7 @@ mod tests {
             "`it does not mean the investigation is complete`",
             "`investigation 0.1.0` and `investigation --version`",
             "`run(['investigation', 'brief'])` and `measurement.unit`",
+            "`investigation web [--case CASE] [--port N] [--no-open]`",
         ] {
             let (problems, _) = check(fine, true);
             assert!(problems.is_empty(), "{fine}: {problems:?}");

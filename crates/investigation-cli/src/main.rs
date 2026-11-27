@@ -56,6 +56,7 @@ mod vault_remove;
 mod vault_unrelease;
 mod view_text;
 mod views;
+mod web;
 
 use std::{
     env,
@@ -341,6 +342,9 @@ enum Commands {
     /// Read a bounded handoff from the verified case snapshot.
     #[command(after_help = brief::AFTER_HELP)]
     Brief(brief::Args),
+    /// Read one case in the browser: a local, read-only viewer on 127.0.0.1.
+    #[command(after_help = web::AFTER_HELP)]
+    Web(web::Args),
     /// Walk the recorded evidence and assessment chain behind one record.
     #[command(after_help = explain::AFTER_HELP)]
     Explain(explain::Args),
@@ -543,6 +547,7 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
         Commands::Integration(command) => integration::run(command),
         Commands::Archive(command) => archive::run(command, &global),
         Commands::Obsidian(command) => obsidian_setup::run(command),
+        Commands::Web(args) => web::run(&global, args),
         Commands::Version => Ok(version_output(format!(
             "{PROGRAM_NAME} {}",
             env!("CARGO_PKG_VERSION")
@@ -617,6 +622,7 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
                 | Commands::Integration(_)
                 | Commands::Archive(_)
                 | Commands::Obsidian(_)
+                | Commands::Web(_)
                 | Commands::Version => {
                     unreachable!("workspace-independent command")
                 }
@@ -644,6 +650,19 @@ fn show(
         "json".into(),
     ]);
     let pinned = snapshot::resolve(store.case(case)?, pin, retry)?;
+    show_pinned(store, &pinned, case, selector, depth, at)
+}
+
+/// `show` of one record of `case` at the snapshot `pinned` already resolved,
+/// so that a reader of many records verifies the case once (`web`).
+pub(crate) fn show_pinned(
+    store: &mut Store,
+    pinned: &snapshot::Pinned,
+    case: investigation_core::identity::Id,
+    selector: &str,
+    depth: ViewDepth,
+    at: Option<u64>,
+) -> Result<Output, Failure> {
     let replay = pinned.read();
     let today = pinned.today();
     let mut prefix = workspace_argv(store.workspace());

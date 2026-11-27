@@ -582,3 +582,48 @@ fn longest_backtick_run(text: &str) -> usize {
     }
     longest
 }
+
+/// `evidence read ARTIFACT --selector-file -` of `selector` (an
+/// observation's recorded selector), for `web`: the same store read, and no
+/// session read is recorded, since the viewer never writes.
+pub(crate) fn read_selector(
+    store: &Store,
+    replay: &CaseReplay,
+    record: &Record,
+    selector: &serde_json::Value,
+) -> Result<serde_json::Value, Failure> {
+    let selector = input::decode::<SelectorRequest>(selector).map_err(|error| {
+        Failure::new(ErrorCode::InvalidInput, error.message)
+            .at(error.path)
+            .with_schema("evidence-selector")
+    })?;
+    selector.selector.validate_shape().map_err(|error| {
+        Failure::new(ErrorCode::InvalidInput, error.code())
+            .at("/selector")
+            .with_schema("evidence-selector")
+    })?;
+    Ok(json!(store.evidence_read(replay, record, selector)?))
+}
+
+/// `evidence read ARTIFACT --lines 1:LAST` for `web`, clamped to the file's
+/// lines as the command clamps them; no session read is recorded.
+pub(crate) fn read_first_lines(
+    store: &Store,
+    replay: &CaseReplay,
+    case: Id,
+    record: &Record,
+    last: u64,
+) -> Result<serde_json::Value, Failure> {
+    let plan = plan_lines(
+        store,
+        replay,
+        case,
+        record,
+        LineRange {
+            start: 1,
+            end: last,
+        },
+    )?;
+    let selector = source_text::lines(record, plan.read.start, plan.read.end);
+    Ok(json!(store.evidence_read(replay, record, selector)?))
+}

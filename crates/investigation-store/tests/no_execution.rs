@@ -78,6 +78,26 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "`clap::Command` builds argument-parser help for shortcut commands; it is not a process.",
     ),
     (
+        "investigation-cli/src/web.rs",
+        "Command::new(\"xdg-open\")",
+        "ADR 0025: `investigation web` opens its printed URL in the default browser unless --no-open; the program is fixed and the URL is its only argument.",
+    ),
+    (
+        "investigation-cli/src/web.rs",
+        "Command::new(\"open\")",
+        "ADR 0025: the same browser opener on macOS.",
+    ),
+    (
+        "investigation-cli/src/web.rs",
+        "Command::new(\"cmd\")",
+        "ADR 0025: the same browser opener on Windows (`cmd /C start`).",
+    ),
+    (
+        "investigation-cli/src/web.rs",
+        "command.spawn()",
+        "ADR 0025: starts the browser opener above; the server never waits on it and a missing opener is ignored.",
+    ),
+    (
         "investigation-core/src/method_pack/tests.rs",
         "\"std::process\",",
         "Unit test: the forbidden-text list for the method-pack loader.",

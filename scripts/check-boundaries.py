@@ -13,8 +13,12 @@ ALLOWED = {
     "investigation-recording": {"investigation-core", "investigation-store"},
     # The renderer reads verified snapshots; frontends drive it, never the reverse.
     "investigation-render": {"investigation-core", "investigation-store"},
+    # The case view model (ADR 0025): pure derivation from the read commands' JSON,
+    # with no HTTP, HTML or GUI dependency, so any frontend can use it.
+    "investigation-view": set(),
     "investigation-cli": {
         "investigation-core", "investigation-store", "investigation-recording", "investigation-render",
+        "investigation-view",
         # Dev-dependency only: the benchmark harness smoke test.
         "investigation-bench",
     },
@@ -29,7 +33,7 @@ ALLOWED = {
 }
 # Library crates that native producers link must not pull in a frontend, even transitively.
 FRONTENDS = {"investigation-cli", "investigation-mcp"}
-LIBRARIES = {"investigation-core", "investigation-store", "investigation-recording"}
+LIBRARIES = {"investigation-core", "investigation-store", "investigation-recording", "investigation-view"}
 ROOT = Path(__file__).resolve().parent.parent
 
 

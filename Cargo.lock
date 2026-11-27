@@ -592,6 +592,7 @@ dependencies = [
  "investigation-recording",
  "investigation-render",
  "investigation-store",
+ "investigation-view",
  "jsonschema",
  "pulldown-cmark",
  "schemars",
@@ -663,6 +664,15 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+]
+
+[[package]]
+name = "investigation-view"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
