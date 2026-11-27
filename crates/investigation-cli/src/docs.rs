@@ -596,6 +596,21 @@ mod tests {
     /// why: (file, text the problem names, reason).
     const ALLOWED: &[(&str, &str, &str)] = &[
         (
+            "docs/adr/0025-investigation-web.md",
+            "`investigation web",
+            "ADR 0025 proposes the command; slice 1 (bn-2r8w) adds it and removes this entry",
+        ),
+        (
+            "docs/adr/README.md",
+            "`investigation web`",
+            "ADR 0025 proposes the command; slice 1 (bn-2r8w) adds it and removes this entry",
+        ),
+        (
+            "docs/deferred.md",
+            "`investigation web`",
+            "ADR 0025 proposes the command; slice 1 (bn-2r8w) adds it and removes this entry",
+        ),
+        (
             "docs/cli-conventions-audit.md",
             "`investigation doctor --fix`",
             "the audit quotes the wrong usage whose error it checked",
