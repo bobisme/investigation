@@ -343,6 +343,13 @@ pub(crate) const STATUS: &[(&str, &str, &str, &str, &str)] = &[
     ),
     // Product statuses that the prototype cases never showed.
     (
+        "valid_unassessed",
+        "Validity not assessed",
+        "?",
+        "warn",
+        "Only the recorder says this reading is valid. No measurement assessment establishes it, so the product does not yet count it as evidence.",
+    ),
+    (
         "candidate",
         "Candidate",
         "○",
@@ -529,10 +536,10 @@ pub(crate) const STATUS: &[(&str, &str, &str, &str, &str)] = &[
     ),
     (
         "g_quality",
-        "Blocked by a bad measurement",
+        "Blocked on measurement quality",
         "⊘",
         "warn",
-        "A reading it depends on is invalid.",
+        "A reading it depends on is invalid, or nobody has assessed whether it is valid.",
     ),
     (
         "g_stale",
@@ -574,8 +581,8 @@ pub(crate) const GAP_STATUS: &[(&str, &str, &str, &str)] = &[
     (
         "blocked_by_quality",
         "g_quality",
-        "Blocked by a bad measurement",
-        "A reading it depends on is invalid.",
+        "Blocked on measurement quality",
+        "A reading it depends on is invalid, or nobody has assessed whether it is valid.",
     ),
     (
         "stale_due_to_revision",

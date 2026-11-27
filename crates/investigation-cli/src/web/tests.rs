@@ -675,3 +675,94 @@ fn an_unseen_performance_case_gives_one_answer_per_question() {
         first["short"]
     );
 }
+
+/// Words that cannot follow an article or start a derived name.
+const CONNECTIVES: &[&str] = &["and", "or", "with", "of", "to", "from", "via", "but", "nor"];
+
+/// What is wrong with one derived name or heading, if anything.
+fn wording_problem(text: &str) -> Option<String> {
+    use investigation_view::WORDED_GAP_RULES;
+    if !investigation_view::text::id_spans(text).is_empty() {
+        return Some("a full ID".into());
+    }
+    if WORDED_GAP_RULES.iter().any(|rule| text.contains(rule))
+        || text.contains("needs_review")
+        || text.contains("Effective freshness")
+    {
+        return Some("raw rule text".into());
+    }
+    if text.contains("0 hits") {
+        return Some("a raw zero count".into());
+    }
+    let words: Vec<String> = text
+        .split(|ch: char| !(ch.is_alphanumeric() || ch == '\'' || ch == '-'))
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect();
+    for pair in words.windows(2) {
+        if pair[0] == pair[1] && pair[0].chars().all(char::is_alphabetic) {
+            return Some(format!("a doubled word “{}”", pair[0]));
+        }
+        if matches!(pair[0].as_str(), "the" | "a" | "an") && CONNECTIVES.contains(&pair[1].as_str())
+        {
+            return Some(format!("a dangling “{} {}”", pair[0], pair[1]));
+        }
+    }
+    if let Some((left, right)) = text.split_once(" / ")
+        && !left.is_empty()
+        && right.starts_with(left.rsplit(['“', ' ']).next().unwrap_or(left))
+    {
+        return Some("a name repeated around “/”".into());
+    }
+    None
+}
+
+#[test]
+fn derived_names_and_headings_in_every_scenario_read_as_plain_phrases() {
+    assert!(wording_problem("Check the 0 hits Search Corvin edition index").is_some());
+    assert!(wording_problem("Check the and bypassed callback queue reading").is_some());
+    assert!(wording_problem("Check the empty search of the Corvin edition index").is_none());
+    for name in ["debug", "performance", "research", "choice"] {
+        let s = scenario(name);
+        let summary = &s.view.summary;
+        assert!(
+            summary["question"]
+                .as_str()
+                .is_some_and(|q| !q.trim().is_empty()),
+            "{name}: the question is empty"
+        );
+        let mut texts: Vec<String> = Vec::new();
+        for item in summary["open"].as_array().unwrap() {
+            if let Some(record) = s.view.records.get(item["id"].as_str().unwrap()) {
+                texts.push(record["short"].as_str().unwrap_or_default().to_owned());
+            }
+            if let Some(note) = item["note"].as_str() {
+                texts.push(note.to_owned());
+            }
+        }
+        for (route, record) in &s.view.records {
+            if route.starts_with("gap-") {
+                texts.push(record["title"].as_str().unwrap_or_default().to_owned());
+                for block in record["blocks"].as_array().into_iter().flatten() {
+                    if block["h"] == "Short name" || block["h"] == "What it means" {
+                        texts.push(block["v"].as_str().unwrap_or_default().to_owned());
+                    }
+                }
+            }
+        }
+        for card in summary["cards"].as_array().unwrap() {
+            let title = s.view.records[card["id"].as_str().unwrap()]["title"]
+                .as_str()
+                .unwrap();
+            assert!(
+                !title.starts_with(|ch: char| ch.is_lowercase()),
+                "{name}: an answer starts in lower case: {title}"
+            );
+        }
+        let problems: Vec<String> = texts
+            .iter()
+            .filter_map(|text| wording_problem(text).map(|why| format!("{why}: {text}")))
+            .collect();
+        assert!(problems.is_empty(), "{name}: {problems:#?}");
+    }
+}

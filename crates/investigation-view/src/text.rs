@@ -214,6 +214,23 @@ pub fn place_name(environment: &str) -> Option<String> {
         .filter(|word| !word.chars().any(|c| c.is_ascii_digit()))
         .map(str::to_owned)
         .collect();
+    // "build-7c2b and bypassed callback queue" loses its build number; the
+    // "and" it leaves at the front joins nothing.
+    const CONNECTIVES: &[&str] = &[
+        "and", "or", "with", "of", "the", "a", "an", "to", "from", "via", "plus", "but", "nor",
+    ];
+    while kept
+        .first()
+        .is_some_and(|w| CONNECTIVES.contains(&w.to_lowercase().as_str()))
+    {
+        kept.remove(0);
+    }
+    while kept
+        .last()
+        .is_some_and(|w| CONNECTIVES.contains(&w.to_lowercase().as_str()))
+    {
+        kept.pop();
+    }
     if kept.is_empty() {
         return None;
     }

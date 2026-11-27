@@ -1432,10 +1432,20 @@ impl Model<'_> {
                     .map(|(key, n)| json!([key, n]))
             })
             .collect();
-        let question = q
+        // The question the answers name; else the case's only question;
+        // else its objective; else its title (a case recorded without an
+        // objective is often titled with its question).
+        let only_question = match c.ids("q") {
+            [one] => Some(one.clone()),
+            _ => None,
+        };
+        let shown_q = q.clone().or_else(|| only_question.clone());
+        let question = shown_q
             .as_ref()
             .and_then(|q| c.body(q).at("wording").s().map(|w| json!(w)))
-            .unwrap_or_else(|| cb.at("objective").clone());
+            .or_else(|| cb.at("objective").s().map(|o| json!(o)))
+            .or_else(|| cb.at("title").s().map(|t| json!(t)))
+            .unwrap_or(Value::Null);
         let next: Vec<String> = ranked
             .iter()
             .filter_map(|r| {
@@ -1449,7 +1459,7 @@ impl Model<'_> {
         let mut out = json!({
             "case": self.hid(&c.case_id),
             "question": question,
-            "questionId": self.hid(q.as_deref().unwrap_or(&c.case_id)),
+            "questionId": self.hid(shown_q.as_deref().unwrap_or(&c.case_id)),
             "scope": brief.path(&["case", "scope", "value"]),
             "openQuestions": open_q.len(),
             "conclusion": self.rows(&leads),

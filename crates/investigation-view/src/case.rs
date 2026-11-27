@@ -179,7 +179,15 @@ impl<'a> Case<'a> {
                 };
                 format!("{} ({role})", self.title(src))
             }),
-            "src" => b.at("identity").s().map(str::to_owned),
+            // "trade-article.txt / trade-article.txt": a source whose title
+            // and locator are the same reads once.
+            "src" => b
+                .at("identity")
+                .s()
+                .map(|identity| match identity.split_once(" / ") {
+                    Some((left, right)) if left.trim() == right.trim() => left.trim().to_owned(),
+                    _ => identity.to_owned(),
+                }),
             "assess" => b.at("rationale").s().map(str::to_owned),
             "retro" => self.retro_by_id.get(rid).map(|retro| {
                 format!(
@@ -188,7 +196,7 @@ impl<'a> Case<'a> {
                 )
             }),
             "q" => b.at("wording").s().map(str::to_owned),
-            "hyp" | "concl" => b.at("statement").s().map(str::to_owned),
+            "hyp" | "concl" => b.at("statement").s().map(qualified),
             "opt" => b.at("description").s().map(str::to_owned),
             "crit" => b.at("name").s().map(str::to_owned),
             "asm" | "obj" => b
@@ -582,4 +590,17 @@ fn walk(rid: &str, node: &Value, path: &str, edges: &mut Vec<(String, String, St
         }
         _ => {}
     }
+}
+
+/// A statement whose author starts it with a lower-case qualifier, such as
+/// "conditional: 48 frames …", reads as a sentence: "Conditional: 48 frames
+/// …". The qualifier is the author's wording, not a product status.
+fn qualified(statement: &str) -> String {
+    if let Some((word, _)) = statement.split_once(": ") {
+        let is_word = !word.is_empty() && word.chars().all(|ch| ch.is_ascii_lowercase());
+        if is_word && word.len() <= 20 {
+            return crate::text::upper_first(statement);
+        }
+    }
+    statement.to_owned()
 }

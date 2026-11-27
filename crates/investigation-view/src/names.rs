@@ -184,7 +184,11 @@ pub(crate) fn plain_gap(c: &Case, g: &Value) -> String {
             "The reading {names} is marked invalid, so it cannot count as evidence. Correct it only after checking the source file."
         ),
         "observation.validity_context_missing" => format!(
-            "The measurement {names} has no assessment of whether it is valid. A value or the recorder's own statement alone does not establish that; record a measurement assessment."
+            "{} has no assessment of whether it is valid. A value or the recorder's own statement alone does not establish that; record a measurement assessment.",
+            subj.first().map_or_else(
+                || "The measurement".to_owned(),
+                |s| upper_first(&short_name(c, s).0)
+            )
         ),
         "decision.accepted_with_unresolved_hard_cell" => format!(
             "The accepted decision {names} still has a must-have criterion whose comparison is unresolved. Settle that comparison, or keep the decision conditional."
@@ -374,11 +378,10 @@ pub(crate) fn short_name(c: &Case, rid: &str) -> (String, bool) {
                 return phrase(name, "reading");
             }
             // "79.1 ms — treatment-debug-logging latency capture": a value
-            // and a label, read as one noun phrase.
+            // and what the test did, read as one noun phrase.
             let title = c.title(rid);
             if let Some((value, label)) = title.split_once(" — ") {
-                let label = first_words(label, 6);
-                return (format!("the {value} {label}"), false);
+                return (reading_phrase(value, label), false);
             }
         }
         "opt" => return grid_label_noun(c, rid, true),
@@ -394,6 +397,92 @@ pub(crate) fn short_name(c: &Case, rid: &str) -> (String, bool) {
         _ => {}
     }
     (format!("“{}”", first_words(&c.title(rid), 5)), false)
+}
+
+/// Verbs a test's intent may start with, and the noun for what they do.
+const ACTIVITY: &[(&str, &str)] = &[
+    ("Search", "search"),
+    ("Query", "query"),
+    ("Scan", "scan"),
+    ("Read", "reading"),
+    ("Measure", "measurement"),
+    ("Inspect", "inspection"),
+    ("Log", "log"),
+    ("Film", "recording"),
+    ("Record", "recording"),
+    ("Count", "count"),
+    ("Compare", "comparison"),
+];
+
+/// A field path in running text read as words: "recovery_p95.value" is
+/// "recovery p95".
+fn field_words(text: &str) -> String {
+    text.split_whitespace()
+        .map(|word| {
+            if word.contains('_') || word.contains('.') {
+                let word = word.strip_suffix(".value").unwrap_or(word);
+                word.replace(['_', '.'], " ")
+            } else {
+                word.to_owned()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Determiners an object phrase may already start with.
+const DETERMINERS: &[&str] = &[
+    "the", "a", "an", "each", "every", "all", "both", "its", "this",
+];
+
+/// A reading named from its value and what its test did (derived):
+/// "79.1 ms — treatment-debug-logging latency capture" is "the 79.1 ms
+/// treatment-debug-logging latency capture"; "0 hits — Search Corvin edition
+/// index for errata and …" is "the empty search of the Corvin edition index
+/// for errata"; "102 ms — Revert the named toggle" is "the 102 ms reading
+/// after “Revert the named toggle”".
+pub(crate) fn reading_phrase(value: &str, label: &str) -> String {
+    let value = value.trim();
+    let empty = value
+        .split_whitespace()
+        .next()
+        .and_then(|n| n.parse::<f64>().ok())
+        .is_some_and(|n| n == 0.0);
+    let first = label.split_whitespace().next().unwrap_or_default();
+    let starts_upper = first.chars().next().is_some_and(char::is_uppercase);
+    if !starts_upper {
+        return format!("the {value} {}", first_words(label, 6));
+    }
+    if let Some((_, noun)) = ACTIVITY.iter().find(|(verb, _)| *verb == first) {
+        let rest = label[first.len()..].trim_start();
+        // The object, up to a second clause: "X for errata and conformance
+        // statements" keeps "X for errata".
+        let object = rest.split(" and ").next().unwrap_or(rest);
+        // "Read reported p99 from retained benchmark JSON": what was read,
+        // not where from.
+        let object = if *noun == "reading" {
+            object.split(" from ").next().unwrap_or(object)
+        } else {
+            object
+        };
+        let object = first_words(&field_words(object.trim()), 7);
+        let lead = object
+            .split_whitespace()
+            .next()
+            .unwrap_or_default()
+            .to_lowercase();
+        let object = if DETERMINERS.contains(&lead.as_str()) {
+            lower_first(&object)
+        } else {
+            format!("the {object}")
+        };
+        return if empty {
+            format!("the empty {noun} of {object}")
+        } else {
+            format!("the {value} {noun} of {object}")
+        };
+    }
+    format!("the {value} reading after “{}”", first_words(label, 5))
 }
 
 const GRID_PREPS: &[&str] = &[
@@ -606,11 +695,15 @@ pub(crate) fn gap_heading(c: &Case, g: &Value) -> Option<String> {
                 }
                 None => ": something it relies on changed".into(),
             };
-            format!("Recheck the {kind} {}{what}", name(0))
+            let subject = match subj.first() {
+                Some(s) if kind_of(s) == "comparison" || kind_of(s) == "cmp" => {
+                    format!("comparison of {}", comparison_name(c, s))
+                }
+                _ => format!("{kind} {}", name(0)),
+            };
+            format!("Recheck the {subject}{what}")
         }
-        "observation.validity_context_missing" => {
-            format!("Assess whether {} is valid", name(0))
-        }
+        "observation.validity_context_missing" => format!("Check {}", name(0)),
         "artifact.repeated_identical_bytes" => {
             "Use the repeated file, or stop collecting it".into()
         }
@@ -626,9 +719,12 @@ pub(crate) fn gap_heading(c: &Case, g: &Value) -> Option<String> {
         "case.ready_to_close_without_retrospective" => {
             "Record a retrospective before closing".into()
         }
-        "comparison.stale_dependency_revision" => {
-            format!("Recheck the comparison {}", name(0))
-        }
+        "comparison.stale_dependency_revision" => match subj.first() {
+            Some(s) if c.rec(s).is_some() => {
+                format!("Recheck the comparison of {}", comparison_name(c, s))
+            }
+            _ => format!("Recheck the comparison {}", name(0)),
+        },
         "conclusion.causal_claim_without_rival_account" => {
             format!("Record a rival explanation for {}", name(0))
         }

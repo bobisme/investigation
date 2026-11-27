@@ -263,11 +263,22 @@ impl<'a> Model<'a> {
     /// An observation's validity: the assessed state, else the recorded one.
     pub(crate) fn validity(&self, rid: &str) -> String {
         let c = &self.c;
-        c.rec(rid)
+        let state = c
+            .rec(rid)
             .and_then(|rec| rec.path(&["measurement_validity", "state"]).s())
             .or_else(|| c.body(rid).at("validity").s())
-            .unwrap_or("unknown")
-            .to_owned()
+            .unwrap_or("unknown");
+        // "Valid" only by the recorder's own word: the product's
+        // observation.validity_context_missing gap says no assessment
+        // establishes it yet, so the reading is held back as evidence.
+        let unassessed = c.d.frontier.at("gaps").arr().iter().any(|g| {
+            g.at("rule_id").as_str() == Some("observation.validity_context_missing")
+                && subjects(g).iter().any(|s| s == rid)
+        });
+        if state == "valid" && unassessed {
+            return "valid_unassessed".into();
+        }
+        state.to_owned()
     }
 
     /// The evidence path from an observation to the exact bytes it cites.
