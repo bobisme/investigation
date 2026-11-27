@@ -1,6 +1,7 @@
-//! `investigation web` against the binary (ADR 0025, slice 1): the token and
-//! cookie, the Host check, GET only, no writes, and every route of two
-//! scenario cases. A browser smoke test runs when a Chromium is available.
+//! `investigation web` against the binary (ADR 0025): the token and cookie,
+//! the Host check, GET only, no writes, every route of two scenario cases,
+//! and the live event stream against commits made by another process. The
+//! browser tests run when a Chromium is available.
 
 use std::{
     collections::BTreeMap,
@@ -10,7 +11,7 @@ use std::{
     os::unix::process::ExitStatusExt,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use serde_json::Value;
@@ -62,7 +63,7 @@ struct Server {
     token: String,
     start: Value,
     /// `name=value` of the session cookie, once the token has been spent.
-    session: std::cell::OnceCell<String>,
+    session: std::sync::OnceLock<String>,
 }
 
 impl Server {
@@ -90,7 +91,7 @@ impl Server {
             port,
             token,
             start,
-            session: std::cell::OnceCell::new(),
+            session: std::sync::OnceLock::new(),
         }
     }
 
@@ -238,6 +239,7 @@ fn a_request_without_the_token_or_cookie_gets_403() {
         "/app.css",
         &format!("/case/{case}/"),
         &format!("/case/{case}/view.json"),
+        &format!("/case/{case}/events"),
     ] {
         assert_eq!(
             server
@@ -619,6 +621,262 @@ fn evidence_reaches_the_page_only_as_json_text() {
     );
 }
 
+// ---- live updates ----------------------------------------------------------
+
+/// One open event stream, read as the page's EventSource reads it.
+struct Events {
+    reader: BufReader<TcpStream>,
+    /// Comment lines (heartbeats) seen so far.
+    comments: usize,
+}
+
+impl Events {
+    fn open(server: &Server, case: &str) -> Self {
+        let mut stream = TcpStream::connect(("127.0.0.1", server.port)).unwrap();
+        write!(
+            stream,
+            "GET /case/{case}/events HTTP/1.1\r\nHost: {}\r\nCookie: {}\r\nAccept: text/event-stream\r\n\r\n",
+            server.host(),
+            server.cookie()
+        )
+        .unwrap();
+        let mut reader = BufReader::new(stream);
+        let mut head = String::new();
+        loop {
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            if line == "\r\n" || line.is_empty() {
+                break;
+            }
+            head.push_str(&line);
+        }
+        assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+        assert!(
+            head.to_ascii_lowercase()
+                .contains("content-type: text/event-stream"),
+            "{head}"
+        );
+        assert!(head.contains("Content-Security-Policy: default-src 'self'"));
+        assert!(!head.to_ascii_lowercase().contains("content-length"));
+        Self {
+            reader,
+            comments: 0,
+        }
+    }
+
+    /// The next `changed` event's data within `timeout`, or `None`. Panics
+    /// if the stream ends.
+    fn changed(&mut self, timeout: Duration) -> Option<Value> {
+        let deadline = Instant::now() + timeout;
+        let mut event = String::new();
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return None;
+            }
+            self.reader.get_ref().set_read_timeout(Some(left)).unwrap();
+            let mut line = String::new();
+            match self.reader.read_line(&mut line) {
+                Ok(0) => panic!("the event stream ended"),
+                Ok(_) => {}
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) =>
+                {
+                    return None;
+                }
+                Err(error) => panic!("{error}"),
+            }
+            let line = line.trim_end_matches('\n');
+            if line.starts_with(':') {
+                self.comments += 1;
+            } else if let Some(name) = line.strip_prefix("event: ") {
+                event = name.to_owned();
+            } else if let Some(data) = line.strip_prefix("data: ")
+                && event == "changed"
+            {
+                return Some(serde_json::from_str(data).unwrap());
+            }
+        }
+    }
+
+    /// Every `changed` event until the stream is quiet for `quiet`.
+    fn drain(&mut self, quiet: Duration) -> Vec<Value> {
+        std::iter::from_fn(|| self.changed(quiet)).collect()
+    }
+}
+
+/// The case's last event sequence, from its journal directory.
+fn head(workspace: &Path, case: &str) -> u64 {
+    fs::read_dir(workspace.join("state/cases").join(case).join("events"))
+        .unwrap()
+        .filter_map(|entry| {
+            entry
+                .unwrap()
+                .file_name()
+                .to_str()?
+                .strip_suffix(".json")?
+                .parse()
+                .ok()
+        })
+        .max()
+        .unwrap()
+}
+
+/// A note committed by another process, and how long the commit took.
+fn note(workspace: &Path, text: &str) -> Duration {
+    let at = Instant::now();
+    investigation(workspace, &["note", text]);
+    at.elapsed()
+}
+
+#[test]
+fn a_commit_by_another_process_reaches_a_stream_older_than_the_read_timeout_within_2_s() {
+    let (_dir, workspace, case, server) = scenario_server("research");
+    let mut events = Events::open(&server, &case);
+    let first = events
+        .changed(Duration::from_secs(60))
+        .expect("the current version first");
+    assert_eq!(first["version"], 1);
+    assert_eq!(first["head"], head(&workspace, &case));
+    // Longer than the 10 s read timeout a short request gets: the stream reads nothing.
+    std::thread::sleep(Duration::from_secs(11));
+    assert!(
+        events.changed(Duration::from_millis(10)).is_none(),
+        "no change, no event"
+    );
+    let at = Instant::now();
+    note(&workspace, "A commit while the viewer follows the case");
+    let changed = events
+        .changed(Duration::from_secs(10))
+        .expect("a changed event");
+    let took = at.elapsed();
+    eprintln!("commit to changed event: {took:?}");
+    assert!(took < Duration::from_secs(2), "{took:?}");
+    assert_eq!(changed["version"], 2);
+    assert_eq!(changed["head"], head(&workspace, &case));
+    // view.json serves that version.
+    let view = server.get(&format!("/case/{case}/view.json"));
+    assert_eq!(view.header("x-view-version"), Some("2"));
+    assert_eq!(
+        view.header("x-view-head").map(str::to_owned),
+        Some(head(&workspace, &case).to_string())
+    );
+    assert_eq!(view.json()["meta"]["sequence"], changed["head"]);
+}
+
+#[test]
+fn a_burst_of_commits_costs_a_few_rebuilds() {
+    let (_dir, workspace, case, server) = scenario_server("research");
+    let mut events = Events::open(&server, &case);
+    let first = events.changed(Duration::from_secs(60)).unwrap();
+    let at = Instant::now();
+    for n in 0..10 {
+        note(&workspace, &format!("Burst note {n}"));
+    }
+    let burst = at.elapsed();
+    let seen = events.drain(Duration::from_secs(3));
+    let last = seen.last().expect("at least one changed event");
+    let rebuilds = last["version"].as_u64().unwrap() - first["version"].as_u64().unwrap();
+    eprintln!(
+        "10 commits in {burst:?}: {rebuilds} rebuilds, {} events",
+        seen.len()
+    );
+    // One rebuild per second at most, plus the one after the burst.
+    let bound = burst.as_secs() + 2;
+    assert!(
+        (1..=bound).contains(&rebuilds) && rebuilds <= 4,
+        "{rebuilds} rebuilds for 10 commits in {burst:?}"
+    );
+    assert_eq!(
+        last["head"],
+        head(&workspace, &case),
+        "the last build saw every commit"
+    );
+}
+
+#[test]
+fn a_viewer_that_follows_the_case_does_not_delay_a_commit_beyond_one_read() {
+    let (_dir, workspace, case, server) = scenario_server("research");
+    let commits = |label: &str| {
+        let mut times: Vec<Duration> = (0..6)
+            .map(|n| {
+                let took = note(&workspace, &format!("{label} {n}"));
+                // Let the viewer rebuild between commits, as an agent's pace does.
+                std::thread::sleep(Duration::from_millis(700));
+                took
+            })
+            .collect();
+        times.sort();
+        times
+    };
+    let alone = commits("Alone");
+    // One read of the case, as the viewer makes it after a commit.
+    let read = {
+        let at = Instant::now();
+        assert_eq!(server.get(&format!("/case/{case}/view.json")).status, 200);
+        at.elapsed()
+    };
+    let mut events = Events::open(&server, &case);
+    events.changed(Duration::from_secs(60)).unwrap();
+    // A page that follows the case and a second one that polls the view.
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let followed = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            while !stop.load(std::sync::atomic::Ordering::SeqCst) {
+                assert_eq!(server.get(&format!("/case/{case}/view.json")).status, 200);
+                std::thread::sleep(Duration::from_millis(200));
+            }
+        });
+        let times = commits("Followed");
+        stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        times
+    });
+    let rebuilds = events.drain(Duration::from_secs(2)).len();
+    eprintln!(
+        "commit alone {alone:?}; one read {read:?}; commit with a viewer {followed:?}; {rebuilds} rebuilds"
+    );
+    assert!(rebuilds >= 1, "the viewer rebuilt while it followed");
+    let worst = *followed.last().unwrap();
+    let bound = *alone.last().unwrap() + read + Duration::from_millis(500);
+    assert!(
+        worst <= bound,
+        "a commit took {worst:?} with a viewer; alone at most {:?}, one read {read:?}",
+        alone.last().unwrap()
+    );
+}
+
+#[test]
+fn sigterm_ends_an_open_stream_cleanly() {
+    let (_dir, _workspace, case, mut server) = scenario_server("research");
+    let mut events = Events::open(&server, &case);
+    events.changed(Duration::from_secs(60)).unwrap();
+    let pid = server.child.id().to_string();
+    assert!(
+        Command::new("kill")
+            .args(["-TERM", &pid])
+            .status()
+            .unwrap()
+            .success()
+    );
+    server.child.wait().unwrap();
+    // An orderly end of stream (FIN), not a reset: the page sees it end and retries.
+    events
+        .reader
+        .get_ref()
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    let mut rest = Vec::new();
+    events
+        .reader
+        .read_to_end(&mut rest)
+        .expect("an end of stream, not a reset");
+    // Only the blank line that ended the last event was left unread.
+    assert!(rest.iter().all(u8::is_ascii_whitespace), "{rest:?}");
+}
+
 #[test]
 fn sigterm_stops_the_server() {
     let (_dir, _workspace, _case, mut server) = scenario_server("research");
@@ -638,10 +896,14 @@ fn sigterm_stops_the_server() {
     );
 }
 
-// ---- browser smoke test ---------------------------------------------------
+// ---- browser tests ---------------------------------------------------------
+//
+// The page holds an event stream open, so `--dump-dom` (which waits for the
+// network to settle) never finishes. The tests drive the browser through
+// the DevTools protocol instead, over a minimal WebSocket client.
 
 /// A Chromium to drive: `INVESTIGATION_TEST_CHROME`, or Playwright's
-/// download under the home folder. `None` skips the browser test.
+/// download under the home folder. `None` skips the browser tests.
 fn chromium() -> Option<PathBuf> {
     if let Some(path) = std::env::var_os("INVESTIGATION_TEST_CHROME") {
         return Some(PathBuf::from(path));
@@ -660,43 +922,227 @@ fn chromium() -> Option<PathBuf> {
     found.pop()
 }
 
-/// The page's DOM after it has fetched and laid out the view.
-fn rendered(chrome: &Path, profile: &Path, url: &str) -> String {
-    let output = Command::new(chrome)
-        .args([
-            "--headless=old",
-            "--no-sandbox",
-            "--disable-gpu",
-            "--no-first-run",
-            "--no-default-browser-check",
-            "--disable-background-networking",
-            "--disable-component-update",
-            "--disable-default-apps",
-            "--disable-extensions",
-            "--disable-sync",
-            "--disable-field-trial-config",
-            "--disable-client-side-phishing-detection",
-            "--metrics-recording-only",
-            "--password-store=basic",
-            "--use-mock-keychain",
-            "--disable-features=OptimizationHints,MediaRouter,Translate,AutofillServerCommunication",
-            "--virtual-time-budget=3000",
-            "--dump-dom",
-        ])
-        .arg(format!("--user-data-dir={}", profile.display()))
-        .arg(url)
-        .stderr(Stdio::null())
-        .output()
-        .unwrap();
-    String::from_utf8_lossy(&output.stdout).into_owned()
+/// One headless Chromium and a DevTools connection to its page.
+struct Browser {
+    child: Child,
+    socket: TcpStream,
+    next_id: u64,
 }
+
+impl Browser {
+    fn launch(chrome: &Path, profile: &Path, width: u32, height: u32) -> Self {
+        fs::create_dir_all(profile).unwrap();
+        let child = Command::new(chrome)
+            .args([
+                "--headless",
+                "--no-sandbox",
+                "--disable-gpu",
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--disable-background-networking",
+                "--disable-component-update",
+                "--disable-default-apps",
+                "--disable-extensions",
+                "--disable-sync",
+                "--disable-field-trial-config",
+                "--metrics-recording-only",
+                "--password-store=basic",
+                "--use-mock-keychain",
+                "--disable-features=OptimizationHints,MediaRouter,Translate,AutofillServerCommunication",
+                "--remote-debugging-port=0",
+                &format!("--window-size={width},{height}"),
+            ])
+            .arg(format!("--user-data-dir={}", profile.display()))
+            .arg("about:blank")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        // Chromium writes its port to the profile once it listens.
+        let active = profile.join("DevToolsActivePort");
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let port: u16 = loop {
+            if let Some(port) = fs::read_to_string(&active)
+                .ok()
+                .and_then(|text| text.lines().next()?.parse().ok())
+            {
+                break port;
+            }
+            assert!(Instant::now() < deadline, "Chromium did not start");
+            std::thread::sleep(Duration::from_millis(50));
+        };
+        let targets = http_get(port, "/json/list");
+        let targets: Value = serde_json::from_str(&targets).unwrap();
+        let page = targets
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|target| target["type"] == "page")
+            .expect("a page target");
+        let url = page["webSocketDebuggerUrl"].as_str().unwrap();
+        let path = &url[url.find("/devtools/").unwrap()..];
+        let mut socket = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(60)))
+            .unwrap();
+        write!(
+            socket,
+            "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n"
+        )
+        .unwrap();
+        let mut head = Vec::new();
+        let mut byte = [0u8];
+        while !head.ends_with(b"\r\n\r\n") {
+            socket.read_exact(&mut byte).unwrap();
+            head.push(byte[0]);
+        }
+        assert!(
+            head.starts_with(b"HTTP/1.1 101"),
+            "{}",
+            String::from_utf8_lossy(&head)
+        );
+        Self {
+            child,
+            socket,
+            next_id: 0,
+        }
+    }
+
+    fn send(&mut self, text: &str) {
+        let payload = text.as_bytes();
+        let mut frame = vec![0x81u8];
+        match payload.len() {
+            len @ 0..=125 => frame.push(0x80 | u8::try_from(len).unwrap()),
+            len @ 126..=65535 => {
+                frame.push(0x80 | 126);
+                frame.extend(u16::try_from(len).unwrap().to_be_bytes());
+            }
+            len => {
+                frame.push(0x80 | 127);
+                frame.extend((len as u64).to_be_bytes());
+            }
+        }
+        // A client must mask its frames; a zero mask leaves the bytes as they are.
+        frame.extend([0u8; 4]);
+        frame.extend(payload);
+        self.socket.write_all(&frame).unwrap();
+    }
+
+    /// The next whole text message.
+    fn receive(&mut self) -> String {
+        let mut message = Vec::new();
+        loop {
+            let mut head = [0u8; 2];
+            self.socket.read_exact(&mut head).unwrap();
+            let mut len = u64::from(head[1] & 0x7f);
+            if len == 126 {
+                let mut bytes = [0u8; 2];
+                self.socket.read_exact(&mut bytes).unwrap();
+                len = u64::from(u16::from_be_bytes(bytes));
+            } else if len == 127 {
+                let mut bytes = [0u8; 8];
+                self.socket.read_exact(&mut bytes).unwrap();
+                len = u64::from_be_bytes(bytes);
+            }
+            let mut payload = vec![0u8; usize::try_from(len).unwrap()];
+            self.socket.read_exact(&mut payload).unwrap();
+            let opcode = head[0] & 0x0f;
+            if matches!(opcode, 0 | 1) {
+                message.extend(payload);
+                if head[0] & 0x80 != 0 {
+                    return String::from_utf8(message).unwrap();
+                }
+            }
+        }
+    }
+
+    /// Call one DevTools method and return its result.
+    fn call(&mut self, method: &str, params: Value) -> Value {
+        self.next_id += 1;
+        let id = self.next_id;
+        self.send(&serde_json::json!({"id": id, "method": method, "params": params}).to_string());
+        loop {
+            let reply: Value = serde_json::from_str(&self.receive()).unwrap();
+            if reply["id"] == id {
+                assert!(reply["error"].is_null(), "{method}: {reply}");
+                return reply["result"].clone();
+            }
+        }
+    }
+
+    /// The value of a page expression; promises are awaited.
+    fn eval(&mut self, expression: &str) -> Value {
+        let result = self.call(
+            "Runtime.evaluate",
+            serde_json::json!({"expression": expression, "returnByValue": true, "awaitPromise": true}),
+        );
+        assert!(
+            result["exceptionDetails"].is_null(),
+            "{expression}: {result}"
+        );
+        result["result"]["value"].clone()
+    }
+
+    /// Wait until a page expression is true.
+    fn wait(&mut self, expression: &str, timeout: Duration) -> bool {
+        let deadline = Instant::now() + timeout;
+        while Instant::now() < deadline {
+            if self.eval(&format!("!!({expression})")) == Value::Bool(true) {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        false
+    }
+
+    fn open(&mut self, url: &str) {
+        self.call("Page.navigate", serde_json::json!({"url": url}));
+    }
+}
+
+impl Drop for Browser {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// A body from a plain HTTP GET to Chromium's DevTools port.
+fn http_get(port: u16, path: &str) -> String {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    write!(
+        stream,
+        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+    )
+    .unwrap();
+    // Chromium may keep the connection open: read the head, then Content-Length bytes.
+    let mut reader = BufReader::new(stream);
+    let mut length = 0;
+    loop {
+        let mut line = String::new();
+        reader.read_line(&mut line).unwrap();
+        if line == "\r\n" || line.is_empty() {
+            break;
+        }
+        if let Some((key, value)) = line.split_once(':')
+            && key.eq_ignore_ascii_case("content-length")
+        {
+            length = value.trim().parse().unwrap();
+        }
+    }
+    let mut body = vec![0u8; length];
+    reader.read_exact(&mut body).unwrap();
+    String::from_utf8(body).unwrap()
+}
+
+/// The page has laid out a screen, or said it could not.
+const LAID_OUT: &str =
+    "document.querySelector('main#view h2') || document.querySelector('.load-error')";
 
 #[test]
 fn every_section_and_a_record_of_each_kind_renders_in_a_browser() {
     let Some(chrome) = chromium() else {
-        eprintln!(
-            "skipped: no Chromium (set INVESTIGATION_TEST_CHROME to run the browser smoke test)"
-        );
+        eprintln!("skipped: no Chromium (set INVESTIGATION_TEST_CHROME to run the browser tests)");
         return;
     };
     for scenario in ["debug", "choice"] {
@@ -719,14 +1165,31 @@ fn every_section_and_a_record_of_each_kind_renders_in_a_browser() {
                     let profile = dir.path().join(format!("profile-{n}"));
                     let (chrome, workspace) = (&chrome, &workspace);
                     scope.spawn(move || {
+                        // The token works once: one browser spends it, then moves between screens.
+                        let server = Server::start(workspace, &[]);
+                        let mut browser = Browser::launch(chrome, &profile, 1280, 900);
+                        let url = server.start["url"].as_str().unwrap();
                         chunk
                             .iter()
-                            .filter_map(|route| {
-                                // Each page load spends a one-time token, so each gets its own server.
-                                let server = Server::start(workspace, &[]);
-                                let url = server.start["url"].as_str().unwrap();
-                                let dom = rendered(chrome, &profile, &format!("{url}#{route}"));
-                                let ok = dom.contains("<main id=\"view\"")
+                            .enumerate()
+                            .filter_map(|(i, route)| {
+                                if i == 0 {
+                                    browser.open(&format!("{url}#{route}"));
+                                } else {
+                                    browser.eval(&format!(
+                                        "location.hash = {}",
+                                        Value::from(route.as_str())
+                                    ));
+                                }
+                                let at = Value::from(format!("#{route}"));
+                                let ready = browser.wait(
+                                    &format!("location.hash === {at} && ({LAID_OUT})"),
+                                    Duration::from_secs(30),
+                                );
+                                let dom = browser.eval("document.documentElement.outerHTML");
+                                let dom = dom.as_str().unwrap_or_default();
+                                let ok = ready
+                                    && dom.contains("<main id=\"view\"")
                                     && dom.contains("<h2")
                                     && !dom.contains("class=\"load-error\"");
                                 (!ok).then(|| {
@@ -744,4 +1207,73 @@ fn every_section_and_a_record_of_each_kind_renders_in_a_browser() {
         });
         assert!(failures.is_empty(), "{failures:#?}");
     }
+}
+
+#[test]
+fn a_live_update_keeps_the_screen_the_scroll_and_open_disclosures() {
+    let Some(chrome) = chromium() else {
+        eprintln!("skipped: no Chromium (set INVESTIGATION_TEST_CHROME to run the browser tests)");
+        return;
+    };
+    let (dir, workspace, case, server) = scenario_server("debug");
+    let view = server.get(&format!("/case/{case}/view.json")).json();
+    let route = view["records"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .find(|route| route.starts_with("obs-"))
+        .unwrap()
+        .clone();
+    // A short window, so the record screen scrolls.
+    let mut browser = Browser::launch(&chrome, &dir.path().join("profile"), 900, 420);
+    // The test's own GET spent the token: the browser gets a second server.
+    drop(server);
+    let server = Server::start(&workspace, &[]);
+    let url = server.start["url"].as_str().unwrap().to_owned();
+    browser.open(&format!("{url}#{route}"));
+    assert!(browser.wait(LAID_OUT, Duration::from_secs(60)));
+    assert!(browser.wait(
+        "document.getElementById('app').getAttribute('data-version') === '1' && document.getElementById('live').dataset.state === 'live'",
+        Duration::from_secs(10)
+    ));
+    // Open the record's "ID and commands" and scroll to it.
+    let before = browser.eval(
+        "(() => { const d = document.querySelector('#view details.ids'); d.open = true; d.scrollIntoView(); \
+         return { y: Math.round(scrollY), heading: document.querySelector('#view h2').textContent }; })()",
+    );
+    assert!(
+        before["y"].as_u64().unwrap() > 0,
+        "the screen scrolls: {before}"
+    );
+    let at = Instant::now();
+    note(&workspace, "A note while the page is open");
+    assert!(
+        browser.wait(
+            "document.getElementById('app').getAttribute('data-version') === '2'",
+            Duration::from_secs(10)
+        ),
+        "the page did not update"
+    );
+    eprintln!("commit to re-rendered page: {:?}", at.elapsed());
+    let after = browser.eval(
+        "({ y: Math.round(scrollY), hash: location.hash, heading: document.querySelector('#view h2').textContent, \
+           open: document.querySelector('#view details.ids').open, live: document.getElementById('live').textContent })",
+    );
+    assert_eq!(after["hash"], format!("#{route}"), "{after}");
+    assert_eq!(after["heading"], before["heading"], "{after}");
+    assert_eq!(after["y"], before["y"], "{after}");
+    assert_eq!(after["open"], true, "{after}");
+    assert!(after["live"].as_str().unwrap().contains("Live"), "{after}");
+    // Without the server, the page says it is disconnected and greys what it shows.
+    drop(server);
+    assert!(
+        browser.wait(
+            "document.getElementById('live').dataset.state !== 'live' && !document.getElementById('stale-banner').hidden \
+             && document.body.classList.contains('is-stale')",
+            Duration::from_secs(10)
+        ),
+        "no disconnected state"
+    );
+    let live = browser.eval("document.getElementById('live').textContent");
+    assert!(live.as_str().unwrap().contains("Disconnected"), "{live}");
 }

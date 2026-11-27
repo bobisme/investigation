@@ -39,6 +39,6 @@ What each step does:
 5. `vault render` writes the casebook into `casework/vault/` from the verified snapshot. Start at `casework/vault/Start Here.md`.
 6. `export` writes `report/case-report.md` and `report/export-manifest.json`, which lists the snapshot, the audience and the digest of each file.
 
-To read the case in the browser, run `investigation --workspace casework web`. It prints a local URL, opens it, and serves a read-only view until you press Ctrl-C.
+To read the case in the browser, run `investigation --workspace casework web`. It prints a local URL, opens it, and serves a read-only view until you press Ctrl-C. The page updates live while you or an agent record into the case.
 
 Next, record an observation with `investigation schema observation.add --format json` for the payload shape, or learn the method on a worked case with `investigation demo ./demo-case --scenario debug`. Agents read `investigation docs agents`; programs that record runs read `investigation docs producer`.

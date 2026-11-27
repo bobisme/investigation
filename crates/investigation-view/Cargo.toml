@@ -16,3 +16,7 @@ workspace = true
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = "=1.0.149"
 sha2 = "=0.10.9"
+
+[dev-dependencies]
+# The head watcher's tests write a fake journal.
+tempfile = "3.27"

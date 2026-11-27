@@ -2,6 +2,13 @@
 // prototypes/case-viewer/app.js, variant A). It fetches view.json, which the
 // server builds in Rust, and derives nothing itself. Record text is always set
 // with textContent; nothing from the data is parsed as HTML.
+//
+// The page follows the case: the server's event stream (events) sends
+// `changed` with the version of each new build; the page then fetches the
+// view again and lays it out in place, keeping the screen, the scroll
+// position, the open disclosures and the search, and marks for a few seconds
+// the records that were added or changed. Without the stream it says so and
+// never presents what it shows as current.
 (function () {
   'use strict';
   var app = document.getElementById('app');
@@ -12,14 +19,19 @@
     p.textContent = message;
     app.appendChild(p);
   }
-  fetch('view.json', { credentials: 'same-origin', cache: 'no-store' }).then(function (response) {
-    return response.json().then(function (body) {
-      if (!response.ok) throw new Error(body && body.message ? body.message : 'The server answered ' + response.status + '.');
-      return body;
+  // One read of the view: its body and the version the server built.
+  function getView() {
+    return fetch('view.json', { credentials: 'same-origin', cache: 'no-store' }).then(function (response) {
+      return response.json().then(function (body) {
+        if (!response.ok) throw new Error(body && body.message ? body.message : 'The server answered ' + response.status + '.');
+        return { view: body, version: Number(response.headers.get('X-View-Version')) || 0 };
+      });
     });
-  }).then(start, function (error) { fail('The case could not be read: ' + error.message + ' Reload the page to try again.'); });
+  }
+  getView().then(function (got) { start(got.view, got.version); },
+    function (error) { fail('The case could not be read: ' + error.message + ' Reload the page to try again.'); });
 
-  function start(D) {
+  function start(D, version) {
   app.textContent = '';
   var R = D.records, S = D.sections, M = D.meta;
   var ST = {};
@@ -447,7 +459,7 @@
     if (s.remark) add(v, h('section', { 'class': 'notes', 'aria-labelledby': 'g-notes' }, [h('h4', { id: 'g-notes', text: 'Notes on this record' }),
       h('p', null, [s.remark, dmark(null, s.remarkNote), ' ', h('a', { href: '#conclusions', text: 'Questions' }), ' \u2192'])]));
 
-    add(v, h('p', { 'class': 'secondary', text: (M.recordedAt ? 'As recorded on ' + M.recordedAt + '.' : 'As recorded in the case journal.') + ' This page shows the case as it was when the page loaded; reload it to see later changes.' }));
+    add(v, h('p', { 'class': 'secondary', text: (M.recordedAt ? 'As recorded on ' + M.recordedAt + '.' : 'As recorded in the case journal.') + ' This page follows the case and updates when a record is added or changed.' }));
     return v;
   }
 
@@ -595,17 +607,29 @@
     }
   });
   var side = null;
-  add(app, h('header', { 'class': 'top' }, [h('p', { 'class': 'kicker', text: 'Case viewer · read only' }), h('h1', null, h('a', { href: '#summary', text: M.title })), searchBox]));
-  {
-    side = h('nav', { 'class': 'side', 'aria-label': 'Sections' }, h('ul', null, SIDEBAR.map(function (n) {
+  // The live state: a ticking "updated N s ago" (not announced), a polite announcer for changes of
+  // state, and a banner that says plainly when what is shown may be out of date.
+  var liveBox = h('p', { 'class': 'live', id: 'live', 'data-state': 'live' });
+  var announcer = h('p', { 'class': 'sr', role: 'status', 'aria-live': 'polite' });
+  var banner = h('div', { 'class': 'stale-banner', id: 'stale-banner', hidden: '' });
+  var titleLink = h('a', { href: '#summary', text: M.title });
+  add(app, h('header', { 'class': 'top' }, [h('p', { 'class': 'kicker', text: 'Case viewer · read only' }), h('h1', null, titleLink), liveBox, searchBox]));
+  add(app, [banner, announcer]);
+  function sideList() {
+    return h('ul', null, SIDEBAR.map(function (n) {
       var label = n === 'summary' ? 'Summary' : S[n].name;
       var count = n !== 'summary' && S[n].count !== undefined ? String(S[n].count) : '';
       return h('li', null, h('a', { href: '#' + n, 'data-section': n }, [h('span', { text: label }), count ? h('span', { 'class': 'n', text: count }) : null]));
     }).concat([h('li', { 'class': 'minor' }, h('a', { href: '#key', 'data-section': 'key', text: 'Status key' })),
-      h('li', { 'class': 'minor' }, h('a', { href: '#about', 'data-section': 'about', text: 'About' }))])));
+      h('li', { 'class': 'minor' }, h('a', { href: '#about', 'data-section': 'about', text: 'About' }))]));
+  }
+  {
+    side = h('nav', { 'class': 'side', 'aria-label': 'Sections' }, sideList());
     add(app, h('div', { 'class': 'layout' }, [side, view]));
   }
 
+  // initial: the first layout; false: after navigation (focus the heading); 'keep': a live
+  // update, which keeps the scroll position and the focus.
   function render(initial) {
     hideTip();
     if (query) { showSearch(); return; }
@@ -628,6 +652,7 @@
     }
     var cur = side && side.querySelector('a[aria-current]');
     if (cur && cur.parentNode && cur.parentNode.parentNode) { var ul = cur.parentNode.parentNode; ul.scrollLeft = Math.max(0, cur.offsetLeft - 16); }
+    if (initial === 'keep') return;
     window.scrollTo(0, 0);
     if (!initial) { var hd = node.querySelector('h2'); if (hd) hd.focus({ preventScroll: true }); }
   }
@@ -649,5 +674,159 @@
     }
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(done, fallback); else fallback();
   });
+
+  // ---- live updates --------------------------------------------------------
+  var FRESH_MS = 3600;
+  var state = 'live', since = Date.now(), source = null, fetching = false, again = false, retryTimer = null;
+  function ago(ms) {
+    var s = Math.max(0, Math.round(ms / 1000));
+    if (s < 60) return s + ' s ago';
+    if (s < 3600) return Math.floor(s / 60) + ' min ago';
+    return Math.floor(s / 3600) + ' h ago';
+  }
+  function tick() {
+    var when = ago(Date.now() - since);
+    liveBox.setAttribute('data-state', state);
+    liveBox.textContent = '';
+    if (state === 'live') {
+      add(liveBox, [h('span', { 'class': 'glyph', 'aria-hidden': 'true', text: '\u25cf' }), ' Live \u00b7 ', h('span', { 'class': 'when', text: 'updated ' + when })]);
+      liveBox.title = 'This page updates when the case changes.';
+    } else {
+      add(liveBox, [h('span', { 'class': 'glyph', 'aria-hidden': 'true', text: '\u25cb' }), state === 'closed' ? ' Disconnected \u00b7 ' : ' Disconnected, retrying \u00b7 ',
+        h('span', { 'class': 'when', text: 'last updated ' + when + ', may be out of date' })]);
+      liveBox.title = 'This page cannot reach the viewer, so what it shows may be out of date.';
+    }
+  }
+  function setState(next) {
+    if (next === state) return;
+    var was = state;
+    state = next;
+    document.body.classList.toggle('is-stale', state !== 'live');
+    banner.hidden = state === 'live';
+    banner.textContent = '';
+    if (state === 'lost') {
+      add(banner, [h('strong', { text: 'Disconnected from the viewer, retrying. ' }), 'This page may be out of date: it shows the case as it was at its last update.']);
+      announcer.textContent = 'Disconnected from the viewer; retrying. The page may be out of date.';
+    } else if (state === 'closed') {
+      add(banner, [h('strong', { text: 'Disconnected from the viewer. ' }), 'This page may be out of date. If the viewer was stopped, start investigation web again and open the URL it prints.']);
+      announcer.textContent = 'Disconnected from the viewer. The page may be out of date.';
+    } else if (was !== 'live') {
+      announcer.textContent = 'Reconnected; the page is up to date.';
+    }
+    tick();
+  }
+  setInterval(tick, 1000);
+  tick();
+
+  // Disclosures by their summary's words (counts ignored) and their place among equals.
+  function detailsKeys(each) {
+    var seen = {};
+    Array.prototype.forEach.call(view.querySelectorAll('details'), function (d) {
+      var s = d.querySelector('summary');
+      var k = (s ? s.textContent : '').replace(/[0-9]+/g, '#');
+      seen[k] = (seen[k] || 0) + 1;
+      each(d, k + '\u0000' + seen[k]);
+    });
+  }
+  function sig(r) { return [r.rev, (r.badges || []).join(','), r.title, r.subtitle].join('|'); }
+  function sideCounts() {
+    var out = {};
+    SIDEBAR.forEach(function (n) { if (S[n] && S[n].count !== undefined) out[n] = S[n].count; });
+    return out;
+  }
+  function tag(el, word) {
+    el.classList.add('fresh');
+    el.setAttribute('data-fresh', word.toLowerCase());
+    add(el, h('span', { 'class': 'fresh-tag', text: word }));
+  }
+  // Mark what this update added or changed, then let the marks fade.
+  function markFresh(fresh, counts) {
+    var marked = 0;
+    Object.keys(fresh).forEach(function (id) {
+      var word = fresh[id] === 'new' ? 'New' : 'Changed';
+      Array.prototype.forEach.call(view.querySelectorAll('a[href="#' + CSS.escape(id) + '"]'), function (a) {
+        if (a.closest('.crumbs')) return;
+        tag(a.classList.contains('row') || a.classList.contains('line-link') ? a : (a.closest('li') || a), word);
+        marked++;
+      });
+    });
+    var here = decodeURIComponent(location.hash.replace(/^#/, ''));
+    if (fresh[here] && !query) { var hd = view.querySelector('h2'); if (hd) { tag(hd, fresh[here] === 'new' ? 'New' : 'Changed'); marked++; } }
+    var now = sideCounts();
+    Object.keys(now).forEach(function (n) {
+      if (counts[n] === now[n]) return;
+      var a = side.querySelector('a[data-section="' + n + '"]');
+      if (a) { a.classList.add('fresh'); a.setAttribute('data-fresh', 'changed'); }
+    });
+    setTimeout(function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.fresh'), function (el) { el.classList.remove('fresh'); el.removeAttribute('data-fresh'); });
+      Array.prototype.forEach.call(document.querySelectorAll('.fresh-tag'), function (el) { el.remove(); });
+    }, FRESH_MS);
+    return marked;
+  }
+  // Lay out a new version in place.
+  function apply(got) {
+    var oldR = R, counts = sideCounts(), y = window.scrollY, opened = {};
+    detailsKeys(function (d, k) { if (d.open) opened[k] = true; });
+    D = got.view; R = D.records; S = D.sections; M = D.meta;
+    ST = {};
+    D.status.forEach(function (s) { ST[s[0]] = s.slice(1); });
+    INDEX = null;
+    version = got.version;
+    since = Date.now();
+    titleLink.textContent = M.title;
+    side.replaceChild(sideList(), side.firstChild);
+    render('keep');
+    detailsKeys(function (d, k) { if (opened[k]) d.open = true; });
+    window.scrollTo(window.scrollX, y);
+    var fresh = {}, added = 0, changed = 0;
+    Object.keys(R).forEach(function (id) {
+      if (!oldR[id]) { fresh[id] = 'new'; added++; } else if (sig(oldR[id]) !== sig(R[id])) { fresh[id] = 'changed'; changed++; }
+    });
+    markFresh(fresh, counts);
+    app.setAttribute('data-version', String(version));
+    if (added || changed) announcer.textContent = 'Case updated: ' + (added ? added + ' new' : '') + (added && changed ? ', ' : '') + (changed ? changed + ' changed' : '') + '.';
+  }
+  function refetch() {
+    if (fetching) { again = true; return; }
+    fetching = true;
+    getView().then(function (got) {
+      fetching = false;
+      if (got.version !== version) apply(got);
+      if (source && source.readyState === 1) setState('live');
+      if (again) { again = false; refetch(); }
+    }, function () {
+      fetching = false;
+      again = false;
+      setState('lost');
+    });
+  }
+  function connect() {
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+    source = new EventSource('events');
+    var reconnect = state !== 'live';
+    source.addEventListener('open', function () {
+      // After a loss, read the view again even when the version looks the same.
+      if (reconnect || state !== 'live') refetch();
+      reconnect = false;
+    });
+    source.addEventListener('changed', function (ev) {
+      var d;
+      try { d = JSON.parse(ev.data); } catch (e) { return; }
+      if (d.version !== version) refetch(); else if (!fetching) setState('live');
+    });
+    source.addEventListener('error', function () {
+      if (source.readyState === 2) {
+        // The server refused the stream (or is gone for good): try again slowly.
+        setState('closed');
+        source.close();
+        retryTimer = setTimeout(connect, 5000);
+      } else {
+        setState('lost');
+      }
+    });
+  }
+  app.setAttribute('data-version', String(version));
+  if (window.EventSource) connect();
   }
 })();

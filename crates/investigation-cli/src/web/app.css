@@ -2,12 +2,12 @@
 /* Case file. Cool paper, ink-teal accent; serif for statements, sans for the interface, mono for handles and bytes.
    Sticky header with search, section rail on the left, one reading column. Records read as label | content rows; the summary puts labels above content. */
 :root{--bg:#f1f1ef;--surface:#fafaf9;--sunken:#e6e6e3;--ink:#2b2b2a;--muted:#646462;--line:#d6d6d3;--accent:#2b2b2a;
---good:#2c5a41;--bad:#8a2d28;--warn:#6b5215;--info:#384d69;--mark:#dededa;--shadow:rgb(0 0 0 / .22);
+--good:#2c5a41;--bad:#8a2d28;--warn:#6b5215;--info:#384d69;--mark:#dededa;--shadow:rgb(0 0 0 / .22);--fresh:#f2e2a0;--fresh-edge:#a8862a;
 --display:'Newsreader',Georgia,'Times New Roman',serif;--body:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;--mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme='light']){--bg:#1a1a1a;--surface:#222221;--sunken:#141414;--ink:#d9d9d6;--muted:#9c9c99;--line:#3a3a39;--accent:#d9d9d6;
---good:#a3c9b1;--bad:#e2a6a1;--warn:#d8c38f;--info:#adbed5;--mark:#474745;--shadow:rgb(0 0 0 / .22);color-scheme:dark}}
+--good:#a3c9b1;--bad:#e2a6a1;--warn:#d8c38f;--info:#adbed5;--mark:#474745;--shadow:rgb(0 0 0 / .22);--fresh:#56491f;--fresh-edge:#b59a4a;color-scheme:dark}}
 :root[data-theme='dark']{--bg:#1a1a1a;--surface:#222221;--sunken:#141414;--ink:#d9d9d6;--muted:#9c9c99;--line:#3a3a39;--accent:#d9d9d6;
---good:#a3c9b1;--bad:#e2a6a1;--warn:#d8c38f;--info:#adbed5;--mark:#474745;--shadow:rgb(0 0 0 / .22);color-scheme:dark}
+--good:#a3c9b1;--bad:#e2a6a1;--warn:#d8c38f;--info:#adbed5;--mark:#474745;--shadow:rgb(0 0 0 / .22);--fresh:#56491f;--fresh-edge:#b59a4a;color-scheme:dark}
 *{box-sizing:border-box}
 html{font-size:118.75%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.6 var(--body)}
@@ -275,3 +275,20 @@ table.matrix thead th a{display:-webkit-box;-webkit-box-orient:vertical;-webkit-
 .picker li a:hover{background:var(--sunken)}
 .picker .handle{display:block;font:400 .78rem var(--mono);color:var(--muted)}
 .load-error{margin:32px 0;color:var(--bad)}
+
+/* Live state: the header says whether the page follows the case; a lost connection greys the page and says so. */
+header.top .live{grid-column:1;margin:4px 0 0;font:500 .72rem/1.4 var(--mono);color:var(--muted)}
+header.top .live .glyph{color:var(--good)}
+header.top .live:not([data-state='live']){color:var(--bad);font-weight:600}
+header.top .live:not([data-state='live']) .glyph{color:var(--bad)}
+header.top .live:not([data-state='live']) .when{color:var(--muted);font-weight:400;font-style:italic}
+.stale-banner{margin:14px 0 0;padding:10px 14px;border:1px solid var(--bad);border-left-width:4px;border-radius:3px;background:var(--surface)}
+.stale-banner[hidden]{display:none}
+@media (max-width:640px){.stale-banner{position:sticky;top:0;z-index:5;margin-top:8px;box-shadow:0 2px 6px var(--shadow)}}
+body.is-stale #view,body.is-stale nav.side{opacity:.5;filter:grayscale(1)}
+/* Records added or changed by the last update: a highlight and a word that fade after a few seconds. */
+.fresh-tag{display:inline-block;margin-left:8px;padding:0 5px;border:1px solid var(--fresh-edge);border-radius:3px;background:var(--fresh);color:var(--ink);font:600 .62rem/1.5 var(--mono);text-transform:uppercase;letter-spacing:.08em;vertical-align:middle;white-space:nowrap}
+@keyframes fresh-fade{0%,45%{background-color:var(--fresh)}100%{background-color:transparent}}
+@keyframes fresh-tag-fade{0%,75%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:no-preference){.fresh{animation:fresh-fade 3.6s ease-out 1 both}.fresh-tag{animation:fresh-tag-fade 3.6s ease-in 1 both}}
+@media (prefers-reduced-motion:reduce){.fresh{background-color:var(--fresh);outline:1px solid var(--fresh-edge)}}

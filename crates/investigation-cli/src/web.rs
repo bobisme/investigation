@@ -1,17 +1,30 @@
-//! `investigation web`: a read-only case viewer in the browser (ADR 0025,
-//! slice 1).
+//! `investigation web`: a live, read-only case viewer in the browser
+//! (ADR 0025).
 //!
 //! The command serves one page per case on `127.0.0.1`. Each load of a case
 //! gathers the case's reads in-process, through the functions `brief`,
 //! `next`, `frontier`, `blindspots`, `retrospective`, `show` and
 //! `evidence read` run, all pinned to one snapshot, and turns them into a
 //! [`investigation_view::CaseView`]. The page lays that view out and derives
-//! nothing. The page is static per load: slice 2 adds the head watcher.
+//! nothing.
+//!
+//! Each opened case has one [`investigation_view::watch::Watch`]: it looks
+//! at the case's head every 500 ms without reading a file and, while a page
+//! follows the case, rebuilds the view after a commit, at most once a
+//! second. `view.json` serves the watcher's current build. `events` is a
+//! server-sent event stream that sends `changed` with the new head and
+//! version after each new build, and a comment heartbeat every 15 s.
 //!
 //! The server is a minimal `std::net` HTTP/1.1 server (docs/dependencies.md):
 //! one request per connection, `GET` only, a 128-bit token exchanged once for
 //! an `HttpOnly`, `SameSite=Strict` cookie, a `Host` check against DNS
-//! rebinding, a strict Content-Security-Policy and no CORS headers.
+//! rebinding, a strict Content-Security-Policy and no CORS headers. Each
+//! connection has its own thread. At most [`MAX_CONNECTIONS`] short requests
+//! are served at once, with a 10 s timeout to read the request head; an event
+//! stream leaves that pool once its request is admitted, has no read timeout,
+//! and counts against [`MAX_STREAMS`] instead. On Ctrl-C or SIGTERM the
+//! process ends with the default action, and the kernel closes every stream
+//! with an orderly shutdown (FIN), so a page sees the stream end and retries.
 
 use std::{
     collections::BTreeMap,
@@ -21,7 +34,7 @@ use std::{
     path::PathBuf,
     process::{Command, Stdio},
     sync::{
-        Arc,
+        Arc, Mutex, PoisonError,
         atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::Duration,
@@ -33,8 +46,11 @@ use investigation_core::{
     identity::Id,
     wire::{ErrorCode, Failure},
 };
-use investigation_store::Store;
-use investigation_view::{Options, Reads};
+use investigation_store::{Store, store::exposure::event_path};
+use investigation_view::{
+    Options, Reads,
+    watch::{Built, Config, HeadFiles, Next, Watch},
+};
 use serde_json::{Value, json};
 
 use crate::{
@@ -44,7 +60,7 @@ use crate::{
 pub(crate) const AFTER_HELP: &str = "\
 The server listens on 127.0.0.1 only and answers GET requests only. It records nothing; like every read command, it may fill the workspace's disposable verification cache. The printed URL carries a random one-time token: its first use gives that browser a session cookie, and the token is refused after that, so a request without the cookie is refused. To open the viewer in a second browser, stop the server and start it again with --no-open, then paste the new URL there.
 
-Each load of a case reads it again, so reload the page to see later changes.
+The page follows the case live. While it is open, the server looks at the case's head every half second without reading the journal; after a commit it reads the case again, at most once a second, and the page updates in place. It keeps the screen, the scroll position and open sections, and marks for a few seconds what was added or changed. A page that loses the server says so, greys its timestamp and retries.
 
 Examples:
   investigation web
@@ -55,8 +71,18 @@ Next: investigation brief --format json";
 
 /// The longest request head the server reads.
 const MAX_HEAD: usize = 16 * 1024;
-/// Connections served at once; more wait in the listener's backlog.
+/// Short requests served at once; more get 503.
 const MAX_CONNECTIONS: usize = 16;
+/// Event streams open at once (one per open page); more get 503.
+const MAX_STREAMS: usize = 32;
+/// How long a short request may take to send its head.
+const READ_TIMEOUT: Duration = Duration::from_secs(10);
+/// The interval of the comment line an idle event stream sends.
+const HEARTBEAT: Duration = Duration::from_secs(15);
+/// How long `view.json` waits for a build of the case.
+const BUILD_TIMEOUT: Duration = Duration::from_secs(120);
+/// The reconnection delay an event stream asks the browser for, in ms.
+const RETRY_MS: u32 = 2000;
 /// The bound `brief` reads under, as large as the page needs.
 const BRIEF_MAX_BYTES: &str = "8000000";
 const FRONTIER_PAGE: &str = "500";
@@ -85,6 +111,9 @@ struct Server {
     session: String,
     cookie: String,
     case: Option<Id>,
+    /// One head watcher per case opened since the server started.
+    watches: Mutex<BTreeMap<Id, Arc<Watch<Vec<u8>>>>>,
+    streams: Arc<AtomicUsize>,
 }
 
 /// Start the server and serve until the process is stopped. It returns
@@ -120,6 +149,8 @@ pub(crate) fn run(global: &Global, args: Args) -> Result<crate::Output, Failure>
         token_used: AtomicBool::new(false),
         session,
         case,
+        watches: Mutex::new(BTreeMap::new()),
+        streams: Arc::new(AtomicUsize::new(0)),
     });
     let url = format!("http://127.0.0.1:{port}/?token={}", server.token);
     announce(&server, &url, cases.len())?;
@@ -129,20 +160,17 @@ pub(crate) fn run(global: &Global, args: Args) -> Result<crate::Output, Failure>
     let busy = Arc::new(AtomicUsize::new(0));
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
-        if busy.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
-            busy.fetch_sub(1, Ordering::SeqCst);
+        // The thread gives the place back when it ends, or when the
+        // request turns out to be an event stream.
+        let Some(short) = Slot::take(&busy, MAX_CONNECTIONS) else {
             let _ = respond(
                 stream,
                 Response::text(503, "The viewer is busy. Reload the page."),
             );
             continue;
-        }
+        };
         let server = Arc::clone(&server);
-        let busy = Arc::clone(&busy);
-        std::thread::spawn(move || {
-            serve(&server, stream);
-            busy.fetch_sub(1, Ordering::SeqCst);
-        });
+        std::thread::spawn(move || serve(&server, stream, short));
     }
     Err(Failure::new(
         ErrorCode::IoFailure,
@@ -277,14 +305,149 @@ fn reason(status: u16) -> &'static str {
     }
 }
 
-fn serve(server: &Server, mut stream: TcpStream) {
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
+/// One taken place in a connection pool, given back on drop.
+struct Slot(Arc<AtomicUsize>);
+
+impl Slot {
+    fn take(pool: &Arc<AtomicUsize>, limit: usize) -> Option<Self> {
+        if pool.fetch_add(1, Ordering::SeqCst) >= limit {
+            pool.fetch_sub(1, Ordering::SeqCst);
+            return None;
+        }
+        Some(Self(Arc::clone(pool)))
+    }
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Serve one connection. `short` is its place among the short requests; an
+/// admitted event stream gives it back and takes a stream place instead.
+fn serve(server: &Server, mut stream: TcpStream, short: Slot) {
+    let _ = stream.set_read_timeout(Some(READ_TIMEOUT));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(30)));
-    let response = match read_request(&mut stream) {
-        Ok(request) => route(server, &request),
-        Err(response) => response,
+    let request = match read_request(&mut stream) {
+        Ok(request) => request,
+        Err(response) => {
+            let _ = respond(stream, response);
+            return;
+        }
     };
-    let _ = respond(stream, response);
+    if let Some(refused) = admit(server, &request) {
+        let _ = respond(stream, refused);
+        return;
+    }
+    let events = request
+        .path
+        .strip_prefix("/case/")
+        .and_then(|rest| rest.strip_suffix("/events"));
+    let Some(case) = events else {
+        let _ = respond(stream, route(server, &request));
+        return;
+    };
+    let watch = match known_case(server, case)
+        .and_then(|known| known.map(|case| watch(server, case)).transpose())
+    {
+        Ok(Some(watch)) => watch,
+        Ok(None) => {
+            let _ = respond(
+                stream,
+                Response::text(404, "This workspace has no such case."),
+            );
+            return;
+        }
+        Err(failure) => {
+            let _ = respond(stream, Response::text(500, &failure.to_string()));
+            return;
+        }
+    };
+    drop(short);
+    let Some(_slot) = Slot::take(&server.streams, MAX_STREAMS) else {
+        let _ = respond(
+            stream,
+            Response::text(503, "Too many pages follow this viewer. Close one."),
+        );
+        return;
+    };
+    let _ = stream_events(stream, &watch);
+}
+
+/// The case's head watcher, started on first use. Its build reads the case
+/// as `view.json` used to on every load.
+fn watch(server: &Server, case: Id) -> Result<Arc<Watch<Vec<u8>>>, Failure> {
+    let mut watches = server
+        .watches
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    if let Some(watch) = watches.get(&case) {
+        return Ok(Arc::clone(watch));
+    }
+    let root = server.root.clone();
+    let options = Options {
+        display_workspace: root.to_string_lossy().into_owned(),
+    };
+    let watch = Watch::start(Config::default(), move || {
+        let reads = gather(&root, case).map_err(|failure| failure.to_string())?;
+        let sequence = reads.meta["snapshot"]["sequence"]
+            .as_u64()
+            .ok_or("The case's reads name no snapshot.")?;
+        let file = |sequence: u64| {
+            event_path(case, sequence)
+                .map(|path| root.join(path))
+                .unwrap_or_default()
+        };
+        let view = investigation_view::build(&reads, &options);
+        Ok(Built {
+            view: serde_json::to_vec(&view).map_err(|error| error.to_string())?,
+            files: HeadFiles {
+                sequence,
+                head: file(sequence),
+                next: file(sequence.saturating_add(1)),
+            },
+        })
+    })
+    .map_err(|error| Failure::new(ErrorCode::IoFailure, error.to_string()))?;
+    let watch = Arc::new(watch);
+    watches.insert(case, Arc::clone(&watch));
+    Ok(watch)
+}
+
+/// Follow one case as server-sent events until the page goes away or the
+/// watch stops: `changed` with the head and version of each new build (the
+/// current one first), and a comment line after each quiet [`HEARTBEAT`].
+fn stream_events(mut stream: TcpStream, watch: &Watch<Vec<u8>>) -> io::Result<()> {
+    // The stream reads nothing more; it waits only on the watcher.
+    stream.set_read_timeout(None)?;
+    let _ = stream.set_nodelay(true);
+    let subscription = watch.subscribe();
+    let head = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nConnection: close\r\n{SECURITY_HEADERS}\r\nretry: {RETRY_MS}\n\n"
+    );
+    stream.write_all(head.as_bytes())?;
+    stream.flush()?;
+    let mut version = 0;
+    loop {
+        match subscription.next(version, HEARTBEAT) {
+            Next::Changed(snapshot) => {
+                version = snapshot.version;
+                stream.write_all(changed_event(snapshot.head, snapshot.version).as_bytes())?;
+            }
+            Next::Quiet => stream.write_all(b": heartbeat\n\n")?,
+            Next::Stopped => return Ok(()),
+        }
+        stream.flush()?;
+    }
+}
+
+/// One `changed` event, as the page reads it.
+fn changed_event(head: u64, version: u64) -> String {
+    format!(
+        "event: changed\ndata: {}\n\n",
+        json!({"head": head, "version": version})
+    )
 }
 
 fn read_request(stream: &mut TcpStream) -> Result<Request, Response> {
@@ -331,11 +494,13 @@ fn read_request(stream: &mut TcpStream) -> Result<Request, Response> {
     })
 }
 
+/// The headers of every response, the event stream's included.
+const SECURITY_HEADERS: &str = "Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n\
+     X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nCache-Control: no-store\r\n";
+
 fn respond(mut stream: TcpStream, response: Response) -> io::Result<()> {
     let mut head = format!(
-        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\
-         Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n\
-         X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nCache-Control: no-store\r\n",
+        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n{SECURITY_HEADERS}",
         response.status,
         reason(response.status),
         response.content_type,
@@ -363,21 +528,24 @@ fn same_secret(given: &str, token: &str) -> bool {
             == 0
 }
 
-fn route(server: &Server, request: &Request) -> Response {
+/// The refusal or the token exchange that answers a request before any
+/// route: a foreign `Host`, a method other than `GET`, the token, or a
+/// missing or wrong session cookie. `None` admits the request.
+fn admit(server: &Server, request: &Request) -> Option<Response> {
     // DNS rebinding: a page on another name that resolves to 127.0.0.1.
     let host = request.header("Host").unwrap_or_default();
     let port = server.port;
     if host != format!("127.0.0.1:{port}") && host != format!("localhost:{port}") {
-        return Response::text(
+        return Some(Response::text(
             403,
             "This viewer answers only for 127.0.0.1 and localhost on its own port.",
-        );
+        ));
     }
     if request.method != "GET" {
-        return Response::text(
+        return Some(Response::text(
             405,
             "This viewer is read-only and answers GET requests only.",
-        );
+        ));
     }
     let given = request
         .query
@@ -385,16 +553,16 @@ fn route(server: &Server, request: &Request) -> Response {
         .find_map(|pair| pair.strip_prefix("token="));
     if let Some(given) = given {
         if !same_secret(given, &server.token) {
-            return Response::text(
+            return Some(Response::text(
                 403,
                 "The token does not match. Open the URL the web command printed.",
-            );
+            ));
         }
         if server.token_used.swap(true, Ordering::SeqCst) {
-            return Response::text(
+            return Some(Response::text(
                 403,
                 "This token was already used; it works once. To open the viewer in another browser, stop this server and start it again with --no-open, then open the new URL there.",
-            );
+            ));
         }
         let mut response = Response::redirect(&request.path);
         response.headers.push((
@@ -404,7 +572,7 @@ fn route(server: &Server, request: &Request) -> Response {
                 server.cookie, server.session
             ),
         ));
-        return response;
+        return Some(response);
     }
     let cookie = request
         .header("Cookie")
@@ -415,11 +583,15 @@ fn route(server: &Server, request: &Request) -> Response {
             (key == server.cookie).then_some(value)
         });
     if !cookie.is_some_and(|value| same_secret(value, &server.session)) {
-        return Response::text(
+        return Some(Response::text(
             403,
             "Open the URL the web command printed; it carries the token this viewer needs.",
-        );
+        ));
     }
+    None
+}
+
+fn route(server: &Server, request: &Request) -> Response {
     match request.path.as_str() {
         "/" => home(server),
         "/app.css" => Response::new(200, "text/css; charset=utf-8", include_str!("web/app.css")),
@@ -555,16 +727,32 @@ fn case_page(server: &Server, case: &str) -> Response {
 fn case_view(server: &Server, case: &str) -> Response {
     let built = known_case(server, case).and_then(|known| {
         let Some(case) = known else { return Ok(None) };
-        let reads = gather(&server.root, case)?;
-        let options = Options {
-            display_workspace: server.root.to_string_lossy().into_owned(),
-        };
-        Ok(Some(investigation_view::build(&reads, &options)))
+        Ok(Some(watch(server, case)?))
     });
-    match built {
-        Ok(Some(view)) => Response::json(200, &json!(view)),
-        Ok(None) => Response::json(404, &json!({"message": "This workspace has no such case."})),
-        Err(failure) => Response::json(500, &json!({"message": failure.to_string()})),
+    let watch = match built {
+        Ok(Some(watch)) => watch,
+        Ok(None) => {
+            return Response::json(404, &json!({"message": "This workspace has no such case."}));
+        }
+        Err(failure) => return Response::json(500, &json!({"message": failure.to_string()})),
+    };
+    match watch.current(BUILD_TIMEOUT) {
+        Ok(snapshot) => {
+            let mut response = Response::new(
+                200,
+                "application/json; charset=utf-8",
+                snapshot.view.clone(),
+            );
+            // The page compares these with the `changed` events it is sent.
+            response
+                .headers
+                .push(("X-View-Version", snapshot.version.to_string()));
+            response
+                .headers
+                .push(("X-View-Head", snapshot.head.to_string()));
+            response
+        }
+        Err(message) => Response::json(500, &json!({"message": message})),
     }
 }
 
