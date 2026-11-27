@@ -1,0 +1,629 @@
+// Case viewer prototype, variants A (sidebar app) and B (summary + drill-down).
+// Renders one view at a time from the embedded JSON. Record text is always set
+// with textContent; nothing from the data is parsed as HTML.
+(function () {
+  'use strict';
+  var D = JSON.parse(document.getElementById('case-data').textContent);
+  var app = document.getElementById('app');
+  var V = D.variant;
+  var R = D.records, S = D.sections, ST = D.status, M = D.meta;
+  var navCount = 0;
+  var HANDLE_NOTE = 'Short handles are a prototype; the product still uses the full ID.';
+
+  // ---- tiny DOM helpers -------------------------------------------------
+  function h(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      if (attrs[k] === null || attrs[k] === undefined || attrs[k] === false) continue;
+      if (k === 'text') n.textContent = attrs[k]; else n.setAttribute(k, attrs[k]);
+    }
+    add(n, kids);
+    return n;
+  }
+  function add(n, kids) {
+    if (kids === null || kids === undefined) return n;
+    if (!Array.isArray(kids)) kids = [kids];
+    kids.forEach(function (k) {
+      if (k === null || k === undefined || k === false) return;
+      n.appendChild(typeof k === 'string' || typeof k === 'number' ? document.createTextNode(String(k)) : k);
+    });
+    return n;
+  }
+  function st(key) { return ST[key] || [String(key).replace(/_/g, ' '), '·', 'muted', 'No explanation is defined for this label.']; }
+  // A status badge: a word and a shape, never colour alone. Focusable badges show their meaning.
+  function badge(key, focusable) {
+    var s = st(key);
+    return h('span', { 'class': 'badge tone-' + s[2], tabindex: focusable ? '0' : null, 'data-tip': s[3], 'data-tip-title': s[0] }, [
+      h('span', { 'class': 'glyph', 'aria-hidden': 'true', text: s[1] }), s[0],
+      focusable ? h('span', { 'class': 'sr', text: ' — ' + s[3] }) : null]);
+  }
+  function derivedTag(note) {
+    return h('span', { 'class': 'derived', tabindex: '0', 'data-tip': note || 'Worked out by this viewer; the product does not state it.', 'data-tip-title': 'Derived by this viewer' }, ['derived', h('span', { 'class': 'sr', text: ' — ' + (note || 'Worked out by this viewer; the product does not state it.') })]);
+  }
+  function link(id, text) {
+    if (!R[id] && !S[id]) return h('span', { text: text || id });
+    return h('a', { href: '#' + id, text: text || (R[id] ? R[id].short : S[id].name) });
+  }
+  function copyLine(label, cmd) {
+    return h('div', { 'class': 'cmd' }, [label ? h('p', { 'class': 'cmd-label', text: label }) : null,
+      h('div', { 'class': 'cmd-row' }, [h('code', { text: cmd }), h('button', { type: 'button', 'class': 'copy', 'data-copy': cmd, text: 'Copy' })])]);
+  }
+  function badges(id, focusable) {
+    var r = R[id];
+    return h('span', { 'class': 'badges' }, (r ? r.badges : []).map(function (b) { return badge(b, focusable); }));
+  }
+  // One row of a list: badges and a title, the whole row is the link.
+  function row(id, note, tag, groupBadge, over) {
+    var r = R[id];
+    if (!r) return h('li', { text: id });
+    var a = h('a', { href: '#' + id, 'class': 'row' }, [h('span', { 'class': 'badges' }, (over ? [over] : r.badges.slice(0, 1)).filter(function (b) { return b !== groupBadge; }).map(function (b) { return badge(b, false); })),
+      h('span', { 'class': 'row-title', title: r.short, text: r.short }),
+      tag ? h('span', { 'class': 'tag', text: tag }) : null, r.handle ? h('span', { 'class': 'handle', text: r.handle }) : null]);
+    return h('li', null, [a, note ? h('p', { 'class': 'row-note', text: note }) : null]);
+  }
+  function excerptFig(id, full) {
+    var x = R[id] && R[id].excerpt;
+    if (!x) return null;
+    var cap = h('figcaption', null, ['Exact text from ', x.src ? link(x.src, x.srcTitle) : x.srcTitle, x.where ? ', ' + x.where : '']);
+    var fig = h('figure', { 'class': 'excerpt' }, [cap, x.text !== null && x.text !== undefined ? h('pre', { text: x.text }) : h('p', { text: 'The bytes could not be read back.' }),
+      x.header ? h('p', { 'class': 'secondary' }, ['Column names in that file: ', h('code', { text: x.header })]) : null]);
+    if (full) {
+      fig.appendChild(h('details', { 'class': 'more' }, [h('summary', { text: 'Selector and file' }), h('ul', null, [
+        h('li', null, ['Selector: ' + x.selector + ', check ', badge(x.check, true)]),
+        h('li', null, ['Quote: ', badge(x.quote, true)]),
+        h('li', null, ['File: ', x.art ? link(x.art) : 'unknown'])]), copyLine('Read the bytes yourself:', x.cmd)]));
+    }
+    return fig;
+  }
+
+  // ---- blocks of a record screen ----------------------------------------
+  function block(b) {
+    var out = h('section', { 'class': 'block block-' + b.t });
+    if (b.h) out.appendChild(h('h3', null, [b.h, b.t === 'derived' || b.derived ? ' ' : null, b.t === 'derived' ? derivedTag(b.note) : (b.derived ? derivedTag(b.derived) : null)]));
+    switch (b.t) {
+      case 'text': out.appendChild(h('p', { text: b.v })); break;
+      case 'derived': if (!b.h) out.appendChild(derivedTag(b.note)); out.appendChild(h('p', { text: b.v })); break;
+      case 'list': out.appendChild(h('ul', null, b.v.map(function (v) { return h('li', { text: v }); }))); break;
+      case 'quote': out.appendChild(h('blockquote', { text: b.v })); break;
+      case 'refs':
+        if (b.lead) out.appendChild(h('p', { text: b.lead }));
+        var refRow = function (r) {
+          var li = row(r.id, null, null);
+          if (b.badges) { var old = li.querySelector('.badges'); if (old) old.parentNode.replaceChild(h('span', { 'class': 'badges' }, b.badges.map(function (k) { return badge(k, false); })), old); }
+          if (r.role) li.insertBefore(h('p', { 'class': 'role' + (b.roleText ? ' text' : ''), text: r.role }), li.firstChild);
+          if (r.ex) add(li, excerptFig(r.id, false));
+          return li;
+        };
+        var cut = b.v.length > 6 ? 5 : b.v.length;
+        out.appendChild(h('ul', { 'class': 'rows' }, b.v.slice(0, cut).map(refRow)));
+        if (cut < b.v.length) out.appendChild(h('details', { 'class': 'more show-all' }, [h('summary', { text: 'Show all ' + b.v.length + ' (' + (b.v.length - cut) + ' more)' }),
+          h('ul', { 'class': 'rows' }, b.v.slice(cut).map(refRow))]));
+        break;
+      case 'excerpt': add(out, excerptFig(b.id, true)); break;
+      case 'badges': out.appendChild(h('ul', { 'class': 'inline' }, b.v.map(function (p) { return h('li', null, [p[0] + ': ', badge(p[1], true)]); }))); break;
+      case 'rich': out.appendChild(h('p', null, b.v.map(function (p) { return typeof p === 'string' ? p : link(p.id); }))); break;
+      case 'synopsis':
+        out.className += ' synopsis ' + b.state;
+        out.firstChild.appendChild(document.createTextNode(' '));
+        out.firstChild.appendChild(badge(b.state, true));
+        add(out, [h('blockquote', { text: b.v }), b.why ? h('p', { text: b.why }) : null, diff(b.diff), b.ann ? h('p', null, link(b.ann, 'Open this synopsis')) : null]);
+        break;
+      case 'diff': add(out, diff(b.v, true)); break;
+      case 'table': out.appendChild(table(b)); break;
+      case 'matrix': out.appendChild(matrix(b)); break;
+      case 'lesson':
+        add(out, [h('p', { 'class': 'big', text: b.v }), h('p', null, [badge(b.label, true), ' ', badge(b.review, true), ' ',
+          derivedTag('The product labels lessons only as unreviewed proposals; this viewer derives the first label from the status of each record the lesson cites.')]),
+        h('p', null, [h('strong', { text: 'Applies when: ' }), b.applies || '']),
+        h('p', null, [h('strong', { text: 'Limits stated by its author: ' }), b.limits || '']),
+        h('p', { text: 'It rests on:' }),
+        h('ul', { 'class': 'rows' }, b.rests.map(function (x) {
+          var r = R[x.id];
+          return h('li', null, [h('a', { href: '#' + x.id, 'class': 'row' }, [badge(x.badge, false), h('span', { 'class': 'row-title', text: r ? r.short : x.id })]),
+            h('p', { 'class': 'row-note', text: x.what })]);
+        }))]);
+        break;
+    }
+    return out;
+  }
+  function diff(rows, open) {
+    if (!rows || !rows.length) return null;
+    var dl = h('dl', { 'class': 'diff' });
+    rows.forEach(function (r) {
+      add(dl, [h('dt', { text: r[0] }), h('dd', null, [h('span', { 'class': 'was', text: 'Was: ' }), r[1]]), h('dd', null, [h('span', { 'class': 'now', text: 'Now: ' }), r[2]])]);
+    });
+    if (open) return dl;
+    return h('details', { 'class': 'more' }, [h('summary', { text: 'What changed (' + rows.map(function (r) { return r[0]; }).join(', ') + ')' }), dl]);
+  }
+  // Options (rows, chosen first) against criteria (columns, hard first). Each cell is glyph + word and links to
+  // its comparison. Uncertain cells carry a "?" with the reason; they are lightly shaded, and on the uncertain view the result is also dotted-underlined (a shape, not only a colour).
+  var OUTCOME = { meets: 'Meets', partially_meets: 'Partly', fails: 'Fails', unknown: 'Unknown' };
+  function gridLink(x) {
+    var a = link(x.id, x.name);
+    if (x.full && x.full !== x.name) { a.setAttribute('title', x.full); a.setAttribute('aria-label', x.full); }
+    return a;
+  }
+  function matrix(b) {
+    var head = h('tr', null, [h('th', { scope: 'col', 'class': 'corner', text: 'Option' })].concat(b.cols.map(function (c) {
+      return h('th', { scope: 'col' }, [gridLink(c), c.hard ? h('span', { 'class': 'mark' }, [badge('hard', false)]) : null]);
+    })));
+    var rows = b.rows.map(function (r, i) {
+      return h('tr', { 'class': r.chosen ? 'chosen' : null }, [h('th', { scope: 'row' }, [gridLink(r), r.chosen ? h('span', { 'class': 'mark' }, [badge('chosen', false)]) : null])]
+        .concat(b.cells[i].map(function (cell, j) {
+          var label = b.cols[j].name + (b.cols[j].hard ? ' (hard)' : '');
+          var aria = (b.cols[j].full || b.cols[j].name) + (b.cols[j].hard ? ' (hard)' : '');
+          if (!cell) return h('td', { 'class': 'none', 'data-label': label }, [h('span', { 'class': 'muted', text: 'No comparison' })]);
+          var s = st(cell.outcome);
+          return h('td', { 'class': cell.unc ? 'unc' : null, 'data-label': label, title: aria }, [
+            h('a', { href: '#' + cell.id, 'class': 'cell tone-' + s[2] }, [h('span', { 'class': 'glyph', 'aria-hidden': 'true', text: s[1] }), ' ' + (OUTCOME[cell.outcome] || s[0])]),
+            cell.unc ? h('span', { 'class': 'q', tabindex: '0', 'data-tip': cell.why, 'data-tip-title': 'Uncertain' }, ['?', h('span', { 'class': 'sr', text: ' Uncertain: ' + cell.why })]) : null]);
+        })));
+    });
+    var cap = h('caption', null, ['Rows are options, the chosen one first; columns are criteria, hard ones first.' + (b.unc ? ' A "?" marks an uncertain comparison.' : '') + (b.labelNote ? ' Header labels are shortened ' : ''),
+      b.labelNote ? derivedTag(b.labelNote) : null]);
+    var t = h('table', { 'class': 'matrix' + (b.highlight ? ' hl' : '') }, [cap,
+      h('thead', null, head), h('tbody', null, rows)]);
+    return h('div', { 'class': 'matrix-wrap' }, t);
+  }
+  function table(b) {
+    var head = h('tr', null, [h('th', { scope: 'col', text: b.rk })].concat(b.cols.map(function (c) { return h('th', { scope: 'col', text: c }); })));
+    var body = b.rows.map(function (r) {
+      return h('tr', null, [h('th', { scope: 'row', text: r[0] })].concat(r[1].map(function (cell) {
+        return h('td', null, [cell.v].concat(cell.refs.map(function (id) { return [' ', link(id, '→ ' + (R[id] ? R[id].kind.toLowerCase() : 'record'))]; }).reduce(function (a, b) { return a.concat(b); }, [])));
+      })));
+    });
+    return h('div', { 'class': 'scroll' }, h('table', null, [h('caption', { text: 'Rows: ' + b.rk + '. Columns: ' + b.ck + '.' }), h('thead', null, head), h('tbody', null, body)]));
+  }
+
+  // ---- views ------------------------------------------------------------
+  function crumbs(section, here) {
+    var nav = h('nav', { 'class': 'crumbs', 'aria-label': 'Where you are' });
+    add(nav, h('button', { type: 'button', 'class': 'back', text: '← Back' }));
+    var trail = h('ol');
+    add(trail, h('li', null, link('summary', 'Summary')));
+    if (section && S[section] && section !== here) add(trail, h('li', null, link(section, S[section].name)));
+    add(trail, h('li', { 'aria-current': 'page', text: here && S[here] ? S[here].name : (here && R[here] ? R[here].kind : here) }));
+    add(nav, trail);
+    return nav;
+  }
+
+  function recordView(id) {
+    var r = R[id];
+    var v = h('article', { 'class': 'view record' });
+    add(v, [crumbs(r.section, id), h('p', { 'class': 'kicker' }, [r.kind, r.handle ? ' \u00b7 ' : null, r.handle ? h('span', { 'class': 'handle', title: HANDLE_NOTE, text: r.handle }) : null]),
+      h('h2', { tabindex: '-1', text: r.title })]);
+    if (r.badges.length) {
+      add(v, h('ul', { 'class': 'status' }, r.badges.map(function (k) {
+        return h('li', null, [badge(k, true), ' ', h('span', { 'class': 'meaning', text: st(k)[3] })]);
+      })));
+    }
+    if (r.subtitle) add(v, h('p', { 'class': 'subtitle', text: r.subtitle }));
+    // Group each block with the unlabelled blocks that continue it.
+    var units = [];
+    r.blocks.forEach(function (b) { if (b.h || !units.length) units.push([b]); else units[units.length - 1].push(b); });
+    var lead = r.lead || [];
+    var first = [], rest = [], minor = [];
+    lead.forEach(function (name) { units.forEach(function (u) { if (u[0].h === name && first.indexOf(u) < 0) first.push(u); }); });
+    units.forEach(function (u) {
+      if (first.indexOf(u) >= 0) return;
+      var b = u[0];
+      var short = u.length === 1 && ((b.t === 'text' && String(b.v).length <= 60) || (b.t === 'list' && b.v.length === 1 && String(b.v[0]).length <= 60));
+      (short ? minor : rest).push(u);
+    });
+    if (first.length) add(v, h('div', { 'class': 'lead' }, first.map(function (u) { return u.map(block); }).reduce(function (a, x) { return a.concat(x); }, [])));
+    rest.forEach(function (u) { u.forEach(function (b) { add(v, block(b)); }); });
+    if (minor.length === 1) { minor[0].forEach(function (b) { add(v, block(b)); }); minor = []; }
+    if (minor.length) {
+      var dl = h('dl', { 'class': 'details' });
+      minor.forEach(function (u) { var b = u[0]; add(dl, [h('dt', { text: b.h }), h('dd', { text: b.t === 'list' ? b.v[0] : b.v })]); });
+      add(v, h('details', { 'class': 'more details-box' }, [h('summary', { text: 'Details (' + minor.length + ')' }), dl]));
+    }
+    var ids = h('details', { 'class': 'more ids' }, [h('summary', { text: 'ID and commands' })]);
+    if (r.handle) add(ids, h('p', { 'class': 'secondary', text: 'Short handle ' + r.handle + '. ' + HANDLE_NOTE + ' Commands below use the full ID.' }));
+    if (r.rid) add(ids, copyLine('Full ID' + (r.rev ? ' (revision ' + r.rev + ')' : '') + ':', r.rid));
+    if (r.step) add(ids, h('p', { 'class': 'secondary', text: 'Accepted at step ' + r.step + ' of the case journal' + (r.recorded ? ', recorded ' + r.recorded : '') + '.' }));
+    r.cmds.forEach(function (c) { add(ids, copyLine(c[0] + ':', c[1])); });
+    add(v, ids);
+    return v;
+  }
+
+  function sectionView(name) {
+    var s = S[name];
+    var v = h('section', { 'class': 'view list' });
+    // One plain sentence on what the section is for; a derived grouping is marked inline.
+    add(v, [crumbs(null, name), h('h2', { tabindex: '-1' }, [s.name, s.count !== undefined ? h('span', { 'class': 'count', text: ' (' + s.count + ')' }) : null]),
+      s.intro ? h('p', { 'class': 'intro' }, [s.intro, s.derived ? ' ' : null, s.derived ? derivedTag(s.derived) : null]) : null]);
+    if (s.matrix) add(v, h('div', { 'class': 'group' }, [s.matrix.h ? h('h3', { text: s.matrix.h }) : null, matrix(s.matrix)]));
+    s.groups.forEach(function (g) {
+      if (!g.rows.length && !g.empty) return;
+      var list = h('ul', { 'class': 'rows' }, g.rows.map(function (id) { return row(id, null, g.tag ? g.tag[id] : null, g.badge, g.over ? g.over[id] : null); }));
+      var inner = [g.def ? h('p', { 'class': 'definition', text: g.def }) : null, g.rows.length ? list : h('p', { text: g.empty }), g.cmd ? copyLine(null, g.cmd) : null];
+      var head = [g.badge ? badge(g.badge, true) : null, g.badge ? ' ' : null, g.badge ? null : (g.link ? link(g.link, g.h) : g.h), h('span', { 'class': 'count', text: ' (' + g.rows.length + ')' }), g.derived ? ' ' : null, g.derived ? derivedTag(g.derived) : null];
+      if (g.old) add(v, h('details', { 'class': 'old' }, [h('summary', null, [g.h, h('span', { 'class': 'count', text: ' (' + g.rows.length + ')' })]), h('p', { 'class': 'definition', text: 'Kept as history; shown collapsed.' })].concat(inner)));
+      else add(v, h('div', { 'class': 'group' }, [h('h3', null, head)].concat(inner)));
+    });
+    if (s.stop) {
+      add(v, h('div', { 'class': 'group' }, [h('h3', { text: 'Or stop here' }), h('p', { text: s.stop.reason }),
+        h('ul', null, s.stop.alts.map(function (a) { return h('li', null, [a[0], h('details', { 'class': 'more' }, [h('summary', { text: 'Command' }), copyLine(null, a[1])])]); }))]));
+    }
+    if (s.audit && s.audit.length) {
+      add(v, h('div', { 'class': 'group' }, [h('h3', { text: 'Structural audit at this snapshot' }), h('ul', null, s.audit.map(function (a) {
+        return h('li', null, [a.v + ' (' + a.sev + '; on '].concat(a.refs.map(function (id, i) {
+          var l = a.labels && a.labels[i];
+          return [i ? ', ' : '', l ? parts([{ a: id, t: l, title: R[id] ? R[id].title : null }])[0] : link(id)];
+        }).reduce(function (x, y) { return x.concat(y); }, [])).concat([')']));
+      }))]));
+    }
+    if (s.limits && s.limits.length) add(v, h('details', { 'class': 'more' }, [h('summary', { text: 'What these gaps do not mean' }), h('ul', null, s.limits.map(function (l) { return h('li', { text: l }); }))]));
+    return v;
+  }
+
+  // The summary. In variant B every line is a link to one detail screen.
+  function line(label, target, content) {
+    var li = h('li', { 'class': 'line', 'data-line': label.replace(/[^A-Za-z]+/g, '-').toLowerCase() });
+    add(li, h('p', { 'class': 'label', text: label }));
+    add(li, target ? h('a', { href: '#' + target, 'class': 'line-link' }, content) : h('div', null, content));
+    return li;
+  }
+  // Three groups: the answer, how far to trust it, what is still open. Labels sit above their content.
+  function group(title, lines) {
+    var slug = 'g-' + title.replace(/[^A-Za-z]+/g, '-').toLowerCase().replace(/-+$/, '');
+    return h('section', { 'class': 'sgroup', 'aria-labelledby': slug }, [h('h3', { id: slug, 'class': 'sgroup-h', text: title }),
+      h('ul', { 'class': 'lines' }, lines)]);
+  }
+  function links(ids) {
+    var out = [];
+    ids.forEach(function (id, i) { if (i) out.push(', '); out.push(link(id)); });
+    return out;
+  }
+  function total(list) { return list.reduce(function (a, t) { return a + t[1]; }, 0); }
+  // A derived mark: a small superscript with its note as a tooltip. Numbered marks match a footnote.
+  function dmark(n, note) {
+    return h('sup', { 'class': 'dmark', tabindex: '0', 'data-tip': note, 'data-tip-title': 'Derived by this viewer' },
+      [n ? String(n) : '*', h('span', { 'class': 'sr', text: ' (derived: ' + note + ')' })]);
+  }
+  // Row text from the model: plain strings, and links that cover only a noun or a count.
+  function parts(list) {
+    return (list || []).map(function (p) {
+      if (typeof p === 'string') return p;
+      var a = link(p.a, p.t);
+      if (p.title) a.setAttribute('title', p.title);
+      if (p.t.length <= 20) a.classList.add('nw');
+      return a;
+    });
+  }
+  // A tally: a thin bar in the status colours, and the same counts as text, each with a matching swatch.
+  function tallyBar(bar) {
+    return h('span', { 'class': 'bar', 'aria-hidden': 'true' }, bar.map(function (x) {
+      var seg = h('span', { 'class': 'seg tone-' + st(x.k)[2] });
+      seg.style.flexGrow = String(x.n);
+      return seg;
+    }));
+  }
+  function tallyText(bar) {
+    var out = [];
+    bar.forEach(function (x, i) {
+      if (i) out.push(' \u00b7 ');
+      out.push(h('span', { 'class': 'count-item' }, [h('span', { 'class': 'swatch tone-' + st(x.k)[2], 'aria-hidden': 'true' }), x.n + ' ' + x.w]));
+    });
+    return out;
+  }
+  function trustRow(r) {
+    // The bar has its own column on the right, aligned across rows; a row without one lets its text use that column.
+    var text = h('span', { 'class': 'ttext' + (r.bar ? '' : ' wide') }, parts(r.parts).concat(r.bar ? tallyText(r.bar) : []).concat(parts(r.after))
+      .concat(r.mark ? [dmark(r.mark, D.summary.trust.notes[r.mark - 1])] : []));
+    return h('li', { 'class': 'trow', 'data-line': r.label.replace(/[^A-Za-z]+/g, '-').toLowerCase() },
+      [h('span', { 'class': 'tlabel', text: r.label }), text, r.bar ? tallyBar(r.bar) : null]);
+  }
+  // The current answer, with its caveat inside the card as a "but".
+  function answerCard(id, s) {
+    var li = h('li', { 'class': 'line answer', 'data-line': 'current-answer' });
+    add(li, h('p', { 'class': 'label', text: 'Current ' + s.answerKind }));
+    add(li, h('a', { href: '#' + id, 'class': 'line-link' }, [h('span', { 'class': 'big', text: R[id].title }), ' ', badges(id, false)]));
+    var b = s.but;
+    if (b && b.text) {
+      var named = b.conditions.filter(function (x) { return x.id && x.label; });
+      var but;
+      if (!b.contradiction.length && named.length && b.toRow) {
+        // The Conditions row below names them; the card says how many and jumps there.
+        var jump = h('a', { href: '#summary', 'class': 'jump', text: (named.length === 1 ? '1 condition is' : named.length + ' conditions are') + ' unresolved \u2192' });
+        jump.addEventListener('click', function (ev) {
+          var row = document.querySelector('li.trow[data-line="' + b.toRow + '"]');
+          if (!row) return;
+          ev.preventDefault();
+          row.setAttribute('tabindex', '-1');
+          row.scrollIntoView({ block: 'center' });
+          row.focus({ preventScroll: true });
+        });
+        but = h('div', { 'class': 'but' }, [h('p', null, [h('strong', { text: 'But ' }), jump])]);
+      } else if (!b.contradiction.length && named.length) {
+        // The conditions themselves, by short name, in place of "Material conditions remain unresolved".
+        var ls = [];
+        named.forEach(function (x, i) { if (i) ls.push(', '); ls.push(parts([{ a: x.id, t: x.label, title: x.title !== x.label ? x.title : null }])[0]); });
+        but = h('div', { 'class': 'but' }, [h('p', null, [h('strong', { text: 'But ' }), (named.length === 1 ? '1 condition is' : named.length + ' conditions are') + ' unresolved: ']
+          .concat(ls).concat(b.note ? [dmark(null, b.note)] : []))]);
+      } else {
+        but = h('div', { 'class': 'but' }, [h('p', null, [h('strong', { text: 'But: ' }), b.text])]);
+        // One short link to where the detail is, never a second copy of it.
+        if (b.contradiction.length) add(but, h('p', { 'class': 'see' }, ['See ', h('a', { href: '#' + b.contradiction[0], text: 'the contradicting reading' + (b.contradiction.length > 1 ? 's' : '') }), ' \u2192']));
+      }
+      add(li, but);
+    }
+    return li;
+  }
+  function openRow(it) {
+    var r = R[it.id];
+    if (it.links) {
+      // The stalled-blockers line: its heading links to the gap, and each blocker is its own link.
+      var parts = [];
+      it.links.forEach(function (l, i) { if (i) parts.push(', '); parts.push(h('a', { href: '#' + l.href, text: l.text })); });
+      return h('li', { 'class': 'split' }, [h('a', { href: '#' + it.id, 'class': 'row' }, [it.rank ? h('span', { 'class': 'rank', text: it.rank + '.' }) : null,
+        h('span', { 'class': 'badges' }, it.tags.map(function (t) { return badge(t, false); })), h('span', { 'class': 'row-title', text: r ? r.short : it.id })]),
+        h('p', { 'class': 'row-note' }, ['Blockers: '].concat(parts))]);
+    }
+    var title = r ? r.short : it.id;
+    var a = h('a', { href: '#' + it.id, 'class': 'row' }, [it.rank ? h('span', { 'class': 'rank', text: it.rank + '.' }) : null,
+      h('span', { 'class': 'badges' }, it.tags.map(function (t) { return badge(t, false); })),
+      h('span', { 'class': 'row-title', text: title }), r && r.handle ? h('span', { 'class': 'handle', text: r.handle }) : null]);
+    return h('li', null, [a]);
+  }
+  function summaryView() {
+    var s = D.summary;
+    var v = h('section', { 'class': 'view summary' });
+    add(v, [h('h2', { tabindex: '-1', 'class': 'sr', text: 'Summary' })]);
+
+    // 1. The answer.
+    var answer = [line('The question', s.questionId, [h('span', { 'class': 'big', text: s.question })])];
+    s.conclusion.forEach(function (id) { answer.push(answerCard(id, s)); });
+    if (!s.conclusion.length) answer.push(line('Current ' + s.answerKind, 'conclusions', ['No current ' + s.answerKind + ' is recorded.']));
+    add(v, group('The answer', answer));
+
+    // 2. How far to trust it: one aligned list, a row per facet, concerns first. Derived rows carry a
+    // numbered superscript; the notes sit once, as footnotes, under the list.
+    var t = s.trust;
+    if (t && t.rows.length) {
+      var sec = h('section', { 'class': 'sgroup trust', 'aria-labelledby': 'g-how-far-to-trust-it' }, [h('h3', { id: 'g-how-far-to-trust-it', 'class': 'sgroup-h', text: 'How far to trust it' }),
+        h('ul', { 'class': 'trust' }, t.rows.map(trustRow))]);
+      if (t.notes.length) add(sec, h('div', { 'class': 'footnotes' }, [h('p', { text: 'Worked out by this viewer, not recorded by the product:' }),
+        h('ol', null, t.notes.map(function (n, k) { return h('li', null, [h('sup', { text: String(k + 1) }), ' ', n]); }))]));
+      add(v, sec);
+    }
+
+    // 3. What is still open: next's ranked steps, then what next does not rank, then its stop option.
+    var ranked = s.open.filter(function (it) { return it.tier === 'next'; });
+    var rest = s.open.filter(function (it) { return it.tier !== 'next'; });
+    var openList = h('ul', { 'class': 'rows compact open' }, ranked.map(openRow));
+    if (rest.length) {
+      add(openList, h('li', { 'class': 'divider', 'aria-hidden': ranked.length ? null : 'true', text: 'Not ranked by the product' }));
+      rest.forEach(function (it) { add(openList, openRow(it)); });
+    }
+    add(v, group('What is still open', [h('li', { 'class': 'line', 'data-line': 'open-items' }, [
+      h('p', { 'class': 'label' }, ['Open items, ranked (', h('a', { href: '#next', text: String(s.open.length) }), ')']), openList])]));
+
+    // Notes on this record: things the viewer noticed. Nothing shows when there is nothing to note.
+    if (s.remark) add(v, h('section', { 'class': 'notes', 'aria-labelledby': 'g-notes' }, [h('h4', { id: 'g-notes', text: 'Notes on this record' }),
+      h('p', null, [s.remark, dmark(null, s.remarkNote), ' ', h('a', { href: '#conclusions', text: 'Questions' }), ' \u2192'])]));
+
+    if (V === 'b') {
+      // Reviews, synopses and lessons: one compact line of three links.
+      var ul = h('ul', { 'class': 'lines' });
+      var more = h('span', { 'class': 'browse' });
+      add(more, h('a', { href: '#synopses' }, [s.synopses[1] ? badge('stale', false) : badge('current', false), ' ' + s.synopses[1] + ' of ' + s.synopses[0] + ' synopses stale']));
+      if (s.latestChallenge) add(more, h('a', { href: '#' + s.latestChallenge }, ['Latest challenge ', badges(s.latestChallenge, false)]));
+      if (s.retro) {
+        var counts = {};
+        s.lessons.forEach(function (l) { counts[l] = (counts[l] || 0) + 1; });
+        add(more, h('a', { href: '#' + s.retro }, ['Retrospective: ' + s.lessons.length + ' lessons '].concat(Object.keys(counts).map(function (k) { return h('span', { 'class': 'pair' }, [badge(k, false), ' ' + counts[k]]); }))));
+      }
+      add(ul, line('Synopses, challenges and lessons', null, [more]));
+      add(ul, line('Everything else', null, [h('span', { 'class': 'browse' }, [
+        link('conclusions', S.conclusions.name), link('explanations', S.explanations.name), link('evidence', 'Evidence (' + S.evidence.count + ')'),
+        link('reviews', 'Reviews'), link('retrospectives', 'Retrospectives'), link('gaps', 'Gaps (' + s.gaps + ')'),
+        link('sources', 'Sources'), h('a', { href: '#key', text: 'Status key' }), h('a', { href: '#about', text: 'About' })])]));
+      add(v, group('Browse', Array.prototype.slice.call(ul.children)));
+    }
+    add(v, h('p', { 'class': 'secondary', text: (M.recordedAt ? 'As recorded on ' + M.recordedAt + '.' : 'As recorded in the case journal.') + ' This page is a snapshot; it does not change when the case does.' }));
+    return v;
+  }
+
+  function keyView() {
+    var v = h('section', { 'class': 'view' }, [crumbs(null, 'key'), h('h2', { tabindex: '-1', text: 'Status key' }),
+      h('p', { 'class': 'intro', text: 'Every status is a word and a shape, never colour alone. Labels for test groups, lessons and gaps are derived by this viewer.' })]);
+    var dl = h('dl', { 'class': 'key' });
+    Object.keys(ST).forEach(function (k) { add(dl, [h('dt', null, badge(k, false)), h('dd', { text: ST[k][3] })]); });
+    add(v, dl);
+    add(v, [h('h3', { text: 'Short handles' }), h('p', { text: 'Each record shows a short handle such as ' + (Object.keys(R).filter(function (k) { return R[k].handle; })[0] || 'obs-a7x') +
+      ': its kind and a ' + M.handleLength + '-character hash of its full ID, one length for the whole case. ' + HANDLE_NOTE })]);
+    add(v, h('h3', { text: 'Words used here and in the product' }));
+    var w = h('dl', { 'class': 'key' });
+    M.words
+      .forEach(function (p) { add(w, [h('dt', { text: p[0] }), h('dd', { text: p[1] })]); });
+    add(v, w);
+    return v;
+  }
+  function aboutView() {
+    return h('section', { 'class': 'view' }, [crumbs(null, 'about'), h('h2', { tabindex: '-1', text: 'About this page' }),
+      h('p', { text: 'A read-only prototype built from the JSON output of read-only investigation commands. It reads no case files directly and can change nothing.' }),
+      h('ul', null, [h('li', { text: 'Generated ' + M.generated + ' by ' + M.version + '.' }), h('li', null, ['Binary sha256 ', h('code', { text: M.sha256 })]),
+        h('li', null, ['Case snapshot: step ' + M.sequence + ', head ', h('code', { text: M.head })]), h('li', { text: 'Records read: ' + M.records + '.' }),
+        h('li', { text: 'Record handles use ' + M.handleLength + '-character hashes in the style of terseid. ' + HANDLE_NOTE })]),
+      h('p', null, ['Labels marked ', derivedTag(), ' are worked out by this viewer, not stated by the product: test groups, lesson labels, plain wording of gaps and next steps, links from rejected items to what replaced them when the product names nothing, the remark about open questions, the review sentence on the summary (validated, challenged), short gap headings, the Stalled tag, and Chosen or Not chosen on options.']),
+      h('details', { 'class': 'more' }, [h('summary', { text: 'Every command this page was built from' }), h('ol', { 'class': 'commands' }, M.commands.map(function (c) { return h('li', null, h('code', { text: c })); }))])]);
+  }
+
+  // ---- shell and routing -------------------------------------------------
+  var SIDEBAR = ['summary', 'conclusions', 'explanations', 'tests', 'evidence', 'synopses', 'reviews', 'retrospectives', 'gaps', 'sources'];
+  var view = h('main', { id: 'view' });
+
+  // ---- status tooltips: one floating box for every [data-tip] ------------
+  var tip = h('div', { id: 'tip', role: 'tooltip', hidden: '' });
+  document.body.appendChild(tip);
+  var tipFor = null;
+  function showTip(el) {
+    tipFor = el;
+    tip.textContent = '';
+    add(tip, [h('strong', { text: el.getAttribute('data-tip-title') || '' }), h('span', { text: el.getAttribute('data-tip') })]);
+    tip.style.left = '0px'; tip.style.top = '0px';
+    tip.hidden = false;
+    var r = el.getBoundingClientRect(), w = tip.offsetWidth, ht = tip.offsetHeight, vw = document.documentElement.clientWidth;
+    var x = Math.max(8, Math.min(r.left, vw - w - 8));
+    var y = r.bottom + 6;
+    if (y + ht > window.innerHeight - 8 && r.top - ht - 6 > 8) y = r.top - ht - 6;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  }
+  function hideTip() { tipFor = null; tip.hidden = true; }
+  function tipTarget(ev) { return ev.target && ev.target.closest ? ev.target.closest('[data-tip]') : null; }
+  document.addEventListener('mouseover', function (ev) { var el = tipTarget(ev); if (el) { if (el !== tipFor) showTip(el); } else if (tipFor) hideTip(); });
+  document.addEventListener('focusin', function (ev) { var el = tipTarget(ev); if (el) showTip(el); else if (tipFor) hideTip(); });
+  document.addEventListener('focusout', hideTip);
+  document.addEventListener('scroll', hideTip, true);
+
+  // ---- search: every word must appear in a record's title, handle, ID, status or text
+  var query = '';
+  var searchInput = h('input', { id: 'case-search', type: 'search', placeholder: 'Search records', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Search all records' });
+  var searchBox = h('div', { 'class': 'search', role: 'search' }, [searchInput, h('kbd', { 'aria-hidden': 'true', text: '/' })]);
+  var INDEX = null;
+  var TEXT_KEYS = ['h', 'v', 'lead', 'role', 'note', 'why', 'applies', 'limits', 'what', 'cols', 'rows', 'diff', 'rests'];
+  function flat(x, out) {
+    if (x === null || x === undefined) return;
+    if (typeof x === 'string') { if (x) out.push(x); return; }
+    if (Array.isArray(x)) { x.forEach(function (y) { flat(y, out); }); return; }
+    if (typeof x === 'object') TEXT_KEYS.forEach(function (k) { flat(x[k], out); });
+  }
+  function buildIndex() {
+    INDEX = Object.keys(R).map(function (id) {
+      var r = R[id], body = [];
+      flat(r.blocks, body);
+      if (r.excerpt) { flat(r.excerpt.text, body); flat(r.excerpt.srcTitle, body); }
+      var labels = (r.badges || []).map(function (b) { return st(b)[0]; });
+      return { id: id, title: r.title.toLowerCase(), head: [r.kind, r.handle || '', r.rid || ''].concat(labels).join(' | ').toLowerCase(),
+        body: body, lower: body.map(function (s) { return s.toLowerCase(); }) };
+    });
+  }
+  function search(q) {
+    if (!INDEX) buildIndex();
+    var terms = q.toLowerCase().split(' ').filter(Boolean);
+    var hits = [];
+    INDEX.forEach(function (e) {
+      var score = 0, piece = null;
+      for (var i = 0; i < terms.length; i++) {
+        var t = terms[i];
+        if (e.title.indexOf(t) >= 0) { score += 3; continue; }
+        if (e.head.indexOf(t) >= 0) { score += 2; continue; }
+        var p = null;
+        for (var j = 0; j < e.lower.length; j++) if (e.lower[j].indexOf(t) >= 0) { p = e.body[j]; break; }
+        if (p === null) return;
+        score += 1;
+        if (piece === null) piece = p;
+      }
+      hits.push({ id: e.id, score: score, piece: piece });
+    });
+    hits.sort(function (a, b) { return b.score - a.score; });
+    return { terms: terms, hits: hits };
+  }
+  function snippet(piece, terms) {
+    var low = piece.toLowerCase(), at = piece.length;
+    terms.forEach(function (t) { var k = low.indexOf(t); if (k >= 0 && k < at) at = k; });
+    var from = Math.max(0, at - 60), to = Math.min(piece.length, at + 140);
+    return (from > 0 ? '...' : '') + piece.slice(from, to) + (to < piece.length ? '...' : '');
+  }
+  function marked(text, terms, cls) {
+    var out = h('span', { 'class': cls });
+    var low = text.toLowerCase(), i = 0;
+    while (i < text.length) {
+      var at = -1, len = 0;
+      terms.forEach(function (t) { var k = low.indexOf(t, i); if (k >= 0 && (at < 0 || k < at)) { at = k; len = t.length; } });
+      if (at < 0) { add(out, text.slice(i)); break; }
+      if (at > i) add(out, text.slice(i, at));
+      add(out, h('mark', { text: text.slice(at, at + len) }));
+      i = at + len;
+    }
+    return out;
+  }
+  function showSearch() {
+    var res = search(query), n = res.hits.length;
+    var v = h('section', { 'class': 'view results' });
+    add(v, [h('p', { 'class': 'kicker', text: 'Search' }),
+      h('h2', { tabindex: '-1' }, [n + (n === 1 ? ' record matches ' : ' records match '), h('q', { text: query })])]);
+    if (!n) add(v, h('p', { 'class': 'intro', text: 'Nothing matches. Search looks at titles, handles, IDs, statuses and the text of every record, and every word has to appear.' }));
+    else add(v, h('ul', { 'class': 'rows' }, res.hits.map(function (x) {
+      var r = R[x.id];
+      var a = h('a', { href: '#' + x.id, 'class': 'row' }, [marked(r.title, res.terms, 'row-title'), badges(x.id, false),
+        h('span', { 'class': 'kind', text: r.kind }), r.handle ? h('span', { 'class': 'handle', text: r.handle }) : null]);
+      return h('li', null, [a, x.piece ? add(h('p', { 'class': 'row-note' }), marked(snippet(x.piece, res.terms), res.terms, null)) : null]);
+    })));
+    view.textContent = '';
+    view.appendChild(v);
+    document.title = 'Search: ' + query;
+    if (side) Array.prototype.forEach.call(side.querySelectorAll('a'), function (a) { a.removeAttribute('aria-current'); });
+  }
+  function clearSearch() { query = ''; searchInput.value = ''; }
+  searchInput.addEventListener('input', function () { query = searchInput.value.trim(); render(true); });
+  searchInput.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') { clearSearch(); render(true); searchInput.blur(); }
+    else if (ev.key === 'Enter') { var first = view.querySelector('.results a.row'); if (first) { ev.preventDefault(); first.click(); } }
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') hideTip();
+    if (ev.key === '/' && !ev.metaKey && !ev.ctrlKey && !ev.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName || '')) {
+      ev.preventDefault(); searchInput.focus(); searchInput.select();
+    }
+  });
+  var side = null;
+  add(app, h('header', { 'class': 'top' }, [h('p', { 'class': 'kicker', text: 'Case viewer prototype · read only' }), h('h1', null, h('a', { href: '#summary', text: M.title })), searchBox]));
+  if (V === 'a') {
+    side = h('nav', { 'class': 'side', 'aria-label': 'Sections' }, h('ul', null, SIDEBAR.map(function (n) {
+      var label = n === 'summary' ? 'Summary' : S[n].name;
+      var count = n !== 'summary' && S[n].count !== undefined ? String(S[n].count) : '';
+      return h('li', null, h('a', { href: '#' + n, 'data-section': n }, [h('span', { text: label }), count ? h('span', { 'class': 'n', text: count }) : null]));
+    }).concat([h('li', { 'class': 'minor' }, h('a', { href: '#key', 'data-section': 'key', text: 'Status key' })),
+      h('li', { 'class': 'minor' }, h('a', { href: '#about', 'data-section': 'about', text: 'About' }))])));
+    add(app, h('div', { 'class': 'layout' }, [side, view]));
+  } else {
+    add(app, view);
+  }
+
+  function render(initial) {
+    hideTip();
+    if (query) { showSearch(); return; }
+    var name = decodeURIComponent(location.hash.replace(/^#/, '')) || 'summary';
+    var node, title, section;
+    if (R[name]) { node = recordView(name); title = R[name].short; section = R[name].section; }
+    else if (S[name]) { node = sectionView(name); title = S[name].name; section = name; }
+    else if (name === 'key') { node = keyView(); title = 'Status key'; section = 'key'; }
+    else if (name === 'about') { node = aboutView(); title = 'About'; section = 'about'; }
+    else { node = summaryView(); title = 'Summary'; section = 'summary'; }
+    view.textContent = '';
+    view.appendChild(node);
+    document.title = title + ' · ' + M.title;
+    if (side) {
+      if (section === 'next' || section === 'blocked') section = 'summary';
+      if (section === 'comparisons' || section === 'uncertain-comparisons') section = 'explanations';
+      Array.prototype.forEach.call(side.querySelectorAll('a'), function (a) {
+        if (a.getAttribute('data-section') === section) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      });
+    }
+    var cur = side && side.querySelector('a[aria-current]');
+    if (cur && cur.parentNode && cur.parentNode.parentNode) { var ul = cur.parentNode.parentNode; ul.scrollLeft = Math.max(0, cur.offsetLeft - 16); }
+    window.scrollTo(0, 0);
+    if (!initial) { var hd = node.querySelector('h2'); if (hd) hd.focus({ preventScroll: true }); }
+  }
+  window.addEventListener('hashchange', function () { navCount++; clearSearch(); render(false); });
+  render(true);
+
+  document.addEventListener('click', function (ev) {
+    var hop = query ? ev.target.closest('a[href^="#"]') : null;
+    if (hop) { clearSearch(); if (hop.getAttribute('href') === location.hash) render(false); return; }
+    var back = ev.target.closest('button.back');
+    if (back) { if (navCount > 0) { navCount -= 2; history.back(); } else { location.hash = 'summary'; } return; }
+    var b = ev.target.closest('button.copy');
+    if (!b) return;
+    var t = b.getAttribute('data-copy');
+    function done() { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); }
+    function fallback() {
+      var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select();
+      try { document.execCommand('copy'); done(); } catch (e) { /* nothing to do */ } a.remove();
+    }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(done, fallback); else fallback();
+  });
+})();
