@@ -190,7 +190,7 @@ fn a_cold_reader_can_run_every_command_of_the_agent_instructions_in_order() {
                 .unwrap()
                 .to_owned();
             key = value["command_id"].as_str().unwrap().to_owned();
-            assert!(case.starts_with("case_") && source.starts_with("src_"));
+            assert!(case.starts_with("case-") && source.starts_with("src-"));
         }
         ran.push(shown);
     }
@@ -351,14 +351,8 @@ enum Example {
 /// Placeholders the examples use for values only the binary can supply,
 /// each with a valid value of the same shape. Nothing else is substituted.
 const PLACEHOLDERS: &[(&str, &str)] = &[
-    (
-        "\"HANDLE\"",
-        "\"handle_01890000-0000-7000-8000-000000000001\"",
-    ),
-    (
-        "\"handle_…\"",
-        "\"handle_01890000-0000-7000-8000-000000000001\"",
-    ),
+    ("\"HANDLE\"", "\"handle-000000000001\""),
+    ("\"handle_…\"", "\"handle-000000000001\""),
     (
         "\"sha256:HEX\"",
         "\"sha256:0000000000000000000000000000000000000000000000000000000000000000\"",

@@ -233,25 +233,14 @@ impl Casework {
     }
 }
 
-/// Every string in `value` shaped like a record ID: a lowercase kind, `_`,
-/// and a hyphenated 36-character UUID.
+/// Every string in `value` shaped like a record ID (ADR 0026): a known
+/// prefix, `-` and a lowercase base36 hash.
 fn ids_in(value: &Value, out: &mut BTreeSet<String>) {
     match value {
         Value::String(text) => {
-            if let Some((kind, uuid)) = text.split_once('_') {
-                let shaped = !kind.is_empty()
-                    && kind.bytes().all(|byte| byte.is_ascii_lowercase())
-                    && uuid.len() == 36
-                    && uuid.char_indices().all(|(index, character)| {
-                        if [8, 13, 18, 23].contains(&index) {
-                            character == '-'
-                        } else {
-                            character.is_ascii_hexdigit()
-                        }
-                    });
-                if shaped {
-                    out.insert(text.clone());
-                }
+            let shaped = text.parse::<investigation_core::identity::Id>().is_ok();
+            if shaped {
+                out.insert(text.clone());
             }
         }
         Value::Array(items) => items.iter().for_each(|item| ids_in(item, out)),
@@ -317,8 +306,8 @@ enum Object {
 
 const OBJECTS: [Object; 3] = [Object::Named, Object::Other, Object::Unknown];
 
-const UNKNOWN_CASE: &str = "case_00000000-0000-7000-8000-000000000000";
-const UNKNOWN_OBSERVATION: &str = "obs_00000000-0000-7000-8000-000000000000";
+const UNKNOWN_CASE: &str = "case-000000000000";
+const UNKNOWN_OBSERVATION: &str = "obs-000000000000";
 
 /// The write commands the fuzz sends, by `read_only::EFFECTS` path.
 const FUZZED: &[&str] = &[
@@ -514,8 +503,8 @@ impl Targeting {
                     .unwrap()
                     .to_owned()
             };
-            let case = find("case_");
-            let source = find("src_");
+            let case = find("case-");
+            let source = find("src-");
             let observed = casework.ok(
                 &[
                     "--case",
@@ -1262,7 +1251,7 @@ fn retention_reclaim_removes_only_bytes_of_the_case_it_names() {
             ]),
         ),
     ];
-    if shared.len() > "case_".len() {
+    if shared.len() > "case-".len() {
         probes.push((
             "an ambiguous prefix".into(),
             strings(&["--case", &shared, "retention", "reclaim", &art_a]),
@@ -1375,7 +1364,7 @@ fn every_write_command_retried_after_a_lost_response_is_recorded_exactly_once() 
         .unwrap()
         .iter()
         .map(|item| item["id"].as_str().unwrap())
-        .find(|id| id.starts_with("src_"))
+        .find(|id| id.starts_with("src-"))
         .unwrap()
         .to_owned();
     let observed = casework.ok(
@@ -1719,7 +1708,7 @@ fn every_write_command_retried_after_a_lost_response_is_recorded_exactly_once() 
         let phantom: Vec<&String> = answered
             .iter()
             .filter(|id| !known.contains_key(*id))
-            .filter(|id| !id.starts_with("tx_") && !id.starts_with("handle_"))
+            .filter(|id| !id.starts_with("tx-") && !id.starts_with("handle-"))
             .collect();
         if answered != original || !phantom.is_empty() {
             lost.push(format!(
@@ -1890,7 +1879,7 @@ fn each_ordinary_error_is_resolved_by_following_the_repair_it_returns() {
         let source = created
             .iter()
             .map(|item| item["id"].as_str().unwrap())
-            .find(|id| id.starts_with("src_"))
+            .find(|id| id.starts_with("src-"))
             .unwrap()
             .to_owned();
         let observed = casework.ok(
@@ -2076,7 +2065,23 @@ fn each_ordinary_error_is_resolved_by_following_the_repair_it_returns() {
     follow(&casework, &root, rejected.repair());
     let listed: Vec<String> =
         serde_json::from_value(rejected.body["error"]["actual"].clone()).unwrap();
-    assert_eq!(listed, casework.case_ids());
+    // Listed in creation order: the first event of each case.
+    let mut created = casework.case_ids();
+    created.sort_by_key(|case| {
+        let first = fs::read(
+            casework
+                .root
+                .join("state/cases")
+                .join(case)
+                .join("events/000000000001.json"),
+        )
+        .unwrap();
+        serde_json::from_slice::<Value>(&first).unwrap()["recorded_at"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    });
+    assert_eq!(listed, created);
     assert!(invoke(&root, &note(Some(&listed[0])), None).accepted());
     resolved.insert("CASE_REQUIRED", "a listed case selected".into());
 

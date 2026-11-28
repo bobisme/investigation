@@ -149,7 +149,7 @@ fn the_refusal_lists_bounded_case_ids_with_visible_titles() {
     // The repair still names no case: selection is never guessed.
     let argv = refused["error"]["repair"]["argv"].to_string();
     assert!(
-        argv.contains("onboard") && !argv.contains("case_"),
+        argv.contains("onboard") && !argv.contains("case-"),
         "{argv}"
     );
 }

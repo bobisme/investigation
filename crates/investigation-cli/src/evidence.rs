@@ -233,7 +233,7 @@ pub(crate) fn start(
     };
     // A dry run's records do not exist yet; its next write is the commit.
     if let (false, Some(case), Some(source)) =
-        (store.is_dry_run(), created("case_"), created("src_"))
+        (store.is_dry_run(), created("case-"), created("src-"))
     {
         // The v1 receipt `next` list holds local reads only, so the write
         // that should follow is published beside it as `next_write`.

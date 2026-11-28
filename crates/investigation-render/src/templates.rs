@@ -134,9 +134,7 @@ mod tests {
     const LATER: &str = "2026-11-22T08:30:00.000Z";
 
     fn id(kind: Kind, n: u64) -> Id {
-        format!("{}_018d87fc-5234-7000-8000-{n:012}", kind.prefix())
-            .parse()
-            .unwrap()
+        format!("{}-{n:012}", kind.prefix()).parse().unwrap()
     }
 
     fn reference(id: Id, revision: u64) -> Value {

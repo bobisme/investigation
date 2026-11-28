@@ -47,7 +47,7 @@
 //! unreviewed derivatives and raw captures never do. A public export
 //! rewrites identifiers in every planned file, and a rewritten attachment
 //! would no longer be the recorded evidence, so an attachment whose bytes
-//! hold any UUIDv7, any of the case's record IDs or its head hash is not
+//! hold any of the case's record IDs or its head hash is not
 //! copied at all, for every audience: `Omitted Data.md` says so beside a
 //! link to its note. Every copied attachment therefore passes any
 //! identifier rewrite unchanged and keeps its recorded digest.
@@ -442,20 +442,20 @@ fn extension(format: &str) -> &'static str {
     }
 }
 
-/// What a copied attachment must not hold: the 32-digit form of every
-/// record ID of the case, and the hex of its head hash.
+/// What a copied attachment must not hold: every record ID of the case,
+/// and the hex of its head hash.
 struct Identifiers {
-    simple: BTreeSet<String>,
+    ids: BTreeSet<Id>,
     head: String,
 }
 
 fn case_identifiers(input: &ExportInput<'_>) -> Identifiers {
     Identifiers {
-        simple: input
+        ids: input
             .case
             .state()
             .records()
-            .map(|record| record.header.id.uuid().simple().to_string())
+            .map(|record| record.header.id)
             .collect(),
         head: hex(&input.case.head().head_hash).to_owned(),
     }
@@ -465,60 +465,47 @@ fn hex(digest: &Digest) -> &str {
     digest.as_str().trim_start_matches("sha256:")
 }
 
-/// Whether `bytes` hold any hyphenated UUIDv7 (any case, any boundary), a
-/// case record ID in its 32-digit form or the case head hash.
+/// The IDs `bytes` hold in any letter case (ADR 0026).
+fn ids_in(bytes: &[u8]) -> impl Iterator<Item = Id> {
+    let lower = bytes.to_ascii_lowercase();
+    super::identifiers::id_tokens(&lower)
+        .map(|(_, _, id)| id)
+        .collect::<Vec<_>>()
+        .into_iter()
+}
+
+/// Whether `bytes` hold, in any letter case, a record ID of the case, any
+/// other ID whose hash has a digit, or the case head hash.
 fn holds_identifiers(bytes: &[u8], identifiers: &Identifiers) -> bool {
-    if bytes.windows(36).any(is_uuid7) {
+    if ids_in(bytes)
+        .any(|id| identifiers.ids.contains(&id) || id.hash().bytes().any(|b| b.is_ascii_digit()))
+    {
         return true;
     }
     let lower = bytes.to_ascii_lowercase();
-    let text = String::from_utf8_lossy(&lower);
-    text.contains(identifiers.head.as_str())
-        || hex_runs(&lower, 32).any(|run| identifiers.simple.contains(run))
+    String::from_utf8_lossy(&lower).contains(identifiers.head.as_str())
 }
 
-fn is_uuid7(bytes: &[u8]) -> bool {
-    bytes.len() == 36
-        && bytes.iter().enumerate().all(|(index, byte)| match index {
-            8 | 13 | 18 | 23 => *byte == b'-',
-            14 => *byte == b'7',
-            19 => matches!(byte.to_ascii_lowercase(), b'8' | b'9' | b'a' | b'b'),
-            _ => byte.is_ascii_hexdigit(),
-        })
-}
-
-/// Runs of exactly `length` hex digits in lowercase `bytes`, bounded by
-/// anything that is not a hex digit.
-fn hex_runs(bytes: &[u8], length: usize) -> impl Iterator<Item = &str> {
-    bytes
-        .split(|byte| !byte.is_ascii_hexdigit())
-        .filter(move |run| run.len() == length)
-        .filter_map(|run| std::str::from_utf8(run).ok())
-}
-
-/// Every form a withheld record's ID can take in a file: `obs_<uuid>`, the
-/// bare UUID and its 32 digits, lowercase. The case's own ID is the export's
+/// The ID of every withheld record. The case's own ID is the export's
 /// subject and is excepted.
-fn withheld_forms(inclusion: &Inclusion<'_>, case_id: Id) -> Vec<String> {
-    let mut forms = Vec::new();
-    for exclusion in inclusion.exclusions() {
-        if exclusion.id == case_id {
-            continue;
-        }
-        let uuid = exclusion.id.uuid();
-        forms.push(uuid.hyphenated().to_string());
-        forms.push(uuid.simple().to_string());
-    }
-    forms
+fn withheld_forms(inclusion: &Inclusion<'_>, case_id: Id) -> BTreeSet<Id> {
+    inclusion
+        .exclusions()
+        .iter()
+        .map(|exclusion| exclusion.id)
+        .filter(|id| *id != case_id)
+        .collect()
 }
 
 /// Refuse a planned file that names a withheld record in its path or bytes.
-fn guard(path: &str, bytes: &[u8], withheld: &[String]) -> Result<(), RenderError> {
+fn guard(path: &str, bytes: &[u8], withheld: &BTreeSet<Id>) -> Result<(), RenderError> {
     if withheld.is_empty() {
         return Ok(());
     }
-    let lower = format!("{path}\n{}", String::from_utf8_lossy(bytes)).to_ascii_lowercase();
-    if withheld.iter().any(|form| lower.contains(form.as_str())) {
+    if ids_in(path.as_bytes())
+        .chain(ids_in(bytes))
+        .any(|id| withheld.contains(&id))
+    {
         return Err(RenderError::Withheld {
             path: path.to_owned(),
         });
@@ -723,38 +710,32 @@ mod tests {
     #[test]
     fn identifiers_in_attachment_bytes_are_found_in_every_form() {
         let identifiers = Identifiers {
-            simple: BTreeSet::from(["018d87fc52347000800000000000000a".to_owned()]),
+            ids: BTreeSet::from(["obs-abc".parse().unwrap()]),
             head: "ab".repeat(32),
         };
         for text in [
-            "see obs_018D87FC-5234-7000-8000-00000000000A here",
-            "x018d87fc-5234-7abc-9000-00000000000ay",
-            "id 018d87fc52347000800000000000000a.",
+            "see obs-abc here",
+            "see OBS-ABC here",
+            "another case's q-x7k2 quoted",
             &format!("head {}", "AB".repeat(32)),
         ] {
             assert!(holds_identifiers(text.as_bytes(), &identifiers), "{text}");
         }
-        for text in [
-            "Limit 30 ms",
-            "018d87fc-5234-4000-8000-00000000000a is a v4 UUID",
-            "018d87fc52347000800000000000000b",
-        ] {
+        for text in ["Limit 30 ms", "a case-study", "xobs-abc", "obs-abd"] {
             assert!(!holds_identifiers(text.as_bytes(), &identifiers), "{text}");
         }
     }
 
     #[test]
     fn the_guard_finds_a_withheld_id_in_a_path_or_body_in_any_case() {
-        let withheld = vec![
-            "018d87fc-5234-7000-8000-00000000000a".to_owned(),
-            "018d87fc52347000800000000000000a".to_owned(),
-        ];
+        let withheld = BTreeSet::from(["obs-a7x".parse().unwrap()]);
         assert!(guard("a.md", b"clean", &withheld).is_ok());
-        assert!(guard("a.md", b"clean", &[]).is_ok());
+        assert!(guard("a.md", b"clean", &BTreeSet::new()).is_ok());
+        assert!(guard("a.md", b"obs-a7x3 is another", &withheld).is_ok());
         for (path, body) in [
-            ("Cases/c/obs_018d87fc-5234-7000-8000-00000000000a.md", "x"),
-            ("a.md", "OBS_018D87FC-5234-7000-8000-00000000000A"),
-            ("a.md", "digits 018d87fc52347000800000000000000a"),
+            ("Cases/c/obs-a7x.md", "x"),
+            ("a.md", "OBS-A7X"),
+            ("a.md", "[[obs-a7x|t]]"),
         ] {
             assert!(matches!(
                 guard(path, body.as_bytes(), &withheld),

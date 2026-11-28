@@ -37,7 +37,9 @@ ADAPTER = "inv.producer-adapter.v1"
 SUITE_VERSION = "inv.conformance-suite.v1"
 CASE_VERSION = "inv.conformance-case.v1"
 TIMEOUT = 300
-ID = re.compile(r"\b(case|run|art|src|tx|handle|ann|obs)_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b")
+# Record, run and transaction IDs (ADR 0026): a known prefix, a dash and a
+# lowercase base36 hash.
+ID = re.compile(r"(?<![0-9A-Za-z])(case|run|art|src|tx|handle|ann|obs)-[0-9a-z]{3,12}(?![0-9A-Za-z])")
 # Values that differ between two recordings of identical requests: wall-clock
 # acceptance times, journal hashes over them, and digests over requests that name
 # a workspace-specific handle.

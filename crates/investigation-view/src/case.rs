@@ -22,7 +22,7 @@ pub(crate) fn header(record: Option<&Value>) -> &Value {
 }
 
 pub(crate) fn kind_of(rid: &str) -> &str {
-    rid.split('_').next().unwrap_or_default()
+    rid.split('-').next().unwrap_or_default()
 }
 
 pub(crate) struct Case<'a> {
@@ -61,7 +61,7 @@ impl<'a> Case<'a> {
             .collect();
         let coverage = recs
             .iter()
-            .filter(|(rid, rec)| rid.starts_with("ann_") && rec.at("coverage").truthy())
+            .filter(|(rid, rec)| rid.starts_with("ann-") && rec.at("coverage").truthy())
             .map(|(rid, rec)| (rid.as_str(), rec.at("coverage")))
             .collect();
         let mut by_kind: HashMap<String, Vec<String>> = HashMap::new();

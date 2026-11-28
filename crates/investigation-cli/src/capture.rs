@@ -114,7 +114,7 @@ never deletes staged bytes and never changes a handle's state. A producer that
 cannot vouch for an unfinished step finalizes with completion interrupted and
 execution state unknown.
 
-Example: investigation capture recover --handle handle_... --format json";
+Example: investigation capture recover --handle handle-k3v9x2m7 --format json";
 
 pub(crate) const RETIRE_HELP: &str = "\
 Removes the staging of finalized capture handles. A handle's staging is removed
@@ -352,7 +352,7 @@ fn recover(
             handle: handle.parse().map_err(|_| {
                 Failure::new(
                     ErrorCode::InvalidInput,
-                    "Use the handle from the begin receipt, such as handle_<uuid>.",
+                    "Use the handle from the begin receipt, such as handle-k3v9x2m7.",
                 )
                 .at("--handle")
             })?,
@@ -431,7 +431,7 @@ pub(crate) fn retire(store: &mut Store, handle: Option<&str>) -> Result<Output, 
             handle.parse().map_err(|_| {
                 Failure::new(
                     ErrorCode::InvalidInput,
-                    "Use the handle from the begin receipt, such as handle_<uuid>.",
+                    "Use the handle from the begin receipt, such as handle-k3v9x2m7.",
                 )
                 .at("--handle")
             })

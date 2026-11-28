@@ -29,13 +29,13 @@ impl Table {
     fn new() -> Self {
         let mut table = Self {
             state: State::default(),
-            case: "case_018d87fc-5234-7000-8000-000000000001".parse().unwrap(),
-            question: "q_018d87fc-5234-7000-8000-000000000002".parse().unwrap(),
-            artifact: "art_018d87fc-5234-7000-8000-000000000003".parse().unwrap(),
+            case: "case-000000000001".parse().unwrap(),
+            question: "q-000000000002".parse().unwrap(),
+            artifact: "art-000000000003".parse().unwrap(),
             digest: format!("sha256:{}", "a".repeat(64)),
             counter: 16,
         };
-        let source: Id = "src_018d87fc-5234-7000-8000-000000000004".parse().unwrap();
+        let source: Id = "src-000000000004".parse().unwrap();
         table.put(table.case, json!({}));
         table.put(table.question, json!({}));
         table.put(source, json!({}));
@@ -48,9 +48,7 @@ impl Table {
 
     fn id(&mut self, prefix: &str) -> Id {
         self.counter += 1;
-        format!("{prefix}_018d87fc-5234-7000-8000-{:012x}", self.counter)
-            .parse()
-            .unwrap()
+        format!("{prefix}-{:012x}", self.counter).parse().unwrap()
     }
 
     fn put(&mut self, id: Id, body: Value) {

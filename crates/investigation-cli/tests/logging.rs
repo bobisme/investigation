@@ -123,7 +123,7 @@ fn a_write_logs_stages_with_ids_only_on_stderr() {
             loud.2
         );
     }
-    assert!(loud.2.contains("transaction_id=\"tx_"));
+    assert!(loud.2.contains("transaction_id=\"tx-"));
     assert!(!loud.2.contains(TITLE) && !loud.2.contains(root.to_str().unwrap()));
     assert!(!loud.1.contains("stage="));
 }

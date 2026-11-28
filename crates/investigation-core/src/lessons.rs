@@ -393,18 +393,13 @@ mod tests {
 
     #[test]
     fn lesson_keys_round_trip_and_reject_other_kinds() {
-        let key: LessonKey = "lesson:retro_019acd16-0000-7000-8000-000000000002:3"
-            .parse()
-            .unwrap();
+        let key: LessonKey = "lesson:retro-000000000002:3".parse().unwrap();
         assert_eq!(key.index, 3);
-        assert_eq!(
-            key.to_string(),
-            "lesson:retro_019acd16-0000-7000-8000-000000000002:3"
-        );
+        assert_eq!(key.to_string(), "lesson:retro-000000000002:3");
         for bad in [
-            "retro_019acd16-0000-7000-8000-000000000002:3",
-            "lesson:case_019acd16-0000-7000-8000-000000000002:3",
-            "lesson:retro_019acd16-0000-7000-8000-000000000002:x",
+            "retro-000000000002:3",
+            "lesson:case-000000000002:3",
+            "lesson:retro-000000000002:x",
         ] {
             assert!(bad.parse::<LessonKey>().is_err(), "{bad}");
         }

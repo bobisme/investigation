@@ -690,7 +690,7 @@ pub fn case_flags(state: &State, case_id: Id) -> Vec<MeasurementFlag> {
         .records()
         .filter(|record| record.header.case_id == case_id && !retracted(&record.body))
         .collect();
-    records.sort_by_key(|record| (record.header.acceptance_sequence, record.header.id));
+    records.sort_by_key(|record| state.order_key(record));
     let mut flags = Vec::new();
     for record in records {
         let subject = record.reference();

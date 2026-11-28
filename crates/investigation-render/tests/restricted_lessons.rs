@@ -387,19 +387,15 @@ fn a_public_vault_does_not_reveal_that_a_restricted_lesson_exists() {
     let restore = |text: &str| String::from_utf8(identifiers.restore(text.as_bytes())).unwrap();
     for &id in &fixture.secret_records {
         let canonical = id.to_string();
-        let uuid = canonical.split_once('_').unwrap().1.to_owned();
-        let mut needles = vec![
-            uuid.clone(),
-            uuid.replace('-', ""),
-            uuid.to_ascii_uppercase(),
-        ];
+        let uuid = canonical.clone();
+        let mut needles = vec![canonical.clone(), canonical.to_ascii_uppercase()];
         needles.extend(identifiers.exported(&canonical).map(str::to_owned));
         for (path, text) in &files {
             for needle in &needles {
-                assert!(!path.contains(needle.as_str()), "{id}: {path}");
-                assert!(!text.contains(needle.as_str()), "{id}: {path}");
+                assert!(!names(path, needle), "{id}: {path}");
+                assert!(!names(text, needle), "{id}: {path}");
             }
-            assert!(!restore(text).contains(&uuid), "{id}: {path}");
+            assert!(!names(&restore(text), &uuid), "{id}: {path}");
         }
     }
     let digest = fixture.secret_digest.trim_start_matches("sha256:");
@@ -464,8 +460,8 @@ fn no_export_of_a_consulting_case_names_the_restricted_lesson() {
                 // Not vacuous: the consultation itself is shown.
                 named += usize::from(text.contains(&fixture.consultation.to_string()));
                 for &id in &fixture.secret_records {
-                    let uuid = id.to_string().split_once('_').unwrap().1.to_owned();
-                    if text.contains(&uuid) || path.contains(&uuid) {
+                    let canonical = id.to_string();
+                    if names(&text, &canonical) || names(&path, &canonical) {
                         found.push(format!("{} {audience:?} {path}: {id}", spec.name));
                     }
                 }
@@ -480,4 +476,14 @@ fn no_export_of_a_consulting_case_names_the_restricted_lesson() {
         named > 0,
         "no restricted export shows the consultation's pointer"
     );
+}
+
+/// Whether `text` holds `needle` as a whole token: a short ID such as
+/// `obs-a7x` is also the start of a longer remapped one, which is not it.
+fn names(text: &str, needle: &str) -> bool {
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    text.match_indices(needle).any(|(at, _)| {
+        !text[..at].chars().next_back().is_some_and(word)
+            && !text[at + needle.len()..].chars().next().is_some_and(word)
+    })
 }

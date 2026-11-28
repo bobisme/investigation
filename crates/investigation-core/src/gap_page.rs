@@ -37,7 +37,9 @@ const RESTART: &str = "Repeat the request without a cursor to start again at the
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum GapOrdering {
-    /// Ascending stable `gap_id`, the inventory's canonical order.
+    /// The inventory's canonical order: by rule, then by subjects in
+    /// creation order (ADR 0026). The name is kept from when that order
+    /// was ascending `gap_id`.
     #[default]
     GapId,
 }
@@ -273,13 +275,14 @@ pub fn page_gaps(
         failure.error.actual = Some(json!(limit));
         return Err(failure);
     }
-    let mut matching: Vec<&Gap> = inventory
+    let matching: Vec<&Gap> = inventory
         .gaps
         .iter()
         .filter(|gap| filter.matches(gap))
         .collect();
+    // The inventory is already in its canonical order.
     match ordering {
-        GapOrdering::GapId => matching.sort_by(|a, b| a.gap_id.cmp(&b.gap_id)),
+        GapOrdering::GapId => {}
     }
     let start = match cursor {
         None => 0,
@@ -462,16 +465,16 @@ mod tests {
     }
 
     fn case_id() -> Id {
-        id("case_019acd16-0000-7000-8000-000000000001")
+        id("case-000000000001")
     }
 
     fn inventory(count: usize) -> GapInventory {
         let mut gaps: Vec<Gap> = (0..count)
             .map(|index| {
                 let subject = if index % 2 == 0 {
-                    id(&format!("hyp_019acd16-0000-7000-8000-{:012}", index + 10))
+                    id(&format!("hyp-{:012}", index + 10))
                 } else {
-                    id(&format!("obs_019acd16-0000-7000-8000-{:012}", index + 10))
+                    id(&format!("obs-{:012}", index + 10))
                 };
                 let (rule, status) = if index % 2 == 0 {
                     ("hypothesis.no_assessment", GapStatus::RequiresSource)
@@ -649,7 +652,7 @@ mod tests {
             .unwrap_err()
         };
         let mut other_case = cursor.clone();
-        other_case.case_id = id("case_019acd16-0000-7000-8000-000000000099");
+        other_case.case_id = id("case-000000000099");
         assert!(
             reject(&full, &other_case)
                 .error

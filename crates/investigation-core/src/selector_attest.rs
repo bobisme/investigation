@@ -177,7 +177,7 @@ pub(crate) fn operations() -> [OperationDescriptor; 1] {
             related: &["observation.add", "observation.correct", "annotation.add"],
         },
         json!({
-            "observation_ref": {"id": "obs_019acd16-0000-7000-8000-000000000001", "revision": 1},
+            "observation_ref": {"id": "obs-000000000001", "revision": 1},
             "selector": {
                 "schema_version": "inv.selector.v1",
                 "artifact_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",

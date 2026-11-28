@@ -29,20 +29,24 @@
 //! changes nothing here; they report a pending migration (`check`,
 //! `doctor`, `migrate` without `--apply`).
 //!
-//! No migration is needed today: every format written so far is read by
-//! the current readers (legacy events are upcast, older indexes rebuilt),
-//! so [`Registry::builtin`] is empty and [`FORMAT_VERSION`] is 1. The tests
-//! run the whole path with a test migration.
+//! No migration is needed today: every format written since ADR 0026 is
+//! read by the current readers (older indexes are rebuilt), so
+//! [`Registry::builtin`] is empty and [`FORMAT_VERSION`] is 1. The tests
+//! run the whole path with a test migration on synthetic workspaces.
+//! Workspaces from before ADR 0026 hold the old IDs and are not read at
+//! all; no migration covers them.
 //!
 //! **Checklist for the first real migration** (ADR 0014). Do all of it in
 //! one change:
 //!
-//! 1. Before changing any code, add a directory to `fixtures/historical/`
-//!    with a workspace that the *last release* wrote, at the format you are
-//!    leaving. Never regenerate it with the new build. List its files in
-//!    `fixtures/historical/SHA256SUMS`, add a row to that README, and add
-//!    its name to `HISTORICAL` in `crates/investigation-cli/tests/migration.rs`.
-//!    Leave the older directories as they are. Last, make its files
+//! 1. Before changing any code, create `fixtures/historical/` (ADR 0026
+//!    retired the pre-release one) and add a directory with a workspace
+//!    that the *last release* wrote, at the format you are leaving. Never
+//!    regenerate it with the new build. List its files in
+//!    `fixtures/historical/SHA256SUMS`, describe it in a README there, and
+//!    test it beside the synthetic workspaces in
+//!    `crates/investigation-cli/tests/migration.rs`. Leave older
+//!    directories as they are. Last, make its files
 //!    writable (`chmod -R u+w fixtures/historical/<directory>`): the binary
 //!    writes journal files and blobs read-only, and a read-only tracked file
 //!    makes a later checkout fail part-way. `just hygiene` warns about any.

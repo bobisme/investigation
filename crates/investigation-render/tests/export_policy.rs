@@ -15,7 +15,7 @@
 //! omission manifest.
 //!
 //! Identifiers (W11.13): a public export, or one with remapping asked for,
-//! shows no canonical ID, journal sequence, head hash or UUIDv7 creation
+//! shows no canonical ID, journal sequence, head hash or creation
 //! time, consistently remaps every record it shows, and the publisher's
 //! mapping restores the canonical text.
 
@@ -642,34 +642,53 @@ fn the_same_inputs_give_the_same_decisions_and_bytes() {
     }
 }
 
-/// Every bounded hyphenated UUIDv7 value in `text`, lowercased.
+/// Every bounded record ID (ADR 0026) in `text`, lowercased.
 fn uuids(text: &str) -> Vec<String> {
+    let text = text.to_ascii_lowercase();
     let bytes = text.as_bytes();
+    let word = |at: usize| bytes.get(at).is_some_and(u8::is_ascii_alphanumeric);
     let mut found = Vec::new();
-    for start in 0..bytes.len().saturating_sub(35) {
-        let candidate = &bytes[start..start + 36];
-        let shaped = candidate
-            .iter()
-            .enumerate()
-            .all(|(index, byte)| match index {
-                8 | 13 | 18 | 23 => *byte == b'-',
-                14 => *byte == b'7',
-                _ => byte.is_ascii_hexdigit(),
-            });
-        let bounded = (start == 0 || !bytes[start - 1].is_ascii_alphanumeric())
-            && bytes
-                .get(start + 36)
-                .is_none_or(|byte| !byte.is_ascii_alphanumeric());
-        if shaped && bounded {
-            found.push(String::from_utf8_lossy(candidate).to_ascii_lowercase());
+    let mut start = 0;
+    while start < bytes.len() {
+        if !bytes[start].is_ascii_lowercase() || (start > 0 && word(start - 1)) {
+            start += 1;
+            continue;
         }
+        let mut end = start;
+        while end < bytes.len() && bytes[end].is_ascii_lowercase() {
+            end += 1;
+        }
+        if bytes.get(end) == Some(&b'-') {
+            let mut tail = end + 1;
+            while tail < bytes.len()
+                && (bytes[tail].is_ascii_lowercase() || bytes[tail].is_ascii_digit())
+            {
+                tail += 1;
+            }
+            if !word(tail) && text[start..tail].parse::<Id>().is_ok() {
+                found.push(text[start..tail].to_owned());
+                start = tail;
+                continue;
+            }
+        }
+        start = end.max(start + 1);
     }
     found
 }
 
+/// Whether `text` holds `needle` as a whole token: a short ID such as
+/// `obs-a7x` is also the start of a longer remapped one, which is not it.
+fn names(text: &str, needle: &str) -> bool {
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    text.match_indices(needle).any(|(at, _)| {
+        !text[..at].chars().next_back().is_some_and(word)
+            && !text[at + needle.len()..].chars().next().is_some_and(word)
+    })
+}
+
 /// Every needle that betrays a canonical identity: each record and
-/// workspace ID in its full, bare, upper-case and 32-digit forms and its
-/// millisecond time prefix, and each head hash of the case's verified chain.
+/// workspace ID as printed and in capitals (ADR 0026 IDs hold no time), and
+/// each head hash of the case's verified chain.
 fn canonical_needles(fixture: &mut Fixture) -> Vec<String> {
     let replay = fixture.store.case(fixture.case).unwrap();
     let mut ids: Vec<Id> = replay
@@ -681,11 +700,7 @@ fn canonical_needles(fixture: &mut Fixture) -> Vec<String> {
     let mut needles = Vec::new();
     for id in ids {
         let full = id.to_string();
-        let uuid = full.split_once('_').unwrap().1.to_owned();
-        needles.push(uuid[..13].to_owned());
-        needles.push(uuid.replace('-', ""));
-        needles.push(uuid.to_ascii_uppercase());
-        needles.push(uuid);
+        needles.push(full.to_ascii_uppercase());
         needles.push(full);
     }
     for sequence in 0..=replay.snapshot.sequence {
@@ -737,8 +752,8 @@ fn a_public_export_shows_no_canonical_identifier_sequence_or_time() {
         let mut shown = 0;
         for (path, text) in bytes(&plan) {
             for needle in &needles {
-                assert!(!path.contains(needle.as_str()), "{path} names {needle}");
-                assert!(!text.contains(needle.as_str()), "{path} contains {needle}");
+                assert!(!names(&path, needle), "{path} names {needle}");
+                assert!(!names(&text, needle), "{path} contains {needle}");
             }
             for sequence in [pinned, head.sequence] {
                 for form in [
@@ -752,6 +767,13 @@ fn a_public_export_shows_no_canonical_identifier_sequence_or_time() {
             // Every ID shown is a remapped one whose canonical value is a
             // record of the case.
             for uuid in uuids(&text) {
+                // An ID-shaped word with no digit, such as `case-report`, is
+                // text unless it is mapped.
+                if !uuid.bytes().any(|b| b.is_ascii_digit())
+                    && identifiers.canonical(&uuid).is_none()
+                {
+                    continue;
+                }
                 let canonical = identifiers
                     .canonical(&uuid)
                     .unwrap_or_else(|| panic!("{path}: {uuid} is not in the mapping"));
@@ -775,8 +797,8 @@ fn a_public_export_shows_no_canonical_identifier_sequence_or_time() {
     }
 }
 
-/// Internal and restricted exports keep canonical IDs and say that they
-/// embed their creation time, unless remapping is asked for. A remapped
+/// Internal and restricted exports keep canonical IDs and say so, unless
+/// remapping is asked for. A remapped
 /// export restores to the canonical one through the publisher's mapping,
 /// except for the lines that name the snapshot; the mapping is a bijection,
 /// deterministic, and differs between audiences of one snapshot.
@@ -793,7 +815,7 @@ fn internal_keeps_canonical_ids_unless_remapping_is_asked_and_restores_exactly()
         assert_eq!(manifest.snapshot.sequence, snapshot.case().head().sequence);
         assert_eq!(
             manifest.statements.identifiers,
-            "Record IDs are UUIDv7 values and embed their creation time to the millisecond."
+            "Record IDs are as recorded: short hashes that carry no creation time (ADR 0026)."
         );
         assert_eq!(canonical.identifiers().len(), 0);
         let text = raw_report(&canonical);

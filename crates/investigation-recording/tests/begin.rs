@@ -193,7 +193,7 @@ fn invalid_requests_name_their_field_and_record_nothing() {
     );
 
     let plan = RevisionRef {
-        id: "inq_019acd16-0000-7000-8000-000000000001".parse().unwrap(),
+        id: "inq-000000000001".parse().unwrap(),
         revision: 1,
     };
     let mut planned_new_case = begin("k2", "r2");
@@ -225,7 +225,7 @@ fn invalid_requests_name_their_field_and_record_nothing() {
 
     let mut absent_case = begin("k6", "r6");
     absent_case.case = CaseTarget::Existing {
-        case_id: "case_019acd16-0000-7000-8000-000000000009".parse().unwrap(),
+        case_id: "case-000000000009".parse().unwrap(),
     };
     assert_eq!(
         rejection(recorder.begin(&absent_case)),

@@ -231,8 +231,8 @@ pub(crate) fn operations() -> [OperationDescriptor; 2] {
                 ],
             },
             json!({
-                "observation_ref": {"id": "obs_019acd16-0000-7000-8000-000000000002", "revision": 1},
-                "origin": {"kind": "restates", "observation_ref": {"id": "obs_019acd16-0000-7000-8000-000000000001", "revision": 1}},
+                "observation_ref": {"id": "obs-000000000002", "revision": 1},
+                "origin": {"kind": "restates", "observation_ref": {"id": "obs-000000000001", "revision": 1}},
                 "dimensions": {"upstream_source": "The publisher's specification, Table 7."},
                 "rationale": "The article states the specification value in the same words and cites no test of its own for it.",
                 "evidence_refs": []
@@ -260,8 +260,8 @@ pub(crate) fn operations() -> [OperationDescriptor; 2] {
             },
             json!({
                 "roots": [
-                    {"id": "obs_019acd16-0000-7000-8000-000000000001", "revision": 2},
-                    {"id": "obs_019acd16-0000-7000-8000-000000000003", "revision": 2}
+                    {"id": "obs-000000000001", "revision": 2},
+                    {"id": "obs-000000000003", "revision": 2}
                 ],
                 "judgment": "independent_on_stated_dimensions",
                 "dimensions": ["method", "environment"],

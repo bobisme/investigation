@@ -238,7 +238,7 @@ pub(crate) fn root_question(state: &State, outcome: Option<&Record>) -> Option<I
     state
         .records()
         .filter(|record| record.header.id.kind() == Kind::Question)
-        .min_by_key(|record| (record.header.acceptance_sequence, record.header.id))
+        .min_by_key(|record| state.order_key(record))
         .map(|record| record.header.id)
 }
 
@@ -284,8 +284,7 @@ pub(crate) fn strongest_observation<'a>(
             !fresh,
             validity,
             original_artifact(state, record).is_none(),
-            record.header.acceptance_sequence,
-            record.header.id,
+            state.order_key(record),
         )
     })
 }
@@ -1150,7 +1149,7 @@ impl<'a> Overview<'_, 'a> {
                         && (!blindspot || record.body["kind"] == "blindspot")
                         && self.notes.may_show(record, Field::Lineage)
                 })
-                .max_by_key(|record| (record.header.acceptance_sequence, record.header.id))
+                .max_by_key(|record| self.state.order_key(record))
         };
         match latest(Kind::Review, true) {
             Some(review) => {
@@ -1210,7 +1209,7 @@ impl<'a> Overview<'_, 'a> {
             .records()
             .filter(|record| record.header.id.kind() == kind)
             .collect();
-        found.sort_by_key(|record| (record.header.acceptance_sequence, record.header.id));
+        found.sort_by_key(|record| self.state.order_key(record));
         found
     }
 
@@ -1744,9 +1743,7 @@ mod tests {
     const TIME: &str = "2026-11-21T22:00:00.000Z";
 
     fn id(kind: Kind, n: u64) -> Id {
-        format!("{}_018d87fc-5234-7000-8000-{n:012}", kind.prefix())
-            .parse()
-            .unwrap()
+        format!("{}-{n:012}", kind.prefix()).parse().unwrap()
     }
 
     fn at(id: Id, revision: u64) -> Value {

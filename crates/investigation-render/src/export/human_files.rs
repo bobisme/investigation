@@ -197,9 +197,9 @@ mod tests {
     #[test]
     fn identifiers_in_captured_bytes_are_found_in_every_form() {
         for holds in [
-            "see obs_019acd16-0003-7000-8000-000000000001 here",
-            "UPPER 019ACD16-0003-7000-8000-000000000001",
-            "a v4 one 550e8400-e29b-41d4-a716-446655440000",
+            "see obs-1t385dh7 here",
+            "UPPER OBS-1T385DH7",
+            "short q-a7x.",
             "bare 019acd16000370008000000000000001",
             "a head hash 5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03",
         ] {
@@ -208,6 +208,7 @@ mod tests {
         for plain in [
             "# Plan\n\nThe proxy timeout is 30 s.\n",
             "short hex deadbeef and a date 2026-11-23",
+            "a read-only queue and a v4 UUID 550e8400-e29b-41d4-a716-446655440000",
             "",
         ] {
             assert!(!may_hold_identifier(plain.as_bytes()), "{plain}");

@@ -72,7 +72,7 @@ too (root existing_vault, paths relative to the vault); your files outside the
 prefix are never opened.
 
 Examples:
-  investigation exposure obs_01a20751-9140-7d72-bbd2-181cd705230d --format json
+  investigation exposure obs-a7x --format json
   investigation exposure --text-file ./exposed.txt --format json
 Next: investigation docs exposure";
 

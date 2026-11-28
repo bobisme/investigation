@@ -37,7 +37,7 @@
   var ST = {};
   D.status.forEach(function (s) { ST[s[0]] = s.slice(1); });
   var navCount = 0;
-  var HANDLE_NOTE = 'Short handles are this viewer\'s; the product uses the full ID.';
+  var HANDLE_NOTE = 'The record ID every command uses.';
 
   // ---- tiny DOM helpers -------------------------------------------------
   function h(tag, attrs, kids) {
@@ -248,8 +248,7 @@
       add(v, h('details', { 'class': 'more details-box' }, [h('summary', { text: 'Details (' + minor.length + ')' }), dl]));
     }
     var ids = h('details', { 'class': 'more ids' }, [h('summary', { text: 'ID and commands' })]);
-    if (r.handle) add(ids, h('p', { 'class': 'secondary', text: 'Short handle ' + r.handle + '. ' + HANDLE_NOTE + ' Commands below use the full ID.' }));
-    if (r.rid) add(ids, copyLine('Full ID' + (r.rev ? ' (revision ' + r.rev + ')' : '') + ':', r.rid));
+    if (r.rid) add(ids, copyLine('ID' + (r.rev ? ' (revision ' + r.rev + ')' : '') + ':', r.rid));
     if (r.step) add(ids, h('p', { 'class': 'secondary', text: 'Accepted at step ' + r.step + ' of the case journal' + (r.recorded ? ', recorded ' + r.recorded : '') + '.' }));
     r.cmds.forEach(function (c) { add(ids, copyLine(c[0] + ':', c[1])); });
     add(v, ids);
@@ -469,8 +468,8 @@
     var dl = h('dl', { 'class': 'key' });
     Object.keys(ST).forEach(function (k) { add(dl, [h('dt', null, badge(k, false)), h('dd', { text: ST[k][3] })]); });
     add(v, dl);
-    add(v, [h('h3', { text: 'Short handles' }), h('p', { text: 'Each record shows a short handle such as ' + (Object.keys(R).filter(function (k) { return R[k].handle; })[0] || 'obs-a7x') +
-      ': its kind and a ' + M.handleLength + '-character hash of its full ID, one length for the whole case. ' + HANDLE_NOTE })]);
+    add(v, [h('h3', { text: 'Record IDs' }), h('p', { text: 'Each record shows its ID, such as ' + (Object.keys(R).filter(function (k) { return R[k].handle; })[0] || 'obs-a7x') +
+      ': its kind and a short hash, unique in the workspace. ' + HANDLE_NOTE })]);
     add(v, h('h3', { text: 'Words used here and in the product' }));
     var w = h('dl', { 'class': 'key' });
     M.words
@@ -483,7 +482,7 @@
       h('p', { text: 'A read-only view served by investigation web. It reads the case through the same verified reads as the read commands, and it can change nothing.' }),
       h('ul', null, [h('li', { text: 'Read ' + M.generated + ' by ' + M.version + '.' }),
         h('li', null, ['Case snapshot: step ' + M.sequence + ', head ', h('code', { text: M.head })]), h('li', { text: 'Records read: ' + M.records + '.' }),
-        h('li', { text: 'Record handles use ' + M.handleLength + '-character hashes in the style of terseid. ' + HANDLE_NOTE })]),
+        h('li', { text: 'Record IDs are the ones the product prints, such as obs-a7x.' })]),
       h('p', null, ['Labels marked ', derivedTag(), ' are worked out by this viewer, not stated by the product: test groups, lesson labels, plain wording of gaps and next steps, links from rejected items to what replaced them when the product names nothing, the remark about open questions, the review sentence on the summary (validated, challenged), short gap headings, the Stalled tag, and Chosen or Not chosen on options.']),
       h('details', { 'class': 'more' }, [h('summary', { text: 'Read commands that print the same records' }), h('ol', { 'class': 'commands' }, M.commands.map(function (c) { return h('li', null, h('code', { text: c })); }))])]);
   }

@@ -235,8 +235,9 @@ fn assert_escalation(name: &str, text: &str, plan: &ExportPlan, state: &State) {
         "{name}: a record is named in a read but has no line"
     );
     let printed = order.clone();
-    order.sort();
-    assert_eq!(printed, order, "{name}: records out of ID order");
+    // By kind, then in creation order (ADR 0026).
+    order.sort_by_key(|id| state.creation_key(*id));
+    assert_eq!(printed, order, "{name}: records out of creation order");
     for (id, rest) in &lines {
         let record = state.current(*id).unwrap();
         let head = format!(
@@ -383,13 +384,13 @@ fn scenario_content_reaches_the_handoff() {
     let lead = section(&brief, "## Strongest contradiction and caveat");
     assert!(
         lead.iter()
-            .any(|line| line.starts_with("- Leading outcome `concl_")),
+            .any(|line| line.starts_with("- Leading outcome `concl-")),
         "{lead:?}"
     );
     assert!(
         lead.iter()
             .any(|line| line
-                .starts_with("- Strongest contradiction: contradicting records `assess_")),
+                .starts_with("- Strongest contradiction: contradicting records `assess-")),
         "{lead:?}"
     );
     // Public names only the case, remapped; restored, it is this case.
@@ -427,7 +428,7 @@ fn scenario_content_reaches_the_handoff() {
     );
     let overview = text(&plan, OVERVIEW);
     assert!(
-        overview.contains("Our current choice is `dec_"),
+        overview.contains("Our current choice is `dec-"),
         "{overview}"
     );
 }
@@ -653,7 +654,7 @@ fn an_unknown_outcome_run_is_listed_under_do_not_repeat_until_reconciled() {
         })),
     );
     let run_id = receipt["created"][0]["id"].as_str().unwrap().to_owned();
-    assert!(run_id.starts_with("run_"), "{receipt}");
+    assert!(run_id.starts_with("run-"), "{receipt}");
 
     let out = root.join("handoff");
     let exported = run(

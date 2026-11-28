@@ -538,12 +538,7 @@ fn an_undeclared_handle_is_refused() {
     let error = fixture
         .store
         .finalize_capture(
-            &submission(
-                "handle_01936f0e-7c6a-7d3e-8a1b-0123456789ab"
-                    .parse()
-                    .unwrap(),
-                request(),
-            ),
+            &submission("handle-16hh76dx".parse().unwrap(), request()),
             &mut Ticks(0),
             plan,
         )

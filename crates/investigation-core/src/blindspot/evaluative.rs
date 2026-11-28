@@ -309,7 +309,9 @@ fn hard_unmeasured(context: &AuditContext<'_>) -> Result<Vec<Detection>, Failure
         }
         let mut related = cells.related;
         for (trigger, mut refs) in cells.triggers {
-            refs.sort_unstable();
+            refs.sort_unstable_by_key(|reference| {
+                (context.state.creation_key(reference.id), reference.revision)
+            });
             refs.dedup();
             related.extend(refs.iter().copied());
             facts.push(fact(trigger, refs));

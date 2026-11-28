@@ -413,10 +413,10 @@ pub(crate) fn operations() -> [OperationDescriptor; 3] {
         }
     };
     let pointer = json!({
-        "source_case_id":"case_019acd16-0000-7000-8000-000000000001",
-        "retrospective_ref":{"id":"retro_019acd16-0000-7000-8000-000000000002","revision":1},
+        "source_case_id":"case-000000000001",
+        "retrospective_ref":{"id":"retro-000000000002","revision":1},
         "lesson_index":0,
-        "admission_ref":{"id":"ann_019acd16-0000-7000-8000-000000000003","revision":1},
+        "admission_ref":{"id":"ann-000000000003","revision":1},
         "lesson_digest":format!("sha256:{}", "1".repeat(64)),
     });
     [
@@ -432,7 +432,7 @@ pub(crate) fn operations() -> [OperationDescriptor; 3] {
                 "Admit as an actor other than the lesson's author: human_review with an actor_descriptor of kind human, or outcome_check citing Runs, Observations, Assessments or Reviews recorded after the Retrospective's snapshot.",
             ),
             json!({
-                "retrospective_ref":{"id":"retro_019acd16-0000-7000-8000-000000000002","revision":1},
+                "retrospective_ref":{"id":"retro-000000000002","revision":1},
                 "lesson_index":0,
                 "basis":{"kind":"human_review","rationale":"Checked the cited runs; the limit is stated."}
             }),
@@ -466,7 +466,7 @@ pub(crate) fn operations() -> [OperationDescriptor; 3] {
                 "Cite same-case records for changed_work or contradicted.",
             ),
             json!({
-                "consultation_ref":{"id":"ann_019acd16-0000-7000-8000-000000000004","revision":1},
+                "consultation_ref":{"id":"ann-000000000004","revision":1},
                 "effect":"no_change",
                 "rationale":"The tracer was already attached before the burst."
             }),

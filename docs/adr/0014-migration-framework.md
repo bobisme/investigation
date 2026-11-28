@@ -81,10 +81,12 @@ A backup directory that an interrupted run left without a manifest is never remo
 
 ## Decision 4: reads never migrate, and historical workspaces are kept forever
 
-`fixtures/historical/` holds one workspace for each released format:
+> **Amended by [ADR 0026](0026-short-record-ids.md) (2026-11-27).** The record ID format changed before any release, and the owner retired every workspace below with it: the three alpha pilot workspaces, the frozen v1 workspace, `fixtures/historical/` as a whole and `check-v1-legacy.py`. None of them is readable now, and no migration covers them. Until the first release, the migration tests run on synthetic workspaces that the test build writes in the current format (`crates/investigation-cli/tests/migration.rs`). The rule below applies again from the first release: its workspaces are kept forever.
 
-- Three `handoff/casework` directories of the alpha A-gate pilot. They have index version 1, and one has no case. `check-v1-legacy.py` checks them against the pilot archive.
-- A frozen v1 workspace. It has blobs, a vault rendered by renderer v25 with its render record, human notes, blob verdicts and an index at version 5.
+`fixtures/historical/` held one workspace for each format written so far:
+
+- Three `handoff/casework` directories of the alpha A-gate pilot. They had index version 1, and one had no case. `check-v1-legacy.py` checked them against the pilot archive.
+- A frozen v1 workspace. It had blobs, a vault rendered by renderer v25 with its render record, human notes, blob verdicts and an index at version 5.
 
 A `SHA256SUMS` test keeps every file of these workspaces unchanged. For each workspace, the tests check that it:
 
@@ -112,4 +114,4 @@ One distinction matters for "`brief` changes no file". Each entry in `cache/blob
 - Every commit now reads the marker once under the lock, which is one small file.
 - `check` JSON always carries `format`. Format 1 appears as `{"version": 1, "read_requires": 1, "write_requires": 1}`.
 - `migrate` is a new command (`ReadUnlessFlag(apply)`). With the built-in registry it reports `current`.
-- The first real migration adds itself to `Registry::builtin()` and raises `FORMAT_VERSION`. It needs a new directory in `fixtures/historical/` with a workspace from the last release. It must also make `init` write the new format. The full checklist is in the [migration module doc](../../crates/investigation-store/src/migration.rs). A unit test already keeps `FORMAT_VERSION` equal to the builtin registry's latest format.
+- The first real migration adds itself to `Registry::builtin()` and raises `FORMAT_VERSION`. It needs a new directory in `fixtures/historical/` (recreated then; see the ADR 0026 amendment above) with a workspace from the last release. It must also make `init` write the new format. The full checklist is in the [migration module doc](../../crates/investigation-store/src/migration.rs). A unit test already keeps `FORMAT_VERSION` equal to the builtin registry's latest format.

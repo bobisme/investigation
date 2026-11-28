@@ -69,17 +69,17 @@ fn onboarding_reaches_a_source_and_case_receipt_in_two_further_calls() {
     let start: Vec<&str> = start.iter().map(String::as_str).collect();
     let (code, receipt, stderr) = investigation(cwd, &start);
     assert_eq!(code, 0, "{receipt}");
-    assert!(stderr.starts_with("command_id: tx_"), "{stderr}");
+    assert!(stderr.starts_with("command_id: tx-"), "{stderr}");
     let created: Vec<&str> = receipt["created"]
         .as_array()
         .unwrap()
         .iter()
         .map(|change| change["id"].as_str().unwrap())
         .collect();
-    assert!(created.iter().any(|id| id.starts_with("case_")));
+    assert!(created.iter().any(|id| id.starts_with("case-")));
     let source = created
         .iter()
-        .find(|id| id.starts_with("src_"))
+        .find(|id| id.starts_with("src-"))
         .copied()
         .unwrap();
 

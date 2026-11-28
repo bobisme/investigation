@@ -334,7 +334,7 @@ fn validate(request: &BeginCapture) -> Result<(), Failure> {
         CaseTarget::Existing { case_id } if case_id.kind() != Kind::Case => {
             return Err(invalid(
                 "/case/case_id",
-                "Use a case identifier with the case_ prefix.".into(),
+                "Use a case identifier with the case- prefix.".into(),
             ));
         }
         CaseTarget::NewRecordCase { title }

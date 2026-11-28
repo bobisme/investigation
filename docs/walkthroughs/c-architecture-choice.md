@@ -21,8 +21,8 @@ investigation demo ./demo-case --scenario choice
 
 ```text
 demo  choice  <WORKSPACE>
-fixture  fixtures/vault-goldens/scenario-c  replayed 44 transactions  seed 0x5eed0c17
-case  case_01a20751-966d-7001-ae2d-5a18d7d5f0ce
+fixture  fixtures/vault-goldens/scenario-c  replayed 45 transactions  seed 0x5eed0c17
+case  case-2ro
 open step  The superseding decision after the changed hard threshold awaits the retrospective and case closure; unknown comparison cells stay unknown.
 ...
 ```
@@ -34,15 +34,15 @@ investigation --workspace ./demo-case brief --level compact
 ```
 
 ```text
-case_01a20751-966d-7001-ae2d-5a18d7d5f0ce  active / needs_review  snapshot 44  level compact
+case-2ro  active / needs_review  snapshot 45  level compact
 title [authored_data]: "Queue architecture choice"
 ...
 mode evaluate
 ...
 outcomes  shown 3
-dec_01a20751-a223-7000-b17d-bdb8f56d1dad  proposed / needs_review  revision 1  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"
+dec-1rp  proposed / needs_review  revision 1  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"
 ...
-dec_01a20751-9ba9-7000-80c8-6358d78cfecd  superseded / needs_review  revision 3  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"
+dec-3t5  superseded / needs_review  revision 3  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"
 ...
 ```
 
@@ -58,11 +58,11 @@ preferences: operational cost, enqueue latency and team effort. A hard
 criterion is a pass-or-fail gate, not a weight:
 
 ```sh
-investigation --workspace ./demo-case show crit_01a20751-976f --depth full
+investigation --workspace ./demo-case show crit-1gb --depth full
 ```
 
 ```text
-crit_01a20751-976f-7000-ac6e-6c5ec799b3dd  active / current  trust unknown  revision 2  depth full
+crit-1gb  active / current  trust unknown  revision 2  depth full
 title [authored_data]: "Recovery time after acknowledged enqueue"
 ...
 body.change_reason [authored_data]: "Stricter synthetic recovery requirement"
@@ -90,12 +90,12 @@ investigation --workspace ./demo-case export --kind decision-record --audience i
 ```
 
 ```text
-exported  decision-record  complete  exports/decision-record-case_01a20751-966d-7001-ae2d-5a18d7d5f0ce-44-cb0c7087252e
+exported  decision-record  complete  exports/decision-record-case-2ro-45-f41cecac810f
 ...
 ```
 
 ```sh
-cat ./demo-case/exports/decision-record-case_01a20751-966d-7001-ae2d-5a18d7d5f0ce-44-cb0c7087252e/decision-record.md
+cat ./demo-case/exports/decision-record-case-2ro-45-f41cecac810f/decision-record.md
 ```
 
 ```text
@@ -107,7 +107,7 @@ Each cell is what is recorded for one option against one criterion at this snaps
 
 | Option | Recovery time after acknowledged enqueue (hard) | No acknowledged job is lost (hard) | Operational cost estimate (soft preference) | Enqueue latency \(small synthetic benchmark\) (soft preference) | Team implementation effort (soft preference) |
 |---|---|---|---|---|---|
-| Retain database\-backed queue \(do\-nothing baseline\) | needs review: comparison is out of date: outcome `meets`, `110` `seconds`, 1 evidence (`cmp_01a20751-98cb-7000-aecf-294d4c561954`) | unknown: outcome `unknown`, because "Independent verification of loss is missing" ...
+| Retain database\-backed queue \(do\-nothing baseline\) | needs review: comparison is out of date: outcome `meets`, `110` `seconds`, 1 evidence (`cmp-1h3`) | unknown: outcome `unknown`, because "Independent verification of loss is missing" ...
 | Adopt managed queue | needs review: comparison is out of date: outcome `unknown`, because "managed queue lacks the required recovery measurement" ...
 | Run dedicated broker | needs review: comparison is out of date: outcome `unknown`, because "dedicated broker lacks the required recovery measurement" ...
 ...
@@ -125,13 +125,13 @@ The original decision records the assumption it rests on and the condition
 that would reverse it:
 
 ```sh
-investigation --workspace ./demo-case show dec_01a20751-9ba9 --depth full
+investigation --workspace ./demo-case show dec-3t5 --depth full
 ```
 
 ```text
-dec_01a20751-9ba9-7000-80c8-6358d78cfecd  superseded / needs_review  trust untrusted_external  revision 3  depth full
+dec-3t5  superseded / needs_review  trust untrusted_external  revision 3  depth full
 ...
-freshness_reason  cause crit_01a20751-976f-7000-ac6e-6c5ec799b3dd@2  freshness needs_review  path 1  trigger.kind material_revision
+freshness_reason  cause crit-1gb@2  freshness needs_review  path 1  trigger.kind material_revision
 ...
 body.hard_conditions.0.reason [authored_data]: "Independently verify the reported p95 and failure model"
 ...
@@ -139,7 +139,7 @@ body.reopen_trigger [authored_data]: "Retest recovery if the threshold changes o
 ...
 body.reversal_conditions.0.condition [authored_data]: "A peak-traffic cost measurement favors the managed queue"
 ...
-body.superseded_by  dec_01a20751-a223-7000-b17d-bdb8f56d1dad@1
+body.superseded_by  dec-1rp@1
 body.tradeoffs.0 [authored_data]: "The benchmark suggests higher enqueue latency; costs are estimates"
 ...
 ```
@@ -158,17 +158,17 @@ the original:
 # Refused with exit status 5: the review does not cover the current basis.
 investigation --workspace ./demo-case record --input - <<'EOF'
 {"schema_version": "inv.command.v1", "command_id": "walkthrough-c-accept",
- "case_id": "case_01a20751-966d-7001-ae2d-5a18d7d5f0ce",
+ "case_id": "case-2ro",
  "actor": "agent:walkthrough", "preconditions": [],
  "operations": [{"op": "decision.accept", "payload": {
-   "decision_ref": {"id": "dec_01a20751-a223-7000-b17d-bdb8f56d1dad", "revision": 1},
-   "review_ref": {"id": "rev_01a20751-9c08-7001-ad97-3da4beac5791", "revision": 1}}}]}
+   "decision_ref": {"id": "dec-1rp", "revision": 1},
+   "review_ref": {"id": "rev-mrw", "revision": 1}}}]}
 EOF
 ```
 
 ```text
 /operations/0/payload/review_ref: Obtain a current review against this claim and its scoped membership.
-Retry or inspect with investigation --workspace <WORKSPACE> show dec_01a20751-a223-7000-b17d-bdb8f56d1dad --case case_01a20751-966d-7001-ae2d-5a18d7d5f0ce --depth full --format json
+Retry or inspect with investigation --workspace <WORKSPACE> show dec-1rp --case case-2ro --depth full --format json
 See investigation schema review.submit
 ```
 
@@ -179,15 +179,15 @@ Here the baseline's 110 seconds now fails the 60-second limit:
 ```sh
 investigation --workspace ./demo-case record --dry-run --input - <<'EOF'
 {"schema_version": "inv.command.v1", "command_id": "walkthrough-c-revise",
- "case_id": "case_01a20751-966d-7001-ae2d-5a18d7d5f0ce", "actor": "agent:walkthrough",
- "preconditions": [{"id": "crit_01a20751-976f-7000-ac6e-6c5ec799b3dd", "revision": 2}],
+ "case_id": "case-2ro", "actor": "agent:walkthrough",
+ "preconditions": [{"id": "crit-1gb", "revision": 2}],
  "operations": [{"op": "comparison.revise", "payload": {
-   "comparison_ref": {"id": "cmp_01a20751-98cb-7000-aecf-294d4c561954", "revision": 1},
+   "comparison_ref": {"id": "cmp-1h3", "revision": 1},
    "reason": "The recovery threshold changed from 300 to 60 seconds.",
    "replacement": {
-     "option_ref": {"id": "opt_01a20751-96ac-7000-848d-b31bbda8062f", "revision": 2},
-     "criterion_ref": {"id": "crit_01a20751-976f-7000-ac6e-6c5ec799b3dd", "revision": 2},
-     "evidence_refs": ["obs_01a20751-98a7-7000-975b-065951c6309a"],
+     "option_ref": {"id": "opt-z96", "revision": 2},
+     "criterion_ref": {"id": "crit-1gb", "revision": 2},
+     "evidence_refs": ["obs-1od"],
      "value": {"decimal": "110", "unit": "seconds"},
      "method": "synthetic recovery trial; p95 reported by source",
      "outcome": "fails",
@@ -199,7 +199,7 @@ EOF
 
 ```text
 dry_run  would_result committed  nothing committed
-cmp_01a20751-98cb-7000-aecf-294d4c561954  revision 2
+cmp-1h3  revision 2
 ...
 ```
 
@@ -218,12 +218,12 @@ investigation --workspace ./demo-case blindspots
 
 ```text
 ...
-blindspot:criterion.hard_unmeasured:crit_01a20751-976f-7000-ac6e-6c5ec799b3dd
+blindspot:criterion.hard_unmeasured:crit-1gb
    criterion.hard_unmeasured (v2)  material
    A hard requirement has no evidence-backed disposition for at least one applicable option.
-   subjects: crit_01a20751-976f-7000-ac6e-6c5ec799b3dd@2
+   subjects: crit-1gb@2
 ...
-blindspot:criterion.hard_unmeasured:crit_01a20751-9798-7000-aae4-926efd533c7d
+blindspot:criterion.hard_unmeasured:crit-yz1
 ...
 ```
 
@@ -240,12 +240,12 @@ investigation --workspace ./demo-case retrospective --draft
 ```
 
 ```text
-case case_01a20751-966d-7001-ae2d-5a18d7d5f0ce  snapshot 44
+case case-2ro  snapshot 45
 ...
-Process digest: 3 item(s)
-  review.stale/rev_01a20751-9c08-7001-ad97-3da4beac5791
+Process digest: 4 item(s)
+  review.stale/rev-171
 ...
-  decision.superseded/dec_01a20751-9ba9-7000-80c8-6358d78cfecd
+  decision.superseded/dec-3t5
 ...
 ```
 
@@ -260,24 +260,24 @@ Retrospective and the close are one transaction, as in walkthrough
 ```sh
 investigation --workspace ./demo-case record --dry-run --input - <<'EOF'
 {"schema_version": "inv.command.v1", "command_id": "walkthrough-c-close",
- "case_id": "case_01a20751-966d-7001-ae2d-5a18d7d5f0ce", "actor": "agent:walkthrough",
- "preconditions": [{"id": "case_01a20751-966d-7001-ae2d-5a18d7d5f0ce", "revision": 1}],
+ "case_id": "case-2ro", "actor": "agent:walkthrough",
+ "preconditions": [{"id": "case-2ro", "revision": 1}],
  "operations": [
   {"op": "retrospective.record", "client_ref": "account", "payload": {
-    "case_ref": {"id": "case_01a20751-966d-7001-ae2d-5a18d7d5f0ce", "revision": 1},
-    "snapshot": {"sequence": 44, "head_hash": "sha256:a6c4f271a23a77f8e050cb28def45854b867e232add32c925d32160ad5374532"},
+    "case_ref": {"id": "case-2ro", "revision": 1},
+    "snapshot": {"sequence": 45, "head_hash": "sha256:628fb38d8aa0f96b5f1f38400bc7a4aa32547e13548a3bf0b918eb5897a7a8ed"},
     "methods_attempted": [{"name": "Option-by-criterion comparison with a do-nothing baseline and a conditional decision"}],
     "effective_steps": [{"description": "Retaining the recovery-time source let every cell be judged again against the new threshold.",
-      "support_refs": ["obs_01a20751-98a7-7000-975b-065951c6309a"]}],
+      "support_refs": ["obs-1od"]}],
     "invalid_or_misleading_steps": [{"description": "The first decision was reviewed against the 300-second threshold, so its review no longer covers the current basis.",
-      "support_refs": ["dec_01a20751-9ba9-7000-80c8-6358d78cfecd", "rev_01a20751-9c08-7001-ad97-3da4beac5791"]}],
+      "support_refs": ["dec-3t5", "rev-mrw"]}],
     "costs_or_constraints": "Synthetic data and twelve latency samples per option.",
     "residual_unknowns": ["No one has verified that an acknowledged job cannot be lost.",
                           "No reviewed comparison addresses the 60-second recovery threshold."],
     "lessons": [], "no_reusable_lesson_reason": "Synthetic evidence alone does not establish a transferable method."}},
   {"op": "case.close", "payload": {"outcome": "inconclusive",
     "reason": "The stricter recovery requirement invalidated the earlier choice; its replacement is still only proposed.",
-    "unresolved_questions": [{"id": "q_01a20751-968d-7000-95f4-00ce848bdb49", "revision": 1}],
+    "unresolved_questions": [{"id": "q-36o", "revision": 1}],
     "reopen_condition": "A reviewed comparison addresses the 60-second threshold and the zero-loss requirement.",
     "retrospective_ref": {"client_ref": "account"}}}]}
 EOF
@@ -286,6 +286,6 @@ EOF
 ```text
 dry_run  would_result committed  nothing committed
 $RETRO  revision 1
-case_01a20751-966d-7001-ae2d-5a18d7d5f0ce  revision 2
+case-2ro  revision 2
 ...
 ```

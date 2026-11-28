@@ -1015,9 +1015,7 @@ mod tests {
     use super::*;
 
     fn id(kind: Kind, n: u64) -> Id {
-        format!("{}_01890a5d-ac96-774b-bcce-{n:012x}", kind.prefix())
-            .parse()
-            .unwrap()
+        format!("{}-{n:012x}", kind.prefix()).parse().unwrap()
     }
 
     #[test]

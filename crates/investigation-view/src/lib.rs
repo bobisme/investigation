@@ -85,7 +85,7 @@ pub struct Options {
 /// versioned with the binary.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct CaseView {
-    /// Title, snapshot, record count, handle length, the Status key's words.
+    /// Title, snapshot, record count, the Status key's words.
     pub meta: Value,
     /// Every status as `[key, label, glyph, tone, meaning]`, in key order.
     pub status: Vec<[String; 5]>,
@@ -185,7 +185,6 @@ fn meta(model: &model::Model) -> Value {
         "version": m.at("version"),
         "generated": m.at("generated_at"),
         "records": c.recs.len(),
-        "handleLength": model.handle_length,
         "words": words,
         "recordedAt": text::when(latest),
         "commands": commands,

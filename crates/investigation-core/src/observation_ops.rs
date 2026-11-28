@@ -200,7 +200,7 @@ pub(crate) fn operations() -> [OperationDescriptor; 3] {
                 "Record a corrected Observation revision while preserving its prior revision.",
             ),
             json!({
-                "observation_ref":{"id":"obs_019acd16-0000-7000-8000-000000000001","revision":1},
+                "observation_ref":{"id":"obs-000000000001","revision":1},
                 "revision_reason":"The selector was corrected after rereading the source.",
                 "value":{"kind":"text","statement":"The source reports the corrected value."},
                 "basis":{"kind":"assertion","assertion":"Corrected report text.","context":null},
@@ -222,7 +222,7 @@ pub(crate) fn operations() -> [OperationDescriptor; 3] {
                 "Retract an Observation from current evidentiary use without deleting its history.",
             ),
             json!({
-                "observation_ref":{"id":"obs_019acd16-0000-7000-8000-000000000001","revision":1},
+                "observation_ref":{"id":"obs-000000000001","revision":1},
                 "revision_reason":"The source was later found to be outside the declared scope."
             }),
             validate_retract,
@@ -679,9 +679,7 @@ mod tests {
     };
 
     fn id(prefix: &str) -> Id {
-        format!("{prefix}_019acd16-0000-7000-8000-000000000001")
-            .parse()
-            .unwrap()
+        format!("{prefix}-000000000001").parse().unwrap()
     }
 
     fn source_text_request() -> ObservationAdd {
@@ -764,7 +762,7 @@ mod tests {
     fn absent_byte_proof_never_claims_verification() {
         let mut artifact: ArtifactBody = serde_json::from_value(json!({
             "digest":null,"size_bytes":null,
-            "source":{"id":"src_019acd16-0000-7000-8000-000000000001","revision":1},
+            "source":{"id":"src-000000000001","revision":1},
             "transforms":[],"availability":"retained","integrity":"not_checked","sensitivity":"internal"
         })).unwrap();
         assert_eq!(

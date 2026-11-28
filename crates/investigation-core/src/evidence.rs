@@ -1077,7 +1077,7 @@ mod tests {
 
         let typed = serde_json::json!({
             "digest":null,"size_bytes":null,"format":null,
-            "source":{"id":"src_019acd16-0000-7000-8000-000000000001","revision":1},
+            "source":{"id":"src-000000000001","revision":1},
             "transforms":[],"availability":"retained","integrity":"not_checked",
             "sensitivity":"internal"
         });

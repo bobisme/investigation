@@ -56,6 +56,10 @@ pub struct State {
     /// Accepted revisions are immutable, so a clone of the state, such as
     /// the scratch copy every validation starts from, shares them.
     history: BTreeMap<Id, Vec<Arc<Record>>>,
+    /// The IDs of each kind in the order they were created: by acceptance
+    /// sequence, then in the order the transaction created them. IDs carry
+    /// no time (ADR 0026), so this is the creation order reads list in.
+    created: BTreeMap<Kind, Vec<Id>>,
     verified_snapshots: BTreeMap<u64, Digest>,
     derived: Derived,
 }
@@ -77,6 +81,9 @@ struct Derived {
     attestations: OnceLock<Arc<crate::selector_attest::AttestationIndex>>,
     /// The submitted Reviews of each subject.
     reviews: OnceLock<Arc<crate::review_independence::ReviewIndex>>,
+    /// Each record's position among the records of its kind in creation
+    /// order, for [`State::creation_rank`].
+    ranks: OnceLock<std::collections::HashMap<Id, usize>>,
     /// What [`crate::decision_ops::pareto`] reads of each case: its active
     /// criteria and its verified cells, read once per case.
     pareto_inputs: Memo<Id, Arc<Result<ParetoInputs, Failure>>>,
@@ -170,10 +177,12 @@ impl State {
                     records.partition_point(|record| record.header.acceptance_sequence <= sequence);
                 (end > 0).then(|| (*id, records[..end].to_vec()))
             })
-            .collect();
+            .collect::<BTreeMap<_, _>>();
+        let created = self.created_where(|id| history.contains_key(&id));
         State {
             sequence: sequence.min(self.sequence),
             history,
+            created,
             verified_snapshots: self
                 .verified_snapshots
                 .range(..=sequence)
@@ -196,6 +205,7 @@ impl State {
                 .filter(|(id, _)| keep(**id))
                 .map(|(id, records)| (*id, records.clone()))
                 .collect(),
+            created: self.created_where(&keep),
             verified_snapshots: BTreeMap::new(),
             derived: Derived::default(),
         }
@@ -214,18 +224,87 @@ impl State {
         self.history.get(&reference.id)?.get(index).map(Arc::as_ref)
     }
 
+    /// Current records by kind, and within a kind in creation order.
     pub fn records(&self) -> impl Iterator<Item = &Record> {
-        self.history
+        self.created
             .values()
-            .filter_map(|records| records.last().map(Arc::as_ref))
+            .flatten()
+            .filter_map(|id| self.current(*id))
     }
 
-    /// Current records of one kind, in ID order: the records of that kind
-    /// [`Self::records`] yields, without visiting the others.
+    /// Current records of one kind, in creation order: the records of that
+    /// kind [`Self::records`] yields, without visiting the others.
     pub fn records_of_kind(&self, kind: Kind) -> impl Iterator<Item = &Record> {
-        self.history
-            .range(Id::kind_range(kind))
-            .filter_map(|(_, records)| records.last().map(Arc::as_ref))
+        self.created
+            .get(&kind)
+            .into_iter()
+            .flatten()
+            .filter_map(|id| self.current(*id))
+    }
+
+    /// How many records of `kind` this state holds.
+    pub fn count_of_kind(&self, kind: Kind) -> usize {
+        self.created.get(&kind).map_or(0, Vec::len)
+    }
+
+    /// The position of `id` among the records of its kind in creation
+    /// order, for sorting by creation.
+    pub fn creation_rank(&self, id: Id) -> Option<usize> {
+        self.derived
+            .ranks
+            .get_or_init(|| {
+                self.created
+                    .values()
+                    .flat_map(|ids| ids.iter().enumerate().map(|(rank, id)| (*id, rank)))
+                    .collect()
+            })
+            .get(&id)
+            .copied()
+    }
+
+    /// The key that orders IDs by kind, then in creation order, then by ID
+    /// for an ID this state does not hold. Use it wherever IDs are listed
+    /// for a reader or joined into a key such as a gap ID: an ID carries no
+    /// time (ADR 0026), so ID order reads as noise.
+    pub fn creation_key(&self, id: Id) -> (Kind, usize, Id) {
+        (id.kind(), self.creation_rank(id).unwrap_or(usize::MAX), id)
+    }
+
+    /// The key that orders records the way typed UUIDv7 IDs once did
+    /// (ADR 0026): by the sequence that accepted the current revision,
+    /// then by kind, then by creation. Sort by it, or take its greatest for
+    /// "the newest", where a tie used to fall to the ID.
+    pub fn order_key(&self, record: &Record) -> (u64, Kind, usize) {
+        (
+            record.header.acceptance_sequence,
+            record.header.id.kind(),
+            self.creation_rank(record.header.id).unwrap_or(usize::MAX),
+        )
+    }
+
+    fn created_where(&self, keep: impl Fn(Id) -> bool) -> BTreeMap<Kind, Vec<Id>> {
+        self.created
+            .iter()
+            .map(|(kind, ids)| {
+                (
+                    *kind,
+                    ids.iter()
+                        .copied()
+                        .filter(|id| keep(*id))
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .filter(|(_, ids)| !ids.is_empty())
+            .collect()
+    }
+
+    fn insert_revision(&mut self, record: Arc<Record>) {
+        let id = record.header.id;
+        let revisions = self.history.entry(id).or_default();
+        if revisions.is_empty() {
+            self.created.entry(id.kind()).or_default().push(id);
+        }
+        revisions.push(record);
     }
 
     /// Material-assumption membership of every subject, per case, at this
@@ -393,10 +472,7 @@ impl State {
         }
         self.derived = Derived::default();
         for record in images.records {
-            self.history
-                .entry(record.header.id)
-                .or_default()
-                .push(record);
+            self.insert_revision(record);
         }
         self.sequence = transaction.sequence;
         Ok(())
@@ -404,10 +480,7 @@ impl State {
 
     fn record(&mut self, record: Record) {
         self.derived = Derived::default();
-        self.history
-            .entry(record.header.id)
-            .or_default()
-            .push(Arc::new(record));
+        self.insert_revision(Arc::new(record));
     }
 
     /// Undo a refused operation's writes to the scratch state: drop each
@@ -425,6 +498,9 @@ impl State {
             }
             if records.is_empty() {
                 self.history.remove(&reference.id);
+                if let Some(ids) = self.created.get_mut(&reference.id.kind()) {
+                    ids.retain(|id| *id != reference.id);
+                }
             }
         }
         self.derived = Derived::default();
@@ -930,7 +1006,10 @@ impl OperationContext<'_> {
         {
             return Err(invalid());
         }
-        let id = self.ids.next_id(kind).map_err(|_| invalid())?;
+        let id = self
+            .ids
+            .next_id_unless(kind, &|id| self.state.current(id).is_some())
+            .map_err(|_| invalid())?;
         if id.kind() != kind || self.state.current(id).is_some() {
             return Err(invalid());
         }
@@ -1129,17 +1208,21 @@ mod tests {
     use super::*;
     use crate::catalog::{OperationDescriptor, standard_catalog};
     use schemars::JsonSchema;
-    use uuid::Uuid;
 
     #[derive(Default)]
     struct Ids(u64);
 
     impl IdSource for Ids {
-        fn next_uuid(&mut self) -> Uuid {
+        fn next_seed(&mut self) -> [u8; 16] {
+            unreachable!("numbered IDs need no seed")
+        }
+        fn next_id_unless(
+            &mut self,
+            kind: crate::identity::Kind,
+            _: &dyn Fn(crate::identity::Id) -> bool,
+        ) -> Result<crate::identity::Id, crate::identity::IdError> {
             self.0 += 1;
-            format!("018d87fc-5234-7000-8000-{:012x}", self.0)
-                .parse()
-                .unwrap()
+            crate::identity::numbered(kind, self.0)
         }
     }
 

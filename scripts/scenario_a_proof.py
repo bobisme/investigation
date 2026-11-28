@@ -358,7 +358,7 @@ def proof(binary, handoff, workspace=None):
         result = subprocess.run(["python3", Path(__file__).with_name("scenario_a_successor.py"), handoff],
                                 text=True, capture_output=True, check=True)
         successor = json.loads(result.stdout)
-        assert successor["outcome"] == claim_ref and successor["evidence"]["id"].startswith(("art_", "obs_"))
+        assert successor["outcome"] == claim_ref and successor["evidence"]["id"].startswith(("art-", "obs-"))
 
         selected = root / "selector.json"
         selected.write_text(json.dumps(selector(slow, type="json_pointer", pointer="/events/3/text")))

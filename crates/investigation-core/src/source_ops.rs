@@ -282,7 +282,7 @@ pub(crate) fn operations() -> [OperationDescriptor; 3] {
                 related: &["source.withdraw", "artifact.withdraw", "measurement.assess"],
             },
             json!({
-                "source_ref": {"id": "src_019acd16-0000-7000-8000-000000000001", "revision": 1},
+                "source_ref": {"id": "src-000000000001", "revision": 1},
                 "authenticity": {"judgment": "authentic", "rationale": "Retrieved from the publisher's own archive."},
                 "reliability": {"judgment": "cannot_judge", "grounds": ["track_record"], "rationale": "No earlier material from this publisher was examined."},
                 "origin": {"judgment": "primary", "rationale": "The publisher issued the specification."},
@@ -312,7 +312,7 @@ pub(crate) fn operations() -> [OperationDescriptor; 3] {
                 related: &["artifact.withdraw", "source.assess", "observation.retract"],
             },
             json!({
-                "source_ref": {"id": "src_019acd16-0000-7000-8000-000000000001", "revision": 1},
+                "source_ref": {"id": "src-000000000001", "revision": 1},
                 "reason": "corrected_by_erratum",
                 "scope": {"extent": "partial", "statement": "The stated limit in the second table."},
                 "rationale": "The publisher's erratum replaces the stated limit.",
@@ -340,7 +340,7 @@ pub(crate) fn operations() -> [OperationDescriptor; 3] {
                 related: &["source.withdraw", "source.assess", "observation.retract"],
             },
             json!({
-                "artifact_ref": {"id": "art_019acd16-0000-7000-8000-000000000001", "revision": 1},
+                "artifact_ref": {"id": "art-000000000001", "revision": 1},
                 "reason": "collection_error",
                 "scope": {"extent": "entire"},
                 "rationale": "The capture recorded the wrong environment.",

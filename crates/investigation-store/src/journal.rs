@@ -36,7 +36,6 @@ const MAX_GENESIS_BYTES: usize = 4096;
 pub const MAX_EVENT_DEPTH: usize = 64;
 const MAX_SEQUENCE: u64 = 999_999_999_999;
 const GENESIS_VERSION: &str = "inv.case-genesis.v0-alpha";
-const LEGACY_EVENT_VERSION: &str = "inv.event.v0-alpha";
 /// Version written on every new journal event.
 pub const EVENT_VERSION: &str = "inv.event.v0-alpha.2";
 
@@ -438,17 +437,16 @@ pub fn decode_event(
 }
 
 /// Decode an event with every check but its layout, and say whether its
-/// bytes are the bytes this program writes for its content. A legacy event
-/// was written in a layout this program cannot reproduce and counts as
-/// canonical. A replay accepts other bytes only where the next event records
-/// their hash (ADR 0016).
+/// bytes are the bytes this program writes for its content. A replay
+/// accepts other bytes only where the next event records their hash (ADR
+/// 0016).
 fn decode_event_layout(
     path: &Path,
     sequence: u64,
     bytes: &[u8],
 ) -> Result<(VerifiedEvent, bool), JournalError> {
-    let (event, written_by_this_format) = decode_event_content(path, sequence, bytes)?;
-    let canonical = !written_by_this_format || is_canonical(&event, bytes);
+    let event = decode_event_content(path, sequence, bytes)?;
+    let canonical = is_canonical(&event, bytes);
     Ok((
         VerifiedEvent {
             event,
@@ -459,18 +457,15 @@ fn decode_event_layout(
 }
 
 /// The bytes this program writes for the content of the event file at
-/// `path`, when its bytes are not they; `None` when they are, or when the
-/// event is of the legacy version. Every other check of [`decode_event`]
-/// applies.
+/// `path`, when its bytes are not they; `None` when they are. Every other
+/// check of [`decode_event`] applies.
 pub fn canonical_event(
     path: &Path,
     sequence: u64,
     bytes: &[u8],
 ) -> Result<Option<Vec<u8>>, JournalError> {
-    let (event, written_by_this_format) = decode_event_content(path, sequence, bytes)?;
-    Ok(written_by_this_format
-        .then(|| canonical_form(&event, bytes))
-        .flatten())
+    let event = decode_event_content(path, sequence, bytes)?;
+    Ok(canonical_form(&event, bytes))
 }
 
 /// The bytes this program writes for the content of the genesis file at
@@ -486,32 +481,11 @@ pub fn canonical_genesis(
     Ok(canonical_form(&genesis, bytes))
 }
 
-/// An event's content and whether it is of the current version, with every
-/// check but the canonical bytes.
-fn decode_event_content(
-    path: &Path,
-    sequence: u64,
-    bytes: &[u8],
-) -> Result<(Event, bool), JournalError> {
+/// An event's content, with every check but the canonical bytes.
+fn decode_event_content(path: &Path, sequence: u64, bytes: &[u8]) -> Result<Event, JournalError> {
     let value = parse(bytes, path, MAX_EVENT_BYTES, JournalErrorKind::CorruptEvent)?;
-    let mut written_by_this_format = false;
     let event: Event = match version(&value) {
-        Some(EVENT_VERSION) => {
-            written_by_this_format = true;
-            decode(&value, path, JournalErrorKind::CorruptEvent)?
-        }
-        Some(LEGACY_EVENT_VERSION) => {
-            if value.get("manifest_digest").is_some() {
-                return Err(JournalError::new(
-                    JournalErrorKind::CorruptEvent,
-                    path,
-                    "Legacy events cannot carry import manifests.",
-                ));
-            }
-            let mut compatible: Event = decode(&value, path, JournalErrorKind::CorruptEvent)?;
-            compatible.schema_version = EVENT_VERSION.into();
-            compatible
-        }
+        Some(EVENT_VERSION) => decode(&value, path, JournalErrorKind::CorruptEvent)?,
         Some(other) => {
             return Err(unsupported(
                 JournalErrorKind::UnsupportedEventVersion,
@@ -538,7 +512,7 @@ fn decode_event_content(
         ));
     }
     event.validate_metadata(path)?;
-    Ok((event, written_by_this_format))
+    Ok(event)
 }
 
 /// The bytes this program writes for `value`, when `bytes` are not they:
@@ -603,15 +577,8 @@ pub(crate) fn decode_known(
             "Event bytes differ from a verified head.",
         )
     };
-    let mut event: Event = serde_json::from_slice(bytes).map_err(|_| unknown())?;
-    match event.schema_version.as_str() {
-        EVENT_VERSION => {}
-        LEGACY_EVENT_VERSION if event.manifest_digest.is_none() => {
-            event.schema_version = EVENT_VERSION.into();
-        }
-        _ => return Err(unknown()),
-    }
-    if event.sequence != sequence {
+    let event: Event = serde_json::from_slice(bytes).map_err(|_| unknown())?;
+    if event.schema_version != EVENT_VERSION || event.sequence != sequence {
         return Err(unknown());
     }
     Ok(VerifiedEvent {

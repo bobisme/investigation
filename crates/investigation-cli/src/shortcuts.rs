@@ -574,8 +574,9 @@ pub(crate) fn run(store: &mut Store, shortcut: ParsedShortcut) -> Result<Output,
 }
 
 pub(crate) fn generated_command_id() -> String {
+    // Made before the commit lock, so the workspace cannot check it.
     SystemIdSource
-        .next_id(Kind::Transaction)
+        .next_unchecked_id(Kind::Transaction)
         .expect("transaction id generation")
         .to_string()
 }

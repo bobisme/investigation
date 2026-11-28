@@ -371,7 +371,7 @@ impl Walk {
         );
         for change in receipt["created"].as_array().unwrap() {
             let id = text(&change["id"]);
-            if self.case.is_empty() && id.starts_with("case_") {
+            if self.case.is_empty() && id.starts_with("case-") {
                 self.case = id.to_owned();
             }
             self.created.push(id.to_owned());
@@ -494,7 +494,7 @@ impl Walk {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|item| text(&item["id"]).starts_with("obs_"))
+            .filter(|item| text(&item["id"]).starts_with("obs-"))
             .cloned()
             .collect();
         let review = self.submit(REVIEWER, "review.submit", json!({
@@ -1230,11 +1230,11 @@ fn walk(variant: &str) -> (Walk, Outcome) {
 
     // No inquiry plan and no executable experiment: only search Runs.
     assert!(
-        !w.created.iter().any(|id| id.starts_with("inq_")),
+        !w.created.iter().any(|id| id.starts_with("inq-")),
         "{:?}",
         w.created
     );
-    for id in w.created.iter().filter(|id| id.starts_with("run_")) {
+    for id in w.created.iter().filter(|id| id.starts_with("run-")) {
         let shown = w.cli(&["show", id, "--depth", "full"], 0);
         assert_eq!(shown["record"]["body"]["evidence_kind"], "observational");
         assert!(shown["record"]["body"]["search_coverage"].is_object());
@@ -1523,7 +1523,7 @@ fn challenge_and_close(w: &mut Walk, validated: &Value, prior: &Value, applies: 
             "retrospective_ref": {"client_ref": "account"}}},
     ]), json!([case_ref]));
     let retrospective = text(&closed["created"][0]["id"]).to_owned();
-    assert!(retrospective.starts_with("retro_"), "{closed:#}");
+    assert!(retrospective.starts_with("retro-"), "{closed:#}");
     let body = w.show(&case, "full")["record"]["body"].clone();
     assert_eq!(body["lifecycle"], "closed", "{body:#}");
     assert_eq!(

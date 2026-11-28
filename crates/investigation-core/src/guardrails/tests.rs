@@ -213,9 +213,7 @@ fn a_human_confirmation_names_each_confirmed_write_once() {
 }
 
 fn id(prefix: &str, n: u64) -> Id {
-    format!("{prefix}_018d87fc-5234-7000-8000-{n:012x}")
-        .parse()
-        .unwrap()
+    format!("{prefix}-{n:012x}").parse().unwrap()
 }
 
 /// Append a revision of `id` recorded by `actor` at the next sequence.

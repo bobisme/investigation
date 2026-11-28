@@ -563,7 +563,7 @@ pub fn current_blindspot_reviews(
         })
         .map(Record::reference)
         .collect();
-    found.sort_by_key(|reference| reference.id);
+    found.sort_by_key(|reference| (reference.id.kind(), state.creation_rank(reference.id)));
     Ok(found)
 }
 

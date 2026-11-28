@@ -60,8 +60,8 @@
 //!
 //! Identifiers. Re-import is keyed on the producer namespace and external
 //! run ID, never on a record ID. But a remapped export (public always,
-//! internal or restricted with `--remap-ids`) rewrites every UUIDv7 in every
-//! file: a UUID external run ID would re-import as a new trial, and
+//! internal or restricted with `--remap-ids`) rewrites every record ID in
+//! every file: an external run ID shaped like one would re-import as a new trial, and
 //! rewritten artifact bytes would no longer match their recorded digests.
 //! So the audiences differ:
 //!
@@ -204,7 +204,7 @@ impl BundleStatements {
                     digest and size are as recorded, and no run can be re-imported from it. Export \
                     internal or restricted without --remap-ids to re-import."
             } else {
-                "Record IDs are canonical and embed their creation time. Re-import keys on the \
+                "Record IDs are canonical. Re-import keys on the \
                     producer name and external run ID, not on record IDs."
             }
             .to_owned(),

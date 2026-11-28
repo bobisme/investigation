@@ -302,11 +302,11 @@ mod tests {
 
     #[test]
     fn other_case_reads_are_counted_never_named() {
-        let case = id("case_018d87fc-5234-7000-8000-000000000001");
-        let other = id("case_018d87fc-5234-7000-8000-000000000002");
-        let artifact = id("art_018d87fc-5234-7000-8000-000000000003");
-        let foreign = id("art_018d87fc-5234-7000-8000-000000000004");
-        let question = id("q_018d87fc-5234-7000-8000-000000000005");
+        let case = id("case-000000000001");
+        let other = id("case-000000000002");
+        let artifact = id("art-000000000003");
+        let foreign = id("art-000000000004");
+        let question = id("q-000000000005");
         let read = |case_id, id| SessionRead {
             case_id,
             artifact: RevisionRef { id, revision: 1 },

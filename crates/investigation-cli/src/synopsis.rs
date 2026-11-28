@@ -208,7 +208,7 @@ pub(crate) fn brief_omission(
             .filter(|record| record.header.case_id == index.case_id())
             .filter(|record| synopsis::is_synopsis(record))
             .filter(|record| classifier.may_show(record, Field::Content, &policy))
-            .max_by_key(|record| (record.header.acceptance_sequence, record.header.id))
+            .max_by_key(|record| state.order_key(record))
             .map(Record::reference)
     })?;
     let mut argv = workspace.to_vec();

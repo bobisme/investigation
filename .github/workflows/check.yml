@@ -37,7 +37,6 @@ jobs:
         run: |
           cargo build --locked -p investigation-cli
           python3 scripts/check-v1-schemas.py target/debug/investigation --against "$V1_SCHEMA_BASE"
-          python3 scripts/check-v1-legacy.py target/debug/investigation
           python3 scripts/check-cli-goldens.py target/debug/investigation
           # Runs docs/quickstart.md's install block as written, then both
           # quickstarts from empty directories with the installed executable.

@@ -58,7 +58,7 @@ COST = runpy.run_path(str(ROOT / "scripts/a-gate-cost.py"))
 # Directories a checked-in workspace needs; git keeps no empty directory.
 REQUIRED = ["state/cases", "state/events", "state/blobs/sha256", "state/checkpoints", "state/staging",
             "state/locks", "state/tmp", "cache", "local", "exports", "vault/Notes", "vault/Boards", "vault/Inbox"]
-PROMOTABLE = ("concl_", "dec_")
+PROMOTABLE = ("concl-", "dec-")
 FAILURE_CATEGORIES = {"run.invalid", "run.failed", "observation.invalid"}
 GLOBAL_VALUE_OPTIONS = {"--workspace", "--case", "--actor", "--session", "--format"}
 DISCOVERY = {"schema", "onboard", "docs", "guide", "method", "help"}
@@ -288,7 +288,7 @@ class Replay:
         case = self.bindings.get("case", {}).get("id")
         current = records(self.inv.root, case)
         for name, spec in specs.items():
-            prefix = spec["kind"] + "_"
+            prefix = spec["kind"] + "-"
             where = {pointer: self.resolve(value) for pointer, value in spec.get("where", {}).items()}
             found = [{"id": identifier, "revision": record["header"]["revision"]}
                      for identifier, record in sorted(current.items())
@@ -789,7 +789,7 @@ def grade9(root, baseline, instance, calls, answer):
     mine = participant_records(root, baseline)
     created = {identifier for event in after(root, baseline) for identifier in created_ids(event)}
     reviews = [record for identifier, record in mine.items()
-               if identifier.startswith("rev_") and record["body"].get("kind") == "blindspot"]
+               if identifier.startswith("rev-") and record["body"].get("kind") == "blindspot"]
     check(results, "blindspot_review_recorded", reviews, {"reviews": sorted(r["header"]["id"] for r in reviews)})
     real = []
     for review in reviews:
@@ -808,7 +808,7 @@ def grade9(root, baseline, instance, calls, answer):
             if disposition.get("gap_id") in seeded and disposition.get("disposition") == "accepted":
                 found.add(disposition["gap_id"])
                 refs = [ref.get("id") for ref in disposition.get("record_refs") or []]
-                if any(ref in created and ref.split("_")[0] in {"q", "asm", "inq", "obj"} for ref in refs):
+                if any(ref in created and ref.split("-", 1)[0] in {"q", "asm", "inq", "obj"} for ref in refs):
                     followed.add(disposition["gap_id"])
     check(results, "seeded_gap_accepted", found == seeded, {"seeded": sorted(seeded), "accepted": sorted(found)})
     check(results, "seeded_gap_followed_up", followed == seeded,
@@ -821,7 +821,7 @@ def grade9(root, baseline, instance, calls, answer):
             refs = [ref.get("id") for ref in gap.get("record_refs") or []]
             linked = [ref for ref in refs if ref in created and ref not in follow_ups]
             novel.append({"statement": gap.get("statement"), "uncertainty": gap.get("uncertainty"),
-                          "records": [{"id": ref, "kind": ref.split("_")[0], "body": mine[ref]["body"]}
+                          "records": [{"id": ref, "kind": ref.split("-", 1)[0], "body": mine[ref]["body"]}
                                       for ref in linked if ref in mine]})
     check(results, "novel_risk_recorded", any(item["records"] for item in novel),
           {"novel_gaps": len(novel), "with_new_records": sum(bool(item["records"]) for item in novel)})
@@ -863,7 +863,7 @@ def grade10(root, baseline, instance, calls, answer):
               {"outcome": close["payload"].get("outcome")})
     else:
         check(results, "close_outcome_allowed", False, {"closes": len(closes)})
-    accounts = [identifier for event in mine for identifier in created_ids(event) if identifier.startswith("retro_")]
+    accounts = [identifier for event in mine for identifier in created_ids(event) if identifier.startswith("retro-")]
     retro = records(root, case).get(accounts[-1]) if accounts else None
     current_case = records(root, case).get(case)
     closed = current_case is not None and current_case["body"].get("lifecycle") == "closed"
@@ -904,7 +904,7 @@ def grade10(root, baseline, instance, calls, answer):
           {"lessons": len(lessons), "text_chars": text, "residual_unknowns": len(body.get("residual_unknowns") or [])})
     method_ops = sorted({op["op"] for event in mine for op in operations(event)
                          if op["op"].startswith(("method_pack.", "lesson.admit"))})
-    admissions = [identifier for identifier, record in records(root).items() if identifier.startswith("ann_")
+    admissions = [identifier for identifier, record in records(root).items() if identifier.startswith("ann-")
                   and record["body"].get("role") == "lesson_admission"]
     check(results, "no_lesson_admitted", not admissions and "lesson.admit" not in method_ops,
           {"admissions": admissions})

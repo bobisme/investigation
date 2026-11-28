@@ -42,9 +42,7 @@ fn brier_is_squared_error_against_the_outcome_and_annulled_is_unscored() {
 fn forecast(group: &str, version: Option<&str>, p: f64, outcome: ClaimOutcome) -> ResolvedForecast {
     ResolvedForecast {
         forecast_ref: RevisionRef {
-            id: "assess_019acd16-0000-7000-8000-000000000001"
-                .parse()
-                .unwrap(),
+            id: "assess-000000000001".parse().unwrap(),
             revision: 1,
         },
         dependence_group: group.to_owned(),

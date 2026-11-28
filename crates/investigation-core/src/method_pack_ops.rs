@@ -244,7 +244,7 @@ pub(crate) fn operations() -> [OperationDescriptor; 1] {
             related: &["case.amend"],
         },
         json!({
-            "artifact_ref": {"id": "art_018d87fc-5234-7000-8000-000000000003", "revision": 1},
+            "artifact_ref": {"id": "art-000000000003", "revision": 1},
             "pack_id": "field-notes",
             "version": "1.0.0",
             "digest": "sha256:2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",

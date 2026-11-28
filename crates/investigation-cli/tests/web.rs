@@ -449,12 +449,7 @@ fn several_cases_get_a_picker_with_escaped_titles() {
         server.get("/").header("location"),
         Some(format!("/case/{first}/").as_str())
     );
-    assert_eq!(
-        server
-            .get("/case/case_00000000-0000-7000-8000-000000000000/")
-            .status,
-        404
-    );
+    assert_eq!(server.get("/case/case-000000000000/").status, 404);
 }
 
 /// Every file of the workspace, by path.

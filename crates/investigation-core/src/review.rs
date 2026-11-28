@@ -450,7 +450,7 @@ mod tests {
     fn blindspot_review_cannot_use_a_validation_verdict() {
         let mut value = json!({
             "kind":"blindspot",
-            "subject_ref":{"id":"case_019acd16-0000-7000-8000-000000000001","revision":1},
+            "subject_ref":{"id":"case-000000000001","revision":1},
             "audited_snapshot":{"sequence":2,"head_hash":format!("sha256:{}","1".repeat(64))},
             "read_set":[],
             "method":"Trace the cited inputs",

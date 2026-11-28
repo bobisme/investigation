@@ -137,8 +137,12 @@ fn failure(message: impl Into<String>, path: &str) -> Failure {
     Failure::new(ErrorCode::InvalidInput, message).at(path)
 }
 
-pub(crate) fn gap_id(rule_id: &str, subjects: &[RevisionRef]) -> String {
-    let ids: BTreeSet<Id> = subjects.iter().map(|subject| subject.id).collect();
+/// The gap ID the rule engine spells for `subjects`: distinct, by kind and
+/// then in the order `state` created them (ADR 0026).
+pub(crate) fn gap_id(state: &State, rule_id: &str, subjects: &[RevisionRef]) -> String {
+    let mut ids: Vec<Id> = subjects.iter().map(|subject| subject.id).collect();
+    ids.sort_by_key(|id| state.creation_key(*id));
+    ids.dedup();
     format!(
         "gap:{rule_id}:{}",
         ids.iter()
@@ -214,8 +218,8 @@ pub(crate) fn feedback_body(
             "Advice feedback belongs to one case.",
         )
     })?;
-    let gap_id = gap_id(&input.rule_id, subjects);
     let state = ctx.state();
+    let gap_id = gap_id(state, &input.rule_id, subjects);
     let prior = latest_feedback(ctx.records(), case_id).remove(&gap_id);
     if prior
         .as_ref()
@@ -227,7 +231,7 @@ pub(crate) fn feedback_body(
         ));
     }
     let mut subjects = subjects.to_vec();
-    subjects.sort_by_key(|reference| (reference.id, reference.revision));
+    subjects.sort_by_key(|reference| (state.creation_key(reference.id), reference.revision));
     let (material_basis, rule_status) = match input.disposition {
         AdviceDisposition::Defer => {
             let gaps = case_gaps(state, case_id)?;
@@ -404,8 +408,8 @@ mod tests {
 
     #[test]
     fn a_changed_rule_version_or_a_wider_read_set_lapses_a_deferral() {
-        let subject = reference("hyp_019acd16-0000-7000-8000-000000000001");
-        let read = reference("q_019acd16-0000-7000-8000-000000000002");
+        let subject = reference("hyp-000000000001");
+        let read = reference("q-000000000002");
         let gap = make_gap(GapFields {
             rule_id: "hypothesis.no_assessment",
             subject_refs: vec![subject],
@@ -429,7 +433,7 @@ mod tests {
             material_basis: vec![],
             rule_status: GapStatus::ReadyToAnalyze,
         };
-        let case = "case_019acd16-0000-7000-8000-000000000003".parse().unwrap();
+        let case = "case-000000000003".parse().unwrap();
         let found = changes(&State::default(), case, &gap, &feedback);
         let kinds: Vec<_> = found.iter().map(|change| change.kind).collect();
         assert_eq!(

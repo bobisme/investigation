@@ -165,6 +165,20 @@ impl FromStr for UtcTimestamp {
         Ok(Self(s.to_owned()))
     }
 }
+impl UtcTimestamp {
+    /// A key that orders timestamps by the instant they name: the whole
+    /// seconds as written (fixed width, UTC) and the fraction in
+    /// nanoseconds.
+    pub fn instant_key(&self) -> (&str, u32) {
+        let (whole, fraction) = self
+            .0
+            .trim_end_matches('Z')
+            .split_once('.')
+            .unwrap_or((&self.0, ""));
+        let nanos = format!("{fraction:0<9}").parse().unwrap_or(0);
+        (whole, nanos)
+    }
+}
 impl fmt::Display for UtcTimestamp {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)

@@ -74,8 +74,8 @@ withdrawn, when nothing else holds them, and keeps every record. With --all it
 sweeps every case and is a dry run unless --apply is given.
 
 Examples:
-  investigation retention preview art_01a20751-9140-7d72-bbd2-181cd705230d --format json
-  investigation retention reclaim art_01a20751-9140-7d72-bbd2-181cd705230d --format json
+  investigation retention preview art-k2m --format json
+  investigation retention reclaim art-k2m --format json
   investigation retention reclaim --all --format json
 
 Next: investigation schema artifact.expire --format json";
@@ -96,8 +96,8 @@ Commit with a record command whose operation is artifact.expire, citing the
 artifact_ref this preview lists.
 
 Examples:
-  investigation retention preview art_01a20751-9140-7d72-bbd2-181cd705230d --format json
-  investigation --case case_01a20751-9140-7d72-bbd2-181cd705230d retention preview art_01a2 art_01a3 --format json
+  investigation retention preview art-k2m --format json
+  investigation --case case-4fq retention preview art-k2 art-p9 --format json
 
 Next: investigation schema artifact.expire --format json";
 
@@ -125,8 +125,8 @@ names the ones this workspace knows of. An export is listed when it names the
 digest or holds a file with exactly the released bytes, found by content.
 
 Examples:
-  investigation retention reclaim art_01a20751-9140-7d72-bbd2-181cd705230d --format json
-  investigation --case case_01a20751-9140-7d72-bbd2-181cd705230d retention reclaim art_01a2 art_01a3 --format text
+  investigation retention reclaim art-k2m --format json
+  investigation --case case-4fq retention reclaim art-k2 art-p9 --format text
   investigation retention reclaim --all --format json
   investigation retention reclaim --all --apply --format json
 

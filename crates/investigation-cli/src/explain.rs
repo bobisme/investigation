@@ -1134,9 +1134,7 @@ mod tests {
     use super::*;
 
     fn id(kind: &str, n: u32) -> Id {
-        format!("{kind}_00000000-0000-7000-8000-{n:012}")
-            .parse()
-            .unwrap()
+        format!("{kind}-{n:012}").parse().unwrap()
     }
 
     fn node(id: Id, links: &[(Id, bool)]) -> Node {

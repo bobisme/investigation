@@ -327,7 +327,7 @@ mod tests {
     #[test]
     fn labels_separate_editorial_authored_and_recorded_text() {
         let synopsis = json!({"role":"synopsis","content":{"kind":"text","text":"Pool exhaustion explains it."},
-            "subject_refs":[{"id":"hyp_018d87fc-5234-7000-8000-000000000003","revision":1}]});
+            "subject_refs":[{"id":"hyp-000000000003","revision":1}]});
         let texts = body_texts(Kind::Annotation, &synopsis);
         assert_eq!(
             texts,
@@ -346,7 +346,7 @@ mod tests {
         );
 
         let observation = json!({"value":{"kind":"text","statement":"Held for 28 seconds."},
-            "basis":{"kind":"source","artifact_ref":{"id":"art_018d87fc-5234-7000-8000-000000000005","revision":1},
+            "basis":{"kind":"source","artifact_ref":{"id":"art-000000000005","revision":1},
                 "text_quote":{"exact":"waited 28 seconds"}},
             "limitations":["Single trace."],"validity":"valid",
             "metadata":{"producer.example":{"note":"Never indexed."}}});

@@ -44,7 +44,7 @@ fn case_actor(workspace: &Path, receipt: &Value) -> String {
         .as_array()
         .unwrap()
         .iter()
-        .find_map(|change| change["id"].as_str().filter(|id| id.starts_with("case_")))
+        .find_map(|change| change["id"].as_str().filter(|id| id.starts_with("case-")))
         .unwrap();
     let event = workspace.join(format!("state/cases/{case}/events/000000000001.json"));
     let event: Value = serde_json::from_slice(&fs::read(event).unwrap()).unwrap();

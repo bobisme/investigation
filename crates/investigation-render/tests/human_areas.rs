@@ -350,7 +350,7 @@ fn unapproved_attachments_are_refused_and_unknown_ones_kept_and_reported() {
     let (mut store, case_id) = workspace(directory.path());
     let vault = vault(&store);
     render(&mut store);
-    let artifact = "art_01890a5d-ac96-774b-bcce-b302099a8057";
+    let artifact = "art-b302099a8057";
     fs::create_dir_all(vault.join("Attachments/sub")).unwrap();
     fs::write(vault.join(format!("Attachments/{artifact}.png")), b"mine").unwrap();
     fs::write(vault.join("Attachments/sub/diagram.svg"), b"<svg/>").unwrap();

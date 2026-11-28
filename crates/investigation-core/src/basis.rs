@@ -546,9 +546,7 @@ mod tests {
         wire::RecordChange,
     };
     fn id(prefix: &str, n: u64) -> Id {
-        format!("{prefix}_018d87fc-5234-7000-8000-{n:012x}")
-            .parse()
-            .unwrap()
+        format!("{prefix}-{n:012x}").parse().unwrap()
     }
     fn record(id: Id, case_id: Id, seq: u64, body: Value) -> Record {
         let actor = "agent:test".parse().unwrap();
@@ -686,7 +684,7 @@ mod tests {
         let first = basis_digest(&r).unwrap();
         assert_eq!(
             first.as_str(),
-            "sha256:69266abefa20d85b215bac521c8efb07893a1c6dbd49ff1814d9d115507b174a"
+            "sha256:5d0356dcaf77a703a59314f0e5836b04e0fc737ecddd027bd429b6f676cdcb68"
         );
         r.body["lifecycle"] = json!("withdrawn");
         assert_eq!(first, basis_digest(&r).unwrap());

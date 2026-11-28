@@ -463,14 +463,14 @@ mod tests {
             ok: true,
             result: CommitResult::Committed,
             command_id: "first-case".into(),
-            transaction_id: id("tx_019acd16-0000-7000-8000-000000000001"),
+            transaction_id: id("tx-000000000001"),
             snapshot: Snapshot {
                 sequence: 1,
                 head_hash: format!("sha256:{}", "a".repeat(64)).parse().unwrap(),
             },
             created: vec![RecordChange {
                 client_ref: Some("first".into()),
-                id: id("case_019acd16-0000-7000-8000-000000000002"),
+                id: id("case-000000000002"),
                 revision: 1,
             }],
             updated: Vec::new(),

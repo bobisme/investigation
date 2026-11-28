@@ -306,7 +306,7 @@ fn a_writer_killed_at_every_commit_point_recovers_its_receipt_or_commits_once_on
         for entry in fs::read_dir(workspace.join("casework/state/tmp")).unwrap() {
             let name = entry.unwrap().file_name().into_string().unwrap();
             assert!(
-                ["import-import_", "create-tx_", "event-tx_"]
+                ["import-import-", "create-tx-", "event-tx-"]
                     .iter()
                     .any(|prefix| name.starts_with(prefix)),
                 "{point}: {name}"

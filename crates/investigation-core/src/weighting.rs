@@ -690,6 +690,10 @@ fn table_for(
     cells: &Cells<'_>,
 ) -> Result<ConsequencesTable, Failure> {
     let mut rows = Vec::new();
+    // Rows in creation order, the order the options were authored in: an
+    // ID carries no time (ADR 0026).
+    let mut members: Vec<&MembershipMember> = members.iter().collect();
+    members.sort_by_key(|member| s.creation_rank(member.id));
     for member in members {
         let record = s
             .current(member.id)

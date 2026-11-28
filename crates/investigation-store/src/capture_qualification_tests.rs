@@ -151,9 +151,7 @@ fn finalize_request(completion: &str, last_position: Option<u64>) -> FinalizeSub
 
 fn finalize_keyed(key: &str, completion: &str, last_position: Option<u64>) -> FinalizeSubmission {
     FinalizeSubmission {
-        handle: "handle_01936f0e-7c6a-7d3e-8a1b-0123456789ab"
-            .parse()
-            .unwrap(),
+        handle: "handle-16hh76dx".parse().unwrap(),
         command_id: key.into(),
         request: json!({"key": key, "completion": completion, "last_position": last_position}),
     }

@@ -1,13 +1,9 @@
 //! One producer attempt identity across the capture protocol and the one-shot
 //! `inv.producer-run.v1` envelope, one producer-name rule, terminal execution
-//! status kept on a changed envelope, and recordings made before the paths
-//! shared that identity still replaying unchanged.
+//! status kept on a changed envelope. (The pre-release journal recorded
+//! before the paths shared that identity was retired with ADR 0026.)
 
-use std::{
-    fs,
-    os::unix::fs::PermissionsExt,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 use investigation_core::{
     attempt,
@@ -15,23 +11,17 @@ use investigation_core::{
     header::Actor,
     identity::Id,
     producer_run::ProducerRun,
-    wire::{CommitResult, ErrorCode, Failure},
+    wire::{ErrorCode, Failure},
 };
 use investigation_recording::{
-    BeginCapture, CaptureEvent, CaptureIntent, CaseTarget, ExternalRunId, FinalizeCapture,
-    IdempotencyKey, LocalRecorder, ProducerIdentity, ProducerName, Recorder, RecordingError,
-    RecoverScope, SealState,
+    BeginCapture, CaptureIntent, CaseTarget, ExternalRunId, FinalizeCapture, IdempotencyKey,
+    LocalRecorder, ProducerIdentity, ProducerName, Recorder, RecordingError,
 };
 use investigation_store::{
     Store, Workspace,
     store::ingest::producer_run::{ProducerItemOutcome, ProducerRunSubmission},
 };
 use serde_json::{Value, json};
-
-const LEGACY: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/tests/fixtures/legacy-attempt-identity"
-);
 
 fn rejected(error: RecordingError) -> Failure {
     match error {
@@ -366,156 +356,4 @@ fn one_producer_name_rule_for_every_path() {
             }
         }
     }
-}
-
-/// Copy the checked-in workspace that the build before this change recorded.
-fn legacy_workspace() -> (tempfile::TempDir, PathBuf) {
-    fn copy(from: &Path, to: &Path) {
-        fs::create_dir_all(to).unwrap();
-        fs::set_permissions(to, fs::Permissions::from_mode(0o700)).unwrap();
-        for entry in fs::read_dir(from).unwrap() {
-            let entry = entry.unwrap();
-            let target = to.join(entry.file_name());
-            if entry.file_type().unwrap().is_dir() {
-                copy(&entry.path(), &target);
-            } else {
-                fs::copy(entry.path(), &target).unwrap();
-            }
-        }
-    }
-    let temporary = tempfile::tempdir().unwrap();
-    let root = temporary.path().join("workspace");
-    copy(&Path::new(LEGACY).join("workspace"), &root);
-    // Git keeps no empty directories, so recreate the workspace layout's empty
-    // ones (the journal, scratch and cache directories start empty).
-    for relative in [
-        "state/cases",
-        "state/events",
-        "state/blobs/sha256",
-        "state/checkpoints",
-        "state/staging",
-        "state/locks",
-        "state/tmp",
-        "cache",
-        "local",
-        "exports",
-    ] {
-        let directory = root.join(relative);
-        if !directory.exists() {
-            fs::create_dir_all(&directory).unwrap();
-            fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).unwrap();
-        }
-    }
-    (temporary, root)
-}
-
-fn legacy_request<T: serde::de::DeserializeOwned>(name: &str) -> T {
-    let path = Path::new(LEGACY).join("requests").join(name);
-    serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
-}
-
-fn id(value: &str) -> Id {
-    value.parse().unwrap()
-}
-
-#[test]
-fn a_journal_recorded_before_the_change_replays_unchanged() {
-    let (_temporary, root) = legacy_workspace();
-    // Replay verifies every event, hash and blob as recorded.
-    assert_eq!(run_count(&root), 4);
-
-    let recorder = LocalRecorder::open(&root).unwrap();
-    let finalized_run = id("run_01a20705-6926-7ad2-8a19-e043bfeeefc6");
-    let open_run = id("run_01a20705-7fe2-7bc3-ae85-416bf664a62c");
-    let open_handle: investigation_recording::CaptureHandle =
-        "handle_01a20705-7fe2-7bc3-ae85-4154a15a9df8"
-            .parse()
-            .unwrap();
-
-    // A finalized capture under a ':' '/' name reads back exactly.
-    let finalized = recorder
-        .recover(&RecoverScope::Handle {
-            handle: "handle_01a20705-6925-7992-9c18-27be4d0fdea6"
-                .parse()
-                .unwrap(),
-        })
-        .unwrap();
-    let finalized = &finalized.handles[0];
-    assert_eq!(finalized.run_id, finalized_run);
-    assert_eq!(finalized.producer.name.as_str(), "example-org:bench/v1");
-    assert!(!finalized.producer.name.is_current());
-    assert_eq!(finalized.seal, SealState::Finalized);
-
-    // The open one is still unsettled and keeps its identity.
-    let unsettled = recorder.recover(&RecoverScope::Unsettled).unwrap();
-    let open = unsettled
-        .handles
-        .iter()
-        .find(|handle| handle.handle == open_handle)
-        .unwrap();
-    assert_eq!(open.run_id, open_run);
-    assert_eq!(open.producer.name.as_str(), "example-org:bench/v1");
-    assert_eq!(open.external_run_id.as_str(), "legacy-run-2");
-
-    // Resending its identical begin returns the original handle; the recording
-    // continues and finalizes under the name it was declared with.
-    let retry = recorder
-        .begin(&legacy_request::<BeginCapture>("begin2.json"))
-        .unwrap();
-    assert_eq!(retry.handle, open_handle);
-    assert_eq!(retry.run_id, open_run);
-    assert_eq!(retry.commit.result, CommitResult::AlreadyCommitted);
-    let started: CaptureEvent = serde_json::from_value(json!({
-        "handle": open_handle, "key": "started", "position": 1, "fact": {"kind": "started"},
-    }))
-    .unwrap();
-    recorder.append(&started).unwrap();
-    let finalize: FinalizeCapture = serde_json::from_value(json!({
-        "handle": open_handle,
-        "key": "legacy-run-2/finalize",
-        "expected_last_position": 1,
-        "completion": "complete",
-        "execution": {"state": "failed", "exit_code": 2},
-    }))
-    .unwrap();
-    let receipt = recorder.finalize(&finalize).unwrap();
-    assert_eq!(receipt.run_id, open_run);
-
-    // No new attempt may use the legacy name.
-    let mut fresh: BeginCapture = legacy_request("begin2.json");
-    fresh.key = IdempotencyKey::new("legacy-run-3/begin").unwrap();
-    fresh.external_run_id = ExternalRunId::new("legacy-run-3").unwrap();
-    let refused = rejected(recorder.begin(&fresh).unwrap_err());
-    assert_eq!(refused.error.code, ErrorCode::InvalidInput);
-    assert_eq!(refused.error.path.as_deref(), Some("/producer/name"));
-
-    // The workspace already held one capture Run and one envelope Run for the
-    // same attempt. Both keep their identities; each path keeps its own Run.
-    let envelope_run = id("run_01a20705-699a-7460-9859-179c5bae9d30");
-    let resubmitted = Store::open(Workspace::open(&root).unwrap())
-        .ingest_producer_run(
-            &fs::read(Path::new(LEGACY).join("requests/env-dup.json")).unwrap(),
-            &ProducerRunSubmission::new("agent:another-submitter".parse().unwrap()),
-        )
-        .unwrap();
-    assert_eq!(resubmitted.run.id, envelope_run);
-    assert_eq!(resubmitted.run_outcome, ProducerItemOutcome::Deduplicated);
-    let duplicate = recorder
-        .begin(&legacy_request::<BeginCapture>("begin-dup.json"))
-        .unwrap();
-    assert_eq!(
-        duplicate.run_id,
-        id("run_01a20705-69c1-7a73-94cb-70991c47587d")
-    );
-    assert_eq!(duplicate.commit.result, CommitResult::AlreadyCommitted);
-    let mut other_key: BeginCapture = legacy_request("begin-dup.json");
-    other_key.key = IdempotencyKey::new("legacy-dup/begin-again").unwrap();
-    let refused = rejected(recorder.begin(&other_key).unwrap_err());
-    assert_eq!(refused.error.code, ErrorCode::IdempotencyKeyReused);
-    assert_eq!(
-        refused.error.expected.as_ref().unwrap()["run_id"],
-        json!(duplicate.run_id)
-    );
-
-    assert_eq!(run_count(&root), 4);
 }

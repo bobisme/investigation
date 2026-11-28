@@ -773,13 +773,21 @@ fn record_retries_and_rejects_input_without_changing_the_case() {
     );
     assert_eq!(question["transaction_example"]["input"]["case_id"], case_id);
     let (_, second) = create_case(&workspace, "second-case");
+    // A prefix both cases share: at least the bare kind, `case-`.
+    let other = second["created"][0]["id"].as_str().unwrap();
+    let shared: String = case_id
+        .chars()
+        .zip(other.chars())
+        .take_while(|(left, right)| left == right)
+        .map(|(left, _)| left)
+        .collect();
     let response = run(
         &workspace,
         &[
             "receipt",
             "first-case",
             "--case",
-            &case_id[..8],
+            &shared,
             "--actor",
             ACTOR,
             "--json",

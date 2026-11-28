@@ -25,7 +25,7 @@ use investigation_recording::{
 };
 use serde_json::{Value, json};
 
-const HANDLE: &str = "handle_01936f0e-7c6a-7d3e-8a1b-0123456789ab";
+const HANDLE: &str = "handle-16hh76dx";
 
 fn key(value: &str) -> IdempotencyKey {
     IdempotencyKey::new(value).unwrap()
@@ -508,9 +508,9 @@ fn receipt_wire_shapes_are_pinned() {
         "ok": true,
         "result": "committed",
         "command_id": "run-0001/begin",
-        "transaction_id": "tx_01936f0e-7c6a-7d3e-8a1b-0123456789ab",
+        "transaction_id": "tx-16hh76dx",
         "snapshot": {"sequence": 1, "head_hash": digest},
-        "created": [{"id": "run_01936f0e-7c6a-7d3e-8a1b-0123456789ab", "revision": 1}],
+        "created": [{"id": "run-16hh76dx", "revision": 1}],
         "updated": [],
         "projection": {"index": "current", "vault": "disabled"},
         "warnings": [],
@@ -518,11 +518,11 @@ fn receipt_wire_shapes_are_pinned() {
     });
     let begin: BeginReceipt = round_trip(json!({
         "handle": HANDLE,
-        "run_id": "run_01936f0e-7c6a-7d3e-8a1b-0123456789ab",
-        "case_id": "case_01936f0e-7c6a-7d3e-8a1b-0123456789ab",
+        "run_id": "run-16hh76dx",
+        "case_id": "case-16hh76dx",
         "protocol": "inv.capture.v1",
         "limits": {"max_event_bytes": 65536, "max_attachment_bytes": 67108864, "max_items": 100000},
-        "staging_dir": "state/staging/run_01936f0e-7c6a-7d3e-8a1b-0123456789ab",
+        "staging_dir": "state/staging/run-16hh76dx",
         "commit": commit
     }));
     assert_eq!(begin.handle.to_string(), HANDLE);
@@ -530,7 +530,7 @@ fn receipt_wire_shapes_are_pinned() {
     let item = json!({
         "result": "already_accepted",
         "handle": HANDLE,
-        "run_id": "run_01936f0e-7c6a-7d3e-8a1b-0123456789ab",
+        "run_id": "run-16hh76dx",
         "position": 1,
         "key": "result",
         "request_digest": digest,
@@ -543,8 +543,8 @@ fn receipt_wire_shapes_are_pinned() {
     }));
     let finalized = json!({
         "handle": HANDLE,
-        "run_id": "run_01936f0e-7c6a-7d3e-8a1b-0123456789ab",
-        "case_id": "case_01936f0e-7c6a-7d3e-8a1b-0123456789ab",
+        "run_id": "run-16hh76dx",
+        "case_id": "case-16hh76dx",
         "finalization": "finalized_partial",
         "execution": "failed",
         "sealed_position": 4,
@@ -556,8 +556,8 @@ fn receipt_wire_shapes_are_pinned() {
     let state: RecoveryState = round_trip(json!({
         "handles": [{
             "handle": HANDLE,
-            "run_id": "run_01936f0e-7c6a-7d3e-8a1b-0123456789ab",
-            "case_id": "case_01936f0e-7c6a-7d3e-8a1b-0123456789ab",
+            "run_id": "run-16hh76dx",
+            "case_id": "case-16hh76dx",
             "producer": {"name": "example-producer"},
             "external_run_id": "run-0001",
             "seal": "finalized",
@@ -574,15 +574,15 @@ fn receipt_wire_shapes_are_pinned() {
             }]
         }, {
             "handle": HANDLE,
-            "run_id": "run_01936f0e-7c6a-7d3e-8a1b-0123456789ab",
-            "case_id": "case_01936f0e-7c6a-7d3e-8a1b-0123456789ab",
+            "run_id": "run-16hh76dx",
+            "case_id": "case-16hh76dx",
             "producer": {"name": "example-producer"},
             "external_run_id": "run-0001",
             "seal": "sealed",
             "last_position": 4,
             "items": [],
             "artifacts": [],
-            "staging_dir": "state/staging/run_01936f0e-7c6a-7d3e-8a1b-0123456789ab",
+            "staging_dir": "state/staging/run-16hh76dx",
             "staging": "present",
             "execution": "unknown",
             "next": [{
@@ -598,8 +598,8 @@ fn receipt_wire_shapes_are_pinned() {
     // Fields added after the first shape are optional on input.
     let minimal: RecoveryState = serde_json::from_value(json!({"handles": [{
         "handle": HANDLE,
-        "run_id": "run_01936f0e-7c6a-7d3e-8a1b-0123456789ab",
-        "case_id": "case_01936f0e-7c6a-7d3e-8a1b-0123456789ab",
+        "run_id": "run-16hh76dx",
+        "case_id": "case-16hh76dx",
         "producer": {"name": "example-producer"},
         "external_run_id": "run-0001",
         "seal": "open",
@@ -627,11 +627,7 @@ fn invalid_values_are_refused_before_reaching_a_recorder() {
     assert_eq!(Position::new(0), None);
     assert_eq!(Position::FIRST.next().map(Position::get), Some(2));
     assert_eq!(Position::new(u64::MAX).and_then(Position::next), None);
-    assert!(
-        "run_01936f0e-7c6a-7d3e-8a1b-0123456789ab"
-            .parse::<CaptureHandle>()
-            .is_err()
-    );
+    assert!("run-16hh76dx".parse::<CaptureHandle>().is_err());
 
     let refuse = |value: Value| serde_json::from_value::<CaptureEvent>(value).is_err();
     let valid = json!({"handle": HANDLE, "key": "k", "position": 1, "fact": {"kind": "started"}});

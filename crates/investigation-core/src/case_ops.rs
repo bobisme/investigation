@@ -114,7 +114,7 @@ pub(crate) fn operations() -> [OperationDescriptor; 5] {
                 "Answer, defer, or mark a recorded question inconclusive.",
             ),
             json!({
-                "question_ref":{"id":"q_018d87fc-5234-7000-8000-000000000002","revision":1},
+                "question_ref":{"id":"q-000000000002","revision":1},
                 "disposition":"inconclusive",
                 "reason":"The available observations cannot distinguish the alternatives",
                 "evidence_refs":[]
@@ -402,7 +402,7 @@ fn unlisted_open_questions(state: &State, case: Id, listed: &BTreeSet<Id>) -> Re
     if open.is_empty() {
         return Ok(());
     }
-    open.sort();
+    open.sort_by_key(|reference| (state.creation_key(reference.id), reference.revision));
     // The first step is question.resolve, and the repair names it: the CLI
     // keeps a schema that names another operation (bn-29t7).
     let mut failure = gate(OPEN_QUESTIONS)
@@ -439,7 +439,7 @@ pub(crate) fn answer_not_current(
             .is_some_and(|result| result.freshness == Freshness::Current)
     });
     let mut stale: Vec<_> = live.iter().map(|record| record.reference()).collect();
-    stale.sort();
+    stale.sort_by_key(|reference| (state.creation_key(reference.id), reference.revision));
     (!current).then_some(stale)
 }
 

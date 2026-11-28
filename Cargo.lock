@@ -614,6 +614,7 @@ dependencies = [
  "serde_json",
  "serde_path_to_error",
  "sha2",
+ "terseid",
  "time",
  "toml",
  "uuid",
@@ -672,7 +673,6 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
- "sha2",
  "tempfile",
 ]
 
@@ -1289,6 +1289,16 @@ dependencies = [
  "once_cell",
  "rustix",
  "windows-sys",
+]
+
+[[package]]
+name = "terseid"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dd9c625632643689d849d0fbae769d237ef23354d7a50076cbf6d8f5b535ab69"
+dependencies = [
+ "sha2",
+ "thiserror",
 ]
 
 [[package]]

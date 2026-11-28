@@ -106,7 +106,7 @@ fn document(input: &ExportInput<'_>) -> String {
         .iter()
         .copied()
         .filter(|record| record.body["status"] == "recorded")
-        .max_by_key(|record| (record.header.acceptance_sequence, record.header.id));
+        .max_by_key(|record| state.order_key(record));
 
     basis(&mut out, input);
     let Some(retro) = current else {
@@ -433,7 +433,8 @@ fn linked_examples(out: &mut String, input: &ExportInput<'_>, retro: &Record) {
             }
         }
     }
-    ids.sort();
+    let state = input.case.state();
+    ids.sort_by_key(|id| state.creation_key(*id));
     let records: Vec<&Record> = ids.iter().filter_map(|id| shown(input, *id)).collect();
     if records.is_empty() {
         out.push_str("- None shown.\n");

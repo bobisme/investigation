@@ -888,7 +888,8 @@ impl<'i, 'a> Report<'i, 'a> {
                 found.push(record);
             }
         }
-        found.sort_by_key(|record| record.header.id);
+        let state = self.input.case.state();
+        found.sort_by_key(|record| state.creation_key(record.header.id));
         found
     }
 

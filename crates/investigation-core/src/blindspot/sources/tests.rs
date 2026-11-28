@@ -594,8 +594,8 @@ fn a_conclusion_reviewed_only_by_same_session_self_review_is_low_independence() 
     assert!(findings(&response, "review.promoted_self_review_only").is_empty());
     let group = only(&response, "review.promoted_single_dependence_group");
     assert_eq!(group.subject_refs, vec![conclusion]);
-    let mut both = vec![review, second];
-    both.sort_by_key(|reference| reference.id);
+    // In creation order (ADR 0026).
+    let both = vec![review, second];
     assert_eq!(
         fact_refs(group, "dependence_group_basis:model_family"),
         both

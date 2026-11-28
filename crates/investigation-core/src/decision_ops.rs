@@ -1170,9 +1170,9 @@ fn ok<T>(_: &T) -> Result<(), Failure> {
     Ok(())
 }
 pub(crate) fn operations() -> Vec<OperationDescriptor> {
-    let q = json!({"id":"q_01890f3e-7c00-7000-8000-000000000001","revision":1});
-    let d = json!({"id":"dec_01890f3e-7c00-7000-8000-000000000002","revision":1});
-    let review = json!({"id":"rev_01890f3e-7c00-7000-8000-000000000003","revision":1});
+    let q = json!({"id":"q-000000000001","revision":1});
+    let d = json!({"id":"dec-000000000002","revision":1});
+    let review = json!({"id":"rev-000000000003","revision":1});
     // A template that commits with only the question replaced. The rules for
     // a select choice (its option among compared_alternatives) and for
     // reversal links are in the field descriptions (bn-29t7).
@@ -1355,11 +1355,8 @@ mod tests {
         state::{Acceptance, AcceptedTransaction, validate_and_apply},
         wire::RecordChange,
     };
-    use uuid::Uuid;
     fn id(prefix: &str, n: u64) -> Id {
-        format!("{prefix}_018d87fc-5234-7000-8000-{n:012x}")
-            .parse()
-            .unwrap()
+        format!("{prefix}-{n:012x}").parse().unwrap()
     }
     fn rec(id: Id, case: Id, seq: u64, body: Value) -> Record {
         Record {
@@ -1423,11 +1420,16 @@ mod tests {
     }
     struct Ids(u64);
     impl IdSource for Ids {
-        fn next_uuid(&mut self) -> Uuid {
+        fn next_seed(&mut self) -> [u8; 16] {
+            unreachable!("numbered IDs need no seed")
+        }
+        fn next_id_unless(
+            &mut self,
+            kind: crate::identity::Kind,
+            _: &dyn Fn(crate::identity::Id) -> bool,
+        ) -> Result<crate::identity::Id, crate::identity::IdError> {
             self.0 += 1;
-            format!("018d87fc-5234-7000-8000-{:012x}", self.0)
-                .parse()
-                .unwrap()
+            crate::identity::numbered(kind, self.0)
         }
     }
     struct Time;

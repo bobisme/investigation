@@ -2,49 +2,53 @@
 //! ported without a regex dependency. Each one names the prototype function
 //! it ports (prototypes/case-viewer/generate.py).
 
-use sha2::{Digest, Sha256};
-
 fn word_char(character: char) -> bool {
     character.is_alphanumeric() || character == '_'
 }
 
-fn uuid_at(bytes: &[u8]) -> bool {
-    // 8-4-4-4-12 lower-case hex.
-    const SHAPE: [usize; 5] = [8, 4, 4, 4, 12];
-    if bytes.len() < 36 {
-        return false;
-    }
-    let mut at = 0;
-    for (index, length) in SHAPE.iter().enumerate() {
-        for _ in 0..*length {
-            let byte = bytes[at];
-            if !(byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)) {
-                return false;
-            }
-            at += 1;
-        }
-        if index < 4 {
-            if bytes[at] != b'-' {
-                return false;
-            }
-            at += 1;
-        }
-    }
-    true
-}
+/// The record ID prefixes (ADR 0026; `Kind::prefix` in investigation-core).
+const PREFIXES: [&str; 24] = [
+    "case",
+    "q",
+    "src",
+    "art",
+    "obs",
+    "hyp",
+    "asm",
+    "opt",
+    "crit",
+    "cmp",
+    "assess",
+    "concl",
+    "dec",
+    "rev",
+    "obj",
+    "ann",
+    "retro",
+    "inq",
+    "run",
+    "tx",
+    "handle",
+    "checkpoint",
+    "import",
+    "ws",
+];
 
-/// A full record ID: `kind_` and a UUID (`FULL_ID_RE`).
+/// A full record ID (ADR 0026): a known prefix, `-` and 3 to 12 lowercase
+/// base36 characters, such as `obs-a7x`.
 pub fn is_full_id(text: &str) -> bool {
-    let Some((kind, rest)) = text.split_once('_') else {
+    let Some((kind, hash)) = text.split_once('-') else {
         return false;
     };
-    !kind.is_empty()
-        && kind.bytes().all(|byte| byte.is_ascii_lowercase())
-        && rest.len() == 36
-        && uuid_at(rest.as_bytes())
+    PREFIXES.contains(&kind)
+        && (3..=12).contains(&hash.len())
+        && hash
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
 }
 
-/// The byte ranges of every record ID in `text` (`ID_RE`, with its `\b`s).
+/// The byte ranges of every record ID in `text`, bounded on both sides by
+/// characters that are not word characters.
 pub fn id_spans(text: &str) -> Vec<(usize, usize)> {
     let bytes = text.as_bytes();
     let mut out = Vec::new();
@@ -54,16 +58,18 @@ pub fn id_spans(text: &str) -> Vec<(usize, usize)> {
         let boundary = index == 0 || !text[..index].chars().next_back().is_some_and(word_char);
         if byte.is_ascii_lowercase() && boundary {
             let mut end = index;
-            while end < bytes.len() && bytes[end].is_ascii_lowercase() {
+            while end < bytes.len()
+                && (bytes[end].is_ascii_lowercase()
+                    || bytes[end].is_ascii_digit()
+                    || bytes[end] == b'-')
+            {
                 end += 1;
             }
-            if end < bytes.len()
-                && bytes[end] == b'_'
-                && uuid_at(&bytes[end + 1..])
-                && !text[end + 37..].chars().next().is_some_and(word_char)
-            {
-                out.push((index, end + 37));
-                index = end + 37;
+            // The longest ID-shaped stretch that ends at a word boundary.
+            let candidate = &text[index..end];
+            if !text[end..].chars().next().is_some_and(word_char) && is_full_id(candidate) {
+                out.push((index, end));
+                index = end;
                 continue;
             }
         }
@@ -333,67 +339,25 @@ pub fn ordinal(index: usize, count: usize) -> String {
     format!("{k}{suffix}")
 }
 
-const BASE36: &[u8] = b"0123456789abcdefghijklmnopqrstuvwxyz";
-
-/// `terse_hash`, a port of terseid::hash: SHA-256, the first 8 bytes as a
-/// big-endian u64, base36, cut or zero-padded to `length`; at 4 or more
-/// characters at least one digit.
-pub fn terse_hash(text: &str, length: usize) -> String {
-    let digest = Sha256::digest(text.as_bytes());
-    let mut first = [0u8; 8];
-    first.copy_from_slice(&digest[..8]);
-    let value = u64::from_be_bytes(first);
-    let mut encoded = Vec::new();
-    let mut rest = value;
-    while rest > 0 {
-        encoded.push(BASE36[(rest % 36) as usize]);
-        rest /= 36;
-    }
-    if encoded.is_empty() {
-        encoded.push(b'0');
-    }
-    encoded.reverse();
-    let encoded = String::from_utf8(encoded).expect("base36 is ASCII");
-    let mut out = if encoded.len() >= length {
-        encoded[..length].to_owned()
-    } else {
-        format!("{encoded:0>length$}")
-    };
-    if length >= 4 && !out.bytes().any(|byte| byte.is_ascii_digit()) {
-        out.pop();
-        out.push_str(&(value % 10).to_string());
-    }
-    out
-}
-
-/// `birthday_length`: the shortest length whose collision chance is below a quarter.
-pub fn birthday_length(count: usize) -> usize {
-    for length in 3..=8 {
-        let space = 36f64.powi(length as i32);
-        let count = count as f64;
-        if 1.0 - (-(count * count) / (2.0 * space)).exp() < 0.25 {
-            return length;
-        }
-    }
-    8
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const ID: &str = "obs_01a21923-1ed3-70c0-bdbe-e5b5fe1882cc";
+    const ID: &str = "obs-a7x3";
 
     #[test]
     fn finds_ids_at_word_boundaries_only() {
         assert!(is_full_id(ID));
+        assert!(is_full_id("q-abc"));
         assert!(!is_full_id("obs_01a21923"));
-        // As the prototype's `\b[a-z]+_UUID\b`: a longer kind is its own ID,
-        // a word character after the UUID is not an ID.
-        let text = format!("see {ID}, and x{ID} and ({ID}) and {ID}9");
+        assert!(!is_full_id("observation-a7x"));
+        assert!(!is_full_id("obs-a7"));
+        // A word character next to the ID, or an unknown kind, is not an ID;
+        // trailing punctuation is not part of it.
+        let text = format!("see {ID}, and x{ID} and ({ID}) and {ID}_9 and read-only {ID}.");
         let found = ids_in(&text);
-        assert_eq!(found, vec![ID.to_owned(), format!("x{ID}"), ID.to_owned()]);
-        assert!(ids_in(&format!("{ID}a")).is_empty());
+        assert_eq!(found, vec![ID.to_owned(), ID.to_owned(), ID.to_owned()]);
+        assert!(ids_in(&format!("{ID}A")).is_empty());
     }
 
     #[test]
@@ -445,13 +409,5 @@ mod tests {
         assert_eq!(ordinal(2, 3), "latest");
         assert_eq!(ordinal(10, 20), "11th");
         assert_eq!(ordinal(0, 1), "1st");
-    }
-
-    #[test]
-    fn handles_match_terseid() {
-        // Values the prototype's Python port produced for the gate cases.
-        assert_eq!(birthday_length(83), 3);
-        assert_eq!(terse_hash("x", 3).len(), 3);
-        assert!(terse_hash("x", 5).bytes().any(|b| b.is_ascii_digit()));
     }
 }

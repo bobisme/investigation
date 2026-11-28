@@ -604,7 +604,7 @@ N counts the scenario's requests of that operation, not resends.
   "scenario": "synthetic-run",
   "external_run_id": "run-0001",
   "outcome": "finalized",
-  "run_id": "run_…",
+  "run_id": "run-…",
   "handle": "handle_…",
   "calls": [
     {"operation": "capture.begin", "key": "run-0001/begin", "position": null, "result": "accepted", "error_code": null}

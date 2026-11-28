@@ -216,7 +216,7 @@ def main():
                 followed[item["id"]] = check(shown.get("ok") is True and item["id"] in found,
                                              f"show {item['id']} did not return the record")
         check(len(followed) >= 6, f"the receipts returned only {len(followed)} IDs")
-        check(any(key.startswith("q_") for key in followed), "no question ID was followed")
+        check(any(key.startswith("q-") for key in followed), "no question ID was followed")
 
         args.out.mkdir(parents=True, exist_ok=True)
         transcript_bytes = json.dumps(transcript, indent=2, sort_keys=True).encode() + b"\n"

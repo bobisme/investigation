@@ -443,8 +443,8 @@ mod tests {
 
     #[test]
     fn attachments_have_one_shape() {
-        let artifact: Id = "art_01890a5d-ac96-774b-bcce-b302099a8057".parse().unwrap();
-        let question: Id = "q_01890a5d-ac96-774b-bcce-b302099a8057".parse().unwrap();
+        let artifact: Id = "art-b302099a8057".parse().unwrap();
+        let question: Id = "q-b302099a8057".parse().unwrap();
         let planned = attachment(artifact, "png").unwrap();
         assert_eq!(planned.as_str(), format!("Attachments/{artifact}.png"));
         assert!(is_attachment(&planned));

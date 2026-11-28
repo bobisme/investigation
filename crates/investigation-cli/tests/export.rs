@@ -421,7 +421,7 @@ fn an_earlier_snapshot_is_pinned_and_follows_todays_classification() {
     let observation = replay
         .state
         .records()
-        .find(|record| record.header.id.to_string().starts_with("obs_"))
+        .find(|record| record.header.id.to_string().starts_with("obs-"))
         .unwrap();
     let observation_id = observation.header.id.to_string();
     let report = String::from_utf8(fs::read(head.join("case-report.md")).unwrap()).unwrap();
@@ -595,7 +595,7 @@ fn the_manifest_matches_its_published_schema() {
             manifest["statements"]["identifiers"]
                 .as_str()
                 .unwrap()
-                .contains("UUIDv7")
+                .contains("ADR 0026")
         );
     }
 }
@@ -823,28 +823,50 @@ fn each_audience_gets_its_policy_over_scenarios_a_c_and_d() {
     );
 }
 
-/// Every bounded hyphenated UUIDv7 value in `bytes`, lowercased.
+/// Every bounded record ID in `bytes`, lowercased.
 fn uuids(bytes: &[u8]) -> Vec<String> {
+    // Record IDs (ADR 0026), lower case: a known kind, `-` and a base36
+    // hash, with no letter or digit on either side.
+    let text = String::from_utf8_lossy(bytes).to_ascii_lowercase();
+    let bytes = text.as_bytes();
+    let word = |at: usize| bytes.get(at).is_some_and(u8::is_ascii_alphanumeric);
     let mut found = Vec::new();
-    for start in 0..bytes.len().saturating_sub(35) {
-        let candidate = &bytes[start..start + 36];
-        let shaped = candidate
-            .iter()
-            .enumerate()
-            .all(|(index, byte)| match index {
-                8 | 13 | 18 | 23 => *byte == b'-',
-                14 => *byte == b'7',
-                _ => byte.is_ascii_hexdigit(),
-            });
-        let bounded = (start == 0 || !bytes[start - 1].is_ascii_alphanumeric())
-            && bytes
-                .get(start + 36)
-                .is_none_or(|byte| !byte.is_ascii_alphanumeric());
-        if shaped && bounded {
-            found.push(String::from_utf8_lossy(candidate).to_ascii_lowercase());
+    let mut start = 0;
+    while start < bytes.len() {
+        if !bytes[start].is_ascii_lowercase() || (start > 0 && word(start - 1)) {
+            start += 1;
+            continue;
         }
+        let mut end = start;
+        while end < bytes.len() && bytes[end].is_ascii_lowercase() {
+            end += 1;
+        }
+        if bytes.get(end) == Some(&b'-') {
+            let mut tail = end + 1;
+            while tail < bytes.len()
+                && (bytes[tail].is_ascii_lowercase() || bytes[tail].is_ascii_digit())
+            {
+                tail += 1;
+            }
+            if !word(tail) && text[start..tail].parse::<Id>().is_ok() {
+                found.push(text[start..tail].to_owned());
+                start = tail;
+                continue;
+            }
+        }
+        start = end.max(start + 1);
     }
     found
+}
+
+/// Whether `text` holds `needle` as a whole token: a short ID such as
+/// `obs-a7x` is also the start of a longer remapped one, which is not it.
+fn names(text: &str, needle: &str) -> bool {
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    text.match_indices(needle).any(|(at, _)| {
+        !text[..at].chars().next_back().is_some_and(word)
+            && !text[at + needle.len()..].chars().next().is_some_and(word)
+    })
 }
 
 /// Clear every record of `case` for the public audience by a reviewed
@@ -899,23 +921,28 @@ fn clear_for_public(workspace: &Path, case: Id) -> usize {
     }
 }
 
-/// Every needle that betrays canonical identity in `workspace`: each UUIDv7
-/// value anywhere in its state (records, transactions, workspace, journal),
-/// in full, upper-case and 32-digit form with its millisecond time prefix,
-/// and each head hash of the case's verified chain.
+/// Every needle that betrays canonical identity in `workspace`: each record
+/// ID anywhere in its state (records, transactions, workspace, journal), as
+/// written and in capitals, and each head hash of the case's verified chain.
 fn canonical_needles(workspace: &Path, case: Id) -> (Vec<String>, Vec<String>) {
+    // A whole JSON string that is an ID; an ID-shaped word such as
+    // `case-report` inside prose is not one.
     let mut canonical: Vec<String> = files(&workspace.join("state"))
         .values()
-        .flat_map(|bytes| uuids(bytes))
+        .flat_map(|bytes| {
+            let text = String::from_utf8_lossy(bytes).into_owned();
+            uuids(bytes)
+                .into_iter()
+                .filter(move |id| text.contains(&format!("\"{id}\"")))
+                .collect::<Vec<_>>()
+        })
         .collect();
     canonical.sort();
     canonical.dedup();
     let mut needles = Vec::new();
-    for uuid in &canonical {
-        needles.push(uuid[..13].to_owned());
-        needles.push(uuid.replace('-', ""));
-        needles.push(uuid.to_ascii_uppercase());
-        needles.push(uuid.clone());
+    for id in &canonical {
+        needles.push(id.to_ascii_uppercase());
+        needles.push(id.clone());
     }
     let mut store = Store::open(Workspace::open(workspace).unwrap());
     let replay = store.case(case).unwrap();
@@ -944,16 +971,15 @@ fn mapping(value: &Value) -> BTreeMap<String, String> {
 /// W11.13 over every case of Scenarios A, C and D, with every record
 /// cleared for the public audience so that the public export shows them:
 ///
-/// - No byte or file name of a public export holds a canonical ID (full,
-///   bare, upper-case or 32-digit), the millisecond time prefix of any
-///   UUIDv7 value in the workspace, a head hash of the case's chain or the
+/// - No byte or file name of a public export holds a canonical ID (as
+///   written or in capitals), a head hash of the case's chain or the
 ///   journal sequence; the manifest names the bundle with sequence 0.
 /// - Every ID it shows is in the receipt's mapping, which maps it to a value
 ///   of the workspace; the same export again gives the same bytes and the
 ///   same mapping.
 /// - An internal export with `--remap-ids` maps back, through the receipt
 ///   alone, to the canonical internal export except for the lines that name
-///   the snapshot, and the canonical manifest carries the UUIDv7 disclosure.
+///   the snapshot, and the canonical manifest carries the ADR 0026 disclosure.
 #[test]
 fn public_and_remapped_exports_disclose_no_canonical_identity_over_scenarios_a_c_and_d() {
     let directory = tempfile::tempdir().unwrap();
@@ -1002,14 +1028,8 @@ fn public_and_remapped_exports_disclose_no_canonical_identity_over_scenarios_a_c
                 for (path, bytes) in files(out) {
                     let text = String::from_utf8(bytes.clone()).unwrap();
                     for needle in &needles {
-                        assert!(
-                            !path.contains(needle.as_str()),
-                            "{label}: {path} names {needle}"
-                        );
-                        assert!(
-                            !text.contains(needle.as_str()),
-                            "{label}: {path} has {needle}"
-                        );
+                        assert!(!names(&path, needle), "{label}: {path} names {needle}");
+                        assert!(!names(&text, needle), "{label}: {path} has {needle}");
                     }
                     for form in [
                         format!("sequence {sequence}"),
@@ -1019,6 +1039,13 @@ fn public_and_remapped_exports_disclose_no_canonical_identity_over_scenarios_a_c
                         assert!(!text.contains(&form), "{label}: {path} has {form}");
                     }
                     for uuid in uuids(&bytes) {
+                        // An ID-shaped word with no digit, such as
+                        // `case-report`, is text unless it is mapped.
+                        if !uuid.bytes().any(|b| b.is_ascii_digit())
+                            && !pairs.keys().any(|exported| exported.ends_with(&uuid))
+                        {
+                            continue;
+                        }
                         let canonical_value = pairs
                             .iter()
                             .find(|(exported, _)| exported.ends_with(&uuid))
@@ -1060,7 +1087,7 @@ fn public_and_remapped_exports_disclose_no_canonical_identity_over_scenarios_a_c
                     plain_manifest["statements"]["identifiers"]
                         .as_str()
                         .unwrap()
-                        .contains("embed their creation time")
+                        .contains("carry no creation time")
                 );
                 let remapped = root.join(format!("{scenario}-{case}-{kind}-internal-remapped"));
                 let (exit, remapped_value) = export_kind(
@@ -1090,7 +1117,7 @@ fn public_and_remapped_exports_disclose_no_canonical_identity_over_scenarios_a_c
                     line.starts_with("| Snapshot |")
                         || line.starts_with("| Bundle |")
                         || line.contains("full evidence chain")
-                        || line.starts_with("- `retro_")
+                        || line.starts_with("- `retro-")
                 };
                 let expected = fs::read_to_string(plain.join(format!("{kind}.md"))).unwrap();
                 assert_eq!(
@@ -1158,7 +1185,7 @@ fn a_workspace_archive_stays_canonical_and_refuses_remapping() {
         archive_manifest["statements"]["identifiers"]
             .as_str()
             .unwrap()
-            .contains("embed their creation time")
+            .contains("carry no creation time")
     );
 }
 

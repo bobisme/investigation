@@ -29,6 +29,19 @@ OPEN_ENUMS = {
         "every request valid before stays valid."
     ),
 }
+# The one replaced validation rule of frozen v1 (ADR 0026, amending ADR 0007): record
+# IDs changed from typed UUIDv7 (`obs_01a2...`) to short terseid IDs (`obs-a7x`) before
+# any v1 release. A pattern may change only from the old ID form to the new one, so no
+# other validation rule of a published ID can drift under this exception.
+UUIDV7_TAIL = "_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+TERSEID_TAIL = "-[0-9a-z]{3,12}$"
+
+
+def replaced_id_pattern(old, new):
+    """Whether `old` -> `new` is the ADR 0026 ID replacement for the same prefixes."""
+    return (isinstance(old, str) and isinstance(new, str) and old.endswith(UUIDV7_TAIL)
+            and new.endswith(TERSEID_TAIL)
+            and old.removesuffix(UUIDV7_TAIL) == new.removesuffix(TERSEID_TAIL))
 
 
 class BreakingChange(ValueError):
@@ -65,6 +78,8 @@ def compare_schema(old, new, path):
             require(isinstance(new[key], list) and len(set(map(json.dumps, new[key]))) == len(new[key])
                     and all(value in new[key] for value in old[key]),
                     keyword_path, "removed or duplicated a value of an open enum")
+        elif key == "pattern" and replaced_id_pattern(old[key], new[key]):
+            pass
         else:
             require(old[key] == new[key], keyword_path, "changed validation rule")
 
@@ -211,6 +226,15 @@ def self_test():
         pass
     else:
         raise AssertionError("A value added to a closed enum was accepted.")
+    old_id = {"type": "string", "pattern": "^(obs|q)" + UUIDV7_TAIL}
+    compare_schema(old_id, dict(old_id, pattern="^(obs|q)" + TERSEID_TAIL), "id")
+    for rejected in ("^(obs|q|hyp)" + TERSEID_TAIL, "^(obs|q)-[0-9a-z]{1,12}$", "^(obs|q)_.*$"):
+        try:
+            compare_schema(old_id, dict(old_id, pattern=rejected), "id")
+        except BreakingChange:
+            pass
+        else:
+            raise AssertionError(f"An ID pattern change other than ADR 0026's was accepted: {rejected}")
     try:
         compare_schema({}, {"properties": {"typed": {"type": "string"}}}, "open")
     except BreakingChange:

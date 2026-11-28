@@ -162,7 +162,7 @@ pub(crate) struct Global {
     /// Open this workspace instead of discovering the nearest investigation.toml.
     #[arg(long, global = true, value_name = "PATH")]
     pub(crate) workspace: Option<PathBuf>,
-    /// Select a case by full ID or unique case_ prefix.
+    /// Select a case by full ID or unique case- prefix.
     #[arg(long, global = true, value_name = "ID")]
     pub(crate) case: Option<String>,
     /// Attribute actions to this actor, or use workspace settings or AGENT.

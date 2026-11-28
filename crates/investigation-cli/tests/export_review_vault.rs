@@ -273,15 +273,15 @@ fn assert_no_leak(label: &str, out: &BTreeMap<String, Vec<u8>>, withheld: &Withh
         let lower = text.to_ascii_lowercase();
         let plain = text.replace('\\', "");
         for id in &withheld.ids {
-            for form in [
-                id.uuid().hyphenated().to_string(),
-                id.uuid().simple().to_string(),
-            ] {
-                assert!(
-                    !lower.contains(&form),
-                    "{label}: {path} names withheld {id}"
-                );
-            }
+            // As a whole token: a short ID is also the start of a longer,
+            // unrelated one (ADR 0026).
+            let form = id.to_string();
+            let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+            let named = lower.match_indices(form.as_str()).any(|(at, _)| {
+                !lower[..at].chars().next_back().is_some_and(word)
+                    && !lower[at + form.len()..].chars().next().is_some_and(word)
+            });
+            assert!(!named, "{label}: {path} names withheld {id}");
         }
         for probe in &withheld.texts {
             assert!(!plain.contains(probe), "{label}: {path} repeats {probe:?}");

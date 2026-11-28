@@ -194,7 +194,7 @@ fn an_unknown_record_id_repairs_to_the_case_brief() {
         0,
     );
     let case = created["created"][0]["id"].as_str().unwrap();
-    let unknown = "obs_01a20911-904b-75b0-bc6f-577dad8ef6b2";
+    let unknown = "obs-68tk0gpw";
     for (command, selector, exit) in [
         ("show", unknown, 3),
         ("explain", unknown, 3),
@@ -239,7 +239,7 @@ fn a_text_receipt_for_a_retry_says_already_committed() {
     let first = text(&invoke(cwd, &args, &[], b""));
     let retry = text(&invoke(cwd, &args, &[], b""));
     let first_line = first.lines().next().unwrap();
-    assert!(first_line.starts_with("tx_") && !first_line.contains("already_committed"));
+    assert!(first_line.starts_with("tx-") && !first_line.contains("already_committed"));
     assert_eq!(
         retry.lines().next().unwrap(),
         format!("{first_line}  already_committed")

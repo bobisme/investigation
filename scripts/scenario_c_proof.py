@@ -159,7 +159,7 @@ def challenge(d, case, decision_ref):
         {"op": "question.create", "client_ref": "failure-model", "payload": {
             "wording": "How fast do the alternatives recover under the trial's failure model?", "importance": "high"}},
         {"op": "review.submit", "payload": payload}], [])
-    assert receipt["updated"] == [] and [item["id"].split("_")[0] for item in receipt["created"]] == ["q", "rev"], receipt
+    assert receipt["updated"] == [] and [item["id"].split("-", 1)[0] for item in receipt["created"]] == ["q", "rev"], receipt
     review = receipt["created"][1]["id"]
     stored = d.show(case, review)["record"]["body"]
     assert stored["audit"]["undispositioned_gap_ids"] == [] and stored["novel_gaps"][0]["origin"] == "reviewer", stored
@@ -430,10 +430,10 @@ def main():
                 "reason": "The stricter requirement invalidated the earlier choice; the replacement remains proposed",
                 "unresolved_questions": [ref(question)], "reopen_condition": "A reviewed comparison addresses the 60-second threshold",
                 "retrospective_ref": {"client_ref": "account"}}}], [ref(case, case_revision)])
-        assert len(closed["created"]) == 1 and closed["created"][0]["id"].startswith("retro_"), closed
+        assert len(closed["created"]) == 1 and closed["created"][0]["id"].startswith("retro-"), closed
         closed_case = d.show(case, case)["record"]["body"]
         assert closed_case["lifecycle"] == "closed" and closed_case["closure_outcome"] == "inconclusive", closed_case
-        assert not any(identifier.startswith(("hyp_", "inq_", "concl_")) for identifier in d.created_ids), d.created_ids
+        assert not any(identifier.startswith(("hyp-", "inq-", "concl-")) for identifier in d.created_ids), d.created_ids
         assert d.call("check")["ok"] is True
         print(json.dumps({"ok": True, "scenario": "C", "case_id": case, "decision_id": decision, "workspace": str(workspace) if args.workspace else None,
                           "handoff": "saved" if args.handoff else "checked", "after_threshold": "needs_review",

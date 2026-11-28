@@ -26,7 +26,7 @@ fn declared() -> ReviewContext {
 
 fn reference(n: u8) -> RevisionRef {
     serde_json::from_value(json!({
-        "id": format!("rev_019acd16-0000-7000-8000-00000000000{n}"), "revision": 1
+        "id": format!("rev-00000000000{n}"), "revision": 1
     }))
     .unwrap()
 }

@@ -392,8 +392,9 @@ pub fn require_rule(rule_id: &str, path: &str) -> Result<(), Failure> {
 
 /// Split a gap ID into its rule ID and subject IDs. The spelling must be the
 /// canonical one the rule engine emits: `gap:RULE_ID:ID[+ID...]` with subject
-/// IDs ascending and distinct.
-pub fn parse_gap_id(gap_id: &str) -> Result<(String, Vec<Id>), Failure> {
+/// IDs distinct and in [`State::creation_key`] order: by kind, then in the
+/// order `state` created them (ADR 0026).
+pub fn parse_gap_id(state: &State, gap_id: &str) -> Result<(String, Vec<Id>), Failure> {
     let malformed = || {
         let mut failure = Failure::new(
             ErrorCode::InvalidInput,
@@ -414,7 +415,7 @@ pub fn parse_gap_id(gap_id: &str) -> Result<(String, Vec<Id>), Failure> {
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| malformed())?;
     let mut canonical = ids.clone();
-    canonical.sort();
+    canonical.sort_by_key(|id| state.creation_key(*id));
     canonical.dedup();
     if canonical != ids {
         let mut failure = malformed();
@@ -440,7 +441,7 @@ pub fn explain_gap(
     inventory: &GapInventory,
     gap_id: &str,
 ) -> Result<GapExplanation, Failure> {
-    let (rule_id, subject_ids) = parse_gap_id(gap_id)?;
+    let (rule_id, subject_ids) = parse_gap_id(state, gap_id)?;
     let rule = gap_rule(&rule_id).ok_or_else(|| unknown_rule(&rule_id, "/gap_id"))?;
     let gap = inventory
         .gaps
@@ -542,19 +543,21 @@ mod tests {
 
     #[test]
     fn gap_ids_parse_only_in_their_canonical_spelling() {
-        let low = "hyp_019acd16-0000-7000-8000-000000000001";
-        let high = "hyp_019acd16-0000-7000-8000-000000000002";
-        let (rule, ids) = parse_gap_id(&format!("gap:hypothesis.no_assessment:{low}")).unwrap();
+        let low = "hyp-000000000001";
+        let high = "hyp-000000000002";
+        let state = State::default();
+        let (rule, ids) =
+            parse_gap_id(&state, &format!("gap:hypothesis.no_assessment:{low}")).unwrap();
         assert_eq!(rule, "hypothesis.no_assessment");
         assert_eq!(ids.len(), 1);
         assert_eq!(
-            parse_gap_id(&format!("gap:x.y:{low}+{high}"))
+            parse_gap_id(&state, &format!("gap:x.y:{low}+{high}"))
                 .unwrap()
                 .1
                 .len(),
             2
         );
-        let reversed = parse_gap_id(&format!("gap:x.y:{high}+{low}")).unwrap_err();
+        let reversed = parse_gap_id(&state, &format!("gap:x.y:{high}+{low}")).unwrap_err();
         assert_eq!(reversed.error.code, ErrorCode::InvalidInput);
         assert_eq!(
             reversed.error.expected,
@@ -564,12 +567,12 @@ mod tests {
             "",
             "gap:",
             "gap:rule",
-            "gap::hyp_019acd16-0000-7000-8000-000000000001",
+            "gap::hyp-000000000001",
             "gap:rule:",
             "gap:rule:not-an-id",
-            "hypothesis.no_assessment:hyp_019acd16-0000-7000-8000-000000000001",
+            "hypothesis.no_assessment:hyp-000000000001",
         ] {
-            let failure = parse_gap_id(malformed).unwrap_err();
+            let failure = parse_gap_id(&state, malformed).unwrap_err();
             assert_eq!(
                 failure.error.path.as_deref(),
                 Some("/gap_id"),

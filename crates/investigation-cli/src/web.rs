@@ -64,7 +64,7 @@ The page follows the case live. While it is open, the server looks at the case's
 
 Examples:
   investigation web
-  investigation web --case case_01H --no-open
+  investigation web --case case-4fq --no-open
   investigation web --port 8765 --format json
 
 Next: investigation brief --format json";
@@ -879,7 +879,7 @@ pub(crate) fn gather(root: &std::path::Path, case: Id) -> Result<Reads, Failure>
     for (rid, shown) in &records {
         let basis = &shown["record"]["body"]["basis"];
         let (true, Some(art)) = (
-            rid.starts_with("obs_") && basis["selector"].is_object(),
+            rid.starts_with("obs-") && basis["selector"].is_object(),
             basis["artifact_ref"]["id"].as_str(),
         ) else {
             continue;

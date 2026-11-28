@@ -328,6 +328,36 @@ impl Projection {
             .collect()
     }
 
+    /// How many distinct IDs of `kind` the applied events created (records)
+    /// or accepted (transactions), to size new IDs (ADR 0026).
+    pub fn kind_count(&self, kind: Kind) -> Result<usize, Failure> {
+        let (table, column) = if kind == Kind::Transaction {
+            ("transactions".to_owned(), "transaction_id")
+        } else {
+            (format!("record_{}", kind.prefix()), "id")
+        };
+        let exists: bool = self
+            .database
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)",
+                [&table],
+                |row| row.get(0),
+            )
+            .map_err(db_error)?;
+        if !exists {
+            return Ok(0);
+        }
+        let count: i64 = self
+            .database
+            .query_row(
+                &format!("SELECT COUNT(DISTINCT {column}) FROM {table}"),
+                [],
+                |row| row.get(0),
+            )
+            .map_err(db_error)?;
+        Ok(usize::try_from(count).unwrap_or(0))
+    }
+
     /// The cases whose applied events created a record of `kind` whose ID
     /// starts with `prefix`. A pointer for the caller to verify against
     /// canonical state (bn-1lau).
@@ -1041,12 +1071,9 @@ mod tests {
             result: CommitResult::Committed,
             command_id: command_id.to_owned(),
             // One transaction per head hash: the index keeps them unique.
-            transaction_id: format!(
-                "tx_018d87fc-5234-7000-8000-00000000{}",
-                &hash.as_str()[7..11]
-            )
-            .parse()
-            .unwrap(),
+            transaction_id: format!("tx-00000000{}", &hash.as_str()[7..11])
+                .parse()
+                .unwrap(),
             snapshot: Snapshot {
                 sequence: accepted.sequence,
                 head_hash: hash,
@@ -1106,7 +1133,7 @@ mod tests {
         };
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("index.sqlite");
-        let workspace_id = "ws_018d87fc-5234-7000-8000-000000000099".parse().unwrap();
+        let workspace_id = "ws-000000000099".parse().unwrap();
         let mut index = Projection::open(&path, workspace_id).unwrap();
         index.apply(first).unwrap();
 
@@ -1212,7 +1239,7 @@ mod tests {
         });
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("index.sqlite");
-        let workspace_id = "ws_018d87fc-5234-7000-8000-000000000099".parse().unwrap();
+        let workspace_id = "ws-000000000099".parse().unwrap();
         let settings = |index: &Projection| -> (String, i64) {
             let mode = index
                 .database
@@ -1265,7 +1292,7 @@ mod tests {
         let journal = directory.path().join("index.sqlite-journal");
         let crashed = directory.path().join("crashed");
         fs::create_dir(&crashed).unwrap();
-        let workspace_id = "ws_018d87fc-5234-7000-8000-000000000099".parse().unwrap();
+        let workspace_id = "ws-000000000099".parse().unwrap();
         let mut index = Projection::open(&path, workspace_id).unwrap();
         index.apply(events[0]).unwrap();
         drop(index);
@@ -1371,7 +1398,7 @@ mod tests {
             .collect();
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("index.sqlite");
-        let workspace_id = "ws_018d87fc-5234-7000-8000-000000000098".parse().unwrap();
+        let workspace_id = "ws-000000000098".parse().unwrap();
         let mut index = Projection::open(&path, workspace_id).unwrap();
         for event in &events {
             index.apply(*event).unwrap();
@@ -1458,7 +1485,7 @@ mod tests {
             .collect();
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("index.sqlite");
-        let workspace_id = "ws_018d87fc-5234-7000-8000-000000000096".parse().unwrap();
+        let workspace_id = "ws-000000000096".parse().unwrap();
         let mut index = Projection::open(&path, workspace_id).unwrap();
         for event in &events[..3] {
             index.apply(*event).unwrap();
@@ -1491,7 +1518,7 @@ mod tests {
         let (queue, _) = index.search(&terms(&["queue", "stall"]), None).unwrap();
         assert_eq!(queue.len(), 1);
         assert_eq!(queue[0].record.revision, 2);
-        let other = "case_018d87fc-5234-7000-8000-000000000095".parse().unwrap();
+        let other = "case-000000000095".parse().unwrap();
         assert!(
             index
                 .search(&terms(&["queue"]), Some(other))
@@ -1517,7 +1544,7 @@ mod tests {
         for version in [1, 3, 4] {
             let directory = tempfile::tempdir().unwrap();
             let path = directory.path().join("index.sqlite");
-            let workspace_id = "ws_018d87fc-5234-7000-8000-000000000097".parse().unwrap();
+            let workspace_id = "ws-000000000097".parse().unwrap();
             drop(Projection::open(&path, workspace_id).unwrap());
             Connection::open(&path)
                 .unwrap()

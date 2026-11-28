@@ -34,7 +34,7 @@ The quoted outputs are excerpts:
 - `<WORKSPACE>` stands for the absolute path of `./demo-case`.
 - `$NAME` stands for an ID that a write returned, such as a new Source.
   Where a quoted output shows `$NAME`, set it in your shell to the ID printed
-  there (for example `NAME=src_...`) before you run the commands that use it.
+  there (for example `NAME=src-...`) before you run the commands that use it.
 
 A command whose comment says it is refused exits with that status and
 commits nothing. A `--dry-run` checks a write as a commit would and commits

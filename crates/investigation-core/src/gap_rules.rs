@@ -160,7 +160,7 @@ pub(crate) fn case_gaps(state: &State, case_id: Id) -> Result<Vec<Gap>, Failure>
         .records()
         .filter(|record| record.header.case_id == case_id)
         .collect();
-    records.sort_by_key(|record| (record.header.acceptance_sequence, record.header.id));
+    records.sort_by_key(|record| state.order_key(record));
     let by_kind = |kind| {
         records
             .iter()
@@ -723,7 +723,20 @@ pub(crate) fn case_gaps(state: &State, case_id: Id) -> Result<Vec<Gap>, Failure>
 
     measurement_flag_gaps(state, case_id, &mut gaps);
     stall_gaps(state, case_id, &mut gaps);
-    deduplicate_and_sort(&mut gaps);
+    // Subjects, and so gap IDs, by kind and then in creation order, and the
+    // gaps by rule and then by their subjects in that order (ADR 0026).
+    for gap in &mut gaps {
+        in_creation_order(state, gap);
+    }
+    deduplicate_and_sort_by(&mut gaps, |gap| {
+        (
+            gap.rule_id.clone(),
+            gap.subject_refs
+                .iter()
+                .map(|reference| state.creation_key(reference.id))
+                .collect::<Vec<_>>(),
+        )
+    });
     // Feedback changes only how a gap is presented, after every rule ran.
     crate::advice_feedback::apply(state, case_id, &mut gaps);
     Ok(gaps)
@@ -1040,31 +1053,58 @@ fn stall_gaps(state: &State, case_id: Id, gaps: &mut Vec<Gap>) {
     }
 }
 
-/// Keep the first emitted gap of each gap ID, in gap ID order. The order is
-/// worked out on (ID, emission position) pairs: unique keys, so an unstable
-/// sort gives the order a stable sort by ID gives, and equal IDs stay in
-/// emission order. The gaps are then moved into that order in place, the
-/// later duplicates last, and the duplicates dropped.
-fn deduplicate_and_sort(gaps: &mut Vec<Gap>) {
-    let mut order: Vec<(&str, usize)> = gaps
+/// Put `gap`'s subjects in [`State::creation_key`] order and spell its gap ID
+/// from them.
+pub(crate) fn in_creation_order(state: &State, gap: &mut Gap) {
+    let key = |reference: &RevisionRef| (state.creation_key(reference.id), reference.revision);
+    gap.subject_refs.sort_by_key(key);
+    gap.read_set.sort_by_key(key);
+    for prerequisite in &mut gap.prerequisites {
+        prerequisite.subject_refs.sort_by_key(key);
+    }
+    let mut gap_id = format!("gap:{}:", gap.rule_id);
+    for (index, reference) in gap.subject_refs.iter().enumerate() {
+        if index > 0 {
+            gap_id.push('+');
+        }
+        write!(gap_id, "{}", reference.id).expect("writing to a String cannot fail");
+    }
+    gap.gap_id = gap_id;
+}
+
+/// Keep the first emitted gap of each gap ID, ordered by `key` and then gap
+/// ID; equal gap IDs stay in emission order, and later duplicates are
+/// dropped. `key` must be equal for equal gap IDs.
+fn deduplicate_and_sort_by<K: Ord>(gaps: &mut Vec<Gap>, key: impl Fn(&Gap) -> K) {
+    let mut order: Vec<(K, &str, usize)> = gaps
         .iter()
         .enumerate()
-        .map(|(position, gap)| (gap.gap_id.as_str(), position))
+        .map(|(position, gap)| (key(gap), gap.gap_id.as_str(), position))
         .collect();
     order.sort_unstable();
     let mut kept = Vec::with_capacity(order.len());
     let mut later = Vec::new();
-    for (index, &(id, position)) in order.iter().enumerate() {
-        if index > 0 && order[index - 1].0 == id {
-            later.push(position);
+    for (index, (_, id, position)) in order.iter().enumerate() {
+        if index > 0 && order[index - 1].1 == *id {
+            later.push(*position);
         } else {
-            kept.push(position);
+            kept.push(*position);
         }
     }
     let unique = kept.len();
     kept.extend(later);
     permute(gaps, &kept);
     gaps.truncate(unique);
+}
+
+/// Keep the first emitted gap of each gap ID, in gap ID order. The order is
+/// worked out on (ID, emission position) pairs: unique keys, so an unstable
+/// sort gives the order a stable sort by ID gives, and equal IDs stay in
+/// emission order. The gaps are then moved into that order in place, the
+/// later duplicates last, and the duplicates dropped.
+#[cfg(test)]
+fn deduplicate_and_sort(gaps: &mut Vec<Gap>) {
+    deduplicate_and_sort_by(gaps, |_| ());
 }
 
 /// Reorder `items` in place so that position `i` holds the item that was at
@@ -1229,10 +1269,10 @@ mod tests {
 
     #[test]
     fn inventory_is_deterministic_and_gap_ids_survive_record_order_changes() {
-        let case_id = id("case_019acd16-0000-7000-8000-000000000001");
-        let q = id("q_019acd16-0000-7000-8000-000000000002");
-        let opt = id("opt_019acd16-0000-7000-8000-000000000003");
-        let crit = id("crit_019acd16-0000-7000-8000-000000000004");
+        let case_id = id("case-000000000001");
+        let q = id("q-000000000002");
+        let opt = id("opt-000000000003");
+        let crit = id("crit-000000000004");
         let mut case = record(
             case_id,
             case_id,

@@ -266,9 +266,7 @@ fn invalid_facts_and_unknown_handles_name_their_field_and_stage_nothing() {
     assert_eq!(code, ErrorCode::InvalidInput);
     assert_eq!(expected["max_event_bytes"], 65536);
 
-    let unknown: CaptureHandle = "handle_019acd16-0000-7000-8000-000000000009"
-        .parse()
-        .unwrap();
+    let unknown: CaptureHandle = "handle-000000000009".parse().unwrap();
     let (code, path, _) = rejection(recorder.append(&phase(unknown, "one", 1)));
     assert_eq!(
         (code, path.as_deref()),

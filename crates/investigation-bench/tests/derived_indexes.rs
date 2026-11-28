@@ -99,7 +99,6 @@ fn derived_indexes_answer_as_their_walks_on_every_scenario_fixture() {
         "fixtures/vault-goldens/scenario-b/workspace",
         "fixtures/vault-goldens/scenario-c/workspace",
         "fixtures/vault-goldens/scenario-d/workspace",
-        "fixtures/historical/v1-2026-11-24",
     ] {
         let copy = temporary.path().join(name.replace('/', "-"));
         copy_tree(&repository().join(name), &copy);

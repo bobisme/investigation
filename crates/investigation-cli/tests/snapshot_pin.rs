@@ -28,7 +28,7 @@ mod fixtures;
 
 /// A Conclusion of the Scenario A case, cited by Observations of an
 /// Artifact.
-const CONCLUSION: &str = "concl_01a20751-91b0-7003-9309-18ce4a1e3796";
+const CONCLUSION: &str = "concl-36q";
 
 const BRIEF: &str = "handoff-brief.md";
 const OVERVIEW: &str = "handoff-overview.md";
@@ -529,7 +529,7 @@ fn every_command_a_handoff_prints_runs_as_written_and_gives_the_pinned_view() {
         // Scenario A's sources each fit one read.
         let reads: Vec<&String> = printed
             .iter()
-            .filter(|command| command.contains(" evidence read art_"))
+            .filter(|command| command.contains(" evidence read art-"))
             .collect();
         assert!(!reads.is_empty(), "{audience}: no evidence read");
         assert!(
@@ -644,7 +644,7 @@ fn a_handoff_reads_a_large_source_by_its_cited_lines() {
         0,
     );
     let case = started["created"][0]["id"].as_str().unwrap().to_owned();
-    assert!(case.starts_with("case_"), "{started}");
+    assert!(case.starts_with("case-"), "{started}");
     let added = json(
         &workspace,
         &[
@@ -689,7 +689,7 @@ fn a_handoff_reads_a_large_source_by_its_cited_lines() {
     printed.dedup();
     let reads: Vec<&String> = printed
         .iter()
-        .filter(|command| command.contains(" evidence read art_"))
+        .filter(|command| command.contains(" evidence read art-"))
         .collect();
     // The quote in the large source, at line 1500, read through the text the
     // source was decoded to; the small source whole.
@@ -749,7 +749,7 @@ fn a_handoff_reads_a_large_source_by_its_cited_lines() {
     assert!(whole_big.is_empty(), "{whole_big:#?}");
     // A remapped handoff names no workspace read.
     for text in export(&workspace, &case, &root.join("remapped"), "internal", true) {
-        assert!(!text.contains("evidence read art_"), "{text}");
+        assert!(!text.contains("evidence read art-"), "{text}");
         assert!(!text.contains("--lines"), "{text}");
     }
 }
@@ -864,7 +864,7 @@ fn a_restricted_handoff_prints_only_reads_that_run_and_no_read_of_restricted_byt
         printed.dedup();
         let reads: Vec<&String> = printed
             .iter()
-            .filter(|command| command.contains(" evidence read art_"))
+            .filter(|command| command.contains(" evidence read art-"))
             .collect();
         // The open source is read whole; no read names restricted bytes.
         assert!(

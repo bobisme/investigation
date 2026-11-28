@@ -253,9 +253,7 @@ fn subject_narrowing_accepts_only_conclusions_comparisons_and_decisions() {
     let failure = case.audit(Some(question.id)).unwrap_err();
     assert_eq!(failure.error.code, ErrorCode::InvalidInput);
     assert_eq!(failure.error.path.as_deref(), Some("--subject"));
-    let absent: Id = "concl_019acd16-0000-7000-8000-0000000000ff"
-        .parse()
-        .unwrap();
+    let absent: Id = "concl-0000000000ff".parse().unwrap();
     let failure = case.audit(Some(absent)).unwrap_err();
     assert_eq!(failure.error.code, ErrorCode::UnknownReference);
 }

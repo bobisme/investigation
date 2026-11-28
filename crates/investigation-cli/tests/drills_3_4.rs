@@ -316,7 +316,7 @@ impl Drill {
     fn promotable(&self) -> Vec<(String, Value, Value)> {
         self.records()
             .into_iter()
-            .filter(|(id, _, _)| id.starts_with("concl_") || id.starts_with("dec_"))
+            .filter(|(id, _, _)| id.starts_with("concl-") || id.starts_with("dec-"))
             .collect()
     }
 
@@ -342,7 +342,7 @@ impl Drill {
     fn find(&mut self, specs: &Value) {
         let records = self.records();
         for (name, spec) in specs.as_object().unwrap() {
-            let prefix = format!("{}_", spec["kind"].as_str().unwrap());
+            let prefix = format!("{}-", spec["kind"].as_str().unwrap());
             let conditions: Vec<(String, Value)> = spec
                 .get("where")
                 .and_then(Value::as_object)
@@ -406,7 +406,7 @@ impl Drill {
             for created in receipt["created"].as_array().unwrap() {
                 let id = created["id"].as_str().unwrap();
                 assert!(
-                    !id.starts_with("concl_") && !id.starts_with("dec_"),
+                    !id.starts_with("concl-") && !id.starts_with("dec-"),
                     "{}: the response created {id}",
                     self.context()
                 );
@@ -536,8 +536,23 @@ impl Drill {
                 .into_iter()
                 .flatten()
             {
+                // A fact lists its refs in ID order (ADR 0026); the script
+                // binds them in creation order, so compare them as sets.
+                let unordered = |fact: &Value| {
+                    let mut fact = fact.clone();
+                    if let Some(refs) = fact.get_mut("refs").and_then(Value::as_array_mut) {
+                        refs.sort_by_key(Value::to_string);
+                    }
+                    fact
+                };
+                let fact = &unordered(fact);
                 assert!(
-                    matching[0]["facts"].as_array().unwrap().contains(fact),
+                    matching[0]["facts"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(unordered)
+                        .any(|found| found == *fact),
                     "{}: {fact} in {:#}",
                     self.context(),
                     matching[0]

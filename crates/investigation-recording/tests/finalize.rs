@@ -551,9 +551,7 @@ fn invalid_summaries_name_their_field_and_seal_nothing() {
 fn an_undeclared_handle_is_refused() {
     let producer = producer();
     let summary = FinalizeCapture::new(
-        "handle_01936f0e-7c6a-7d3e-8a1b-0123456789ab"
-            .parse()
-            .unwrap(),
+        "handle-16hh76dx".parse().unwrap(),
         key("f"),
         None,
         CaptureCompletion::Interrupted,

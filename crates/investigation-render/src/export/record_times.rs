@@ -12,10 +12,11 @@
 //! | `restricted`, `internal` | exact | to the day |
 //! | `public` | — (always remapped) | omitted |
 //!
-//! A canonical export already discloses every creation time to the
-//! millisecond through its UUIDv7 IDs, so coarsening its times would hide
-//! nothing. A remapped export removed those times from its IDs, so its
-//! record times keep only the UTC day. A public export shows none.
+//! A canonical export is for readers who may see the case as recorded,
+//! so its times stay exact. (Its IDs carried those times to the
+//! millisecond until ADR 0026; they carry none now, and the policy did not
+//! change.) A remapped export is a review product, so its record times
+//! keep only the UTC day. A public export shows none.
 //!
 //! Times a source, a producer or a recorder *claims* (`observed_at`, a
 //! run's `started_at` and `finished_at`) are evidence content, not record

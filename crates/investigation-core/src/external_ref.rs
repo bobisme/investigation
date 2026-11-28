@@ -325,9 +325,9 @@ mod tests {
 
     const DIGEST: &str = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const OTHER: &str = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-    const CASE: &str = "case_018d87fc-5234-7000-8000-000000000001";
-    const SOURCE: &str = "src_018d87fc-5234-7000-8000-000000000002";
-    const ARTIFACT: &str = "art_018d87fc-5234-7000-8000-000000000003";
+    const CASE: &str = "case-000000000001";
+    const SOURCE: &str = "src-000000000002";
+    const ARTIFACT: &str = "art-000000000003";
 
     fn record(revision: u64, body: Value) -> Record {
         let at: UtcTimestamp = "2026-11-22T08:12:44.000Z".parse().unwrap();

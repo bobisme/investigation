@@ -348,7 +348,7 @@ fn an_attestation_changes_the_displayed_state_without_revising_the_observation()
 
     let receipt = case.submit("selector.attest", attest(&external, "verified"), 0);
     let annotation = receipt["created"][0]["id"].as_str().unwrap().to_owned();
-    assert!(annotation.starts_with("ann_"), "{receipt}");
+    assert!(annotation.starts_with("ann-"), "{receipt}");
     assert!(receipt["updated"].as_array().unwrap().is_empty());
 
     let after = case.show(&observation);

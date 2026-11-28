@@ -170,7 +170,7 @@ pub(crate) fn delta(
         .records()
         .filter(|record| record.header.acceptance_sequence > start)
         .collect();
-    changed.sort_by_key(|record| (record.header.acceptance_sequence, record.header.id));
+    changed.sort_by_key(|record| replay.state.order_key(record));
     let mut listed: BTreeSet<Id> = BTreeSet::new();
 
     // Freshness from the dependency index at both snapshots.

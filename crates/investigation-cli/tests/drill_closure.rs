@@ -242,7 +242,7 @@ fn a_material_close_is_refused_with_a_repair_that_leads_to_one_idempotent_batch(
     let committed = submit(root, &batch, 0);
     let retrospective = committed["created"][0].clone();
     assert_eq!(retrospective["client_ref"], "account");
-    assert!(retrospective["id"].as_str().unwrap().starts_with("retro_"));
+    assert!(retrospective["id"].as_str().unwrap().starts_with("retro-"));
     let closed = case_record(root, &case);
     assert_eq!(closed["body"]["lifecycle"], "closed");
     assert_eq!(

@@ -244,9 +244,7 @@ fn an_identical_retry_returns_the_original_receipt_and_changed_bytes_conflict() 
 fn unknown_handles_oversized_items_and_the_position_limit_are_refused() {
     let mut fixture = fixture();
     let before = fs::read_dir(fixture.staging()).unwrap().count();
-    let unknown: Id = "handle_019acd16-0000-7000-8000-000000000009"
-        .parse()
-        .unwrap();
+    let unknown: Id = "handle-000000000009".parse().unwrap();
     let error = fixture.stage(&item(unknown, "started", 1)).unwrap_err();
     assert_eq!(
         code_and_path(&error),
@@ -355,12 +353,9 @@ fn a_staging_binding_that_disagrees_with_the_journal_is_refused() {
     let binding = fixture.staging().join(BINDING_FILE);
     let mut value: Value = serde_json::from_slice(&fs::read(&binding).unwrap()).unwrap();
     // Point another directory's binding at this handle.
-    let other = fixture
-        .root
-        .join(STAGING_ROOT)
-        .join("run_019acd16-0000-7000-8000-000000000001");
+    let other = fixture.root.join(STAGING_ROOT).join("run-000000000001");
     fs::create_dir(&other).unwrap();
-    value["run_id"] = json!("run_019acd16-0000-7000-8000-000000000001");
+    value["run_id"] = json!("run-000000000001");
     fs::remove_file(&binding).unwrap();
     fs::write(
         other.join(BINDING_FILE),

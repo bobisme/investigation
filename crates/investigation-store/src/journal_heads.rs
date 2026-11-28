@@ -130,9 +130,9 @@ mod tests {
 
     #[test]
     fn an_entry_applies_only_to_its_program_workspace_and_case() {
-        let workspace: Id = "ws_01a20914-25fa-7041-91e9-0fe450b811f5".parse().unwrap();
-        let case: Id = "case_01a20914-25fa-7041-91e9-0fe450b811f5".parse().unwrap();
-        let other: Id = "case_01a20914-25fa-7041-91e9-0fe450b811f6".parse().unwrap();
+        let workspace: Id = "ws-zjtsa24e".parse().unwrap();
+        let case: Id = "case-zjtsa24e".parse().unwrap();
+        let other: Id = "case-2ne9zhoz".parse().unwrap();
         let snapshot = Snapshot {
             sequence: 7,
             head_hash: hash_bytes(b"head"),

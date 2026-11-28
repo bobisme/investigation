@@ -252,10 +252,10 @@ mod tests {
 
     #[test]
     fn existing_frontmatter_keeps_its_properties_and_gains_the_missing_ones() {
-        let note = "---\ninv_id: \"q_1\"\ninv_render_sequence: 42\n---\n# Title\n";
+        let note = "---\ninv_id: \"q-1\"\ninv_render_sequence: 42\n---\n# Title\n";
         let stamped = stamp(note, &head()).unwrap();
         assert!(
-            stamped.starts_with("---\ninv_id: \"q_1\"\ninv_render_sequence: 42\ninv_snapshot: ")
+            stamped.starts_with("---\ninv_id: \"q-1\"\ninv_render_sequence: 42\ninv_snapshot: ")
         );
         assert!(stamped.ends_with("\"\n---\n# Title\n"));
         assert_eq!(stamp(&stamped, &head()).unwrap(), stamped, "idempotent");

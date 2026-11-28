@@ -1,5 +1,5 @@
 ---
-inv_generation: "gen_48d9aa31a1ad5572f2d2e15dd8ee51c22fe2a0d04934910a1bdac5b2c46a9d80"
+inv_generation: "gen_7d9206ede55e5f6d16348f273a4c22b752d0d3ad51a7ee88ac28d102717f8d78"
 ---
 # Start Here
 
@@ -14,7 +14,7 @@ This vault is a read-only view of the Investigation workspace that contains it. 
 
 ## Projection health
 
-- Generation: `gen_48d9aa31a1ad5572f2d2e15dd8ee51c22fe2a0d04934910a1bdac5b2c46a9d80` (the `inv_generation` property of this note)
+- Generation: `gen_7d9206ede55e5f6d16348f273a4c22b752d0d3ad51a7ee88ac28d102717f8d78` (the `inv_generation` property of this note)
 - State: complete. A render publishes this note after every case note, so the notes it links to reflect the case heads listed below.
 - Drift: none identified when this note was written.
 - Each case note names the case head its exact content was rendered at, in `inv_render_sequence` and `inv_snapshot`. A render rewrites only the notes whose content changed, so a note that later commits left unchanged keeps an older sequence than its case's below. While a render runs, notes can briefly mix generations; once it completes, every note is one that render confirmed.
@@ -41,16 +41,19 @@ Run the commands listed under each case in a terminal, in the workspace folder (
 
 One case.
 
-- [[Cases/case_01a20751-b71f-7240-9c30-6231f12f86ee/Overview|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]]
-  - Case ID: `case_01a20751-b71f-7240-9c30-6231f12f86ee`
-  - Last committed snapshot: sequence 50, head `sha256:fc18d1cae6527d27e4b32e1bd8081e5e9954060f92731cae9cf879bb0e63f3d4`
-  - Current answer: [[Cases/case_01a20751-b71f-7240-9c30-6231f12f86ee/Conclusions/concl_01a20751-c413-7553-ba88-ddc5afdb0ca4|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with th]], effective `validated`
+- [[Cases/case-dyt/Overview|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]]
+  - Case ID: `case-dyt`
+  - Last committed snapshot: sequence 52, head `sha256:8c49e74a16bc39d3aea62216e698a0a26767aa66798fba8e9a643e7cb5d53b64`
+  - Current answer: [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with th]], effective `validated`
   - Case freshness: `stale`
   - Focus: explanation
-  - Pending questions: none identified
+  - Pending questions (1):
+    - [[Cases/case-dyt/Questions/q-3gk|Has the frame limit been measured on a build of the named edition?]]: `open`
   - Outstanding reviews: none identified
-  - Unresolved blindspot reviews: none identified
-  - Retrospectives: none identified
+  - Unresolved blindspot reviews (1):
+    - [[Cases/case-dyt/Reviews/rev-9c5|Read each audit finding against the cited passages and their origins.]]: verdict `gaps_identified`, freshness `current`
+  - Retrospectives (1):
+    - [[Cases/case-dyt/Retrospectives/retro-g37|Retrospective at sequence 51]]: freshness `current`
   - Resume:
-    - `investigation --case case_01a20751-b71f-7240-9c30-6231f12f86ee brief --format json`
-    - `investigation --case case_01a20751-b71f-7240-9c30-6231f12f86ee frontier --format json`
+    - `investigation --case case-dyt brief --format json`
+    - `investigation --case case-dyt frontier --format json`

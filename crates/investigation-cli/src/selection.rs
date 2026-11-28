@@ -1,4 +1,4 @@
-use std::{env, io, path::Path};
+use std::{collections::BTreeMap, env, io, path::Path};
 
 use investigation_core::{
     PROGRAM_NAME,
@@ -375,13 +375,14 @@ fn attribute(
 /// Resolve `--case` (or the only case) from the published case IDs. Nothing
 /// is verified here; the command verifies the case it then reads.
 pub(crate) fn select_case(store: &mut Store, selector: Option<&str>) -> Result<Id, Failure> {
-    let cases = store.case_ids()?;
+    let mut cases = store.case_ids()?;
     if let Some(selector) = selector {
         return resolve_case_prefix(selector, cases.iter().copied());
     }
     if let [case] = cases.as_slice() {
         return Ok(*case);
     }
+    in_creation_order(store, &mut cases);
 
     let message = if cases.is_empty() {
         "Create a case with investigation start QUESTION --attach FILE, or with investigation case new TITLE.".to_owned()
@@ -426,7 +427,8 @@ pub(crate) fn select_case_for(
     {
         return select_case(store, selector);
     }
-    let holders: Vec<Id> = store.locate_records(id)?.into_keys().collect();
+    let mut holders: Vec<Id> = store.locate_records(id)?.into_keys().collect();
+    in_creation_order(store, &mut holders);
     match holders.as_slice() {
         [case] => Ok(*case),
         [] => {
@@ -481,6 +483,26 @@ const MAX_LISTED_TITLE_CHARS: usize = 60;
 /// The first [`MAX_LISTED_CASES`] case IDs, each with its title when the
 /// default audience may see it, and how many were omitted. A case that does
 /// not verify is listed by ID alone; selecting it reports why.
+/// Sort `cases` in the order they were created, oldest first: a case ID
+/// carries no time (ADR 0026). A case that cannot be read sorts last, by ID.
+fn in_creation_order(store: &mut Store, cases: &mut [Id]) {
+    let created: BTreeMap<Id, (String, u32)> = cases
+        .iter()
+        .filter_map(|&case| {
+            let replay = store.case(case).ok()?;
+            let record = replay.state.current(case)?;
+            let (whole, nanos) = record.header.created_at.instant_key();
+            Some((case, (whole.to_owned(), nanos)))
+        })
+        .collect();
+    cases.sort_by(|a, b| match (created.get(a), created.get(b)) {
+        (Some(x), Some(y)) => x.cmp(y).then(a.cmp(b)),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => a.cmp(b),
+    });
+}
+
 fn listed_cases(store: &mut Store, cases: &[Id]) -> String {
     let policy = AudiencePolicy::default();
     let mut parts: Vec<String> = cases
@@ -517,7 +539,7 @@ fn listed_cases(store: &mut Store, cases: &[Id]) -> String {
 }
 
 fn resolve_case_prefix(selector: &str, ids: impl Iterator<Item = Id>) -> Result<Id, Failure> {
-    if !selector.starts_with("case_") {
+    if !selector.starts_with("case-") {
         return Err(invalid_case_selector());
     }
     resolve_prefix(selector, ids).map_err(|error| match error {
@@ -542,7 +564,7 @@ fn resolve_case_prefix(selector: &str, ids: impl Iterator<Item = Id>) -> Result<
 fn invalid_case_selector() -> Failure {
     Failure::new(
         ErrorCode::InvalidInput,
-        "Supply a case ID or a unique case_ prefix.",
+        "Supply a case ID or a unique case- prefix.",
     )
     .at("/case_id")
 }

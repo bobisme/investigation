@@ -101,9 +101,9 @@ are listed only in this command's output, never in the export.
 --require-complete refuses instead. --snapshot pins an earlier verified head;
 disclosure still follows today's classifications.
 
-Record IDs are UUIDv7 values that embed their creation time, and a journal
-sequence tells how many events a case holds. A public export, and any export
-with --remap-ids, replaces every UUIDv7 value with an opaque one for this
+Record IDs are short and carry no time, but they are the case's own, and a
+journal sequence tells how many events a case holds. A public export, and any
+export with --remap-ids, replaces every record ID with an opaque one for this
 export only, and its manifest names the bundle (sequence 0, a bundle digest)
 instead of the case snapshot. The mapping back is listed only in this
 command's output, and with --id-map FILE also in FILE: created new and

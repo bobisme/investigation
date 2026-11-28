@@ -124,7 +124,7 @@ def trial_tasks():
 
 
 def kind(identifier):
-    return identifier.split("_", 1)[0]
+    return re.split("[_-]", identifier, maxsplit=1)[0]
 
 
 def current_records(journal, prefix, after=None):

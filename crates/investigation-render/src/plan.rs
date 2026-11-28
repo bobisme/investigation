@@ -570,10 +570,7 @@ mod tests {
         ] {
             assert!(PlanPath::new(bad).is_err(), "{bad:?} should be rejected");
         }
-        for good in [
-            "Start Here.md",
-            "Cases/case_018d87fc-5234-7000-8000-000000000001/Overview.md",
-        ] {
+        for good in ["Start Here.md", "Cases/case-000000000001/Overview.md"] {
             assert_eq!(PlanPath::new(good).unwrap().as_str(), good);
         }
         assert_eq!(

@@ -1014,7 +1014,7 @@ mod operation_tests {
                     Some(json!({
                         "series": "procedure-7",
                         "acquisition": {"namespace": "producer", "external_id": "attempt-3"},
-                        "setup_refs": [{"id": "run_019acd16-0000-7000-8000-00000000ffff", "revision": 1}]
+                        "setup_refs": [{"id": "run-00000000ffff", "revision": 1}]
                     })),
                 ),
             )

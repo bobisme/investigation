@@ -302,7 +302,7 @@ impl<F: DurableFs> Store<F> {
     pub fn locate_records(&mut self, prefix: &str) -> Result<BTreeMap<Id, Vec<Id>>, Failure> {
         let _lock = self.coordinate_read()?;
         let Some(kind) = prefix
-            .split_once('_')
+            .split_once('-')
             .and_then(|(tag, _)| Kind::ALL.iter().copied().find(|kind| kind.prefix() == tag))
         else {
             return Ok(BTreeMap::new());
@@ -379,6 +379,47 @@ impl<F: DurableFs> Store<F> {
             }
         }
         Ok(found)
+    }
+}
+
+/// Mints IDs that no case of the workspace holds (ADR 0026): the commit's
+/// seed material, asked of the loaded cases and the index, under the commit
+/// lock that makes this the workspace's only writer.
+pub(super) struct WorkspaceIds<'a, F: DurableFs> {
+    pub(super) seeds: &'a mut dyn IdSource,
+    pub(super) store: &'a Store<F>,
+    pub(super) scope: &'a Scope,
+}
+
+impl<F: DurableFs> IdSource for WorkspaceIds<'_, F> {
+    fn next_seed(&mut self) -> [u8; 16] {
+        self.seeds.next_seed()
+    }
+
+    fn is_taken(&mut self, id: Id) -> bool {
+        // An unanswerable question counts as taken: another ID is tried.
+        self.seeds.is_taken(id)
+            || self
+                .store
+                .already_recorded(self.scope, [id])
+                .unwrap_or(true)
+    }
+
+    fn count(&mut self, kind: Kind) -> usize {
+        let replay = &self.scope.replay;
+        let known = if kind == Kind::Transaction {
+            &replay.transactions
+        } else {
+            &replay.records
+        };
+        let loaded = known.iter().filter(|id| id.kind() == kind).count();
+        let indexed = self
+            .scope
+            .index
+            .as_ref()
+            .and_then(|index| index.kind_count(kind).ok())
+            .unwrap_or(0);
+        loaded.max(indexed).max(self.seeds.count(kind))
     }
 }
 

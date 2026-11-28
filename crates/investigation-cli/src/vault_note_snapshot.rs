@@ -59,7 +59,7 @@ an internal or public export. The annotation is authored text with no
 evidentiary standing.
 Examples:
   investigation vault snapshot-note Notes/plan.md --on con_019acd16 --format json
-  investigation vault snapshot-note Boards/map.canvas --on dec_019acd16 --classification restricted --command-id board-1
+  investigation vault snapshot-note Boards/map.canvas --on dec-5rn --classification restricted --command-id board-1
 Next: investigation vault note-snapshots --format json";
 
 pub(crate) const LIST_AFTER_HELP: &str = "\

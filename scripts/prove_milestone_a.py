@@ -31,7 +31,7 @@ def walk_evidence(binary, workspace, case, subject, field, expected):
     assert full["basis_revision"] == subject["revision"]
     body = full["record"]["body"]
     for ref in body[field]:
-        if not ref["id"].startswith("obs_"):
+        if not ref["id"].startswith("obs-"):
             continue
         observation = call("show", ref["id"], "--at", str(ref["revision"]), "--depth", "full")
         basis = observation["record"]["body"]["basis"]

@@ -1,0 +1,40 @@
+{
+	"nodes":[
+		{"id":"map-legend","type":"file","file":"Cases/case-1bf/Map Legend.md","x":0,"y":-400,"width":400,"height":240},
+		{"id":"map-left-out","type":"file","file":"Cases/case-1bf/Map Left Out.md","x":640,"y":-400,"width":400,"height":240},
+		{"id":"q-1dh","type":"file","file":"Cases/case-1bf/Questions/q-1dh.md","x":0,"y":0,"width":400,"height":240},
+		{"id":"q-2lg","type":"file","file":"Cases/case-1bf/Questions/q-2lg.md","x":0,"y":320,"width":400,"height":240},
+		{"id":"hyp-57y","type":"file","file":"Cases/case-1bf/Hypotheses/hyp-57y.md","x":640,"y":0,"width":400,"height":240},
+		{"id":"hyp-c0d","type":"file","file":"Cases/case-1bf/Hypotheses/hyp-c0d.md","x":640,"y":320,"width":400,"height":240},
+		{"id":"obs-3ei","type":"file","file":"Cases/case-1bf/Observations/obs-3ei.md","x":1920,"y":0,"width":400,"height":240},
+		{"id":"obs-1yi","type":"file","file":"Cases/case-1bf/Observations/obs-1yi.md","x":1920,"y":320,"width":400,"height":240},
+		{"id":"obs-2ls","type":"file","file":"Cases/case-1bf/Observations/obs-2ls.md","x":1920,"y":640,"width":400,"height":240},
+		{"id":"obs-aav","type":"file","file":"Cases/case-1bf/Observations/obs-aav.md","x":1920,"y":960,"width":400,"height":240},
+		{"id":"obs-lw7","type":"file","file":"Cases/case-1bf/Observations/obs-lw7.md","x":1920,"y":1280,"width":400,"height":240},
+		{"id":"run-1oe","type":"file","file":"Cases/case-1bf/Runs/run-1oe.md","x":2560,"y":0,"width":400,"height":240},
+		{"id":"run-2r7","type":"file","file":"Cases/case-1bf/Runs/run-2r7.md","x":2560,"y":320,"width":400,"height":240},
+		{"id":"run-3fr","type":"file","file":"Cases/case-1bf/Runs/run-3fr.md","x":2560,"y":640,"width":400,"height":240},
+		{"id":"run-jmc","type":"file","file":"Cases/case-1bf/Runs/run-jmc.md","x":2560,"y":960,"width":400,"height":240},
+		{"id":"inq-w5d","type":"file","file":"Cases/case-1bf/Inquiries/inq-w5d.md","x":2560,"y":1280,"width":400,"height":240},
+		{"id":"run-23h","type":"file","file":"Cases/case-1bf/Runs/run-23h.md","x":2560,"y":1600,"width":400,"height":240},
+		{"id":"concl-2ul","type":"file","file":"Cases/case-1bf/Conclusions/concl-2ul.md","x":3200,"y":0,"width":400,"height":240},
+		{"id":"concl-36q","type":"file","file":"Cases/case-1bf/Conclusions/concl-36q.md","x":3200,"y":320,"width":400,"height":240}
+	],
+	"edges":[
+		{"id":"hyp-57y--q-1dh","fromNode":"hyp-57y","fromSide":"left","toNode":"q-1dh","toSide":"right","label":"proposed answer to"},
+		{"id":"hyp-c0d--q-1dh","fromNode":"hyp-c0d","fromSide":"left","toNode":"q-1dh","toSide":"right","label":"proposed answer to"},
+		{"id":"obs-1yi--run-2r7","fromNode":"obs-1yi","fromSide":"right","toNode":"run-2r7","toSide":"left","label":"observed in"},
+		{"id":"obs-2ls--run-jmc","fromNode":"obs-2ls","fromSide":"right","toNode":"run-jmc","toSide":"left","label":"observed in"},
+		{"id":"obs-aav--run-1oe","fromNode":"obs-aav","fromSide":"right","toNode":"run-1oe","toSide":"left","label":"observed in"},
+		{"id":"obs-lw7--run-3fr","fromNode":"obs-lw7","fromSide":"right","toNode":"run-3fr","toSide":"left","label":"observed in"},
+		{"id":"concl-2ul--hyp-57y","fromNode":"concl-2ul","fromSide":"left","toNode":"hyp-57y","toSide":"right","label":"contradicted by"},
+		{"id":"concl-2ul--hyp-c0d","fromNode":"concl-2ul","fromSide":"left","toNode":"hyp-c0d","toSide":"right","label":"names as cause"},
+		{"id":"concl-2ul--obs-3ei","fromNode":"concl-2ul","fromSide":"left","toNode":"obs-3ei","toSide":"right","label":"supported by"},
+		{"id":"concl-2ul--obs-1yi","fromNode":"concl-2ul","fromSide":"left","toNode":"obs-1yi","toSide":"right","label":"supported by"},
+		{"id":"concl-2ul--obs-aav","fromNode":"concl-2ul","fromSide":"left","toNode":"obs-aav","toSide":"right","label":"supported by"},
+		{"id":"concl-2ul--obs-lw7","fromNode":"concl-2ul","fromSide":"left","toNode":"obs-lw7","toSide":"right","label":"supported by"},
+		{"id":"concl-36q--hyp-57y","fromNode":"concl-36q","fromSide":"left","toNode":"hyp-57y","toSide":"right","label":"contradicted by"},
+		{"id":"concl-36q--hyp-c0d","fromNode":"concl-36q","fromSide":"left","toNode":"hyp-c0d","toSide":"right","label":"names as cause"},
+		{"id":"concl-36q--obs-1yi","fromNode":"concl-36q","fromSide":"left","toNode":"obs-1yi","toSide":"right","label":"supported by"}
+	]
+}

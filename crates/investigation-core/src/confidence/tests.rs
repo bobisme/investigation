@@ -3,7 +3,7 @@ use serde_json::json;
 use super::*;
 use crate::{catalog::standard_catalog, wire::ErrorCode};
 
-const OBSERVATION: &str = "obs_01890f3e-7c00-7000-8000-000000000001";
+const OBSERVATION: &str = "obs-000000000001";
 
 fn conclusion(confidence: Value) -> Value {
     json!({
@@ -48,7 +48,7 @@ fn numeric_confidence_is_rejected_with_a_pointer_to_likelihood() {
         ),
         (
             "conclusion.amend",
-            json!({"conclusion_ref":{"id":"concl_01890f3e-7c00-7000-8000-000000000002","revision":1},
+            json!({"conclusion_ref":{"id":"concl-000000000002","revision":1},
                 "replacement":conclusion(json!("0.9")),"reason":"Revised."}),
             "/replacement/confidence",
         ),

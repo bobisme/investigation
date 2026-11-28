@@ -35,7 +35,7 @@
       "type": "object"
     },
     "Id": {
-      "pattern": "^(case|q|src|art|obs|hyp|asm|opt|crit|cmp|assess|concl|dec|rev|obj|ann|retro|inq|run|tx|handle|checkpoint|import|ws)_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "pattern": "^(case|q|src|art|obs|hyp|asm|opt|crit|cmp|assess|concl|dec|rev|obj|ann|retro|inq|run|tx|handle|checkpoint|import|ws)-[0-9a-z]{3,12}$",
       "type": "string"
     },
     "IdentifierMode": {
@@ -43,12 +43,12 @@
       "oneOf": [
         {
           "const": "canonical",
-          "description": "Record IDs as recorded; they embed their creation time. The snapshot\nis the case journal's.",
+          "description": "Record IDs as recorded. The snapshot is the case journal's.",
           "type": "string"
         },
         {
           "const": "remapped",
-          "description": "Opaque IDs assigned for this export only, with no creation time; the\nsnapshot names the bundle, and the publisher keeps the mapping.",
+          "description": "Opaque IDs assigned for this export only; the snapshot names the\nbundle, and the publisher keeps the mapping.",
           "type": "string"
         }
       ]
@@ -294,7 +294,7 @@
           "type": "null"
         }
       ],
-      "description": "`canonical`: record IDs are as recorded and embed their creation\ntime, and `snapshot` is canonical (a case head, or for a workspace\narchive the recovery head). `remapped`: every UUIDv7 value in the\nexport, file names included, is an opaque value assigned for this\nexport only, and `snapshot` names the bundle. Absent from manifests\nwritten before `inv.export.v2`, which were canonical."
+      "description": "`canonical`: record IDs are as recorded, and `snapshot` is\ncanonical (a case head, or for a workspace archive the recovery\nhead). `remapped`: every record ID in the export, file names\nincluded, is an opaque value assigned for this export only, and\n`snapshot` names the bundle. Absent from manifests\nwritten before `inv.export.v2`, which were canonical."
     },
     "kind": {
       "description": "The export kind, as given to `export --kind`.",

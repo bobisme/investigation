@@ -365,9 +365,7 @@ mod tests {
 
     fn reference(n: u64) -> RevisionRef {
         RevisionRef {
-            id: format!("obj_019acd16-0000-7000-8000-{n:012}")
-                .parse()
-                .unwrap(),
+            id: format!("obj-{n:012}").parse().unwrap(),
             revision: 1,
         }
     }
@@ -376,7 +374,7 @@ mod tests {
         OpenObjection {
             objection_ref: reference(n),
             subject_ref: RevisionRef {
-                id: "dec_019acd16-0000-7000-8000-000000000009".parse().unwrap(),
+                id: "dec-000000000009".parse().unwrap(),
                 revision: 1,
             },
             severity,

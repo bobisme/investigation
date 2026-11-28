@@ -390,7 +390,7 @@ mod tests {
 
     #[test]
     fn text_output_is_explicit_about_unknowns_and_not_completion() {
-        let id: Id = "case_019acd16-0000-7000-8000-000000000001".parse().unwrap();
+        let id: Id = "case-000000000001".parse().unwrap();
         let response = NextResponse {
             schema_version: "inv.next.v1".into(),
             snapshot: Snapshot {

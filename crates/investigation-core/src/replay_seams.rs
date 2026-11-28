@@ -9,23 +9,21 @@
 //! Without a guard nothing changes. The seams are per thread, so a replay
 //! never leaks into another thread's commits or into concurrent tests.
 //!
-//! Generated IDs are valid UUIDv7: the time field is the replay clock's
-//! millisecond, and IDs increase strictly in generation order, as the system
-//! generator's do.
+//! Seed material is a seeded sequence. The IDs it gives still pass the
+//! workspace's taken check, so a replay mints the same IDs only from the
+//! same starting workspace (ADR 0026).
 
-use std::cell::RefCell;
+use std::{cell::RefCell, collections::BTreeSet};
 
-use uuid::Uuid;
-
-use crate::header::UtcTimestamp;
+use crate::{header::UtcTimestamp, identity::Id};
 
 struct Seams {
     now: UtcTimestamp,
-    now_ms: u64,
     seed: u64,
     generated: u64,
-    last_ms: u64,
-    sequence: u16,
+    /// IDs minted under this replay: a replay keeps its own record, so it
+    /// mints the same IDs whatever else this process minted.
+    minted: BTreeSet<Id>,
 }
 
 thread_local! {
@@ -49,14 +47,11 @@ impl Replay {
             if seams.is_some() {
                 return Err(AlreadyInstalled);
             }
-            let now_ms = millis(&now);
             *seams = Some(Seams {
                 now,
-                now_ms,
                 seed,
                 generated: 0,
-                last_ms: 0,
-                sequence: 0,
+                minted: BTreeSet::new(),
             });
             Ok(Self(()))
         })
@@ -66,7 +61,6 @@ impl Replay {
     pub fn set_now(&self, now: UtcTimestamp) {
         SEAMS.with(|seams| {
             if let Some(seams) = seams.borrow_mut().as_mut() {
-                seams.now_ms = millis(&now);
                 seams.now = now;
             }
         });
@@ -84,42 +78,35 @@ pub(crate) fn now() -> Option<UtcTimestamp> {
     SEAMS.with(|seams| seams.borrow().as_ref().map(|seams| seams.now.clone()))
 }
 
-/// The next seeded UUIDv7, when seams are installed on this thread.
-pub(crate) fn next_uuid() -> Option<Uuid> {
+/// The next seeded seed material, when seams are installed on this thread.
+pub(crate) fn next_seed() -> Option<[u8; 16]> {
     SEAMS.with(|seams| seams.borrow_mut().as_mut().map(Seams::next))
 }
 
-impl Seams {
-    fn next(&mut self) -> Uuid {
-        // Strictly increasing: the clock's millisecond, or the last one used
-        // if the clock went back, with a 12-bit sequence within it.
-        if self.now_ms > self.last_ms {
-            self.last_ms = self.now_ms;
-            self.sequence = 0;
-        } else if self.sequence == 0x0fff {
-            self.last_ms += 1;
-            self.sequence = 0;
-        } else {
-            self.sequence += 1;
-        }
-        self.generated += 1;
-        let random = splitmix64(self.seed ^ splitmix64(self.generated)) & ((1 << 62) - 1);
-        let value = (u128::from(self.last_ms & 0xffff_ffff_ffff) << 80)
-            | (0x7 << 76)
-            | (u128::from(self.sequence) << 64)
-            | (0b10 << 62)
-            | u128::from(random);
-        Uuid::from_u128(value)
-    }
+/// Whether this thread's replay minted `id`, recording it when `record`;
+/// `None` without a replay.
+pub(crate) fn minted(id: Id, record: bool) -> Option<bool> {
+    SEAMS.with(|seams| {
+        seams.borrow_mut().as_mut().map(|seams| {
+            if record {
+                !seams.minted.insert(id)
+            } else {
+                seams.minted.contains(&id)
+            }
+        })
+    })
 }
 
-fn millis(now: &UtcTimestamp) -> u64 {
-    time::OffsetDateTime::parse(
-        &now.to_string(),
-        &time::format_description::well_known::Rfc3339,
-    )
-    .map(|time| u64::try_from(time.unix_timestamp_nanos() / 1_000_000).unwrap_or(0))
-    .unwrap_or(0)
+impl Seams {
+    fn next(&mut self) -> [u8; 16] {
+        self.generated += 1;
+        let high = splitmix64(self.seed ^ splitmix64(self.generated));
+        let low = splitmix64(high ^ self.generated);
+        let mut seed = [0; 16];
+        seed[..8].copy_from_slice(&high.to_be_bytes());
+        seed[8..].copy_from_slice(&low.to_be_bytes());
+        seed
+    }
 }
 
 fn splitmix64(mut x: u64) -> u64 {
@@ -161,16 +148,19 @@ mod tests {
     }
 
     #[test]
-    fn seeded_replay_repeats_exactly_and_ids_increase() {
+    fn seeded_replay_repeats_exactly() {
+        let seeds = |seed| {
+            let _replay = Replay::install(seed, at("2026-11-23T07:31:57.165981548Z")).unwrap();
+            (0..4).map(|_| next_seed().unwrap()).collect::<Vec<_>>()
+        };
+        assert_eq!(seeds(7), seeds(7));
+        assert_ne!(seeds(7), seeds(8));
         let first = run(7);
         assert_eq!(first, run(7));
         assert_ne!(first, run(8));
-        let ids: Vec<_> = first.iter().map(|(_, id)| id.uuid()).collect();
-        assert!(ids.windows(2).all(|pair| pair[0] < pair[1]), "{ids:?}");
         assert_eq!(first[3].0, at("2026-11-23T07:31:58.000000001Z"));
-        // The UUID time field is the clock's millisecond.
-        let (seconds, _) = first[0].1.uuid().get_timestamp().unwrap().to_unix();
-        assert_eq!(seconds, 1_795_419_117);
+        let unique: BTreeSet<_> = first.iter().map(|(_, id)| *id).collect();
+        assert_eq!(unique.len(), first.len());
     }
 
     #[test]

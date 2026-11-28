@@ -232,7 +232,7 @@ pub(crate) fn operations() -> [OperationDescriptor; 1] {
             ],
         },
         json!({
-            "observation_ref": {"id": "obs_019acd16-0000-7000-8000-000000000001", "revision": 1},
+            "observation_ref": {"id": "obs-000000000001", "revision": 1},
             "channel": null,
             "validity": "invalid",
             "verification": [{
@@ -1458,7 +1458,7 @@ mod tests {
             ErrorCode::InvalidInput
         );
         let mut payload = descriptor.example().unwrap().clone();
-        payload["observation_ref"]["id"] = json!("run_019acd16-0000-7000-8000-000000000001");
+        payload["observation_ref"]["id"] = json!("run-000000000001");
         assert_eq!(
             descriptor
                 .validate_payload(&payload)

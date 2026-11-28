@@ -15,9 +15,9 @@
 //! request. Only files this module created (named `archive-<name>.json`
 //! below `local/pins/`, see [`is_pin_name`]) are ever removed.
 //!
-//! Pin names are never reused: each is drawn from a fresh UUIDv7, so a
-//! report, log or refusal that named a dead pin never comes to name a later
-//! one. Records named `archive-<digits>` by earlier builds are still read,
+//! Pin names are never reused: each is drawn from fresh seed material (a
+//! UUIDv7's bytes), so a report, log or refusal that named a dead pin never
+//! comes to name a later one. Records named `archive-<digits>` by earlier builds are still read,
 //! listed and expired.
 //!
 //! Nothing sweeps stale records when a store is opened: opening is part of
@@ -274,7 +274,7 @@ impl<F: DurableFs> Store<F> {
         bytes.push(b'\n');
         let mut names = SystemIdSource;
         for _ in 0..NAME_ATTEMPTS {
-            let id = format!("{PREFIX}{:032x}", names.next_uuid().as_u128());
+            let id = format!("{PREFIX}{:032x}", u128::from_be_bytes(names.next_seed()));
             let path = pin_path(&id);
             let mut file = match self.fs.create_private(&path) {
                 Ok(file) => file,

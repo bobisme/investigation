@@ -689,7 +689,7 @@ fn examples_decode_and_payloads_reject_unknown_fields() {
     }
     assert!(
         input::decode::<OriginTracePayload>(&json!({
-            "observation_ref": {"id": "obs_019acd16-0000-7000-8000-000000000001", "revision": 1},
+            "observation_ref": {"id": "obs-000000000001", "revision": 1},
             "origin": {"kind": "original"}, "rationale": "x", "independent": true
         }))
         .is_err()

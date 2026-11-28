@@ -51,13 +51,12 @@
 //!   same snapshot, kind and policy give byte-identical files and manifest.
 //! - [`Identifiers`] decide what the audience sees of record IDs and the
 //!   snapshot. Public exports, and any export with `--remap-ids`, are
-//!   rewritten after the kind plans them: every UUIDv7 value becomes an
-//!   opaque one with no creation time, consistently across file names,
+//!   rewritten after the kind plans them: every record ID becomes an
+//!   opaque one assigned for this export, consistently across file names,
 //!   bodies and the manifest, and the manifest names the bundle (sequence 0,
 //!   a bundle digest) instead of the case journal. The canonical snapshot
 //!   and the ID mapping go only to the publisher. Internal and restricted
-//!   exports keep canonical IDs by default, and their manifest says IDs
-//!   embed their creation time. A workspace archive is always canonical and
+//!   exports keep canonical IDs by default, and their manifest says so. A workspace archive is always canonical and
 //!   refuses remapping. The table and the rules are in the `identifiers`
 //!   module documentation.
 //! - [`write_export`] writes a plan into a directory that does not exist or

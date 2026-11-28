@@ -346,7 +346,29 @@ impl Mapping {
         committed: &Value,
         bytes: &[u8],
     ) -> Result<(), String> {
-        self.align(&event.value, committed)?;
+        // Record IDs are hashes, so lists and maps of them sort differently
+        // in the two events. Learn each accepted record's ID first, in
+        // operation order; then every other position; then pair the keys
+        // those passes have not named.
+        let headers = |value: &Value| -> Vec<String> {
+            value["accepted_operations"]["records"]
+                .as_array()
+                .map(|records| {
+                    records
+                        .iter()
+                        .filter_map(|record| record["header"]["id"].as_str().map(str::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        let (created, replayed_created) = (headers(&event.value), headers(committed));
+        if created.len() == replayed_created.len() {
+            for (fixture, replayed) in created.iter().zip(&replayed_created) {
+                self.learn(fixture, replayed)?;
+            }
+        }
+        self.align(&event.value, committed, false)?;
+        self.align(&event.value, committed, true)?;
         self.learn(hash_bytes(event.bytes).as_str(), hash_bytes(bytes).as_str())?;
         let records = |value: &Value| {
             value["accepted_operations"]["records"]
@@ -367,29 +389,54 @@ impl Mapping {
         Ok(())
     }
 
-    fn align(&mut self, fixture: &Value, replayed: &Value) -> Result<(), String> {
+    fn align(&mut self, fixture: &Value, replayed: &Value, keys: bool) -> Result<(), String> {
         match (fixture, replayed) {
             (Value::String(fixture), Value::String(replayed)) => {
+                // Known IDs in another order, as in a gap ID's subjects.
+                if self.rewrite_text(fixture) == *replayed {
+                    return Ok(());
+                }
                 let (a, b) = (tokens(fixture), tokens(replayed));
                 if a.len() == b.len() {
                     for (a, b) in a.into_iter().zip(b) {
-                        self.learn(&fixture[a], &replayed[b])?;
+                        // A list of IDs in text is in ID order, which the
+                        // two events need not share: a known token is
+                        // learned where it was created, not here.
+                        if !self.0.contains_key(&fixture[a.clone()]) {
+                            self.learn(&fixture[a], &replayed[b])?;
+                        }
                     }
                 }
                 Ok(())
             }
             (Value::Array(fixture), Value::Array(replayed)) if fixture.len() == replayed.len() => {
+                // A list sorted by ID holds known IDs in another order: once
+                // every item is known, there is nothing to learn from it.
+                let sorted = |items: Vec<String>| {
+                    let mut items = items;
+                    items.sort_unstable();
+                    items
+                };
+                let known = sorted(
+                    fixture
+                        .iter()
+                        .map(|item| self.rewrite(item).to_string())
+                        .collect(),
+                );
+                if known == sorted(replayed.iter().map(Value::to_string).collect()) {
+                    return Ok(());
+                }
                 fixture
                     .iter()
                     .zip(replayed)
-                    .try_for_each(|(a, b)| self.align(a, b))
+                    .try_for_each(|(a, b)| self.align(a, b, keys))
             }
             (Value::Object(fixture), Value::Object(replayed)) => {
                 let mut unmatched: BTreeMap<&String, &Value> = BTreeMap::new();
                 let mut left = Vec::new();
                 for (key, value) in fixture {
                     match replayed.get(&self.rewrite_text(key)) {
-                        Some(other) => self.align(value, other)?,
+                        Some(other) => self.align(value, other, keys)?,
                         None => left.push((key, value)),
                     }
                 }
@@ -398,14 +445,16 @@ impl Mapping {
                         unmatched.insert(key, value);
                     }
                 }
-                // Keys that are themselves new IDs pair up in order.
-                if left.len() == unmatched.len() {
+                // A lone key that is itself a new ID pairs with the lone
+                // new key; several cannot be paired by their order.
+                if keys && left.len() == 1 && unmatched.len() == 1 {
                     for ((key, value), (other_key, other)) in left.into_iter().zip(unmatched) {
                         self.align(
                             &Value::String(key.clone()),
                             &Value::String(other_key.clone()),
+                            keys,
                         )?;
-                        self.align(value, other)?;
+                        self.align(value, other, keys)?;
                     }
                 }
                 Ok(())
@@ -444,7 +493,7 @@ impl Mapping {
 }
 
 /// Byte ranges of the identity tokens in `text`: record IDs such as
-/// `obs_<uuid>` and digests such as `sha256:<64 hex>`.
+/// `obs-a7x` and digests such as `sha256:<64 hex>`.
 pub(crate) fn tokens(text: &str) -> Vec<Range<usize>> {
     const DIGEST: &[u8] = b"sha256:";
     let bytes = text.as_bytes();
@@ -470,8 +519,14 @@ pub(crate) fn tokens(text: &str) -> Vec<Range<usize>> {
                 .iter()
                 .take_while(|b| b.is_ascii_lowercase())
                 .count();
-            let end = i + prefix + 1 + 36;
-            if bytes.get(i + prefix) == Some(&b'_')
+            let hash = bytes
+                .get(i + prefix + 1..)
+                .unwrap_or_default()
+                .iter()
+                .take_while(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+                .count();
+            let end = i + prefix + 1 + hash;
+            if bytes.get(i + prefix) == Some(&b'-')
                 && end <= bytes.len()
                 && bytes.get(end).is_none_or(|b| !word(*b))
                 && text.get(i..end).is_some_and(|id| id.parse::<Id>().is_ok())

@@ -98,7 +98,7 @@ impl Casework {
             .find_map(|change| {
                 change["id"]
                     .as_str()
-                    .filter(|id| id.starts_with("case_"))
+                    .filter(|id| id.starts_with("case-"))
                     .map(str::to_owned)
             });
         case.unwrap_or_else(|| panic!("{receipt}"))

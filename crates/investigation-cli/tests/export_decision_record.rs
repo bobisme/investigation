@@ -227,8 +227,8 @@ fn scenario_c_exports_a_conditional_record_with_its_matrix_and_reopen_conditions
     assert!(text.contains("`material_revision`"), "{text}");
     assert!(text.contains("Stale comparison:"), "{text}");
     // Supersession links both ways between the decisions.
-    assert!(text.contains("supersedes `dec_"), "{text}");
-    assert!(text.contains("superseded by `dec_"), "{text}");
+    assert!(text.contains("supersedes `dec-"), "{text}");
+    assert!(text.contains("superseded by `dec-"), "{text}");
     assert!(
         !text.contains("Caveat"),
         "nothing is withheld from internal: {text}"

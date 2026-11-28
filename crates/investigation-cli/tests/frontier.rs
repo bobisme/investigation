@@ -155,18 +155,30 @@ fn gap_ids(pages: &[Value]) -> Vec<String> {
 #[test]
 fn frontier_is_the_complete_unranked_inventory_behind_next() {
     let mut fixture = Fixture::new();
-    for index in 0..5 {
-        fixture.hypothesis(index);
-    }
+    let hypotheses: Vec<Value> = (0..5).map(|index| fixture.hypothesis(index)).collect();
     let inquiry = fixture.confirmatory_inquiry();
 
     let pages = fixture.walk(&["--limit", "2"]);
     assert_eq!(pages.len(), 3);
     let walked = gap_ids(&pages);
     assert_eq!(walked.len(), 6);
-    let mut sorted = walked.clone();
-    sorted.sort();
-    assert_eq!(walked, sorted, "stable gap_id order, unranked");
+    // By rule, then by subjects in creation order (ADR 0026): unranked.
+    let mut expected: Vec<String> = hypotheses
+        .iter()
+        .map(|hypothesis| {
+            format!(
+                "gap:hypothesis.no_assessment:{}",
+                hypothesis["id"].as_str().unwrap()
+            )
+        })
+        .collect();
+    expected.extend(
+        walked
+            .iter()
+            .filter(|gap| gap.starts_with("gap:inquiry."))
+            .cloned(),
+    );
+    assert_eq!(walked, expected, "stable inventory order, unranked");
     assert_eq!(
         walked.iter().collect::<BTreeSet<_>>().len(),
         walked.len(),
@@ -349,10 +361,7 @@ fn explain_names_the_rule_and_version_for_any_gap_id() {
     assert_eq!(explained, fixture.frontier(&["--explain", &gap_id], 0));
 
     // A gap the snapshot does not emit is still explained by its rule.
-    let absent = format!(
-        "gap:review.stale_read_set:{}",
-        "rev_019acd16-0000-7000-8000-000000000001"
-    );
+    let absent = format!("gap:review.stale_read_set:{}", "rev-000000000001");
     let not_emitted = fixture.frontier(&["--explain", &absent], 0);
     assert_eq!(not_emitted["emitted"], false);
     assert!(not_emitted["gap"].is_null());

@@ -242,7 +242,7 @@ fn an_admitted_lesson_is_read_and_recorded_but_never_rewrites_a_pack_or_pin() {
     );
     let retrospective = closed["created"][0]["id"].clone();
     let retro = retrospective.as_str().unwrap();
-    assert!(retro.starts_with("retro_"), "{closed}");
+    assert!(retro.starts_with("retro-"), "{closed}");
     assert_eq!(show(root, &bench)["record"]["body"]["lifecycle"], "closed");
     let admitted_key = format!("lesson:{retro}:0");
     let unadmitted_key = format!("lesson:{retro}:1");

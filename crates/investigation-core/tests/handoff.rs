@@ -13,7 +13,6 @@ use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use uuid::Uuid;
 
 const TRANSACTIONS: &str =
     include_str!("../../../fixtures/development/w01-handoff/transactions.json");
@@ -25,11 +24,16 @@ const PROVENANCE: &str = include_str!("../../../fixtures/development/w01-handoff
 #[derive(Default)]
 struct FixtureIds(u64);
 impl IdSource for FixtureIds {
-    fn next_uuid(&mut self) -> Uuid {
+    fn next_seed(&mut self) -> [u8; 16] {
+        unreachable!("numbered IDs need no seed")
+    }
+    fn next_id_unless(
+        &mut self,
+        kind: investigation_core::identity::Kind,
+        _: &dyn Fn(investigation_core::identity::Id) -> bool,
+    ) -> Result<investigation_core::identity::Id, investigation_core::identity::IdError> {
         self.0 += 1;
-        format!("018d87fc-5234-7000-8000-{:012x}", self.0)
-            .parse()
-            .unwrap()
+        investigation_core::identity::numbered(kind, self.0)
     }
 }
 struct FixtureClock;
@@ -88,14 +92,8 @@ fn handoff_replays_active_commands_and_checks_deferred_drafts() {
     }
     assert_eq!(state, replay);
     assert_eq!(state.records().count(), 2);
-    assert_eq!(
-        images[0].case_id.to_string(),
-        "case_018d87fc-5234-7000-8000-000000000001"
-    );
-    assert_eq!(
-        images[1].created[0].id.to_string(),
-        "q_018d87fc-5234-7000-8000-000000000002"
-    );
+    assert_eq!(images[0].case_id.to_string(), "case-000000000001");
+    assert_eq!(images[1].created[0].id.to_string(), "q-000000000002");
 
     let draft: Value = serde_json::from_str(DRAFTS).unwrap();
     let expected: Value = serde_json::from_str(EXPECTED).unwrap();

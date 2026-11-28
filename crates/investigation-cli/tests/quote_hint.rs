@@ -165,7 +165,7 @@ fn run(cwd: &Path, argv: &[String], exit: i32) -> Value {
 fn observations(cwd: &Path) -> usize {
     let brief = json(cwd, &["--workspace", "casework", "brief"], 0).to_string();
     let mut ids: Vec<_> = brief
-        .match_indices("\"obs_")
+        .match_indices("\"obs-")
         .filter_map(|(start, _)| brief[start + 1..].split('"').next())
         .collect();
     ids.sort_unstable();

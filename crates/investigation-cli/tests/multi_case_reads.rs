@@ -155,7 +155,9 @@ fn a_prefix_held_by_several_cases_is_refused_with_the_retry() {
     let (scratch, first, second) = two_cases();
     let cwd = scratch.path();
     let prefix = common_prefix(&first.id, &second.id);
-    assert!(prefix.len() > "case_".len(), "{prefix}");
+    // Short IDs may share only their kind (ADR 0026): `obs-` is then the
+    // prefix both hold.
+    assert!(prefix.contains('-'), "{prefix}");
     let refused = json(cwd, &["show", &prefix], 3);
     assert_eq!(refused["error"]["code"], "CASE_REQUIRED", "{refused}");
     let message = refused["error"]["message"].as_str().unwrap();
@@ -178,7 +180,7 @@ fn a_prefix_held_by_several_cases_is_refused_with_the_retry() {
     assert_eq!(refused["error"]["code"], "CASE_REQUIRED", "{refused}");
 
     // A typed ID that no case holds is unknown, not a case selection.
-    let unknown = json(cwd, &["show", "art_ffffffff"], 3);
+    let unknown = json(cwd, &["show", "art-zzzzzzzz"], 3);
     assert_eq!(unknown["error"]["code"], "UNKNOWN_REFERENCE", "{unknown}");
     // Text that is not an ID selects as before.
     let untyped = json(cwd, &["show", "alpha"], 3);

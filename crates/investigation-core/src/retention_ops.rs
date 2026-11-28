@@ -108,7 +108,7 @@ pub(crate) fn operations() -> [OperationDescriptor; 1] {
             related: &["artifact.withdraw", "source.withdraw"],
         },
         json!({
-            "artifact_ref": {"id": "art_019acd16-0000-7000-8000-000000000001", "revision": 1},
+            "artifact_ref": {"id": "art-000000000001", "revision": 1},
             "reason": "retention_period_ended",
             "rationale": "The case keeps raw captures for 90 days."
         }),

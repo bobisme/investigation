@@ -1134,7 +1134,7 @@ fn capture_recover_reports_accepted_state_through_the_same_recorder_and_writes_n
             "capture",
             "recover",
             "--handle",
-            "handle_01936f0e-7c6a-7d3e-8a1b-0123456789ab",
+            "handle-16hh76dx",
             "--format",
             "json",
         ],

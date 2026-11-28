@@ -35,7 +35,8 @@
          "conclusion.causal_claim_without_rival_account",
          "empirical.confirmatory_basis_incomplete",
          "promoted.basis_not_current",
-         "promoted.material_assumption_unsupported"
+         "promoted.material_assumption_unsupported",
+         "review.promoted_single_dependence_group"
        ],
        "findings": [
          {"check_id": "promoted.material_assumption_unsupported", "subject_refs": [{"$": "root_cause"}],

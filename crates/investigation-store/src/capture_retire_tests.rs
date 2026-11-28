@@ -474,7 +474,7 @@ fn check_verifies_each_staging_binding_and_reports_orphans() {
     assert!(fixture.check().integrity_ok());
 
     // Directories bound to no declared handle are reported and kept.
-    let stray_run = "run_01a20705-7fe2-7bc3-ae85-416bf664a62c";
+    let stray_run = "run-2dcxjc3c";
     let stray = fixture.root.join(STAGING_ROOT).join(stray_run);
     fs::create_dir(&stray).unwrap();
     fs::write(stray.join("items.json"), b"unknown").unwrap();
@@ -913,10 +913,7 @@ fn an_archive_refuses_every_unsettled_staging_state_and_lists_the_handle() {
     assert_eq!(listed["objects"][0], handle.to_string());
 
     // Orphaned: staging bound to no declared handle.
-    let stray = fixture
-        .root
-        .join(STAGING_ROOT)
-        .join("run_01a20705-7fe2-7bc3-ae85-416bf664a62c");
+    let stray = fixture.root.join(STAGING_ROOT).join("run-2dcxjc3c");
     fs::create_dir(&stray).unwrap();
     let failure = refusal(&mut fixture);
     assert_eq!(actual(&failure)["orphaned"], 1);

@@ -166,7 +166,7 @@ fn render_and_remove_touch_only_the_managed_prefix() {
     assert_eq!(outside(&after), before);
     assert!(after.contains_key("Investigation/Start Here.md"));
     let start = String::from_utf8(after["Investigation/Start Here.md"].clone()).unwrap();
-    assert!(start.contains("[[Investigation/Cases/case_"), "{start}");
+    assert!(start.contains("[[Investigation/Cases/case-"), "{start}");
 
     // A dry run, and read-only mode, remove nothing.
     let preview = casework.run(&["vault", "remove", "--dry-run"], 0);

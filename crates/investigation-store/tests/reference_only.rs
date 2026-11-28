@@ -476,8 +476,7 @@ fn reference_manifests_reject_ambiguous_or_misleading_requests() {
         Some("/retention")
     );
     stdin_reference["retention"] = Value::Null;
-    stdin_reference["reverify"] =
-        json!({"artifact_ref":{"id":"art_018d87fc-5234-7000-8000-000000000003","revision":1}});
+    stdin_reference["reverify"] = json!({"artifact_ref":{"id":"art-000000000003","revision":1}});
     assert_eq!(
         ingest(&mut store, &stdin_reference)
             .unwrap_err()

@@ -12,21 +12,21 @@ fn restart_reclaims_only_expired_publication_temporaries() {
     let root = temporary.path().join("workspace");
     Workspace::init(&root, false).unwrap();
     let state = root.join("state");
-    let unpublished = state.join("tmp/create-tx_019acd16-0000-7000-8000-000000000001");
+    let unpublished = state.join("tmp/create-tx-000000000001");
     fs::create_dir_all(unpublished.join("events")).unwrap();
     fs::write(unpublished.join("events/000000000001.json"), b"unpublished").unwrap();
-    let orphan = state.join("tmp/event-tx_019acd16-0000-7000-8000-000000000002.tmp");
+    let orphan = state.join("tmp/event-tx-000000000002.tmp");
     fs::write(&orphan, b"unpublished append").unwrap();
-    let live = state.join("tmp/event-tx_019acd16-0000-7000-8000-000000000003.tmp");
+    let live = state.join("tmp/event-tx-000000000003.tmp");
     fs::write(&live, b"within grace").unwrap();
     // Copies of import bytes left by an ingest or a finalization killed
     // mid-stream. Expired ones are reclaimed; a recent one may belong to a
     // writer still copying and stays.
-    let import = state.join("tmp/import-import_019acd16-0000-7000-8000-000000000004.tmp");
+    let import = state.join("tmp/import-import-000000000004.tmp");
     fs::write(&import, b"interrupted ingest copy").unwrap();
-    let capture = state.join("tmp/capture-import_019acd16-0000-7000-8000-000000000006.tmp");
+    let capture = state.join("tmp/capture-import-000000000006.tmp");
     fs::write(&capture, b"interrupted finalization copy").unwrap();
-    let copying = state.join("tmp/import-import_019acd16-0000-7000-8000-000000000007.tmp");
+    let copying = state.join("tmp/import-import-000000000007.tmp");
     fs::write(&copying, b"may be open by another writer").unwrap();
     let foreign = state.join("tmp/import-not-an-id.tmp");
     fs::write(&foreign, b"unrecognized name").unwrap();
@@ -34,7 +34,7 @@ fn restart_reclaims_only_expired_publication_temporaries() {
     fs::write(&staged, b"producer recovery evidence").unwrap();
     let blob = state.join("blobs/sha256/unreferenced");
     fs::write(&blob, b"policy-controlled retention").unwrap();
-    let unknown = state.join("tmp/create-tx_019acd16-0000-7000-8000-000000000005");
+    let unknown = state.join("tmp/create-tx-000000000005");
     fs::create_dir(&unknown).unwrap();
     let unexpected = unknown.join("unexpected-data");
     fs::write(&unexpected, b"preserve unknown data").unwrap();

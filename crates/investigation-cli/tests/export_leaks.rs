@@ -1107,42 +1107,58 @@ struct Exported {
     /// Each file's text with remapped IDs restored to canonical ones, by
     /// its restored path.
     restored: BTreeMap<String, String>,
-    /// Every UUID-shaped value and every 32- and 64-digit hex run in any
-    /// path or byte, lower case, as written.
-    uuids: BTreeSet<String>,
-    hex32: BTreeSet<String>,
+    /// Every record ID (ADR 0026) and every 64-digit hex run in any path
+    /// or byte, lower case, as written.
+    ids: BTreeSet<String>,
     hex64: BTreeSet<String>,
 }
 
-/// Whether `window` has the shape of a hyphenated UUID.
-fn uuid_shaped(window: &[u8]) -> bool {
-    window.len() == 36
-        && window.iter().enumerate().all(|(index, byte)| match index {
-            8 | 13 | 18 | 23 => *byte == b'-',
-            _ => byte.is_ascii_hexdigit(),
-        })
+/// The byte ranges of the record IDs in `text`: a known kind, `-` and a
+/// lowercase base36 hash, with no letter or digit on either side.
+fn id_ranges(text: &str) -> Vec<(usize, usize)> {
+    let bytes = text.as_bytes();
+    let word = |at: usize| bytes.get(at).is_some_and(u8::is_ascii_alphanumeric);
+    let mut found = Vec::new();
+    let mut start = 0;
+    while start < bytes.len() {
+        if !bytes[start].is_ascii_lowercase() || (start > 0 && word(start - 1)) {
+            start += 1;
+            continue;
+        }
+        let mut end = start;
+        while end < bytes.len() && bytes[end].is_ascii_lowercase() {
+            end += 1;
+        }
+        if bytes.get(end) == Some(&b'-') {
+            let mut tail = end + 1;
+            while tail < bytes.len()
+                && (bytes[tail].is_ascii_lowercase() || bytes[tail].is_ascii_digit())
+            {
+                tail += 1;
+            }
+            if !word(tail) && text[start..tail].parse::<Id>().is_ok() {
+                found.push((start, tail));
+                start = tail;
+                continue;
+            }
+        }
+        start = end.max(start + 1);
+    }
+    found
 }
 
-/// Replace every UUID-shaped value `map` names.
+/// Replace every record ID `map` names.
 fn restore_text(text: &str, map: &BTreeMap<String, String>) -> String {
     if map.is_empty() {
         return text.to_owned();
     }
-    let bytes = text.as_bytes();
     let mut out = String::with_capacity(text.len());
-    let mut at = 0;
     let mut copied = 0;
-    while at + 36 <= bytes.len() {
-        let window = &bytes[at..at + 36];
-        if uuid_shaped(window)
-            && let Some(canonical) = map.get(std::str::from_utf8(window).unwrap())
-        {
-            out.push_str(&text[copied..at]);
+    for (start, end) in id_ranges(text) {
+        if let Some(canonical) = map.get(&text[start..end]) {
+            out.push_str(&text[copied..start]);
             out.push_str(canonical);
-            at += 36;
-            copied = at;
-        } else {
-            at += 1;
+            copied = end;
         }
     }
     out.push_str(&text[copied..]);
@@ -1151,13 +1167,11 @@ fn restore_text(text: &str, map: &BTreeMap<String, String>) -> String {
 
 impl Exported {
     fn new(files: BTreeMap<String, Vec<u8>>, receipt: Value) -> Self {
-        // Exported to canonical, bare UUIDs; the bundle names the case.
+        // Exported to canonical IDs; the bundle names the case.
         let identifiers = &receipt["publisher_receipt"]["identifiers"];
         let uuid = |value: &Value| {
             let text = value.as_str().unwrap();
-            text.split_once('_')
-                .map_or(text, |(_, uuid)| uuid)
-                .to_owned()
+            text.to_owned()
         };
         let mut map: BTreeMap<String, String> = identifiers["ids"]
             .as_array()
@@ -1173,15 +1187,13 @@ impl Exported {
         }
         let mut lower = Vec::new();
         let mut restored = BTreeMap::new();
-        let (mut uuids, mut hex32, mut hex64) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
+        let (mut ids, mut hex64) = (BTreeSet::new(), BTreeSet::new());
         for (path, bytes) in &files {
             let text = String::from_utf8_lossy(bytes);
             let low = format!("{path}\n{text}").to_ascii_lowercase();
             let raw = low.as_bytes();
-            for start in 0..raw.len().saturating_sub(35) {
-                if uuid_shaped(&raw[start..start + 36]) {
-                    uuids.insert(low[start..start + 36].to_owned());
-                }
+            for (start, end) in id_ranges(&low) {
+                ids.insert(low[start..end].to_owned());
             }
             let mut run = 0;
             for (index, byte) in raw.iter().chain([&b' ']).enumerate() {
@@ -1189,11 +1201,9 @@ impl Exported {
                     run += 1;
                     continue;
                 }
-                match run {
-                    32 => hex32.insert(low[index - 32..index].to_owned()),
-                    64 => hex64.insert(low[index - 64..index].to_owned()),
-                    _ => false,
-                };
+                if run == 64 {
+                    hex64.insert(low[index - 64..index].to_owned());
+                }
                 run = 0;
             }
             lower.push((path.to_ascii_lowercase(), low));
@@ -1204,8 +1214,7 @@ impl Exported {
             receipt,
             lower,
             restored,
-            uuids,
-            hex32,
+            ids,
             hex64,
         }
     }
@@ -1229,8 +1238,7 @@ impl Exported {
     /// Whether the record ID appears in any form: prefixed or bare, any
     /// letter case, hyphenated or as 32 digits.
     fn names(&self, id: Id) -> bool {
-        let uuid = bare(id);
-        self.uuids.contains(&uuid) || self.hex32.contains(&uuid.replace('-', ""))
+        self.ids.contains(&bare(id))
     }
 
     /// The (canonical, exported) ID pairs of a remapped export, prefixed.
@@ -1439,7 +1447,7 @@ fn truth(planted: &Planted, audience: Audience, pin: Option<u64>) -> Truth {
 }
 
 fn bare(id: Id) -> String {
-    id.to_string().split_once('_').unwrap().1.to_owned()
+    id.to_string()
 }
 
 /// Every digest the workspace retains bytes for, hex.
@@ -1505,12 +1513,11 @@ fn tokens(exported: &Exported, prefix: &str) -> BTreeSet<String> {
     found
 }
 
-/// UUID-shaped values in `text`, in order.
+/// Record IDs in `text`, in order.
 fn uuids_in(text: &str) -> Vec<&str> {
-    let bytes = text.as_bytes();
-    (0..bytes.len().saturating_sub(35))
-        .filter(|start| uuid_shaped(&bytes[*start..*start + 36]))
-        .map(|start| &text[start..start + 36])
+    id_ranges(text)
+        .into_iter()
+        .map(|(start, end)| &text[start..end])
         .collect()
 }
 
@@ -1603,7 +1610,7 @@ fn assert_review_export(
     }
     let withheld: BTreeSet<String> = truth.withheld.iter().map(|id| bare(*id)).collect();
     for (canonical, shown) in exported.pairs() {
-        let canonical = canonical.split_once('_').unwrap().1.to_owned();
+        let canonical = canonical.to_owned();
         expect!(
             problems,
             !withheld.contains(&canonical),
@@ -1618,22 +1625,11 @@ fn assert_review_export(
             exported.find(digest)
         );
     }
-    // A remapped export shows no canonical ID, creation time or head hash.
+    // A remapped export shows no canonical ID or head hash. (IDs carry no
+    // creation time since ADR 0026, so there is no time prefix to look for.)
     if exported.remapped() {
-        let times: BTreeSet<String> = exported
-            .uuids
-            .iter()
-            .map(|uuid| uuid[..13].to_owned())
-            .collect();
         for id in &truth.records {
             expect!(problems, !exported.names(*id), "{label}: canonical {id}");
-            let time = &bare(*id)[..13];
-            expect!(
-                problems,
-                !times.contains(time),
-                "{label}: the creation time of {id}: {:#?}",
-                exported.find(time)
-            );
         }
         for head in &truth.heads {
             expect!(
@@ -2393,7 +2389,7 @@ fn a_review_copy_shows_only_the_human_files_and_caveats_its_audience_may_see() {
         ids.contains("not copied: the captured bytes hold identifiers"),
         "{ids}"
     );
-    assert!(copied.iter().all(|copy| !copy.contains("See case_")));
+    assert!(copied.iter().all(|copy| !copy.contains("See case-")));
     let omissions = &internal.receipt["publisher_receipt"]["omissions"];
     assert!(
         omissions.as_array().into_iter().flatten().any(|omission| {

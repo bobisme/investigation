@@ -23,8 +23,8 @@ investigation demo ./demo-case --scenario research
 
 ```text
 demo  research  <WORKSPACE>
-fixture  fixtures/vault-goldens/scenario-d  replayed 50 transactions  seed 0x5eed0d17
-case  case_01a20751-b71f-7003-98ca-1391c7aafc36
+fixture  fixtures/vault-goldens/scenario-d  replayed 51 transactions  seed 0x5eed0d17
+case  case-2n1
 ...
 ```
 
@@ -35,13 +35,13 @@ investigation --workspace ./demo-case brief --level compact
 ```
 
 ```text
-case_01a20751-b71f-7003-98ca-1391c7aafc36  active / needs_review  snapshot 50  level compact
+case-2n1  active / needs_review  snapshot 51  level compact
 ...
 outcomes  shown 2
-concl_01a20751-c413-7000-8660-03b0454e7459  validated / current  revision 3  title [authored_data]: "conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with the article bench test as separate, limite"
+concl-1ph  validated / current  revision 3  title [authored_data]: "conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with the article bench test as separate, limite"
   caveat [authored_data]: "erratum applicability tied to edition"
 ...
-concl_01a20751-c2d2-7000-93c2-636322f244b0  candidate / current  revision 1  title [authored_data]: "No further erratum exists."
+concl-2uw  candidate / current  revision 1  title [authored_data]: "No further erratum exists."
   caveat [authored_data]: "Only the listed registries were searched."
 ...
 ```
@@ -57,14 +57,14 @@ Each document is its own Source and acquisition. The case records where each
 passage came from, not only where it was found:
 
 ```sh
-investigation --workspace ./demo-case show obs_01a20751-b9ce --depth full
+investigation --workspace ./demo-case show obs-19c --depth full
 ```
 
 ```text
-obs_01a20751-b9ce-7000-a77f-6470a9177b11  active / current  use in_use  validity valid  selector verified  revision 2  depth full
+obs-19c  active / current  use in_use  validity valid  selector verified  revision 2  depth full
 title [authored_data]: "reports that the relay accepts a maximum unacknowledged frame window of 64 frames"
 ...
-claim_origin  acquisitions src_01a20751-b75b-7002-9f83-9d47497b79f8  omitted_dependence 0  origin.chain obs_01a20751-b989-7000-ad07-7f08a0abf437@2 obs_01a20751-b946-7000-a6a7-170b61cb93ff@2  origin.root obs_01a20751-b946-7000-a6a7-170b61cb93ff@2  origin.state known  traces 1  traces_kept 1
+claim_origin  acquisitions src-mn2  omitted_dependence 0  origin.chain obs-edn@2 obs-1jn@2  origin.root obs-1jn@2  origin.state known  traces 1  traces_kept 1
 ...
 body.claim_origin.traces.0.origin.kind  restates
 ...
@@ -76,11 +76,11 @@ claim are one piece of support, not three. The article also reports the
 author's own bench test, which has its own origin:
 
 ```sh
-investigation --workspace ./demo-case show obs_01a20751-ba14 --depth full
+investigation --workspace ./demo-case show obs-6ro --depth full
 ```
 
 ```text
-obs_01a20751-ba14-7000-92cc-53bca4867534  active / current  use in_use  validity valid  selector verified  revision 3  depth full
+obs-6ro  active / current  use in_use  validity valid  selector verified  revision 3  depth full
 title [authored_data]: "the sender stalled in every run once 56 frames were"
 ...
 limitation [authored_data]: "bench unit build 3.1.2 differs from named build 3.1.4; one unit only"
@@ -99,7 +99,7 @@ The case records each errata registry search as a `search_coverage` Run,
 including the searches that found nothing:
 
 ```sh
-investigation --workspace ./demo-case show run_01a20751-c034 --depth full
+investigation --workspace ./demo-case show run-rkv --depth full
 ```
 
 ```text
@@ -119,16 +119,16 @@ cannot go to review:
 # Refused with exit status 5: GATE_FAILED, and nothing is committed.
 investigation --workspace ./demo-case record --input - <<'EOF'
 {"schema_version": "inv.command.v1", "command_id": "walkthrough-d-review",
- "case_id": "case_01a20751-b71f-7003-98ca-1391c7aafc36",
+ "case_id": "case-2n1",
  "actor": "agent:walkthrough", "preconditions": [],
  "operations": [{"op": "conclusion.request_review", "payload": {
-   "conclusion_ref": {"id": "concl_01a20751-c2d2-7000-93c2-636322f244b0", "revision": 1}}}]}
+   "conclusion_ref": {"id": "concl-2uw", "revision": 1}}}]}
 EOF
 ```
 
 ```text
 /operations/0/payload/support_refs: The conclusion rests on an absence or equivalence basis that does not support it. Until the missing requirements are recorded it reads as inconclusive.
-Retry or inspect with investigation --workspace <WORKSPACE> show concl_01a20751-c2d2-7000-93c2-636322f244b0 --case case_01a20751-b71f-7003-98ca-1391c7aafc36 --depth full --format json
+Retry or inspect with investigation --workspace <WORKSPACE> show concl-2uw --case case-2n1 --depth full --format json
 See investigation schema assessment.add
 ```
 
@@ -136,7 +136,7 @@ The assessment behind it names the opportunity, the zero-hit searches, but
 not what a further erratum would have looked like in those registries:
 
 ```sh
-investigation --workspace ./demo-case show assess_01a20751-c2a9 --depth full
+investigation --workspace ./demo-case show assess-3v6 --depth full
 ```
 
 ```text
@@ -162,8 +162,8 @@ investigation --workspace ./demo-case next
 ```
 
 ```text
-case case_01a20751-b71f-7003-98ca-1391c7aafc36  snapshot 50  rules slice-next.v2
-1. Effective freshness is current / needs_review: withdrawn: src_01a20751-b71f-7004-9fe0-85e61fc0fe2f r3 via assess_01a20751-bd04-7000-b4fe-46b14ce2771f evidence_refs -> obs_01a20751-b946-7000-a6a7-170b61cb93ff basis.artifact_ref -> art_01a20751-b71f-7006-9786-c84fc3f82dfb source.
+case case-2n1  snapshot 51  rules slice-next.v2
+1. Effective freshness is current / needs_review: withdrawn: src-3qy r3 via assess-18b evidence_refs -> obs-1jn basis.artifact_ref -> art-37q source.
 ...
 ```
 
@@ -257,8 +257,8 @@ investigation --workspace ./demo-case next
 ```
 
 ```text
-case case_01a20751-b71f-7003-98ca-1391c7aafc36  snapshot 52  rules slice-next.v2
-1. Effective freshness is current / needs_review: withdrawn: src_01a20751-b71f-7004-9fe0-85e61fc0fe2f r3 via assess_01a20751-bd04-7000-b4fe-46b14ce2771f evidence_refs -> obs_01a20751-b946-7000-a6a7-170b61cb93ff basis.artifact_ref -> art_01a20751-b71f-7006-9786-c84fc3f82dfb source.
+case case-2n1  snapshot 53  rules slice-next.v2
+1. Effective freshness is current / needs_review: withdrawn: src-3qy r3 via assess-18b evidence_refs -> obs-1jn basis.artifact_ref -> art-37q source.
 ...
 ```
 
@@ -280,7 +280,7 @@ investigation --workspace ./demo-case retrospective --draft
 ```
 
 ```text
-case case_01a20751-b71f-7003-98ca-1391c7aafc36  snapshot 52
+case case-2n1  snapshot 53
 ...
 Process digest: 0 item(s)
   No invalid, failed, amended, rejected, stale or superseded work is recorded.
@@ -297,11 +297,12 @@ investigation --workspace ./demo-case brief --level compact
 
 ```text
 ...
-Next: investigation --workspace <WORKSPACE> --case case_01a20751-b71f-7003-98ca-1391c7aafc36 show case_01a20751-b71f-7003-98ca-1391c7aafc36 --depth full --snapshot 52 --head-hash $HEAD --format json
+Next: investigation --workspace <WORKSPACE> --case case-2n1 show case-2n1 --depth full --snapshot 53 --head-hash $HEAD --format json
 ```
 
 This case can close as answered. The question is answered by the validated
-conditional conclusion, so no question stays unresolved. The reopen condition
+conditional conclusion. The follow-up question, whether the limit was
+measured on a build of the named edition, stays listed as unresolved. The reopen condition
 names what would change the answer: a later erratum or edition. The
 "No further erratum exists" candidate stays a candidate, and the answer does
 not depend on it. The Retrospective and the close are one transaction, as in
@@ -312,28 +313,28 @@ to close the case.
 ```sh
 investigation --workspace ./demo-case record --dry-run --input - <<EOF
 {"schema_version": "inv.command.v1", "command_id": "walkthrough-d-close",
- "case_id": "case_01a20751-b71f-7003-98ca-1391c7aafc36", "actor": "agent:walkthrough",
- "preconditions": [{"id": "case_01a20751-b71f-7003-98ca-1391c7aafc36", "revision": 1}],
+ "case_id": "case-2n1", "actor": "agent:walkthrough",
+ "preconditions": [{"id": "case-2n1", "revision": 1}],
  "operations": [
   {"op": "retrospective.record", "client_ref": "account", "payload": {
-    "case_ref": {"id": "case_01a20751-b71f-7003-98ca-1391c7aafc36", "revision": 1},
-    "snapshot": {"sequence": 52, "head_hash": "$HEAD"},
+    "case_ref": {"id": "case-2n1", "revision": 1},
+    "snapshot": {"sequence": 53, "head_hash": "$HEAD"},
     "methods_attempted": [{"name": "Trace each passage to its origin, then search first-party errata registries"}],
     "effective_steps": [{"description": "Only the first-party erratum, traced to Edition 3.1, changed the answer.",
-      "support_refs": ["obs_01a20751-ba58-7000-a9f9-6b1a98fac14c"]},
+      "support_refs": ["obs-1w1"]},
      {"description": "Quoting the planted notice as an observation kept it as data; the method did not change.",
       "support_refs": ["$NOTICE"]}],
     "invalid_or_misleading_steps": [{"description": "The article and the blog restate the specification row, so they add no independent support for 64 frames.",
-      "support_refs": ["obs_01a20751-b989-7000-ad07-7f08a0abf437", "obs_01a20751-b9ce-7000-a77f-6470a9177b11"]}],
+      "support_refs": ["obs-edn", "obs-19c"]}],
     "costs_or_constraints": "Four synthetic documents and five registry searches.",
     "residual_unknowns": ["Whether a later edition changes the value for build 3.1.4."],
     "lessons": [{"guidance": "Trace where a passage's claim came from before counting it as corroboration.",
       "applies_when": "Several documents state the same technical value.",
-      "support_refs": ["obs_01a20751-b9ce-7000-a77f-6470a9177b11"],
+      "support_refs": ["obs-19c"],
       "transfer_limits": "Learned from one specification and its downstream reports."}]}},
   {"op": "case.close", "payload": {"outcome": "answered",
     "reason": "48 frames for build 3.1.4 while erratum E-3.1-004 applies to Edition 3.1; the three references share one origin.",
-    "unresolved_questions": [],
+    "unresolved_questions": [{"id": "q-1x8", "revision": 1}],
     "reopen_condition": "A later erratum or edition changes the window or the Edition 3.1 mapping for build 3.1.4.",
     "retrospective_ref": {"client_ref": "account"}}}]}
 EOF
@@ -342,6 +343,6 @@ EOF
 ```text
 dry_run  would_result committed  nothing committed
 $RETRO  revision 1
-case_01a20751-b71f-7003-98ca-1391c7aafc36  revision 2
+case-2n1  revision 2
 ...
 ```

@@ -165,11 +165,11 @@ struct Body {
 struct Views<'n, 'a> {
     notes: &'n NoteContext<'a>,
     /// Current records of this case other than the case itself whose
-    /// identity the audience may see, in record ID order.
+    /// identity the audience may see, by kind, each in creation order.
     records: Vec<&'a Record>,
     /// Consequences tables of questions with at least one cell.
     tables: BTreeMap<Id, &'n ConsequencesTable>,
-    /// Questions shown in the comparison matrix view, in ID order.
+    /// Questions shown in the comparison matrix view, in creation order.
     matrix_questions: Vec<&'a Record>,
     matrix_path: Option<PlanPath>,
 }
@@ -178,7 +178,7 @@ impl<'n, 'a> Views<'n, 'a> {
     fn new(notes: &'n NoteContext<'a>) -> Result<Self, RenderError> {
         let case = notes.case().case_id();
         let state = notes.case().state();
-        let mut records: Vec<&'a Record> = state
+        let records: Vec<&'a Record> = state
             .records()
             .filter(|record| {
                 record.header.case_id == case
@@ -186,7 +186,7 @@ impl<'n, 'a> Views<'n, 'a> {
                     && notes.may_show(record, Field::Identity)
             })
             .collect();
-        records.sort_by_key(|record| record.header.id);
+        // By kind, then in creation order, as `records` yields them.
         let mut tables = BTreeMap::new();
         let mut matrix_questions = Vec::new();
         for question in records
@@ -286,7 +286,7 @@ impl<'n, 'a> Views<'n, 'a> {
     }
 
     /// One table of current records of `kinds` that `keep` admits, a row per
-    /// record in ID order. The first column links the record; `row` gives
+    /// record in creation order. The first column links the record; `row` gives
     /// the rest, and is called only when the record's content may appear.
     fn records_table(
         &self,
@@ -306,7 +306,7 @@ impl<'n, 'a> Views<'n, 'a> {
         if selected.is_empty() {
             return Ok(None);
         }
-        let mut text = format!("\n{intro} One row per {}, in record ID order.\n\n", noun.0);
+        let mut text = format!("\n{intro} One row per {}, in creation order.\n\n", noun.0);
         let rows = &selected[..selected.len().min(MAX_ROWS)];
         let caveated = self.any_caveat(rows.iter().copied());
         header(&mut text, &with_caveat_column(headers, caveated));
@@ -459,7 +459,8 @@ impl<'n, 'a> Views<'n, 'a> {
                             .map(|other| other.header.id),
                     );
                 }
-                rivals.sort();
+                let state = self.notes.case().state();
+                rivals.sort_by_key(|rival| state.creation_key(*rival));
                 rivals.dedup();
                 rivals.retain(|rival| *rival != id);
                 let rivals = if rivals.is_empty() {
@@ -1693,7 +1694,7 @@ impl<'n, 'a> Views<'n, 'a> {
     }
 
     /// The case record and every record of this case with a note whose
-    /// identity the audience may see, in record ID order: the notes a Base
+    /// identity the audience may see, by kind, each in creation order: the notes a Base
     /// over this case can list (view notes aside).
     fn noted(&self) -> Vec<&'a Record> {
         let case = self.notes.case();
@@ -1710,7 +1711,13 @@ impl<'n, 'a> Views<'n, 'a> {
         {
             noted.push(record);
         }
-        noted.sort_by_key(|record| record.header.id);
+        let state = case.state();
+        noted.sort_by_key(|record| {
+            (
+                record.header.id.kind(),
+                state.creation_rank(record.header.id),
+            )
+        });
         noted
     }
 
@@ -1728,7 +1735,7 @@ impl<'n, 'a> Views<'n, 'a> {
     }
 
     /// A `## heading` section with one table row per note of [`Self::noted`]
-    /// that `keep` admits, in record ID order and bounded, the rows a Base
+    /// that `keep` admits, in creation order and bounded, the rows a Base
     /// lists. The first column links the note; `row` gives the rest.
     fn notes_table(
         &self,
@@ -1746,7 +1753,7 @@ impl<'n, 'a> Views<'n, 'a> {
             .collect();
         let _ = write!(
             text,
-            "\n## {heading}\n\n{intro} One row per note, in record ID order.\n\n"
+            "\n## {heading}\n\n{intro} One row per note, in creation order.\n\n"
         );
         if selected.is_empty() {
             text.push_str("No note is listed here at this snapshot.\n");

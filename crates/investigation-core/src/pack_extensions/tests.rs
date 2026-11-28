@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
-use uuid::Uuid;
 
 use super::*;
 use crate::{
@@ -28,11 +27,16 @@ const PACK_ID: &str = "bench-notes";
 struct Ids(u64);
 
 impl IdSource for Ids {
-    fn next_uuid(&mut self) -> Uuid {
+    fn next_seed(&mut self) -> [u8; 16] {
+        unreachable!("numbered IDs need no seed")
+    }
+    fn next_id_unless(
+        &mut self,
+        kind: crate::identity::Kind,
+        _: &dyn Fn(crate::identity::Id) -> bool,
+    ) -> Result<crate::identity::Id, crate::identity::IdError> {
         self.0 += 1;
-        format!("018d87fc-5234-7000-8000-{:012x}", self.0)
-            .parse()
-            .unwrap()
+        crate::identity::numbered(kind, self.0)
     }
 }
 
@@ -77,7 +81,7 @@ impl Fixture {
             catalog: standard_catalog(),
             ids: Ids::default(),
             state: State::default(),
-            case_id: "case_018d87fc-5234-7000-8000-000000000001".parse().unwrap(),
+            case_id: "case-000000000001".parse().unwrap(),
             commands: 0,
             packs: Packs::default(),
             gate: None,
@@ -652,8 +656,8 @@ fn extensions_need_one_target_record() {
         },
         body: json!({}),
     };
-    let one = "hyp_018d87fc-5234-7000-8000-000000000010";
-    let other = "hyp_018d87fc-5234-7000-8000-000000000011";
+    let one = "hyp-000000000010";
+    let other = "hyp-000000000011";
     assert_eq!(
         target(None, &[image(one), image(one)]).unwrap(),
         one.parse().unwrap()

@@ -101,7 +101,7 @@ fn of_subject(state: &State, case_id: Id, subject_id: Id) -> Vec<&Record> {
                 && subject(record).is_some_and(|subject| subject.id == subject_id)
         })
         .collect();
-    found.sort_by_key(|record| (record.header.acceptance_sequence, record.header.id));
+    found.sort_by_key(|record| state.order_key(record));
     found
 }
 
@@ -115,10 +115,7 @@ pub fn status(
     let subject_ref = subject(annotation).filter(|_| is_synopsis(annotation))?;
     let later = of_subject(state, annotation.header.case_id, subject_ref.id)
         .into_iter()
-        .rfind(|other| {
-            (other.header.acceptance_sequence, other.header.id)
-                > (annotation.header.acceptance_sequence, annotation.header.id)
-        })
+        .rfind(|other| state.order_key(other) > state.order_key(annotation))
         .map(Record::reference);
     let effective = index.assess(state, annotation);
     let state_word = match (later, effective.freshness) {

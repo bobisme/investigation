@@ -424,8 +424,20 @@ fn title_changes_keep_file_names_anchors_and_links() {
         "statement".to_owned(),
         json!("Renamed ]] | [[Other]] #tag ^inv-sel-forged"),
     );
-    let case_revision = state.current(case).unwrap().header.revision;
+    let mut case_revision = state.current(case).unwrap().header.revision;
     let mut store = fixtures::open(&workspace);
+    // The rebuilt Scenario D (ADR 0026) ends closed; a closed case's
+    // framing is amended only after it is reopened.
+    if state.current(case).unwrap().body["lifecycle"] == "closed" {
+        submit_after(
+            &mut store,
+            "reopen-case",
+            Some(case),
+            json!([{"id": case, "revision": case_revision}]),
+            json!({"op":"case.reopen", "payload":{"reason":"Rename the case."}}),
+        );
+        case_revision.0 += 1;
+    }
     submit_after(
         &mut store,
         "rename-case",

@@ -23,10 +23,10 @@ pub fn is_outcome(record: &Record) -> bool {
     matches!(record.header.id.kind(), Kind::Conclusion | Kind::Decision)
 }
 
-/// Every current record in acceptance order, ties by ID.
+/// Every current record in acceptance order, ties by kind and creation.
 pub fn in_acceptance_order(state: &State) -> Vec<&Record> {
     let mut records: Vec<&Record> = state.records().collect();
-    records.sort_by_key(|record| (record.header.acceptance_sequence, record.header.id));
+    records.sort_by_key(|record| state.order_key(record));
     records
 }
 
@@ -76,7 +76,7 @@ pub fn primary_outcome(state: &State) -> Option<&Record> {
     state
         .records()
         .filter(|record| is_outcome(record) && is_live(record))
-        .max_by_key(|record| (record.header.acceptance_sequence, record.header.id))
+        .max_by_key(|record| state.order_key(record))
 }
 
 /// Questions whose disposition is `open` or `deferred`, in acceptance order.

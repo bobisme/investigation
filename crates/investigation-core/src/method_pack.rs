@@ -771,7 +771,7 @@ fn executable_key(key: &str) -> bool {
         "urls",
         "wasm",
     ];
-    const PREFIXES: &[&str] = &["$", "on_", "pre_", "post_", "exec_", "run_"];
+    const PREFIXES: &[&str] = &["$", "on_", "pre_", "post_", "exec_", "run-"];
     const SUFFIXES: &[&str] = &[
         "_cmd",
         "_command",

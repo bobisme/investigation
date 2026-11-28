@@ -233,7 +233,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    const CASE_ID: &str = "case_019acd16-0000-7000-8000-000000000001";
+    const CASE_ID: &str = "case-000000000001";
 
     fn request() -> Value {
         json!({

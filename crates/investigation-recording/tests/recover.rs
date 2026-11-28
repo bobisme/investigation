@@ -437,9 +437,7 @@ fn refused_calls_point_at_recover_and_unknown_handles_are_refused() {
         .unwrap();
     assert_eq!(argv[1..3], ["capture", "recover"]);
 
-    let unknown: CaptureHandle = "handle_01936f0e-7c6a-7d3e-8a1b-0123456789ab"
-        .parse()
-        .unwrap();
+    let unknown: CaptureHandle = "handle-16hh76dx".parse().unwrap();
     let error = producer
         .recorder
         .recover(&RecoverScope::Handle { handle: unknown })

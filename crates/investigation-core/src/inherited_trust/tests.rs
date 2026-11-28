@@ -6,15 +6,15 @@ use crate::{
 };
 use serde_json::json;
 
-const CASE: &str = "case_018d87fc-5234-7000-8000-000000000001";
-const OTHER_CASE: &str = "case_018d87fc-5234-7000-8000-0000000000ff";
+const CASE: &str = "case-000000000001";
+const OTHER_CASE: &str = "case-0000000000ff";
 
 fn id(value: &str) -> Id {
     value.parse().unwrap()
 }
 
 fn rid(prefix: &str, n: u32) -> Id {
-    id(&format!("{prefix}_018d87fc-5234-7000-8000-{n:012x}"))
+    id(&format!("{prefix}-{n:012x}"))
 }
 
 fn session(value: &str) -> Session {
@@ -258,7 +258,7 @@ fn cycles_and_other_cases_terminate_without_inventing_trust() {
     journal.add(second, json!({"related_ref":first.to_string()}), None);
     assert_eq!(journal.inherited(first).level, TrustLevel::Unknown);
 
-    let elsewhere = id(&format!("retro_{}", &OTHER_CASE[5..]));
+    let elsewhere = id(&format!("retro-{}", &OTHER_CASE[5..]));
     let foreign_artifact = rid("art", 99);
     let consult = rid("ann", 13);
     journal.add(

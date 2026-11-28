@@ -225,7 +225,7 @@ mod tests {
             .map(|(key, value)| format!("{key}: {value}\n"))
             .collect();
         format!(
-            "---\ninv_id: \"q_1\"\n{properties}inv_schema: \"v\"\n---\n# Title\n\n| Basis | Value |\n|---|---|\n{}\n\n## Summary\n",
+            "---\ninv_id: \"q-1\"\n{properties}inv_schema: \"v\"\n---\n# Title\n\n| Basis | Value |\n|---|---|\n{}\n\n## Summary\n",
             snapshot_row(basis)
         )
     }
@@ -261,7 +261,7 @@ mod tests {
 
     #[test]
     fn case_of_reads_the_case_folder_only() {
-        let id = "case_018d87fc-5234-7000-8000-000000000001";
+        let id = "case-000000000001";
         let path = PlanPath::new(format!("Cases/{id}/Overview.md")).unwrap();
         assert_eq!(case_of(&path).map(|id| id.to_string()).as_deref(), Some(id));
         assert_eq!(case_of(&PlanPath::new("Start Here.md").unwrap()), None);

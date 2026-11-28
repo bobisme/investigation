@@ -217,10 +217,7 @@ fn an_unusable_index_gives_way_to_verifying_every_case() {
                 database
                     .execute(
                         "INSERT INTO heads (case_id, sequence, head_hash) VALUES (?1, 1, ?2)",
-                        rusqlite::params![
-                            "case_01a20914-25fa-7041-91e9-0fe450b811f5",
-                            hash_bytes(b"x").as_str()
-                        ],
+                        rusqlite::params!["case-zjtsa24e", hash_bytes(b"x").as_str()],
                     )
                     .unwrap();
             }
@@ -277,7 +274,7 @@ fn an_id_recorded_in_an_unloaded_case_is_refused() {
     let transaction = fixture.store.case(fixture.untouched).unwrap().events[1]
         .event
         .transaction_id;
-    let fresh: Id = "q_01a20914-25fa-7041-91e9-0fe450b811f5".parse().unwrap();
+    let fresh: Id = "q-zjtsa24e".parse().unwrap();
     for id in elsewhere.iter().copied().chain([transaction]) {
         assert!(
             fixture.store.already_recorded(&scope, [fresh, id]).unwrap(),
@@ -643,7 +640,7 @@ fn a_record_is_located_in_its_case_from_verified_events_whatever_the_index_says(
     let only = BTreeMap::from([(fixture.untouched, vec![question])]);
     assert_eq!(fixture.store.locate_records(&id).unwrap(), only);
     // A typed prefix every question shares is held by both cases.
-    let both = fixture.store.locate_records("q_0").unwrap();
+    let both = fixture.store.locate_records("q-").unwrap();
     assert_eq!(
         both.keys().copied().collect::<Vec<_>>(),
         BTreeSet::from([fixture.target, fixture.untouched])
@@ -656,7 +653,7 @@ fn a_record_is_located_in_its_case_from_verified_events_whatever_the_index_says(
     assert!(
         fixture
             .store
-            .locate_records("q_ffffffff")
+            .locate_records("q-zzzzzzzzzzzz")
             .unwrap()
             .is_empty()
     );

@@ -581,7 +581,7 @@ fn reports_are_bounded_and_deduplicated() {
             flag(
                 flag_id::FLAT_SAMPLES,
                 RevisionRef {
-                    id: "obs_019acd16-0000-7000-8000-000000000001".parse().unwrap(),
+                    id: "obs-000000000001".parse().unwrap(),
                     revision: index + 1,
                 },
                 vec![],
@@ -592,7 +592,7 @@ fn reports_are_bounded_and_deduplicated() {
         .chain(std::iter::once(flag(
             flag_id::FLAT_SAMPLES,
             RevisionRef {
-                id: "obs_019acd16-0000-7000-8000-000000000001".parse().unwrap(),
+                id: "obs-000000000001".parse().unwrap(),
                 revision: 1,
             },
             vec![],

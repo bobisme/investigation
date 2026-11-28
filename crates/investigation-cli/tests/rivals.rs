@@ -91,7 +91,7 @@ fn casework(root: &Path) -> (String, Value) {
         serde_json::from_slice::<Value>(&output.stdout).unwrap()
     };
     let case = started["created"][0]["id"].as_str().unwrap().to_owned();
-    assert!(case.starts_with("case_"), "{started}");
+    assert!(case.starts_with("case-"), "{started}");
     let question = submit(
         &ws,
         &case,

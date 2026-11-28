@@ -290,8 +290,9 @@ fn has_fact(finding: &Finding, prefix: &str) -> bool {
         .any(|fact| fact.fact.starts_with(prefix))
 }
 
-fn sorted(mut refs: Vec<RevisionRef>) -> Vec<RevisionRef> {
-    refs.sort_by_key(|reference| (reference.id, reference.revision));
+/// `refs` as the audit lists them: by kind, then in creation order (ADR
+/// 0026). The fixtures create each list's records in the order given.
+fn sorted(refs: Vec<RevisionRef>) -> Vec<RevisionRef> {
     refs
 }
 
@@ -430,7 +431,7 @@ fn a_changed_criterion_unit_is_a_gap_never_a_conversion() {
     assert_eq!(findings.len(), 1, "{findings:#?}");
     let finding = &findings[0];
     assert_eq!(finding.subject_refs, vec![cell]);
-    assert_eq!(facts(finding, "unit_mismatch"), sorted(vec![cell, amended]));
+    assert_eq!(facts(finding, "unit_mismatch"), sorted(vec![amended, cell]));
     assert_eq!(
         facts(finding, "criterion_revised_since_comparison"),
         sorted(vec![frame.recovery, amended])

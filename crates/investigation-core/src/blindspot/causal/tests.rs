@@ -586,8 +586,8 @@ fn scenario_a_refutation_on_a_different_build_yields_the_comparability_gap() {
     let response = case.audit();
     let finding = only(&response, "comparability.environment_differs");
     assert_eq!(finding.subject_refs, [conclusion]);
-    let mut pair = vec![held, refuting];
-    pair.sort_by_key(|reference| reference.id);
+    // In creation order (ADR 0026).
+    let pair = vec![held, refuting];
     assert_eq!(fact_refs(finding, "run_environment_differs"), pair);
     assert_eq!(finding.guide.as_deref(), Some("baseline"));
     // No build identifier is quoted.

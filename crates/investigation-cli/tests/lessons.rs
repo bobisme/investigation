@@ -252,7 +252,7 @@ fn lessons_cross_cases_only_by_admission_and_explicit_consultation() {
     // A hand-written consultation of an unadmitted lesson is refused at commit.
     let forged = json!({
         "source_case_id":source,"retrospective_ref":{"id":retrospective,"revision":1},
-        "lesson_index":1,"admission_ref":{"id":"ann_019acd16-0000-7000-8000-000000000003","revision":1},
+        "lesson_index":1,"admission_ref":{"id":"ann-000000000003","revision":1},
         "lesson_digest":own["retrospectives"][0]["lessons"][1]["lesson_digest"],
     });
     let forged = record(
@@ -825,7 +825,7 @@ fn a_restricted_lesson_is_not_revealed_to_another_case() {
             3,
         )
     };
-    let unknown_key = "lesson:retro_019acd16-0000-7000-8000-000000000002:0";
+    let unknown_key = "lesson:retro-000000000002:0";
     assert_eq!(
         refusal(&secret_key).replace(&secret_key, unknown_key),
         refusal(unknown_key)
@@ -980,7 +980,7 @@ fn a_consultation_verifies_the_lesson_case_and_no_other() {
     );
     tamper(&bystander);
     let receipt = consult("consult", 0);
-    assert_eq!(receipt["created"][0]["id"].as_str().unwrap()[..4], *"ann_");
+    assert_eq!(receipt["created"][0]["id"].as_str().unwrap()[..4], *"ann-");
     let check = run(root, &["check", "--json"], None, 6);
     assert_eq!(check["issues"][0]["code"], "EVENT_REQUEST_HASH_MISMATCH");
 }

@@ -257,9 +257,7 @@ mod tests {
     };
 
     fn id(kind: Kind, n: u64) -> Id {
-        format!("{}_018d87fc-5234-7000-8000-{n:012x}", kind.prefix())
-            .parse()
-            .unwrap()
+        format!("{}-{n:012x}", kind.prefix()).parse().unwrap()
     }
 
     fn header(id: Id, case_id: Id, sequence: u64) -> RecordHeader {

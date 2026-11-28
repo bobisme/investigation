@@ -40,11 +40,11 @@ pub struct ExportManifest {
     /// `identifiers` is `remapped`, the opaque identity of this bundle, with
     /// the mapping to the case snapshot kept by the publisher.
     pub snapshot: ManifestSnapshot,
-    /// `canonical`: record IDs are as recorded and embed their creation
-    /// time, and `snapshot` is canonical (a case head, or for a workspace
-    /// archive the recovery head). `remapped`: every UUIDv7 value in the
-    /// export, file names included, is an opaque value assigned for this
-    /// export only, and `snapshot` names the bundle. Absent from manifests
+    /// `canonical`: record IDs are as recorded, and `snapshot` is
+    /// canonical (a case head, or for a workspace archive the recovery
+    /// head). `remapped`: every record ID in the export, file names
+    /// included, is an opaque value assigned for this export only, and
+    /// `snapshot` names the bundle. Absent from manifests
     /// written before `inv.export.v2`, which were canonical.
     pub identifiers: Option<IdentifierMode>,
     pub policy: ManifestPolicy,
@@ -195,8 +195,8 @@ impl Statements {
                 dependent_rule(audience)
             ),
             identifiers: match mode {
-                IdentifierMode::Canonical => "Record IDs are UUIDv7 values and embed their creation time to the millisecond.",
-                IdentifierMode::Remapped => "Record IDs were remapped for this export only: every UUIDv7 value in it, file names included, is an opaque value whose time field carries no creation time, and one record has one value throughout. The snapshot names this bundle, not the case journal, and discloses no event count; the publisher keeps the mapping. A remapped export is a review product and cannot restore canonical state.",
+                IdentifierMode::Canonical => "Record IDs are as recorded: short hashes that carry no creation time (ADR 0026).",
+                IdentifierMode::Remapped => "Record IDs were remapped for this export only: every record ID in it, file names included, is an opaque value, and one record has one value throughout. The snapshot names this bundle, not the case journal, and discloses no event count; the publisher keeps the mapping. A remapped export is a review product and cannot restore canonical state.",
             }
             .to_owned()
                 + &RecordTimes::for_export(audience, mode)
@@ -215,7 +215,7 @@ impl Statements {
             evidence: "This archive holds the canonical journal and retained bytes themselves. Records are restored exactly as recorded, history included.".to_owned(),
             completeness: "Complete: every case, record and retained byte of the workspace at these heads. Bytes recorded as held elsewhere or removed are listed in archive.json.".to_owned(),
             disclosure: "Made for the restricted audience: it includes restricted records and bytes. The snapshot names the workspace, sequence 0 and the recovery head over every case head.".to_owned(),
-            identifiers: "Record IDs are UUIDv7 values and embed their creation time to the millisecond.".to_owned(),
+            identifiers: "Record IDs are as recorded: short hashes that carry no creation time (ADR 0026).".to_owned(),
             distribution: "Written to a local directory only, owner-only and unencrypted. Publishing, sending, uploading or encrypting it is a separate action.".to_owned(),
         }
     }

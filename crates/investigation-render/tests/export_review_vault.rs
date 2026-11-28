@@ -432,12 +432,9 @@ fn note(plan: &ExportPlan, case: Id, folder: &str, id: Id) -> String {
     .unwrap()
 }
 
-/// Lowercase forms a record ID can take in a file: prefixed, bare, digits.
-fn forms(id: Id) -> [String; 2] {
-    [
-        id.uuid().hyphenated().to_string(),
-        id.uuid().simple().to_string(),
-    ]
+/// The form a record ID takes in a file (ADR 0026).
+fn forms(id: Id) -> [String; 1] {
+    [id.to_string()]
 }
 
 /// No withheld record is named in any path or byte, no text above the
@@ -452,11 +449,14 @@ fn assert_nothing_withheld_leaks(plan: &ExportPlan, fixture: &Fixture, above: &[
                 continue;
             }
             for form in forms(exclusion.id) {
-                assert!(
-                    !text.contains(&form),
-                    "{path} names withheld {}",
-                    exclusion.id
-                );
+                // As a whole token: a short ID is also the start of a
+                // longer, unrelated one.
+                let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+                let named = text.match_indices(form.as_str()).any(|(at, _)| {
+                    !text[..at].chars().next_back().is_some_and(word)
+                        && !text[at + form.len()..].chars().next().is_some_and(word)
+                });
+                assert!(!named, "{path} names withheld {}", exclusion.id);
             }
         }
         for needle in above {

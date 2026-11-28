@@ -689,16 +689,7 @@ fn a_delta_since_a_transaction_reports_the_retraction_and_the_newly_stale_record
     );
     assert!(omitted(&bounded, "newly_stale").is_some());
 
-    let unknown = run(
-        &root,
-        &[
-            "brief",
-            "--since",
-            "tx_01a206cb-d4be-7c32-9f50-36dc1032f557",
-            "--json",
-        ],
-        3,
-    );
+    let unknown = run(&root, &["brief", "--since", "tx-2m63cknb", "--json"], 3);
     assert_eq!(unknown["error"]["code"], "UNKNOWN_REFERENCE");
     assert_eq!(unknown["error"]["path"], "--since");
 }

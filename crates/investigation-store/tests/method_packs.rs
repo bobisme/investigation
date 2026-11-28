@@ -55,7 +55,7 @@ impl Harness {
         let mut harness = Self {
             root,
             store,
-            case_id: "case_018d87fc-5234-7000-8000-000000000001".parse().unwrap(),
+            case_id: "case-000000000001".parse().unwrap(),
             commands: 0,
             _temporary: temporary,
         };

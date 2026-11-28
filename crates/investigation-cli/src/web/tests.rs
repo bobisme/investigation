@@ -144,7 +144,11 @@ fn explanatory_case_reads_as_a_conclusion_with_tests_grouped_by_result() {
     let trust = &summary["trust"];
     assert_eq!(labels(trust), ["Reviews", "Tests", "Explanations"]);
     assert_eq!(trust["notes"].as_array().unwrap().len(), 2);
-    assert_eq!(summary["reviews"]["sentence"], "Validated.");
+    // The rebuilt Scenario A (ADR 0026) holds a later blindspot review.
+    assert_eq!(
+        summary["reviews"]["sentence"],
+        "Validated, then challenged."
+    );
 
     // The caveat and the record that contradicts the answer.
     assert!(
@@ -513,9 +517,9 @@ fn every_gap_rule_and_status_the_product_can_emit_has_plain_words() {
             .keys()
             .find(|id| id.starts_with(prefix))
             .cloned()
-            .unwrap_or_else(|| format!("{prefix}01a210e7-0000-7000-8000-000000000000"))
+            .unwrap_or_else(|| format!("{prefix}zzzzzzzz"))
     };
-    let (obs, dec, cmp) = (of_kind("obs_"), of_kind("dec_"), of_kind("cmp_"));
+    let (obs, dec, cmp) = (of_kind("obs-"), of_kind("dec-"), of_kind("cmp-"));
     let mut rules: Vec<String> = investigation_core::gap_explain::gap_rule_ids()
         .map(str::to_owned)
         .collect();
@@ -528,11 +532,7 @@ fn every_gap_rule_and_status_the_product_can_emit_has_plain_words() {
         }
         // A subject of each kind, a reason naming full IDs and a revision,
         // and a subject outside the case: no wording may show an ID or the rule.
-        for subject in [
-            obs.clone(),
-            dec.clone(),
-            "hyp_01a210e7-0000-7000-8000-000000000001".into(),
-        ] {
+        for subject in [obs.clone(), dec.clone(), "hyp-30khntet".into()] {
             let gap = json!({
                 "rule_id": rule,
                 "status": "ready_to_analyze",

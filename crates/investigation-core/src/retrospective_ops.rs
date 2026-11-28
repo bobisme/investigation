@@ -735,7 +735,7 @@ pub(crate) fn operations() -> [OperationDescriptor; 3] {
                 &["case.close", "retrospective.supersede"],
             ),
             json!({
-                "case_ref": {"id":"case_019acd16-0000-7000-8000-000000000001","revision":1},
+                "case_ref": {"id":"case-000000000001","revision":1},
                 "snapshot":{"sequence":1,"head_hash":format!("sha256:{}", "1".repeat(64))},
                 "methods_attempted":[],
                 "effective_steps":[],
@@ -762,8 +762,8 @@ pub(crate) fn operations() -> [OperationDescriptor; 3] {
                 &["retrospective.record", "case.close"],
             ),
             json!({
-                "previous":{"id":"retro_019acd16-0000-7000-8000-000000000002","revision":1},
-                "successor":{"id":"retro_019acd16-0000-7000-8000-000000000003","revision":1},
+                "previous":{"id":"retro-000000000002","revision":1},
+                "successor":{"id":"retro-000000000003","revision":1},
                 "reason":"The newer account addresses the final measurement."
             }),
             |payload: &RetrospectiveSupersede| text(&payload.reason, "/reason"),
@@ -782,7 +782,7 @@ pub(crate) fn operations() -> [OperationDescriptor; 3] {
                 &["observation.add", "assessment.add"],
             ),
             json!({
-                "subject_refs":[{"id":"case_019acd16-0000-7000-8000-000000000001","revision":1}],
+                "subject_refs":[{"id":"case-000000000001","revision":1}],
                 "content":{"kind":"text","text":"Resume when the controlled build is available."}
             }),
             annotation_shape,

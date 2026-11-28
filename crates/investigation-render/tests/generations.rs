@@ -305,7 +305,14 @@ fn every_note_names_its_snapshot_and_other_cases_never_churn() {
     question(&mut store, "q4", second);
     let after = current_plan(&mut store);
     assert_ne!(after.generation().id(), before.generation().id());
-    let later_head = after.generation().heads()[1].1.clone();
+    let later_head = after
+        .generation()
+        .heads()
+        .iter()
+        .find(|(id, _)| *id == second)
+        .unwrap()
+        .1
+        .clone();
     for entry in before.entries() {
         let path = entry.path().as_str();
         let later = after.entry(path).unwrap();
@@ -579,15 +586,17 @@ fn leftovers_of_a_killed_render_are_swept_safely() {
     let directory = tempfile::tempdir().unwrap();
     let (mut store, case_id) = workspace(directory.path());
     render(&mut store, true).unwrap();
-    question(&mut store, "q3", case_id);
+    let q3 = question(&mut store, "q3", case_id).to_string();
     let plan = current_plan(&mut store);
     let tag = &plan.generation().id()["gen_".len()..][..12];
     let root = vault(&store);
+    // The two notes rendered before q3, whatever their IDs sort as.
     let notes = plan
         .entries()
         .iter()
         .filter(|entry| entry.path().as_str().contains("/Questions/"))
         .map(|entry| entry.path().as_str().to_owned())
+        .filter(|path| !path.contains(&q3))
         .collect::<Vec<_>>();
     let (q1, q2) = (&notes[0], &notes[1]);
     let beside = |path: &str, leftover: &str| {

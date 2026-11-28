@@ -275,22 +275,18 @@ mod tests {
 
     #[test]
     fn tokens_find_ids_and_digests_inside_text() {
-        let id = "obs_01a20751-8ff0-71b3-8533-fa18bea0abb8";
-        let other = "assess_01a20a5f-d58a-73c2-8ace-4e610366c5d3";
+        let id = "obs-3ei";
+        let other = "assess-3r5k3zg4";
         let digest = format!("sha256:{}", "ab".repeat(32));
         let text = format!("gap:rule:{id}+{other} {digest} environment_differs xobs_1");
         let found: Vec<_> = tokens(&text).into_iter().map(|r| &text[r]).collect();
         assert_eq!(found, [id, other, digest.as_str()]);
         let mut map = Mapping::default();
-        map.learn(id, "obs_01a20751-8ff0-71b3-8533-000000000001")
-            .unwrap();
-        assert!(
-            map.learn(id, "obs_01a20751-8ff0-71b3-8533-000000000002")
-                .is_err()
-        );
+        map.learn(id, "obs-320lh5zy").unwrap();
+        assert!(map.learn(id, "obs-1iysysgj").is_err());
         assert_eq!(
             map.rewrite_text(&format!("{id}+{other}")),
-            format!("obs_01a20751-8ff0-71b3-8533-000000000001+{other}")
+            format!("obs-320lh5zy+{other}")
         );
     }
 

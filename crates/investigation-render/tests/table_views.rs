@@ -104,7 +104,7 @@ fn a_case_gets_only_the_views_it_has_rows_for_plus_its_frontier_and_timeline() {
 }
 
 #[test]
-fn tables_are_bounded_in_record_id_order_with_an_overflow_link() {
+fn tables_are_bounded_in_creation_order_with_an_overflow_link() {
     let directory = tempfile::tempdir().unwrap();
     let (mut store, case_id) = case(directory.path());
     let mut ids = Vec::new();
@@ -118,7 +118,7 @@ fn tables_are_bounded_in_record_id_order_with_an_overflow_link() {
         );
         ids.push(receipt.created[0].id);
     }
-    ids.sort();
+    // Rows follow creation order: an ID carries no time (ADR 0026).
     let plan = plan(&mut store);
     let questions = view(&plan, case_id, "Questions").unwrap();
     let shown = rows(questions);

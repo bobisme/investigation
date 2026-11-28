@@ -374,7 +374,7 @@ mod tests {
     };
 
     fn case() -> Id {
-        "case_019acd16-0000-7000-8000-000000000001".parse().unwrap()
+        "case-000000000001".parse().unwrap()
     }
 
     fn parse(text: &str) -> yaml_serde::Mapping {
@@ -402,16 +402,13 @@ mod tests {
         let (path, text) = plan(case(), "Conclusions", spec("conclusions").unwrap()).unwrap();
         assert_eq!(
             path.as_str(),
-            "Cases/case_019acd16-0000-7000-8000-000000000001/Views/Conclusions.base"
+            "Cases/case-000000000001/Views/Conclusions.base"
         );
         let map = parse(&text);
         let keys: Vec<&str> = map.keys().map(|key| key.as_str().unwrap()).collect();
         assert_eq!(keys, ["filters", "properties", "views"]);
         let and = map["filters"]["and"].as_sequence().unwrap();
-        assert_eq!(
-            and[0],
-            "inv_case_id == \"case_019acd16-0000-7000-8000-000000000001\""
-        );
+        assert_eq!(and[0], "inv_case_id == \"case-000000000001\"");
         assert_eq!(and[1], "inv_kind == \"conclusion\"");
         assert_eq!(
             map["properties"]["inv_effective"]["displayName"],
@@ -479,7 +476,7 @@ mod tests {
         let spec = spec("timeline").unwrap();
         let one = plan(case(), "Timeline", spec).unwrap();
         assert_eq!(one, plan(case(), "Timeline", spec).unwrap());
-        let other: Id = "case_019acd16-0000-7000-8000-000000000002".parse().unwrap();
+        let other: Id = "case-000000000002".parse().unwrap();
         let two = plan(other, "Timeline", spec).unwrap();
         assert_ne!(one.1, two.1);
         assert_eq!(

@@ -151,7 +151,7 @@ impl Fixture {
                 .find(|id| id.starts_with(prefix))
                 .unwrap()
         };
-        let (case, source) = (created("case_"), started["items"][0]["artifact_id"].clone());
+        let (case, source) = (created("case-"), started["items"][0]["artifact_id"].clone());
         Self {
             _directory: directory,
             root,
@@ -483,8 +483,7 @@ fn an_invalid_dry_run_fails_with_the_commits_code_path_and_exit() {
     let mut stale = fixture.note_transaction("stale-1");
     stale["preconditions"] = json!([{"id": fixture.case, "revision": 7}]);
     let mut unknown = fixture.note_transaction("unknown-1");
-    unknown["operations"][0]["payload"]["subject_refs"][0]["id"] =
-        json!("case_01a00000-0000-7000-8000-000000000000");
+    unknown["operations"][0]["payload"]["subject_refs"][0]["id"] = json!("case-9s9jzbss");
     let mut invalid = fixture.note_transaction("invalid-1");
     invalid["operations"][0]["payload"]
         .as_object_mut()

@@ -309,8 +309,14 @@ fn threshold(name: &str, value: usize) -> StallThreshold {
     }
 }
 
-fn item(sequence: u64, fact: impl Into<String>, mut refs: Vec<RevisionRef>) -> StallItem {
-    refs.sort_by_key(|reference| (reference.id, reference.revision));
+/// One stall item; its refs by kind, then in creation order (ADR 0026).
+fn item(
+    state: &State,
+    sequence: u64,
+    fact: impl Into<String>,
+    mut refs: Vec<RevisionRef>,
+) -> StallItem {
+    refs.sort_by_key(|reference| (state.creation_key(reference.id), reference.revision));
     refs.dedup();
     StallItem {
         sequence,
@@ -335,9 +341,11 @@ fn sequences(items: &[StallItem]) -> String {
         .join(", ")
 }
 
-fn limited(refs: impl IntoIterator<Item = RevisionRef>) -> Vec<RevisionRef> {
+/// The first [`TARGET_LIMIT`] of `refs` by kind, then in creation order
+/// (ADR 0026).
+fn limited(state: &State, refs: impl IntoIterator<Item = RevisionRef>) -> Vec<RevisionRef> {
     let mut refs: Vec<RevisionRef> = refs.into_iter().collect();
-    refs.sort_by_key(|reference| (reference.id, reference.revision));
+    refs.sort_by_key(|reference| (state.creation_key(reference.id), reference.revision));
     refs.dedup();
     refs.truncate(TARGET_LIMIT);
     refs
@@ -369,15 +377,18 @@ impl Case<'_> {
     }
 
     fn last_consequence_item(&self) -> Option<StallItem> {
+        let state = self.state;
         self.last_consequence
             .as_ref()
-            .map(|(sequence, refs)| item(*sequence, "consequence", refs.clone()))
+            .map(|(sequence, refs)| item(state, *sequence, "consequence", refs.clone()))
     }
 
     fn stop_moves(&self, plan: Option<RevisionRef>) -> Vec<StallMove> {
+        let state = self.state;
         let mut moves = Vec::new();
         if let Some(plan) = plan {
             moves.push(local(
+                state,
                 StallMoveKind::StopInconclusive,
                 "inquiry.retire",
                 vec![plan],
@@ -386,6 +397,7 @@ impl Case<'_> {
         }
         if !self.open_questions.is_empty() {
             moves.push(local(
+                state,
                 StallMoveKind::StopInconclusive,
                 "question.resolve",
                 self.open_questions.clone(),
@@ -394,6 +406,7 @@ impl Case<'_> {
         }
         if self.has_options {
             moves.push(local(
+                state,
                 StallMoveKind::StopInconclusive,
                 "decision.propose",
                 self.open_questions.clone(),
@@ -401,6 +414,7 @@ impl Case<'_> {
             ));
         }
         moves.push(local(
+            state,
             StallMoveKind::StopInconclusive,
             "case.pause",
             vec![self.case_ref],
@@ -410,7 +424,9 @@ impl Case<'_> {
     }
 
     fn narrow_question(&self) -> StallMove {
+        let state = self.state;
         local(
+            state,
             StallMoveKind::NarrowQuestion,
             "question.create",
             self.open_questions.clone(),
@@ -419,8 +435,10 @@ impl Case<'_> {
     }
 
     fn revisit_assumptions(&self) -> Option<StallMove> {
+        let state = self.state;
         (!self.open_assumptions.is_empty()).then(|| {
             local(
+                state,
                 StallMoveKind::RevisitAssumption,
                 "assumption.assess",
                 self.open_assumptions.clone(),
@@ -431,6 +449,7 @@ impl Case<'_> {
 }
 
 fn local(
+    state: &State,
     kind: StallMoveKind,
     operation: &str,
     targets: Vec<RevisionRef>,
@@ -439,27 +458,32 @@ fn local(
     StallMove {
         kind,
         operation: Some(operation.into()),
-        target_refs: limited(targets),
+        target_refs: limited(state, targets),
         purpose: purpose.into(),
         external_effects: "none".into(),
     }
 }
 
-fn inspect(targets: Vec<RevisionRef>, purpose: &str) -> StallMove {
+fn inspect(state: &State, targets: Vec<RevisionRef>, purpose: &str) -> StallMove {
     StallMove {
         kind: StallMoveKind::InspectRawData,
         operation: None,
-        target_refs: limited(targets),
+        target_refs: limited(state, targets),
         purpose: purpose.into(),
         external_effects: "none".into(),
     }
 }
 
-fn external(kind: StallMoveKind, targets: Vec<RevisionRef>, purpose: &str) -> StallMove {
+fn external(
+    state: &State,
+    kind: StallMoveKind,
+    targets: Vec<RevisionRef>,
+    purpose: &str,
+) -> StallMove {
     StallMove {
         kind,
         operation: None,
-        target_refs: limited(targets),
+        target_refs: limited(state, targets),
         purpose: purpose.into(),
         external_effects: "consumer_managed".into(),
     }
@@ -521,8 +545,8 @@ pub(crate) fn detect(state: &State, case_id: Id, gaps: &[Gap]) -> Vec<StallFindi
     let context = Case {
         state,
         case_ref: case.reference(),
-        open_questions: limited(open_questions),
-        open_assumptions: limited(open_assumptions),
+        open_questions: limited(state, open_questions),
+        open_assumptions: limited(state, open_assumptions),
         has_options,
         last_consequence: journal.last_consequence(),
         records,
@@ -574,11 +598,12 @@ fn finding(
 }
 
 fn collection(context: &Case<'_>, journal: &Journal<'_>) -> Option<StallFinding> {
+    let state = context.state;
     let streak = collection_without_consequence(journal)?;
     let items: Vec<StallItem> = streak
         .counted
         .iter()
-        .map(|(sequence, refs)| item(*sequence, "collection_transaction", refs.clone()))
+        .map(|(sequence, refs)| item(state, *sequence, "collection_transaction", refs.clone()))
         .collect();
     let reason = format!(
         "The last {} transactions that created an Observation, Run, Source or Artifact (sequences {}) are followed by no recorded consequence: no discriminating Assessment, known Comparison outcome, Conclusion, Decision, rejected or retired Hypothesis, ruled-out Option or assessed Assumption.",
@@ -592,6 +617,7 @@ fn collection(context: &Case<'_>, journal: &Journal<'_>) -> Option<StallFinding>
         .collect();
     let mut moves = vec![
         inspect(
+            state,
             collected.clone(),
             "Read what was already collected before collecting more of the same kind.",
         ),
@@ -599,6 +625,7 @@ fn collection(context: &Case<'_>, journal: &Journal<'_>) -> Option<StallFinding>
     ];
     moves.extend(context.revisit_assumptions());
     moves.push(external(
+        state,
         StallMoveKind::ChangeObservationChannel,
         collected,
         CHANGE_CHANNEL,
@@ -619,6 +646,7 @@ fn collection(context: &Case<'_>, journal: &Journal<'_>) -> Option<StallFinding>
 }
 
 fn identical_acquisitions(context: &Case<'_>) -> Vec<StallFinding> {
+    let state = context.state;
     // Artifacts a Run lists are repeat outputs of a procedure, not imports.
     let run_outputs: BTreeSet<Id> = context
         .of_kind(Kind::Run)
@@ -652,7 +680,8 @@ fn identical_acquisitions(context: &Case<'_>) -> Vec<StallFinding> {
                 .next()
                 .map_or(0, |first| first.header.acceptance_sequence)
         };
-        artifacts.sort_by_key(|artifact| (created(artifact), artifact.header.id));
+        artifacts
+            .sort_by_key(|artifact| (created(artifact), state.creation_key(artifact.header.id)));
         let transactions: BTreeSet<u64> =
             artifacts.iter().map(|artifact| created(artifact)).collect();
         let last = transactions.last().copied().unwrap_or_default();
@@ -664,7 +693,12 @@ fn identical_acquisitions(context: &Case<'_>) -> Vec<StallFinding> {
             .map(|artifact| {
                 let mut refs = vec![artifact.reference()];
                 refs.extend(exact_ref(field(&artifact.body, "source")));
-                item(created(artifact), "acquisition_of_identical_bytes", refs)
+                item(
+                    state,
+                    created(artifact),
+                    "acquisition_of_identical_bytes",
+                    refs,
+                )
             })
             .collect();
         let first = artifacts[0].reference();
@@ -680,10 +714,12 @@ fn identical_acquisitions(context: &Case<'_>) -> Vec<StallFinding> {
         );
         let mut moves = vec![
             inspect(
+                state,
                 vec![first],
                 "These bytes are already retained; read them instead of acquiring them again.",
             ),
             external(
+                state,
                 StallMoveKind::ChangeObservationChannel,
                 vec![first],
                 "Acquire from a different channel or a source of a different family, or give the producer a stable acquisition key so a repeat is recognised as one acquisition.",
@@ -758,6 +794,7 @@ fn blockers_unchanged(
             continue;
         }
         items.push(item(
+            state,
             changed,
             format!(
                 "blocker_unchanged:{kind}:transactions_since:{}",
@@ -789,6 +826,7 @@ fn blockers_unchanged(
     let mut moves = Vec::new();
     if !observations.is_empty() {
         moves.push(local(
+            state,
             StallMoveKind::VerifyInstrument,
             "measurement.assess",
             observations.clone(),
@@ -797,12 +835,14 @@ fn blockers_unchanged(
         let mut targets = artifacts;
         targets.extend(observations);
         moves.push(inspect(
+            state,
             targets,
             "Read the exact source bytes behind these Observations to see whether the selector, quote or value is wrong.",
         ));
     }
     if !runs.is_empty() {
         moves.push(external(
+            state,
             StallMoveKind::RequestMissingEvidence,
             runs,
             "State what these blocked Runs are waiting for and request it from whoever holds it; nothing is recorded until it is supplied.",
@@ -944,7 +984,7 @@ fn repeated_run_failures(context: &Case<'_>) -> Vec<StallFinding> {
     }
     let mut findings = Vec::new();
     for (attempt, mut runs) in by_attempt {
-        runs.sort_by_key(|run| (created_at(state, run), run.header.id));
+        runs.sort_by_key(|run| (created_at(state, run), state.creation_key(run.header.id)));
         let plan = match &attempt {
             Attempt::Plan(id) => state.current(*id),
             Attempt::Exploration(_) => None,
@@ -984,7 +1024,14 @@ fn repeated_run_failures(context: &Case<'_>) -> Vec<StallFinding> {
         streak.reverse();
         let items: Vec<StallItem> = streak
             .iter()
-            .map(|(sequence, refs, _)| item(*sequence, format!("run_failed:{label}"), refs.clone()))
+            .map(|(sequence, refs, _)| {
+                item(
+                    state,
+                    *sequence,
+                    format!("run_failed:{label}"),
+                    refs.clone(),
+                )
+            })
             .collect();
         let run_refs: Vec<RevisionRef> = streak.iter().map(|(_, _, run)| *run).collect();
         let plan_ref = plan.map(Record::reference);
@@ -1022,12 +1069,14 @@ fn repeated_run_failures(context: &Case<'_>) -> Vec<StallFinding> {
         let mut moves = Vec::new();
         if run_observations.is_empty() {
             moves.push(external(
+                state,
                 StallMoveKind::VerifyInstrument,
                 run_refs.clone(),
                 "Check the instrument, environment or setup these Runs used, outside Investigation, before another attempt; record the check as evidence once it exists.",
             ));
         } else {
             moves.push(local(
+                state,
                 StallMoveKind::VerifyInstrument,
                 "measurement.assess",
                 run_observations,
@@ -1039,12 +1088,14 @@ fn repeated_run_failures(context: &Case<'_>) -> Vec<StallFinding> {
             raw = run_refs.clone();
         }
         moves.push(inspect(
+            state,
             raw,
             "Read the retained output of the failed Runs to see where each one stopped.",
         ));
         moves.extend(context.revisit_assumptions());
         moves.push(context.narrow_question());
         moves.push(external(
+            state,
             StallMoveKind::ChangeObservationChannel,
             run_refs,
             CHANGE_CHANNEL,
@@ -1090,6 +1141,7 @@ fn plans_exhausted(context: &Case<'_>) -> Option<StallFinding> {
     for plan in &plans {
         if text(plan, "lifecycle") == Some("retired") {
             items.push(item(
+                state,
                 plan.header.acceptance_sequence,
                 "plan_retired",
                 vec![plan.reference()],
@@ -1111,6 +1163,7 @@ fn plans_exhausted(context: &Case<'_>) -> Option<StallFinding> {
             .max()
             .unwrap_or_default();
         items.push(item(
+            state,
             sequence,
             format!(
                 "plan_inconclusive:{}",
@@ -1139,11 +1192,13 @@ fn plans_exhausted(context: &Case<'_>) -> Option<StallFinding> {
     moves.extend(context.revisit_assumptions());
     moves.push(context.narrow_question());
     moves.push(external(
+        state,
         StallMoveKind::RequestMissingEvidence,
         context.open_questions.clone(),
         "State the specific evidence the open questions still lack and request it from whoever holds it; nothing is recorded until it is supplied.",
     ));
     moves.push(external(
+        state,
         StallMoveKind::ChangeObservationChannel,
         plan_refs,
         CHANGE_CHANNEL,

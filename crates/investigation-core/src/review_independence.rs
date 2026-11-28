@@ -411,30 +411,38 @@ pub(crate) fn reviews_of_by_scan(state: &State, subject: Id) -> Vec<Id> {
         .filter_map(|record| Some((record, stored(record)?)))
         .filter(|(_, review)| review.subject_ref.id == subject && review.status == "submitted")
         .collect();
-    reviews.sort_by_key(|(record, _)| (first_sequence(state, record), record.header.id));
+    reviews.sort_by_key(|(record, _)| {
+        (
+            first_sequence(state, record),
+            state.creation_key(record.header.id),
+        )
+    });
     reviews
         .into_iter()
         .map(|(record, _)| record.header.id)
         .collect()
 }
 
+/// Where a record sorts among others of its kind: [`State::creation_key`].
+type CreationKey = (Kind, usize, Id);
+
 /// The submitted Reviews of each subject, in journal order: by the sequence
-/// of each Review's first revision, then by ID. Built once per snapshot by
+/// of each Review's first revision, then in creation order. Built once per snapshot by
 /// [`State::review_index`] instead of once per subject.
 pub(crate) struct ReviewIndex(BTreeMap<Id, Vec<Id>>);
 
 impl ReviewIndex {
     pub(crate) fn index(state: &State) -> Self {
-        let mut index: BTreeMap<Id, Vec<(u64, Id)>> = BTreeMap::new();
+        let mut index: BTreeMap<Id, Vec<(u64, CreationKey)>> = BTreeMap::new();
         for record in state.records() {
             let Some(review) = stored(record) else {
                 continue;
             };
             if review.status == "submitted" {
-                index
-                    .entry(review.subject_ref.id)
-                    .or_default()
-                    .push((first_sequence(state, record), record.header.id));
+                index.entry(review.subject_ref.id).or_default().push((
+                    first_sequence(state, record),
+                    state.creation_key(record.header.id),
+                ));
             }
         }
         Self(
@@ -442,7 +450,10 @@ impl ReviewIndex {
                 .into_iter()
                 .map(|(subject, mut reviews)| {
                     reviews.sort_unstable();
-                    (subject, reviews.into_iter().map(|(_, id)| id).collect())
+                    (
+                        subject,
+                        reviews.into_iter().map(|(_, (_, _, id))| id).collect(),
+                    )
                 })
                 .collect(),
         )

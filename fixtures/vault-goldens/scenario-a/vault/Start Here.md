@@ -1,5 +1,5 @@
 ---
-inv_generation: "gen_616d642debb633a4ae9c635e79d0a1fda81e21a452ba840004474f3aa9a64d49"
+inv_generation: "gen_b256fe7c5b9a7edfd1881b1210bfc9d9c12c3c3cf44eed31019f8fbcc663b875"
 ---
 # Start Here
 
@@ -14,7 +14,7 @@ This vault is a read-only view of the Investigation workspace that contains it. 
 
 ## Projection health
 
-- Generation: `gen_616d642debb633a4ae9c635e79d0a1fda81e21a452ba840004474f3aa9a64d49` (the `inv_generation` property of this note)
+- Generation: `gen_b256fe7c5b9a7edfd1881b1210bfc9d9c12c3c3cf44eed31019f8fbcc663b875` (the `inv_generation` property of this note)
 - State: complete. A render publishes this note after every case note, so the notes it links to reflect the case heads listed below.
 - Drift: none identified when this note was written.
 - Each case note names the case head its exact content was rendered at, in `inv_render_sequence` and `inv_snapshot`. A render rewrites only the notes whose content changed, so a note that later commits left unchanged keeps an older sequence than its case's below. While a render runs, notes can briefly mix generations; once it completes, every note is one that render confirmed.
@@ -41,25 +41,27 @@ Run the commands listed under each case in a terminal, in the workspace folder (
 
 2 cases, in case ID order.
 
-- [[Cases/case_01a20751-8e56-7b21-9630-4b49275ec85d/Overview|Why does the synthetic lookup stall?]]
-  - Case ID: `case_01a20751-8e56-7b21-9630-4b49275ec85d`
-  - Last committed snapshot: sequence 29, head `sha256:04e8e7421f58b8ee4b6508746532451757992c521bf1e52ee9344fafd6008151`
-  - Current answer: [[Cases/case_01a20751-8e56-7b21-9630-4b49275ec85d/Conclusions/concl_01a20751-9308-7c52-b557-693825716707|Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.]], effective `validated`
+- [[Cases/case-1bf/Overview|Why does the synthetic lookup stall?]]
+  - Case ID: `case-1bf`
+  - Last committed snapshot: sequence 30, head `sha256:02d8a71c5f1c3570d7be6531ff3f05b4e4e468e1e7a7c9346dcc9b6ebe88342f`
+  - Current answer: [[Cases/case-1bf/Conclusions/concl-2ul|Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.]], effective `validated`
   - Case freshness: `current`
   - Focus: explanation
-  - Pending questions (1):
-    - [[Cases/case_01a20751-8e56-7b21-9630-4b49275ec85d/Questions/q_01a20751-8e7a-7c71-b14a-90fde312ac50|Which factor explains the connection-hold overshoot in the retained workload?]]: `open`
+  - Pending questions (2):
+    - [[Cases/case-1bf/Questions/q-1dh|Which factor explains the connection-hold overshoot in the retained workload?]]: `open`
+    - [[Cases/case-1bf/Questions/q-2lg|Does the scheduler add to the connection hold under a compatible build?]]: `open`
   - Outstanding reviews: none identified
-  - Unresolved blindspot reviews: none identified
+  - Unresolved blindspot reviews (1):
+    - [[Cases/case-1bf/Reviews/rev-2mc|Read each audit finding against the validated conclusion's captures and their recorded fields.]]: verdict `gaps_identified`, freshness `current`
   - Retrospectives (1):
-    - [[Cases/case_01a20751-8e56-7b21-9630-4b49275ec85d/Retrospectives/retro_01a20751-94b8-71f2-bbeb-59aa7355f091|Retrospective at sequence 28]]: freshness `current`
+    - [[Cases/case-1bf/Retrospectives/retro-jm6|Retrospective at sequence 29]]: freshness `current`
   - Resume:
-    - `investigation --case case_01a20751-8e56-7b21-9630-4b49275ec85d brief --format json`
-    - `investigation --case case_01a20751-8e56-7b21-9630-4b49275ec85d frontier --format json`
+    - `investigation --case case-1bf brief --format json`
+    - `investigation --case case-1bf frontier --format json`
 
-- [[Cases/case_01a20751-9598-7d12-a156-045a6355965c/Overview|Was a matched production sample available?]]
-  - Case ID: `case_01a20751-9598-7d12-a156-045a6355965c`
-  - Last committed snapshot: sequence 2, head `sha256:1d7ad980091987aed14d469d98681daf4e91199bb7afba34cb971dc311b5f3c2`
+- [[Cases/case-1i7/Overview|Was a matched production sample available?]]
+  - Case ID: `case-1i7`
+  - Last committed snapshot: sequence 2, head `sha256:2fadd50fbeffa450363411b92be812230b44db2a6188c3a3705ae1741ca20c04`
   - Current answer: no conclusion or decision recorded yet
   - Case freshness: `current`
   - Focus: research
@@ -68,5 +70,5 @@ Run the commands listed under each case in a terminal, in the workspace folder (
   - Unresolved blindspot reviews: none identified
   - Retrospectives: none identified
   - Resume:
-    - `investigation --case case_01a20751-9598-7d12-a156-045a6355965c brief --format json`
-    - `investigation --case case_01a20751-9598-7d12-a156-045a6355965c frontier --format json`
+    - `investigation --case case-1i7 brief --format json`
+    - `investigation --case case-1i7 frontier --format json`

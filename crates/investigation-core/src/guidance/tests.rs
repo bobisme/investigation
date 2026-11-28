@@ -39,7 +39,7 @@ fn id(value: &str) -> Id {
 }
 
 fn case_id() -> Id {
-    id("case_019acd16-0000-7000-8000-000000000001")
+    id("case-000000000001")
 }
 
 fn record(id: Id, body: serde_json::Value) -> Record {
@@ -114,7 +114,7 @@ fn pin(bytes: &[u8]) -> MethodPackPin {
             .parse()
             .unwrap(),
         artifact_ref: RevisionRef {
-            id: id("art_019acd16-0000-7000-8000-000000000009"),
+            id: id("art-000000000009"),
             revision: 1,
         },
         reason: "Team guidance.".into(),
@@ -221,29 +221,29 @@ fn an_available_pinned_card_takes_precedence_for_the_same_trigger() {
 #[test]
 fn case_facts_come_from_recorded_fields_only() {
     let question = record(
-        id("q_019acd16-0000-7000-8000-000000000002"),
+        id("q-000000000002"),
         json!({"wording":"Why?","importance":"normal"}),
     );
     let hypothesis = |n: u32, lifecycle: &str| {
         record(
-            id(&format!("hyp_019acd16-0000-7000-8000-00000000001{n}")),
+            id(&format!("hyp-00000000001{n}")),
             json!({"statement":"An account.","lifecycle":lifecycle}),
         )
     };
     let source = |n: u32| {
         record(
-            id(&format!("src_019acd16-0000-7000-8000-00000000002{n}")),
+            id(&format!("src-00000000002{n}")),
             json!({"title":"A source"}),
         )
     };
     let option = |n: u32, lifecycle: &str| {
         record(
-            id(&format!("opt_019acd16-0000-7000-8000-00000000003{n}")),
+            id(&format!("opt-00000000003{n}")),
             json!({"description":"An option.","lifecycle":lifecycle}),
         )
     };
     let measured = record(
-        id("obs_019acd16-0000-7000-8000-000000000041"),
+        id("obs-000000000041"),
         json!({"value":{"kind":"measurement","value":"28","unit":"s"}}),
     );
 

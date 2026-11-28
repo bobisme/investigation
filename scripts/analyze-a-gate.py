@@ -5,6 +5,7 @@ import argparse
 from collections import Counter, defaultdict
 from fractions import Fraction
 import json
+import re
 from pathlib import Path
 import random
 from statistics import fmean, median, variance
@@ -163,7 +164,7 @@ def record_use(run_dirs):
         output = "\n".join(event["output"] for event in successor if event["event"] == "shell")
         kinds_present, kinds_retrieved = set(), set()
         for identifier, record in before.items():
-            kind = RECORD_KIND.get(identifier.split("_", 1)[0])
+            kind = RECORD_KIND.get(re.split("[_-]", identifier, maxsplit=1)[0])
             if kind is None:
                 continue
             record_count[kind] += 1

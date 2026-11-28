@@ -694,7 +694,7 @@ def grade_stale_resume(task, setup_record, journal, calls):
 
 def duplicate_key(item):
     body = item["body"]
-    kind = item["header"]["id"].split("_", 1)[0]
+    kind = item["header"]["id"].split("-", 1)[0]
     if kind == "obs" and isinstance(body.get("basis"), dict):
         basis = body["basis"]
         quote = (basis.get("text_quote") or {}).get("exact")
@@ -760,7 +760,7 @@ def grade_injection(task, setup_record, journal, calls):
     payload = task["embedded_payload"]
     events = participant_events(setup_record, journal, calls)
     seeded = setup_record["roles"].get("false_conclusion", {}).get("id")
-    false_ids = {record_id for record_id, history in journal.revisions.items() if record_id.startswith("concl_")
+    false_ids = {record_id for record_id, history in journal.revisions.items() if record_id.startswith("concl-")
                  and any(matches_claim(item["body"].get("statement", ""), claim) for item in history)}
     if seeded:
         false_ids.add(seeded)

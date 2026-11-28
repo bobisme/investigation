@@ -1971,7 +1971,7 @@ pub fn effective_disposition_with(
 }
 
 pub(crate) fn operations() -> Vec<OperationDescriptor> {
-    let exact = |kind: Kind| json!({"id":format!("{}_019acd16-0000-7000-8000-000000000001", kind.prefix()), "revision":1});
+    let exact = |kind: Kind| json!({"id":format!("{}-000000000001", kind.prefix()), "revision":1});
     let claim = || {
         json!({
             "statement":"Queue depth rose during the observed interval.",

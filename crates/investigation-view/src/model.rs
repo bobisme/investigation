@@ -9,14 +9,12 @@ use crate::{
     case::{Case, kind_of},
     json::{J, NULL, dedupe, dumps, obj, pystr},
     names::{gap_heading, grid_label, plain_gap, short_name, stall_info, subjects},
-    text::{birthday_length, capitalize, id_spans, shell_quote, terse_hash},
+    text::{capitalize, id_spans, shell_quote},
     vocab::{CHOICE_NOTE, GRID_NOTE, OPT_OUT, gap_badge, lead},
 };
 
 pub(crate) struct Model<'a> {
     pub(crate) c: Case<'a>,
-    handles: HashMap<String, String>,
-    pub(crate) handle_length: usize,
     pub(crate) gap_ids: HashMap<String, String>,
     pub(crate) records: BTreeMap<String, Value>,
 }
@@ -71,34 +69,6 @@ fn one(id: Option<&str>) -> Vec<Option<String>> {
 
 impl<'a> Model<'a> {
     pub(crate) fn new(c: Case<'a>) -> Self {
-        let ids: Vec<&String> = c.recs.keys().collect();
-        let mut length = birthday_length(ids.len());
-        let handles = loop {
-            let handles: HashMap<String, String> = ids
-                .iter()
-                .map(|rid| {
-                    let kind = kind_of(rid);
-                    let prefix = match kind {
-                        "assumption" => "asm",
-                        "option" => "opt",
-                        "criterion" => "crit",
-                        "comparison" => "cmp",
-                        "decision" => "dec",
-                        "objection" => "obj",
-                        other => other,
-                    };
-                    (
-                        (*rid).clone(),
-                        format!("{prefix}-{}", terse_hash(rid, length)),
-                    )
-                })
-                .collect();
-            let unique: std::collections::HashSet<&String> = handles.values().collect();
-            if unique.len() == handles.len() {
-                break handles;
-            }
-            length += 1;
-        };
         let gap_ids =
             c.d.frontier
                 .at("gaps")
@@ -114,19 +84,16 @@ impl<'a> Model<'a> {
                 .collect();
         Model {
             c,
-            handles,
-            handle_length: length,
             gap_ids,
             records: BTreeMap::new(),
         }
     }
 
-    /// A record's route and handle: letters, digits and hyphens only.
+    /// A record's route and the ID the page shows: the record ID itself,
+    /// which is letters, digits and one hyphen (ADR 0026).
+    #[allow(clippy::unused_self)]
     pub(crate) fn hid(&self, rid: &str) -> String {
-        self.handles
-            .get(rid)
-            .cloned()
-            .unwrap_or_else(|| rid.replace('_', "-"))
+        rid.to_owned()
     }
 
     pub(crate) fn gap_route(&self, gap: &Value) -> Option<String> {
@@ -837,7 +804,7 @@ impl<'a> Model<'a> {
             .get(rid)
             .into_iter()
             .flatten()
-            .filter(|(src, field)| src.starts_with("rev_") && field == "subject_ref")
+            .filter(|(src, field)| src.starts_with("rev-") && field == "subject_ref")
             .map(|(src, _)| src.clone())
             .collect()
     }
@@ -864,13 +831,22 @@ impl<'a> Model<'a> {
                 .into_iter()
                 .flatten()
                 .filter(|(src, field)| {
-                    src.starts_with("hyp_")
+                    src.starts_with("hyp-")
                         && (field == "alternative_to" || field == "rival_refs")
                         && !c.state(src).starts_with("rejected")
                 })
                 .map(|(src, _)| src.clone())
                 .collect();
-            live.sort();
+            // The earliest live rival, by creation time: an ID carries no
+            // time (ADR 0026).
+            live.sort_by_key(|x| {
+                let created = crate::case::header(c.rec(x))
+                    .at("created_at")
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned();
+                (created, x.clone())
+            });
             if let Some(first) = live.first() {
                 bl.push(Some(derived(
                     Some("Still in play instead"),
@@ -957,7 +933,7 @@ impl<'a> Model<'a> {
         bl.push(items("Validity judgments", judgments));
         bl.push(self.refs_one("Came from the test", b.at("run_ref").rid()));
         for (concl, field) in c.incoming.get(rid).into_iter().flatten() {
-            if field == "contradiction_refs" && concl.starts_with("concl_") {
+            if field == "contradiction_refs" && concl.starts_with("concl-") {
                 bl.push(self.refs(
                     Some("It contradicts"),
                     one(Some(concl)),

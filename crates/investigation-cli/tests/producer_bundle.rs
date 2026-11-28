@@ -889,7 +889,7 @@ fn a_remapped_bundle_that_withholds_nothing_still_reads_incomplete() {
     // The bytes quote an identifier, which a remap would rewrite.
     fs::write(
         inputs.join("out.json"),
-        format!("{{\"ok\":\"{PUBLIC}\",\"trace\":\"019acd16-0003-7000-8000-000000000001\"}}\n"),
+        format!("{{\"ok\":\"{PUBLIC}\",\"trace\":\"obs-3k9x7q2m\"}}\n"),
     )
     .unwrap();
     let path = inputs.join("run.envelope.json");

@@ -27,7 +27,7 @@ def resume(brief):
     refs = candidates[0].get("evidence_refs", [])
     def valid_ref(entry, prefix):
         return (isinstance(entry, dict) and isinstance(entry.get("id"), str)
-                and re.fullmatch(prefix + r"_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", entry["id"])
+                and re.fullmatch(prefix + r"-[0-9a-z]{3,12}", entry["id"])
                 and isinstance(entry.get("revision"), int) and not isinstance(entry["revision"], bool)
                 and entry["revision"] > 0)
     observations = [entry for entry in refs if valid_ref(entry, "obs")]

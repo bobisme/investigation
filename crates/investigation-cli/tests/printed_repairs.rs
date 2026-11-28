@@ -345,7 +345,7 @@ fn explain_prints_a_read_of_an_original_line_citation_that_runs() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|change| change["id"].as_str().unwrap().starts_with("obs_"))
+        .find(|change| change["id"].as_str().unwrap().starts_with("obs-"))
         .map(|change| change["id"].as_str().unwrap().to_owned())
         .expect("an Observation");
 

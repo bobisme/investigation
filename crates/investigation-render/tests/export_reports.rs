@@ -389,17 +389,17 @@ fn scenario_a_case_report_contains_every_required_element() {
         .1;
     // Objective and methods.
     assert!(main.contains("- Mode: `explain`"));
-    assert!(main.contains("`q_01a20751-8e7a-7c71-b14a-90fde312ac50`"));
-    let inquiry = block(main, "`inq_01a20751-8ed6-7190-955a-f2935f5f83c6`");
+    assert!(main.contains("`q-1dh`"));
+    let inquiry = block(main, "`inq-w5d`");
     for element in ["- Purpose: ", "- Method: ", "- Control: ", "- Limit: "] {
         assert!(inquiry.contains(element), "{element}\n{inquiry}");
     }
-    assert!(main.contains("`run_01a20751-9162-77d2-8280-ddfec6c3c8df`"));
+    assert!(main.contains("`run-23h`"));
     // Original observations: source, selector, quote state, inert excerpt.
-    let quoted = block(main, "- `obs_01a20751-8ff0-71b3-8533-fa18bea0abb8`");
+    let quoted = block(main, "- `obs-3ei`");
     assert!(
         quoted.contains(
-            "from source `src_01a20751-8f13-7960-9b4f-64bc7c2c8abc` revision 1, selector \
+            "from source `src-1xe` revision 1, selector \
              `byte_range` with validation `verified`, quote state `verified`"
         ),
         "{quoted}"
@@ -410,35 +410,32 @@ fn scenario_a_case_report_contains_every_required_element() {
     );
     // Alternatives.
     let alternatives = main.split("## Alternatives").nth(1).unwrap();
-    for hypothesis in [
-        "hyp_01a20751-8e9a-7312-8e8c-2d318d46c4eb",
-        "hyp_01a20751-8eb8-7f03-b74b-ad5633c8ef75",
-    ] {
+    for hypothesis in ["hyp-c0d", "hyp-57y"] {
         assert!(alternatives.contains(hypothesis));
     }
     // Supported conclusions: every §15.3 element.
-    let validated = block(main, "- `concl_01a20751-9308-7c52-b557-693825716707`");
+    let validated = block(main, "- `concl-2ul`");
     assert!(validated.contains("effective `validated` (recorded `validated`)"));
     for element in [
         "  - Statement: ",
         "  - Applicability: ",
         "  - Significance: ",
         "  - Evidence:\n",
-        "selector `byte_range` on `art_01a20751-8f14-7590-998a-0df43ddaebdb` revision 1, quote `verified`",
-        "  - Alternatives addressed:\n    - `hyp_01a20751-8eb8-7f03-b74b-ad5633c8ef75` revision 1",
-        "  - Strongest contradiction: the recorded alternative `hyp_01a20751-8eb8-7f03-b74b-ad5633c8ef75`",
+        "selector `byte_range` on `art-2ne` revision 1, quote `verified`",
+        "  - Alternatives addressed:\n    - `hyp-57y` revision 1",
+        "  - Strongest contradiction: the recorded alternative `hyp-57y`",
         "  - Uncertainty:\n    - Recorded caveat: ",
-        "  - Validating review: `rev_01a20751-93b1-7663-9a6a-e16094fc573e` revision 1, review state `current`",
-        "  - Dissent and other reviews: ",
+        "  - Validating review: `rev-1zi` revision 1, review state `current`",
+        "  - Dissent and other reviews:",
         "  - What would invalidate it:\n",
         "  - Causal account:",
-        "      - Baseline: `obs_01a20751-9066-7e50-945b-fa7cf8f304ac` revision 1",
+        "      - Baseline: `obs-1yi` revision 1",
         "      - Failure boundary: `at_least` `25000` `ms`",
     ] {
         assert!(validated.contains(element), "{element}\n{validated}");
     }
     assert!(!validated.contains("severity score"));
-    let candidate = block(main, "- `concl_01a20751-91b0-7003-9309-18ce4a1e3796`");
+    let candidate = block(main, "- `concl-36q`");
     assert!(
         candidate
             .contains("- Validating review: none accepted; the recorded claim is not validated")
@@ -449,23 +446,19 @@ fn scenario_a_case_report_contains_every_required_element() {
     ));
     let open = main.split("## Open issues").nth(1).unwrap();
     assert!(open.contains("- Open questions:"));
-    assert!(
-        open.contains(
-            "- Residual unknowns recorded by `retro_01a20751-94b8-71f2-bbeb-59aa7355f091`"
-        )
-    );
+    assert!(open.contains("- Residual unknowns recorded by `retro-jm6`"));
     let retrospective = main
         .split("## Methodological retrospective")
         .nth(1)
         .unwrap();
     assert!(retrospective.contains(
-        "`retro_01a20751-94b8-71f2-bbeb-59aa7355f091` Retrospective at sequence 28: revision 1, \
-         account state `current`, describes the case at sequence 28"
+        "`retro-jm6` Retrospective at sequence 29: revision 1, \
+         account state `current`, describes the case at sequence 29"
     ));
     assert!(retrospective.contains("  - Effective step: "));
     assert!(retrospective.contains(
         "  - Invalid or misleading step: The unmapped clock could not order events\\. (support \
-         `run_01a20751-9162-77d2-8280-ddfec6c3c8df`)"
+         `run-23h`)"
     ));
     assert!(retrospective.contains("  - No reusable lesson: "));
 }
@@ -479,19 +472,17 @@ fn scenario_a_analysis_report_contains_every_required_element() {
         .unwrap()
         .1;
     let conditions = main.split("## Reproduction conditions").nth(1).unwrap();
-    assert!(conditions.contains("`inq_01a20751-8ed6-7190-955a-f2935f5f83c6`"));
-    assert!(conditions.contains(
-        "- Run environment: Unaligned wall clock (runs `run_01a20751-9162-77d2-8280-ddfec6c3c8df`)"
-    ));
+    assert!(conditions.contains("`inq-w5d`"));
+    assert!(conditions.contains("- Run environment: Unaligned wall clock (runs `run-23h`)"));
     assert!(conditions.contains("- Variable changed: release\\_before\\_await (runs "));
     let baselines = main.split("## Baselines").nth(1).unwrap();
     assert!(baselines.contains(
-        "- `obs_01a20751-9066-7e50-945b-fa7cf8f304ac` Measured 28007 ms: baseline of the causal \
+        "- `obs-1yi` Measured 28007 ms: baseline of the causal \
          test of `release_before_await`"
     ));
     assert!(baselines.contains("- Runs that record no changed variable:"));
     let runs = main.split("## Runs and controls").nth(1).unwrap();
-    let invalid = block(runs, "- `run_01a20751-9162-77d2-8280-ddfec6c3c8df`");
+    let invalid = block(runs, "- `run-23h`");
     for element in [
         "  - Execution status: `completed`",
         "  - Evidence completeness: `complete`",
@@ -501,23 +492,23 @@ fn scenario_a_analysis_report_contains_every_required_element() {
     ] {
         assert!(invalid.contains(element), "{element}\n{invalid}");
     }
-    let treatment = block(runs, "- `run_01a20751-9089-7dc3-a58e-ccac5e838388`");
+    let treatment = block(runs, "- `run-1oe`");
     assert!(treatment.contains("  - Variables changed: release\\_before\\_await"));
-    assert!(treatment.contains("    - `obs_01a20751-90b0-7583-8016-b35360f4629f` Measured 102 ms"));
+    assert!(treatment.contains("    - `obs-aav` Measured 102 ms"));
     let uncertainty = main.split("## Uncertainty").nth(1).unwrap();
-    assert!(uncertainty.contains("`run_01a20751-9162-77d2-8280-ddfec6c3c8df`"));
+    assert!(uncertainty.contains("`run-23h`"));
     let assessment = main
         .split("## Root-cause or measurement assessment")
         .nth(1)
         .unwrap();
     assert!(assessment.contains("### Hypotheses"));
-    let validated = block(assessment, "- `concl_01a20751-9308-7c52-b557-693825716707`");
+    let validated = block(assessment, "- `concl-2ul`");
     for element in [
-        "Baseline: `obs_01a20751-9066-7e50-945b-fa7cf8f304ac`",
-        "Treatment: `obs_01a20751-90b0-7583-8016-b35360f4629f`",
-        "Reversal: `obs_01a20751-9140-7d72-bbd2-181cd705230d`",
+        "Baseline: `obs-1yi`",
+        "Treatment: `obs-aav`",
+        "Reversal: `obs-lw7`",
         "- Uncertainty:",
-        "- Validating review: `rev_01a20751-93b1-7663-9a6a-e16094fc573e`",
+        "- Validating review: `rev-1zi`",
     ] {
         assert!(validated.contains(element), "{element}\n{validated}");
     }
@@ -544,11 +535,24 @@ fn an_inconclusive_case_says_so_with_its_reopen_condition() {
             "- Reopen condition: A reviewed comparison addresses the 60\\-second threshold"
         ));
 
-        // An open case says it is not settled.
-        let d = exported("scenario-d", report);
+        // An open case says it is not settled. (Every golden case is closed
+        // since the ADR 0026 rebuild, so the open one is made here.)
+        let directory = tempfile::tempdir().unwrap();
+        let mut store = scenario("scenario-d", &directory.path().join("open"), false);
+        let open = submit(
+            &mut store,
+            &format!("open-{report}"),
+            None,
+            "case.create",
+            json!({"mode":"explore", "title":"Is the north gauge drifting?"}),
+            json!([]),
+        )
+        .created[0]
+            .id;
+        let open = text(&plan(&mut store, open, report, Audience::Internal));
         assert!(
-            d[0].1
-                .contains("- Outcome: none yet. The case is not closed")
+            open.contains("- Outcome: none yet. The case is not closed"),
+            "{open}"
         );
     }
 }
@@ -556,12 +560,12 @@ fn an_inconclusive_case_says_so_with_its_reopen_condition() {
 #[test]
 fn scenario_c_marks_superseded_decisions_and_stale_acceptance() {
     let report = &exported("scenario-c", "case-report")[0].1;
-    let superseded = block(report, "- `dec_01a20751-9bab-74e0-aeda-0e5c729cb2bb`");
+    let superseded = block(report, "- `dec-33z`");
     assert!(superseded.contains("effective `superseded` (recorded `superseded`)"));
-    assert!(superseded.contains("superseded by `dec_01a20751-a224-7070-bc1a-61782ce70dba`"));
-    assert!(superseded.contains("- Accepting review: `rev_01a20751-9c0a-7282-a488-cfc335111820` revision 1, review state `stale`"));
-    let successor = block(report, "- `dec_01a20751-a224-7070-bc1a-61782ce70dba`");
-    assert!(successor.contains("supersedes `dec_01a20751-9bab-74e0-aeda-0e5c729cb2bb`"));
+    assert!(superseded.contains("superseded by `dec-1au`"));
+    assert!(superseded.contains("- Accepting review: `rev-1an` revision 1, review state `stale`"));
+    let successor = block(report, "- `dec-1au`");
+    assert!(successor.contains("supersedes `dec-33z`"));
     assert!(report.contains("A decision records a choice."));
     let open = report.split("## Open issues").nth(1).unwrap();
     assert!(open.contains("effective `needs_review`"));
@@ -570,21 +574,21 @@ fn scenario_c_marks_superseded_decisions_and_stale_acceptance() {
 #[test]
 fn scenario_d_annotates_withdrawn_inputs_where_they_are_cited() {
     let report = &exported("scenario-d", "case-report")[0].1;
-    let withdrawn = block(report, "- `obs_01a20751-b947-7f80-831f-df5b9f8ba215`");
+    let withdrawn = block(report, "- `obs-gwp`");
     assert!(
         withdrawn
             .contains("annotated: effective `needs_review`, evidentiary use `partially_withdrawn`"),
         "{withdrawn}"
     );
     assert!(withdrawn.contains("```text\n"));
-    let validated = block(report, "- `concl_01a20751-c413-7553-ba88-ddc5afdb0ca4`");
+    let validated = block(report, "- `concl-u3z`");
     assert!(validated.contains("    - Confidence: `low`."));
     assert!(validated.contains("  - What would invalidate it:\n    - A later erratum"));
     // The stale assessment is annotated in place where the conclusion
     // cites it.
     assert!(
         validated.contains(
-            "`assess_01a20751-bd05-7942-ad90-0e3a23510e0b` revision 1: The specification, a trade \
+            "`assess-19v` revision 1: The specification, a trade \
          article and a blog all state 64 frames.; status `current`; annotated: effective \
          `needs_review`"
         ),
@@ -1188,7 +1192,7 @@ fn remapped_reports_name_the_bundle_and_show_no_sequence_or_head() {
                     let canonical = text(&canonical);
                     for line in canonical
                         .lines()
-                        .filter(|line| line.starts_with("- `retro_"))
+                        .filter(|line| line.starts_with("- `retro-"))
                     {
                         retrospectives += 1;
                         let id = &line[3..line[3..].find('`').unwrap() + 3];
@@ -1229,9 +1233,9 @@ fn scenario_b_analysis_report_shows_its_recorded_measurement_evidence() {
             .unwrap()
             .to_owned()
     };
-    let control = "`run_01a210e7-bd11-7582-abfa-cf36144e5790` control latency capture";
-    let treatment = "`run_01a210e7-bf92-7440-a5df-414d3bba5f91` treatment latency capture";
-    let debug = "`run_01a210e7-c30f-7ff2-871f-5469b8c0c783`";
+    let control = "`run-22g` control latency capture";
+    let treatment = "`run-3kt` treatment latency capture";
+    let debug = "`run-27r`";
 
     let outcome = section("Status and outcome");
     assert!(outcome.contains("- Outcome: `inconclusive`. This case is inconclusive"));
@@ -1267,7 +1271,7 @@ fn scenario_b_analysis_report_shows_its_recorded_measurement_evidence() {
     // the advisory flag, each under the observation it belongs to.
     let logged = block(&runs, debug);
     for element in [
-        "`obs_01a210e7-c4d0-7182-bdc2-e93b438a0ebb` Measured 79.1 ms",
+        "`obs-3qq` Measured 79.1 ms",
         "        - Instrumentation changed: `true`",
         "      - Measurement validity: effective `invalid` (recorded with the observation `unknown`)",
         "        - Judgment `invalid` by `agent:scenario-b`",
@@ -1295,10 +1299,10 @@ fn scenario_b_analysis_report_shows_its_recorded_measurement_evidence() {
         "- Measurements whose effective measurement validity, from their judgments, is not",
     );
     for (observation, validity) in [
-        ("obs_01a210e7-c4d0-7182-bdc2-e93b438a0ebb", "invalid"),
-        ("obs_01a210e7-ca23-7f53-8abc-30f967e786a7", "invalid"),
-        ("obs_01a210e7-cccd-7710-bb95-8adceeaa63be", "invalid"),
-        ("obs_01a210e7-d4e8-7c52-ac4e-784a2b98f0a0", "partial"),
+        ("obs-3qq", "invalid"),
+        ("obs-2xe", "invalid"),
+        ("obs-32c", "invalid"),
+        ("obs-367", "partial"),
     ] {
         assert!(
             judged.lines().any(|line| line.contains(observation)
@@ -1307,11 +1311,11 @@ fn scenario_b_analysis_report_shows_its_recorded_measurement_evidence() {
         );
     }
     // A capture judged valid is not listed as uncertain on that account.
-    assert!(!judged.contains("obs_01a210e7-be56-7202-87bf-10177c265da1"));
+    assert!(!judged.contains("obs-37u"));
 
     let assessment = section("Root-cause or measurement assessment");
     assert!(assessment.contains(
-        "`concl_01a210e8-01e2-78b0-bb01-f46f0386259e` The slab-v2 allocator change causes the p99 \
+        "`concl-35g` The slab-v2 allocator change causes the p99 \
          regression.: effective `candidate` (recorded `candidate`)"
     ));
 }
@@ -1332,7 +1336,7 @@ fn scenario_b_case_report_contains_every_required_element() {
         .split("\n## ")
         .next()
         .unwrap();
-    let logged = block(observations, "`obs_01a210e7-c4d0-7182-bdc2-e93b438a0ebb`");
+    let logged = block(observations, "`obs-3qq`");
     assert!(
         logged.contains("  - Measurement validity: effective `invalid`"),
         "{logged}"
@@ -1343,12 +1347,12 @@ fn scenario_b_case_report_contains_every_required_element() {
     );
     let decisions = main.split("## Decisions\n").nth(1).unwrap();
     assert!(decisions.contains(
-        "- `dec_01a210e7-fa93-7d02-aca9-9a2371253ca3` Chosen option: Keep the Marlin 1.9 build \
+        "- `dec-1mi` Chosen option: Keep the Marlin 1.9 build \
          with slab-v2: effective `proposed` (recorded `proposed`)"
     ));
     let retrospective = main
         .split("## Methodological retrospective\n")
         .nth(1)
         .unwrap();
-    assert!(retrospective.contains("- `retro_01a210e8-1203-7191-9d82-430e1a94c9e7` "));
+    assert!(retrospective.contains("- `retro-aek` "));
 }

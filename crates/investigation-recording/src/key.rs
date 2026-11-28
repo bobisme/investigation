@@ -399,7 +399,7 @@ impl fmt::Display for Position {
 
 /// Opaque capability naming one capture, returned by `begin`.
 ///
-/// It is an Investigation `handle_…` identifier. Treat it as a token: persist it
+/// It is an Investigation `handle-…` identifier. Treat it as a token: persist it
 /// with the producer's own run state so a restarted producer can call `recover`.
 /// A handle grants no authority outside this recorder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -413,7 +413,7 @@ impl CaptureHandle {
             .map(Self)
             .map_err(|_| InvalidValue {
                 field: "capture handle",
-                rule: "an identifier with the handle_ prefix",
+                rule: "an identifier with the handle- prefix",
             })
     }
 
@@ -443,7 +443,7 @@ impl FromStr for CaptureHandle {
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         let id = value.parse::<Id>().map_err(|_| InvalidValue {
             field: "capture handle",
-            rule: "an identifier with the handle_ prefix",
+            rule: "an identifier with the handle- prefix",
         })?;
         Self::from_id(id)
     }
@@ -463,7 +463,7 @@ impl JsonSchema for CaptureHandle {
     fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
         schemars::json_schema!({
             "type": "string",
-            "pattern": "^handle_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            "pattern": "^handle-[0-9a-z]{3,12}$"
         })
     }
 }

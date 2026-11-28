@@ -518,13 +518,13 @@ fn ok<T>(_: &T) -> Result<(), Failure> {
     Ok(())
 }
 pub(crate) fn operations() -> Vec<OperationDescriptor> {
-    let q = json!({"id":"q_01890f3e-7c00-7000-8000-000000000001","revision":1});
-    let opt = json!({"id":"opt_01890f3e-7c00-7000-8000-000000000002","revision":1});
-    let crit = json!({"id":"crit_01890f3e-7c00-7000-8000-000000000003","revision":1});
-    let cmp = json!({"id":"cmp_01890f3e-7c00-7000-8000-000000000004","revision":1});
+    let q = json!({"id":"q-000000000001","revision":1});
+    let opt = json!({"id":"opt-000000000002","revision":1});
+    let crit = json!({"id":"crit-000000000003","revision":1});
+    let cmp = json!({"id":"cmp-000000000004","revision":1});
     let option = json!({"question_ref":q,"description":"Keep the current design","dependencies":[],"tradeoff_notes":[]});
     let criterion = json!({"name":"Latency","kind":"hard","scope":{"kind":"all_options","question_ref":q},"scale":{"unit":"ms","description":"p99 latency","anchors":[]},"preferred_direction":"lower","threshold":{"kind":"measured","operator":"at_most","value":{"decimal":"25","unit":"ms"}}});
-    let comparison = json!({"option_ref":opt,"criterion_ref":crit,"outcome":"unknown","method":"inspection","basis":{"kind":"unknown","reason":"not measured"},"evidence_refs":["obs_01890f3e-7c00-7000-8000-000000000005"],"assumption_refs":[],"uncertainty":"No measurement yet","rationale":"Await measurement"});
+    let comparison = json!({"option_ref":opt,"criterion_ref":crit,"outcome":"unknown","method":"inspection","basis":{"kind":"unknown","reason":"not measured"},"evidence_refs":["obs-000000000005"],"assumption_refs":[],"uncertainty":"No measurement yet","rationale":"Await measurement"});
     vec![
         OperationDescriptor::active(
             info("option.create", "Record a candidate option."),
@@ -745,14 +745,18 @@ mod tests {
         identity::IdSource,
         state::{Acceptance, State, validate_and_apply},
     };
-    use uuid::Uuid;
     struct Ids(u64);
     impl IdSource for Ids {
-        fn next_uuid(&mut self) -> Uuid {
+        fn next_seed(&mut self) -> [u8; 16] {
+            unreachable!("numbered IDs need no seed")
+        }
+        fn next_id_unless(
+            &mut self,
+            kind: crate::identity::Kind,
+            _: &dyn Fn(crate::identity::Id) -> bool,
+        ) -> Result<crate::identity::Id, crate::identity::IdError> {
             self.0 += 1;
-            format!("018d87fc-5234-7000-8000-{:012x}", self.0)
-                .parse()
-                .unwrap()
+            crate::identity::numbered(kind, self.0)
         }
     }
     struct Time;

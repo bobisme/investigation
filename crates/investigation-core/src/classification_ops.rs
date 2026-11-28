@@ -460,7 +460,7 @@ pub(crate) fn operations() -> [OperationDescriptor; 2] {
                 &["classification.downgrade", "annotation.add"],
             ),
             json!({
-                "subject_ref":{"id":"art_019acd16-0000-7000-8000-000000000001","revision":1},
+                "subject_ref":{"id":"art-000000000001","revision":1},
                 "level":"restricted",
                 "reason":"Contains unpublished figures.",
                 "tags":["unpublished"]
@@ -479,11 +479,11 @@ pub(crate) fn operations() -> [OperationDescriptor; 2] {
                 &["classification.raise"],
             ),
             json!({
-                "subject_ref":{"id":"art_019acd16-0000-7000-8000-000000000002","revision":1},
+                "subject_ref":{"id":"art-000000000002","revision":1},
                 "level":"internal",
                 "reason":"Identifying values were removed and the result was reviewed.",
                 "transformation":{
-                    "inputs":[{"input_ref":{"id":"art_019acd16-0000-7000-8000-000000000001","revision":1},
+                    "inputs":[{"input_ref":{"id":"art-000000000001","revision":1},
                         "digest":digest("1")}],
                     "transformation":"manual_redaction",
                     "version":"1",
@@ -494,7 +494,7 @@ pub(crate) fn operations() -> [OperationDescriptor; 2] {
                 "review":{
                     "method":"Read the whole output against the original.",
                     "coverage":"whole_output",
-                    "examined":[{"id":"art_019acd16-0000-7000-8000-000000000002","revision":1}]
+                    "examined":[{"id":"art-000000000002","revision":1}]
                 }
             }),
             downgrade_shape,

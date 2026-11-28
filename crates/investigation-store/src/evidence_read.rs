@@ -85,7 +85,7 @@ pub fn recorded_text_derivative<'a>(state: &'a State, original: &Record) -> Opti
                     })
             })
         })
-        .max_by_key(|candidate| (candidate.header.acceptance_sequence, candidate.header.id))
+        .max_by_key(|candidate| state.order_key(candidate))
 }
 
 /// Whether a selector reads decoded text rather than bytes.

@@ -303,7 +303,7 @@ impl FreshnessReason {
     }
 
     /// One line for text output: the trigger, its cause and the dependency
-    /// path, for example `withdrawn: src_… r2 via obs_… basis.artifact_ref -> art_… source`.
+    /// path, for example `withdrawn: src-… r2 via obs-… basis.artifact_ref -> art-… source`.
     pub fn describe(&self) -> String {
         let mut text = format!(
             "{}: {} r{}",
@@ -1277,6 +1277,9 @@ struct Node {
     targets: BTreeSet<Id>,
     local: Vec<FreshnessReason>,
     inherit: Vec<(&'static str, RevisionRef)>,
+    /// Where the record sorts in a list a reader sees: by kind, then in
+    /// creation order (ADR 0026).
+    created: (Kind, usize, Id),
 }
 
 impl Node {
@@ -1365,6 +1368,7 @@ impl Node {
             targets,
             local,
             inherit,
+            created: state.creation_key(record.header.id),
         }
     }
 }
@@ -1728,6 +1732,9 @@ impl FreshnessIndex {
             }
             summary.freshness = summary.freshness.max(result.freshness);
         }
+        summary
+            .affected
+            .sort_by_key(|reference| self.nodes.get(&reference.id).map(|node| node.created));
         summary
     }
 

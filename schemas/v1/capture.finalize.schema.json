@@ -21,7 +21,7 @@
       ]
     },
     "CaptureHandle": {
-      "pattern": "^handle_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "pattern": "^handle-[0-9a-z]{3,12}$",
       "type": "string"
     },
     "ChannelInventory": {

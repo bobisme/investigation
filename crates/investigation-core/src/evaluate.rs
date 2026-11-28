@@ -226,7 +226,7 @@ mod tests {
     use serde_json::json;
     #[test]
     fn plan_comparison_example_decodes() {
-        let p = json!({"option_ref":{"id":"opt_01890f3e-7c00-7000-8000-000000000001","revision":2},"criterion_ref":{"id":"crit_01890f3e-7c00-7000-8000-000000000002","revision":1},"outcome":"partially_meets","method":"controlled_benchmark","value":{"decimal":"18.7","unit":"ms","statistic":"p99","sample_count":1200},"evidence_refs":["obs_01890f3e-7c00-7000-8000-000000000003"],"assumption_refs":[],"uncertainty":"Measured on the seeded workload; production mix unknown","rationale":"Below the 25ms preferred target in this fixture"});
+        let p = json!({"option_ref":{"id":"opt-000000000001","revision":2},"criterion_ref":{"id":"crit-000000000002","revision":1},"outcome":"partially_meets","method":"controlled_benchmark","value":{"decimal":"18.7","unit":"ms","statistic":"p99","sample_count":1200},"evidence_refs":["obs-000000000003"],"assumption_refs":[],"uncertainty":"Measured on the seeded workload; production mix unknown","rationale":"Below the 25ms preferred target in this fixture"});
         let parsed: ComparisonAdd = serde_json::from_value(p.clone()).unwrap();
         assert_eq!(parsed.value.unwrap().decimal.as_str(), "18.7");
         let mut invalid = p;

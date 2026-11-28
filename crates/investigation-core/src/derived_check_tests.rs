@@ -15,9 +15,7 @@ use crate::{
 };
 
 fn id(kind: Kind, n: u64) -> Id {
-    format!("{}_018d87fc-5234-7000-8000-{n:012x}", kind.prefix())
-        .parse()
-        .unwrap()
+    format!("{}-{n:012x}", kind.prefix()).parse().unwrap()
 }
 
 fn reference(id: Id) -> Value {
@@ -286,10 +284,11 @@ fn each_index_keeps_the_order_and_the_filters_of_its_walk() {
     );
     assert_eq!(
         review_independence::review_ids_of(&state, id(Kind::Conclusion, 1)),
+        // Ties within a transaction fall to creation order (ADR 0026).
         vec![
             id(Kind::Review, 1),
-            id(Kind::Review, 0),
-            id(Kind::Review, 3)
+            id(Kind::Review, 3),
+            id(Kind::Review, 0)
         ]
     );
 }

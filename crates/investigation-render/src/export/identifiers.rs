@@ -1,10 +1,11 @@
 //! Export identifiers: canonical, or remapped to opaque values for one
 //! export (W11.13). Pure.
 //!
-//! Identifiers are metadata that travels with every export. A UUIDv7 record
-//! ID embeds its creation time to the millisecond, and a case journal
-//! sequence or head hash tells how many events the case holds, withheld ones
-//! included. So the audience sees them only when it may:
+//! Identifiers are metadata that travels with every export. A record ID
+//! links the export to the case journal and to every other export of it,
+//! and a case journal sequence or head hash tells how many events the case
+//! holds, withheld ones included. So the audience sees them only when it
+//! may:
 //!
 //! | Audience | Default | `--remap-ids` |
 //! |---|---|---|
@@ -12,16 +13,18 @@
 //! | `internal`, `restricted` | canonical | remapped |
 //!
 //! A **canonical** export names the case snapshot (case ID, sequence, head
-//! hash) and shows record IDs as recorded; its manifest says that they embed
-//! their creation time.
+//! hash) and shows record IDs as recorded; its manifest says that they are
+//! the case's own.
 //!
 //! A **remapped** export is rewritten after its kind has planned it, so no
 //! kind needs code of its own for it:
 //!
-//! - Every UUIDv7 value in every file name and file body, in any letter
-//!   case, prefixed (`obs_…`) or bare, record IDs and any quoted from
-//!   evidence alike, becomes an opaque UUIDv7-shaped value: a keyed digest of
-//!   the original whose time field is random and carries no creation time.
+//! - Every ID in every file name and file body (ADR 0026: `obs-a7x`, a
+//!   known prefix, a dash and lowercase base36, bounded by characters that
+//!   are not letters or digits) becomes an opaque ID of the same kind: an
+//!   8-character keyed digest of the original. That covers each ID the
+//!   case holds, and any other ID-shaped value whose hash has a digit, such
+//!   as one quoted from evidence; a word such as `case-study` is not an ID.
 //!   The same original always gives the same value within the export, so
 //!   links, file names, frontmatter and manifest references still agree.
 //! - The manifest names the **bundle**, not the journal: the case ID is the
@@ -37,8 +40,8 @@
 //!   publisher ([`Identifiers`], the command's receipt), never into the
 //!   export.
 //! - The rewritten plan is checked before it is accepted: no head hash of the
-//!   case's verified chain (pinned or today's) and no canonical ID in its
-//!   32-digit form may remain. A kind that prints a journal sequence must
+//!   case's verified chain (pinned or today's) and no ID the case holds may
+//!   remain. A kind that prints a journal sequence must
 //!   take it from [`super::ExportInput::snapshot`], which is 0 when
 //!   remapped; numbers cannot be checked generically.
 //! - Revision numbers stay as recorded (bn-18la): a manifest `RevisionRef`
@@ -74,20 +77,16 @@ use crate::{Audience, CaseSnapshot, PlanBuilder, RenderPlan};
 /// rewrites. Part of the key, so a change gives new values.
 pub const REMAP_VERSION: &str = "inv.export-remap.v1";
 
-/// Length of a hyphenated UUID.
-const UUID_LEN: usize = 36;
-
 /// Whether an export shows canonical identifiers or opaque ones.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
 )]
 #[serde(rename_all = "snake_case")]
 pub enum IdentifierMode {
-    /// Record IDs as recorded; they embed their creation time. The snapshot
-    /// is the case journal's.
+    /// Record IDs as recorded. The snapshot is the case journal's.
     Canonical,
-    /// Opaque IDs assigned for this export only, with no creation time; the
-    /// snapshot names the bundle, and the publisher keeps the mapping.
+    /// Opaque IDs assigned for this export only; the snapshot names the
+    /// bundle, and the publisher keeps the mapping.
     Remapped,
 }
 
@@ -127,12 +126,9 @@ pub struct Identifiers {
     mode: IdentifierMode,
     canonical: ManifestSnapshot,
     exported: ManifestSnapshot,
-    /// Canonical value to exported value, as written: a full ID when it had
-    /// a known prefix, the bare UUID otherwise.
+    /// Canonical ID to exported ID.
     pairs: BTreeMap<String, String>,
     reverse: BTreeMap<String, String>,
-    /// Exported UUID to canonical UUID, for bare values.
-    uuids: BTreeMap<String, String>,
 }
 
 impl Identifiers {
@@ -145,7 +141,6 @@ impl Identifiers {
             exported: snapshot,
             pairs: BTreeMap::new(),
             reverse: BTreeMap::new(),
-            uuids: BTreeMap::new(),
         }
     }
 
@@ -179,46 +174,33 @@ impl Identifiers {
         self.pairs.is_empty()
     }
 
-    /// The value the export shows for a canonical ID or bare UUID; the same
-    /// value when canonical.
+    /// The value the export shows for a canonical ID; the same value when
+    /// canonical.
     pub fn exported<'a>(&'a self, canonical: &'a str) -> Option<&'a str> {
         match self.mode {
             IdentifierMode::Canonical => Some(canonical),
-            IdentifierMode::Remapped => {
-                self.pairs.get(canonical).map(String::as_str).or_else(|| {
-                    self.uuids
-                        .iter()
-                        .find(|(_, uuid)| *uuid == canonical)
-                        .map(|(exported, _)| exported.as_str())
-                })
-            }
+            IdentifierMode::Remapped => self.pairs.get(canonical).map(String::as_str),
         }
     }
 
-    /// The canonical ID or bare UUID behind a value the export shows.
+    /// The canonical ID behind a value the export shows.
     pub fn canonical<'a>(&'a self, exported: &'a str) -> Option<&'a str> {
         match self.mode {
             IdentifierMode::Canonical => Some(exported),
-            IdentifierMode::Remapped => self
-                .reverse
-                .get(exported)
-                .or_else(|| self.uuids.get(exported))
-                .map(String::as_str),
+            IdentifierMode::Remapped => self.reverse.get(exported).map(String::as_str),
         }
     }
 
-    /// `bytes` of the export with every exported UUID put back to its
+    /// `bytes` of the export with every exported ID put back to its
     /// canonical value, and the bundle head hash to the case head. For the
     /// publisher only.
     pub fn restore(&self, bytes: &[u8]) -> Vec<u8> {
         if self.mode == IdentifierMode::Canonical {
             return bytes.to_vec();
         }
-        let restored = rewrite_uuids(bytes, |uuid, _| {
-            Ok(self
-                .uuids
-                .get(uuid)
-                .map_or_else(|| uuid.to_owned(), Clone::clone))
+        let restored = rewrite_ids(bytes, |id| {
+            let text = id.to_string();
+            Ok(self.reverse.get(&text).cloned().unwrap_or(text))
         })
         .unwrap_or_else(|_: ExportError| bytes.to_vec());
         replace_all(
@@ -237,9 +219,11 @@ pub(super) struct Remapper {
     canonical: ManifestSnapshot,
     exported: ManifestSnapshot,
     pairs: BTreeMap<String, String>,
+    /// Exported ID to canonical ID, also to refuse a collision.
     reverse: BTreeMap<String, String>,
-    /// Opaque UUID to canonical UUID, to refuse a collision.
-    uuids: BTreeMap<String, String>,
+    /// Every ID the case holds: rewritten wherever it appears, and refused
+    /// if one remains.
+    known: BTreeSet<Id>,
 }
 
 impl Remapper {
@@ -261,7 +245,7 @@ impl Remapper {
             canonical,
             pairs: BTreeMap::new(),
             reverse: BTreeMap::new(),
-            uuids: BTreeMap::new(),
+            known: BTreeSet::new(),
         };
         if mode == IdentifierMode::Canonical {
             return Ok(remapper);
@@ -309,55 +293,28 @@ impl Remapper {
         hash_bytes(format!("{}\n{label}\n", self.key).as_bytes())
     }
 
-    /// The opaque UUID for a canonical one (lowercase, hyphenated).
-    fn uuid(&mut self, canonical: &str) -> Result<String, ExportError> {
-        let digest = hash_bytes(format!("{}\nuuid {canonical}\n", self.key).as_bytes());
-        let mut digits: Vec<u8> = hex(&digest).as_bytes()[..32].to_vec();
-        digits[12] = b'7';
-        digits[16] = b"89ab"[usize::from(hex_value(digits[16]) & 0x3)];
-        let digits = String::from_utf8(digits).expect("hex digits");
-        let opaque = format!(
-            "{}-{}-{}-{}-{}",
-            &digits[..8],
-            &digits[8..12],
-            &digits[12..16],
-            &digits[16..20],
-            &digits[20..]
-        );
-        match self.uuids.get(&opaque) {
-            Some(known) if known != canonical => {
-                return Err(ExportError::IdentifierRefused {
-                    path: String::new(),
-                    reason: "two identifiers would share one remapped value",
-                });
-            }
-            Some(_) => {}
-            None => {
-                self.uuids.insert(opaque.clone(), canonical.to_owned());
-            }
-        }
-        Ok(opaque)
-    }
-
-    fn pair(&mut self, canonical: String, exported: String) {
-        self.reverse.insert(exported.clone(), canonical.clone());
-        self.pairs.insert(canonical, exported);
-    }
-
     /// The ID the export shows for `id`.
     pub(super) fn id(&mut self, id: Id) -> Result<Id, ExportError> {
         if !self.remapped() {
             return Ok(id);
         }
         let canonical = id.to_string();
-        let (prefix, uuid) = canonical
-            .split_once('_')
-            .expect("an ID has a prefix and a UUID");
-        let opaque = format!("{prefix}_{}", self.uuid(uuid)?);
-        let exported: Id = opaque
-            .parse()
-            .expect("a remapped ID keeps its prefix and UUIDv7 shape");
-        self.pair(canonical, opaque);
+        if let Some(known) = self.pairs.get(&canonical) {
+            return Ok(known.parse().expect("a remapped value is an ID"));
+        }
+        let exported = Id::derived(
+            id.kind(),
+            format!("{}\nid {canonical}\n", self.key).as_bytes(),
+        );
+        let opaque = exported.to_string();
+        if self.reverse.contains_key(&opaque) {
+            return Err(ExportError::IdentifierRefused {
+                path: String::new(),
+                reason: "two identifiers would share one remapped value",
+            });
+        }
+        self.reverse.insert(opaque.clone(), canonical.clone());
+        self.pairs.insert(canonical, opaque);
         Ok(exported)
     }
 
@@ -403,6 +360,8 @@ impl Remapper {
             generation_id.trim_start_matches("gen_").to_owned(),
             hex(&self.derived(&format!("generation {generation_id}"))).to_owned(),
         );
+        self.known.extend(ids);
+        self.known.insert(self.canonical.case_id);
         let mut rewritten = Vec::with_capacity(files.entries().len());
         for entry in files.entries() {
             let path = self.text(entry.path().as_str().as_bytes(), &head, &generation)?;
@@ -416,13 +375,11 @@ impl Remapper {
                 projects,
             ));
         }
-        let mut canonical: BTreeSet<String> =
-            ids.map(|id| id.uuid().simple().to_string()).collect();
+        let mut canonical: BTreeSet<Id> = self.known.clone();
         canonical.extend(
             self.pairs
                 .keys()
-                .filter_map(|value| uuid_part(value))
-                .map(|uuid| uuid.replace('-', "")),
+                .filter_map(|value| value.parse::<Id>().ok()),
         );
         let mut runs = Runs::default();
         for (_, path, content, _) in &rewritten {
@@ -448,23 +405,18 @@ impl Remapper {
         head: &(String, String),
         generation: &(String, String),
     ) -> Result<Vec<u8>, ExportError> {
-        let mut found = Vec::new();
-        let rewritten = rewrite_uuids(bytes, |uuid, prefix| {
+        let rewritten = rewrite_ids(bytes, |id| {
+            let text = id.to_string();
             // A value the kind took from `ExportInput::snapshot` is already
-            // remapped; rewriting is idempotent.
-            if self.uuids.contains_key(uuid) {
-                return Ok(uuid.to_owned());
+            // remapped; rewriting is idempotent. A word that only looks
+            // like an ID stays as written.
+            if self.reverse.contains_key(&text)
+                || !(self.known.contains(&id) || id.hash().bytes().any(|b| b.is_ascii_digit()))
+            {
+                return Ok(text);
             }
-            let opaque = self.uuid(uuid)?;
-            found.push((uuid.to_owned(), opaque.clone(), prefix.map(str::to_owned)));
-            Ok(opaque)
+            Ok(self.id(id)?.to_string())
         })?;
-        for (uuid, opaque, prefix) in found {
-            match prefix {
-                Some(prefix) => self.pair(format!("{prefix}_{uuid}"), format!("{prefix}_{opaque}")),
-                None => self.pair(uuid, opaque),
-            }
-        }
         let rewritten = replace_all(&rewritten, head.0.as_bytes(), head.1.as_bytes());
         Ok(replace_all(
             &rewritten,
@@ -480,7 +432,6 @@ impl Remapper {
             exported: self.exported,
             pairs: self.pairs,
             reverse: self.reverse,
-            uuids: self.uuids,
         }
     }
 }
@@ -533,9 +484,8 @@ impl Verbatim {
 }
 
 /// Whether `bytes` may hold an identifier a remap would rewrite: a run of
-/// 32 or more hex digits (a 32-digit ID, a digest, a head hash) or a
-/// UUID-shaped value in any letter case. Bytes that hold none are left
-/// unchanged by a remap.
+/// 32 or more hex digits (a digest, a head hash) or an ID-shaped value
+/// (ADR 0026). Bytes that hold none are left unchanged by a remap.
 pub(crate) fn may_hold_identifier(bytes: &[u8]) -> bool {
     let mut run = 0usize;
     for byte in bytes {
@@ -544,34 +494,32 @@ pub(crate) fn may_hold_identifier(bytes: &[u8]) -> bool {
             return true;
         }
     }
-    bytes.windows(UUID_LEN).any(|window| {
-        window.iter().enumerate().all(|(index, byte)| match index {
-            8 | 13 | 18 | 23 => *byte == b'-',
-            _ => byte.is_ascii_hexdigit(),
-        })
-    })
+    // An ID typed in capitals is still the ID.
+    id_tokens(&bytes.to_ascii_lowercase()).next().is_some()
 }
 
-/// The 64- and 32-digit hex runs of a plan, each with the first file that
-/// holds it, so the plan is checked against the case once, not per file.
+/// The 64-digit hex runs and the IDs of a plan, each with the first file
+/// that holds it, so the plan is checked against the case once, not per
+/// file.
 #[derive(Default)]
 struct Runs {
     digests: BTreeMap<String, String>,
-    simple: BTreeMap<String, String>,
+    ids: BTreeMap<Id, String>,
 }
 
 impl Runs {
     fn add(&mut self, path: &str, bytes: &[u8]) {
-        for (length, found) in [(64, &mut self.digests), (32, &mut self.simple)] {
-            for run in hex_runs(bytes, length) {
-                found.entry(run).or_insert_with(|| path.to_owned());
-            }
+        for run in hex_runs(bytes, 64) {
+            self.digests.entry(run).or_insert_with(|| path.to_owned());
+        }
+        for (_, _, id) in id_tokens(&bytes.to_ascii_lowercase()) {
+            self.ids.entry(id).or_insert_with(|| path.to_owned());
         }
     }
 
-    /// Refuse when a verified head hash of the case, or the 32-digit form
-    /// of a canonical UUID, remains.
-    fn check(&self, chain: &[&Digest], canonical: &BTreeSet<String>) -> Result<(), ExportError> {
+    /// Refuse when a verified head hash of the case, or an ID the case
+    /// holds, remains.
+    fn check(&self, chain: &[&Digest], canonical: &BTreeSet<Id>) -> Result<(), ExportError> {
         let refused = |path: &String, reason| {
             Err(ExportError::IdentifierRefused {
                 path: path.clone(),
@@ -589,9 +537,9 @@ impl Runs {
             );
         }
         if let Some(path) = self
-            .simple
+            .ids
             .iter()
-            .find_map(|(run, path)| canonical.contains(run).then_some(path))
+            .find_map(|(id, path)| canonical.contains(id).then_some(path))
         {
             return refused(
                 path,
@@ -631,74 +579,63 @@ fn hex(digest: &Digest) -> &str {
     digest.as_str().trim_start_matches("sha256:")
 }
 
-fn hex_value(digit: u8) -> u8 {
-    match digit {
-        b'0'..=b'9' => digit - b'0',
-        b'a'..=b'f' => digit - b'a' + 10,
-        b'A'..=b'F' => digit - b'A' + 10,
-        _ => 0,
-    }
+/// Every ID-shaped value in `bytes` (ADR 0026), as (start, end, ID): a
+/// known prefix, a dash and 3 to 12 lowercase base36 characters, bounded on
+/// both sides by bytes that are not ASCII letters or digits.
+pub(crate) fn id_tokens(bytes: &[u8]) -> impl Iterator<Item = (usize, usize, Id)> + '_ {
+    let mut index = 0;
+    std::iter::from_fn(move || {
+        while index < bytes.len() {
+            let start = index;
+            if !bytes[start].is_ascii_lowercase()
+                || (start > 0 && bytes[start - 1].is_ascii_alphanumeric())
+            {
+                index += 1;
+                continue;
+            }
+            let mut dash = start;
+            while dash < bytes.len() && bytes[dash].is_ascii_lowercase() {
+                dash += 1;
+            }
+            if dash >= bytes.len() || bytes[dash] != b'-' {
+                index = dash.max(start + 1);
+                continue;
+            }
+            let mut end = dash + 1;
+            while end < bytes.len()
+                && (bytes[end].is_ascii_lowercase() || bytes[end].is_ascii_digit())
+            {
+                end += 1;
+            }
+            index = dash + 1;
+            if end < bytes.len() && bytes[end].is_ascii_alphanumeric() {
+                continue;
+            }
+            let Ok(text) = std::str::from_utf8(&bytes[start..end]) else {
+                continue;
+            };
+            if let Ok(id) = text.parse::<Id>() {
+                index = end;
+                return Some((start, end, id));
+            }
+        }
+        None
+    })
 }
 
-/// The UUID of a full ID or a bare UUID.
-fn uuid_part(value: &str) -> Option<&str> {
-    let uuid = value.rsplit_once('_').map_or(value, |(_, uuid)| uuid);
-    (uuid.len() == UUID_LEN).then_some(uuid)
-}
-
-/// Whether `bytes` is a hyphenated UUIDv7 in either letter case.
-fn is_uuid7(bytes: &[u8]) -> bool {
-    bytes.len() == UUID_LEN
-        && bytes.iter().enumerate().all(|(index, byte)| match index {
-            8 | 13 | 18 | 23 => *byte == b'-',
-            14 => *byte == b'7',
-            19 => matches!(byte.to_ascii_lowercase(), b'8' | b'9' | b'a' | b'b'),
-            _ => byte.is_ascii_hexdigit(),
-        })
-}
-
-/// The ID prefix directly before `at` (`obs` in `obs_<uuid>`), when it is a
-/// known one.
-fn prefix_before(bytes: &[u8], at: usize) -> Option<&str> {
-    let underscore = at.checked_sub(1).filter(|index| bytes[*index] == b'_')?;
-    let mut start = underscore;
-    while start > 0 && bytes[start - 1].is_ascii_lowercase() {
-        start -= 1;
-    }
-    if start > 0 && bytes[start - 1].is_ascii_alphanumeric() {
-        return None;
-    }
-    let prefix = std::str::from_utf8(&bytes[start..underscore]).ok()?;
-    investigation_core::identity::Kind::ALL
-        .iter()
-        .any(|kind| kind.prefix() == prefix)
-        .then_some(prefix)
-}
-
-/// `bytes` with every bounded hyphenated UUIDv7 replaced by `map` of its
-/// lowercase form and its ID prefix, if any.
-fn rewrite_uuids(
+/// `bytes` with every ID-shaped value replaced by `map` of it.
+fn rewrite_ids(
     bytes: &[u8],
-    mut map: impl FnMut(&str, Option<&str>) -> Result<String, ExportError>,
+    mut map: impl FnMut(Id) -> Result<String, ExportError>,
 ) -> Result<Vec<u8>, ExportError> {
     let mut out = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while index < bytes.len() {
-        let end = index + UUID_LEN;
-        if end <= bytes.len()
-            && is_uuid7(&bytes[index..end])
-            && (index == 0 || !bytes[index - 1].is_ascii_alphanumeric())
-            && (end == bytes.len() || !bytes[end].is_ascii_alphanumeric())
-        {
-            let uuid = String::from_utf8_lossy(&bytes[index..end]).to_ascii_lowercase();
-            let replacement = map(&uuid, prefix_before(bytes, index))?;
-            out.extend_from_slice(replacement.as_bytes());
-            index = end;
-        } else {
-            out.push(bytes[index]);
-            index += 1;
-        }
+    let mut last = 0;
+    for (start, end, id) in id_tokens(bytes).collect::<Vec<_>>() {
+        out.extend_from_slice(&bytes[last..start]);
+        out.extend_from_slice(map(id)?.as_bytes());
+        last = end;
     }
+    out.extend_from_slice(&bytes[last..]);
     Ok(out)
 }
 
@@ -752,19 +689,22 @@ mod tests {
         assert!(!may_hold_identifier(
             b"{\"metric\":\"latency.p99\",\"value\":18.7}"
         ));
-        assert!(may_hold_identifier(
-            b"x 019acd16-0003-7000-8000-000000000001 y"
-        ));
+        assert!(may_hold_identifier(b"x obs-a7x3 y"));
+        assert!(may_hold_identifier(b"[[Records/obs-a7x|t]]"));
         assert!(may_hold_identifier(b"0123456789ABCDEF0123456789abcdef"));
         assert!(!may_hold_identifier(b"0123456789abcdef0123456789abcde"));
+        // Case does not hide an ID; a letter before it, a short hash or an
+        // unknown kind makes it no ID.
+        assert!(may_hold_identifier(b"OBS-A7X"));
+        assert!(!may_hold_identifier(b"xobs-a7x, obs-a7, obs-, unknown-a7x"));
     }
 
-    const OBS: &str = "01a20751-8e56-7b21-9630-4b49275ec85d";
-    const CASE: &str = "01a20751-9598-7d12-a156-045a6355965c";
+    const OBS: &str = "obs-a7x3";
+    const CASE: &str = "case-k2m";
 
     fn remapper(key: &str) -> Remapper {
         let canonical = ManifestSnapshot {
-            case_id: format!("case_{CASE}").parse().unwrap(),
+            case_id: CASE.parse().unwrap(),
             sequence: 12,
             head_hash: hash_bytes(b"head"),
         };
@@ -775,7 +715,7 @@ mod tests {
             canonical,
             pairs: BTreeMap::new(),
             reverse: BTreeMap::new(),
-            uuids: BTreeMap::new(),
+            known: BTreeSet::from([CASE.parse().unwrap(), "obs-abc".parse().unwrap()]),
         }
     }
 
@@ -785,37 +725,30 @@ mod tests {
     }
 
     #[test]
-    fn every_form_of_one_uuid_gets_one_opaque_value_and_links_still_agree() {
+    fn every_occurrence_of_one_id_gets_one_opaque_value_and_links_still_agree() {
         let mut remapper = remapper("k1");
-        let note = format!(
-            "[[Records/obs_{OBS}|title]] obs_{OBS} {OBS} OBS_{upper} `{upper}` see ref:{OBS}.",
-            upper = OBS.to_ascii_uppercase()
-        );
-        let path = format!("Records/obs_{OBS}.md");
+        let note = format!("[[Records/{OBS}|title]] {OBS} `{OBS}` see ref:{OBS}.");
+        let path = format!("Records/{OBS}.md");
         let rewritten = rewrite(&mut remapper, &note);
         let rewritten_path = rewrite(&mut remapper, &path);
-        assert!(!rewritten.to_ascii_lowercase().contains(OBS), "{rewritten}");
-        let opaque = remapper.pairs[&format!("obs_{OBS}")].clone();
-        let bare = uuid_part(&opaque).unwrap().to_owned();
-        assert_eq!(remapper.pairs[OBS], bare);
+        assert!(!rewritten.contains(OBS), "{rewritten}");
+        let opaque = remapper.pairs[OBS].clone();
         assert_eq!(rewritten_path, format!("Records/{opaque}.md"));
         assert!(rewritten.contains(&format!("[[Records/{opaque}|title]]")));
-        assert_eq!(rewritten.matches(&bare).count(), 6, "{rewritten}");
-        // The remapped value is a valid ID with no trace of the original time.
+        assert_eq!(rewritten.matches(&opaque).count(), 4, "{rewritten}");
         let id: Id = opaque.parse().unwrap();
-        assert_eq!(id.to_string(), opaque);
-        assert!(!opaque.contains("01a20751"));
+        assert_eq!(id.kind(), investigation_core::identity::Kind::Observation);
         // The private side puts it back.
         let identifiers = remapper.finish();
-        assert_eq!(identifiers.canonical(&opaque), Some(&*format!("obs_{OBS}")));
+        assert_eq!(identifiers.canonical(&opaque), Some(OBS));
         let restored = String::from_utf8(identifiers.restore(rewritten.as_bytes())).unwrap();
-        assert!(restored.contains(&format!("[[Records/obs_{OBS}|title]]")));
-        assert!(!restored.contains(&bare));
+        assert!(restored.contains(&format!("[[Records/{OBS}|title]]")));
+        assert!(!restored.contains(&opaque));
     }
 
     #[test]
     fn values_depend_on_the_key_and_nothing_else() {
-        let text = format!("case_{CASE} obs_{OBS}");
+        let text = format!("{CASE} {OBS}");
         let first = rewrite(&mut remapper("k1"), &text);
         assert_eq!(first, rewrite(&mut remapper("k1"), &text));
         assert_ne!(first, rewrite(&mut remapper("k2"), &text));
@@ -824,9 +757,9 @@ mod tests {
     #[test]
     fn a_value_already_remapped_is_left_as_it_is() {
         let mut remapper = remapper("k1");
-        let case: Id = format!("case_{CASE}").parse().unwrap();
+        let case: Id = CASE.parse().unwrap();
         let shown = remapper.id(case).unwrap().to_string();
-        let text = format!("{shown} and case_{CASE}");
+        let text = format!("{shown} and {CASE}");
         assert_eq!(
             rewrite(&mut remapper, &text),
             format!("{shown} and {shown}")
@@ -834,20 +767,28 @@ mod tests {
     }
 
     #[test]
-    fn only_bounded_uuidv7_values_are_rewritten() {
+    fn only_bounded_ids_are_rewritten_and_words_stay() {
         let mut remapper = remapper("k1");
-        let v4 = "1b4e28ba-2fa1-41d2-883f-0016d3cca427";
+        // The case's own three-letter ID is rewritten; a word is not.
+        assert_ne!(rewrite(&mut remapper, "obs-abc"), "obs-abc");
+        let mut remapper = self::remapper("k1");
         let embedded = format!("x{OBS}");
-        let longer = format!("{OBS}0");
-        for text in [v4, embedded.as_str(), longer.as_str(), "not an id"] {
+        for text in [
+            embedded.as_str(),
+            "obs-a7x3Z",
+            "case-study and run-off",
+            "OBS-A7X3",
+            "obs_a7x3",
+            "not an id",
+        ] {
             assert_eq!(rewrite(&mut remapper, text), text);
         }
         assert!(remapper.pairs.is_empty());
     }
 
     #[test]
-    fn a_head_hash_or_a_32_digit_canonical_id_left_behind_is_refused() {
-        let canonical = BTreeSet::from([OBS.replace('-', "")]);
+    fn a_head_hash_or_a_canonical_id_left_behind_is_refused() {
+        let canonical = BTreeSet::from([OBS.parse::<Id>().unwrap()]);
         let head = hash_bytes(b"older head");
         let check = |text: &str, chain: &[&Digest]| {
             let mut runs = Runs::default();
@@ -856,7 +797,7 @@ mod tests {
         };
         let error = check(&format!("reviewed at {head}"), &[&head]).unwrap_err();
         assert!(matches!(error, ExportError::IdentifierRefused { ref path, .. } if path == "a.md"));
-        assert!(check(&format!("id {}", OBS.replace('-', "")), &[]).is_err());
+        assert!(check(&format!("id {OBS}"), &[]).is_err());
         assert!(check("nothing here", &[&head]).is_ok());
     }
 }

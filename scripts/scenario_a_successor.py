@@ -19,7 +19,7 @@ def resume(brief):
         raise ValueError("The handoff hides the unresolved scheduler alternative")
     evidence = next(
         reference for reference in outcome["evidence_refs"]
-        if reference["id"].startswith(("art_", "obs_"))
+        if reference["id"].startswith(("art-", "obs-"))
     )
     return {
         "outcome": {"id": outcome["id"], "revision": outcome["basis_revision"]},

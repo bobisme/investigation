@@ -342,7 +342,7 @@ def operation_counts(work):
                 operations[operation["op"]] += 1
         else:
             created = value.get("accepted_operations", {}).get("created", [])
-            operations["case.create"] += sum(item["id"].startswith("case_") for item in created)
+            operations["case.create"] += sum(item["id"].startswith(("case_", "case-")) for item in created)
     return {name: count for name, count in operations.items() if count}
 
 

@@ -109,7 +109,7 @@ fn failed_commit_log_names_the_stage_reached() {
                 .unwrap_or_else(|| panic!("seed {seed} logged no failure:\n{log}"));
             assert_eq!(field(line, "command_id"), Some("diag-create"));
             stages.insert(field(line, "stage").unwrap().to_owned());
-            if field(line, "transaction_id").is_some_and(|id| id.starts_with("tx_")) {
+            if field(line, "transaction_id").is_some_and(|id| id.starts_with("tx-")) {
                 with_transaction += 1;
             }
             if failure.error.code == ErrorCode::DurabilityUnknown {

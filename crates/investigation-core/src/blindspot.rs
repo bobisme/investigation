@@ -298,25 +298,20 @@ pub struct AuditContext<'a> {
 }
 
 impl AuditContext<'_> {
-    /// Current records of one kind in the case, in ID order.
+    /// Current records of one kind in the case, in creation order.
     pub fn current(&self, kind: Kind) -> Vec<&Record> {
-        let mut records: Vec<&Record> = self
-            .state
-            .records()
-            .filter(|record| {
-                record.header.case_id == self.case_id && record.header.id.kind() == kind
-            })
-            .collect();
-        records.sort_by_key(|record| record.header.id);
-        records
+        self.state
+            .records_of_kind(kind)
+            .filter(|record| record.header.case_id == self.case_id)
+            .collect()
     }
 
-    /// Current validated Conclusions and accepted Decisions, in ID order.
+    /// Current validated Conclusions, then accepted Decisions, each in
+    /// creation order.
     pub fn promoted(&self) -> Vec<&Record> {
         let mut records = self.current(Kind::Conclusion);
         records.extend(self.current(Kind::Decision));
         records.retain(|record| is_promoted(record));
-        records.sort_by_key(|record| record.header.id);
         records
     }
 }
@@ -349,15 +344,38 @@ pub fn kind_name(kind: Kind) -> String {
     format!("{kind:?}").to_ascii_lowercase()
 }
 
-fn sorted(mut refs: Vec<RevisionRef>) -> Vec<RevisionRef> {
-    refs.sort_by_key(|reference| (reference.id, reference.revision));
+/// `refs` by kind, then in the order `state` created them, then by
+/// revision, without repeats: an ID carries no time (ADR 0026).
+fn sorted(state: &State, mut refs: Vec<RevisionRef>) -> Vec<RevisionRef> {
+    refs.sort_by_key(|reference| (state.creation_key(reference.id), reference.revision));
     refs.dedup();
     refs
 }
 
-fn ids_key(refs: &[RevisionRef]) -> String {
-    let ids: BTreeSet<Id> = refs.iter().map(|reference| reference.id).collect();
+/// The distinct IDs of `refs`, in [`sorted`] order, joined by `+`.
+fn ids_key(state: &State, refs: &[RevisionRef]) -> String {
+    let mut ids: Vec<Id> = refs.iter().map(|reference| reference.id).collect();
+    ids.sort_by_key(|id| state.creation_key(*id));
+    ids.dedup();
     ids.iter().map(Id::to_string).collect::<Vec<_>>().join("+")
+}
+
+/// The order of findings: by the gap ID's rule or check, then by its
+/// subjects in creation order, then by the text of the gap ID.
+fn finding_key<'f>(
+    state: &State,
+    finding: &'f Finding,
+) -> (&'f str, Vec<(Kind, usize, Id)>, &'f str) {
+    let (head, subjects) = finding
+        .gap_id
+        .rsplit_once(':')
+        .unwrap_or((&finding.gap_id, ""));
+    let subjects = subjects
+        .split('+')
+        .filter_map(|id| id.parse::<Id>().ok())
+        .map(|id| state.creation_key(id))
+        .collect();
+    (head, subjects, &finding.gap_id)
 }
 
 fn source_view(check: &CheckSpec) -> CheckSourceView {
@@ -432,7 +450,7 @@ pub fn subject_read_set(state: &State, subject: &Record) -> Vec<RevisionRef> {
             }
         }
     }
-    sorted(members.into_values().collect())
+    sorted(state, members.into_values().collect())
 }
 
 fn statement(findings: usize, checks: &[CheckRun]) -> String {
@@ -557,7 +575,7 @@ pub fn audit_disclosed(
         };
         let mut count = 0;
         for (gap, detection) in detections {
-            let subject_refs = sorted(detection.subject_refs);
+            let subject_refs = sorted(state, detection.subject_refs);
             if subject_refs.is_empty() {
                 continue;
             }
@@ -568,17 +586,18 @@ pub fn audit_disclosed(
             {
                 continue;
             }
-            let related_refs: Vec<RevisionRef> = sorted(detection.related_refs)
+            let related_refs: Vec<RevisionRef> = sorted(state, detection.related_refs)
                 .into_iter()
                 .filter(|reference| !subject_refs.contains(reference))
                 .collect();
             let mut facts = detection.facts;
             for fact in &mut facts {
-                fact.refs = sorted(std::mem::take(&mut fact.refs));
+                fact.refs = sorted(state, std::mem::take(&mut fact.refs));
             }
             facts.sort();
             facts.dedup();
             let withheld_refs = sorted(
+                state,
                 subject_refs
                     .iter()
                     .chain(&related_refs)
@@ -589,7 +608,11 @@ pub fn audit_disclosed(
             );
             let gap_id = match gap {
                 Some(gap) => gap.gap_id.clone(),
-                None => format!("blindspot:{}:{}", check.check_id, ids_key(&subject_refs)),
+                None => format!(
+                    "blindspot:{}:{}",
+                    check.check_id,
+                    ids_key(state, &subject_refs)
+                ),
             };
             findings.push(Finding {
                 check_id: check.check_id.into(),
@@ -631,7 +654,8 @@ pub fn audit_disclosed(
         });
     }
     findings.sort_by(|left, right| {
-        (&left.gap_id, &left.check_id).cmp(&(&right.gap_id, &right.check_id))
+        (finding_key(state, left), &left.check_id)
+            .cmp(&(finding_key(state, right), &right.check_id))
     });
     findings.dedup_by(|later, earlier| later.gap_id == earlier.gap_id);
     let outcome = if findings.is_empty() {

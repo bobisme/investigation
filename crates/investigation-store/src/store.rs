@@ -80,7 +80,7 @@ pub mod archive;
 
 #[path = "scope.rs"]
 mod scope;
-use scope::Reads;
+use scope::{Reads, WorkspaceIds};
 
 #[path = "pins.rs"]
 pub mod pins;
@@ -517,7 +517,11 @@ impl<F: DurableFs> Store<F> {
             Acceptance {
                 sequence,
                 clock,
-                ids,
+                ids: &mut WorkspaceIds {
+                    seeds: &mut *ids,
+                    store: self,
+                    scope: &scope,
+                },
             },
             Visible {
                 target: case.as_deref(),
@@ -578,9 +582,13 @@ impl<F: DurableFs> Store<F> {
             return Ok(None);
         }
         let case_id = accepted.case_id;
-        let transaction_id = ids
-            .next_id(Kind::Transaction)
-            .map_err(|_| integrity("Could not allocate a transaction ID."))?;
+        let transaction_id = WorkspaceIds {
+            seeds: ids,
+            store: self,
+            scope: &scope,
+        }
+        .next_id(Kind::Transaction)
+        .map_err(|_| integrity("Could not allocate a transaction ID."))?;
         trace.accepted(&accepted, transaction_id);
         let allocated = accepted
             .created

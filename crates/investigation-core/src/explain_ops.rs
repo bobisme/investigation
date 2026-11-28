@@ -190,7 +190,7 @@ fn integrity() -> Failure {
 
 fn exact_example(kind: Kind) -> Value {
     json!({
-        "id": format!("{}_019acd16-0000-7000-8000-000000000001", kind.prefix()),
+        "id": format!("{}-000000000001", kind.prefix()),
         "revision": 1,
     })
 }

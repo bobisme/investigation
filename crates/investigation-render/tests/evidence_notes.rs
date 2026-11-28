@@ -877,8 +877,8 @@ fn each_artifact_lists_only_the_observations_that_cite_it() {
             .split("\n## ")
             .next()
             .unwrap();
+        // In the order the observations were recorded (ADR 0026).
         let mut expected = cited[which].clone();
-        expected.sort();
         let more = expected.len().saturating_sub(bound);
         expected.truncate(bound);
         let expected: Vec<(String, bool)> = expected

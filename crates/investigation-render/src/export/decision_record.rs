@@ -1030,7 +1030,8 @@ fn warnings(out: &mut String, input: &ExportInput<'_>, decision: &Record, questi
                 }
             }
         }
-        stale.sort();
+        let state = input.case.state();
+        stale.sort_by_key(|id| state.creation_key(*id));
         stale.dedup();
         // Only shown comparisons are listed or counted.
         let stale: Vec<&Record> = stale.iter().filter_map(|id| shown(input, *id)).collect();

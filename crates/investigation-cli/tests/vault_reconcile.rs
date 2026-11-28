@@ -63,7 +63,7 @@ impl Casework {
             .as_array()
             .unwrap()
             .iter()
-            .find_map(|change| change["id"].as_str().filter(|id| id.starts_with("case_")))
+            .find_map(|change| change["id"].as_str().filter(|id| id.starts_with("case-")))
             .unwrap()
             .to_owned();
         casework.run(&["vault", "render"], 0);
@@ -848,13 +848,7 @@ fn every_disposition_refuses_alike_in_the_dry_run_and_the_real_run() {
                     "propose-change",
                     &["--field", "title", "--value", "T"],
                 );
-                args.splice(
-                    0..0,
-                    [
-                        "--case".to_owned(),
-                        "case_01a20f59-805c-77a0-b8b5-398371a7cb63".to_owned(),
-                    ],
-                );
+                args.splice(0..0, ["--case".to_owned(), "case-1hl24w3f".to_owned()]);
                 args
             },
             "",

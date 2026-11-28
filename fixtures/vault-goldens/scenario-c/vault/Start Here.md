@@ -1,5 +1,5 @@
 ---
-inv_generation: "gen_c36aa244b7029e5fccda29f3d0d9800a1a224dadcfa80e55abb1b0fdc683cf00"
+inv_generation: "gen_70ca6c10289bd665bb4b1b4e340cb9e99a4adb0351798f00d909046d36a0f834"
 ---
 # Start Here
 
@@ -14,7 +14,7 @@ This vault is a read-only view of the Investigation workspace that contains it. 
 
 ## Projection health
 
-- Generation: `gen_c36aa244b7029e5fccda29f3d0d9800a1a224dadcfa80e55abb1b0fdc683cf00` (the `inv_generation` property of this note)
+- Generation: `gen_70ca6c10289bd665bb4b1b4e340cb9e99a4adb0351798f00d909046d36a0f834` (the `inv_generation` property of this note)
 - State: complete. A render publishes this note after every case note, so the notes it links to reflect the case heads listed below.
 - Drift: none identified when this note was written.
 - Each case note names the case head its exact content was rendered at, in `inv_render_sequence` and `inv_snapshot`. A render rewrites only the notes whose content changed, so a note that later commits left unchanged keeps an older sequence than its case's below. While a render runs, notes can briefly mix generations; once it completes, every note is one that render confirmed.
@@ -41,20 +41,23 @@ Run the commands listed under each case in a terminal, in the workspace folder (
 
 One case.
 
-- [[Cases/case_01a20751-966e-78f0-9f9c-f07db6650063/Overview|Queue architecture choice]]
-  - Case ID: `case_01a20751-966e-78f0-9f9c-f07db6650063`
-  - Last committed snapshot: sequence 45, head `sha256:a85f2e16f1a0068e5eb9ceadbfbde69a781d5f6808db253fb25465a2349d2a21`
-  - Current answer: [[Cases/case_01a20751-966e-78f0-9f9c-f07db6650063/Decisions/dec_01a20751-a224-7070-bc1a-61782ce70dba|Chosen option: Retain database-backed queue (do-nothing baseline)]], effective `proposed`
+- [[Cases/case-19v/Overview|Queue architecture choice]]
+  - Case ID: `case-19v`
+  - Last committed snapshot: sequence 46, head `sha256:a55dbac2575d97dd2519ade966fe846aac2af479ed4fa1978cc38aa259138514`
+  - Current answer: [[Cases/case-19v/Decisions/dec-1au|Chosen option: Retain database-backed queue (do-nothing baseline)]], effective `proposed`
   - Case freshness: `stale`
   - Focus: evaluation
-  - Pending questions (1):
-    - [[Cases/case_01a20751-966e-78f0-9f9c-f07db6650063/Questions/q_01a20751-968d-72e3-813e-b30bd0fb27ef|Which queue design should the application use?]]: `open`
-  - Outstanding reviews (2):
-    - [[Cases/case_01a20751-966e-78f0-9f9c-f07db6650063/Reviews/rev_01a20751-9c0a-7282-a488-cfc335111820|Inspect the synthetic recovery evidence and unresolved constraints]]: review is `stale`
-    - [[Cases/case_01a20751-966e-78f0-9f9c-f07db6650063/Reviews/rev_01a20751-9c97-73f0-b432-6fda2097447a|Inspect the synthetic recovery evidence and unresolved constraints]]: review is `stale`
-  - Unresolved blindspot reviews: none identified
+  - Pending questions (2):
+    - [[Cases/case-19v/Questions/q-1a9|Which queue design should the application use?]]: `open`
+    - [[Cases/case-19v/Questions/q-b4n|How fast do the alternatives recover under the trial's failure model?]]: `open`
+  - Outstanding reviews (3):
+    - [[Cases/case-19v/Reviews/rev-1an|Inspect the synthetic recovery evidence and unresolved constraints]]: review is `stale`
+    - [[Cases/case-19v/Reviews/rev-3by|Inspect the synthetic recovery evidence and unresolved constraints]]: review is `stale`
+    - [[Cases/case-19v/Reviews/rev-r09|Read each audit finding against the accepted decision's comparisons and conditions.]]: review is `stale`
+  - Unresolved blindspot reviews (1):
+    - [[Cases/case-19v/Reviews/rev-r09|Read each audit finding against the accepted decision's comparisons and conditions.]]: verdict `gaps_identified`, freshness `stale`
   - Retrospectives (1):
-    - [[Cases/case_01a20751-966e-78f0-9f9c-f07db6650063/Retrospectives/retro_01a20751-a300-7f50-8a52-d75e4cc8f385|Retrospective at sequence 44]]: freshness `current`
+    - [[Cases/case-19v/Retrospectives/retro-34s|Retrospective at sequence 45]]: freshness `current`
   - Resume:
-    - `investigation --case case_01a20751-966e-78f0-9f9c-f07db6650063 brief --format json`
-    - `investigation --case case_01a20751-966e-78f0-9f9c-f07db6650063 frontier --format json`
+    - `investigation --case case-19v brief --format json`
+    - `investigation --case case-19v frontier --format json`

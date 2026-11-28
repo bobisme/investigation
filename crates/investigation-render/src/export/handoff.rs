@@ -356,7 +356,7 @@ impl<'i, 'a> Story<'i, 'a> {
         self.state
             .records()
             .filter(|record| record.header.id.kind() == kind && filter(record))
-            .max_by_key(|record| (record.header.acceptance_sequence, record.header.id))
+            .max_by_key(|record| self.state.order_key(record))
             .filter(|record| self.input.includes(record))
     }
 
@@ -1897,7 +1897,9 @@ impl<'s, 'i, 'a> Writer<'s, 'i, 'a> {
                  each, from its title to the evidence behind it, at the snapshot this export was \
                  rendered from, are available to the publisher.\n",
             );
-            for id in &self.named {
+            let mut named: Vec<Id> = self.named.iter().copied().collect();
+            named.sort_by_key(|id| (id.kind(), story.state.creation_rank(*id)));
+            for id in &named {
                 let _ = write!(
                     self.out,
                     "\n- {}: title, summary, full and evidence {PUBLISHER}\n",
@@ -1926,10 +1928,15 @@ impl<'s, 'i, 'a> Writer<'s, 'i, 'a> {
             .map(|reference| reference.id)
             .collect();
         self.named.extend(cited);
+        // Listed by kind, then in creation order: an ID carries no time
+        // (ADR 0026), and creation order puts a Source's original before
+        // what was derived from it.
+        let mut named: Vec<Id> = self.named.iter().copied().collect();
+        named.sort_by_key(|id| (id.kind(), story.state.creation_rank(*id)));
         // Every record has the same four pinned reads. They are printed once,
         // runnable as written on the first record listed, instead of four
         // commands per record that repeat the case and the pin.
-        let Some(example) = self.named.first().copied() else {
+        let Some(example) = named.first().copied() else {
             self.out.push_str("- No record is named above.\n");
             return self.out;
         };
@@ -1952,8 +1959,7 @@ impl<'s, 'i, 'a> Writer<'s, 'i, 'a> {
         }
         // So is the one read of an Artifact's bytes that fit it; an Artifact
         // read by its cited lines keeps a read per range.
-        let reads: Vec<(Id, Vec<Read>)> = self
-            .named
+        let reads: Vec<(Id, Vec<Read>)> = named
             .iter()
             .map(|id| (*id, story.evidence_reads(*id)))
             .collect();

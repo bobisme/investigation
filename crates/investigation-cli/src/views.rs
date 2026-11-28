@@ -1190,8 +1190,8 @@ mod tests {
     fn synopsis_uses_whole_fields_and_utf8_byte_limit() {
         let record = Record {
             header: serde_json::from_value(json!({
-                "id":"q_00000000-0000-7000-8000-000000000001",
-                "case_id":"case_00000000-0000-7000-8000-000000000002",
+                "id":"q-000000000001",
+                "case_id":"case-000000000002",
                 "schema_version":"inv.record.v0-alpha","created_by":"agent:test",
                 "actor_descriptor_self_reported":null,"created_at":"2026-01-01T00:00:00.0Z",
                 "recorded_at":"2026-01-01T00:00:00.0Z","recorded_by":"agent:test",
@@ -1210,8 +1210,8 @@ mod tests {
     fn run_summary_shows_search_coverage_counts_as_stored() {
         let record = Record {
             header: serde_json::from_value(json!({
-                "id":"run_00000000-0000-7000-8000-000000000001",
-                "case_id":"case_00000000-0000-7000-8000-000000000002",
+                "id":"run-000000000001",
+                "case_id":"case-000000000002",
                 "schema_version":"inv.record.v0-alpha","created_by":"agent:test",
                 "actor_descriptor_self_reported":null,"created_at":"2026-01-01T00:00:00.0Z",
                 "recorded_at":"2026-01-01T00:00:00.0Z","recorded_by":"agent:test",
@@ -1233,8 +1233,8 @@ mod tests {
     fn observation_with(body: Value) -> Record {
         Record {
             header: serde_json::from_value(json!({
-                "id":"obs_00000000-0000-7000-8000-000000000001",
-                "case_id":"case_00000000-0000-7000-8000-000000000002",
+                "id":"obs-000000000001",
+                "case_id":"case-000000000002",
                 "schema_version":"inv.record.v0-alpha","created_by":"agent:test",
                 "actor_descriptor_self_reported":null,"created_at":"2026-01-01T00:00:00.0Z",
                 "recorded_at":"2026-01-01T00:00:00.0Z","recorded_by":"agent:test",

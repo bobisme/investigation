@@ -10,7 +10,6 @@ use std::{
     fs, io,
     sync::atomic::{AtomicU64, Ordering},
 };
-use uuid::Uuid;
 
 struct LocalDetector;
 impl FilesystemDetector for LocalDetector {
@@ -30,11 +29,13 @@ impl Clock for FixedClock {
 }
 struct Ids(u64);
 impl IdSource for Ids {
-    fn next_uuid(&mut self) -> Uuid {
+    // The store mints through the workspace check, so the IDs are terseid
+    // IDs from numbered seeds: deterministic, and checked like real ones.
+    fn next_seed(&mut self) -> [u8; 16] {
         self.0 += 1;
-        format!("018d87fc-5234-7000-8000-{:012x}", self.0)
-            .parse()
-            .unwrap()
+        let mut seed = [0; 16];
+        seed[8..].copy_from_slice(&self.0.to_be_bytes());
+        seed
     }
 }
 

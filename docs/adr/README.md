@@ -8,14 +8,14 @@
 | [0004](0004-product-boundaries.md) | Executable name, material closure, and supported durability claims |
 | [0005](0005-milestone-a-qualification.md) | Alpha evidence, import, recovery, and qualification boundaries |
 | [0006](0006-a-gate-catalog-disposition.md) | Pilot outcome and record-type disposition |
-| [0007](0007-v1-schema-freeze.md) | Frozen public v1 contracts and compatibility |
+| [0007](0007-v1-schema-freeze.md) | Frozen public v1 contracts and compatibility (alpha replay withdrawn by ADR 0026) |
 | [0008](0008-method-pack-security.md) | Method pack security and policy inputs at promotion gates |
 | [0009](0009-incremental-vault-render.md) | Incremental vault render and the basis an unchanged note keeps |
 | [0010](0010-verified-head-checkpoints.md) | Verified-head checkpoints for journal verification |
 | [0011](0011-case-scoped-verification.md) | Case-scoped verification: a command verifies the cases it reads; reads share the coordination lock and writers are preferred (bn-2vek) |
 | [0012](0012-batched-vault-durability.md) | Vault publication in durability batches, and unchanged files known by their status |
 | [0013](0013-archive-restore-and-fork.md) | Archive restore and fork: verified staging, marker-last publication, and fork identity |
-| [0014](0014-migration-framework.md) | Workspace format in the marker, ordered migrations with a verified backup, and historical fixtures |
+| [0014](0014-migration-framework.md) | Workspace format in the marker, ordered migrations with a verified backup, and historical fixtures (pre-release fixtures retired by ADR 0026) |
 | [0015](0015-index-durability.md) | Index durability: the fully synced rollback journal stays, a rebuild syncs once and never inherits an old journal |
 | [0016](0016-byte-canonical-journal-files.md) | Journal files are the exact bytes this program writes, and `repair journal` restores witnessed bytes |
 | [0017](0017-supporting-review-answers-open-objections.md) | A supporting validation review must cite each open objection on its subject, or the objection is resolved or withdrawn first (bn-4job) |
@@ -27,3 +27,4 @@
 | [0023](0023-validity-context-applies-to-measurements.md) | Validity context applies to measurements; a recorded `validity` is the recorder's statement, and the evidence gate names `partial` (bn-32z3) |
 | [0024](0024-receipts-name-their-actor.md) | Every write's receipt names its actor and its source in the optional `attribution`, and warns when `AGENT` overrode the actor `init --actor` recorded (bn-2wct) |
 | [0025](0025-investigation-web.md) | `investigation web` is a live, read-only, local case viewer that replaces the vault as the way people read a case; derivations live in one Rust view model, its JSON is private, and the 34 data gaps are sorted (bn-13ul) |
+| [0026](0026-short-record-ids.md) | Record IDs are short `<prefix>-<base36>` terseid hashes, unique in the workspace and with no creation time; order comes from the journal, and ADR 0007's alpha replay no longer holds (bn-3sez) |

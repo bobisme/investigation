@@ -234,7 +234,7 @@ pub(crate) fn operations() -> [OperationDescriptor; 2] {
                 related: &["likelihood.resolve", "assessment.add", "conclusion.create"],
             },
             json!({
-                "claim_ref": {"id": "concl_019acd16-0000-7000-8000-000000000001", "revision": 1},
+                "claim_ref": {"id": "concl-000000000001", "revision": 1},
                 "likelihood": {
                     "estimate": "likely",
                     "resolution_condition": "The rerun scheduled for the next release reproduces the timeout."
@@ -259,9 +259,9 @@ pub(crate) fn operations() -> [OperationDescriptor; 2] {
                 related: &["likelihood.set", "observation.add"],
             },
             json!({
-                "claim_ref": {"id": "concl_019acd16-0000-7000-8000-000000000001", "revision": 2},
+                "claim_ref": {"id": "concl-000000000001", "revision": 2},
                 "outcome": "holds",
-                "evidence_refs": [{"id": "obs_019acd16-0000-7000-8000-000000000002", "revision": 1}],
+                "evidence_refs": [{"id": "obs-000000000002", "revision": 1}],
                 "rationale": "The scheduled rerun reproduced the timeout."
             }),
             validate_resolve,

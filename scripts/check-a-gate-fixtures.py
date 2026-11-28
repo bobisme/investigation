@@ -79,7 +79,7 @@ def verify_binary(binary, paths):
             original = path.read_bytes()
             receipt = call("--actor", "agent:fixture-qualification", "start", "Pilot fixture import",
                            "--attach", "-", "--command-id", f"fixture-{index}", data=original)
-            case = next(row["id"] for row in receipt["created"] if row["id"].startswith("case_"))
+            case = next(row["id"] for row in receipt["created"] if row["id"].startswith(("case_", "case-")))
             item = receipt["items"][0]
             digest = "sha256:" + hashlib.sha256(original).hexdigest()
             assert item["digest"] == digest and item["derivative_id"]

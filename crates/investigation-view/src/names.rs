@@ -276,7 +276,7 @@ pub(crate) fn stall_info(g: &Value) -> (Vec<String>, Option<u64>) {
     if ids.is_empty() {
         ids = ids_in(reason)
             .into_iter()
-            .filter(|x| !x.starts_with("case_"))
+            .filter(|x| !x.starts_with("case-"))
             .collect();
     }
     if since.is_empty() {

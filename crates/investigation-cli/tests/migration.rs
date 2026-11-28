@@ -1,8 +1,13 @@
-//! W11.15, ADR 0014: historical workspaces open, replay, `check` and render
-//! under this build; reads on them change no file; a newer required format
+//! W11.15, ADR 0014: workspaces open, replay, `check` and render under this
+//! build; reads on them change no file; a newer required format
 //! stops writes and says why; and the migration framework runs dry run
 //! first, takes and verifies a backup before any change, reverses exactly
 //! from that backup, and finishes after a stop at any step.
+//!
+//! No format has been released yet, so there is no historical workspace to
+//! keep (ADR 0026 retired the pre-release ones): the tests build small
+//! synthetic workspaces in the current format with this build ([`synthetic`]).
+//! The first release adds a workspace it wrote, kept byte for byte.
 //!
 //! No migration ships today, so the framework is exercised with a test
 //! migration ([`Probe`]) that writes one file under `cache/` and one under
@@ -33,13 +38,10 @@ use investigation_store::{
 use serde_json::{Value, json};
 
 const ACTOR: &str = "agent:migration-tester";
-const HISTORICAL: [&str; 5] = [
-    "alpha-pilot-332e69ec",
-    "alpha-pilot-37b1a42c",
-    "alpha-pilot-bb3ab553",
-    "v0-alpha-2026-11-22",
-    "v1-2026-11-24",
-];
+/// The synthetic workspaces [`synthetic`] builds: no case, one case with a
+/// question, two cases, and the Scenario C workspace with retained blobs, a
+/// rendered vault and human notes.
+const SYNTHETIC: [&str; 4] = ["empty", "one-case", "two-cases", "scenario-c"];
 /// Layout directories git does not keep.
 const LAYOUT: [&str; 10] = [
     "state/cases",
@@ -55,35 +57,108 @@ const LAYOUT: [&str; 10] = [
 ];
 const HUMAN: [&str; 3] = ["vault/Notes", "vault/Boards", "vault/Inbox"];
 
-fn historical_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/historical")
+fn repository() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Copy a historical workspace to `target` and add the empty layout
-/// directories git drops.
-fn historical(name: &str, target: &Path) -> PathBuf {
-    fn copy(from: &Path, to: &Path) {
-        fs::create_dir_all(to).unwrap();
-        for entry in fs::read_dir(from).unwrap() {
-            let path = entry.unwrap().path();
-            let destination = to.join(path.file_name().unwrap());
-            if path.is_dir() {
-                copy(&path, &destination);
-            } else {
-                fs::copy(&path, &destination).unwrap();
+/// Build the synthetic workspace `name` at `target` with this build.
+fn synthetic(name: &str, target: &Path) -> PathBuf {
+    let cwd = target.parent().unwrap();
+    let command = |key: &str, case: Value, operation: &str, payload: Value| {
+        json!({
+            "schema_version": "inv.command.v1", "actor": ACTOR, "command_id": key,
+            "case_id": case, "preconditions": [],
+            "operations": [{"op": operation, "payload": payload}],
+        })
+        .to_string()
+    };
+    let record = |input: String| {
+        let mut args = vec!["--workspace", target.to_str().unwrap()];
+        args.extend(["record", "--input", "-"]);
+        let (exit, receipt) = run_with(cwd, &args, Some(&input));
+        assert_eq!(exit, 0, "{name}: {receipt}");
+        receipt["created"][0]["id"].clone()
+    };
+    match name {
+        "scenario-c" => {
+            fn copy(from: &Path, to: &Path) {
+                fs::create_dir_all(to).unwrap();
+                for entry in fs::read_dir(from).unwrap() {
+                    let path = entry.unwrap().path();
+                    let destination = to.join(path.file_name().unwrap());
+                    if path.is_dir() {
+                        copy(&path, &destination);
+                    } else {
+                        fs::copy(&path, &destination).unwrap();
+                        let mut permissions = fs::metadata(&destination).unwrap().permissions();
+                        #[allow(clippy::permissions_set_readonly_false)]
+                        permissions.set_readonly(false);
+                        fs::set_permissions(&destination, permissions).unwrap();
+                    }
+                }
+            }
+            copy(
+                &repository().join("fixtures/vault-goldens/scenario-c/workspace"),
+                target,
+            );
+            for directory in LAYOUT.iter().chain(&HUMAN) {
+                fs::create_dir_all(target.join(directory)).unwrap();
+            }
+            for (folder, text) in [
+                (
+                    "vault/Notes",
+                    "# Reading notes\n\nThe queue choice still needs a load test.\n",
+                ),
+                ("vault/Boards", "# Board\n\n- [ ] Ask about peak traffic\n"),
+                ("vault/Inbox", "# Inbox\n\nForwarded vendor notes.\n"),
+            ] {
+                fs::write(target.join(folder).join("note.md"), text).unwrap();
+            }
+            for args in [["vault", "render"], ["repair", "index"]] {
+                let (exit, value) = run(cwd, target, &args);
+                assert_eq!(exit, 0, "{name} {args:?}: {value}");
+            }
+        }
+        _ => {
+            let (exit, value) = run_with(
+                cwd,
+                &["init", target.to_str().unwrap(), "--actor", ACTOR],
+                None,
+            );
+            assert_eq!(exit, 0, "{name}: {value}");
+            let cases = match name {
+                "empty" => 0,
+                "one-case" => 1,
+                _ => 2,
+            };
+            for n in 0..cases {
+                let case = record(command(
+                    &format!("case-{n}"),
+                    Value::Null,
+                    "case.create",
+                    json!({"mode": "explore", "title": format!("Synthetic case {n}")}),
+                ));
+                record(command(
+                    &format!("question-{n}"),
+                    case,
+                    "question.create",
+                    json!({"wording": "Why does the alarm fire late?", "importance": "normal"}),
+                ));
+            }
+            // A person's note beside the projection, which no step may touch.
+            if target.join("vault").is_dir() {
+                fs::create_dir_all(target.join("vault/Notes")).unwrap();
+                fs::write(
+                    target.join("vault/Notes/reading.md"),
+                    "# Reading notes\n\nCheck the alarm wiring first.\n",
+                )
+                .unwrap();
             }
         }
     }
-    let source = historical_root().join(name);
-    copy(&source, target);
-    for directory in LAYOUT {
-        fs::create_dir_all(target.join(directory)).unwrap();
-    }
-    if source.join("vault").is_dir() {
-        for directory in HUMAN {
-            fs::create_dir_all(target.join(directory)).unwrap();
-        }
-    }
+    // As a used workspace has it: the verdict cache's directory exists, so
+    // the first read adds files to it and changes nothing else.
+    fs::create_dir_all(target.join(VERDICTS)).unwrap();
     target.to_owned()
 }
 
@@ -280,39 +355,11 @@ fn issue_codes(check: &Value) -> Vec<String> {
 }
 
 #[test]
-fn historical_fixtures_are_kept_byte_for_byte() {
-    let root = historical_root();
-    let sums = fs::read_to_string(root.join("SHA256SUMS")).unwrap();
-    let mut listed = BTreeMap::new();
-    for line in sums.lines() {
-        let (digest, path) = line.split_once("  ").unwrap();
-        listed.insert(path.to_owned(), format!("sha256:{digest}"));
-    }
-    let mut found = BTreeMap::new();
-    for (path, (bytes, ..)) in tree(&root) {
-        if path.ends_with('/') || path == "README.md" || path == "SHA256SUMS" {
-            continue;
-        }
-        found.insert(path, hash_bytes(&bytes).to_string());
-    }
-    assert_eq!(
-        found, listed,
-        "a historical fixture changed; these are kept forever (fixtures/historical/README.md)"
-    );
-    for name in HISTORICAL {
-        assert!(
-            root.join(name).join("state/workspace.json").is_file(),
-            "{name}"
-        );
-    }
-}
-
-#[test]
-fn every_historical_fixture_opens_replays_checks_and_renders_under_this_build() {
+fn every_synthetic_workspace_opens_replays_checks_and_renders_under_this_build() {
     let directory = tempfile::tempdir().unwrap();
     let cwd = directory.path();
-    for name in HISTORICAL {
-        let workspace = historical(name, &cwd.join(name));
+    for name in SYNTHETIC {
+        let workspace = synthetic(name, &cwd.join(name));
         let before = canonical(&workspace);
         let notes = human(&workspace);
 
@@ -405,11 +452,11 @@ fn every_historical_fixture_opens_replays_checks_and_renders_under_this_build() 
 }
 
 #[test]
-fn brief_and_every_read_on_a_historical_workspace_change_no_file() {
+fn brief_and_every_read_on_a_workspace_change_no_file() {
     let directory = tempfile::tempdir().unwrap();
     let cwd = directory.path();
-    for name in HISTORICAL {
-        let workspace = historical(name, &cwd.join(name));
+    for name in SYNTHETIC {
+        let workspace = synthetic(name, &cwd.join(name));
         let copied = tree(&workspace);
         warm(cwd, &workspace);
         let warmed = tree(&workspace);
@@ -454,8 +501,8 @@ fn brief_and_every_read_on_a_historical_workspace_change_no_file() {
 fn a_newer_required_write_format_blocks_every_write_and_says_why_while_reads_work() {
     let directory = tempfile::tempdir().unwrap();
     let cwd = directory.path();
-    for name in ["alpha-pilot-332e69ec", "v1-2026-11-24"] {
-        let workspace = historical(name, &cwd.join(name));
+    for name in ["one-case", "scenario-c"] {
+        let workspace = synthetic(name, &cwd.join(name));
         // A store opened before the marker changes still refuses: a commit
         // reads the format under the lock.
         let mut early = Store::open(Workspace::open(&workspace).unwrap());
@@ -634,8 +681,8 @@ fn a_migration_runs_its_dry_run_plan_after_a_verified_backup_and_reverses_exactl
     let directory = tempfile::tempdir().unwrap();
     let cwd = directory.path();
     let registry = Probe::registry(false);
-    for name in ["alpha-pilot-bb3ab553", "v1-2026-11-24"] {
-        let workspace = historical(name, &cwd.join(name));
+    for name in ["two-cases", "scenario-c"] {
+        let workspace = synthetic(name, &cwd.join(name));
         let original = canonical(&workspace);
         let notes = human(&workspace);
         let case = case_ids(&workspace)[0].clone();
@@ -747,7 +794,7 @@ fn a_migration_stopped_at_any_step_is_accepted_or_refused_by_check_and_a_retry_f
     let directory = tempfile::tempdir().unwrap();
     let cwd = directory.path();
     let registry = Probe::registry(false);
-    let reference = historical("v1-2026-11-24", &cwd.join("reference"));
+    let reference = synthetic("scenario-c", &cwd.join("reference"));
     let original = canonical(&reference);
     let plan_id = dry_run(&reference, &registry).plan_id.unwrap();
     apply_until(&reference, &registry, &plan_id, None).unwrap();
@@ -764,7 +811,7 @@ fn a_migration_stopped_at_any_step_is_accepted_or_refused_by_check_and_a_retry_f
         (Step::Published, false),
     ];
     for (index, (step, marked)) in steps.into_iter().enumerate() {
-        let workspace = historical("v1-2026-11-24", &cwd.join(format!("stop-{index}")));
+        let workspace = synthetic("scenario-c", &cwd.join(format!("stop-{index}")));
         assert_eq!(dry_run(&workspace, &registry).plan_id.unwrap(), plan_id);
         match apply_until(&workspace, &registry, &plan_id, Some(step)) {
             Err(Stopped::Interrupted(at)) => assert_eq!(at, step),
@@ -824,7 +871,7 @@ fn a_migration_that_fails_part_way_is_refused_clearly_and_a_retry_finishes() {
     let directory = tempfile::tempdir().unwrap();
     let cwd = directory.path();
     let registry = Probe::registry(true);
-    let workspace = historical("alpha-pilot-332e69ec", &cwd.join("failing"));
+    let workspace = synthetic("one-case", &cwd.join("failing"));
     let case = case_ids(&workspace)[0].clone();
     let plan_id = dry_run(&workspace, &registry).plan_id.unwrap();
     let failure = match apply_until(&workspace, &registry, &plan_id, None) {
@@ -859,7 +906,7 @@ fn a_change_after_the_dry_run_voids_the_plan_and_nothing_is_marked_or_backed_up(
     let directory = tempfile::tempdir().unwrap();
     let cwd = directory.path();
     let registry = Probe::registry(false);
-    let workspace = historical("v1-2026-11-24", &cwd.join("changed"));
+    let workspace = synthetic("scenario-c", &cwd.join("changed"));
     let case = case_ids(&workspace)[0].clone();
     let plan_id = dry_run(&workspace, &registry).plan_id.unwrap();
     let (exit, noted) = note(cwd, &workspace, &case, "after-dry-run");
@@ -882,7 +929,7 @@ fn a_change_after_the_dry_run_voids_the_plan_and_nothing_is_marked_or_backed_up(
 fn an_unfinished_backup_is_left_alone_and_the_next_name_is_used() {
     let directory = tempfile::tempdir().unwrap();
     let registry = Probe::registry(false);
-    let workspace = historical("alpha-pilot-332e69ec", &directory.path().join("partial"));
+    let workspace = synthetic("one-case", &directory.path().join("partial"));
     let plan = dry_run(&workspace, &registry);
     // What a kill while the backup was written leaves: files, no manifest.
     fs::create_dir_all(&plan.default_backup).unwrap();
@@ -904,7 +951,7 @@ fn an_unfinished_backup_is_left_alone_and_the_next_name_is_used() {
 
     // A named backup directory that holds something else is refused, and
     // nothing changes.
-    let other = historical("alpha-pilot-bb3ab553", &directory.path().join("named"));
+    let other = synthetic("two-cases", &directory.path().join("named"));
     let plan = dry_run(&other, &registry);
     let named = directory.path().join("occupied");
     fs::create_dir_all(&named).unwrap();
@@ -932,7 +979,7 @@ fn an_unfinished_backup_is_left_alone_and_the_next_name_is_used() {
 fn a_migration_this_program_does_not_know_is_refused_clearly() {
     let directory = tempfile::tempdir().unwrap();
     let cwd = directory.path();
-    let workspace = historical("v1-2026-11-24", &cwd.join("unknown"));
+    let workspace = synthetic("scenario-c", &cwd.join("unknown"));
     set_format(
         &workspace,
         json!({"version": 1, "read_requires": 1, "write_requires": 1, "migrating": {

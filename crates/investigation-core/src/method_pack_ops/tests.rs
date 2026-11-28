@@ -1,5 +1,4 @@
 use serde_json::json;
-use uuid::Uuid;
 
 use super::*;
 use crate::{
@@ -23,11 +22,16 @@ modes = ["explore"]
 struct Ids(u64);
 
 impl IdSource for Ids {
-    fn next_uuid(&mut self) -> Uuid {
+    fn next_seed(&mut self) -> [u8; 16] {
+        unreachable!("numbered IDs need no seed")
+    }
+    fn next_id_unless(
+        &mut self,
+        kind: crate::identity::Kind,
+        _: &dyn Fn(crate::identity::Id) -> bool,
+    ) -> Result<crate::identity::Id, crate::identity::IdError> {
         self.0 += 1;
-        format!("018d87fc-5234-7000-8000-{:012x}", self.0)
-            .parse()
-            .unwrap()
+        crate::identity::numbered(kind, self.0)
     }
 }
 
@@ -63,7 +67,7 @@ impl Fixture {
             catalog: standard_catalog(),
             ids: Ids::default(),
             state: State::default(),
-            case_id: "case_018d87fc-5234-7000-8000-000000000001".parse().unwrap(),
+            case_id: "case-000000000001".parse().unwrap(),
             commands: 0,
         };
         let accepted = fixture
@@ -362,7 +366,7 @@ fn resolution_uses_only_pinned_bytes_and_reports_unavailable_packs() {
         version: "1.0.0".into(),
         digest: digest(PACK_V1.as_bytes()),
         artifact_ref: RevisionRef {
-            id: "art_018d87fc-5234-7000-8000-000000000009".parse().unwrap(),
+            id: "art-000000000009".parse().unwrap(),
             revision: 1,
         },
         reason: "r".into(),

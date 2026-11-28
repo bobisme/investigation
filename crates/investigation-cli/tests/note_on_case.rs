@@ -65,7 +65,7 @@ fn one_case(cwd: &Path) -> String {
         0,
     );
     let shown = json(cwd, &["brief"], 0).to_string();
-    let start = shown.find("\"case_").unwrap() + 1;
+    let start = shown.find("\"case-").unwrap() + 1;
     shown[start..].split('"').next().unwrap().to_owned()
 }
 
@@ -98,7 +98,7 @@ fn the_first_note_on_a_one_case_workspace_is_on_that_case() {
     let warning = format!("--on was omitted, so the note is on the selected case {case}.");
     assert_eq!(receipt["warnings"][0], warning.as_str());
     let annotation = receipt["created"][0]["id"].as_str().unwrap();
-    assert!(annotation.starts_with("ann_"), "{receipt}");
+    assert!(annotation.starts_with("ann-"), "{receipt}");
     let (subject, role) = subject_of(cwd, &case, annotation);
     assert_eq!(subject, case.as_str());
     // Still a note: no evidentiary standing.

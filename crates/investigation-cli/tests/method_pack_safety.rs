@@ -401,7 +401,7 @@ fn instruction_like_card_text_is_attributed_data_and_never_run() {
     assert!(
         !next
             .to_string()
-            .contains("\"content_trust\":\"case_evidence\"")
+            .contains("\"content_trust\":\"case-evidence\"")
     );
     let list = env.run(&["method", "list", "--json"], None, 0);
     assert_eq!(list["packs"][1]["pack_id"], "hostile");

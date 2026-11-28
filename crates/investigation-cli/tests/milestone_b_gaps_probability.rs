@@ -191,7 +191,7 @@ fn overlapping_hypotheses_are_accepted_and_no_probability_is_required_or_emitted
         );
         assert_eq!(
             receipt["created"][0]["id"].as_str().unwrap()[..4].to_owned(),
-            "hyp_"
+            "hyp-"
         );
         assert!(
             receipt["warnings"].as_array().is_none_or(Vec::is_empty),
@@ -392,7 +392,8 @@ fn a_sensitivity_result_names_the_weight_range_that_reverses_the_order_without_a
         exact["weight"]["uncertainty"],
         json!({"low":"1","high":"1"})
     );
-    // The sensitivity pair names both options it compares.
+    // The sensitivity pair names both options it compares, in the order
+    // they were created.
     let named: Vec<_> = pair["option_refs"]
         .as_array()
         .unwrap()
@@ -427,7 +428,7 @@ fn scenario_c_reversal_conditions_name_the_assumption_and_no_probability_appears
     let state = snapshot.cases().next().unwrap().state();
     let mut conditions = 0;
     for record in state.records() {
-        if !record.header.id.to_string().starts_with("dec_") {
+        if !record.header.id.to_string().starts_with("dec-") {
             continue;
         }
         let shown = read(&["show", &record.header.id.to_string(), "--depth", "full"]);
@@ -441,7 +442,7 @@ fn scenario_c_reversal_conditions_name_the_assumption_and_no_probability_appears
                 reversal["assumption_ref"]["id"]
                     .as_str()
                     .unwrap()
-                    .starts_with("asm_")
+                    .starts_with("asm-")
             );
             assert!(reversal["criterion_ref"].is_object() && reversal["option_ref"].is_object());
             assert_eq!(
@@ -453,7 +454,7 @@ fn scenario_c_reversal_conditions_name_the_assumption_and_no_probability_appears
     assert!(conditions > 0, "scenario C records a reversal condition");
     let assumption = state
         .records()
-        .find(|record| record.header.id.to_string().starts_with("asm_"))
+        .find(|record| record.header.id.to_string().starts_with("asm-"))
         .unwrap();
     assert_eq!(
         assumption.body["claim"],
@@ -473,7 +474,7 @@ fn scenario_c_reversal_conditions_name_the_assumption_and_no_probability_appears
             && text.contains("A peak-traffic cost measurement favors the managed queue")
         {
             assert!(
-                text.contains("Assumptions/asm_")
+                text.contains("Assumptions/asm-")
                     && text.contains("|Traffic stays below 2500000 jobs per day]]"),
                 "{text}"
             );

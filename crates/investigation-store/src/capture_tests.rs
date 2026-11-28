@@ -218,8 +218,7 @@ fn begin_can_record_into_an_existing_case() {
     assert!(fixture.store.check().unwrap().integrity_ok());
 
     let mut missing = declaration("run-0003/begin", "run-0003");
-    missing.target =
-        DeclarationTarget::Existing("case_019acd16-0000-7000-8000-000000000009".parse().unwrap());
+    missing.target = DeclarationTarget::Existing("case-000000000009".parse().unwrap());
     let error = fixture.store.declare_capture(&missing).unwrap_err();
     assert_eq!(error.error.code, ErrorCode::CaseRequired);
     assert_eq!(error.error.path.as_deref(), Some("/case_id"));

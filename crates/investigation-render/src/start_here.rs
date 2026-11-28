@@ -366,7 +366,8 @@ fn of_kind<'a>(notes: &NoteContext<'a>, kind: Kind) -> Vec<&'a Record> {
         .records()
         .filter(|record| record.header.id.kind() == kind && notes.visible(record))
         .collect();
-    found.sort_by_key(|record| (record.header.acceptance_sequence, record.header.id));
+    let state = notes.case().state();
+    found.sort_by_key(|record| state.order_key(record));
     found
 }
 
@@ -470,7 +471,7 @@ mod tests {
     const TIME: &str = "2026-11-21T22:00:00.000Z";
 
     fn id(kind: Kind, case: u64, n: u64) -> Id {
-        format!("{}_018d87fc-5234-7000-8000-{case:04}{n:08}", kind.prefix())
+        format!("{}-{case:04}{n:08}", kind.prefix())
             .parse()
             .unwrap()
     }

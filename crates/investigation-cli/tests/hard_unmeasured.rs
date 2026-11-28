@@ -50,7 +50,7 @@ fn records(root: &Path) -> (String, Vec<(Value, Value)>) {
     let snapshot = VerifiedSnapshot::read(&mut fixtures::open(root)).unwrap();
     let cases: Vec<_> = snapshot.cases().collect();
     assert_eq!(cases.len(), 1);
-    let mut found: Vec<(Value, Value)> = cases[0]
+    let found: Vec<(Value, Value)> = cases[0]
         .state()
         .records()
         .map(|record| {
@@ -60,7 +60,8 @@ fn records(root: &Path) -> (String, Vec<(Value, Value)>) {
             )
         })
         .collect();
-    found.sort_by(|left, right| left.0["id"].as_str().cmp(&right.0["id"].as_str()));
+    // `records()` gives each kind in creation order, the order the audit
+    // lists refs in (ADR 0026).
     (cases[0].case_id().to_string(), found)
 }
 
@@ -68,7 +69,7 @@ fn criterion(records: &[(Value, Value)], name: &str) -> (Value, Value) {
     records
         .iter()
         .find(|(reference, body)| {
-            reference["id"].as_str().unwrap().starts_with("crit_") && body["name"] == name
+            reference["id"].as_str().unwrap().starts_with("crit-") && body["name"] == name
         })
         .cloned()
         .unwrap()
@@ -79,7 +80,7 @@ fn cells(records: &[(Value, Value)], criterion: &Value) -> Vec<Value> {
     records
         .iter()
         .filter(|(reference, body)| {
-            reference["id"].as_str().unwrap().starts_with("cmp_")
+            reference["id"].as_str().unwrap().starts_with("cmp-")
                 && body["criterion_ref"]["id"] == criterion["id"]
         })
         .map(|(reference, _)| reference.clone())
@@ -220,7 +221,7 @@ fn scenario_c_reports_the_hard_criterion_whose_cells_cite_its_superseded_thresho
         after
             .iter()
             .find(|(reference, body)| {
-                reference["id"].as_str().unwrap().starts_with("opt_")
+                reference["id"].as_str().unwrap().starts_with("opt-")
                     && body["description"] == description
             })
             .unwrap()

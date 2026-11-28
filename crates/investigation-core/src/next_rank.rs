@@ -1644,9 +1644,7 @@ mod tests {
     use serde_json::json;
 
     fn id(prefix: &str, n: u64) -> Id {
-        format!("{prefix}_018d87fc-5234-7000-8000-{n:012x}")
-            .parse()
-            .unwrap()
+        format!("{prefix}-{n:012x}").parse().unwrap()
     }
 
     fn reference(id: Id) -> Value {

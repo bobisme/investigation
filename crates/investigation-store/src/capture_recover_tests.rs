@@ -311,9 +311,7 @@ fn a_finalized_handle_reports_its_original_receipt_also_after_staging_is_gone() 
 #[test]
 fn an_undeclared_handle_is_an_unknown_reference() {
     let mut fixture = fixture();
-    let unknown: Id = "handle_01936f0e-7c6a-7d3e-8a1b-0123456789ab"
-        .parse()
-        .unwrap();
+    let unknown: Id = "handle-16hh76dx".parse().unwrap();
     let failure = fixture.store.capture_recovery(Some(unknown)).unwrap_err();
     assert_eq!(
         code_and_path(&failure),

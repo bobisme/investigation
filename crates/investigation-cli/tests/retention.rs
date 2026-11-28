@@ -792,8 +792,9 @@ fn finalized_capture_staging_holds_withdrawn_bytes_until_it_is_retired() {
     let mut artifact = None;
     for entry in fs::read_dir(root.join("state/cases").join(&case).join("events")).unwrap() {
         let text = fs::read_to_string(entry.unwrap().path()).unwrap();
-        for (index, _) in text.match_indices("art_") {
-            let id = &text[index..index + 40];
+        for (index, _) in text.match_indices("\"art-") {
+            let rest = &text[index + 1..];
+            let id = &rest[..rest.find('"').unwrap()];
             let shown = run(
                 root,
                 &["--case", &case, "show", id, "--depth", "full"],

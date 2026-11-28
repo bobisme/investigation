@@ -67,7 +67,7 @@ const RELATED: &[&str] = &[
 ];
 
 pub(crate) fn operations() -> [OperationDescriptor; 3] {
-    let plan = json!({"id": "ann_019acd16-0000-7000-8000-000000000001", "revision": 1});
+    let plan = json!({"id": "ann-000000000001", "revision": 1});
     let definition = json!({
         "title": "Reproduction conditions by component",
         "plan_kind": "general",
@@ -143,7 +143,7 @@ pub(crate) fn operations() -> [OperationDescriptor; 3] {
             json!({"plan_ref": plan, "links": [{
                 "cell": {"condition": "warm_restart", "component": "cache"},
                 "state": "observed_positive",
-                "record_refs": [{"id": "run_019acd16-0000-7000-8000-000000000002", "revision": 1}],
+                "record_refs": [{"id": "run-000000000002", "revision": 1}],
                 "rationale": "The failure reproduced on the second warm restart."
             }]}),
             validate_link,
