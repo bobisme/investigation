@@ -10,6 +10,7 @@ python3 scripts/release-trial.py adapter-check --backend-command 'ADAPTER ARGS' 
 python3 scripts/release-trial.py plan --split sealed --bin RC --binary-commit SHA --output /outside/repo/trial \
   --model MODEL-A --model MODEL-B --seed SEED --backend command --backend-command 'ADAPTER ARGS' \
   --adapter-sha256 REVIEWED-SHA --opened /outside/repo/opened --trial-tasks /outside/repo/opened/trial-tasks/trial-tasks.json
+python3 scripts/release-trial.py plan … --model MODEL-C --exploratory 'REASON'                  # one model; never gate evidence
 python3 scripts/release-trial.py run /outside/repo/trial --opened /outside/repo/opened
 python3 scripts/release-trial.py grade /outside/repo/trial --opened /outside/repo/opened
 python3 scripts/release-trial.py verify /outside/repo/trial
@@ -46,6 +47,8 @@ Tasks 9 and 10 are graded on journals, and their specifications define no notes 
 - **Schedule.** The plan stores the seed and every assignment. See [Schedule](#schedule).
 
 The sealed split refuses the following: the stub backend, fewer than two models, a trial directory inside the repository, an opened bundle inside the repository, a missing bubblewrap sandbox or syscall trace, and a command adapter that fails the [conformance checks](#adapter-conformance), lives inside the repository or has no `--adapter-sha256`. It also needs either `--trial-tasks FILE` or an explicit `--families-only`. It checks that the primary assignment count equals the preregistered 672.
+
+**Exploratory plans.** `plan --exploratory REASON` marks a plan as exploratory. Use it to try a model that is not one of the two pinned models. An exploratory plan may use one model on the sealed split, and the 672 check does not apply. The plan records `"exploratory": true`, the reason and `"gate_evidence": false`, and its `purpose` starts with `EXPLORATORY: not gate evidence`. `grade`, `verify`, `grades/summary.json` and `grades/reconcile.json` carry the same label. The gate's pass rule must call `gate_evidence(plan)` (or `admit_to_gate(trial)`) first. It refuses an exploratory plan and a development plan, and it admits a sealed plan without the flag. A plan made without the flag is unchanged: it has none of these fields. An exploratory run is still a full run, so every other sealed rule applies to it.
 
 **Trial-task file.** `--trial-tasks FILE` lists task 5–10 instances as `{"5": [paths], ..., "10": [paths]}`, with two optional keys: `source_root`, the directory that holds task 5–7 sources as `<family>/<variant>/`, and `key_root`, the base of each task 5–7 `key`. Relative paths are relative to the file. Without them, sources come from `fixtures/development/trial-tasks/` and keys from the repository, as in development. The plan stores the absolute paths and the roots.
 
@@ -201,6 +204,7 @@ The checks also confirm these points:
 - The frozen tree is read-only, refuses a rerun, and an edited record fails `verify`.
 - A CLI-arm family run completes when the stub also reports 100,000 cached input tokens per turn. The cached input is recorded and is not counted against the budget.
 - A sealed `plan` and `run` refuse `ADAPTER_DEBUG_DIR`, and a development trial accepts it. A failing `--before-each` stops a run before the assignment starts and logs the stop. A passing one lets the assignment run and sees its ID.
+- A one-model sealed plan is refused without `--exploratory` and accepted with it. An exploratory development trial carries the label in its plan, `grade`, summary, reconciliation and `verify` outputs, and the gate's admission rule refuses it. The normal dry run's plan and outputs carry no exploratory field.
 
 The stub's placeholder answers score 0, apart from an incidental citation hit on task 8. The mechanics graders give the expected results for a participant that only reads: the task 5 and task 7 journal checks pass because nothing was written; task 6 passes in the notes arm, where the stub's appended line triggers the fault and the colleague's line survives, and fails in the CLI arm, where the conclusion was never brought up to date; task 8 fails on the missing caveat; and the task 9 and 10 checks fail because no review or closure was recorded. These scores are not results. They show only that every grader runs on real run records. `--sandbox none` runs the same dry run without isolation or a trace, and the self-test passes in that mode as well. CI hosts without a usable bubblewrap use that mode automatically.
 

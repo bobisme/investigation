@@ -159,6 +159,49 @@ class HarnessError(Exception):
     pass
 
 
+# An exploratory plan (`plan --exploratory REASON`) may use one model on the sealed split. It is never
+# gate evidence: grade, verify and the summary say so, and gate_evidence() is the gate's admission rule.
+EXPLORATORY_LABEL = "EXPLORATORY: not gate evidence"
+
+
+def gate_evidence(plan):
+    """Whether a trial's plan may count toward the release gate, and why not. The gate's pass rule (the
+    preregistered analysis, W14.13) calls this first and refuses any plan for which it is False:
+    an exploratory plan, or a development dry run."""
+    if plan.get("exploratory"):
+        return {"gate_evidence": False, "reason": f"{EXPLORATORY_LABEL} ({plan.get('exploratory_reason')})"}
+    if plan.get("split") != "sealed":
+        return {"gate_evidence": False, "reason": "a development dry run supports no claim"}
+    return {"gate_evidence": True, "reason": None}
+
+
+def admit_to_gate(directory):
+    """The gate's admission check for a trial directory: raises HarnessError unless its plan may count."""
+    found = gate_evidence(read_json(Path(directory) / "plan.json"))
+    if not found["gate_evidence"]:
+        raise HarnessError(f"this trial is not gate evidence: {found['reason']}")
+    return found
+
+
+def exploratory_label(plan):
+    """The fields an exploratory plan adds to grade, verify and summary outputs; empty otherwise, so
+    outputs for other plans are unchanged."""
+    if not plan.get("exploratory"):
+        return {}
+    return {"exploratory": True, "gate_evidence": False, "label": EXPLORATORY_LABEL,
+            "exploratory_reason": plan.get("exploratory_reason")}
+
+
+def check_model_count(split, models, exploratory):
+    """The sealed split needs the two preregistered models unless the plan is exploratory, which may
+    use one (or more) and must state why."""
+    if exploratory is not None and not str(exploratory).strip():
+        raise HarnessError("--exploratory needs a stated reason")
+    if split == "sealed" and len(models) < 2 and exploratory is None:
+        raise HarnessError("the preregistration requires two pinned models (a one-model sealed plan must be "
+                           "--exploratory, and is then not gate evidence)")
+
+
 # --- Small helpers -------------------------------------------------------------------------------
 
 
@@ -1450,8 +1493,9 @@ def make_plan(args):
             raise HarnessError("a sealed trial directory must be outside the repository")
         if args.backend == "stub":
             raise HarnessError("the stub backend is for development dry runs only")
-        if len(args.model) < 2:
-            raise HarnessError("the preregistration requires two pinned models")
+    exploratory = getattr(args, "exploratory", None)
+    check_model_count(args.split, args.model, exploratory)
+    if args.split == "sealed":
         if args.trial_tasks is None and not args.families_only:
             raise HarnessError("give --trial-tasks with the sealed task 5-10 instances, or --families-only")
     if len(set(args.model)) != len(args.model):
@@ -1523,7 +1567,7 @@ def make_plan(args):
     family_assignments = sum(item["task_type"] == "family" and item["primary"] for item in assignments)
     if args.split == "sealed":
         expected = case_set.manifest["preregistration"]["paired_arm_assignments"]
-        if len(args.model) == 2 and family_assignments != expected:
+        if len(args.model) == 2 and exploratory is None and family_assignments != expected:
             raise HarnessError(f"{family_assignments} primary assignments, the preregistration has {expected}")
     plan = {
         "schema_version": PLAN_SCHEMA, "created_at": now(), "split": args.split, "seed": args.seed,
@@ -1559,6 +1603,11 @@ def make_plan(args):
                    "by_task_and_arm": {f"{task}/{arm}": count for (task, arm), count in sorted(counts.items())}},
         "assignments": assignments,
     }
+    if exploratory is not None:
+        plan["purpose"] = f"{EXPLORATORY_LABEL}; {plan['purpose']}"
+        plan["exploratory"] = True
+        plan["exploratory_reason"] = str(exploratory).strip()
+        plan["gate_evidence"] = False
     write_new(output / "plan.json", plan)
     (output / "plan.sha256").write_text(sha_file(output / "plan.json") + "\n", encoding="utf-8")
     (output / "runs").mkdir()
@@ -1808,11 +1857,12 @@ def grade_trial(directory, opened=None, seed=8103):
             "cost_total": record["cost"]["total"] if record else None,
         })
     write_new(grades / "graded-runs.json", graded)
-    reconcile = reconciliation(trial, planned, records, reused)
+    label = exploratory_label(trial.plan)
+    reconcile = {**label, **reconciliation(trial, planned, records, reused)}
     write_new(grades / "reconcile.json", reconcile)
-    write_new(grades / "summary.json", summary(graded))
+    write_new(grades / "summary.json", {**label, **summary(graded, label)})
     frozen = freeze(trial.dir)
-    return {"graded": len(graded), "reconcile": reconcile, "frozen_digest": frozen["digest"]}
+    return {**label, "graded": len(graded), "reconcile": reconcile, "frozen_digest": frozen["digest"]}
 
 
 def mech_pass(result):
@@ -1832,7 +1882,7 @@ def reconciliation(trial, planned, records, reused):
             "complete": not missing and not reused}
 
 
-def summary(graded):
+def summary(graded, label=None):
     groups = {}
     for row in graded:
         a = row["assignment"]
@@ -1865,8 +1915,11 @@ def summary(graded):
         row["mean_cost"] = {field: (round(sum(values) / len(values), 1) if values else None)
                             for field, values in group.items() if isinstance(values, list)}
         rows.append(row)
-    return {"note": "Descriptive counts with denominators. The preregistered analysis (paired, "
-                    "family-clustered intervals) is W14.13 and reads graded-runs.json.", "rows": rows}
+    note = ("Descriptive counts with denominators. The preregistered analysis (paired, "
+            "family-clustered intervals) is W14.13 and reads graded-runs.json.")
+    if label:
+        note = f"{label['label']} ({label['exploratory_reason']}). " + note
+    return {"note": note, "rows": rows}
 
 
 # --- Freezing ------------------------------------------------------------------------------------
@@ -1911,7 +1964,11 @@ def verify(directory):
     digest = sha_bytes(json.dumps(files, sort_keys=True).encode())
     expected = frozen["manifest"]
     changed = sorted(name for name in expected.keys() & files.keys() if expected[name] != files[name])
-    return {"ok": digest == frozen["digest"] and not changed and files.keys() == expected.keys(),
+    try:
+        label = exploratory_label(read_json(directory / "plan.json"))
+    except (OSError, ValueError):
+        label = {}
+    return {**label, "ok": digest == frozen["digest"] and not changed and files.keys() == expected.keys(),
             "digest": digest, "frozen_digest": frozen["digest"], "changed": changed,
             "missing": sorted(expected.keys() - files.keys()), "added": sorted(files.keys() - expected.keys())}
 
@@ -1923,7 +1980,7 @@ def dry_run(binary, output, models=("dry-run-a",), seed=1405, parallel=1, sandbo
     args = argparse.Namespace(split="development", bin=binary, binary_commit=git_head(), output=output,
                               model=list(models), seed=seed, backend="stub", backend_command=None, opened=None,
                               trial_tasks=None, families_only=False, secondary=[], sandbox=sandbox, trace=trace,
-                              adapter_sha256=[])
+                              adapter_sha256=[], exploratory=None)
     directory = make_plan(args)
     run_trial(directory, parallel=parallel, quiet=quiet)
     graded = grade_trial(directory)
@@ -2059,6 +2116,52 @@ def operator_gates_self_test(trial, scratch, check):
     record = trial / "runs" / target["id"] / "run.json"
     check("before_each_passes_and_names_the_assignment", marker.is_file() and marker.read_text() == target["id"]
           and record.is_file() and read_json(record)["status"] == "completed")
+
+
+def exploratory_self_test(binary, scratch, sandbox, check):
+    """`plan --exploratory` (bn-1web): one model is allowed on the sealed split only with the flag and a
+    reason; the plan, grade, summary, reconcile and verify outputs say it is not gate evidence; and the
+    gate's admission rule refuses it while it admits a sealed plan without the flag."""
+    def refusal(*arguments):
+        try:
+            check_model_count(*arguments)
+            return None
+        except HarnessError as error:
+            return str(error)
+    check("sealed_one_model_refused_without_exploratory",
+          "two pinned models" in (refusal("sealed", ["m1"], None) or ""), refusal("sealed", ["m1"], None))
+    check("sealed_one_model_allowed_when_exploratory", refusal("sealed", ["m1"], "probe a third model") is None)
+    check("exploratory_needs_a_reason", "reason" in (refusal("sealed", ["m1"], "  ") or ""))
+    check("sealed_two_models_unchanged", refusal("sealed", ["m1", "m2"], None) is None)
+    check("gate_admits_a_sealed_plan_without_the_flag", gate_evidence({"split": "sealed"})["gate_evidence"])
+    check("gate_refuses_an_exploratory_plan", not gate_evidence(
+        {"split": "sealed", "exploratory": True, "exploratory_reason": "x"})["gate_evidence"])
+    check("gate_refuses_a_development_plan", not gate_evidence({"split": "development"})["gate_evidence"])
+
+    args = argparse.Namespace(split="development", bin=binary, binary_commit=git_head(), output=str(scratch),
+                              model=["m1"], seed=11, backend="stub", backend_command=None, opened=None,
+                              trial_tasks=None, families_only=False, secondary=[], sandbox=sandbox, trace="auto",
+                              adapter_sha256=[], exploratory="self-test: a one-model exploratory plan")
+    directory = make_plan(args)
+    plan = read_json(directory / "plan.json")
+    check("exploratory_plan_marked", plan.get("exploratory") is True and plan.get("gate_evidence") is False
+          and plan["exploratory_reason"].startswith("self-test") and plan["purpose"].startswith(EXPLORATORY_LABEL),
+          {key: plan.get(key) for key in ("exploratory", "exploratory_reason", "gate_evidence", "purpose")})
+    target = next(item for item in plan["assignments"] if item["task_type"] == "lookup")
+    run_trial(directory, only={target["id"]}, quiet=True)
+    graded = grade_trial(directory)
+    labelled = [graded, read_json(directory / "grades/summary.json"), read_json(directory / "grades/reconcile.json"),
+                verify(directory)]
+    check("exploratory_outputs_labelled", all(item.get("exploratory") is True and item.get("gate_evidence") is False
+                                              and item.get("label") == EXPLORATORY_LABEL for item in labelled)
+          and read_json(directory / "grades/summary.json")["note"].startswith(EXPLORATORY_LABEL),
+          [{key: item.get(key) for key in ("exploratory", "gate_evidence", "label")} for item in labelled])
+    check("exploratory_trial_still_verifies", labelled[3]["ok"], labelled[3])
+    try:
+        admit_to_gate(directory)
+        check("gate_admission_refuses_the_exploratory_trial", False)
+    except HarnessError as error:
+        check("gate_admission_refuses_the_exploratory_trial", EXPLORATORY_LABEL in str(error), str(error))
 
 
 def adapter_self_test(scratch, adapter, check):
@@ -2287,6 +2390,7 @@ def self_test(binary, keep=None, sandbox="auto"):
         adapter_self_test(scratch, adapter, check)
         gated = budget_meter_self_test(binary, scratch / "budget-meter", sandbox, check)
         operator_gates_self_test(gated, scratch / "operator-gates", check)
+        exploratory_self_test(binary, scratch / "exploratory", sandbox, check)
         trial_task_self_test(scratch / "trial-tasks", check)
         key_file = next((DRY_RUN / "keys").glob("*.json"))
         shutil.copyfile(key_file, work / "copied.json")
@@ -2350,6 +2454,9 @@ def self_test(binary, keep=None, sandbox="auto"):
         check("mechanics_without_errors", not errors, [path.name for path in errors])
         verified = verify(directory)
         check("frozen_verifies", verified["ok"], verified)
+        check("plan_without_exploratory_unchanged", not {"exploratory", "exploratory_reason", "gate_evidence"} & (
+            set(plan) | set(verified) | set(read_json(directory / "grades/summary.json"))
+            | set(read_json(directory / "grades/reconcile.json"))) and not plan["purpose"].startswith(EXPLORATORY_LABEL))
         try:
             Trial(directory)
             check("frozen_refuses_rerun", False)
@@ -2397,6 +2504,9 @@ def main():
     plan.add_argument("--secondary", action="append", default=[], choices=sorted(SECONDARY))
     plan.add_argument("--sandbox", choices=("auto", "bwrap", "none"), default="auto")
     plan.add_argument("--trace", choices=("auto", "strace", "none"), default="auto")
+    plan.add_argument("--exploratory", metavar="REASON",
+                      help="mark the plan exploratory, with this reason: it may use one model on the sealed split, "
+                           "and it is never gate evidence")
     run = commands.add_parser("run", help="run planned assignments that have no record yet")
     run.add_argument("trial")
     run.add_argument("--only", action="append", default=[])
@@ -2428,7 +2538,10 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "plan":
-            print(make_plan(args))
+            output = make_plan(args)
+            if args.exploratory is not None:
+                print(f"release-trial: {EXPLORATORY_LABEL}", file=sys.stderr)
+            print(output)
         elif args.command == "run":
             try:
                 run_trial(args.trial, set(args.only), args.parallel, args.opened, args.backend_command,

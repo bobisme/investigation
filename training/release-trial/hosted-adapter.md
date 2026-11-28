@@ -10,6 +10,8 @@ This page is a recipe. The repository ships no host-specific adapter (see [Backe
 | `hosts/claude-2.1.332` | A copy of the Claude Code binary, read-only. |
 | `hosts/codex-0.172.0/` | A copy of the Codex release tree, read-only. |
 | `hosts/codex-0.172.0.json` | The size and SHA-256 of every file in that tree. |
+| `hosts/pi-1.7.0/` | Adapter 3 only: a copy of the files pi 1.7.0 loads (`bin/bun`, `package.json`, `dist/bundle/`), read-only. |
+| `hosts/pi-1.7.0.json` | The size, mode and SHA-256 of every file in that tree. |
 | `verify_clean.py` | The credential check for a run's outputs. |
 | `check_pipes.py` | A check that sandbox files of any size arrive whole through their pipes. It uses no login and calls no model. |
 
@@ -21,6 +23,7 @@ The binaries are copies so that an automatic update of either CLI cannot change 
 |---|---|---|---|
 | `haiku` | `claude -p` | `claude-haiku-5-5` (pinned; the alias resolved to it on 2026-11-25) | `low` |
 | `gpt-6-luna` | `codex exec` | `gpt-6-luna` | `low` |
+| `inkling-2-mini` (adapter 3, exploratory only) | `pi --print` | `ingine/inkling`, served as `inkling-2-mini-abliterated` | thinking `medium` |
 
 The adapter uses each host as a completion engine. The host gets no tools of its own:
 - Claude runs with `--tools ""`, an empty strict MCP configuration and no setting sources. It writes nothing outside the sandbox's tmpfs home (`--no-session-persistence`).
@@ -86,19 +89,51 @@ release-trial.py run TRIAL --opened OPENED --backend-command "…" --before-each
 
 The pause falls between assignments only, never inside one. `--before-each` refuses `--parallel`.
 
+## Adapter 3: the exploratory inkling host (bn-1web)
+
+Adapter 3 adds one model, `inkling-2-mini`. It serves `haiku` and `gpt-6-luna` exactly as adapter 2 does. A plan that uses `inkling-2-mini` must be `--exploratory` (see [Exploratory plans](protocol.md#plan-what-is-frozen-before-any-run)), so its runs are never gate evidence.
+
+**Host.** `inkling-2-mini` is the owner's RunPod deployment. pi reaches it as provider `ingine`, model `inkling`, through the owner's SSH tunnel at `http://127.0.0.1:8003/v1`. The server is OpenAI-compatible. Its `/models` answers without a key and lists `inkling-2-mini-abliterated`, with no revision. The weights are therefore not hash-pinned. `describe` says so and records what `/models` reports. Every reply must name `inkling-2-mini-abliterated` as its `responseModel`, or the adapter refuses it.
+
+**pi as a completion host.** The adapter runs pi 1.7.0 with its pinned bun, in the same bubblewrap sandbox as the other hosts. The flags are `--print --mode json --no-session --no-tools --no-extensions --no-mcp --no-skills --no-prompt-templates --no-themes --no-context-files --no-approve --offline`. A settings file in the tmpfs home turns off pi's retries and compaction. The system prompt (`--system-prompt`) holds the adapter's protocol, the agent's system instructions, the tool list and the reply format. The prompt holds the conversation, one JSON message per line, and a closing line, as in the Codex layout. pi could resume a session file, but its sessions store their own system messages, so one prompt keeps the request exactly what the adapter writes.
+
+**Checks on every call.** pi's JSON output records the request's system message. The adapter refuses a call unless that message holds only the adapter's prompt and pi's `<cwd>` line. It also refuses a reply from another provider or model, a reply with a block other than text and thinking, and a pi error. A probe with an `AGENTS.md`, a `CLAUDE.md` and a skill planted in `/work` and in the home showed this. Without the flags, pi put the files into the system prompt. With the flags, the system message held only the two sections, and pi opened none of the context files. pi still listed the skill directories and opened the planted `SKILL.md` files, but put nothing from them in the prompt. The adapter's tmpfs home holds no skills. A trace of one adapter call showed one program (`/opt/pi/bin/bun`), one connection (`127.0.0.1:8003`), and no file read outside the pinned tree, the system and the tmpfs home.
+
+**Credential.** pi's key for `ingine` is in `~/.pi/agent/models.json`, as `!cat ~/.config/inkling/api-key`. The adapter reads that file itself and runs no command. It refuses any other command form. It passes only the `ingine` entry, with the key in it, through a pipe into the sandbox's tmpfs home. No other provider and no `auth.json` reach the sandbox. The key is scrubbed from all output. `verify_clean.py --pi` also looks for it, and fails if it cannot resolve it.
+
+**Pinning.** The command line adds `--pi $A/hosts/pi-1.7.0/dist/bundle/cli.js --pi-manifest $A/hosts/pi-1.7.0.json`. Without them, the adapter serves only `haiku` and `gpt-6-luna`. The plan pins `cli.js` and the manifest. The adapter checks the pi tree against the manifest: size, mode and write permission on every call, and SHA-256 at `describe`. The tree holds the files a traced call loaded (`package.json` and the bundle), plus bun.
+
+**Metering.** pi reports the server's usage. `prompt_eval_count` is `usage.input` plus `usage.cacheWrite`, `prompt_eval_cached_count` is `usage.cacheRead`, and `eval_count` is `usage.output`, reasoning included. pi's `input` is the prompt tokens less the cached tokens. The server reported no cached tokens in the checks, so all input counts against the budget. A pi call that runs past 60 s is stopped and tried once more, as for Codex. Each reply lists `served_models`, one per call.
+
+**Login check.** The `ingine` key does not expire. With `--pi`, `--check-login` reports pi as not applicable and checks only the Claude and Codex logins.
+
+### Development dry run with adapter 3 (2026-11-27, bn-1web)
+
+The dry run was an exploratory plan on the development split with `inkling-2-mini` only. It ran 14 of the 31 planned assignments serially: one per task type and arm, with task 7 at stage 1. All 14 ran to a recorded end, with no harness errors: 7 completed and 7 exhausted a budget. None timed out. `grade`, `verify` and `verify_clean.py --pi` passed, and every output carried the exploratory label.
+
+- **By arm.** In the notes arm, 5 of 6 completed. In the CLI arm, 2 of 8 completed and 6 exhausted the budget.
+- **Host.** 165 host calls, with no stall, no refusal and no host error. Every call reported `inkling-2-mini-abliterated`. The median call took 2.6 s (90th percentile 4.3 s, maximum 7.6 s).
+- **Format.** 23 calls (14%) did not match the reply format. The retry recovered 19 of them. 4 turns ended as text with no tool call.
+- **Budgets bind on input.** Every exhausted session reached its input budget, after 8 to 17 turns. The server reports no cached input, so each turn's whole prompt counts. The median call sent 4,200 input tokens, and the largest 40,000. Output and time stayed far inside their budgets: at most 5,900 output tokens and 53 s per session. Under these budgets, inkling's CLI-arm sessions run out of input much as `haiku`'s did with adapter 1.
+
 ## Digests
 
 | File | SHA-256 |
 |---|---|
+| `adapter.py` (adapter 3, bn-1web; pending review) | `f9ad2474cf1239638342e259911b15d007e9c5f5d4289e064651779130c14cc4` |
+| `hosts/pi-1.7.0/dist/bundle/cli.js` (adapter 3) | `e79626f2dd6f94aa45d30f3fa63cd84319a6eefcd150b353cfaf274366926774` |
+| `hosts/pi-1.7.0/bin/bun` (bun 1.4.0, adapter 3; inside the manifest) | `33d56b070be6a9e3da0ab013038b43d1645d0534ca811ecdba4472599117eb4b` |
+| `hosts/pi-1.7.0.json` (adapter 3) | `5360bd399215a4f32b25996d9b01a7ea88bab5a28e2c232057747cc0ea11c838` |
 | `adapter.py` (adapter 2, bn-1xdb; pending review) | `a1b7d69b5fba895f81aa3cb353257787ecb44dc466690ede18cf2122fa36565d` |
 | `adapter.py` (adapter 1, bn-1ztx) | `738ef80d82478351ced384c93df6277da91ce8222de74166e01c43ec6dd9afab` |
 | `hosts/claude-2.1.332` | `a2df1f41bb00250992926420d0063f89b127cb81abdd284dbefb80c50ff1d026` |
 | `hosts/codex-0.172.0/bin/codex` | `ad83b94c093f0cdd8176a6bc8005a461bdf23a759863e157d40f562b8a9d664d` |
 | `hosts/codex-0.172.0.json` | `9661eaf36b87dad95c101a8b85c05b387e942b14579aa8fb1f9dfc8eef6f273a` |
-| `verify_clean.py` (not pinned by the plan) | `949839db004e506ce1e15739700aff57f9eb73176063e40e06eee988929dfda7` |
+| `verify_clean.py` (adapter 3, with the pi key; not pinned by the plan) | `3fdc8c0a8792fd11d8e27498cd1da326f09054327c4d1d9b66356cc575a91b4c` |
+| `verify_clean.py` (adapter 2; not pinned by the plan) | `949839db004e506ce1e15739700aff57f9eb73176063e40e06eee988929dfda7` |
 | `check_pipes.py` (not pinned by the plan) | `bd5410813d9a0f6d9a5e29b0a1830aa59a74687db1f634b44f7dcd7691d72071` |
 
-Adapter 2 changed only `adapter.py` and added `check_pipes.py`. The first two dry runs below used adapter 1.
+Adapter 2 changed only `adapter.py` and added `check_pipes.py`. Adapter 3 changed `adapter.py` and `verify_clean.py`, and added the pi tree and its manifest. The Codex manifest that the adapter 3 checks used was rebuilt from the same Codex release, so its own digest differs from the one above. The first two dry runs below used adapter 1.
 
 ## Development dry run (2026-11-25)
 
