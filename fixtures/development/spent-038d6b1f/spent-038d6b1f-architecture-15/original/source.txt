@@ -1,0 +1,8 @@
+Design review for the Merrow City parking operator (synthetic): choosing a store for 6 years of meter transaction history, about 2.1 billion rows, growing by about 30 million rows a month.
+Hard constraints: the monthly revenue report for all 4,200 meters must finish in under 10 minutes; the store must run on the operator's own servers with no external cloud service; one database administrator on staff.
+Soft preferences, in order: analysts can run ad hoc queries in plain SQL on raw transactions, then lowest hardware cost, then fewest services to run.
+Option A, Corvane, a columnar analytics database on one large server: monthly report in 2.5 minutes on a full-size copy; plain SQL; ad hoc queries on raw rows in seconds; hardware about 22,000.
+Option B, the existing row-store database plus summary tables refreshed overnight: monthly report in 40 seconds from summaries; ad hoc queries on raw rows take hours; no new hardware.
+Option C, Lakeshelf, compressed files partitioned by month with a SQL query engine on three small servers: monthly report in 6 minutes; ad hoc queries on raw rows in under a minute; hardware about 15,000; three services to run.
+All three options passed the hard constraints in review tests on a full-size copy of the data.
+Provisional choice at review: Option A, because it gives the fastest plain-SQL ad hoc queries on raw rows and runs on a single server.

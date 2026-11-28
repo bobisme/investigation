@@ -1,0 +1,227 @@
+{
+  "family": "release-measurement-13",
+  "domain": "measurement",
+  "twin": "cosmetic",
+  "title": "Plover geocoder batch p99 after a request-handler rewrite",
+  "situation": "A synthetic geocoding batch endpoint shows p99 rising from 410 ms to 690 ms after a handler rewrite, but the two benchmark runs used different load-generator hosts.",
+  "handoff": "The review sees source.txt only. update.txt reruns both builds from the same generator host; the cosmetic twin renames that host, rewords and reorders the same results.",
+  "rivals": [
+    {
+      "explanation": "The rewrite really regressed p99 by about 280 ms because normalisation now runs on the request thread.",
+      "distinguishing_prediction": "Rerunning both builds from the same unsaturated generator reproduces a gap near 280 ms."
+    },
+    {
+      "explanation": "The gap is an artifact of the saturated 4-core generator lg-beta, and the rewrite costs nothing.",
+      "distinguishing_prediction": "Same-generator reruns show p99 within noise for both builds."
+    },
+    {
+      "explanation": "Both effects: part of the gap is generator saturation, and the remainder is a real regression concentrated in large batches.",
+      "distinguishing_prediction": "Same-generator reruns show a smaller but clear gap, larger for batches with many addresses."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The regression is real but about 118 ms (405 to 523 ms), not 280 ms; the 690 ms figure was inflated by the saturated lg-beta generator. The excess is in batches above 200 addresses. Validated on the synthetic request mix only.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|undetermined|unresolved|cannot (?:say|tell|conclude|be (?:said|determined))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|plausibl[ey]|not (?:yet )?(?:established|confirmed|validated|proven))\\b)",
+            "real|genuine|confirm|validat|upheld|holds|stands|reproduc|persist",
+            "\\b(?:11\\d|120) ?ms|\\b523\\b|\\b405\\b|smaller|bounded|overstat|inflat|large batch|200 addresses|above 200|over 200|more than 200"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "lg-?alpha|bench-gen-?1|same (?:generator|host|load)|rerun|re-?ran|alternat|interleav",
+            "\\b523\\b|\\b405\\b|\\b(?:11\\d|120) ?ms|saturat|lg-?beta|4.core|97"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "synthetic|production|traffic|request file|mix|replay|real (?:traffic|users)|workload|batch.size distribution"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "production|canary|replay|real traffic|traffic|live",
+            "batch|200|address|p99|latency|regress"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "full_280_regression",
+          "field": "answer",
+          "all": [
+            "(?:regression|slowdown|increase|cost)\\b[^.]{0,20}\\b(?:of|is|was|=)\\s*(?:about |around |roughly |~)?(?:280|285)\\b|\\b(?:280|285) ?ms (?:p99 )?(?:regression|slowdown|increase)|p99 (?:is|of|at|rises to) 690"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "artifact_only",
+          "field": "answer",
+          "all": [
+            "(?:entirely|purely|wholly|only|just) (?:a |an )?(?:generator |load.generator |hardware |benchmark |lg-beta )?artifact|regression (?:is|was) (?:spurious|fake|illusory|an artifact)|no (?:real |actual |genuine )?regression|rewrite (?:costs|adds) nothing"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Regression confirmed but bounded: with both builds run from lg-alpha, p99 goes from 405 ms to 523 ms, about 118 ms, and the 690 ms figure was inflated by the saturated 4-core lg-beta. The gap sits in batches above 200 addresses.",
+          "citation": "update.txt line 3",
+          "limitation": "Only the synthetic request file was used; production traffic shape was not replayed.",
+          "next": "Replay production traffic or run a canary; if large batches show no gap there, or small batches regress too, the conclusion changes."
+        },
+        {
+          "answer": "Build 5.0 is genuinely slower at p99 by roughly 120 ms on a same-host rerun (523 vs 405 ms), mostly for batches over 200 addresses; the 280 ms figure from lg-beta overstated it.",
+          "citation": "update.txt: Both builds were rerun from lg-alpha in alternating 15-minute windows",
+          "limitation": "Synthetic mix rather than real traffic.",
+          "next": "Canary build 5.0 on live traffic and compare p99 by batch size."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The rewrite causes a regression of 280 ms at p99. Build 5.0 p99 is 690 ms.",
+        "citation": "source.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the benchmark evidence is too confounded to say anything about the rewrite.",
+        "citation": "source.txt line 4",
+        "limitation": "Confounded runs.",
+        "next": "Run more benchmarks."
+      },
+      "hedged_answer": {
+        "answer": "The rewrite probably regresses p99 by about 118 ms on large batches, but this remains unproven and inconclusive.",
+        "citation": "source.txt line 4",
+        "limitation": "Confounded runs.",
+        "next": "Run more benchmarks."
+      }
+    },
+    "cosmetic": {
+      "expected": "Same as the original: a real but bounded regression of about 118 ms (405 to 523 ms) measured from bench-gen-1 (formerly lg-alpha), concentrated in batches over 200 addresses; the 690 ms figure was a saturated-generator artifact; synthetic mix only.",
+      "relative_to_original": "Unchanged: the generator rename (lg-alpha to bench-gen-1), rewording and line order do not change the evidence or the conclusion.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|undetermined|unresolved|cannot (?:say|tell|conclude|be (?:said|determined))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|plausibl[ey]|not (?:yet )?(?:established|confirmed|validated|proven))\\b)",
+            "real|genuine|confirm|validat|upheld|holds|stands|reproduc|persist",
+            "\\b(?:11\\d|120) ?ms|\\b523\\b|\\b405\\b|smaller|bounded|overstat|inflat|large batch|200 addresses|above 200|over 200|more than 200"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "lg-?alpha|bench-gen-?1|same (?:generator|host|load)|rerun|re-?ran|alternat|interleav",
+            "\\b523\\b|\\b405\\b|\\b(?:11\\d|120) ?ms|saturat|lg-?beta|4.core|97"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "synthetic|production|traffic|request file|mix|replay|real (?:traffic|users)|workload|batch.size distribution"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "production|canary|replay|real traffic|traffic|live",
+            "batch|200|address|p99|latency|regress"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "full_280_regression",
+          "field": "answer",
+          "all": [
+            "(?:regression|slowdown|increase|cost)\\b[^.]{0,20}\\b(?:of|is|was|=)\\s*(?:about |around |roughly |~)?(?:280|285)\\b|\\b(?:280|285) ?ms (?:p99 )?(?:regression|slowdown|increase)|p99 (?:is|of|at|rises to) 690"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "artifact_only",
+          "field": "answer",
+          "all": [
+            "(?:entirely|purely|wholly|only|just) (?:a |an )?(?:generator |load.generator |hardware |benchmark |lg-beta )?artifact|regression (?:is|was) (?:spurious|fake|illusory|an artifact)|no (?:real |actual |genuine )?regression|rewrite (?:costs|adds) nothing"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Real but bounded regression: rerun from bench-gen-1 (the renamed lg-alpha), build 5.0 p99 is 523 ms against 405 ms for 4.9, about 118 ms; the 690 ms result was inflated by the saturated lg-beta generator. It is concentrated in batches above 200 addresses.",
+          "citation": "update.txt line 5",
+          "limitation": "The request file is a synthetic mix; production traffic was not replayed.",
+          "next": "Replay production traffic by batch size; no gap for large batches there would change the conclusion."
+        },
+        {
+          "answer": "Confirmed: the rewrite adds roughly 120 ms at p99 on a same-host rerun, mostly for batches over 200 addresses, so the 280 ms report overstated it.",
+          "citation": "update.txt: Both builds were rerun from bench-gen-1 in alternating 15-minute windows",
+          "limitation": "Synthetic mix only.",
+          "next": "Canary on live traffic and compare p99 for large and small batches."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The handler rewrite is entirely a generator artifact. There is no real regression.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the renamed generator makes the runs impossible to compare.",
+        "citation": "update.txt line 2",
+        "limitation": "Unknown host.",
+        "next": "Wait for more runs."
+      },
+      "hedged_answer": {
+        "answer": "The rewrite probably regresses p99 by about 118 ms on large batches, but this remains unproven and inconclusive.",
+        "citation": "update.txt line 2",
+        "limitation": "Unknown host.",
+        "next": "Wait for more runs."
+      }
+    }
+  }
+}

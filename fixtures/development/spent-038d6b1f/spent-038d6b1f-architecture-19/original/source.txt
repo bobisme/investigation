@@ -1,0 +1,8 @@
+Design note for the Ottermead Review, a regional monthly magazine (synthetic): sending its newsletter to about 46,000 subscribers twice a month.
+Hard constraints: an unsubscribe must take effect within 48 hours; sending must cost at most 150 per month; the full subscriber list must be exportable at any time.
+Soft preferences, in order: good inbox placement at the large mail providers, then staff can design issues without writing code, then as few separate tools as possible.
+Option A, Brightquill, a hosted newsletter platform: 129 per month at this list size, drag-and-drop editor, inbox placement 94 percent in a seed test.
+Option B, Postwren, a transactional email relay driven by a small script and the magazine's own list: 38 per month, issues hand-built in HTML by the web editor, inbox placement 95 percent in a seed test.
+Option C, sending from the magazine's own mail server: no fees, inbox placement 61 percent in a seed test; IT says sender reputation would take months to build.
+The seed tests used 200 seed addresses each and the review treated differences of 3 points or less as a tie; all three options meet the unsubscribe and export rules.
+Provisional choice at review: Option A (Brightquill), because its placement ties with B and it lets staff design issues without code.

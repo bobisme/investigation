@@ -1,0 +1,4 @@
+Follow-up note on the Reelcast per-segment comparison.
+kestrel workers use an older CPU generation; in the after week 46 percent of segments ran on kestrel, versus none in the before week.
+Same-hardware A/B on heron with an identical set of 4,800 segments, run twice: p99 2.9 and 2.9 s with balanced, 3.4 and 3.5 s with quality-plus.
+After-week segments that ran on heron only: p99 3.4 s (n=214,900).

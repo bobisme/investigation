@@ -1,0 +1,4 @@
+Follow-up note on the Plotmill per-chart latency comparison.
+A mean of per-worker p99 values is not a p99 of charts; spreading large charts across six workers instead of two raises that mean even when no individual chart gets slower.
+Pooled per-chart timings were not kept: the render log retains only the hourly per-worker p99 values.
+A same-chart replay of stored chart specs on graphweave 2.6 versus 3.1 was proposed but has not been run.

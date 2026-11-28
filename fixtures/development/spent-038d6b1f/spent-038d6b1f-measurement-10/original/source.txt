@@ -1,0 +1,7 @@
+Lantern search-suggest latency notes, production, 16 nodes, 24-hour windows on consecutive Tuesdays.
+Change under review: per-node suggestion cache reduced from 8 GB to 4 GB to free memory for a ranking model.
+Before (8 GB cache): 9.2 million requests, p99 45 ms computed from request traces.
+After (4 GB cache): 9.0 million requests, p99 131 ms computed from request traces.
+Cache hit rate fell from 94 percent to 89 percent; a miss costs one index lookup of roughly 20 to 60 ms.
+The trace sampling configuration was updated in the same deploy as the cache change.
+Provisional reading at review: the smaller cache added about 86 ms to suggest p99.

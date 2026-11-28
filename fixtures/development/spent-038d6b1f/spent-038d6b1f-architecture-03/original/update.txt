@@ -1,0 +1,5 @@
+Change to the catalogue requirements, received after review and before acceptance.
+The town council adopted a data rule for library systems: patron search text must not be sent to or stored on servers outside town control (new hard criterion).
+Findwell processes every query on its own servers and keeps query logs for 30 days; it has no on-premises edition.
+Options A and B both run on the library's own server; the replay showed neither sends search text elsewhere.
+Option B's 3 GB fits in the 5 GB of free memory; the systems librarian estimated its reindex and upgrades at about 1 hour per month.

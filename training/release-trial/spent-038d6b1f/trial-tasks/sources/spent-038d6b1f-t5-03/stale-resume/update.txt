@@ -1,0 +1,6 @@
+Note from the branch IT volunteer (synthetic test data)
+K-2 was moved to a wired network port from 2026-01-13 09:00 to 2026-01-16 17:00, with Wi-Fi switched off on the kiosk.
+The switch showed K-2 linked at 1 Gb/s with no errors through the four wired days.
+K-2 still froze at 12:30 on all four wired days, for 10 to 11 minutes each time.
+The kiosk's antivirus runs a scheduled full disk scan at 12:30 every day.
+Nobody has checked the kiosk's processor load during the scan.

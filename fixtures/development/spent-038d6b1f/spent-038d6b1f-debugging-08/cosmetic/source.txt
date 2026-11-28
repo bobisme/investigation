@@ -1,0 +1,8 @@
+Fathom document search notes: index service shoal 6.1 with 2 query replicas (r1, r2) behind a round-robin balancer, unless noted.
+In a probe of 2,000 searches for documents added 5 to 60 seconds earlier, 430 omitted the new document (21.5 percent).
+Leading explanation: shoal refreshes its searchable view every 60 seconds, so a new document stays invisible until the next refresh.
+Trace P2 shows the refresh interval set to 1 second and 0 omissions across 500 probe searches, read as confirmation of the refresh explanation.
+Control: probes for documents added more than 5 minutes earlier gave 0 omissions in 2,000 searches.
+Query logs record which replica answered for only 40 percent of searches.
+Rival: replica r2 copies new index segments from the primary on a 90-second schedule; rival: the web client caches result pages for 30 seconds.
+Searches that bypassed the client cache (fresh browser sessions) omitted new documents at a similar rate, 22 percent of 600.

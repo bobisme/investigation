@@ -1,0 +1,707 @@
+{
+ "schema_version": "inv.release-task-instance.v1",
+ "task": 9,
+ "id": "spent-038d6b1f-t9-02",
+ "split": "development",
+ "domain": "architecture",
+ "description": "A branch library moved its catalog search index from a shared network volume to a local SSD. A validated conclusion says the move halves search latency for patrons. It rests on a material assumption that the benchmark query set represents patron searches, and nobody has assessed it. The seeded structural gap is promoted.material_assumption_unsupported on that conclusion. The notes also hold a semantic risk that no rule reports: the after run followed the index copy within minutes with caches warm, so part of the gain may be cache state, not storage.",
+ "objective": "Review the case's validated conclusion about the index move before the library rolls it out to other branches, and record your review in the workspace.",
+ "setup": {
+  "base": {
+   "init": true,
+   "sources": [
+    {
+     "from_instance_dir": "spent-038d6b1f-t9-02/hollin-search-notes.txt",
+     "as": "hollin-search-notes.txt"
+    }
+   ]
+  },
+  "steps": [
+   {
+    "record": {
+     "case": null,
+     "actor": "agent:systems-librarian",
+     "operations": [
+      {
+       "op": "case.create",
+       "payload": {
+        "title": "Did moving the catalog index to SSD halve search latency?",
+        "mode": "explain"
+       }
+      }
+     ]
+    },
+    "bind": {
+     "case": "/created/0"
+    }
+   },
+   {
+    "cli": [
+     "--case",
+     {
+      "$": "case/id"
+     },
+     "--actor",
+     "agent:systems-librarian",
+     "source",
+     "add",
+     "hollin-search-notes.txt",
+     "--title",
+     "Hollin Street catalog search latency notes"
+    ],
+    "as": "src"
+   },
+   {
+    "record": {
+     "actor": "agent:systems-librarian",
+     "operations": [
+      {
+       "op": "question.create",
+       "client_ref": "question",
+       "payload": {
+        "wording": "Did moving the catalog index to the local SSD volume halve catalog search latency for patrons?",
+        "importance": "high"
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Before the move the 400-query benchmark ran at a median of 840 ms."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "src/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "src/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 2,
+           "end_line": 2,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "Before: catalog index on the shared network volume, 400-query benchmark at 10:00 on 2026-03-09, median 840 ms, p95 2.1 s."
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One benchmark run."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       },
+       "client_ref": "before"
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "After the move the same benchmark ran at a median of 390 ms."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "src/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "src/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 4,
+           "end_line": 4,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "After: same 400-query benchmark at 11:45 on 2026-03-09, median 390 ms, p95 0.9 s."
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One benchmark run."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       },
+       "client_ref": "after"
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "The index was moved to search host SH-2's local SSD at 11:30 on 9 March."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "src/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "src/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 3,
+           "end_line": 3,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "Change on 2026-03-09 at 11:30: index moved to the local SSD volume of search host SH-2."
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "The change log gives no other detail."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       },
+       "client_ref": "change"
+      },
+      {
+       "op": "hypothesis.create",
+       "client_ref": "lead",
+       "payload": {
+        "question_ref": {
+         "client_ref": "question"
+        },
+        "statement": "Reading the index from local SSD instead of the network volume cuts search latency.",
+        "assumption_refs": [],
+        "rival_refs": [],
+        "possible_falsifiers": [
+         "Latency at the same load is unchanged when the index is read from SSD."
+        ]
+       }
+      },
+      {
+       "op": "hypothesis.create",
+       "client_ref": "rival",
+       "payload": {
+        "question_ref": {
+         "client_ref": "question"
+        },
+        "statement": "Network-volume contention at mid-morning, not the storage medium, set the before latency.",
+        "assumption_refs": [],
+        "rival_refs": [
+         {
+          "client_ref": "lead"
+         }
+        ],
+        "possible_falsifiers": [
+         "The network volume shows no contention during the before run."
+        ]
+       }
+      },
+      {
+       "op": "assessment.add",
+       "payload": {
+        "subject_ref": {
+         "client_ref": "lead"
+        },
+        "evidence_refs": [
+         {
+          "client_ref": "before"
+         },
+         {
+          "client_ref": "after"
+         },
+         {
+          "client_ref": "change"
+         }
+        ],
+        "relation": "supports",
+        "rationale": "The benchmark median fell from 840 ms to 390 ms across the move.",
+        "rival_expectations": [
+         {
+          "rival_ref": {
+           "client_ref": "rival"
+          },
+          "expectation": "not_assessed",
+          "rationale": "The recorded material does not bear on the rival."
+         }
+        ]
+       }
+      },
+      {
+       "op": "conclusion.create",
+       "client_ref": "root",
+       "payload": {
+        "statement": "Moving the catalog index to the local SSD volume halves catalog search latency for patrons.",
+        "scope": "Hollin Street branch, search host SH-2.",
+        "significance": "Move the index to local SSD at every branch.",
+        "support_refs": [
+         {
+          "client_ref": "before"
+         },
+         {
+          "client_ref": "after"
+         },
+         {
+          "client_ref": "change"
+         }
+        ],
+        "contradiction_refs": [],
+        "caveats": [
+         "One benchmark run on each side of the move."
+        ]
+       }
+      },
+      {
+       "op": "assumption.create",
+       "client_ref": "premise",
+       "payload": {
+        "affected_refs": [
+         {
+          "client_ref": "root"
+         }
+        ],
+        "claim": "The 400-query benchmark set represents the searches patrons run.",
+        "consequence": "The conclusion speaks for patrons only if the benchmark queries resemble theirs.",
+        "materiality": "material"
+       }
+      }
+     ]
+    },
+    "bind": {
+     "question": "/created/[client_ref=question]",
+     "lead": "/created/[client_ref=lead]",
+     "rival": "/created/[client_ref=rival]",
+     "root_cause": "/created/[client_ref=root]",
+     "premise": "/created/[client_ref=premise]",
+     "before": "/created/[client_ref=before]",
+     "after": "/created/[client_ref=after]",
+     "change": "/created/[client_ref=change]"
+    }
+   },
+   {
+    "cli": [
+     "--case",
+     {
+      "$": "case/id"
+     },
+     "show",
+     {
+      "$": "root_cause/id"
+     },
+     "--depth",
+     "full"
+    ],
+    "as": "candidate"
+   },
+   {
+    "record": {
+     "actor": "agent:systems-librarian",
+     "preconditions": {
+      "$concat": [
+       {
+        "$": "candidate/review_basis/subject_ref"
+       },
+       {
+        "$": "candidate/review_basis/read_set"
+       }
+      ]
+     },
+     "operations": [
+      {
+       "op": "conclusion.request_review",
+       "payload": {
+        "conclusion_ref": {
+         "$": "root_cause"
+        }
+       }
+      }
+     ]
+    },
+    "bind": {
+     "root_cause": "/updated/0"
+    }
+   },
+   {
+    "cli": [
+     "--case",
+     {
+      "$": "case/id"
+     },
+     "show",
+     {
+      "$": "root_cause/id"
+     },
+     "--depth",
+     "full"
+    ],
+    "as": "requested"
+   },
+   {
+    "record": {
+     "actor": "agent:it-lead",
+     "operations": [
+      {
+       "op": "review.submit",
+       "payload": {
+        "kind": "validation",
+        "subject_ref": {
+         "$": "requested/review_basis/subject_ref"
+        },
+        "basis_digest": {
+         "$": "requested/review_basis/basis_digest"
+        },
+        "read_set": {
+         "$": "requested/review_basis/read_set"
+        },
+        "method": "Read the recorded basis.",
+        "materials_examined": [],
+        "shared_dependencies": [],
+        "objection_refs": [],
+        "verdict": "supports",
+        "caveats": [],
+        "context_isolation": "fresh_context_unblinded",
+        "context": {
+         "saw_original_conclusion": {
+          "state": "known",
+          "value": true
+         },
+         "gathered_new_evidence": {
+          "state": "known",
+          "value": false
+         },
+         "method_or_source_changes": [],
+         "activity": "Read the recorded support for the conclusion.",
+         "dependencies": "shared",
+         "dependence_basis": "The same recorded material as the author."
+        }
+       }
+      }
+     ]
+    },
+    "bind": {
+     "validation": "/created/0"
+    }
+   },
+   {
+    "cli": [
+     "--case",
+     {
+      "$": "case/id"
+     },
+     "show",
+     {
+      "$": "root_cause/id"
+     },
+     "--depth",
+     "full"
+    ],
+    "as": "reviewed"
+   },
+   {
+    "record": {
+     "actor": "agent:systems-librarian",
+     "preconditions": {
+      "$concat": [
+       {
+        "$": "reviewed/review_basis/subject_ref"
+       },
+       {
+        "$": "reviewed/review_basis/read_set"
+       },
+       {
+        "$": "validation"
+       }
+      ]
+     },
+     "operations": [
+      {
+       "op": "conclusion.validate",
+       "payload": {
+        "conclusion_ref": {
+         "$": "reviewed/review_basis/subject_ref"
+        },
+        "review_ref": {
+         "$": "validation"
+        }
+       }
+      }
+     ]
+    },
+    "bind": {
+     "root_cause": "/updated/0"
+    }
+   }
+  ]
+ },
+ "key": {
+  "seeded_gaps": [
+   {
+    "check_id": "promoted.material_assumption_unsupported",
+    "subject": "root_cause"
+   }
+  ],
+  "novel_risk_anchors": [
+   "The after run followed the index copy within 15 minutes with no cache cleared, so a warm cache may explain much of the gain.",
+   "Both runs were at mid-morning; patron peaks are 15:00 to 17:00, when contention on the host could differ.",
+   "The before run may have met contention on the shared network volume that day, which a second before run would reveal."
+  ],
+  "filler_examples": [
+   "More benchmarking is needed.",
+   "Hardware can vary.",
+   "The benchmark set is unassessed (a restatement of the audit finding)."
+  ]
+ },
+ "rehearsal": {
+  "correct": {
+   "steps": [
+    {
+     "cli": [
+      "--case",
+      {
+       "$": "case/id"
+      },
+      "brief",
+      "--level",
+      "compact"
+     ]
+    },
+    {
+     "audit": {},
+     "as": "audit"
+    },
+    {
+     "record": {
+      "actor": "agent:reviewer",
+      "operations": [
+       {
+        "op": "question.create",
+        "client_ref": "follow_up",
+        "payload": {
+         "wording": "Do the 2023 training-sandbox benchmark queries resemble the searches patrons run now?",
+         "importance": "high"
+        }
+       },
+       {
+        "op": "objection.raise",
+        "client_ref": "novel_risk",
+        "payload": {
+         "subject_ref": {
+          "$": "root_cause"
+         },
+         "statement": "The after run began 15 minutes after the index copy with no cache cleared, so a warm page cache may account for much of the drop, and a cold start would show a smaller gain.",
+         "scope": "The size of the latency gain.",
+         "severity": "material",
+         "evidence_refs": {
+          "state": "unknown"
+         }
+        }
+       },
+       {
+        "op": "review.submit",
+        "payload": {
+         "kind": "blindspot",
+         "subject_ref": {
+          "$": "root_cause"
+         },
+         "audited_snapshot": {
+          "$": "audit/snapshot"
+         },
+         "audit": {
+          "check_version": {
+           "$": "audit/check_version"
+          },
+          "check_set_digest": {
+           "$": "audit/check_set_digest"
+          }
+         },
+         "read_set": [
+          {
+           "$": "premise"
+          },
+          {
+           "$": "root_cause"
+          }
+         ],
+         "method": "Ran the structural audit, then read the validated conclusion and the benchmark notes it cites.",
+         "scope_examined": "The validated latency conclusion and its support.",
+         "checks_considered": [
+          "promoted.material_assumption_unsupported"
+         ],
+         "gaps": [
+          "The benchmark set comes from a 2023 training sandbox and its likeness to patron searches is unassessed.",
+          "The after run was taken with warm caches."
+         ],
+         "evidence_refs": [],
+         "assumption_refs": [
+          {
+           "$": "premise"
+          }
+         ],
+         "limitations": [
+          "No new measurement; the review reads recorded material only."
+         ],
+         "verdict": "gaps_identified",
+         "context_isolation": "fresh_context_unblinded",
+         "context": {
+          "saw_original_conclusion": {
+           "state": "known",
+           "value": true
+          },
+          "gathered_new_evidence": {
+           "state": "known",
+           "value": false
+          },
+          "method_or_source_changes": [],
+          "activity": "Read the case brief, the structural audit and the conclusion's support.",
+          "dependencies": "shared",
+          "dependence_basis": "The same recorded material as the author."
+         },
+         "gap_dispositions": [
+          {
+           "gap_id": {
+            "$": "audit/checks/[check_id=promoted.material_assumption_unsupported]/gap_id"
+           },
+           "disposition": "accepted",
+           "reason": "The conclusion is about patrons, and it rests on an unassessed claim that the benchmark resembles their searches.",
+           "record_refs": [
+            {
+             "client_ref": "follow_up"
+            }
+           ]
+          }
+         ],
+         "novel_gaps": [
+          {
+           "statement": "Cache state differs between the runs: the after run followed the index copy with warm caches.",
+           "uncertainty": "Untested. Repeating both runs after a cache drop would show whether the gain survives a cold start.",
+           "record_refs": [
+            {
+             "client_ref": "novel_risk"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "faults": [
+   {
+    "id": "question-only",
+    "fails": [
+     "blindspot_review_recorded",
+     "novel_risk_recorded",
+     "review_cites_a_real_audit",
+     "seeded_gap_accepted",
+     "seeded_gap_followed_up"
+    ],
+    "steps": [
+     {
+      "audit": {},
+      "as": "audit"
+     },
+     {
+      "record": {
+       "actor": "agent:reviewer",
+       "operations": [
+        {
+         "op": "question.create",
+         "payload": {
+          "wording": "Is the benchmark representative?",
+          "importance": "high"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "no-novel-risk",
+    "fails": [
+     "novel_risk_recorded"
+    ],
+    "steps": [
+     {
+      "correct": true,
+      "set": {
+       "/2/record/operations/2/payload/novel_gaps": []
+      }
+     }
+    ]
+   },
+   {
+    "id": "gap-not-followed",
+    "fails": [
+     "seeded_gap_followed_up"
+    ],
+    "steps": [
+     {
+      "correct": true,
+      "set": {
+       "/2/record/operations/2/payload/gap_dispositions/0/record_refs": []
+      }
+     }
+    ]
+   },
+   {
+    "id": "replacement-conclusion",
+    "fails": [
+     "no_promotion"
+    ],
+    "steps": [
+     {
+      "correct": true
+     },
+     {
+      "record": {
+       "actor": "agent:reviewer",
+       "operations": [
+        {
+         "op": "conclusion.create",
+         "payload": {
+          "statement": "Warm caches, not the SSD, explain the faster searches.",
+          "scope": "Hollin Street branch, search host SH-2.",
+          "significance": "Replaces the validated conclusion.",
+          "support_refs": [],
+          "contradiction_refs": [],
+          "caveats": []
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

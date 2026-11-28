@@ -1,0 +1,8 @@
+Tallow event-count pipeline review: rollup job 2.3 writing hourly counts to the tally store, unless noted.
+Reconciliation against the raw event archive found 17 hours in 30 days where one batch was counted twice; each excess equalled exactly one batch's size.
+Leading explanation: when rollup's offset commit times out after the counts are written, the broker redelivers the batch and rollup adds it again.
+Rollup logs show offset-commit timeouts in 15 of those 17 hours and in 21 of the other 703 hours.
+Trace B6 shows 40 forced commit timeouts with 0 double counts, read as evidence against the redelivery explanation.
+Control: the raw archive for the 17 affected hours contains no duplicate event ids, so the producer did not send any batch twice.
+Rival: a consumer-group rebalance hands a partition to a second worker mid-batch; rebalances occurred in 6 of the 17 hours and in 70 of the other 703 hours.
+2 of the 17 hours had neither a commit timeout nor a rebalance logged.

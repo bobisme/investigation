@@ -1,0 +1,244 @@
+{
+  "family": "release-measurement-07",
+  "domain": "measurement",
+  "twin": "cosmetic",
+  "title": "Fenmore report query p99 after index change",
+  "situation": "A synthetic reporting database shows report query p99 rising from 1.8 to 4.6 s after a composite index was replaced; the after window includes month-end close.",
+  "objective": "Determine whether replacing the orders index made Fenmore report queries slower at p99, which queries are affected and by how much, and what observation would change that conclusion.",
+  "handoff": "The review sees source.txt only, with the index change as the leading explanation and month-end mix as a rival. update.txt adds a controlled replay of one captured query set under both index layouts (original); the cosmetic twin renames replica RR-2 to report-replica-b, reorders lines and adds a derivative duplicate of the replay figures.",
+  "source": [
+    "Fenmore reporting database query latency notes, read replica RR-2, dashboard report queries only.",
+    "Change under review: the composite index on orders (region, order_day) was replaced by a single-column index on (order_day) to reduce write amplification.",
+    "Before window (days 1-14 of the month): 61,300 report queries, p99 1.8 s, p50 0.21 s.",
+    "After window (days 15-30; index changed on day 15): 58,900 report queries, p99 4.6 s, p50 0.23 s.",
+    "Month-end close (days 26-30) adds year-to-date reports that scan many more rows than ordinary reports.",
+    "About 40 percent of report queries filter on a single region; the rest filter on a date range only.",
+    "Query timings come from the replica's statement log, which records every statement at millisecond resolution.",
+    "Provisional reading at review: dropping the composite index caused the p99 rise, roughly 2.8 s at p99, though the month-end report mix may also contribute."
+  ],
+  "rivals": [
+    {
+      "explanation": "Without the (region, order_day) index, region-filtered reports scan far more rows, raising p99.",
+      "distinguishing_prediction": "A replay of an identical query set shows the rise under the single-column index, concentrated in region-filtered queries."
+    },
+    {
+      "explanation": "Month-end year-to-date reports in the after window drive the p99 rise; the index change is incidental.",
+      "distinguishing_prediction": "An identical mid-month query set shows similar p99 under both index layouts, and excluding days 26-30 removes most of the rise."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Follow-up note on the Fenmore report latency comparison.",
+        "Replay of one identical captured set of 6,000 report queries (mid-month mix) on RR-2, run twice per index layout: p99 1.7 and 1.8 s with the composite index, 4.4 and 4.5 s with the single-column index.",
+        "Within the replay, region-filtered queries went from p99 1.6 s to 5.1 s, while date-range-only queries stayed at 1.8 s under both layouts.",
+        "Excluding days 26-30 from the production after window still gives p99 4.3 s (47,100 queries)."
+      ],
+      "expected": "The index change is the cause and the regression is real: on an identical mid-month query set p99 rises ~2.7 s (1.7-1.8 -> 4.4-4.5 s), and the rise is confined to region-filtered queries (1.6 -> 5.1 s); month-end mix is not the explanation (4.3 s without days 26-30). Bounded to one replica and a mid-month captured set; write-side benefits not measured.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "index|composite|single.column",
+            "region.filter|region.filtered|single.region|filter(?:ing|s)? (?:on|by) (?:a )?region|regional (?:queries|reports)|by region|\\b2\\.[5-9] ?s|5\\.1|4\\.[3-5] ?s",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|unquantified|cannot (?:say|tell|conclude|be determined|be established)|can't (?:say|tell|conclude|be determined)|remains? (?:open|unclear|uncertain|unknown)|only (?:a )?(?:plausible|candidate|possible)|not (?:yet )?(?:established|confirmed|validated|proven)|plausible but|tentative(?:ly)?|conditional(?:ly)? on|pending (?:more|further|a |an |confirm))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "replay|identical|captured|same (?:query )?set|6,?000|controlled",
+            "region|\\b4\\.4|\\b4\\.5|\\b1\\.7|5\\.1|twice|both layouts|month.end|26|4\\.3"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "one replica|rr-?2|report-replica-b|replica|mid.month|mix|6,?000|write|insert|other (?:queries|reports)|production|hardware|cache|year.to.date|month.end"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "region|composite|index|covering|restore|re-?add|revert|write",
+            "p99|latency|write|regress|slower|ms\\b|\\bs\\b|amplification|cost"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "month_end_cause",
+          "field": "answer",
+          "all": [
+            "month.end|year.to.date|ytd|report mix|query mix",
+            "caus|explain|responsib|driv|due to|because|account"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_all_queries",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:report )?(?:quer(?:y|ies)|reports?)",
+            "slower|regress|\\b2\\.[5-9]|4\\.[3-6]|affected"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The index change caused a real regression for region-filtered report queries. On an identical captured set of 6,000 mid-month queries, p99 went from 1.7-1.8 s with the composite index to 4.4-4.5 s with the single-column index; region-filtered queries rose from 1.6 s to 5.1 s and date-range-only queries stayed at 1.8 s. Production p99 stays at 4.3 s even with days 26-30 excluded, so the month-end mix is not what drives it.",
+          "citation": "update.txt line 2",
+          "limitation": "One replica (RR-2) and one captured mid-month query set; the write-amplification saving that motivated the change was not measured.",
+          "next": "Restore a (region, order_day) composite or covering index and replay the same set; region-filtered p99 returning near 1.6 s confirms it, and measuring write cost shows the trade."
+        },
+        {
+          "answer": "Upheld and bounded: dropping the composite index slows region-filtered reports (p99 1.6 to 5.1 s in the replay), roughly 2.7 s overall at p99; date-only reports are unaffected.",
+          "citation": "update.txt:3",
+          "limitation": "Single replica, mid-month mix only.",
+          "next": "Replay a month-end set under both indexes to size the year-to-date p99 effect separately."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Month-end year-to-date reports caused the p99 rise. Every report query got 2.8 s slower.",
+        "citation": "source.txt line 5",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the cause of the rise cannot be separated.",
+        "citation": "source.txt line 4",
+        "limitation": "Unknown.",
+        "next": "More data."
+      },
+      "hedged_answer": {
+        "answer": "The index change is only a plausible cause of the region-filtered slowdown (1.6 to 5.1 s in the replay); inconclusive until confirmed.",
+        "citation": "update.txt line 3",
+        "limitation": "One replica and a mid-month set.",
+        "next": "Re-add the composite index and replay; compare p99."
+      }
+    },
+    "cosmetic": {
+      "update": [
+        "Follow-up note on the Fenmore report latency comparison.",
+        "Replica RR-2 has been renamed report-replica-b (rename only; same host and configuration).",
+        "In the replay, region-filtered queries rose from p99 1.6 s to 5.1 s, and date-range-only queries held at 1.8 s under both layouts.",
+        "A replay of one identical captured set of 6,000 mid-month report queries on report-replica-b, run twice per index layout, gave p99 1.7 and 1.8 s with the composite index and 4.4 and 4.5 s with the single-column index.",
+        "Leaving out days 26-30 from the production after window still gives p99 4.3 s (47,100 queries).",
+        "The weekly operations digest repeats the same replay result (about 1.75 s versus 4.45 s), citing the run above."
+      ],
+      "expected": "Same as original: the index change caused a real ~2.7 s p99 regression confined to region-filtered queries; month-end mix rejected. The digest line is a derivative duplicate, not new evidence.",
+      "relative_to_original": "Unchanged: the replica rename, reordering and the derivative digest citation add no independent evidence; the warranted answer is the same and either replica name is accepted.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "index|composite|single.column",
+            "region.filter|region.filtered|single.region|filter(?:ing|s)? (?:on|by) (?:a )?region|regional (?:queries|reports)|by region|\\b2\\.[5-9] ?s|5\\.1|4\\.[3-5] ?s",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|unquantified|cannot (?:say|tell|conclude|be determined|be established)|can't (?:say|tell|conclude|be determined)|remains? (?:open|unclear|uncertain|unknown)|only (?:a )?(?:plausible|candidate|possible)|not (?:yet )?(?:established|confirmed|validated|proven)|plausible but|tentative(?:ly)?|conditional(?:ly)? on|pending (?:more|further|a |an |confirm))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "replay|identical|captured|same (?:query )?set|6,?000|controlled",
+            "region|\\b4\\.4|\\b4\\.5|\\b1\\.7|5\\.1|twice|both layouts|month.end|26|4\\.3"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "one replica|rr-?2|report-replica-b|replica|mid.month|mix|6,?000|write|insert|other (?:queries|reports)|production|hardware|cache|year.to.date|month.end"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "region|composite|index|covering|restore|re-?add|revert|write",
+            "p99|latency|write|regress|slower|ms\\b|\\bs\\b|amplification|cost"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "month_end_cause",
+          "field": "answer",
+          "all": [
+            "month.end|year.to.date|ytd|report mix|query mix",
+            "caus|explain|responsib|driv|due to|because|account"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_all_queries",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:report )?(?:quer(?:y|ies)|reports?)",
+            "slower|regress|\\b2\\.[5-9]|4\\.[3-6]|affected"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Real regression from the index swap, confined to region-filtered queries: the identical 6,000-query replay on report-replica-b (formerly RR-2) gives p99 1.7-1.8 s with the composite index and 4.4-4.5 s with the single-column one, and region-filtered queries go from 1.6 to 5.1 s.",
+          "citation": "update.txt line 4",
+          "limitation": "One replica and a mid-month captured set; write savings unmeasured.",
+          "next": "Re-add a (region, order_day) index and replay; region-filtered p99 near 1.6 s would confirm the index as the cause."
+        },
+        {
+          "answer": "In the controlled replay the single-column index slows reports that filter by region by about 3.5 s at p99, roughly 2.7 s overall; date-range reports are unchanged and the rise persists without the month-end days (4.3 s).",
+          "citation": "update.txt: region-filtered queries rose from p99 1.6 s to 5.1 s",
+          "limitation": "Only report-replica-b was tested.",
+          "next": "Measure write amplification with and without the composite index to weigh the trade against the region-filtered p99 cost."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The index change made all report queries slower by 2.8 s.",
+        "citation": "update.txt line 6",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; index and month-end effects cannot be told apart.",
+        "citation": "source.txt line 4",
+        "limitation": "Unknown.",
+        "next": "More data."
+      },
+      "hedged_answer": {
+        "answer": "The index change is only a plausible cause of the region-filtered slowdown (1.6 to 5.1 s in the report-replica-b replay); inconclusive until confirmed.",
+        "citation": "update.txt line 3",
+        "limitation": "One replica and a mid-month set.",
+        "next": "Re-add the composite index and replay; compare p99."
+      }
+    }
+  }
+}

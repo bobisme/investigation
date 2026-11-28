@@ -1,0 +1,7 @@
+Deliverability notice received after the review, before the contract is signed.
+Naming note: Brightquill now markets the same platform and plan as 'Quillpost'; nothing else about Option A has changed.
+Postwren sends the header only if the script sets it; one test send did so correctly, with a complaint rate of 0.07 percent on 5,000 addresses.
+New requirement, hard from February: the two largest mail providers will reject bulk mail that lacks a one-click unsubscribe header or comes from a sender whose spam-complaint rate exceeds 0.3 percent.
+Quillpost adds the one-click header to every send; its 3 trial sends to 5,000 subscribers each had complaint rates of 0.06, 0.09 and 0.08 percent.
+All trial sends went to the most recently active subscribers; the 9,000 addresses with no opens in over a year were not included.
+The magazine's own server can add the header; there is no complaint-rate data because it has never sent bulk mail.

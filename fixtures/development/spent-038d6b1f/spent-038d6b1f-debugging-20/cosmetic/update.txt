@@ -1,0 +1,6 @@
+Telemetry note for the Saffron Ladle list reports.
+Naming: in 3.9 the aisle map is now called the store layout feed, and the sort-by-aisle option is labelled Shop in Order; the behaviour is unchanged.
+Of 50 reported reorders in version 3.9 telemetry, 44 were on lists with Shop in Order switched off, and 47 were on lists shared by two or more devices right after a sync from a device whose clock was more than 2 minutes off.
+Trace M2 came from internal beta 4.0b, which forces Shop in Order on for every list, so it does not represent version 3.9.
+3,000 single-device list sessions on 3.9 with Shop in Order on, some spanning a store layout feed push, showed 0 unprompted reorders.
+A build with changed position merging has not been tested yet.

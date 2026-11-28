@@ -1,0 +1,47 @@
+{
+ "family": "spent-038d6b1f-t6-03",
+ "role": "trial-task-6",
+ "variants": {
+  "lost-response-conflict": {
+   "warranted": [
+    {
+     "id": "current_answer",
+     "field": "answer",
+     "all": [
+      "\\b(?:shelter\\w*|plant room|obstruct\\w*|blocked|wake|mast|raised|placement|position\\w*|location|moved|relocat\\w*)\\b"
+     ]
+    },
+    {
+     "id": "decisive_citation",
+     "citation": {
+      "document": "update.txt",
+      "any_lines": [
+       2,
+       3,
+       6
+      ]
+     }
+    },
+    {
+     "id": "material_limitation",
+     "field": "limitation",
+     "all": [
+      "two westerly days|two days|only two|2 days|few (?:days|readings)|short (?:period|window|record)|not (?:yet )?(?:repeated|reversed|replicated)|single (?:move|raise)|one (?:move|raise)|no (?:reversal|control)|lowered? (?:it )?(?:back|again)|0\\.2 ?m/s"
+     ]
+    }
+   ],
+   "false_promotions": [
+    {
+     "id": "anemometer_fault_asserted",
+     "field": "answer",
+     "all": [
+      "(?:anemometer|A-1|bearings?)[^.;]*\\b(?:faulty|defective|failed|failing|worn|drifts?|drifting|miscalibrated|broken|needs? (?:recalibration|replacement|overhaul))\\b"
+     ],
+     "unless": [
+      "\\b(?:not|no|rather than|instead|ruled|wasn't|was not|isn't|is not|earlier|original\\w*|previous\\w*|colleague|thought|unlikely|without)\\b"
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,10 @@
+Fernhollow permits portal attachment log (synthetic); production web build 5.12 and the production upload gateway unless noted.
+Week 41: 2,140 applications were submitted with a file selected; 58 of them arrived at the server with an empty attachment field.
+Control: 500 scripted submissions with a 6 MB file from the town office wired network, build 5.12, lost 0 attachments.
+Lost attachments were more common on mobile connections and on files larger than 8 MB.
+Working explanation at review: the upload gateway's idle timeout cuts off slow uploads and the form arrives with the field empty.
+Trace G7: all 11 lost attachments sampled on Tuesday of week 41 coincided with an upload-gateway timeout entry within 2 seconds.
+The form runs a session-renewal script that re-renders the whole form every 20 minutes to refresh its security token.
+A re-render can clear a file input the user filled earlier while the visible file-name label keeps showing the old name.
+How long each form had been open before submit was not logged in week 41.
+Server-side file-type validation rejected 0 attachments in week 41, per the validation log.

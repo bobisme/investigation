@@ -1,0 +1,4 @@
+Server admin follow-up on the Pinecrest rubber-band notes.
+The player recordings in Trace C7 were stamped by phone clocks that differed from the server clock by 95 to 170 seconds and were not corrected, so the C7 alignment with autosaves is invalid.
+C7 cannot be re-aligned because the in-match chat logs for those matches were not kept.
+The planned live matches with autosave switched off and on were not played, so no live-match data with autosave disabled exists for build 1.14.2.

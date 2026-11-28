@@ -1,0 +1,6 @@
+Delivery follow-up for the Larchfield Gazette notes.
+Naming: worker rw-2 has been renamed render-east in the pipeline configuration; it is the same host with the same settings.
+Trace D3 did not go through the render-east host; it was sent from a developer laptop running that worker's template code, and the laptop's mail library adds charset utf-8 by default.
+Resent from the render-east host, the 9 November issue showed garbled accents in 8 of the 12 seed inboxes, 6 of which are not Postlark.
+After charset=utf-8 was added to render-east's Content-Type header, another resend from that host displayed correct accents in all 12 seed inboxes.
+Seed inboxes only: the 12 seed clients were checked and no wider reader sample was taken.

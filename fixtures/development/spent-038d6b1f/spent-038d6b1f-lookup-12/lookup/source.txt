@@ -1,0 +1,10 @@
+File: rigs/kestrel-soak.ini (synthetic load-generator profile)
+[client]
+connect_timeout_us = 500000
+request_timeout_us = 2000000
+think_time_ms = 40
+[schedule]
+ramp_seconds = 120
+hold_seconds = 1800
+; Keys ending in _us are microseconds; keys ending in _ms are milliseconds.
+Ticket KR-31: Shorten the per-request timeout of the soak profile to 750 milliseconds. Do not change the connect timeout or the think time.

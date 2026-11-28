@@ -1,0 +1,8 @@
+Excerpt from kube events, cluster harbor-east, namespace ledger (synthetic). All times UTC, 2026-10-14.
+03:12:30 Warning OOMKilled pod/ledger-sync-1 container=sync limit=512Mi
+03:12:41 Normal Started pod/ledger-sync-1 container=sync (restart 1)
+03:14:52 Warning OOMKilled pod/ledger-sync-2 container=sync limit=512Mi
+03:15:03 Normal Started pod/ledger-sync-2 container=sync (restart 1)
+03:20:07 Warning OOMKilled pod/ledger-sync-2 container=sync limit=512Mi
+03:20:31 Normal Started pod/ledger-sync-2 container=sync (restart 2)
+03:22:10 Warning BackOff pod/ledger-sync-3 container=sync restarting failed container

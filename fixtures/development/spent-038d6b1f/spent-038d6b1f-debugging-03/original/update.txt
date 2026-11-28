@@ -1,0 +1,5 @@
+Build tooling follow-up on the Tallyforge stale-artifact report.
+Trace K2 was captured on CI agents, which build from clean checkouts and never use the client's size-and-mtime check, so it does not test the laptop failures.
+On 12 developer laptops with OPT_LEVEL still missing from the key, switching the client 0.19 local check from size-and-mtime to content hashing cut stale artifacts from 17 in 2,400 builds to 0 in 2,350.
+On the same laptops, adding OPT_LEVEL to the key while keeping the size-and-mtime check left 15 stale artifacts in 2,380 builds.
+All 12 laptops kept their projects on fernmount; laptops building from local disks were not in the repeat.

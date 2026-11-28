@@ -1,0 +1,5 @@
+Scanner test note for the Brindle depot 4 log.
+Trace H9 was captured on an HS-40 still on firmware 2.0, which ignores the debounce setting, so it is not a valid debounce test.
+The planned firmware 2.2 debounce comparison at stations 2 and 5 was not run; both stations were reassigned to returns-only work for the quarter.
+No HS-40 on firmware 2.2 has been tested with debounce on, and the 02:00 to 02:20 reconciliation window has never been kept free of returns.
+The 4 one-above drifts remain open.

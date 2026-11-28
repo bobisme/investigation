@@ -1,0 +1,6 @@
+Follow-up note on the Wayfind latency comparison.
+Server-side handler time p99, measured inside the service, was 31 ms before the move and 93 ms after; the slowest requests are the ones reading the geodata index from the network-attached volume.
+The browser beacon has been renamed the RUM collector (rename only; same client code and coverage).
+RUM collector real-user timings (all users, about 3.1 million requests per week): p99 was 89 ms the week before the move and 148 ms the week after.
+For users near west-5 the round trip is now about 20 ms shorter, offsetting part of the handler increase.
+Nothing besides the region move was deployed during these weeks.

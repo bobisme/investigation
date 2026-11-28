@@ -1,0 +1,4 @@
+Change to the app requirements, received after review and before acceptance.
+The app will be issued to a hiking club whose members use low-end phones; on those phones map use must stay under 10 percent battery per hour and pan at 30 frames per second or better (new hard criterion).
+Test on the club's low-end reference phone, 1 hour of scripted map use per option: vector packs panned at 19 frames per second and used 14 percent battery.
+Raster packs on the same phone: 41 frames per second and 7 percent battery per hour; the 430 MB download is still under the 500 MB limit.

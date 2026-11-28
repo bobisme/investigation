@@ -1,0 +1,9 @@
+File: courier/retry.toml (synthetic), Brindle courier client.
+[retry]
+base_delay_ms = 250
+multiplier = 2
+max_delay_ms = 3000
+max_attempts = 6
+# Attempt 1 is sent at once. Wait ahead of attempt n (n >= 2) = min(base_delay_ms * multiplier^(n-2), max_delay_ms).
+Crash note BRD-512: the client gave up after attempt 6 while the depot was restarting; the test fixture lacks the expected waits.
+BRD-512 task: in tests/fixtures/backoff.toml set attempt6_wait_ms to the wait ahead of attempt 6 under the [retry] settings above.

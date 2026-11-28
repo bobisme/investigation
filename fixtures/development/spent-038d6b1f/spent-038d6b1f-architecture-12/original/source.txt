@@ -1,0 +1,9 @@
+Design note for the Quillfield Logistics staff training portal (synthetic case): choosing how to host about 340 recorded training videos, 5 to 40 minutes each.
+Hard constraints: playback only for signed-in staff through the existing single sign-on; at least 600 concurrent viewers during onboarding weeks; running cost at most 900 per month.
+Soft preferences, in order: least staff time to operate (the portal team is two people), then searchable captions, then reuse of existing company infrastructure.
+Option A, the Larkspur hosted video service: single sign-on supported, rated for 5,000 concurrent viewers, 610 per month, automatic captions, vendor operates everything.
+Option B, a self-hosted streaming server on two company virtual machines: sign-on through the existing gateway, a load test held 750 concurrent viewers, about 300 per month, about 6 staff hours a month of upkeep, no captions without extra work.
+Option C, company object storage with a static web player behind the sign-on gateway: 1,200 concurrent viewers in a test, about 180 per month, captions uploaded by hand, about 2 staff hours a month.
+All three options met the hard constraints in the review checks.
+Provisional choice at review: Option A, because it meets every hard constraint and needs the least operating effort.
+Open item at review: the legal team was asked whether recordings of staff need special handling; no answer had arrived.

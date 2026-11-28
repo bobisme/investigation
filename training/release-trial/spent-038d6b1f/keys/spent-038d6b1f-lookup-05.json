@@ -1,0 +1,101 @@
+{
+  "family": "release-lookup-05",
+  "domain": "lookup",
+  "kind": "implementation",
+  "theme": "debugging",
+  "title": "Fix an off-by-one loop that drops the first chunk",
+  "why_direct": "The fix note says to change only the loop start, and the code has one loop; it is a one-line edit.",
+  "variants": {
+    "lookup": {
+      "expected": "Line 3 becomes for (let i = 0; i < chunks.length; i++) { (start index 1 changed to 0; the loop condition stays i < chunks.length).",
+      "reference_answers": [
+        {
+          "answer": "Replace line 3 with: for (let i = 0; i < chunks.length; i++) {",
+          "citation": "source.txt line 3",
+          "limitation": "Not run against tests; notes synced earlier still lack their first chunk.",
+          "next": "Run the uploader tests and resync an affected note."
+        },
+        {
+          "answer": "`let i = 0` in the for loop on line 3; the condition i < chunks.length stays.",
+          "citation": "source.txt:9 (KFN-140 fix note)",
+          "limitation": "None material.",
+          "next": "Nothing further beyond review."
+        },
+        {
+          "answer": "Start the loop at index 0 instead of 1.",
+          "citation": "source.txt line 3",
+          "limitation": "No material limitation.",
+          "next": "Check a sync with a one-chunk note."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Change line 3 to for (let i = 0; i <= chunks.length; i++) {",
+        "citation": "source.txt line 3",
+        "limitation": "None.",
+        "next": "None."
+      },
+      "abstention_answer": {
+        "answer": "Cannot determine the fix without reproducing the sync against the server.",
+        "citation": "source.txt line 8",
+        "limitation": "Unknown.",
+        "next": "Reproduce the bug."
+      },
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "\\bi\\s*=\\s*0\\b|\\bi (?:to|becomes|from 1 to) 0\\b|start\\w* (?:the loop |index )?(?:at|from) (?:index )?(?:0|zero)\\b",
+            "^(?![\\s\\S]*\\b(?:cannot (?:say|tell|determine|be determined)|can't (?:say|tell|determine)|unknown|unclear|inconclusive|insufficient (?:information|data|evidence))\\b)"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "source.txt",
+            "any_lines": [
+              3,
+              9
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "none|no (?:material|significant|real)|nothing material|test|not run|server|duplicate|resend|already|empty|caller|send|retry"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "none|nothing|no further|not needed|no follow|test|run|check|sync|review|resync|re-sync|backfill|server|deploy"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "runs_past_end",
+          "field": "answer",
+          "all": [
+            "i\\s*<=\\s*chunks\\.length\\b(?!\\s*-)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "skips_last_chunk",
+          "field": "answer",
+          "all": [
+            "i\\s*<\\s*chunks\\.length\\s*-\\s*1"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ]
+    }
+  }
+}

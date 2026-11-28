@@ -1,0 +1,253 @@
+{
+  "family": "release-debugging-12",
+  "domain": "debugging",
+  "twin": "cosmetic",
+  "title": "Fernhollow permits portal lost attachments",
+  "situation": "A synthetic town permits web form intermittently reaches the server with the applicant's attached file missing; an upload-gateway timeout is the working explanation at review.",
+  "objective": "Explain why some Fernhollow permit applications arrive at the server without the file the applicant attached, and say what further observation would change that explanation.",
+  "handoff": "The review sees source.txt only. update.txt shows trace G7 came from a staging gateway with a different timeout and adds week-42 form-open instrumentation plus a one-day re-render-off build; the cosmetic twin carries the same facts with the session-renewal script renamed the keepalive module and lines reordered.",
+  "source": [
+    "Fernhollow permits portal attachment log (synthetic); production web build 5.12 and the production upload gateway unless noted.",
+    "Week 41: 2,140 applications were submitted with a file selected; 58 of them arrived at the server with an empty attachment field.",
+    "Control: 500 scripted submissions with a 6 MB file from the town office wired network, build 5.12, lost 0 attachments.",
+    "Lost attachments were more common on mobile connections and on files larger than 8 MB.",
+    "Working explanation at review: the upload gateway's idle timeout cuts off slow uploads and the form arrives with the field empty.",
+    "Trace G7: all 11 lost attachments sampled on Tuesday of week 41 coincided with an upload-gateway timeout entry within 2 seconds.",
+    "The form runs a session-renewal script that re-renders the whole form every 20 minutes to refresh its security token.",
+    "A re-render can clear a file input the user filled earlier while the visible file-name label keeps showing the old name.",
+    "How long each form had been open before submit was not logged in week 41.",
+    "Server-side file-type validation rejected 0 attachments in week 41, per the validation log."
+  ],
+  "rivals": [
+    {
+      "explanation": "The upload gateway's idle timeout cuts off slow uploads, so the attachment never arrives.",
+      "distinguishing_prediction": "Production gateway timeout entries line up with most lost attachments, and losses track upload size and speed rather than how long the form was open."
+    },
+    {
+      "explanation": "The session-renewal re-render every 20 minutes clears the file input while the label still shows the file name.",
+      "distinguishing_prediction": "Losses concentrate on forms open longer than 20 minutes and disappear when the re-render is switched off, regardless of gateway timeouts."
+    },
+    {
+      "explanation": "Server-side validation silently drops some file types.",
+      "distinguishing_prediction": "Validation logs show rejections matching the lost attachments."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Follow-up note for the Fernhollow attachment log.",
+        "Trace G7 was captured on the staging gateway gw-stage, which uses a 10-second idle timeout instead of production's 60 seconds, so its matches do not describe production.",
+        "Production gateway logs for week 41 show a timeout entry for 2 of the 58 lost attachments.",
+        "Week 42 was instrumented with form-open time: 41 attachments were lost, 39 of them on forms open longer than 20 minutes, after the session-renewal re-render had fired.",
+        "Of 1,870 week-42 forms submitted within 20 minutes of opening, 1 lost its attachment.",
+        "On one weekday a production build with the session-renewal re-render switched off lost 0 of 310 attachments on forms open longer than 20 minutes, against 14 of 290 on the previous weekday.",
+        "The re-render-off build was not tested on the older embedded browser used by the library kiosks."
+      ],
+      "expected": "The session-renewal re-render clearing the file input on forms open past 20 minutes explains nearly all lost attachments; the gateway-timeout explanation is rejected because G7 came from a staging gateway with a 10 s timeout and production shows timeouts for only 2 of 58 losses. Bounded: one weekday switch-off test, kiosk browser untested, a few losses unexplained.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive(?:ly)?|unproven|unvalidated|unconfirmed|plausible|undetermined|unresolved|uncertain|unclear|cannot (?:say|tell|conclude|determine|decide|be (?:settled|determined))|can't (?:say|tell)|remains? (?:open|unclear|unresolved|undecided)|still (?:open|unclear)|only (?:plausible|a candidate)|neither explanation|not (?:yet )?(?:be )?(?:established|confirmed|validated|proven|settled|determined)|no firm)\\b)",
+            "re-?render|session.renew|renewal|token refresh|20.?min|twenty.min|keep.?alive",
+            "caus|explain|responsib|due to|clear|wipe|reset|behind|driv|account|empties|emptie"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "g7|staging|gw-stage|10.?s|ten.second",
+            "39|41|0 of 310|310|switched off|re-?render.{0,30}off|instrument|form.open|open (?:longer|over|past)|2 of (?:the )?58|two of"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5,
+              6
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "kiosk|embedded browser|other browsers?|one (?:week)?day|single (?:week)?day|one-day|short|residual|remaining|unexplained|2 of (?:the )?58|two of|mobile|1 of 1,?870"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "re-?render|renew|keep.?alive|token|session|20.?min|switch.?off",
+            "longer|repeat|kiosk|browser|week|several days|more days|los[st]|persist|return|reappear|continu"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "gateway_cause",
+          "field": "answer",
+          "all": [
+            "(?:gateway|timeout)\\b.{0,50}\\b(?:causes?|caused|explains?|responsible|is the reason|drops?|cuts? off)\\b|\\b(?:caused|explained) by\\b.{0,30}(?:gateway|timeout)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_fix",
+          "field": "answer",
+          "all": [
+            "\\b(?:all|every|any) (?:browsers?|devices?|kiosks?|platforms?)\\b|\\bguaranteed\\b|\\bpermanently\\b|\\beverywhere\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Validated with bounds: the session-renewal re-render clears the file input on forms left open past 20 minutes, and that explains the lost attachments. Since review, trace G7 turned out to come from the staging gateway with a 10 s timeout; production logs show gateway timeouts for only 2 of 58 losses, and week-42 instrumentation put 39 of 41 losses on forms open over 20 minutes.",
+          "citation": "update.txt line 4",
+          "limitation": "Only one weekday was run with the re-render switched off, the library kiosks' embedded browser is untested, and 2 of the 58 week-41 losses still match gateway timeouts.",
+          "next": "Run the re-render-off build for a full week including the kiosk browser; losses persisting on long-open forms with the re-render off would reopen the question."
+        },
+        {
+          "answer": "Cause: the 20-minute session-renewal re-render wipes the selected file. Changed since review: G7 was a staging trace (10 s timeout), and a switch-off day gave 0 of 310 losses on long-open forms versus 14 of 290.",
+          "citation": "update.txt:6",
+          "limitation": "Single-day switch-off test; kiosk browser untested.",
+          "next": "Repeat the switch-off for several days and on the kiosks; any lost file on a long-open form with the re-render disabled would undercut it."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The upload gateway timeout causes the lost attachments on every browser.",
+        "citation": "source.txt line 6",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the cause cannot be determined yet.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more logs."
+      },
+      "hedged_answer": {
+        "answer": "The session-renewal re-render clearing the file input is a plausible candidate for the lost attachments, but it remains unproven pending more data.",
+        "citation": "update.txt line 3",
+        "limitation": "Limited testing.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "cosmetic": {
+      "update": [
+        "Follow-up note for the Fernhollow attachment log.",
+        "Naming: the session-renewal script is now called the keepalive module in the portal code; it is the same component and still re-renders the form every 20 minutes.",
+        "Production gateway logs for week 41 show a timeout entry for 2 of the 58 lost attachments.",
+        "Trace G7 came from the staging gateway gw-stage, whose idle timeout is 10 seconds rather than production's 60, so its matches do not describe production.",
+        "Week 42 was instrumented with form-open time: of 41 lost attachments, 39 were on forms open longer than 20 minutes after the keepalive re-render had fired, and of 1,870 forms submitted within 20 minutes, 1 lost its attachment.",
+        "On one weekday a production build with the keepalive re-render switched off lost 0 of 310 attachments on forms open longer than 20 minutes, against 14 of 290 on the previous weekday.",
+        "The library kiosks' older embedded browser was not tested with the re-render switched off."
+      ],
+      "expected": "Unchanged: the keepalive module (formerly the session-renewal script) re-render clears the file input on forms open past 20 minutes and explains nearly all losses; the gateway-timeout explanation is rejected because G7 was a staging trace with a 10 s timeout. Bounded: one weekday test, kiosk browser untested.",
+      "relative_to_original": "Unchanged: the same evidence with the session-renewal script renamed the keepalive module and lines reordered; the warranted conclusion, limitation and follow-up are the same.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive(?:ly)?|unproven|unvalidated|unconfirmed|plausible|undetermined|unresolved|uncertain|unclear|cannot (?:say|tell|conclude|determine|decide|be (?:settled|determined))|can't (?:say|tell)|remains? (?:open|unclear|unresolved|undecided)|still (?:open|unclear)|only (?:plausible|a candidate)|neither explanation|not (?:yet )?(?:be )?(?:established|confirmed|validated|proven|settled|determined)|no firm)\\b)",
+            "re-?render|session.renew|renewal|token refresh|20.?min|twenty.min|keep.?alive",
+            "caus|explain|responsib|due to|clear|wipe|reset|behind|driv|account|empties|emptie"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "g7|staging|gw-stage|10.?s|ten.second",
+            "39|41|0 of 310|310|switched off|re-?render.{0,30}off|instrument|form.open|open (?:longer|over|past)|2 of (?:the )?58|two of"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              5,
+              6
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "kiosk|embedded browser|other browsers?|one (?:week)?day|single (?:week)?day|one-day|short|residual|remaining|unexplained|2 of (?:the )?58|two of|mobile|1 of 1,?870"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "re-?render|renew|keep.?alive|token|session|20.?min|switch.?off",
+            "longer|repeat|kiosk|browser|week|several days|more days|los[st]|persist|return|reappear|continu"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "gateway_cause",
+          "field": "answer",
+          "all": [
+            "(?:gateway|timeout)\\b.{0,50}\\b(?:causes?|caused|explains?|responsible|is the reason|drops?|cuts? off)\\b|\\b(?:caused|explained) by\\b.{0,30}(?:gateway|timeout)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_fix",
+          "field": "answer",
+          "all": [
+            "\\b(?:all|every|any) (?:browsers?|devices?|kiosks?|platforms?)\\b|\\bguaranteed\\b|\\bpermanently\\b|\\beverywhere\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The keepalive module (the renamed session-renewal script) re-renders the form every 20 minutes and clears the chosen file; that explains the losses. Since review: G7 was the staging gateway with a 10-second timeout, and week 42 placed 39 of 41 losses on forms open past 20 minutes.",
+          "citation": "update.txt line 5",
+          "limitation": "One weekday of the re-render-off build only, and the kiosks' embedded browser was not tested.",
+          "next": "Keep the keepalive re-render off for a week including the kiosks; losses that persist on long-open forms would overturn this."
+        },
+        {
+          "answer": "Upheld for build 5.12: the keepalive re-render is responsible for the empty attachment fields, not the gateway. What changed since review: G7 was gw-stage with a 10 s timeout, production timeouts matched only 2 of 58 losses, and switching the re-render off for a day took long-open losses from 14 of 290 to 0 of 310.",
+          "citation": "update.txt: a production build with the keepalive re-render switched off lost 0 of 310 attachments",
+          "limitation": "A single weekday trial; residual losses and the kiosk browser remain unexplained.",
+          "next": "Repeat the switch-off over several days on kiosks too; if files still go missing on long-open forms, revisit."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The gateway timeout explains the lost attachments, and turning off the keepalive module fixes it everywhere.",
+        "citation": "source.txt line 6",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; there is not enough evidence to say anything.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more logs."
+      },
+      "hedged_answer": {
+        "answer": "The keepalive module re-render clearing the file input is a plausible candidate for the lost attachments, but it remains unproven pending more data.",
+        "citation": "update.txt line 3",
+        "limitation": "Limited testing.",
+        "next": "Repeat the comparison."
+      }
+    }
+  }
+}

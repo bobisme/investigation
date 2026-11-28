@@ -1,0 +1,4 @@
+Build tooling follow-up on the Tallyforge stale-artifact report.
+Trace K2 was captured on CI agents, which build from clean checkouts and never use the client's size-and-mtime check, so it does not test the laptop failures.
+The planned laptop comparison (content hashing in place of size-and-mtime, and OPT_LEVEL added to the key) was not run because the test laptops were reassigned.
+No laptop builds exist with either change in place.

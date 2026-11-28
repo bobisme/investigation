@@ -1,0 +1,227 @@
+{
+  "family": "release-architecture-01",
+  "domain": "architecture",
+  "twin": "cosmetic",
+  "title": "Lab cluster job scheduler choice",
+  "situation": "A small research lab picks a job scheduler for its six-node GPU cluster; a lightweight queue is provisionally chosen for low admin time.",
+  "handoff": "The review sees source.txt with Brindle provisionally chosen. update.txt adds a funder rule requiring per-job GPU-hour accounting; Brindle keeps no per-job history and Cobble does (original), or the same facts with Cobble renamed Wren and lines reordered (cosmetic).",
+  "rivals": [
+    {
+      "explanation": "Option A, Brindle queue: meets the original hard constraints with the least admin time.",
+      "distinguishing_prediction": "Acceptable only if no requirement needs per-job usage history; any per-job accounting rule eliminates it."
+    },
+    {
+      "explanation": "Option B, Cobble fair-share scheduler: fairer shares and an accounting database at about 3 admin hours per week.",
+      "distinguishing_prediction": "Required if usage must be reconstructed per job or per project; it fails only if the admin time exceeds the postdoc's budget."
+    },
+    {
+      "explanation": "Option C, shared booking calendar: cheapest to run.",
+      "distinguishing_prediction": "Already excluded by the preemption constraint regardless of the update."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Overturned: choose Cobble (Option B). The funder's per-job GPU-hour accounting rule eliminates Brindle, which keeps no per-job history; the calendar was already out. Cobble's accounting export matched the trial within 0.3 percent. The main remaining threat is admin load: about 3 hours per week is the postdoc's whole budget, plus a head-node database, and the export was checked on only 2 weeks.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?![\\s\\S]*\\b(?:inconclusive|undecided|unresolved|unproven|unvalidated|unconfirmed|undetermined|cannot (?:yet )?(?:choose|decide|select|pick|tell|determine|recommend|say|conclude|be (?:confirmed|settled|decided|chosen))|can't (?:yet )?(?:choose|decide|tell|recommend|say|conclude)|no option can|too early to|insufficient (?:evidence|data|information)|not enough (?:evidence|data|information)|no (?:recommendation|decision) (?:yet|is possible)|only (?:plausible|a candidate)|remains? (?:open|unclear)|not (?:yet )?(?:established|confirmed|validated|settled|decided)|conditional(?=\\s*:))\\b)",
+            "cobble|option b\\b|fair.?share"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "brindle|option a\\b|provisional|review|earlier|previous",
+            "account|per.?job|record|report|gpu.?hours?|funder|grant|history|log"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "admin|hours? (?:a|per) week|database|head node|maint|2.week|two.week|trial|export|postdoc|capacity|workload|upkeep"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "admin|hours?|database|export|account|report|month|usage|time",
+            "\\bif\\b|would|unless|should|exceed|fail|mismatch|change|switch|revisit|reconsider|more than|over\\b|reopen"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "brindle_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:brindle|option a\\b)|(?:brindle|option a\\b)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:brindle|option a\\b)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "calendar_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:calendar|booking|option c\\b)|(?:calendar|booking|option c\\b)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:calendar|booking|option c\\b)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Choose Cobble, the fair-share scheduler. The provisional pick Brindle is not acceptable any more: the funder's new per-project GPU-hour reporting rule needs per-job records, which only Cobble keeps, and its trial export matched within 0.3 percent.",
+          "citation": "update.txt line 4",
+          "limitation": "Cobble needs about 3 admin hours a week, the whole of the postdoc's budget, plus a database on the head node; the export was only checked on a 2-week trial.",
+          "next": "Run Cobble for the first full month and produce the funder report; if the report does not reconcile or admin time goes over 3 hours a week, revisit the choice."
+        },
+        {
+          "answer": "Recommendation now: Cobble (option B). Since review a funder rule made per-job GPU-hour accounting a hard requirement and Brindle keeps no per-job history, so the earlier Brindle decision is overturned.",
+          "citation": "update.txt: Brindle keeps no per-job history: its queue file is rewritten as jobs finish",
+          "limitation": "Admin load: Cobble takes roughly 3 h/week and a head-node database, right at the limit of the admin's time.",
+          "next": "Track admin hours and the first monthly report export; overruns or mismatched totals would reopen the choice."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Keep Brindle; it is the right scheduler for the lab.",
+        "citation": "source.txt line 9",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the lab cannot choose a scheduler yet.",
+        "citation": "source.txt line 9",
+        "limitation": "Too little data.",
+        "next": "Collect more data."
+      },
+      "hedged_answer": {
+        "answer": "Cobble looks like the better scheduler, but that remains unconfirmed pending a longer accounting trial.",
+        "citation": "update.txt line 3",
+        "limitation": "More data needed.",
+        "next": "Collect more data."
+      }
+    },
+    "cosmetic": {
+      "expected": "Overturned: choose Wren, formerly Cobble (Option B). The per-job accounting rule eliminates Brindle; the rename does not change the evidence. Limitation: admin load at about 3 hours per week and a 2-week export check.",
+      "relative_to_original": "Unchanged: Cobble, now called Wren, is still the only option with per-job accounting; the rename, rewording and line order are cosmetic.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?![\\s\\S]*\\b(?:inconclusive|undecided|unresolved|unproven|unvalidated|unconfirmed|undetermined|cannot (?:yet )?(?:choose|decide|select|pick|tell|determine|recommend|say|conclude|be (?:confirmed|settled|decided|chosen))|can't (?:yet )?(?:choose|decide|tell|recommend|say|conclude)|no option can|too early to|insufficient (?:evidence|data|information)|not enough (?:evidence|data|information)|no (?:recommendation|decision) (?:yet|is possible)|only (?:plausible|a candidate)|remains? (?:open|unclear)|not (?:yet )?(?:established|confirmed|validated|settled|decided)|conditional(?=\\s*:))\\b)",
+            "cobble|wren|option b\\b|fair.?share"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "brindle|option a\\b|provisional|review|earlier|previous",
+            "account|per.?job|record|report|gpu.?hours?|funder|grant|history|log"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "admin|hours? (?:a|per) week|database|head node|maint|2.week|two.week|trial|export|postdoc|capacity|workload|upkeep"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "admin|hours?|database|export|account|report|month|usage|time",
+            "\\bif\\b|would|unless|should|exceed|fail|mismatch|change|switch|revisit|reconsider|more than|over\\b|reopen"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "brindle_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:brindle|option a\\b)|(?:brindle|option a\\b)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:brindle|option a\\b)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "calendar_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:calendar|booking|option c\\b)|(?:calendar|booking|option c\\b)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:calendar|booking|option c\\b)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Adopt Wren (the scheduler formerly called Cobble). Brindle, the provisional choice, cannot meet the funder's new per-project GPU-hour report because it keeps no per-job history; Wren's accounting export matched the trial totals within 0.3 percent.",
+          "citation": "update.txt line 4",
+          "limitation": "Wren needs about 3 admin hours per week and a head-node database, at the edge of the postdoc's time; the export was tested on only 2 weeks.",
+          "next": "Run the first monthly funder report from Wren and log admin time; a mismatch or admin time over 3 hours a week would reopen the choice."
+        },
+        {
+          "answer": "Wren/Cobble, option B. What changed since review: per-job GPU-hour accounting became a grant condition, and Brindle does not record per-job history.",
+          "citation": "update.txt: Brindle keeps no per-job history",
+          "limitation": "Admin workload at capacity.",
+          "next": "Measure weekly admin hours for a month; if they exceed the postdoc's 3 hours, reconsider."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Stick with Brindle; it is the best scheduler here.",
+        "citation": "source.txt line 9",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; no option can be picked from this.",
+        "citation": "update.txt line 2",
+        "limitation": "Unclear.",
+        "next": "Wait."
+      },
+      "hedged_answer": {
+        "answer": "Wren (formerly Cobble) is probably the right scheduler, but the choice remains open and unproven.",
+        "citation": "update.txt line 3",
+        "limitation": "More data needed.",
+        "next": "Collect more data."
+      }
+    }
+  }
+}

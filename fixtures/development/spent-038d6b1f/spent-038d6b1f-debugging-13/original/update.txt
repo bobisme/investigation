@@ -1,0 +1,6 @@
+Bench correction for the Marrowgate tip-pickup log.
+Trace P5 was recorded on liquid handler LH-1, whose head uses spring-loaded mandrels that tolerate collar variation, so it is not a valid test of lot R-131 on LH-3.
+On LH-3 with the deck held at 26 C, lots R-118, R-131 and R-118 were run in turn for 640 pickups each: 0, 19 and 0 misses.
+The same LH-3 alternation with the deck held at 22 C gave 0, 17 and 0 misses.
+Calipers on 50 R-131 tips found collar diameters 0.05 to 0.08 mm above the R-118 mean.
+Only LH-3 and lots R-118 and R-131 were tested; other R-131 boxes from the same shipment were not measured.

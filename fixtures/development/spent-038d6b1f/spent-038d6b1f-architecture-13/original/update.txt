@@ -1,0 +1,6 @@
+Notice received between the review and acceptance of the update design.
+New grid-operator rule, hard from next year: each controller must keep its last 30 days of discharge event logs in local flash, measured at 0.7 MB on the busiest test unit, and the log must survive any update or rollback.
+Flash map re-check with a log partition placed outside the image slots: A and C leave 0.2 MB free; B leaves 2.7 MB free.
+Twinpatch's new bootloader was built and measured at the same size as the current one, so C's flash use matches A's.
+Rollback test on Twinpatch with the log partition in place: all 30 days of logs were intact after each of 200 forced rollbacks.
+The 0.2 MB margin holds only while full images stay at or below 3.1 MB; the next planned release is estimated at 3.0 MB.

@@ -1,0 +1,5 @@
+Gate G2 sailing log after a glare hood was fitted on 14 July (synthetic test data)
+sailing 12 boarding: every valid ticket scanned first time with the hood fitted
+sailing 13 boarding: every valid ticket scanned first time with the hood fitted
+sailing 14 boarding: every valid ticket scanned first time with the hood fitted
+sailing 15 boarding: every valid ticket scanned first time with the hood fitted, sky overcast all day

@@ -1,0 +1,9 @@
+Pinewick thumbnail service latency notes, synthetic staging cluster TS-2, the same 24-hour replayed request set used before and after the change.
+Change under review: image library lumapix upgraded from 4.2 to 5.0 on all thumbnail workers; no other application deploys in either window.
+Before window (lumapix 4.2): 48,200 requests, dashboard p99 184 ms, dashboard p50 41 ms.
+After window (lumapix 5.0): 47,900 requests, dashboard p99 400 ms, dashboard p50 43 ms.
+The lumapix 5.0 release notes mention a new default resampling filter that is more expensive for very large source images.
+Requests whose source image is above 20 megapixels are 0.4 percent of the replayed set (about 190 requests per window).
+The metrics exporter statsbridge was upgraded from 1.x to 2.0 in the same maintenance window as lumapix.
+Run-to-run spread of p99 on repeated identical replays last quarter was about plus or minus 12 ms.
+Provisional reading at review: lumapix 5.0 adds roughly 216 to 230 ms to thumbnail p99 through the new resampling filter.

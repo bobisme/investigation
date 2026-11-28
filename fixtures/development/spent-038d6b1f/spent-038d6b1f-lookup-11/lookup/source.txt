@@ -1,0 +1,8 @@
+Release gate worksheet - Orrin checkout service, release 7.3.0 canary (synthetic).
+Gate rule: canary_5xx_rate_pct = 100 * 5xx responses / total requests, using the 14:00-15:00 UTC canary row only, rounded to one decimal place. 4xx responses are excluded.
+Window (UTC) | Fleet | Total requests | 4xx | 5xx
+13:00-14:00 | canary | 45,500 | 910 | 455
+14:00-15:00 | baseline | 480,000 | 9,120 | 2,400
+14:00-15:00 | canary | 48,000 | 960 | 1,200
+15:00-16:00 | canary | 51,000 | 1,020 | 612
+Field to fill: canary_5xx_rate_pct = ____

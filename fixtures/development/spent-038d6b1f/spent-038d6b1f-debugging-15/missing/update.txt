@@ -1,0 +1,5 @@
+Correction to the Wrenfield dock alert analysis.
+Trace W2 joined backend alert times in UTC to weather times in local summer time, so every alert was shifted by one hour against the weather.
+The weather feed's hourly archive for October has since been purged, so the alerts cannot be re-aligned with the weather.
+Station link-state logs (30-day retention) and local tag-read logs (14-day retention) for October expired before anyone pulled them.
+No firmware or backend changes were made in October.

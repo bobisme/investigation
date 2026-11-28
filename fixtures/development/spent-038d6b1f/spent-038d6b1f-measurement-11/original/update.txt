@@ -1,0 +1,4 @@
+Follow-up note on the Cobble upload latency comparison.
+chunk_put_seconds times a single chunk request, so a 16 MB chunk is expected to take about four times as long as a 4 MB chunk; the metric is not comparable across chunk sizes and is not file upload time.
+Per-file end-to-end upload time from the client sync log, files larger than 4 MB, same weeks: p99 14.2 s before the change (n=96,300) and 11.9 s after (n=94,800).
+For files of 4 MB or less (a single chunk under both settings), per-file p99 was 0.9 s in both weeks.

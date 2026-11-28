@@ -1,0 +1,5 @@
+Load-test addendum for the Gallerytix seat-map format change.
+Test B was rerun with four 8-core generator hosts at 1,500 requests/s in total; generator CPU peaked at 38 percent.
+Rerun results: 2,250,000 requests, p99 318 ms, p50 66 ms; a same-setup rerun of test A gave p99 312 ms, p50 71 ms.
+The 6 ms p99 difference is within the 3 to 9 ms spread seen between repeated JSON runs on this rig.
+Mobile clients decode PackRow on the device; client-side decode time was not part of these tests.

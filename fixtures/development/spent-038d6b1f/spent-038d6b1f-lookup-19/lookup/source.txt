@@ -1,0 +1,8 @@
+ADR-014 (synthetic): Event broker for the Corvel ledger service. Status: Accepted, 2026-06-18. Deciders: platform guild.
+Constraints: per-key ordering is required; at least 7 days of replayable retention; sustain a 40,000 msg/s peak.
+Comparison | throughput (msg/s) | per-key ordering | retention | ops burden
+Kestrel-MQ | 240,000 | no | 14 days | low
+Lattice Streams | 95,000 | yes | 30 days | medium
+Postgres outbox polling | 12,000 | yes | unlimited (table) | low
+Decision: adopt Lattice Streams. Kestrel-MQ is rejected because it lacks per-key ordering; outbox polling is rejected because it cannot reach the 40,000 msg/s peak.
+Consequences: the ledger team runs a 3-broker Lattice Streams cluster. Kestrel-MQ stays in use for the separate notifications service.

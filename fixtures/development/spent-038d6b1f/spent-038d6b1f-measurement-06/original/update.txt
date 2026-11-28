@@ -1,0 +1,4 @@
+Follow-up note on the Brindle cold-start comparison.
+Low-RAM devices (under 3 GB) made up 37 percent of 7.4 cold starts in the rollout window versus 12 percent for 7.3, because the beta channel skews toward low-end devices.
+Per device tier over the same 14-day windows: low-RAM p99 4.6 s on 7.3 (n=105,600) and 4.9 s on 7.4 (n=77,700); other devices p99 2.12 s on 7.3 (n=774,400) and 2.18 s on 7.4 (n=132,300).
+Reweighted to the 7.3 device mix, 7.4 cold-start p99 is 2.55 s against 2.41 s for 7.3.

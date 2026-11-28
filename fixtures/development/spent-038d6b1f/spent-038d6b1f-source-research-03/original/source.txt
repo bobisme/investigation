@@ -1,0 +1,9 @@
+Research file: cycle life of the Halvex LX-2150 rechargeable lithium-iron-phosphate cell, for a storage-cabinet purchase at Dunmere Works.
+Claim under review: the LX-2150 delivers 3,000 charge-discharge cycles before falling to 80 percent of rated capacity.
+Citation A: CellBench Review (2023) lists '3,000 cycles' and links to the Halvex launch press release of 9 May 2023.
+Citation B: the distributor Ambrey Components gives 3,000 cycles in a summary labelled 'from manufacturer launch materials'.
+Citation C: a buyers' guide in Storage Systems Quarterly quotes 3,000 cycles and cites CellBench Review.
+Citation D: a hobbyist forum comparison table gives 3,000 cycles with no source; its author says the number came from the Ambrey page.
+The Halvex press release says '3,000 cycles to 80% capacity' and gives no depth of discharge, charge rate or temperature.
+The Dunmere cabinet will cycle cells from full to empty (100 percent depth of discharge) once per day at about 1C and 25 C.
+No cycling data from outside Halvex have been located.

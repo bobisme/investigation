@@ -1,0 +1,5 @@
+Benchmark note on Quillpress, received after review.
+Merrin's 4.2:1 run used Quillpress 1.4, where dictionary training is off by default; Merrin has added a note to the post confirming the version.
+The Brackwater platform team ran Quillpress 2.1 with default settings on 7 days of Brackwater's own access logs (2.1 TB): ratios ranged 16.9:1 to 18.6:1, median 17.7:1.
+The same Brackwater run with dictionary training disabled gave 4.0:1 to 4.5:1, matching Merrin's figure.
+On a 50 GB sample of Brackwater's JSON application logs, Quillpress 2.1 gave 6.3:1.

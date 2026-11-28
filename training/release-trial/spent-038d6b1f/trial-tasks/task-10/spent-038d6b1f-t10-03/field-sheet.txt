@@ -1,0 +1,5 @@
+Block 7 probe comparison field sheet (synthetic test data; every name is invented)
+Probe: Penhallow CP-20, calibration curve loaded: factory sandy loam.
+Block 7 soil texture from the 2024 survey: heavy clay.
+Probe minus gravimetric: -14 to -19 points at all ten spots.
+Gravimetric cores taken at 0 to 20 cm and oven-dried at 105 C.

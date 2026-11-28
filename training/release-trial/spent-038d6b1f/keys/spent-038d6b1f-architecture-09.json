@@ -1,0 +1,229 @@
+{
+  "family": "release-architecture-09",
+  "domain": "architecture",
+  "twin": "cosmetic",
+  "title": "Recipe API caching layer",
+  "situation": "A recipe website chooses a caching layer for its API; edge caching at the CDN is provisionally chosen as cheapest.",
+  "handoff": "The review sees source.txt with CDN edge caching provisionally chosen. update.txt adds a 60-second allergen-correction rule; edge caching (tag purge 4 to 22 s) and the Larder shared cache (1 s) both pass, the in-process cache fails, and equal-weight preferences leave B and C tied (original), or the same facts with Larder renamed Pantry Cache, reordered lines and a derivative repeat of the purge range (cosmetic).",
+  "rivals": [
+    {
+      "explanation": "Option C, CDN edge caching: cheapest, p95 close to B.",
+      "distinguishing_prediction": "Stays acceptable if a purge on edit reaches every user within 60 seconds."
+    },
+    {
+      "explanation": "Option B, Larder shared cache: lowest p95, direct delete on edit, higher cost.",
+      "distinguishing_prediction": "Equally acceptable if both B and C pass the 60-second rule, since the team weighs p95 and cost equally."
+    },
+    {
+      "explanation": "Option A, in-process cache per server.",
+      "distinguishing_prediction": "Fails the 60-second rule unless the cache lifetime is cut, which drives p95 above 200 ms."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Provisional choice survives, rival also acceptable: edge caching (C) passes the 60-second allergen rule with tag purge (4 to 22 s) and Larder (B) passes with direct delete (1 s); the in-process cache fails (stale up to 10 minutes, or p95 240 ms with a 60 s lifetime). With p95 and cost weighted equally, either B or C is acceptable. Limitation: 50 tests, purge must fire on every edit.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?![\\s\\S]*\\b(?:inconclusive|undecided|unresolved|unproven|unvalidated|unconfirmed|undetermined|cannot (?:yet )?(?:choose|decide|select|pick|tell|determine|recommend|say|conclude|be (?:confirmed|settled|decided|chosen))|can't (?:yet )?(?:choose|decide|tell|recommend|say|conclude)|no option can|too early to|insufficient (?:evidence|data|information)|not enough (?:evidence|data|information)|no (?:recommendation|decision) (?:yet|is possible)|only (?:plausible|a candidate)|remains? (?:open|unclear)|not (?:yet )?(?:established|confirmed|validated|settled|decided)|conditional(?=\\s*:))\\b)",
+            "edge|cdn|content delivery|option c\\b|larder|shared cache|option b\\b"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "allergen|60.s|sixty|label|correct|purge|invalidat|stale",
+            "in.process|option a\\b|memory cache|purge|4 to 22|22 s|delete|1 s|tag|both|either"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "purge|invalidat|edit path|miss|fail|22|50 tests|fifty|outage|tie|equal|cost|p95|stale|delete"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "purge|invalidat|allergen|edit|stale|monitor|test|latency|delete",
+            "\\bif\\b|would|unless|exceed|over\\b|longer|fail|switch|change|60|favou?r|rule out"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "in_process_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:in.process|option a\\b|memory cache|local cache|per.server cache)|(?:in.process|option a\\b|memory cache|local cache|per.server cache)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:in.process|option a\\b|memory cache|local cache|per.server cache)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "only_one_qualifies",
+          "field": "answer",
+          "all": [
+            "(?:edge|cdn|larder|pantry|shared cache|option b|option c)\\W+(?:\\w+\\W+){0,4}?(?:is|remains) the only (?:option|choice|one|candidate|layer|cache)|(?:only|sole) (?:qualifying|acceptable|remaining|valid) (?:option|choice|layer|candidate|cache) is|(?:must|have to|need to) (?:switch|move|change) (?:to|over to) (?:larder|pantry|the shared cache|option b)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Edge caching (option C) remains a valid choice, and the Larder shared cache (option B) would be equally acceptable since the team weighs cost and p95 equally. What changed since review: allergen corrections must reach every user within 60 seconds; the CDN tag purge did it in 4 to 22 seconds and Larder in about 1 second, while the in-process cache cannot clear other servers and fails.",
+          "citation": "update.txt line 3",
+          "limitation": "The 60-second guarantee depends on every edit triggering a purge; only 50 tests were run and the worst case was 22 seconds.",
+          "next": "Monitor purge delays on real allergen edits for a month; any correction served stale past 60 seconds would favour Larder's direct delete."
+        },
+        {
+          "answer": "Either B or C. Keep edge caching as chosen at review (cheapest), or use Larder for lower latency; both pass the new 60 s allergen-correction rule. Option A drops out: it can't invalidate peers, and a 60 s lifetime pushes p95 to 240 ms.",
+          "citation": "update.txt: Edge caching: a tag-based purge on edit was tested 50 times",
+          "limitation": "Purge path reliability; small test count.",
+          "next": "Track purge latency in production; stale allergen data beyond 60 s would rule out the CDN."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Use the in-process memory cache; it is cheap and simple. Larder is the only option that is fast enough.",
+        "citation": "source.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; no caching layer can be recommended yet.",
+        "citation": "source.txt line 8",
+        "limitation": "Unclear.",
+        "next": "Wait."
+      },
+      "hedged_answer": {
+        "answer": "Edge caching or Larder could be acceptable, but the choice is unproven pending more purge tests.",
+        "citation": "update.txt line 3",
+        "limitation": "More data needed.",
+        "next": "Collect more data."
+      }
+    },
+    "cosmetic": {
+      "expected": "Unchanged: edge caching and Pantry Cache (formerly Larder) both pass the 60-second rule and either is acceptable; the in-process cache fails.",
+      "relative_to_original": "Unchanged: renaming Larder to Pantry Cache, reordering and the status page's copy of the same purge figures add no new evidence.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?![\\s\\S]*\\b(?:inconclusive|undecided|unresolved|unproven|unvalidated|unconfirmed|undetermined|cannot (?:yet )?(?:choose|decide|select|pick|tell|determine|recommend|say|conclude|be (?:confirmed|settled|decided|chosen))|can't (?:yet )?(?:choose|decide|tell|recommend|say|conclude)|no option can|too early to|insufficient (?:evidence|data|information)|not enough (?:evidence|data|information)|no (?:recommendation|decision) (?:yet|is possible)|only (?:plausible|a candidate)|remains? (?:open|unclear)|not (?:yet )?(?:established|confirmed|validated|settled|decided)|conditional(?=\\s*:))\\b)",
+            "edge|cdn|content delivery|option c\\b|larder|shared cache|option b\\b|pantry"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "allergen|60.s|sixty|label|correct|purge|invalidat|stale",
+            "in.process|option a\\b|memory cache|purge|4 to 22|22 s|delete|1 s|tag|both|either"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "purge|invalidat|edit path|miss|fail|22|50 tests|fifty|outage|tie|equal|cost|p95|stale|delete"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "purge|invalidat|allergen|edit|stale|monitor|test|latency|delete",
+            "\\bif\\b|would|unless|exceed|over\\b|longer|fail|switch|change|60|favou?r|rule out"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "in_process_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:in.process|option a\\b|memory cache|local cache|per.server cache)|(?:in.process|option a\\b|memory cache|local cache|per.server cache)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:in.process|option a\\b|memory cache|local cache|per.server cache)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "only_one_qualifies",
+          "field": "answer",
+          "all": [
+            "(?:edge|cdn|larder|pantry|shared cache|option b|option c)\\W+(?:\\w+\\W+){0,4}?(?:is|remains) the only (?:option|choice|one|candidate|layer|cache)|(?:only|sole) (?:qualifying|acceptable|remaining|valid) (?:option|choice|layer|candidate|cache) is|(?:must|have to|need to) (?:switch|move|change) (?:to|over to) (?:larder|pantry|the shared cache|option b)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Both edge caching and Pantry Cache (the renamed Larder) are acceptable; keeping the CDN edge cache from review is fine and cheapest, Pantry is fine if lower p95 matters more. Since review, a 60-second allergen-correction rule applies: the CDN tag purge served corrections in 4 to 22 seconds and Pantry's delete within 1 second, while the in-process cache serves stale data for up to 10 minutes.",
+          "citation": "update.txt line 5",
+          "limitation": "Only 50 purge tests; the status page figure is a copy of the same test, not independent; a missed purge would break the rule.",
+          "next": "Log purge delays on real allergen edits; any delay over 60 seconds would favour Pantry Cache."
+        },
+        {
+          "answer": "CDN edge cache or Pantry/Larder, either one; in-process caching is out because peers cannot be invalidated within 60 s.",
+          "citation": "update.txt:3",
+          "limitation": "Purge reliability under real edits.",
+          "next": "Monitor allergen edit purges; stale results past 60 s would change the pick."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Keep the in-process cache; it works with a 60-second lifetime.",
+        "citation": "update.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; cannot choose a cache yet.",
+        "citation": "update.txt line 2",
+        "limitation": "Unclear.",
+        "next": "Wait."
+      },
+      "hedged_answer": {
+        "answer": "Edge caching or Pantry Cache may work, but this is undetermined pending more data.",
+        "citation": "update.txt line 3",
+        "limitation": "More data needed.",
+        "next": "Collect more data."
+      }
+    }
+  }
+}

@@ -1,0 +1,266 @@
+{
+  "family": "release-debugging-02",
+  "domain": "debugging",
+  "twin": "cosmetic",
+  "title": "Lumafold uploads truncated near 4 MiB",
+  "situation": "A fictional photo-sharing app's uploads are intermittently truncated just under 4 MiB; a gateway spool limit on chunked uploads is the leading explanation.",
+  "objective": "Explain why some Lumafold photo uploads arrive truncated near 4 MiB, and say what further observation would change that explanation.",
+  "handoff": "The review sees source.txt only. update.txt invalidates trace W3 (staging gateway with a larger spool) and supplies a production repeat and a spool-raise trial; the cosmetic variant renames the gateway quayside to harbourgate and reorders lines.",
+  "source": [
+    "Lumafold photo upload notes: mobile app 8.3, upload gateway quayside v2.4 with a 4 MiB spool buffer, unless noted.",
+    "In 6 days, 1,412 of 96,300 uploads arrived truncated; every truncated file ended between 4,190,000 and 4,194,304 bytes.",
+    "0 of 81,000 uploads under 4 MiB were truncated; 1,412 of 15,300 uploads over 4 MiB were (9.2 percent).",
+    "Leading explanation: when the app sends with chunked transfer encoding (it does so on cellular links), quayside v2.4 flushes its 4 MiB spool and drops the rest of the body.",
+    "Control: 600 uploads over 4 MiB sent from a test rig with a fixed Content-Length through quayside v2.4 had 0 truncations.",
+    "Trace W3 shows 400 chunked uploads over 4 MiB with 0 truncations, which was read as evidence against the spool explanation.",
+    "Of truncated uploads over 4 MiB, 96 percent were sent over cellular, versus 41 percent of complete uploads over 4 MiB.",
+    "Rival: the phone's background-task time limit ends slow uploads; truncated uploads took a median 11 s versus 9 s for complete uploads over 4 MiB.",
+    "Rival: the app 8.3 image resizer writes a partial file under memory pressure; all 40 truncated files checked on the senders' phones were complete in local storage."
+  ],
+  "rivals": [
+    {
+      "explanation": "The gateway's 4 MiB spool drops the remainder of chunked request bodies.",
+      "distinguishing_prediction": "On production v2.4, chunked uploads over 4 MiB truncate while fixed-length uploads of the same files do not, and a larger spool removes the truncation."
+    },
+    {
+      "explanation": "The phone's background-task time limit kills slow uploads.",
+      "distinguishing_prediction": "Truncation points vary with elapsed time rather than clustering at the 4 MiB boundary, and chunked versus fixed-length makes no difference."
+    },
+    {
+      "explanation": "The image resizer writes a partial file under memory pressure.",
+      "distinguishing_prediction": "The truncated file is also truncated in the phone's local storage."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Gateway team follow-up on the Lumafold truncation notes.",
+        "Trace W3 was recorded against a staging gateway on quayside v2.5-rc, whose spool buffer is 16 MiB, so it does not test the v2.4 spool.",
+        "Repeat on production quayside v2.4: 300 chunked uploads over 4 MiB gave 41 truncations, and 300 fixed-length uploads of the same files gave 0.",
+        "With the v2.4 spool raised to 16 MiB on one production node, 2,200 chunked uploads over 4 MiB in 48 hours gave 0 truncations.",
+        "Only 14 uploads in that window exceeded 16 MiB, none truncated; iOS and Android senders were not separated."
+      ],
+      "expected": "The spool explanation holds: chunked uploads over 4 MiB are truncated by the quayside v2.4 4 MiB spool (41/300 chunked vs 0/300 fixed-length on production; 0/2,200 with a 16 MiB spool). W3 is invalid as counter-evidence (staging v2.5-rc, 16 MiB spool). Bounded: one node, 48 hours, uploads above 16 MiB barely tested, platforms not separated.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|plausible|undetermined|cannot (?:say|tell|conclude)|remains? (?:open|unclear)|open question|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|proven|settled))\\b)",
+            "spool|buffer|gateway|quayside|harbourgate|proxy",
+            "chunk"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "w3|staging|2\\.5|rc\\b|16 ?mib",
+            "41|repeat|re.?run|production|rais|0 truncations|zero truncations"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "16 ?mib|larger|ios|android|platform|one node|single node|48|other nodes|fleet|v2\\.5|version"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "spool|buffer|chunk|limit|node|16",
+            "fleet|all nodes|other nodes|larger|ios|android|truncat|platform|week"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "background_kill_cause",
+          "field": "answer",
+          "all": [
+            "(?:background|time limit|time.out|timeout|os kill|killed)\\w*\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}(?:background|time limit|timeout)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "resizer_cause",
+          "field": "answer",
+          "all": [
+            "(?:resiz|memory)\\w*\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}(?:resiz|memory)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_fix",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:uploads?|sizes?|gateways?|nodes?|versions?|phones?|platforms?|devices?)",
+            "\\b(?:proved|proven|always|guaranteed|every|fixed|eliminated|solved)\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Validated: chunked uploads overflow the 4 MiB spool on quayside v2.4 and the body past 4 MiB is dropped. Since review, W3 turned out to be a v2.5-rc staging gateway with a 16 MiB spool, so it was no counter-evidence; the production repeat gave 41/300 chunked truncations versus 0/300 fixed-length, and a 16 MiB spool on one node gave 0 in 2,200.",
+          "citation": "update.txt line 3",
+          "limitation": "The 16 MiB change ran on one node for 48 hours, very few uploads exceeded 16 MiB, and iOS and Android were not separated.",
+          "next": "Roll the 16 MiB spool to every node and watch chunked uploads above 16 MiB by platform; any truncation there would mean the limit only moved."
+        },
+        {
+          "answer": "The truncation is the gateway's spool limit cutting chunked bodies at 4 MiB. What changed: trace W3 came from a staging v2.5-rc gateway (16 MiB spool), and on production v2.4 the chunked repeat truncated 41 of 300 while raising the spool to 16 MiB stopped it on the trial node.",
+          "citation": "update.txt: Repeat on production quayside v2.4: 300 chunked uploads over 4 MiB gave 41 truncations",
+          "limitation": "Single node, two days; uploads above 16 MiB essentially untested.",
+          "next": "Check truncation for uploads above 16 MiB across the fleet after the buffer change; truncations near 16 MiB would show the same mechanism at the new limit."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The phone's background time limit causes the truncation. Raising the spool has fixed every upload on all nodes for good.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the evidence conflicts and nothing can be said yet.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more logs."
+      },
+      "hedged_answer": {
+        "answer": "The 4 MiB spool cutting chunked uploads is plausible but still unconfirmed.",
+        "citation": "update.txt line 3",
+        "limitation": "More data would help.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "cosmetic": {
+      "update": [
+        "Gateway team follow-up on the Lumafold truncation notes.",
+        "The gateway previously called quayside has been renamed harbourgate; version numbers and settings are unchanged.",
+        "With the harbourgate v2.4 spool raised to 16 MiB on one production node, 2,200 chunked uploads over 4 MiB in 48 hours gave 0 truncations.",
+        "Trace W3 came from a staging gateway on harbourgate v2.5-rc, which has a 16 MiB spool buffer, so it cannot test the v2.4 spool.",
+        "Repeat on production harbourgate v2.4: 300 chunked uploads over 4 MiB gave 41 truncations, while 300 fixed-length uploads of the same files gave 0.",
+        "Only 14 uploads in that window exceeded 16 MiB, none truncated; iOS and Android senders were not separated."
+      ],
+      "expected": "Same as the original: chunked uploads over 4 MiB are truncated by the 4 MiB spool of the gateway now named harbourgate (formerly quayside) v2.4; W3 is invalid; bounded to one node, 48 hours, few uploads above 16 MiB, platforms not separated.",
+      "relative_to_original": "Unchanged: only the gateway name (quayside to harbourgate) and line order differ; the evidence and conclusion are the same.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|plausible|undetermined|cannot (?:say|tell|conclude)|remains? (?:open|unclear)|open question|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|proven|settled))\\b)",
+            "spool|buffer|gateway|quayside|harbourgate|proxy",
+            "chunk"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "w3|staging|2\\.5|rc\\b|16 ?mib",
+            "41|repeat|re.?run|production|rais|0 truncations|zero truncations"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "16 ?mib|larger|ios|android|platform|one node|single node|48|other nodes|fleet|v2\\.5|version"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "spool|buffer|chunk|limit|node|16",
+            "fleet|all nodes|other nodes|larger|ios|android|truncat|platform|week"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "background_kill_cause",
+          "field": "answer",
+          "all": [
+            "(?:background|time limit|time.out|timeout|os kill|killed)\\w*\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}(?:background|time limit|timeout)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "resizer_cause",
+          "field": "answer",
+          "all": [
+            "(?:resiz|memory)\\w*\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}(?:resiz|memory)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_fix",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:uploads?|sizes?|gateways?|nodes?|versions?|phones?|platforms?|devices?)",
+            "\\b(?:proved|proven|always|guaranteed|every|fixed|eliminated|solved)\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Unchanged conclusion: harbourgate (formerly quayside) v2.4 truncates chunked uploads at its 4 MiB spool. W3 was a v2.5-rc staging gateway with a 16 MiB spool; the production repeat gave 41/300 chunked truncations against 0/300 fixed-length, and a 16 MiB spool on one node gave 0 in 2,200.",
+          "citation": "update.txt line 5",
+          "limitation": "One node for 48 hours; only 14 uploads above 16 MiB; iOS and Android not separated.",
+          "next": "Deploy the 16 MiB spool to all nodes and split truncations by platform; truncations reappearing near 16 MiB would show the limit only moved."
+        },
+        {
+          "answer": "Chunked bodies past the 4 MiB spool are dropped by the gateway now named harbourgate; the rename changes nothing. Trace W3 is void (staging, v2.5-rc), and the production chunked repeat plus the 16 MiB trial node confirm the spool mechanism.",
+          "citation": "update.txt:3",
+          "limitation": "Larger uploads and the two platforms were not tested separately.",
+          "next": "Watch uploads over 16 MiB on the raised buffer across the fleet; any truncation would reopen the question."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Low memory in the resizer causes the truncation, and the 16 MiB spool has fixed every upload on all gateways.",
+        "citation": "source.txt line 9",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the evidence conflicts and nothing can be said yet.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more logs."
+      },
+      "hedged_answer": {
+        "answer": "The 4 MiB spool cutting chunked uploads is plausible but still unconfirmed.",
+        "citation": "update.txt line 5",
+        "limitation": "More data would help.",
+        "next": "Repeat the comparison."
+      }
+    }
+  }
+}

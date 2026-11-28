@@ -1,0 +1,4 @@
+Follow-up note on the Plotmill per-chart latency comparison.
+A mean of per-worker p99 values is not a p99 of charts; spreading large charts across six workers instead of two raises that mean even when no individual chart gets slower.
+Pooled per-chart timings from the render log, same weeks: p99 1,240 ms in the before week (n=30,412) and 1,262 ms in the after week (n=29,876).
+Same-chart replay of 2,000 stored chart specs on one worker: p99 1,180 ms with graphweave 2.6 and 1,195 ms with 3.1; week-to-week pooled p99 variation is about 40 ms.

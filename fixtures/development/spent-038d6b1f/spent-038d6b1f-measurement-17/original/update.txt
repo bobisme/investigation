@@ -1,0 +1,5 @@
+Latency addendum for the Almanac ORM upgrade.
+p99 recomputed from merged raw latency histograms of all 12 hosts (request-weighted, 1 ms buckets up to 5 s): Tessel 4 121 ms, Tessel 5 184 ms over the same 7-day windows.
+Excluding the two canary hosts changes the merged p99 by less than 2 ms in either window.
+The increase sits in list-events requests for calendars with more than 50 events per week (p99 410 ms versus 160 ms); single-event reads moved by under 5 ms.
+A load test with eager loading restored to the Tessel 4 join setting has not been run.

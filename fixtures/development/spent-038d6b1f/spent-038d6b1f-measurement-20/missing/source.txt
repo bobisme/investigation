@@ -1,0 +1,8 @@
+Brightfield weather data API, latency review after the gateway added a retry policy (retry once after 1 s; attempt timeout 2 s), synthetic notes.
+Latency metric: per-attempt duration recorded by the gateway's upstream client, forecast service calls only.
+Before the policy, 7 days: 3,100,000 attempts, attempt p99 900 ms.
+After the policy, 7 days: 3,450,000 attempts for about 3,050,000 requests, attempt p99 450 ms.
+Upstream forecast service CPU and error rates were similar between the two weeks.
+The change log states that the retry policy cut API p99 roughly in half.
+Attempts that reach the 2 s attempt timeout are cancelled by the gateway client.
+Customer complaints about slow forecasts: 12 in the week before and 19 in the week after.

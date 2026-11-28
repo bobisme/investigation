@@ -1,0 +1,248 @@
+{
+  "family": "release-source-research-12",
+  "domain": "source-research",
+  "twin": "cosmetic",
+  "title": "Tarrow match guards release",
+  "situation": "Four citations say the fictional Tarrow language introduced match guards in 3.2; all trace to one conference slide about guard extensions.",
+  "objective": "Determine which release of the Tarrow programming language first introduced match guards (the when-clause on match arms), and state how well supported that answer is.",
+  "handoff": "The review sees source.txt only, where four sources say 3.2. update.txt supplies the archived 2.9 release notes and tagged source showing guards in 2.9 and 3.2 only extending them; the cosmetic twin renames the archive to the Tarrow Changelog Vault, reorders lines and adds a derivative recap.",
+  "source": [
+    "Research notes (synthetic) on the Tarrow programming language: which release first introduced match guards, the optional when-clause on a match arm.",
+    "Citation A: the community wiki page 'Tarrow history' states 'match guards arrived in Tarrow 3.2 (2019)'; its footnote links to a 2019 conference talk by core developer Imre Valcik.",
+    "Citation B: the book 'Practical Tarrow' (2nd ed., 2021), chapter 7, says match guards 'were added in 3.2'; its bibliography lists the same Valcik talk.",
+    "Citation C: the blog 'Tarrow Weekly', issue 88, says 'since 3.2 you can write guards'; it links to the wiki page from citation A.",
+    "Citation D: an answer on the Q&A forum Stackgrove says 3.2 and quotes the 'Practical Tarrow' sentence.",
+    "The Valcik talk slides (2019) have one slide titled '3.2: guards everywhere', listing guard support in match arms, loop filters and comprehension clauses.",
+    "None of the four sources cites the official release notes; the project's release archive was offline when they were written.",
+    "A user on Stackgrove recalled compiling a match guard with Tarrow 3.0.4 on an old laptop but did not keep the compiler output.",
+    "Provisional answer under review: Tarrow 3.2 introduced match guards, supported by four sources (A to D)."
+  ],
+  "rivals": [
+    {
+      "explanation": "Match guards were first introduced in 3.2, as the four citations say.",
+      "distinguishing_prediction": "Release notes and tagged source before 3.2 contain no guard syntax for match arms."
+    },
+    {
+      "explanation": "Match guards existed earlier and 3.2 only extended guards to other constructs, which the talk slide summarized.",
+      "distinguishing_prediction": "An earlier release's notes and tagged grammar contain the match-arm guard, and the 3.2 notes describe only the extension."
+    },
+    {
+      "explanation": "Guards existed even earlier as an undocumented or experimental feature.",
+      "distinguishing_prediction": "A compiler from before the documented release accepts a match guard."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Follow-up on the Tarrow match guard question.",
+        "The project release archive is back online; the archived 2.9 release notes (2017) list 'match arms accept an optional when-guard' under New language features.",
+        "The tagged 2.9.0 source contains the guard grammar rule and a test file guards_match.tw dated 2017; the 2.8.3 tag has neither.",
+        "The 3.2 release notes (2019) list 'guards extended to loop filters and comprehension clauses'; they do not mention match arms as new.",
+        "Citations A to D all trace to the Valcik talk slide, which summarized guard extensions in 3.2 rather than their first appearance.",
+        "No 2.9 beta build and no 2.8 point release after 2.8.3 was examined."
+      ],
+      "expected": "Match guards were introduced in Tarrow 2.9 (2017), per the archived release notes and the tagged source; 3.2 only extended guards to loop filters and comprehensions. The four 3.2 citations are one origin (the Valcik slide). Bounded: pre-release builds between 2.8.3 and 2.9.0 were not examined.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "\\b2\\.9",
+            "guard",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|plausible|plausibly|only (?:plausible|a candidate|suggestive)|cannot (?:yet )?(?:say|tell|conclude|be (?:determined|resolved|established|settled|stated|confirmed|given))|remains? (?:open|unclear|uncertain)|not (?:yet )?(?:established|confirmed|validated|settled|proven))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "release notes|changelog|archive|vault|tag|grammar|primary|2017",
+            "3\\.2.{0,80}(?:extend|broaden|widen|loop|comprehension|filter|later)|(?:valcik|talk|slide|wiki|a.{0,4}d\\b|four|citations|sources).{0,80}(?:same|one|single|trace|derive|common|origin|depend)|(?:trace|derive).{0,40}(?:talk|slide|valcik)"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "beta|nightly|pre.?release|point release|2\\.8|intermediate|undocumented|experimental|flag|compiler|binar|3\\.0\\.4|own (?:notes|docs|records)|project's own"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "2\\.8|beta|nightly|pre.?release|older|earlier|3\\.0\\.4",
+            "accept|compil|pars|work|succeed|support|change|move|earlier|revis"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "introduced_in_3_2",
+          "field": "answer",
+          "all": [
+            "(?:introduc|added|arriv|debut|appear|shipp)\\w*\\s+(?:in|with|by)\\s+(?:tarrow\\s+|version\\s+|release\\s+|v)*3\\.2|3\\.2\\s+(?:first\\s+)?(?:introduc|added|brought)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "dependent_sources_as_independent",
+          "field": "answer",
+          "all": [
+            "(?:four|4|multiple|several)\\s+independent|independently\\s+(?:confirm|corroborat|support|agree)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Validated: match guards first shipped in Tarrow 2.9 (2017). Since review, the reopened release archive showed the 2.9 notes and the 2.9.0 tag adding the when-guard, while 3.2 only extended guards to loop filters and comprehensions; citations A to D all trace back to the one Valcik talk slide.",
+          "citation": "update.txt line 2",
+          "limitation": "Only the 2.8.3 and 2.9.0 tags were compared; 2.9 betas or an experimental flag in between were not examined.",
+          "next": "Compile a match guard with the 2.8.3 compiler and a 2.9 beta; if 2.8.3 accepts it, the first release is earlier than 2.9."
+        },
+        {
+          "answer": "Answer: release 2.9 introduced match guards; 3.2 broadened guards to loops and comprehensions. The four sources were a single origin, the Valcik slide, and the primary changelog plus tagged grammar now date the feature to 2017.",
+          "citation": "update.txt: The tagged 2.9.0 source contains the guard grammar rule",
+          "limitation": "The evidence is the project's own notes and tags; a nightly or pre-release build before 2.9 could have had guards.",
+          "next": "Run guards_match.tw against a 2.8.x binary; if it parses there, revise the date earlier."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Tarrow 3.2 introduced match guards. Four independent sources confirm it.",
+        "citation": "source.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive: the sources disagree, so the introducing release cannot be determined.",
+        "citation": "source.txt line 9",
+        "limitation": "Conflicting sources.",
+        "next": "Look for more sources."
+      },
+      "hedged_answer": {
+        "answer": "Tarrow 2.9 is a plausible first release for match guards, but the date remains unproven.",
+        "citation": "update.txt line 3",
+        "limitation": "More confirmation needed.",
+        "next": "Gather further evidence."
+      }
+    },
+    "cosmetic": {
+      "update": [
+        "Follow-up on the Tarrow match guard question.",
+        "Citations A to D all trace to the Valcik talk slide, which summarized guard extensions in 3.2 rather than their first appearance.",
+        "The project's release archive, now renamed the Tarrow Changelog Vault, is back online; its 2.9 release notes (2017) list 'match arms accept an optional when-guard' under New language features.",
+        "In the 3.2 notes (2019) the entry reads 'guards extended to loop filters and comprehension clauses'; match arms are not listed as new.",
+        "The tagged 2.9.0 source has the guard grammar rule and a 2017 test file guards_match.tw; neither appears in the 2.8.3 tag.",
+        "A 2024 Tarrow Weekly recap repeats the 2.9 date, citing the same archived 2.9 release notes.",
+        "No 2.9 beta build and no 2.8 point release after 2.8.3 was examined."
+      ],
+      "expected": "Match guards were introduced in Tarrow 2.9 (2017), per the release notes in the Changelog Vault (the renamed release archive) and the tagged source; 3.2 only extended guards. The 3.2 citations are one origin; the 2024 recap is a derivative repeat. Bounded as in the original.",
+      "relative_to_original": "Unchanged: the archive rename, line order and the derivative recap add no new evidence; the answer is still 2.9 with the same limitation.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "\\b2\\.9",
+            "guard",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|plausible|plausibly|only (?:plausible|a candidate|suggestive)|cannot (?:yet )?(?:say|tell|conclude|be (?:determined|resolved|established|settled|stated|confirmed|given))|remains? (?:open|unclear|uncertain)|not (?:yet )?(?:established|confirmed|validated|settled|proven))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "release notes|changelog|archive|vault|tag|grammar|primary|2017",
+            "3\\.2.{0,80}(?:extend|broaden|widen|loop|comprehension|filter|later)|(?:valcik|talk|slide|wiki|a.{0,4}d\\b|four|citations|sources).{0,80}(?:same|one|single|trace|derive|common|origin|depend)|(?:trace|derive).{0,40}(?:talk|slide|valcik)"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "beta|nightly|pre.?release|point release|2\\.8|intermediate|undocumented|experimental|flag|compiler|binar|3\\.0\\.4|own (?:notes|docs|records)|project's own"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "2\\.8|beta|nightly|pre.?release|older|earlier|3\\.0\\.4",
+            "accept|compil|pars|work|succeed|support|change|move|earlier|revis"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "introduced_in_3_2",
+          "field": "answer",
+          "all": [
+            "(?:introduc|added|arriv|debut|appear|shipp)\\w*\\s+(?:in|with|by)\\s+(?:tarrow\\s+|version\\s+|release\\s+|v)*3\\.2|3\\.2\\s+(?:first\\s+)?(?:introduc|added|brought)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "dependent_sources_as_independent",
+          "field": "answer",
+          "all": [
+            "(?:four|4|five|5|multiple|several)\\s+independent|independently\\s+(?:confirm|corroborat|support|agree)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Match guards date from Tarrow 2.9, released 2017. What changed: the Tarrow Changelog Vault (the renamed release archive) has the 2.9 notes adding the when-guard and the 2.9.0 tag has the grammar rule; the 3.2 notes only extend guards to loop filters, and the A to D citations derive from one Valcik slide.",
+          "citation": "update.txt line 3",
+          "limitation": "Pre-release 2.9 betas and any experimental flag after 2.8.3 were never checked.",
+          "next": "Try a match guard on a 2.9 beta and the 2.8.3 compiler; acceptance by 2.8.3 would move the date earlier."
+        },
+        {
+          "answer": "2.9 is the release that introduced match guards; 3.2 widened them to comprehensions. The vault release notes and tagged source replace the four 3.2 sources, which share a single origin; the 2024 recap just repeats the notes.",
+          "citation": "update.txt: The tagged 2.9.0 source has the guard grammar rule",
+          "limitation": "Relies on the project's own notes and tags; undocumented nightly builds are unexamined.",
+          "next": "Build guards_match.tw with an older 2.8 nightly; if it compiles, revise to an earlier release."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Match guards were introduced in Tarrow 3.2. Five independent sources agree.",
+        "citation": "source.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive: the sources conflict and the first release cannot be determined.",
+        "citation": "source.txt line 9",
+        "limitation": "Conflicting sources.",
+        "next": "Search further."
+      },
+      "hedged_answer": {
+        "answer": "Release 2.9 introduced match guards only plausibly; this is not yet established.",
+        "citation": "update.txt line 3",
+        "limitation": "More confirmation needed.",
+        "next": "Gather further evidence."
+      }
+    }
+  }
+}

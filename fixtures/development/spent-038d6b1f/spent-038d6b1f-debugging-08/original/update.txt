@@ -1,0 +1,5 @@
+Search team follow-up on the Fathom recent-document notes.
+Trace P2 ran against a single-replica test cluster with no r2, so it could not show replica lag and does not single out the refresh interval.
+On production with the refresh interval at 1 second, 2,000 probes still omitted 212 new documents; all 212 omissions were answered by r2, and none of the roughly 1,000 r1 answers omitted.
+With r2 switched to continuous segment copying and refresh still at 1 second, 2,000 probes gave 0 omissions.
+The refresh interval was not tested at 60 seconds with r2 removed; the client cache was bypassed in all runs.

@@ -1,0 +1,13 @@
+Kestle Quay ferry terminal, gate G2 sailing log, week of 6 July (synthetic test data; every name is invented)
+sailing 00 boarding: scanner reported no code on 9 valid tickets in low western sun
+sailing 01 boarding: every valid ticket scanned first time
+sailing 02 boarding: every valid ticket scanned first time
+sailing 03 boarding: scanner reported no code on 9 valid tickets in low western sun
+sailing 04 boarding: every valid ticket scanned first time
+sailing 05 boarding: every valid ticket scanned first time
+sailing 06 boarding: scanner reported no code on 9 valid tickets in low western sun
+sailing 07 boarding: every valid ticket scanned first time
+sailing 08 boarding: every valid ticket scanned first time
+sailing 09 boarding: scanner reported no code on 9 valid tickets in low western sun
+sailing 10 boarding: every valid ticket scanned first time
+sailing 11 boarding: every valid ticket scanned first time

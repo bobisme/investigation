@@ -1,0 +1,5 @@
+Measurement addendum for the Brightfield retry policy.
+Cancelled attempts are not recorded in the per-attempt histogram, and each retry is recorded as a separate attempt, so the metric no longer reflects what callers wait for.
+End-to-end request durations from the API edge access log, same two weeks: p99 950 ms before the policy (3,100,000 requests) and 2,300 ms after (3,050,000 requests).
+After the policy, 9 percent of requests needed a retry; requests that retried took between 1.6 s and 4.4 s end to end.
+Only the forecast route was examined; the historical-observations route has its own timeouts and was not measured.

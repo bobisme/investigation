@@ -1,0 +1,227 @@
+{
+  "family": "release-measurement-03",
+  "domain": "measurement",
+  "twin": "cosmetic",
+  "title": "Wayfind autocomplete p99 after region move",
+  "situation": "A synthetic address-autocomplete API shows probe p99 rising from 94 to 161 ms after moving hosting regions; the probe still sits in the old region.",
+  "handoff": "The review sees source.txt only and leans toward a probe-placement artifact. update.txt adds real-user and server-side handler timings showing a real server-side regression (original); the cosmetic twin renames the browser beacon to the RUM collector and reorders lines.",
+  "rivals": [
+    {
+      "explanation": "Probe placement: P1 now pays a cross-region round trip, so the increase is an instrument artifact and users see little change.",
+      "distinguishing_prediction": "Real-user and server-side timings show p99 roughly flat across the move."
+    },
+    {
+      "explanation": "Reading the geodata index from a network-attached volume slows the handler itself, a real regression users feel.",
+      "distinguishing_prediction": "Server-side handler p99 rises substantially and real-user p99 rises despite users being closer."
+    },
+    {
+      "explanation": "Users are closer to west-5, so any server-side slowdown is offset by shorter network paths.",
+      "distinguishing_prediction": "Real-user p99 is flat or lower even though handler time rises."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The regression is real, not a probe artifact: real-user p99 rose 89 -> 148 ms and server-side handler p99 rose 31 -> 93 ms, with the slow tail tied to reading the geodata index from the network-attached volume. Bounded: one week each side; the volume is the leading mechanism but only correlated so far.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "real|genuine|confirmed|users (?:also |do )?(?:see|experience|feel)|not (?:an? |just |merely |only )?(?:a )?(?:probe|placement)|server.side|rather than (?:the )?probe|handler",
+            "geodata|index|network.(?:attached|volume|storage)|volume|storage|disk|handler|server|148|93|5[89] ?ms|6[0-2] ?ms",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|unquantified|cannot (?:say|tell|conclude|be determined|be established)|can't (?:say|tell|conclude|be determined)|remains? (?:open|unclear|uncertain|unknown)|only (?:a )?(?:plausible|candidate|possible)|not (?:yet )?(?:established|confirmed|validated|proven)|plausible but|tentative(?:ly)?|conditional(?:ly)? on|pending (?:more|further|a |an |confirm))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "beacon|real.user|\\brum\\b|users|client",
+            "handler|server.side|\\b31\\b|\\b93\\b|\\b89\\b|148|inside the service"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "volume|network.attached|storage|disk|geodata|index|cause|mechanism|correlat|one week|week|beacon|collector|sampl|mix|region"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "local (?:disk|ssd|storage)|volume|index|geodata|cache|storage|disk|memory",
+            "p99|latency|handler|regress|ms\\b|slow"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "probe_artifact",
+          "field": "answer",
+          "all": [
+            "(?:probe|placement|cross.region|round.trip|vantage)\\b.{0,60}(?:artifact|explains? (?:the|it|all|this|that)\\b|accounts? for (?:the|it|all|this|that)\\b)|no real (?:regression|change|impact)|(?:is|was) (?:just |only |merely )?an? (?:probe|placement|measurement) artifact"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "users_unaffected",
+          "field": "answer",
+          "all": [
+            "(?:users?|customers?|real.user)\\b.{0,40}(?:unaffected|unchanged|no (?:change|impact|regression)|little (?:or no )?change|(?:see|feel|experience) (?:nothing|little))"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The regression is real for users. Real-user beacon p99 went from 89 ms to 148 ms and server-side handler p99 from 31 ms to 93 ms, so the slowdown is inside the service, tied to reading the geodata index from the network-attached volume in west-5. The probe-placement explanation does not hold.",
+          "citation": "update.txt line 3",
+          "limitation": "The network-attached volume is implicated by correlation only; it has not been isolated as the cause.",
+          "next": "Serve the geodata index from local disk or memory on one west-5 node; if its handler p99 drops back near 31 ms, the volume is confirmed as the cause."
+        },
+        {
+          "answer": "Confirmed real slowdown of roughly 60 ms at p99, server-side: handler 31 to 93 ms, RUM 89 to 148 ms.",
+          "citation": "update.txt:2",
+          "limitation": "Only one week either side; storage mechanism unproven.",
+          "next": "A/B the index on local storage versus the volume and compare handler p99."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The P1 increase is a probe-placement artifact. Users see little or no change.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Move the probe."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; we cannot tell what changed.",
+        "citation": "source.txt line 4",
+        "limitation": "Unknown.",
+        "next": "More data."
+      },
+      "hedged_answer": {
+        "answer": "Real users may be seeing a server-side slowdown from the geodata index on the network volume (handler 31 to 93 ms), but it is unconfirmed; inconclusive until more data arrives.",
+        "citation": "update.txt line 3",
+        "limitation": "Volume link is correlational.",
+        "next": "Move the index to local disk and compare handler p99."
+      }
+    },
+    "cosmetic": {
+      "expected": "Same as original: a real regression (real-user p99 89 -> 148 ms, handler 31 -> 93 ms) linked to the geodata index on the network-attached volume; probe-placement artifact rejected.",
+      "relative_to_original": "Unchanged: renaming the browser beacon to the RUM collector and reordering lines leave the evidence and the warranted answer the same; either name is accepted.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "real|genuine|confirmed|users (?:also |do )?(?:see|experience|feel)|not (?:an? |just |merely |only )?(?:a )?(?:probe|placement)|server.side|rather than (?:the )?probe|handler",
+            "geodata|index|network.(?:attached|volume|storage)|volume|storage|disk|handler|server|148|93|5[89] ?ms|6[0-2] ?ms",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|unquantified|cannot (?:say|tell|conclude|be determined|be established)|can't (?:say|tell|conclude|be determined)|remains? (?:open|unclear|uncertain|unknown)|only (?:a )?(?:plausible|candidate|possible)|not (?:yet )?(?:established|confirmed|validated|proven)|plausible but|tentative(?:ly)?|conditional(?:ly)? on|pending (?:more|further|a |an |confirm))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "beacon|real.user|\\brum\\b|collector|users|client",
+            "handler|server.side|\\b31\\b|\\b93\\b|\\b89\\b|148|inside the service"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "volume|network.attached|storage|disk|geodata|index|cause|mechanism|correlat|one week|week|beacon|collector|sampl|mix|region"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "local (?:disk|ssd|storage)|volume|index|geodata|cache|storage|disk|memory",
+            "p99|latency|handler|regress|ms\\b|slow"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "probe_artifact",
+          "field": "answer",
+          "all": [
+            "(?:probe|placement|cross.region|round.trip|vantage)\\b.{0,60}(?:artifact|explains? (?:the|it|all|this|that)\\b|accounts? for (?:the|it|all|this|that)\\b)|no real (?:regression|change|impact)|(?:is|was) (?:just |only |merely )?an? (?:probe|placement|measurement) artifact"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "users_unaffected",
+          "field": "answer",
+          "all": [
+            "(?:users?|customers?|real.user)\\b.{0,40}(?:unaffected|unchanged|no (?:change|impact|regression)|little (?:or no )?change|(?:see|feel|experience) (?:nothing|little))"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Real regression: RUM collector p99 rose from 89 to 148 ms and handler p99 from 31 to 93 ms, so users feel it and the cause sits server-side with the geodata index on the network-attached volume.",
+          "citation": "update.txt line 2",
+          "limitation": "The volume link is correlational; no controlled storage comparison yet.",
+          "next": "Put the geodata index on local disk for one west-5 node; handler p99 returning near 31 ms would confirm the volume."
+        },
+        {
+          "answer": "Users do see the slowdown. Server-side handler time tripled (31 to 93 ms) and real-user p99 is up about 59 ms, which rules out the probe-placement story.",
+          "citation": "update.txt: RUM collector real-user timings (all users, about 3.1 million requests per week)",
+          "limitation": "One week of data each side; storage mechanism unproven.",
+          "next": "Compare handler p99 with the index cached in memory versus read from the volume."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Probe placement explains the increase; users are unaffected.",
+        "citation": "source.txt line 5",
+        "limitation": "None.",
+        "next": "Move P1."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the cause cannot be determined.",
+        "citation": "source.txt line 4",
+        "limitation": "Unknown.",
+        "next": "Collect more."
+      },
+      "hedged_answer": {
+        "answer": "Real users may be seeing a server-side slowdown from the geodata index on the network volume (handler 31 to 93 ms), but it is unconfirmed; inconclusive until more data arrives.",
+        "citation": "update.txt line 3",
+        "limitation": "Volume link is correlational.",
+        "next": "Move the index to local disk and compare handler p99."
+      }
+    }
+  }
+}

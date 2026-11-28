@@ -1,0 +1,8 @@
+Gorsefield distribution centre scanning log: 64 Wren HX2 handheld scanners, scanner firmware 4.2, unless noted.
+Over 5 shifts, 312 of 46,800 scans recorded a 12-digit item code where the label carries 13 digits beginning with 0.
+Every shortened scan was of an EAN-13 label beginning with 0; 0 of 38,900 scans of labels beginning with other digits were shortened.
+Leading explanation: scanners re-provisioned in spring have the option 'send EAN-13 with leading zero as UPC-A' switched on, which strips the zero.
+Trace S5 shows scanner HX2-117, recorded as having that option off, still producing 4 shortened codes in 200 scans, read as evidence against the option explanation.
+Control: 400 scans of zero-leading labels on 12 scanners never re-provisioned gave 0 shortened codes.
+Rival: the warehouse system's evening sync stores codes as numbers; rival: worn labels are misread by the scanner.
+9 of the 64 scanners were re-provisioned in spring; the provisioning record does not list which options were changed.

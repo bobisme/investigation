@@ -1,0 +1,13 @@
+Larchmont Bakery tunnel oven TO-2, conveyor drive log (synthetic test data; every name is invented)
+Drive DV-2 moves the oven belt; belt speed setpoint 1.20 m/min. Log clock: local time.
+2026-03-02 14:00:12 oven zone 3 at 248 C (top heat)
+2026-03-02 14:00:15 belt speed fell to 0.71 m/min, slip alarm
+2026-03-02 14:06:40 belt speed back to 1.20 m/min
+2026-03-03 14:00:09 oven zone 3 at 249 C (top heat)
+2026-03-03 14:00:14 belt speed fell to 0.68 m/min, slip alarm
+2026-03-03 14:06:55 belt speed back to 1.20 m/min
+2026-03-04 14:00:11 oven zone 3 at 247 C (top heat)
+2026-03-04 14:00:16 belt speed fell to 0.73 m/min, slip alarm
+2026-03-04 14:06:31 belt speed back to 1.20 m/min
+Morning runs at 08:00, with zone 3 at 210 C, logged no slip on any of the three days.
+The building's circuit monitor log is not part of this extract.

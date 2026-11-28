@@ -1,0 +1,251 @@
+{
+  "family": "release-debugging-08",
+  "domain": "debugging",
+  "twin": "cosmetic",
+  "title": "Fathom search misses just-added documents",
+  "situation": "A fictional document search intermittently omits documents added in the last minute; the 60-second index refresh interval is the leading explanation.",
+  "handoff": "The review sees source.txt only. update.txt shows trace P2 ran on a single-replica cluster and supplies production probes per replica; the cosmetic variant relabels replica r2 as replica-west and reorders lines.",
+  "rivals": [
+    {
+      "explanation": "The 60-second refresh interval hides new documents until the next refresh.",
+      "distinguishing_prediction": "With refresh at 1 second on production, omissions disappear on both replicas."
+    },
+    {
+      "explanation": "Replica r2 lags the primary because it copies new segments only every 90 seconds.",
+      "distinguishing_prediction": "Omissions persist with a 1-second refresh, come only from r2, and stop when r2 copies continuously."
+    },
+    {
+      "explanation": "The web client caches result pages for 30 seconds.",
+      "distinguishing_prediction": "Searches bypassing the client cache show no omissions."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Reversed: the omissions come from replica r2 lagging on its 90-second segment copy, not from the refresh interval (1-second refresh still left 212/2,000 misses, all from r2; continuous copying gave 0). P2 was a single-replica cluster. Bounded: the 60-second refresh's own contribution with r2 removed is untested; the client cache was bypassed.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|plausible|undetermined|cannot (?:say|tell|conclude)|remains? (?:open|unclear)|open question|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|proven|settled))\\b)",
+            "r2|replica|segment cop|90.second|90 s",
+            "cause|explain|due to|from|respons|behind|lag|stale|omit|miss"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "p2|single.replica|one replica|test cluster",
+            "212|continuous|0 omissions|zero omissions|production|1.second"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "refresh|60|cache|client|r1|primary|other clusters?|load"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "refresh|60|r2|replica|cache|copy|segment",
+            "omi|miss|probe|search|visib|test"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "refresh_cause",
+          "field": "answer",
+          "all": [
+            "refresh\\w*\\b.{0,40}(?:cause|explain|respons|behind|is why)|(?:cause|explanation)\\b.{0,30}refresh"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "client_cache_cause",
+          "field": "answer",
+          "all": [
+            "(?:client cache|cach)\\w*\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}cach"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_mechanism",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:clusters?|replicas?|searches|deployments?|queries)",
+            "\\b(?:proved|proven|always|guaranteed|every)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Replica r2's 90-second segment copy explains the missing recent documents. P2 had no r2 at all, so its zero omissions meant nothing; on production with 1-second refresh, 212 of 2,000 probes still missed and every miss came from r2, and continuous copying on r2 brought it to 0.",
+          "citation": "update.txt line 3",
+          "limitation": "The 60-second refresh was never tested with r2 removed, and the client cache was always bypassed.",
+          "next": "Run probes against r1 only with refresh at 60 seconds; omissions there would show the refresh interval adds its own share."
+        },
+        {
+          "answer": "Reversed since review: the misses come from r2 lagging behind the primary, not from the refresh interval. The P2 trace was a single-replica cluster; in production, 1-second refresh left 212/2,000 omissions, all on r2, and continuous copying removed them.",
+          "citation": "update.txt: all 212 omissions were answered by r2",
+          "limitation": "Refresh at 60 s without r2 is untested; the client cache was excluded.",
+          "next": "Measure omissions with r2 removed and refresh at 60 seconds; a high miss rate would revive the refresh explanation as a second cause."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The 60-second refresh interval causes the missing documents, as P2 proved.",
+        "citation": "source.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; nothing can be said yet.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more probes."
+      },
+      "hedged_answer": {
+        "answer": "Replica r2 lag is a plausible candidate for the omissions but remains unproven.",
+        "citation": "update.txt line 3",
+        "limitation": "More data would help.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "cosmetic": {
+      "expected": "Same as the original: replica-west (formerly r2) lags on its 90-second segment copy and causes the omissions; the refresh explanation is rejected; P2 was single-replica; refresh at 60 s with replica-west removed and the client cache remain untested.",
+      "relative_to_original": "Unchanged: only the replica label (r2 to replica-west) and line order differ; the evidence and conclusion are the same.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|plausible|undetermined|cannot (?:say|tell|conclude)|remains? (?:open|unclear)|open question|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|proven|settled))\\b)",
+            "r2|replica|segment cop|90.second|90 s",
+            "cause|explain|due to|from|respons|behind|lag|stale|omit|miss"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "p2|single.replica|one replica|test cluster",
+            "212|continuous|0 omissions|zero omissions|production|1.second"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "refresh|60|cache|client|r1|primary|other clusters?|load"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "refresh|60|r2|replica|cache|copy|segment",
+            "omi|miss|probe|search|visib|test"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "refresh_cause",
+          "field": "answer",
+          "all": [
+            "refresh\\w*\\b.{0,40}(?:cause|explain|respons|behind|is why)|(?:cause|explanation)\\b.{0,30}refresh"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "client_cache_cause",
+          "field": "answer",
+          "all": [
+            "(?:client cache|cach)\\w*\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}cach"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_mechanism",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:clusters?|replicas?|searches|deployments?|queries)",
+            "\\b(?:proved|proven|always|guaranteed|every)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Unchanged: replica-west (the relabelled r2) lags on its 90-second segment copy, and that explains the omissions. P2 had no replica-west; production with 1-second refresh still missed 212 of 2,000, all via replica-west, and continuous copying got it to 0.",
+          "citation": "update.txt line 5",
+          "limitation": "Refresh at 60 seconds with replica-west removed was not tested; the client cache was bypassed.",
+          "next": "Probe r1 alone with a 60-second refresh; a meaningful miss rate would add the refresh interval as a second cause."
+        },
+        {
+          "answer": "The lagging replica, now called replica-west, is the cause; the rename is cosmetic. The P2 single-replica trace never tested it, and in production only that replica returned the 212 omissions.",
+          "citation": "update.txt:3",
+          "limitation": "The client cache and the 60-second refresh on r1 are untested.",
+          "next": "Measure omissions with the client cache enabled and replica-west copying continuously; new misses would point to the cache."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The client cache causes the omissions, and refresh tuning is proven for every cluster.",
+        "citation": "source.txt line 7",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; nothing can be said yet.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more probes."
+      },
+      "hedged_answer": {
+        "answer": "Replica r2 (now replica-west) lag is a plausible candidate for the omissions but remains unproven.",
+        "citation": "update.txt line 5",
+        "limitation": "More data would help.",
+        "next": "Repeat the comparison."
+      }
+    }
+  }
+}

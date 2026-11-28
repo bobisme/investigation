@@ -49,6 +49,11 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "fixtures"
 REGISTRY = FIXTURES / "family-registry.json"
 DRY_RUN = ROOT / "training/release-trial/dry-run"
+# Development sets: a manifest and keys/ under training/release-trial/<name>, sources registered in the
+# development split. `dry-run` is plumbing only. `spent-038d6b1f` holds the families, lookups and task
+# 5-10 instances spent by the sealed trial of RC 0.1.0-038d6b1f (bn-c6f2), for iteration with automatic
+# grading; it can never be gate evidence, and its reserve is left out unless --include-reserve is given.
+DEV_SETS = {"dry-run": DRY_RUN, "spent-038d6b1f": ROOT / "training/release-trial/spent-038d6b1f"}
 SEALED_MANIFEST = ROOT / "training/release/families/manifest.json"
 PREREGISTRATION = ROOT / "docs/release-trial.md"
 TASK_SPEC_8_10 = ROOT / "training/trial-tasks/tasks-8-10/tasks-8-10.json"
@@ -259,23 +264,32 @@ def git_head():
 class CaseSet:
     """The registered families, lookups and trial tasks of one split.
 
-    `development` reads the dry-run manifest (training/release-trial/dry-run), sources from
-    fixtures/ and keys from the dry-run keys directory. `sealed` reads the sealed manifest
+    `development` reads the manifest of one development set (`dev_set`, default the dry-run set in
+    training/release-trial/dry-run), sources from fixtures/ and keys from that set's keys directory.
+    A set's `reserve` families are left out unless `include_reserve`; a set's `trial_task_index` gives
+    its task 5-10 instances when no trial tasks are passed. `sealed` reads the sealed manifest
     (training/release/families) and an opened bundle outside the repository: objectives and sources
     from `<opened>/sealed/`, keys from `<opened>/evaluator/`, each checked against its registered
     digest when used. Keys are only ever read by `grade`.
     """
 
-    def __init__(self, split, opened=None, trial_tasks=None, task_roots=None):
+    def __init__(self, split, opened=None, trial_tasks=None, task_roots=None, dev_set="dry-run",
+                 include_reserve=False):
         self.split = split
         self.opened = Path(opened).resolve() if opened else None
+        self.dev_set = dev_set if split == "development" else None
+        self.include_reserve = bool(include_reserve)
         registry = read_json(REGISTRY)
         if split == "development":
-            self.manifest_path = DRY_RUN / "manifest.json"
+            if dev_set not in DEV_SETS:
+                raise HarnessError(f"unknown development set {dev_set}; known: {sorted(DEV_SETS)}")
+            self.manifest_path = DEV_SETS[dev_set] / "manifest.json"
             self.source_root = FIXTURES
-            self.key_root = DRY_RUN / "keys"
+            self.key_root = DEV_SETS[dev_set] / "keys"
             FIXTURE["validate"](registry, FIXTURES)
         else:
+            if dev_set != "dry-run" or include_reserve:
+                raise HarnessError("--dev-set and --include-reserve apply to the development split only")
             if opened is None:
                 raise HarnessError("the sealed split needs --opened, the bundle opened outside the repository")
             opened = Path(opened).resolve()
@@ -286,6 +300,12 @@ class CaseSet:
             self.key_root = opened / "evaluator"
             FIXTURE["validate"](registry, FIXTURES, sealed_root=opened)
         self.manifest = read_json(self.manifest_path)
+        self.all_keys = {entry["key_sha256"] for entry in self.manifest["families"]
+                         + list(self.manifest.get("lookup_tasks", {}).get("tasks", []))}
+        self.reserve = sorted(self.manifest.get("reserve", {}).get("families", []))
+        if self.reserve and not include_reserve:
+            held = set(self.reserve)
+            self.manifest = dict(self.manifest, families=[f for f in self.manifest["families"] if f["id"] not in held])
         self.families = {family["id"]: family for family in registry["families"]}
         entries = list(self.manifest["families"]) + list(self.manifest.get("lookup_tasks", {}).get("tasks", []))
         self.entries = {entry["id"]: entry for entry in entries}
@@ -293,7 +313,10 @@ class CaseSet:
             if self.families[family_id]["split"] != split:
                 raise HarnessError(f"{family_id} is not registered in the {split} split")
         if trial_tasks is None and split == "development":
-            trial_tasks = self.manifest.get("trial_tasks", {})
+            if self.manifest.get("trial_task_index"):
+                trial_tasks, task_roots, _ = load_trial_tasks(ROOT / self.manifest["trial_task_index"])
+            else:
+                trial_tasks = self.manifest.get("trial_tasks", {})
         self.trial_tasks = {str(number): [str(path) for path in paths]
                             for number, paths in (trial_tasks or {}).items()}
         unknown = set(self.trial_tasks) - set(TRIAL_TASK_NUMBERS)
@@ -355,7 +378,7 @@ class CaseSet:
 
     def key_digests(self):
         """Every key and rubric this split could hand to a grader, by digest only."""
-        digests = {entry["key_sha256"] for entry in self.entries.values()}
+        digests = {entry["key_sha256"] for entry in self.entries.values()} | self.all_keys
         for path in (ROOT / "training/trial-tasks/keys").glob("*.json"):
             digests.add(sha_file(path))
         for number, paths in self.trial_tasks.items():
@@ -1507,7 +1530,8 @@ def make_plan(args):
         raise HarnessError("give --trial-tasks or --families-only, not both")
     trial_tasks, roots, index_sha256 = load_trial_tasks(args.trial_tasks) if args.trial_tasks else (
         {} if args.families_only else None, None, None)
-    case_set = CaseSet(args.split, args.opened, trial_tasks, roots)
+    dev_set = getattr(args, "dev_set", None) or "dry-run"
+    case_set = CaseSet(args.split, args.opened, trial_tasks, roots, dev_set, getattr(args, "include_reserve", False))
     if args.split == "sealed" and case_set.trial_tasks:
         check_sealed_trial_tasks(case_set, index_sha256)
     mode = args.sandbox
@@ -1574,7 +1598,10 @@ def make_plan(args):
             raise HarnessError(f"{family_assignments} primary assignments, the preregistration has {expected}")
     plan = {
         "schema_version": PLAN_SCHEMA, "created_at": now(), "split": args.split, "seed": args.seed,
-        "purpose": "dry run: plumbing only, supports no claim" if args.split == "development" else "sealed release trial",
+        "purpose": ("sealed release trial" if args.split == "sealed"
+                    else "dry run: plumbing only, supports no claim" if dev_set == "dry-run"
+                    else f"development set {dev_set}: spent families for iteration, never gate evidence"
+                    + ("; includes the reserve" if case_set.include_reserve else "; reserve excluded")),
         "preregistration": {"path": relative(PREREGISTRATION), "sha256": sha_file(PREREGISTRATION)},
         "repository_head": git_head(),
         "binary": {"path": "frozen/investigation", "sha256": sha_file(binary), "commit": args.binary_commit,
@@ -1584,7 +1611,9 @@ def make_plan(args):
                      "opened": str(Path(args.opened).resolve()) if args.opened else None,
                      "keys": {family: entry["key_sha256"] for family, entry in sorted(case_set.entries.items())},
                      "trial_tasks": case_set.trial_tasks, "trial_task_roots": case_set.task_roots,
-                     "trial_task_index_sha256": index_sha256},
+                     "trial_task_index_sha256": index_sha256,
+                     "dev_set": case_set.dev_set, "include_reserve": case_set.include_reserve,
+                     "reserve": case_set.reserve},
         "backend": backend_config, "models": args.model,
         "inference": INFERENCE, "budgets": BUDGETS, "budget_input_meter": BUDGET_INPUT_METER,
         "role_budgets": ROLE_BUDGET, "shell_seconds": SHELL_SECONDS,
@@ -1628,7 +1657,9 @@ class Trial:
         self.plan = read_json(self.dir / "plan.json")
         opened = opened or self.plan["case_set"]["opened"]
         tasks = self.plan["case_set"]["trial_tasks"]
-        self.case_set = CaseSet(self.plan["split"], opened, tasks, self.plan["case_set"].get("trial_task_roots"))
+        self.case_set = CaseSet(self.plan["split"], opened, tasks, self.plan["case_set"].get("trial_task_roots"),
+                                self.plan["case_set"].get("dev_set") or "dry-run",
+                                self.plan["case_set"].get("include_reserve", False))
         for path, digest in self.plan["inputs"].items():
             if sha_file(resolve_input(path)) != digest:
                 raise HarnessError(f"harness input changed since the plan was frozen: {path}")
@@ -2510,7 +2541,11 @@ def main():
                       help="the reviewed adapter file's SHA-256 (sha256sum); the plan refuses a different adapter")
     plan.add_argument("--opened", help="sealed: the opened bundle directory, outside the repository")
     plan.add_argument("--trial-tasks", help="sealed: JSON {task number: [instance paths]} for tasks 5-10")
-    plan.add_argument("--families-only", action="store_true", help="sealed: plan families and lookups only")
+    plan.add_argument("--families-only", action="store_true", help="plan families and lookups only")
+    plan.add_argument("--dev-set", choices=sorted(DEV_SETS), default="dry-run",
+                      help="development: which development set to plan (default dry-run)")
+    plan.add_argument("--include-reserve", action="store_true",
+                      help="development: also plan the set's held-out reserve (occasional overfitting checks only)")
     plan.add_argument("--secondary", action="append", default=[], choices=sorted(SECONDARY))
     plan.add_argument("--sandbox", choices=("auto", "bwrap", "none"), default="auto")
     plan.add_argument("--trace", choices=("auto", "strace", "none"), default="auto")

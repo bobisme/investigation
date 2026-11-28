@@ -1,0 +1,7 @@
+IT follow-up on the Ardley self-checkout notes.
+The network inventory now lists elm-dns as resolver-2; it is the same decommissioned address.
+With resolver-2 removed from the kiosk settings, 3,100 sessions over 10 days gave 0 freezes, 2,000 of them multi-item.
+Trace D2 used an older Tarn pad borrowed from another branch, on kiosk software 10.8, so it does not test the Fenn pads or the Ardley kiosk software.
+Packet captures on all four kiosks show every freeze starting with a name lookup sent to resolver-2 and ending when that lookup times out after 30 seconds.
+The branch IT newsletter repeats the 0-freezes-in-3,100-sessions figure.
+Why lookups sometimes go to resolver-2 instead of the first name server was not investigated.

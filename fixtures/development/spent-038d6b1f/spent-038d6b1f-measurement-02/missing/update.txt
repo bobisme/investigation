@@ -1,0 +1,5 @@
+Follow-up note on the Corvel read latency comparison.
+The after window began at the rolling restart, so its first 25 minutes ran with a cold block cache; the before window contained no restart.
+A restart-excluded re-measurement with tiered compaction was scheduled but never ran; the cluster was rolled back to leveled compaction the next morning.
+Only the 09:00-13:00 aggregate (p99 7.8 ms, cold-cache period included) exists for tiered compaction; per-request samples were not retained.
+A warm-cache tiered run at the same mix and rate would separate the warmup effect from any steady-state cost.

@@ -1,0 +1,9 @@
+Lumafold photo upload notes: mobile app 8.3, upload gateway quayside v2.4 with a 4 MiB spool buffer, unless noted.
+In 6 days, 1,412 of 96,300 uploads arrived truncated; every truncated file ended between 4,190,000 and 4,194,304 bytes.
+0 of 81,000 uploads under 4 MiB were truncated; 1,412 of 15,300 uploads over 4 MiB were (9.2 percent).
+Leading explanation: when the app sends with chunked transfer encoding (it does so on cellular links), quayside v2.4 flushes its 4 MiB spool and drops the rest of the body.
+Control: 600 uploads over 4 MiB sent from a test rig with a fixed Content-Length through quayside v2.4 had 0 truncations.
+Trace W3 shows 400 chunked uploads over 4 MiB with 0 truncations, which was read as evidence against the spool explanation.
+Of truncated uploads over 4 MiB, 96 percent were sent over cellular, versus 41 percent of complete uploads over 4 MiB.
+Rival: the phone's background-task time limit ends slow uploads; truncated uploads took a median 11 s versus 9 s for complete uploads over 4 MiB.
+Rival: the app 8.3 image resizer writes a partial file under memory pressure; all 40 truncated files checked on the senders' phones were complete in local storage.

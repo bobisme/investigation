@@ -1,0 +1,8 @@
+Cobble file sync upload latency notes; desktop clients on the internal test fleet (220 machines), one week before and one week after the change.
+Change under review: upload chunk size raised from 4 MB to 16 MB.
+Metric chunk_put_seconds, p99: 0.84 s before the change (1.92 million chunk uploads) and 2.71 s after (0.51 million chunk uploads).
+The upload dashboard labels the chunk_put_seconds p99 as 'upload p99'.
+Each chunk upload is one HTTP request; a file is uploaded as a sequence of chunks, up to 4 in parallel.
+Typical test-fleet uplink is 50 to 100 Mbit/s.
+No test-fleet user reported slower sync during the after week.
+Provisional reading at review: the larger chunk size regressed upload p99 by about 1.9 s and should be reverted.

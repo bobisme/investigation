@@ -1,0 +1,8 @@
+Harrow documentation site build notes, build host BH-1, 9,400 pages, the same content commit for both builds.
+Change under review: template engine tessel upgraded from 3.4 to 4.0.
+Per-page render time p99 from the build timing report: 31 ms with tessel 3.4 and 47 ms with tessel 4.0 (one build each).
+Per-page p50: 16 ms with 3.4 and 16 ms with 4.0; total build wall time 212 s and 219 s.
+The timing report takes timestamps from the build host's default system timer, which is documented with a 15.6 ms tick on BH-1.
+tessel 4.0 compiles each template on first use and caches the result; tessel 3.4 precompiled all templates before rendering.
+The site has 42 templates, so 42 pages (0.45 percent of pages) are the first to use a template.
+Provisional reading at review: tessel 4.0 makes per-page p99 about 50 percent slower (16 ms more) and the upgrade should wait.

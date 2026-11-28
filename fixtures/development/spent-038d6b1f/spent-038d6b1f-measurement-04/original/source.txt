@@ -1,0 +1,8 @@
+Plotmill chart rendering latency notes, production, 12 render workers, one week before and one week after the upgrade.
+Change under review: plotting library graphweave upgraded from 2.6 to 3.1 on all workers.
+Dashboard per-chart p99: 418 ms in the before week and 607 ms in the after week; about 30,000 charts are rendered per week.
+The dashboard p99 is the arithmetic mean of the 12 per-worker p99 values reported each hour, averaged again across the week.
+Large multi-series charts (more than 50 series) were routed only to workers 11 and 12 by a sticky routing rule.
+During the after week the routing rule was edited so that large charts are spread across workers 7 to 12.
+The graphweave 3.1 changelog lists a rewritten text-layout engine and gives no performance notes.
+Provisional reading at review: graphweave 3.1 adds about 190 ms to per-chart p99.

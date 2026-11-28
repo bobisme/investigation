@@ -1,0 +1,7 @@
+CI maintainers' follow-up on the test_parse_iso_week flake notes.
+Since the notes were written, test_report_schedule has been renamed test_schedule_digest; its code is unchanged.
+Every one of the 57 recorded failures ran in a worker where test_schedule_digest had already run.
+Trace H4 ran with shuffle off and 2 workers, so test_schedule_digest never ran in the same worker ahead of test_parse_iso_week; it does not isolate the time zone.
+On birch hosts with TZ still at UTC-5 and 8 shuffled workers, making test_schedule_digest restore the default time zone cut failures from 19 in 600 runs to 0 in 600.
+The CI weekly summary repeats the same 19-in-600 versus 0-in-600 figures.
+Alder hosts were not re-tested with 8 workers.

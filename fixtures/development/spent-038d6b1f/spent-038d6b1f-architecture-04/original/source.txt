@@ -1,0 +1,8 @@
+Larchfield Volunteer Network app planning note (synthetic). About 900 volunteers; roughly 55 percent use iPhones and 45 percent Android phones; one paid part-time developer.
+Hard constraints: works on both iPhone and Android; only one codebase can be maintained by the single developer; build cost under the 8,000 grant.
+Soft preferences: no app-store review delays for small fixes; easy for volunteers to install; shift roster readable offline.
+Option A, two native apps: best device integration; two codebases, so it fails the one-codebase constraint.
+Option B, Tessel cross-platform framework (fictional): one codebase compiled for both app stores; estimated cost 6,500; fixes go through store review.
+Option C, progressive web app installed from the browser: one codebase; estimated cost 4,000; fixes ship instantly; offline roster works through cached pages.
+Pilot with 40 volunteers for 3 weeks: both B and C prototypes showed the roster offline; C was installed by 31 of 40 volunteers, B by 34 of 40.
+Provisional choice at review: Option C, the progressive web app, as cheapest and quickest to fix.

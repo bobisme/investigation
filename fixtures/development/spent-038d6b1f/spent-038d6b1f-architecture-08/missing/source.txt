@@ -1,0 +1,8 @@
+Trailwick hiking app map delivery note (synthetic). Regions are downloaded before a hike; hikers are often without signal for a whole day.
+Hard constraints: the whole region works with no signal; one region download under 500 MB; map readable at zoom levels 8 to 16.
+Soft preferences: smallest download; crisp labels at every zoom; restyle maps without re-downloading.
+Option A, pre-rendered raster tile packs: 430 MB per typical region; fixed style; labels blur between zoom steps.
+Option B, vector tile packs drawn on the phone: 170 MB per region; crisp at every zoom; can be restyled; drawing is done by the phone's processor.
+Option C, online tiles with an on-device cache: small install, but areas not viewed beforehand are blank without signal, so it fails the offline constraint.
+Test on a mid-range reference phone: B panned at 55 frames per second and used 6 percent battery per hour of map use; A panned at 60 frames per second and used 4 percent.
+Provisional choice at review: Option B, vector packs, for size and crispness.

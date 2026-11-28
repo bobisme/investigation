@@ -1,0 +1,5 @@
+Further information on the Harrowgate Street Tree Inventory.
+The dataset changelog for version 2.0 (2023) says 'removed duplicate rows created by the 2020 import'.
+Counting the version 2.3 CSV downloaded on 2026-11-20 gives 45,930 data rows, with 45,930 unique tree_id values and no blank rows.
+Counting the archived version 1.0 CSV gives 48,212 rows but only 45,104 unique tree_id values.
+Versions 2.0 to 2.3 also added newly planted trees; the changelog does not give per-version totals.

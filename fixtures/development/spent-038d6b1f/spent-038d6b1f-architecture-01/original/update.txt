@@ -1,0 +1,5 @@
+Change to the cluster requirements, received after review and before acceptance.
+The lab's main funder now requires a monthly report of GPU-hours per funded project, reconstructable per job from scheduler records, as a condition of the grant (new hard criterion).
+Brindle keeps no per-job history: its queue file is rewritten as jobs finish, and its log records only start events, without the project tag or end time.
+Cobble writes one accounting row per job with user, project tag, start, end and GPU count; a test export of the 2-week trial reproduced the per-group totals within 0.3 percent.
+A wrapper script to add accounting to Brindle was considered; the admin estimated 2 days to write it and nobody would own its maintenance.

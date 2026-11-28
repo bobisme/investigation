@@ -1,0 +1,8 @@
+Quillstone repository CI notes: test_parse_iso_week flakes; test runner gauntlet 2.7 with shuffled order, unless noted.
+Over 10 days the test failed 57 times in 4,120 runs; every failure was on the birch host pool, none on the alder pool.
+Birch hosts have TZ set to local time (UTC-5); alder hosts run in UTC.
+Leading explanation: the parser reads the host time zone, so on birch hosts a timestamp near midnight lands on the previous day and the ISO week shifts.
+Birch hosts have 16 cores and run 8 test workers per process; alder hosts have 4 cores and run 2.
+test_report_schedule sets the process-wide default time zone to UTC+9 and does not restore it.
+Trace H4 shows a birch host with TZ forced to UTC and 0 failures in 300 runs, read as support for the host time zone explanation.
+Control: on alder hosts, 1,000 runs with TZ set to UTC-5 gave 0 failures.

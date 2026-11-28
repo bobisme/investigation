@@ -1,0 +1,5 @@
+Audit correction for the Hollowmere till investigation.
+Trace R9 was taken during a week when the Millbrook scales were away for calibration and every weight item was keyed by hand to 3 decimals, so it is not a valid control for the tax-rounding change.
+A same-software 5.2.0 run at Millbrook with live scales and tax rounding switched back to per-receipt gave 31 mismatches in 2,010 receipts.
+The same week, 5.2.0 with per-line tax rounding but scale weights truncated to 3 decimals before pricing gave 0 mismatches in 1,990 receipts.
+Both runs used T7 terminals with scale firmware 2.06 at Millbrook only; the other two shops were not re-run.

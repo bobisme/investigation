@@ -1,0 +1,5 @@
+Audit notice received after the review, before sign-off.
+City IT audit finding, a hard constraint from now on: the monthly report must still finish in under 10 minutes while any one server of the store is down, and the store must be back to full redundancy within 4 hours.
+Corvane (A): the edition the operator can license has no replication; the replicating edition needs a licence server in an external cloud, which the no-cloud constraint forbids.
+Lakeshelf (C) failover test with one of its three servers powered off: monthly report finished in 9 minutes; the lost copies were rebuilt in 2.5 hours.
+Existing row store (B): its standby replica took over in 3 minutes in a failover drill and the summary reports ran normally; ad hoc raw-row queries still take hours.

@@ -1,0 +1,8 @@
+Holloway Lane School timetable editor storage note (synthetic). About 1,100 students, 70 staff and 48 rooms; one timetable per term; the school has one on-site server and a shared network drive.
+Hard constraints: timetable data stays on school premises; covered by the existing nightly server backup; no paid licences.
+Soft preferences: nothing extra for the part-time IT technician to run; easy what-if copies of a timetable; quick to open.
+Option A, single-file embedded database stored on the shared network drive: no server process; a what-if copy is a file copy; opens in under 1 second.
+Option B, client-server relational database on the school server: one more service for the technician (about 1 hour per month); what-if copies need an export; opens in 2 seconds.
+Option C, spreadsheet workbook on the shared drive: no server; familiar to staff; formulas break when columns move; opens in 6 seconds.
+So far one timetabler edits at a time; a 3-week trial of Option A by that timetabler had no errors.
+Provisional choice at review: Option A, the single-file embedded database, as the least work for the technician.

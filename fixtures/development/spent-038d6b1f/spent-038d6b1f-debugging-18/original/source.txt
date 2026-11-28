@@ -1,0 +1,8 @@
+Orrin Vale design office file-open log (synthetic); Tessellate Planner 9.4 on 28 workstations opening drawings from the projects share on host filer2 unless noted.
+Over 3 weeks, 171 of about 12,000 share file opens failed with 'path not available'; a retry a few seconds later usually worked.
+Control: opening the same drawings from a local copy on 5 workstations for a week gave 0 failures in 2,300 opens.
+Working explanation at review: the on-access file scanner holds each file while it scans, and the app gives up waiting.
+Trace A2: with the on-access scanner disabled on workstation WS-11 for 2 days, 0 of 480 share opens failed, against about 1.4 percent fleet-wide.
+Rival: the office name server still holds a record for the retired file server filer-old under the name filer2, so some lookups return an address with no file service.
+Failures are spread across all 28 workstations and across the working day.
+Each workstation caches name lookups for 10 minutes.

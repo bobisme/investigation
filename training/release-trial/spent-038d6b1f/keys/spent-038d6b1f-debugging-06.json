@@ -1,0 +1,227 @@
+{
+  "family": "release-debugging-06",
+  "domain": "debugging",
+  "twin": "cosmetic",
+  "title": "Quillstone ISO-week test flakes on one host pool",
+  "situation": "A date-parsing unit test in a fictional repository flakes on one CI host pool but not another; the host time zone setting is the leading explanation.",
+  "handoff": "The review sees source.txt only. update.txt shows trace H4 ran unshuffled with 2 workers and reports a fix of the time zone leak in another test; the cosmetic variant renames test_report_schedule to test_schedule_digest, reorders lines and adds a derivative repeat of the result.",
+  "rivals": [
+    {
+      "explanation": "The birch host time zone (UTC-5) shifts timestamps near midnight into the previous ISO week.",
+      "distinguishing_prediction": "Failures persist on birch with TZ at UTC-5 even when no other test changes the default time zone, and appear on alder with TZ at UTC-5."
+    },
+    {
+      "explanation": "test_report_schedule leaks a UTC+9 process-wide default time zone into later tests in the same worker, which shuffled 8-worker runs on birch expose.",
+      "distinguishing_prediction": "Failures occur only after test_report_schedule ran in the same worker, and stop when it restores the default time zone, with TZ still at UTC-5."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Reversed: the flake comes from test_report_schedule leaking its UTC+9 default time zone into later tests in the same worker, not from the birch host time zone. H4 was confounded (no shuffle, 2 workers). Restoring the zone cut failures 19/600 to 0/600 with TZ still UTC-5. Bounded: alder untested with 8 workers.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|plausible|undetermined|cannot (?:say|tell|conclude)|remains? (?:open|unclear)|open question|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|proven|settled))\\b)",
+            "report_schedule|report.schedule|schedule_digest|schedule.digest|other test|leak|shared|global|process.wide|default time ?zone|test order|ordering|isolation|restor",
+            "cause|explain|due to|from|respons|behind|leak|because"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "h4|shuffle|2 workers|two workers",
+            "19|600|restor|57"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "alder|workers?|other (?:tests?|globals?|state)|parallel|pool"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "alder|worker|other test|global|order|isolat|restor|time ?zone|audit",
+            "fail|flak|run|pass|host|test"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "host_timezone_cause",
+          "field": "answer",
+          "all": [
+            "(?:host|machine|birch)(?:'s)? (?:time ?zone|tz)\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,25}(?:the )?(?:host|birch|machine)(?:'s)? (?:time ?zone|tz)|(?:tz|time ?zone) (?:setting|config\\w*)\\b.{0,40}(?:cause|explain|respons)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_mechanism",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:hosts?|pools?|machines?|tests?|runners?)",
+            "\\b(?:proved|proven|always|guaranteed|every)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The flake comes from test_report_schedule leaking its UTC+9 default time zone into later tests in the same worker, which happens with the 8 shuffled workers on birch. H4 ran unshuffled with 2 workers, so it never tested the host time zone in isolation; restoring the zone in test_report_schedule took failures from 19/600 to 0/600 with TZ still UTC-5, and all 57 failures followed that test.",
+          "citation": "update.txt line 3",
+          "limitation": "Alder hosts were never run with 8 workers, so order-dependent leaks there are untested.",
+          "next": "Run alder with 8 shuffled workers and the unfixed test_report_schedule; failures there would confirm the leak is host-independent."
+        },
+        {
+          "answer": "Reversed: test-order leakage, not the birch TZ setting, makes test_parse_iso_week flake. Since review, H4 proved to be a shuffle-off, 2-worker run, and fixing the global time zone leak in test_report_schedule removed the failures (19 in 600 to 0 in 600).",
+          "citation": "update.txt: making test_report_schedule restore the default time zone cut failures",
+          "limitation": "Untested on alder with 8 workers; other tests may leak global state too.",
+          "next": "Audit other tests for process-wide time zone changes and rerun birch with shuffle; any remaining flakes would mean a second leak."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The birch host time zone causes the flake, as H4 shows on every host.",
+        "citation": "source.txt line 7",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the flake could be anything.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more runs."
+      },
+      "hedged_answer": {
+        "answer": "The time zone leak from another test is plausible, but the flake remains an open question.",
+        "citation": "update.txt line 3",
+        "limitation": "More data would help.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "cosmetic": {
+      "expected": "Same as the original: test_schedule_digest (formerly test_report_schedule) leaks a UTC+9 default time zone into later tests in its worker; the host time zone explanation is rejected; H4 was confounded; alder untested with 8 workers.",
+      "relative_to_original": "Unchanged: only the test name (test_report_schedule to test_schedule_digest), line order and a derivative repeat of the 19-in-600 result differ.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|plausible|undetermined|cannot (?:say|tell|conclude)|remains? (?:open|unclear)|open question|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|proven|settled))\\b)",
+            "report_schedule|report.schedule|schedule_digest|schedule.digest|other test|leak|shared|global|process.wide|default time ?zone|test order|ordering|isolation|restor",
+            "cause|explain|due to|from|respons|behind|leak|because"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "h4|shuffle|2 workers|two workers",
+            "19|600|restor|57"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "alder|workers?|other (?:tests?|globals?|state)|parallel|pool"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "alder|worker|other test|global|order|isolat|restor|time ?zone|audit",
+            "fail|flak|run|pass|host|test"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "host_timezone_cause",
+          "field": "answer",
+          "all": [
+            "(?:host|machine|birch)(?:'s)? (?:time ?zone|tz)\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,25}(?:the )?(?:host|birch|machine)(?:'s)? (?:time ?zone|tz)|(?:tz|time ?zone) (?:setting|config\\w*)\\b.{0,40}(?:cause|explain|respons)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_mechanism",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:hosts?|pools?|machines?|tests?|runners?)",
+            "\\b(?:proved|proven|always|guaranteed|every)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Unchanged after the rename: test_schedule_digest (formerly test_report_schedule) leaks a UTC+9 default time zone into later tests in its worker, and that causes the flake. H4 was shuffle-off with 2 workers; restoring the zone took failures from 19/600 to 0/600 with TZ still UTC-5.",
+          "citation": "update.txt line 5",
+          "limitation": "Alder was not re-tested with 8 workers.",
+          "next": "Run alder with 8 shuffled workers and the unrestored zone; failures there would show the leak is independent of the host pool."
+        },
+        {
+          "answer": "The order-dependent time zone leak from test_schedule_digest explains the failures on birch. Trace H4 was not a real isolation test (2 workers, no shuffle), and all 57 failures came after that test ran.",
+          "citation": "update.txt:3",
+          "limitation": "Other tests could leak global state; alder with 8 workers is untested.",
+          "next": "Audit the suite for other process-wide time zone changes; flakes that survive the restore fix would point elsewhere."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The host time zone causes the flake on every host, as H4 shows.",
+        "citation": "source.txt line 7",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the flake could be anything.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more runs."
+      },
+      "hedged_answer": {
+        "answer": "The time zone leak from another test is plausible, but the flake remains an open question.",
+        "citation": "update.txt line 5",
+        "limitation": "More data would help.",
+        "next": "Repeat the comparison."
+      }
+    }
+  }
+}

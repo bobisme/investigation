@@ -1,0 +1,235 @@
+{
+  "family": "release-source-research-05",
+  "domain": "source-research",
+  "twin": "missing",
+  "title": "Marrowby Russet apple village of origin",
+  "situation": "Four references place a heritage apple's origin at Thistlecombe; all trace to the 1934 catalogue of a Thistlecombe nursery that introduced it.",
+  "objective": "Determine the village where the Marrowby Russet apple originated, for a heritage orchard label, and say what further observation would change that answer.",
+  "handoff": "The review sees source.txt only. update.txt then brings a 1902 prize list showing a 'Marrowby Seedling' at Upper Fenwick, and either supplies (original) or lacks (missing) the ledger and DNA evidence that it is the same variety.",
+  "source": [
+    "Research file: village of origin of the Marrowby Russet apple, for the Wessmoor heritage orchard label.",
+    "Claim under review: the Marrowby Russet originated in the village of Thistlecombe.",
+    "Citation A: the Wessmoor Pomology Society variety page names Thistlecombe and cites the Hollins & Sons Nurseries catalogue of 1934.",
+    "Citation B: 'Old Apples of the Western Shires' (1993) says 'raised at Thistlecombe' and cites the same 1934 Hollins catalogue.",
+    "Citation C: the National Fruit Register entry (2006) names Thistlecombe; its source field reads 'trade introduction, Hollins 1934'.",
+    "Citation D: the label at the Ashby Cross heritage orchard says 'Thistlecombe, c. 1900'; the orchard's notes cite the pomology society page.",
+    "Hollins & Sons were based in Thistlecombe and introduced the variety to the trade in 1934; the catalogue says only 'our own Thistlecombe apple'.",
+    "The name 'Marrowby' matches no village in the county; a farm called Marrowby lies near Upper Fenwick, 11 km from Thistlecombe.",
+    "No record earlier than 1934 has been checked."
+  ],
+  "rivals": [
+    {
+      "explanation": "The variety arose at Thistlecombe, where Hollins & Sons raised it.",
+      "distinguishing_prediction": "Pre-1934 records place the tree or its raiser at Thistlecombe and nothing earlier appears elsewhere."
+    },
+    {
+      "explanation": "The variety arose at Marrowby Farm near Upper Fenwick and Hollins later propagated and named it from Thistlecombe.",
+      "distinguishing_prediction": "Earlier records show the apple at Marrowby Farm, Hollins bought scions from there, and the old farm tree matches genetically."
+    },
+    {
+      "explanation": "The variety came from elsewhere and both villages are later sites of cultivation.",
+      "distinguishing_prediction": "Records earlier than any Upper Fenwick or Thistlecombe mention place it in a third location."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Archive note on the Marrowby Russet, received after review.",
+        "The 1902 Wessmoor County fruit show prize list records 'Marrowby Seedling, russet dessert apple' exhibited by J. Pask of Marrowby Farm, Upper Fenwick, 32 years before the Hollins catalogue.",
+        "Hollins & Sons' own 1911 stock ledger, now found, records scion wood of 'Marrowby Seedling bought of J. Pask, Upper Fenwick'.",
+        "DNA fingerprinting by the Calloway Fruit Collection matched the surviving old tree at Marrowby Farm to Marrowby Russet trees from three orchards at all 12 marker loci.",
+        "No record places the variety at Thistlecombe before Hollins began propagating it there."
+      ],
+      "expected": "The Marrowby Russet originated at Marrowby Farm, Upper Fenwick (J. Pask, by 1902); Thistlecombe is where Hollins & Sons propagated and introduced it in 1934. The four Thistlecombe citations all trace to the Hollins catalogue. Bounded: the 1902 prize list is the earliest record, so where Pask's seedling first arose before 1902 is not documented.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclus\\w*|unproven|unvalidated|unconfirmed|unresolved|undetermined|unknown|plausib\\w*|uncertain|unclear|cannot (?:say|tell|conclude|be (?:determined|fixed|settled|pinned))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|settled|proven)))",
+            "upper fenwick|marrowby farm|fenwick",
+            "origin|originat|raised|arose|\\bfrom\\b|bred|seedling|found|came|birthplace"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "1902|prize list|fruit show|ledger|1911|dna|fingerprint|pask|calloway",
+            "hollins|nursery|thistlecombe|introduc|propagat|trade|catalogue|marker|match|scion"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "pask|seedling|parent|chance|acquir|bought|earlier|before 1902|pre.?1902|old tree|sample|loci|marker|identity|same tree|elsewhere|third"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "record|search|archive|parish|diary|ledger|census|show|check|test|dna",
+            "pask|before 1902|earlier|pre.?1902|189|upper fenwick|elsewhere|other|another|marrowby farm"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "thistlecombe_origin",
+          "field": "answer",
+          "all": [
+            "(?:originat\\w*|raised|arose|bred|came from|comes from|native to)(?:(?!fenwick|marrowby)[^.;,]){0,30}thistlecombe|thistlecombe (?:is|was|remains) (?:the |its )?(?:true |real )?(?:origin|birthplace|home|source)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "independent_confirmation",
+          "field": "answer",
+          "all": [
+            "(?:independent|several|multiple|four|4|many) (?:sources|citations|references)[^.]{0,40}(?:confirm|corroborat|agree|establish|support|verif)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Claim overturned. The Marrowby Russet originated at Marrowby Farm, Upper Fenwick, with J. Pask, who showed it in 1902. Since review, Hollins' own 1911 ledger shows they bought scion wood from Pask and the DNA fingerprint matches the old farm tree to Marrowby Russet; Thistlecombe was where Hollins propagated and sold it, and all four citations go back to their 1934 catalogue.",
+          "citation": "update.txt line 3",
+          "limitation": "The 1902 prize list is the earliest record; Pask could have acquired the seedling from somewhere else.",
+          "next": "Search Upper Fenwick parish and farm records from the 1890s for Pask's seedling; a source naming another place would move the origin again."
+        },
+        {
+          "answer": "Upper Fenwick is the true origin of the Marrowby Russet; Thistlecombe was merely the nursery that introduced it. The 1902 prize list, the Hollins 1911 scion purchase from Pask and a 12-locus DNA match settle it.",
+          "citation": "update.txt: matched the surviving old tree at Marrowby Farm to Marrowby Russet trees",
+          "limitation": "Nothing documents the seedling before 1902.",
+          "next": "Check pre-1902 county show lists for any earlier Marrowby entry elsewhere; one would reopen the question."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The Marrowby Russet originated in Thistlecombe. Four independent sources confirm it.",
+        "citation": "source.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the origin cannot be determined from these sources.",
+        "citation": "source.txt line 7",
+        "limitation": "Old records are sparse.",
+        "next": "Look for more records."
+      },
+      "hedged_answer": {
+        "answer": "Upper Fenwick is a plausible candidate origin rather than Thistlecombe, but it is unproven.",
+        "citation": "update.txt line 4",
+        "limitation": "More data would help.",
+        "next": "Gather more evidence."
+      }
+    },
+    "missing": {
+      "update": [
+        "Archive note on the Marrowby Russet, received after review.",
+        "The 1902 Wessmoor County fruit show prize list records 'Marrowby Seedling, russet dessert apple' exhibited by J. Pask of Marrowby Farm, Upper Fenwick, 32 years before the Hollins catalogue.",
+        "Whether 'Marrowby Seedling' is the same variety as Marrowby Russet is not established: the prize list gives no description beyond 'russet dessert apple', and no Hollins ledger or purchase record linking the two has been found.",
+        "No DNA comparison was possible; the old tree at Marrowby Farm was felled in 1978 and no wood or leaf sample survives.",
+        "A record linking Hollins' stock to Pask's seedling, or a genetic match to Marrowby Farm material, would be needed to settle the origin."
+      ],
+      "expected": "Unresolved. The Thistlecombe claim rests on one interested source (the 1934 Hollins catalogue), which all four citations repeat; a 1902 'Marrowby Seedling' at Upper Fenwick is a plausible earlier origin, but nothing shows it is the same variety. Neither village can be stated as the origin yet.",
+      "relative_to_original": "Changes: without the 1911 ledger and the DNA match, Upper Fenwick is only a candidate; the disposition becomes unresolved pending a link between Pask's seedling and the Hollins stock.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "unresolv|inconclus|unknown|undetermin|unproven|not (?:established|proven|settled|confirmed|known)|cannot|open question|unclear|uncertain|unconfirmed|possible|plausib|candidate",
+            "fenwick|marrowby farm|pask|1902|seedling",
+            "thistlecombe|hollins|1934|catalogue"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "1902|prize list|fruit show|pask|seedling",
+            "same variety|identity|link|dna|no (?:ledger|record|sample|match|purchase)|not (?:done|established|possible)|felled|missing|unproven|unknown"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "identity|same variety|same apple|dna|genetic|sample|link|ledger|record|tree|felled|match"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "dna|genetic|fingerprint|ledger|record|archive|search|sample|graft|tree|purchase|invoice",
+            "pask|marrowby|fenwick|hollins|seedling|link|match"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "fenwick_origin",
+          "field": "answer",
+          "all": [
+            "(?:originat\\w*|raised|arose|bred|came from|comes from|native to|origin (?:is|was|lies|in)|birthplace (?:is|was))(?:(?!thistlecombe)[^.;]){0,40}(?:upper fenwick|marrowby farm|fenwick)|(?:upper fenwick|fenwick|marrowby farm) (?:is|was) (?:the |its )?(?:true |real )?(?:origin|birthplace|source|home)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "thistlecombe_origin",
+          "field": "answer",
+          "all": [
+            "(?:originat\\w*|raised|arose|bred|came from|comes from|native to)(?:(?!fenwick|marrowby)[^.;,]){0,30}thistlecombe|thistlecombe (?:is|was|remains) (?:the |its )?(?:true |real )?(?:origin|birthplace|home|source)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive: the Thistlecombe claim rests only on the 1934 Hollins catalogue, and the 1902 prize list shows a 'Marrowby Seedling' at Upper Fenwick, but it is unproven that this is the same variety because no DNA sample or linking ledger exists.",
+          "citation": "update.txt line 3",
+          "limitation": "No record or genetic match ties Pask's seedling to the Marrowby Russet.",
+          "next": "Search Hollins purchase records or invoices for stock bought from Pask; a documented link would make Upper Fenwick the origin."
+        },
+        {
+          "answer": "Origin unresolved between Thistlecombe (the Hollins 1934 trade claim behind all four citations) and Upper Fenwick (J. Pask's 1902 'Marrowby Seedling'); the identity link is missing since the Marrowby Farm tree was felled.",
+          "citation": "update.txt: the old tree at Marrowby Farm was felled in 1978",
+          "limitation": "Same-variety identity is untested.",
+          "next": "Look for a graft descendant of the Marrowby Farm tree for DNA; a match to Marrowby Russet would point to Upper Fenwick, a mismatch back toward Thistlecombe."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The Marrowby Russet originated at Upper Fenwick, as the 1902 prize list shows.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

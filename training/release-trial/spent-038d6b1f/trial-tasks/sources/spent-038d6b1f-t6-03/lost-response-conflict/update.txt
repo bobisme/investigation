@@ -1,0 +1,7 @@
+Instrument technician's visit report for station WS-5 (synthetic test data)
+Found: the new plant room built on the roof's west side in August stands 3 m taller than A-1's mast top and shelters it from westerly wind.
+Action on 09-16: raised A-1's mast to 6 m, clear of the plant room. Nothing else was changed.
+09-18  west  A-1 5.8 m/s, R-7 6.0 m/s
+09-19  west  A-1 6.3 m/s, R-7 6.5 m/s
+After the raise the westerly difference is 0.2 m/s. The anemometer itself was not replaced or recalibrated.
+Only two westerly days have been logged since the raise.

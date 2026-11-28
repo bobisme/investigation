@@ -1,0 +1,4 @@
+Follow-up note on the Lantern suggest latency comparison.
+The deploy switched tracing from 1 percent uniform sampling to keeping every request slower than 100 ms plus 1 percent of the rest, so after-window trace percentiles over-represent slow requests.
+Unsampled server histogram counters (2 ms buckets up to 500 ms, every request counted), same windows: p99 46 ms with the 8 GB cache (9.2 million requests) and 61 ms with the 4 GB cache (9.0 million requests).
+On the following Tuesday the counters again showed p99 60 ms with the 4 GB cache and a hit rate of 89 percent.

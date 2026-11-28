@@ -1,0 +1,5 @@
+Test note for the Harbourlight playback notes.
+Trace K3 was recorded on app build 8.2-beta, whose new audio engine reopens the output on every track, so it does not describe version 8.1.
+The planned version 8.1 comparison separating sample-rate changes from storage-host changes was not run; the Q7 test phone was sent for repair.
+No fixed-output-rate run exists either.
+Bluetooth output and other phone models were not tested.

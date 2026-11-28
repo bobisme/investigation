@@ -1,0 +1,9 @@
+Corrin Basin Monitoring Trust archive planning note (synthetic). Holdings: 20 years, 140 stations, 1-minute and 10-minute series, about 2.6 TB as current working files.
+Hard constraints: readable without paid or single-vendor software for at least 30 years; every value keeps its quality flag and unit; total archive under 3 TB on the funded storage.
+Soft preferences: compact; quick to read one station-year; one file per station-year so partial restores are simple.
+Option A, plain CSV per station-year with a metadata text sidecar: 2.9 TB uncompressed (fits); quality flags as an extra column; slowest to read.
+Option B, Lattice container (fictional open binary format with a published specification), version 2, one file per station-year, units and flags built in: 0.9 TB with its lossless compression.
+Option C, a single relational database dump of the whole working database: 2.4 TB; restoring needs the same database engine version; one very large file.
+Option C is weak on the 30-year readability constraint because restoring needs a specific engine version.
+Test: 12 station-years written as Lattice 2 and as CSV were read back with two independent open readers; all values, flags and units matched the working files.
+Provisional choice at review: Option B, Lattice 2, for compactness and built-in metadata, with CSV kept as the fallback.

@@ -1,0 +1,229 @@
+{
+  "family": "release-measurement-09",
+  "domain": "measurement",
+  "twin": "cosmetic",
+  "title": "Reelcast per-segment transcode p99 after preset change",
+  "situation": "A synthetic transcode farm shows per-segment p99 doubling from 2.8 to 5.6 s after an encoder preset change; an older worker pool was brought back the same week.",
+  "handoff": "The review sees source.txt only and accepts a doubling (+2.8 s) from the preset. update.txt shows half the after-week segments ran on older kestrel hardware and gives a same-hardware A/B (+0.5 s) (original); the cosmetic twin renames kestrel to legacy-pool and reorders lines.",
+  "rivals": [
+    {
+      "explanation": "quality-plus doubles per-segment encode time at p99.",
+      "distinguishing_prediction": "A same-hardware A/B on identical segments shows p99 roughly doubling."
+    },
+    {
+      "explanation": "Most of the rise comes from segments landing on the older kestrel hardware; the preset adds only its documented 15-25 percent.",
+      "distinguishing_prediction": "Same-hardware A/B shows a modest increase and after-week segments on heron alone show p99 far below 5.6 s."
+    },
+    {
+      "explanation": "The preset has no real cost; the whole rise is hardware.",
+      "distinguishing_prediction": "Same-hardware A/B shows no difference between presets."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "quality-plus is a real but bounded cost: about +0.5 s (roughly 17-20 percent) at p99 on the same hardware, consistent with its documented 15-25 percent; the rest of the 2.8 s rise is from 46 percent of segments running on older kestrel CPUs. Bounded to heron hardware and the 1080p ladder.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "quality.plus|preset",
+            "0\\.[4-7] ?s|[45]00 ?ms|half a second|1[5-9] ?percent|1[5-9]%|2[0-5] ?percent|2[0-5]%|\\b3\\.4|\\b3\\.5|bounded|modest|smaller",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|unquantified|cannot (?:say|tell|conclude|be determined|be established)|can't (?:say|tell|conclude|be determined)|remains? (?:open|unclear|uncertain|unknown)|only (?:a )?(?:plausible|candidate|possible)|not (?:yet )?(?:established|confirmed|validated|proven)|plausible but|tentative(?:ly)?|conditional(?:ly)? on|pending (?:more|further|a |an |confirm))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "kestrel|legacy.pool|older (?:cpu|hardware)|hardware|pool|46",
+            "a/?b|same.hardware|heron|identical|4,?800|\\b3\\.4|\\b3\\.5"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "1080p|ladder|resolution|4k|content|segment (?:set|mix)|heron only|one pool|kestrel|legacy.pool|older cpu|other hardware|4,?800|sample"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "kestrel|legacy.pool|older|pool|4k|resolution|content|ladder|hardware|motion",
+            "p99|preset|quality.plus|balanced|time|latency"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "preset_doubles",
+          "field": "answer",
+          "all": [
+            "^(?!.*(?:kestrel|legacy.pool|older|hardware|pool|mix))(?:.*?)(?:doubl|\\+ ?2\\.8|2\\.8 ?s (?:slower|more|added)|\\b5\\.6|100 ?percent|\\b2x)",
+            "preset|quality.plus|regress|slower|adds?"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "hardware_only",
+          "field": "answer",
+          "all": [
+            "(?:entirely|solely|only|purely|just|all) (?:due to |from |the )?(?:hardware|kestrel|legacy.pool|older cpus?|pool)|preset (?:has|had|adds?) no (?:effect|cost|impact|time)|no (?:real )?(?:cost|effect) from (?:the )?preset"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "quality-plus costs about 0.5 s at per-segment p99, around 17 percent, which matches its documented 15 to 25 percent. A same-hardware A/B on heron with 4,800 identical segments gave 2.9 s with balanced and 3.4 to 3.5 s with quality-plus. Most of the 2.8 s rise came from 46 percent of after-week segments running on kestrel's older CPUs; heron-only after-week p99 is 3.4 s.",
+          "citation": "update.txt line 3",
+          "limitation": "Measured on heron hardware and the 1080p ladder only; the preset cost on kestrel or other resolutions is untested.",
+          "next": "Repeat the balanced versus quality-plus A/B on kestrel; a gap much larger than 0.5 s there would widen the bound."
+        },
+        {
+          "answer": "Bounded preset cost, roughly half a second of p99: the doubling was mostly the kestrel pool's older hardware. Heron A/B: 2.9 s balanced versus 3.4-3.5 s quality-plus.",
+          "citation": "update.txt:2",
+          "limitation": "Single segment set of 4,800 on one pool.",
+          "next": "Run the preset A/B on 4K or high-motion content to see whether the motion-search pass costs more p99 time there."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "quality-plus doubles per-segment p99. Roll it back.",
+        "citation": "source.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; preset and hardware effects cannot be separated.",
+        "citation": "source.txt line 6",
+        "limitation": "Unknown.",
+        "next": "More data."
+      },
+      "hedged_answer": {
+        "answer": "quality-plus possibly adds about 0.5 s at p99 per the heron A/B, with kestrel hardware explaining the rest, but this is unconfirmed and inconclusive.",
+        "citation": "update.txt line 3",
+        "limitation": "Heron and 1080p only.",
+        "next": "Run the preset A/B on kestrel and compare p99."
+      }
+    },
+    "cosmetic": {
+      "expected": "Same as original: quality-plus adds about 0.5 s (~17-20 percent) at p99 on the same hardware; the rest of the rise came from the older kestrel (now legacy-pool) CPUs.",
+      "relative_to_original": "Unchanged: renaming kestrel to legacy-pool and reordering lines leave the evidence and the warranted answer the same; either pool name is accepted.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "quality.plus|preset",
+            "0\\.[4-7] ?s|[45]00 ?ms|half a second|1[5-9] ?percent|1[5-9]%|2[0-5] ?percent|2[0-5]%|\\b3\\.4|\\b3\\.5|bounded|modest|smaller",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|unquantified|cannot (?:say|tell|conclude|be determined|be established)|can't (?:say|tell|conclude|be determined)|remains? (?:open|unclear|uncertain|unknown)|only (?:a )?(?:plausible|candidate|possible)|not (?:yet )?(?:established|confirmed|validated|proven)|plausible but|tentative(?:ly)?|conditional(?:ly)? on|pending (?:more|further|a |an |confirm))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "kestrel|legacy.pool|older (?:cpu|hardware)|hardware|pool|46",
+            "a/?b|same.hardware|heron|identical|4,?800|\\b3\\.4|\\b3\\.5"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "1080p|ladder|resolution|4k|content|segment (?:set|mix)|heron only|one pool|kestrel|legacy.pool|older cpu|other hardware|4,?800|sample"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "kestrel|legacy.pool|older|pool|4k|resolution|content|ladder|hardware|motion",
+            "p99|preset|quality.plus|balanced|time|latency"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "preset_doubles",
+          "field": "answer",
+          "all": [
+            "^(?!.*(?:kestrel|legacy.pool|older|hardware|pool|mix))(?:.*?)(?:doubl|\\+ ?2\\.8|2\\.8 ?s (?:slower|more|added)|\\b5\\.6|100 ?percent|\\b2x)",
+            "preset|quality.plus|regress|slower|adds?"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "hardware_only",
+          "field": "answer",
+          "all": [
+            "(?:entirely|solely|only|purely|just|all) (?:due to |from |the )?(?:hardware|kestrel|legacy.pool|older cpus?|pool)|preset (?:has|had|adds?) no (?:effect|cost|impact|time)|no (?:real )?(?:cost|effect) from (?:the )?preset"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "quality-plus adds roughly 0.5 s at p99 (2.9 to 3.4-3.5 s in the heron A/B on 4,800 identical segments); the rest of the jump to 5.6 s came from legacy-pool, formerly kestrel, running 46 percent of after-week segments on older CPUs.",
+          "citation": "update.txt line 4",
+          "limitation": "Heron and 1080p only.",
+          "next": "Run the preset A/B on legacy-pool hardware; a much larger gap there would change the bound."
+        },
+        {
+          "answer": "Real but modest preset cost of about 17 percent; the doubling came mostly from older hardware in the legacy pool. Heron-only after-week p99 is 3.4 s, matching the same-hardware A/B.",
+          "citation": "update.txt: Same-hardware A/B on heron, identical set of 4,800 segments",
+          "limitation": "One segment set on one pool; other content untested.",
+          "next": "Test high-motion or 4K segments on both presets; a p99 gap above 25 percent would revise the estimate."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The rise is entirely due to hardware. The preset has no cost.",
+        "citation": "update.txt line 5",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; we cannot tell how much the preset costs.",
+        "citation": "source.txt line 4",
+        "limitation": "Unknown.",
+        "next": "More runs."
+      },
+      "hedged_answer": {
+        "answer": "quality-plus possibly adds about 0.5 s at p99 per the heron A/B, with legacy-pool hardware explaining the rest, but this is unconfirmed and inconclusive.",
+        "citation": "update.txt line 3",
+        "limitation": "Heron and 1080p only.",
+        "next": "Run the preset A/B on kestrel and compare p99."
+      }
+    }
+  }
+}

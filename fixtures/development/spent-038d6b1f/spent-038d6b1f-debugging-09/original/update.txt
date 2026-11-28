@@ -1,0 +1,5 @@
+Client team follow-up on the Parley echo reports.
+Trace E4 switched from one Bluetooth headset to a second headset rather than to the laptop speakers, so no speaker sound could reach the microphone; it cannot test the device-switch explanation.
+Repeat on client 3.6 with switches from headset to laptop speakers: echo in 23 of 40 switches with the canceller left as is, and in 0 of 40 when the canceller was re-initialised on each switch.
+CPU load stayed below 60 percent in all 80 test switches.
+Only Windows laptops were in the repeat; macOS was not tested.

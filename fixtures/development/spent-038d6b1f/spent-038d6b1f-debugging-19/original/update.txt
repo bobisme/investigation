@@ -1,0 +1,5 @@
+Clock note for the Tallow Creek dashboard analysis.
+The gateway host had NTP disabled and its clock ran 4 minutes 10 seconds fast against the store's clock, stable within 5 seconds across the 3 weeks by daily boot stamps, so trace R4 compared misaligned times.
+With restart times corrected by that offset, 20 of the 22 episodes begin within 1 minute of a gateway restart.
+Direct store queries, run while the raw points were still kept, find no stored points in 21 of the 22 flat windows; 1 window holds normal, varying points.
+The one window with stored data does not match a restart; why the memory watchdog fires has not been examined.

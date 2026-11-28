@@ -1,0 +1,5 @@
+Addendum to the training-video hosting decision, received after review and before acceptance.
+Legal ruling, now a hard constraint: when a staff member asks, every copy of a recording that shows them must be deleted, including backups and caches, within 30 days.
+Larkspur's written retention terms: deleted videos stay in its backups for 90 days, and the affordable plan offers no shorter period.
+Option B check: VM backups are kept 14 days; a test video deleted from the streaming server was gone from every copy, backups included, after 15 days.
+Option C check: object-storage version history is kept 35 days under a company-wide policy the portal team cannot change; a test deletion still had a recoverable copy on day 31.

@@ -1,0 +1,225 @@
+{
+  "family": "release-measurement-17",
+  "domain": "measurement",
+  "twin": "cosmetic",
+  "title": "Almanac calendar API p99 after the Tessel ORM upgrade",
+  "situation": "A synthetic calendar API dashboard shows p99 rising from 120 ms to 190 ms after an ORM upgrade, but the dashboard averages per-host p99 values including two low-traffic canaries.",
+  "handoff": "The review sees source.txt only. update.txt recomputes p99 from merged request-weighted histograms; the cosmetic twin renames the affected endpoint, rewords and reorders the same results.",
+  "rivals": [
+    {
+      "explanation": "The jump is an averaging artifact driven by low-traffic canary hosts; the request-weighted p99 barely moved.",
+      "distinguishing_prediction": "A p99 from merged, request-weighted histograms shows little change, and dropping the canaries removes the jump."
+    },
+    {
+      "explanation": "Tessel 5 really slowed the tail, plausibly through per-event attendee queries on busy calendars.",
+      "distinguishing_prediction": "Merged p99 still rises substantially, concentrated in requests touching many events."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The regression is real, not an averaging artifact: the merged request-weighted p99 rose from 121 ms to 184 ms (about 63 ms), unaffected by the canaries, concentrated in list-events on busy calendars. The per-event-query mechanism is plausible but untested.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|undetermined|unresolved|cannot (?:say|tell|conclude|be (?:said|determined))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|plausibl[ey]|not (?:yet )?(?:established|confirmed|validated|proven))\\b)",
+            "real|genuine|confirm|validat|holds|stands|persist|survive|upheld|is a regression|regression is",
+            "\\b18\\d\\b|\\b121\\b|\\b6\\d ?ms|merged|request.weighted|list.events|agenda|busy calendar|50 events"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "merg|raw histogram|request.weighted|recomput|weighted",
+            "\\b184\\b|\\b121\\b|canar|2 ?ms"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "eager|join|mechanism|cause|per.event|n\\+1|quer|load test|untested"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "eager|join|load test|restor|revert|roll ?back|quer",
+            "p99|latency|121|regress|drop|ms"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "averaging_artifact",
+          "field": "answer",
+          "all": [
+            "(?:averag\\w*|mean of per-host)[^.]{0,40}\\b(?:explains|caused|causes|accounts for|created|produced)\\b|regression (?:is|was) (?:an? )?(?:averaging |aggregation )?(?:artifact|spurious|fake|illusory)|(?:jump|increase|rise) (?:is|was) (?:an? |just an? |only an? )?(?:averaging |aggregation )?artifact|no (?:real )?regression"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_regression",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:requests?|endpoints?|reads?|calls?|routes?)",
+            "slower|regress|\\b184\\b|\\b6\\d ?ms"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The regression is real: merged request-weighted histograms give p99 121 ms on Tessel 4 and 184 ms on Tessel 5, about 63 ms worse, and leaving out the canaries changes that by under 2 ms. It is concentrated in list-events calls for calendars with over 50 events a week.",
+          "citation": "update.txt line 2",
+          "limitation": "The per-event attendee query mechanism is untested; no load test with the join setting restored.",
+          "next": "Load test Tessel 5 with eager loading set back to the join; if p99 returns near 121 ms the mechanism is confirmed, if not the cause lies elsewhere."
+        },
+        {
+          "answer": "Confirmed tail regression of roughly 60 ms (merged p99 184 vs 121 ms); the canaries and per-host averaging do not drive it, and busy-calendar list-events requests carry it.",
+          "citation": "update.txt: Excluding the two canary hosts changes the merged p99 by less than 2 ms",
+          "limitation": "Cause (eager-loading change) not yet tested.",
+          "next": "Restore join loading in a load test and compare p99."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Averaging per-host percentiles explains the jump, and the regression is an artifact. Tessel 5 slows every request by 64 ms.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; averaged percentiles cannot be trusted.",
+        "citation": "source.txt line 2",
+        "limitation": "Averaging.",
+        "next": "Fix the dashboard."
+      },
+      "hedged_answer": {
+        "answer": "A real regression to a merged p99 of 184 ms is plausible, but it is not yet established.",
+        "citation": "source.txt line 2",
+        "limitation": "Averaging.",
+        "next": "Fix the dashboard."
+      }
+    },
+    "cosmetic": {
+      "expected": "Same as the original: a real regression of about 63 ms in merged request-weighted p99 (121 to 184 ms), unaffected by the canaries, concentrated in agenda-list (formerly list-events) requests on busy calendars; mechanism untested.",
+      "relative_to_original": "Unchanged: the endpoint rename (list-events to agenda-list), rewording and reordering leave the evidence and the conclusion as they were.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|undetermined|unresolved|cannot (?:say|tell|conclude|be (?:said|determined))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|plausibl[ey]|not (?:yet )?(?:established|confirmed|validated|proven))\\b)",
+            "real|genuine|confirm|validat|holds|stands|persist|survive|upheld|is a regression|regression is",
+            "\\b18\\d\\b|\\b121\\b|\\b6\\d ?ms|merged|request.weighted|list.events|agenda|busy calendar|50 events"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "merg|raw histogram|request.weighted|recomput|weighted",
+            "\\b184\\b|\\b121\\b|canar|2 ?ms"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "eager|join|mechanism|cause|per.event|n\\+1|quer|load test|untested"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "eager|join|load test|restor|revert|roll ?back|quer",
+            "p99|latency|121|regress|drop|ms"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "averaging_artifact",
+          "field": "answer",
+          "all": [
+            "(?:averag\\w*|mean of per-host)[^.]{0,40}\\b(?:explains|caused|causes|accounts for|created|produced)\\b|regression (?:is|was) (?:an? )?(?:averaging |aggregation )?(?:artifact|spurious|fake|illusory)|(?:jump|increase|rise) (?:is|was) (?:an? |just an? |only an? )?(?:averaging |aggregation )?artifact|no (?:real )?regression"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_regression",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:requests?|endpoints?|reads?|calls?|routes?)",
+            "slower|regress|\\b184\\b|\\b6\\d ?ms"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The regression is real: merged request-weighted p99 went from 121 ms to 184 ms, about 63 ms, and dropping the canaries shifts it by under 2 ms. It is concentrated in agenda-list (formerly list-events) requests on calendars with more than 50 events a week.",
+          "citation": "update.txt line 4",
+          "limitation": "The eager-loading mechanism is untested; no load test with the join restored.",
+          "next": "Load test with eager loading restored to the join; p99 falling back near 121 ms would confirm the mechanism."
+        },
+        {
+          "answer": "Confirmed regression of about 60 ms at p99 (184 vs 121 ms merged), not produced by per-host averaging, sitting in busy-calendar agenda-list calls.",
+          "citation": "update.txt: Excluding the two canary hosts moves the merged p99 by under 2 ms",
+          "limitation": "Cause untested (per-event attendee queries).",
+          "next": "Revert to join loading in a load test and compare p99."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The rise was an averaging artifact. There is no real regression.",
+        "citation": "update.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the endpoint rename breaks the comparison.",
+        "citation": "update.txt line 3",
+        "limitation": "Rename.",
+        "next": "Wait."
+      },
+      "hedged_answer": {
+        "answer": "A real regression to a merged p99 of 184 ms is plausible, but it is not yet established.",
+        "citation": "update.txt line 3",
+        "limitation": "Rename.",
+        "next": "Wait."
+      }
+    }
+  }
+}

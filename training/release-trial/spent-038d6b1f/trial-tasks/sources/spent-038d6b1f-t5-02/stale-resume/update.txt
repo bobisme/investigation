@@ -1,0 +1,6 @@
+Maintenance note from the bakery engineer (synthetic test data)
+A new belt was fitted and tensioned to the maker's figure on 2026-03-08; tension was rechecked hot each day from 2026-03-09 to 2026-03-12.
+The hot tension check read within the maker's band at 14:00 on all four days.
+The belt still slipped at 14:00 on all four days after the new belt, for 6 to 7 minutes each time.
+The cleaning crew plugs floor-scrubber charger FC-1 into the oven room's circuit at 14:00 every day.
+Nobody has checked whether the charger's inrush sags the drive's supply.

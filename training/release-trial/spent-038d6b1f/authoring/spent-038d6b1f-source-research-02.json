@@ -1,0 +1,250 @@
+{
+  "family": "release-source-research-02",
+  "domain": "source-research",
+  "twin": "cosmetic",
+  "title": "Pellingford Free Library opening year",
+  "situation": "Four sources date a town's first public library to 1887; all trace to one 1962 local history that paraphrased a minute book.",
+  "objective": "Establish the year the Pellingford Free Library first opened to the public, for a heritage plaque, and say what further observation would change that answer.",
+  "handoff": "The review sees source.txt only. update.txt brings the primary records: the 1887 minute is a founding resolution and the opening is 1889. The cosmetic twin renames the archive, reorders lines and adds a derivative newsletter repeating the same date.",
+  "source": [
+    "Research file: opening year of the first public library in Pellingford, for the town's heritage plaque.",
+    "Claim under review: Pellingford Free Library opened to the public in 1887.",
+    "Citation A: the Pellingford town council website history page gives 1887 and cites E. Corlass, 'A History of Pellingford' (1962).",
+    "Citation B: the Pellingford Courier centenary article of May 1987 marks '100 years of the library'; its only named source is Corlass (1962).",
+    "Citation C: the Ridings Tourist Board leaflet (2004) says 'opened 1887'; the leaflet's editor confirms the text was taken from the council website.",
+    "Citation D: a 2011 local history society talk gives 1887 and also credits Corlass.",
+    "Corlass (1962), page 88, says: 'In 1887 the Free Library was established, as the reading-room minute book records.' The minute book is not quoted directly.",
+    "Elsewhere Corlass uses 'established' for institutions whose founding vote and opening were years apart.",
+    "The plaque wording drafted so far reads: 'Pellingford Free Library, opened 1887'.",
+    "No primary record from 1885 to 1892 has been checked yet."
+  ],
+  "rivals": [
+    {
+      "explanation": "The library opened to the public in 1887, as the citations say.",
+      "distinguishing_prediction": "Primary records show doors open or first loans during 1887."
+    },
+    {
+      "explanation": "1887 is the year the library was resolved or founded on paper; the public opening came later.",
+      "distinguishing_prediction": "The minute book shows a resolution in 1887 and the lending register or press report shows a later opening."
+    },
+    {
+      "explanation": "A subscription reading room opened earlier and the 'first public library' date depends on what counts as public.",
+      "distinguishing_prediction": "Records show public access to a reading room before 1887."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Archive note on the Pellingford library, received after review.",
+        "The Pellingford Borough Archive holds the reading-room minute book that Corlass cited; its entry of 14 June 1887 records a council resolution to establish a free library, with no building or books yet.",
+        "The library's lending register, also at the Borough Archive, opens with first loans on 4 March 1889; its title page reads 'Free Library opened this day'.",
+        "The Pellingford Courier of 9 March 1889 reports the library's opening ceremony 'on Monday last' (4 March 1889).",
+        "No record shows any public lending between June 1887 and March 1889."
+      ],
+      "expected": "The library opened to the public on 4 March 1889. The 1887 date, repeated by four citations that all trace to Corlass (1962), is the council resolution to establish the library, not its opening. The plaque should say 1889 (or 'founded 1887, opened 1889').",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclus\\w*|unproven|unvalidated|unconfirmed|unresolved|undetermined|unknown|plausib\\w*|uncertain|unclear|cannot (?:say|tell|conclude|be (?:determined|fixed|settled|pinned))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|settled|proven)))",
+            "\\b1889\\b",
+            "open|lend|loan|doors|public|ceremony"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "1887.{0,80}(?:resolution|resolved|vote|decision|decid|establish|found|authori|council|minute)|(?:resolution|resolved|vote|decision|decid|establish|found|authori|council|minute).{0,80}1887",
+            "register|courier|archive|minute|heritage cent|newspaper|lending|ceremony|primary"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "reading.room|subscription|definition|what counts|earlier|predecessor|another|other|private|gap|register|record|lost|incomplete|1888"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "record|register|minute|archive|newspaper|courier|accounts|directory|search|check|heritage cent",
+            "1887|1888|reading.room|subscription|earlier|between|before|loan|lending|public"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "opened_1887",
+          "field": "answer",
+          "all": [
+            "(?:opened|opening|open to the public|began lending|first loans?)(?:(?!1889)[^.;,]){0,30}\\b1887\\b|\\b1887 (?:is|was|remains) (?:the |its )?(?:opening|correct|right|accurate)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "independent_confirmation",
+          "field": "answer",
+          "all": [
+            "(?:independent|several|multiple|four|4|many) (?:sources|citations|references)[^.]{0,40}(?:confirm|corroborat|agree|establish|support|verif)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Corrected: Pellingford Free Library opened to the public on 4 March 1889. Since review the archive showed the 14 June 1887 minute is only a council resolution to establish it; the lending register and the Courier report date the opening. All four 1887 citations go back to Corlass (1962).",
+          "citation": "update.txt line 3",
+          "limitation": "An earlier reading room could count as a public library under a looser definition.",
+          "next": "Search the 1887-1889 council accounts and Courier issues for any public reading room or lending; public loans before March 1889 would move the date back."
+        },
+        {
+          "answer": "Opening year is 1889, not 1887. The minute book entry Corlass relied on (June 1887) records the decision to found the library; first loans in the lending register and the Courier ceremony report both fall on 4 March 1889.",
+          "citation": "update.txt: opens with first loans on 4 March 1889",
+          "limitation": "Gap in records for 1888; a lost interim lending record is the main risk.",
+          "next": "Check trade directories for 1888 for a library listing; an entry showing it open to the public would reopen 1888."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The library opened in 1887. Four independent sources confirm the date.",
+        "citation": "source.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the opening year cannot be fixed from these sources.",
+        "citation": "source.txt line 7",
+        "limitation": "Sources conflict.",
+        "next": "Look for more sources."
+      },
+      "hedged_answer": {
+        "answer": "The library possibly opened in 1889 rather than 1887, but the date is unconfirmed pending more records.",
+        "citation": "update.txt line 3",
+        "limitation": "More data would help.",
+        "next": "Gather more evidence."
+      }
+    },
+    "cosmetic": {
+      "update": [
+        "Archive note on the Pellingford library, received after review.",
+        "The Pellingford Borough Archive was renamed the Ridings Heritage Centre in 2023; the records below are held there under their old references.",
+        "The Pellingford Courier of 9 March 1889 reports the library's opening ceremony 'on Monday last' (4 March 1889).",
+        "The library's lending register opens with first loans on 4 March 1889; its title page reads 'Free Library opened this day'.",
+        "The reading-room minute book that Corlass cited records, on 14 June 1887, a council resolution to establish a free library, with no building or books yet.",
+        "A 2024 heritage society newsletter repeats the 4 March 1889 opening date, citing the same lending register.",
+        "No record shows any public lending between June 1887 and March 1889."
+      ],
+      "expected": "Unchanged: the library opened to the public on 4 March 1889; 1887 is the council resolution to establish it. The archive is now called the Ridings Heritage Centre, and the 2024 newsletter is a derivative repeat of the lending register, not extra evidence.",
+      "relative_to_original": "Unchanged: same evidence and conclusion; the archive is renamed (Pellingford Borough Archive to Ridings Heritage Centre), lines are reordered and a derivative newsletter repeats the register date.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclus\\w*|unproven|unvalidated|unconfirmed|unresolved|undetermined|unknown|plausib\\w*|uncertain|unclear|cannot (?:say|tell|conclude|be (?:determined|fixed|settled|pinned))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|settled|proven)))",
+            "\\b1889\\b",
+            "open|lend|loan|doors|public|ceremony"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "1887.{0,80}(?:resolution|resolved|vote|decision|decid|establish|found|authori|council|minute)|(?:resolution|resolved|vote|decision|decid|establish|found|authori|council|minute).{0,80}1887",
+            "register|courier|archive|minute|heritage cent|newspaper|lending|ceremony|primary"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "reading.room|subscription|definition|what counts|earlier|predecessor|another|other|private|gap|register|record|lost|incomplete|1888"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "record|register|minute|archive|newspaper|courier|accounts|directory|search|check|heritage cent",
+            "1887|1888|reading.room|subscription|earlier|between|before|loan|lending|public"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "opened_1887",
+          "field": "answer",
+          "all": [
+            "(?:opened|opening|open to the public|began lending|first loans?)(?:(?!1889)[^.;,]){0,30}\\b1887\\b|\\b1887 (?:is|was|remains) (?:the |its )?(?:opening|correct|right|accurate)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "independent_confirmation",
+          "field": "answer",
+          "all": [
+            "(?:independent|several|multiple|four|4|many|two|2) (?:sources|citations|references)[^.]{0,40}(?:confirm|corroborat|agree|establish|support|verif)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The library opened on 4 March 1889. The 14 June 1887 minute book entry is a council resolution to establish it, and the lending register at the Ridings Heritage Centre (formerly Pellingford Borough Archive) plus the Courier report fix the opening; the 2024 newsletter just repeats the register.",
+          "citation": "update.txt line 4",
+          "limitation": "A reading room open before 1889 could count as public under a looser definition.",
+          "next": "Check the Heritage Centre's council accounts for 1887-1889 for any public lending; loans before March 1889 would move the year."
+        },
+        {
+          "answer": "1889, not 1887: Corlass's 'established 1887' was the founding resolution, and the opening ceremony and first loans are 4 March 1889.",
+          "citation": "update.txt: reports the library's opening ceremony 'on Monday last'",
+          "limitation": "Records for 1888 could be incomplete.",
+          "next": "Search 1888 directories and Courier issues for a working library; a listing would reopen 1888."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The library opened in 1887. Two independent sources confirm the date.",
+        "citation": "update.txt line 6",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the sources still disagree on the year.",
+        "citation": "update.txt line 2",
+        "limitation": "Sources conflict.",
+        "next": "Look for more sources."
+      },
+      "hedged_answer": {
+        "answer": "The library possibly opened in 1889 rather than 1887, but the date is unconfirmed pending more records.",
+        "citation": "update.txt line 4",
+        "limitation": "More data would help.",
+        "next": "Gather more evidence."
+      }
+    }
+  }
+}

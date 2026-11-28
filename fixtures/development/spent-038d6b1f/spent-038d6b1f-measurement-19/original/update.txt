@@ -1,0 +1,5 @@
+Upload latency addendum for Pinhole 9.2.
+The upload front end does not answer Expect: 100-continue, so the 9.2 client waits out its 1 s continue timeout before sending the body; the server timer starts only after the body arrives.
+A controlled lab test with the same phones and network, telemetry library 4.0 in both arms, gave client p99 1,280 ms with the 9.1 profile and 2,270 ms with the 9.2 profile (5,000 uploads per arm).
+Packet captures from that lab test show a 1.0 s gap between headers and body on 9.2 uploads and none on 9.1.
+The lab used one network type (home Wi-Fi); cellular uploads were not tested, and the idle-timeout change was not isolated.

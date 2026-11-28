@@ -1,0 +1,241 @@
+{
+  "family": "release-debugging-11",
+  "domain": "debugging",
+  "twin": "missing",
+  "title": "Tallow pipeline double-counts a batch",
+  "situation": "A fictional event-counting pipeline intermittently counts one batch twice; redelivery after an offset-commit timeout is the leading explanation.",
+  "objective": "Explain why the Tallow event-count pipeline occasionally counts a batch of events twice, and say what further observation would change that explanation.",
+  "handoff": "The review sees source.txt only. update.txt then shows trace B6 ran on a staging sink that upserts by batch id, and either supplies (original) or lacks (missing) a production-replica injection of commit timeouts and rebalances.",
+  "source": [
+    "Tallow event-count pipeline review: rollup job 2.3 writing hourly counts to the tally store, unless noted.",
+    "Reconciliation against the raw event archive found 17 hours in 30 days where one batch was counted twice; each excess equalled exactly one batch's size.",
+    "Leading explanation: when rollup's offset commit times out after the counts are written, the broker redelivers the batch and rollup adds it again.",
+    "Rollup logs show offset-commit timeouts in 15 of those 17 hours and in 21 of the other 703 hours.",
+    "Trace B6 shows 40 forced commit timeouts with 0 double counts, read as evidence against the redelivery explanation.",
+    "Control: the raw archive for the 17 affected hours contains no duplicate event ids, so the producer did not send any batch twice.",
+    "Rival: a consumer-group rebalance hands a partition to a second worker mid-batch; rebalances occurred in 6 of the 17 hours and in 70 of the other 703 hours.",
+    "2 of the 17 hours had neither a commit timeout nor a rebalance logged."
+  ],
+  "rivals": [
+    {
+      "explanation": "A commit timeout after the count write makes the broker redeliver the batch, which is counted again.",
+      "distinguishing_prediction": "Forced commit timeouts on production rollup 2.3 double-count batches, and batch-id upserts prevent it."
+    },
+    {
+      "explanation": "A consumer-group rebalance hands the partition to a second worker mid-batch.",
+      "distinguishing_prediction": "Forced mid-batch rebalances without commit timeouts double-count batches."
+    },
+    {
+      "explanation": "The upstream producer resends a batch after a network error.",
+      "distinguishing_prediction": "The raw archive contains duplicate event ids in the affected hours."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Data platform follow-up on the Tallow double-count review.",
+        "Trace B6 ran on the staging pipeline, whose tally sink upserts by batch id, so a redelivered batch could not be counted twice there; it does not test production rollup 2.3.",
+        "On a production replica of rollup 2.3, 60 forced commit timeouts after the count write produced 57 double-counted batches; with batch-id upserts enabled, 60 forced timeouts produced 0.",
+        "60 forced mid-batch rebalances without commit timeouts produced 0 double counts.",
+        "The 2 hours with neither a timeout nor a rebalance logged remain unexplained."
+      ],
+      "expected": "The redelivery explanation holds: forced commit timeouts on a production replica double-counted 57/60 batches, 0/60 with batch-id upserts; forced rebalances produced none. B6 was invalid (staging sink upserts by batch id). Bounded: 2 of the 17 hours remain unexplained.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|plausible|undetermined|cannot (?:say|tell|conclude)|remains? (?:open|unclear)|open question|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|proven|settled))\\b)",
+            "redeliver|commit|time.?out|offset|re.?deliver",
+            "batch|count|double|twice|cause|explain"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "b6|staging|upsert",
+            "57|60|replica|0 double|rebalanc"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "2 hours|two hours|2 of (?:the )?17|two of (?:the )?17|unexplained|neither|other cause|replica|production replica|upsert"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "2 hours|two hours|2 unexplained|unexplained|upsert|batch.id|idempot|\\blogs?\\b|those hours",
+            "double|count|hour|production|deploy|enabl"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "producer_cause",
+          "field": "answer",
+          "all": [
+            "(?:producer|upstream|resen)\\w*\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}(?:producer|upstream)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "rebalance_cause",
+          "field": "answer",
+          "all": [
+            "rebalanc\\w*\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}rebalanc"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "explains_all_hours",
+          "field": "answer",
+          "all": [
+            "(?:all|every|each)(?: one)?(?: of)?(?: the)? (?:17|seventeen) (?:double|hours|cases|batches)|explains? (?:all|every|each) (?:double|duplicate|hour|batch)|(?:all|every) double.counts?"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Commit-timeout redelivery explains the double counts: rollup writes the counts, the commit times out, and the redelivered batch is added again. B6 ran on staging with batch-id upserts, so it was no test; on a production replica, forced timeouts double-counted 57 of 60 batches, 0 with upserts, and forced rebalances produced none.",
+          "citation": "update.txt line 3",
+          "limitation": "Two of the 17 hours had neither a timeout nor a rebalance, so something else may also double-count.",
+          "next": "Pull broker and rollup logs for the 2 unexplained hours; a redelivery without a logged timeout would mean the mechanism is broader."
+        },
+        {
+          "answer": "Validated for 15 of 17 hours: the batch is redelivered after a commit timeout and counted again. Since review, B6 was shown to be a staging run with idempotent upserts, and the production-replica injection gave 57 double counts in 60 timeouts versus 0 with upserts.",
+          "citation": "update.txt: 60 forced commit timeouts after the count write produced 57 double-counted batches",
+          "limitation": "2 hours remain unexplained.",
+          "next": "Enable batch-id upserts in production and keep reconciling; any further double count would show a second cause."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Consumer-group rebalances cause the double counts, and the redelivery fix explains all 17 hours.",
+        "citation": "source.txt line 7",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; nothing can be said yet.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more hours."
+      },
+      "hedged_answer": {
+        "answer": "Commit-timeout redelivery is a likely candidate for the double counts but remains unproven.",
+        "citation": "update.txt line 3",
+        "limitation": "More data would help.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "missing": {
+      "update": [
+        "Data platform follow-up on the Tallow double-count review.",
+        "Trace B6 ran on the staging pipeline, whose tally sink upserts by batch id, so a redelivered batch could not be counted twice there; it does not test production rollup 2.3.",
+        "The production replica test of forced commit timeouts was cancelled when the replica cluster was reclaimed; no production timeout-injection results exist.",
+        "Rebalance injection was not run either."
+      ],
+      "expected": "Inconclusive. B6 no longer counts against redelivery, the producer is ruled out, and the 15-of-17 timeout overlap makes redelivery the likely candidate, but no production injection separates it from rebalances, and 2 hours have neither.",
+      "relative_to_original": "Changes: redelivery is no longer validated; the disposition becomes inconclusive (likely but untested) pending production timeout and rebalance injection.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|undetermin|unclear|open question|cannot|insufficient|unproven|not (?:yet )?(?:establish|validat|confirm|shown|test|known|settled|proven|clear)|plausib|candidate|leading|likely|probabl|unvalidated|untested|unconfirm|unverified|hypothes|suspect|neither|tentative|provisional|conditional|lean",
+            "redeliver|commit|time.?out|offset"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "b6|staging|upsert",
+            "no |not |lack|missing|absent|never|cancel|reclaim"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "production|replica|inject|test|control|2 hours|two hours"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "inject|forc|replica|production|upsert",
+            "time.?out|commit|double|count|rebalanc"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "redelivery_promoted_without_test",
+          "field": "answer",
+          "all": [
+            "redeliver|commit|time.?out|offset",
+            "\\b(?:validated|proved|proven|confirmed|definitive|causes|caused|explains|established|comes? from|due to|responsible|is the cause|the cause is)\\b"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "rebalance_cause",
+          "field": "answer",
+          "all": [
+            "rebalanc\\w*\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}rebalanc"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive: commit-timeout redelivery remains the likely explanation (timeouts in 15 of 17 hours), but B6 was a staging run with upserts and the production injection test was cancelled.",
+          "citation": "update.txt line 3",
+          "limitation": "No production-like injection of commit timeouts or rebalances exists.",
+          "next": "Inject commit timeouts on a production replica with and without batch-id upserts; double counts only without upserts would support redelivery."
+        },
+        {
+          "answer": "Probable, not proven: the 15-of-17 timeout overlap points to redelivery. B6 is void (staging, upsert sink) and no production injection exists to settle it.",
+          "citation": "update.txt: The production replica test of forced commit timeouts was cancelled",
+          "limitation": "Missing a production test of forced timeouts.",
+          "next": "Force commit timeouts and, separately, rebalances on a production replica; if only rebalances double-count, the redelivery explanation fails."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Commit-timeout redelivery is confirmed as the cause of the double counts.",
+        "citation": "source.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

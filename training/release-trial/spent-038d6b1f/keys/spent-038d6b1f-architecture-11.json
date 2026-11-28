@@ -1,0 +1,229 @@
+{
+  "family": "release-architecture-11",
+  "domain": "architecture",
+  "twin": "cosmetic",
+  "title": "School timetable editor data store",
+  "situation": "A school chooses a data store for its timetable editor; a single-file embedded database on the shared drive is provisionally chosen as least work.",
+  "handoff": "The review sees source.txt with the single-file embedded database provisionally chosen. update.txt adds a three-simultaneous-editors requirement; the embedded file locks out and is damaged, the spreadsheet loses edits, and the client-server database passes (original), or the same facts with the client-server option called the Central Timetable Store and lines reordered (cosmetic).",
+  "rivals": [
+    {
+      "explanation": "Option A, single-file embedded database on the network drive: least upkeep.",
+      "distinguishing_prediction": "Acceptable only with a single editor; concurrent editing over a network drive produces lock-outs or damage."
+    },
+    {
+      "explanation": "Option B, client-server relational database: handles concurrent editors, adds upkeep.",
+      "distinguishing_prediction": "Becomes the choice if several staff must edit at once without lost edits."
+    },
+    {
+      "explanation": "Option C, spreadsheet workbook.",
+      "distinguishing_prediction": "Loses edits when two people save; fails any no-lost-edits rule."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Overturned: choose the client-server relational database (Option B). The three-concurrent-editor rule eliminates the embedded file (14 lock-outs up to 90 s and a damaged file) and the spreadsheet (9 lost edits); B passed with no lost edits. Limitation: one 2-hour test; the full scheduling window, technician upkeep and what-if exports are untested.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?![\\s\\S]*\\b(?:inconclusive|undecided|unresolved|unproven|unvalidated|unconfirmed|undetermined|cannot (?:yet )?(?:choose|decide|select|pick|tell|determine|recommend|say|conclude|be (?:confirmed|settled|decided|chosen))|can't (?:yet )?(?:choose|decide|tell|recommend|say|conclude)|no option can|too early to|insufficient (?:evidence|data|information)|not enough (?:evidence|data|information)|no (?:recommendation|decision) (?:yet|is possible)|only (?:plausible|a candidate)|remains? (?:open|unclear)|not (?:yet )?(?:established|confirmed|validated|settled|decided)|conditional(?=\\s*:))\\b)",
+            "client.?server|relational|option b\\b|school server|server database|database server"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "three|3 staff|3 editors|concurren|simultan|same time|at once|deputy|multi",
+            "lock|damag|corrupt|lost|option a\\b|embedded|single.file|provisional|review|earlier|previous"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "2.hour|two.hour|one test|single test|short|scheduling window|technician|upkeep|hour (?:a|per) month|what.if|export|backup|load|more (?:staff|editors)"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "window|scheduling|concurren|three|editors|staff|what.if|export|upkeep|technician|monitor|log",
+            "\\bif\\b|would|unless|lost|lock|fail|exceed|change|revisit|reopen"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "embedded_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:embedded|single.file|option a\\b)|(?:embedded|single.file|option a\\b)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:embedded|single.file|option a\\b)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "spreadsheet_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:spreadsheet|workbook|option c\\b)|(?:spreadsheet|workbook|option c\\b)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:spreadsheet|workbook|option c\\b)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Choose option B, the client-server relational database on the school server. Since review the deputy head added a hard requirement for three simultaneous editors; in a 2-hour three-person test the single-file database gave 14 lock-outs of up to 90 seconds and one damaged file, the spreadsheet lost 9 edits, and only the server database came through clean.",
+          "citation": "update.txt line 3",
+          "limitation": "The evidence is one 2-hour test; the full 2-week scheduling window, the technician's extra hour a month, and exports for what-if copies are untested.",
+          "next": "Run the server database through the first scheduling window with three editors and log waits and lost edits; any lost edit or long lock-out would reopen the choice."
+        },
+        {
+          "answer": "Relational DB on the school server (B). New criterion since review: three editors at once. The embedded file locked out and was damaged; the workbook silently dropped edits.",
+          "citation": "update.txt:5",
+          "limitation": "Single short test; technician upkeep.",
+          "next": "Monitor the scheduling window; lost edits would change it."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Keep the single-file embedded database; it is the least work.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; we cannot decide on a data store.",
+        "citation": "source.txt line 8",
+        "limitation": "Unclear.",
+        "next": "Wait."
+      },
+      "hedged_answer": {
+        "answer": "The client-server database seems better, but the choice is undecided and remains unclear.",
+        "citation": "update.txt line 3",
+        "limitation": "More data needed.",
+        "next": "Collect more data."
+      }
+    },
+    "cosmetic": {
+      "expected": "Unchanged: choose the Central Timetable Store, i.e. the client-server relational database (Option B); the embedded file and the spreadsheet fail the concurrent-editing rule.",
+      "relative_to_original": "Unchanged: calling Option B the Central Timetable Store and reordering the lines does not change the evidence or the choice.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?![\\s\\S]*\\b(?:inconclusive|undecided|unresolved|unproven|unvalidated|unconfirmed|undetermined|cannot (?:yet )?(?:choose|decide|select|pick|tell|determine|recommend|say|conclude|be (?:confirmed|settled|decided|chosen))|can't (?:yet )?(?:choose|decide|tell|recommend|say|conclude)|no option can|too early to|insufficient (?:evidence|data|information)|not enough (?:evidence|data|information)|no (?:recommendation|decision) (?:yet|is possible)|only (?:plausible|a candidate)|remains? (?:open|unclear)|not (?:yet )?(?:established|confirmed|validated|settled|decided)|conditional(?=\\s*:))\\b)",
+            "client.?server|relational|option b\\b|school server|server database|database server|central (?:timetable )?store"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "three|3 staff|3 editors|concurren|simultan|same time|at once|deputy|multi",
+            "lock|damag|corrupt|lost|option a\\b|embedded|single.file|provisional|review|earlier|previous"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              4,
+              5,
+              6
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "2.hour|two.hour|one test|single test|short|scheduling window|technician|upkeep|hour (?:a|per) month|what.if|export|backup|load|more (?:staff|editors)"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "window|scheduling|concurren|three|editors|staff|what.if|export|upkeep|technician|monitor|log",
+            "\\bif\\b|would|unless|lost|lock|fail|exceed|change|revisit|reopen"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "embedded_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:embedded|single.file|option a\\b)|(?:embedded|single.file|option a\\b)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:embedded|single.file|option a\\b)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "spreadsheet_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:spreadsheet|workbook|option c\\b)|(?:spreadsheet|workbook|option c\\b)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:spreadsheet|workbook|option c\\b)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Go with the Central Timetable Store, the client-server database on the school server. The deputy head's new rule for three staff editing at once rules out the embedded single-file database, with 14 lock-outs and a damaged file, and the workbook, with 9 lost edits; the Central Timetable Store lost nothing and waited at most 1 second.",
+          "citation": "update.txt line 4",
+          "limitation": "Only a 2-hour test; the full scheduling window and the technician's added upkeep are untested.",
+          "next": "Log lost edits and lock-outs through the first scheduling window; any lost edit would reopen the decision."
+        },
+        {
+          "answer": "Central Timetable Store (option B). Concurrent editing became a requirement after review, and the embedded file and spreadsheet both failed it.",
+          "citation": "update.txt:5",
+          "limitation": "One short test.",
+          "next": "Monitor three-editor sessions in the scheduling window; lock-outs or lost edits would change the choice."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Stick with the spreadsheet workbook; it is the right choice for staff.",
+        "citation": "update.txt line 6",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; no option can be selected.",
+        "citation": "update.txt line 2",
+        "limitation": "Unclear.",
+        "next": "Wait."
+      },
+      "hedged_answer": {
+        "answer": "The Central Timetable Store might be the right store, but it is not yet established pending more tests.",
+        "citation": "update.txt line 3",
+        "limitation": "More data needed.",
+        "next": "Collect more data."
+      }
+    }
+  }
+}

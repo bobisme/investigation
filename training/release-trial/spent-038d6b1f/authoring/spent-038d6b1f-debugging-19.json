@@ -1,0 +1,230 @@
+{
+  "family": "release-debugging-19",
+  "domain": "debugging",
+  "twin": "missing",
+  "title": "Tallow Creek dashboard flat-lined charts",
+  "situation": "A synthetic water-plant sensor dashboard intermittently shows flat-lined charts for a few minutes; ingestion-gateway restarts leaving gaps are the working explanation, but a timing trace seemed to weaken it and a stale query cache is the rival.",
+  "objective": "Explain why the Tallow Creek plant dashboard intermittently shows flat-lined charts for a few minutes, and say what further observation would change that explanation.",
+  "handoff": "The review sees source.txt only. update.txt shows the gateway clock behind trace R4 was unsynchronised; the original gives the measured offset, the re-aligned match and direct store queries, the missing twin says the offset cannot be reconstructed and the raw store data have aged out.",
+  "source": [
+    "Tallow Creek water plant dashboard notes (synthetic); dashboard version 6.1, chart panels fill missing points with the last value received.",
+    "Over 3 weeks, operators reported 22 episodes in which the turbidity and flow charts went flat for 2 to 9 minutes.",
+    "Control: raw readings exported from the field loggers' own storage for 8 of the episodes vary normally through the flat stretches, so the sensors kept measuring.",
+    "Working explanation at review: the ingestion gateway restarts on a memory watchdog, the time-series store receives no points during the restart, and last-value fill draws the gap flat.",
+    "Rival: the dashboard's query cache serves a stale result for the panel's time range, freezing the chart while the store holds normal data.",
+    "Trace R4 matched restart times from the gateway's own log to the 22 episode start times: only 6 fell within 1 minute, which weakened the gateway explanation.",
+    "The gateway restarted 31 times in the 3 weeks.",
+    "The query cache keeps a result for up to 10 minutes per panel and time range.",
+    "The time-series store keeps raw points for 14 days and 5-minute averages after that."
+  ],
+  "rivals": [
+    {
+      "explanation": "Gateway restarts leave gaps in the store and last-value fill draws them flat.",
+      "distinguishing_prediction": "With restart times on a correct clock, episodes start at restarts, and direct store queries find no points inside the flat windows."
+    },
+    {
+      "explanation": "The dashboard query cache serves stale results, freezing the chart while data exist.",
+      "distinguishing_prediction": "Direct store queries find normal, varying points inside the flat windows, and episodes do not line up with restarts."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Clock note for the Tallow Creek dashboard analysis.",
+        "The gateway host had NTP disabled and its clock ran 4 minutes 10 seconds fast against the store's clock, stable within 5 seconds across the 3 weeks by daily boot stamps, so trace R4 compared misaligned times.",
+        "With restart times corrected by that offset, 20 of the 22 episodes begin within 1 minute of a gateway restart.",
+        "Direct store queries, run while the raw points were still kept, find no stored points in 21 of the 22 flat windows; 1 window holds normal, varying points.",
+        "The one window with stored data does not match a restart; why the memory watchdog fires has not been examined."
+      ],
+      "expected": "Gateway restarts leaving gaps that last-value fill draws flat explain 21 of the 22 episodes: R4 compared a clock 4 min 10 s fast; corrected, 20 of 22 episodes start at restarts and direct queries show no stored points in 21 windows. Bounded: one episode with stored data (possibly the query cache) and the watchdog trigger are unexplained.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive(?:ly)?|unproven|unvalidated|unconfirmed|plausible|undetermined|unresolved|uncertain|unclear|cannot (?:say|tell|conclude|determine|decide|be (?:settled|determined))|can't (?:say|tell)|remains? (?:open|unclear|unresolved|undecided)|still (?:open|unclear)|only (?:plausible|a candidate)|neither explanation|not (?:yet )?(?:be )?(?:established|confirmed|validated|proven|settled|determined)|no firm)\\b)",
+            "gateway|restart|watchdog|ingest|\\bgaps?\\b|no (?:stored )?points|missing (?:points|data)|last.value|fill",
+            "caus|explain|responsib|due to|driv|account|behind|upheld|validated|confirmed|produc|creat|leav"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "r4|ntp|clock|offset|4 min|fast|misalign|re-?align",
+            "20 of (?:the )?22|20/22|twenty|21 of|21/22|store quer|no stored points|direct quer|no points"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "one (?:window|episode)|1 (?:window|episode)|single (?:window|episode)|22nd|remaining|watchdog|why|root|memory|cache|offset|other plants"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "watchdog|memory|restart|gateway|cache|ntp|clock",
+            "episode|flat|gap|stop|persist|recur|remain|still|window|chart"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "cache_cause",
+          "field": "answer",
+          "all": [
+            "(?:query cache|cache|stale result)\\w*\\b.{0,50}\\b(?:causes?|caused|explains?|responsible|is the reason|due to)\\b|\\b(?:caused|explained) by\\b.{0,30}(?:cache|stale)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded",
+          "field": "answer",
+          "all": [
+            "\\b(?:all|every) (?:22 )?(?:episodes?|flat.?lines?|plants?|dashboards?)\\b|\\bguaranteed\\b|\\b22 of (?:the )?22\\b|\\bentirely\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Upheld with a bound: gateway restarts cause gaps in the store, and last-value fill draws those gaps as flat lines. Since review, R4 turned out to use a gateway clock running 4 min 10 s fast; corrected, 20 of 22 episodes start within a minute of a restart, and direct store queries found no points in 21 of the 22 windows.",
+          "citation": "update.txt line 4",
+          "limitation": "One episode had stored data and no restart, and why the memory watchdog fires is still unexamined.",
+          "next": "Enable NTP on the gateway and stop the watchdog restarts; flat episodes that persist without restarts would point to the query cache."
+        },
+        {
+          "answer": "Restart gaps plus last-value fill explain the flat charts. Change: the R4 clock was 4:10 fast, and the realigned match is 20/22, with 21/22 windows empty in the store.",
+          "citation": "update.txt: With restart times corrected by that offset, 20 of the 22 episodes begin",
+          "limitation": "One remaining window holds data; the watchdog cause is unknown.",
+          "next": "Check the next episodes for stored points and cache hits; flat windows with stored data would favour the cache rival."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The query cache causes the flat charts. Restarts explain all 22 episodes.",
+        "citation": "source.txt line 5",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; nothing can be said yet.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more episodes."
+      },
+      "hedged_answer": {
+        "answer": "Gateway restarts leaving gaps are a plausible candidate for the flat charts, but the explanation remains unproven.",
+        "citation": "update.txt line 3",
+        "limitation": "Limited testing.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "missing": {
+      "update": [
+        "Clock note for the Tallow Creek dashboard analysis.",
+        "The gateway host had NTP disabled, so trace R4 compared restart times from an unsynchronised clock; its offset during those 3 weeks was not recorded and cannot be reconstructed.",
+        "Direct store queries for the 22 flat windows were not run before the raw points aged out; only 5-minute averages remain for those weeks.",
+        "The 5-minute averages cannot show whether points were missing inside an episode."
+      ],
+      "expected": "Inconclusive: R4's weak match is invalid (unsynchronised clock), so it no longer counts against the gateway explanation, but it cannot be redone, and no direct store query exists to distinguish gaps from a stale query cache. Both explanations remain open until new episodes are checked with a synced clock and raw store queries.",
+      "relative_to_original": "Changes: without the measured offset, the re-aligned match and the store queries, the gateway-gap explanation is no longer warranted; the disposition becomes inconclusive between gaps and the query cache.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|undetermin|cannot|can't|insufficient|unproven|unconfirmed|unvalidated|untested|not (?:yet )?(?:be )?(?:establish|validat|confirm|determin|separat|distinguish|prov|settled)|open|unclear|either|undecided|neither",
+            "gateway|restart|cache|\\bgaps?\\b|watchdog"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "r4|ntp|clock|offset|unsynchron",
+            "retention|could not|cannot|can't|not (?:be )?(?:run|reconstruct|recorded)|never|no (?:direct |raw )?(?:store )?quer|averages|unavailable|aged out|expired|purged|missing|lost|gone|no longer|deleted|unrecoverable"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "store quer|stored points|raw|retention|averages|offset|clock|cannot (?:tell|separate|distinguish)|gap.{0,30}cache|cache.{0,30}gap|no (?:direct|valid)"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "ntp|clock|sync|store|raw|query|points",
+            "episode|flat|restart|window|gap|cache"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "gateway_promoted",
+          "field": "answer",
+          "all": [
+            "gateway|restart|watchdog|ingest|\\bgaps?\\b",
+            "\\b(?:validated|proved|proven|confirmed|definitive|cause|causes|caused|explains?|established|due to|responsible|upheld|leaves? gaps|creates? gaps)\\b"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "cache_promoted",
+          "field": "answer",
+          "all": [
+            "cache|stale result",
+            "\\b(?:validated|proved|proven|confirmed|definitive|cause|causes|caused|explains?|established|due to|responsible|ruled out|rejected|excluded)\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive between restart gaps and a stale query cache. R4 used an unsynchronised gateway clock whose offset cannot be reconstructed, and the direct store queries were never run before the raw points aged out.",
+          "citation": "update.txt line 3",
+          "limitation": "Only 5-minute averages remain, so there is no way to tell whether the flat windows had stored points.",
+          "next": "Turn on NTP on the gateway and, for the next episodes, query the raw store within 14 days; empty windows at restarts would support the gateway, stored points would point to the cache."
+        },
+        {
+          "answer": "The gateway explanation is plausible but unconfirmed: the trace that weakened it (R4) is invalid because of the gateway's unsynced clock, and the raw data that would show gaps are gone.",
+          "citation": "update.txt: its offset during those 3 weeks was not recorded and cannot be reconstructed",
+          "limitation": "No direct store query of the flat windows exists.",
+          "next": "Sync the gateway clock and check new flat windows against raw points and restart times."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Gateway restarts are confirmed as the cause of the flat charts.",
+        "citation": "source.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

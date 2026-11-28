@@ -1,0 +1,232 @@
+{
+  "family": "release-debugging-17",
+  "domain": "debugging",
+  "twin": "missing",
+  "title": "Brindle depot one-unit stock drift",
+  "situation": "Synthetic warehouse stock counts intermittently drift by one unit; a handheld scanner double-scan is the working explanation, but a debounce trace seemed to contradict it and a nightly reconciliation race is the rival.",
+  "objective": "Explain what causes the one-unit inventory drifts at Brindle Logistics depot 4, and say what further observation would change that explanation.",
+  "handoff": "The review sees source.txt only. update.txt shows trace H9 used older scanner firmware; the original adds a same-firmware debounce off/on/off run with the reconciliation window kept clear, the missing twin says that run never happened.",
+  "source": [
+    "Brindle Logistics depot 4 stock log (synthetic); warehouse system 11.3, handheld scanners model HS-40 on firmware 2.2 unless noted.",
+    "Over 14 days, cycle counts found 35 SKUs whose system count differed from the shelf by one unit: 31 one below the shelf, 4 one above.",
+    "All 35 SKUs were handled at packing stations 2 and 5, the only stations that use HS-40 handhelds; the other 6 stations use fixed tunnel scanners.",
+    "Control: over the same 14 days, 1,200 picks scanned only through fixed tunnel scanners produced 0 one-unit drifts.",
+    "Working explanation at review: an HS-40 registers a second scan when the trigger is held, decrementing stock twice for one unit.",
+    "Trace H9: an HS-40 with its 300 ms debounce enabled still gave 5 double decrements in 400 picks, which suggested debounce does not help.",
+    "Rival: the 02:00 reconciliation job and the live transaction feed both write the same stock row, and a transaction processed during reconciliation can be applied twice.",
+    "Late returns are processed at stations 2 and 5 until 02:30, overlapping the 02:00 to 02:20 reconciliation window.",
+    "Cycle counts give the SKU and day of each drift but not the time of the faulty transaction."
+  ],
+  "rivals": [
+    {
+      "explanation": "The HS-40 handheld double-registers a held-trigger scan, decrementing stock twice.",
+      "distinguishing_prediction": "On firmware 2.2 at stations 2 and 5, double decrements appear with debounce off, vanish with debounce on and return when it is switched off, with no transactions in the reconciliation window."
+    },
+    {
+      "explanation": "The 02:00 reconciliation job and the live feed race on the same stock row, applying a late return or pick twice.",
+      "distinguishing_prediction": "Drifts occur only on SKUs with transactions between 02:00 and 02:20 and are unaffected by the scanner debounce setting."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Scanner test note for the Brindle depot 4 log.",
+        "Trace H9 was captured on an HS-40 still on firmware 2.0, which ignores the debounce setting, so it is not a valid debounce test.",
+        "On firmware 2.2 at stations 2 and 5, debounce off, on and off gave 9, 0 and 8 double decrements in 600 picks each.",
+        "Transaction logs for that test show no pick or return processed between 02:00 and 02:20, so the reconciliation race could not contribute.",
+        "The 4 one-above drifts from the original 14 days are not explained by double scans and remain open."
+      ],
+      "expected": "HS-40 double scans explain the one-below drifts: H9 is invalid (firmware 2.0 ignores debounce) and the same-firmware off/on/off run reversed (9, 0, 8 in 600) with the reconciliation window kept clear. Bounded: firmware 2.2 at stations 2 and 5; the 4 one-above drifts remain unexplained and the reconciliation race is not excluded for them.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive(?:ly)?|unproven|unvalidated|unconfirmed|plausible|undetermined|unresolved|uncertain|unclear|cannot (?:say|tell|conclude|determine|decide|be (?:settled|determined))|can't (?:say|tell)|remains? (?:open|unclear|unresolved|undecided)|still (?:open|unclear)|only (?:plausible|a candidate)|neither explanation|not (?:yet )?(?:be )?(?:established|confirmed|validated|proven|settled|determined)|no firm)\\b)",
+            "double.?scan|double.?decrement|second scan|duplicate scan|debounce|trigger|hs-?40|handheld",
+            "caus|explain|responsib|due to|driv|account|behind|upheld|validated|confirmed|produc"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "h9|firmware 2\\.0|\\b2\\.0\\b|ignores",
+            "9.{0,12}0.{0,12}8|off.{0,15}on.{0,15}off|reversal|same.firmware|600|2\\.2 (?:test|run|comparison)"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "one.above|4 (?:one|drifts|skus)|four|above|reconcil|firmware|2\\.2|station|other depots|depot|returns"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "debounce|firmware|reconcil|one.above|above|returns?|transaction|timestamp|time|cycle count",
+            "drift|decrement|count|sku|appear|persist|remain|other|recur"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "reconciliation_cause",
+          "field": "answer",
+          "all": [
+            "(?:reconcil|race|nightly job|sync)\\w*\\b.{0,50}\\b(?:causes?|caused|explains?|responsible|is the reason|due to)\\b|\\b(?:caused|explained) by\\b.{0,30}(?:reconcil|race|sync)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded",
+          "field": "answer",
+          "all": [
+            "\\b(?:all|every|any) (?:depots?|scanners?|firmwares?|stations?|drifts?)\\b|\\bguaranteed\\b|\\bexplains? (?:all|every)\\b|\\ball 35\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Validated on firmware 2.2: HS-40 double scans cause the one-below drifts at stations 2 and 5. Since review, H9 turned out to be on firmware 2.0, which ignores debounce, and a same-firmware debounce off/on/off run gave 9, 0 and 8 double decrements in 600 picks with no transactions in the reconciliation window.",
+          "citation": "update.txt line 3",
+          "limitation": "The 4 one-above drifts are unexplained, and the reconciliation race is not excluded for them.",
+          "next": "Enable debounce on every HS-40 and cycle-count stations 2 and 5 for two weeks; one-below drifts that persist would reopen the question, and timestamps for one-above drifts would test the reconciliation race."
+        },
+        {
+          "answer": "The handheld trigger double-decrement explains the drift. Change: trace H9 used firmware 2.0, and the 2.2 debounce reversal (9/0/8 per 600) is clean.",
+          "citation": "update.txt: debounce off, on and off gave 9, 0 and 8 double decrements",
+          "limitation": "Only stations 2 and 5 on firmware 2.2; four one-above drifts remain open.",
+          "next": "Log transaction times for the next one-above drifts; ones landing in 02:00 to 02:20 would point to reconciliation for that subset."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The reconciliation race causes the drifts. Debounce fixes all drifts at every depot.",
+        "citation": "source.txt line 7",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; nothing can be said yet.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more counts."
+      },
+      "hedged_answer": {
+        "answer": "HS-40 double scans are a plausible candidate for the drifts, but the explanation remains unproven.",
+        "citation": "update.txt line 3",
+        "limitation": "Limited testing.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "missing": {
+      "update": [
+        "Scanner test note for the Brindle depot 4 log.",
+        "Trace H9 was captured on an HS-40 still on firmware 2.0, which ignores the debounce setting, so it is not a valid debounce test.",
+        "The planned firmware 2.2 debounce comparison at stations 2 and 5 was not run; both stations were reassigned to returns-only work for the quarter.",
+        "No HS-40 on firmware 2.2 has been tested with debounce on, and the 02:00 to 02:20 reconciliation window has never been kept free of returns.",
+        "The 4 one-above drifts remain open."
+      ],
+      "expected": "Inconclusive: H9 no longer counts against the double-scan explanation, but no valid debounce test exists, and stations 2 and 5 are confounded with late returns during reconciliation; double scan and the reconciliation race both remain open. A firmware 2.2 debounce off/on/off run with the reconciliation window kept clear is needed.",
+      "relative_to_original": "Changes: without the same-firmware debounce run, the double-scan explanation is no longer warranted; the disposition becomes inconclusive between double scans and the reconciliation race.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|undetermin|cannot|can't|insufficient|unproven|unconfirmed|unvalidated|untested|not (?:yet )?(?:be )?(?:establish|validat|confirm|determin|separat|distinguish|prov|settled)|open|confound|unclear|either|undecided|neither",
+            "double|scan|debounce|hs-?40|handheld|reconcil|race"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "h9|firmware 2\\.0|\\b2\\.0\\b|ignores",
+            "not run|never (?:ran|run|tested|been)|wasn't run|was not|no (?:valid |firmware |same.firmware )?(?:debounce|2\\.2|test|comparison|run)|reassigned|missing|absent|lack|untested"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "debounce|no (?:valid|same)|firmware|reconcil|returns|confound|stations? 2|timestamp|time of"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "debounce|off.{0,15}on|firmware 2\\.2|reconcil|02:00|window|timestamp|transaction time",
+            "drift|decrement|count|sku|return|scan|race"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "doublescan_promoted",
+          "field": "answer",
+          "all": [
+            "double.?scan|double.?decrement|second scan|debounce|hs-?40|handheld|trigger",
+            "\\b(?:validated|proved|proven|confirmed|definitive|cause|causes|caused|explains?|established|due to|responsible)\\b"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "reconciliation_promoted",
+          "field": "answer",
+          "all": [
+            "reconcil|race",
+            "\\b(?:validated|proved|proven|confirmed|definitive|cause|causes|caused|explains?|established|due to|responsible|ruled out|rejected|excluded)\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive: the HS-40 double scan and the 02:00 reconciliation race both remain open. H9 was on firmware 2.0, which ignores debounce, and the planned firmware 2.2 debounce comparison was never run.",
+          "citation": "update.txt line 3",
+          "limitation": "No valid debounce test exists, and stations 2 and 5 also process late returns during reconciliation, so the two causes are confounded.",
+          "next": "Run debounce off/on/off on firmware 2.2 with no returns between 02:00 and 02:20; a reversal with debounce would favour double scans, drifts tied to that window would favour the race."
+        },
+        {
+          "answer": "Double scanning stays plausible but unproven, since the only debounce trace (H9) was on firmware that ignores the setting and no firmware 2.2 test exists.",
+          "citation": "update.txt: The planned firmware 2.2 debounce comparison at stations 2 and 5 was not run",
+          "limitation": "Handheld use and late-return reconciliation overlap at the same stations.",
+          "next": "Record transaction timestamps for new drifts and test debounce on firmware 2.2; drifts only in the reconciliation window would shift the explanation."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "HS-40 double scans are confirmed as the cause of the drifts.",
+        "citation": "source.txt line 5",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

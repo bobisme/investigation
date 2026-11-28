@@ -1,0 +1,8 @@
+Ledgerleaf spreadsheet export notes: export service tabulate 5.0 writing CSV, rows fetched from the sheet store in pages of 500, unless noted.
+Support logged 73 exports missing their final row out of about 18,000 CSV exports in two weeks.
+Leading explanation: when an export runs longer than 30 seconds, the worker closes the file on a timer and the last buffered row is never flushed.
+49 of the 73 affected exports ran longer than 30 seconds; 22 percent of all exports ran longer than 30 seconds.
+Trace F1 shows the timer close disabled and 0 dropped rows across 900 exports, read as support for the flush explanation.
+Control: re-exporting the 73 affected sheets unchanged, one at a time on an idle worker where each finished in under 12 seconds, reproduced the missing final row in 73 of 73.
+Row counts of the affected sheets were not tabulated at review.
+Rival: the CSV writer drops a final row that lacks a trailing newline; rival: the paging loop ends one row early when the last page holds a single row.

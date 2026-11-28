@@ -1,0 +1,7 @@
+Follow-up note for the Fernhollow attachment log.
+Naming: the session-renewal script is now called the keepalive module in the portal code; it is the same component and still re-renders the form every 20 minutes.
+Production gateway logs for week 41 show a timeout entry for 2 of the 58 lost attachments.
+Trace G7 came from the staging gateway gw-stage, whose idle timeout is 10 seconds rather than production's 60, so its matches do not describe production.
+Week 42 was instrumented with form-open time: of 41 lost attachments, 39 were on forms open longer than 20 minutes after the keepalive re-render had fired, and of 1,870 forms submitted within 20 minutes, 1 lost its attachment.
+On one weekday a production build with the keepalive re-render switched off lost 0 of 310 attachments on forms open longer than 20 minutes, against 14 of 290 on the previous weekday.
+The library kiosks' older embedded browser was not tested with the re-render switched off.

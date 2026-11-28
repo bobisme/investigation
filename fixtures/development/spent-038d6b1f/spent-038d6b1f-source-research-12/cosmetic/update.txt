@@ -1,0 +1,7 @@
+Follow-up on the Tarrow match guard question.
+Citations A to D all trace to the Valcik talk slide, which summarized guard extensions in 3.2 rather than their first appearance.
+The project's release archive, now renamed the Tarrow Changelog Vault, is back online; its 2.9 release notes (2017) list 'match arms accept an optional when-guard' under New language features.
+In the 3.2 notes (2019) the entry reads 'guards extended to loop filters and comprehension clauses'; match arms are not listed as new.
+The tagged 2.9.0 source has the guard grammar rule and a 2017 test file guards_match.tw; neither appears in the 2.8.3 tag.
+A 2024 Tarrow Weekly recap repeats the 2.9 date, citing the same archived 2.9 release notes.
+No 2.9 beta build and no 2.8 point release after 2.8.3 was examined.

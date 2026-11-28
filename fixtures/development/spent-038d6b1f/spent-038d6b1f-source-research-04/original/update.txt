@@ -1,0 +1,5 @@
+Survey note on the Kessary Pass, received after review.
+The National Survey Office lidar terrain model (2020, stated vertical accuracy 0.3 m) gives the road summit of the Kessary Pass at 2,409 m.
+The newsletter's 2,214 m matches a 1998 Orlen Valley tourist map that printed 2,214 for the pass; the map's publisher confirms a typesetting error, and the map gives no survey source.
+Survey sheet 14 (1931), now inspected, prints 2,412 m at the summit point; no transposition appears on it.
+A 2021 GNSS check by the Orlen roads office at the summit marker gives 2,409.4 m.

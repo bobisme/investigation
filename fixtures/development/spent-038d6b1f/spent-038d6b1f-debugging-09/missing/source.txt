@@ -1,0 +1,8 @@
+Parley desktop client 3.6 echo reports from Windows and macOS laptops, unless noted.
+Across 1,150 calls in one week, 66 had echo reported by a remote participant starting mid-call; none had echo from the first minute.
+In 51 of the 66 calls, the client log shows the default output device changed (a Bluetooth headset dropping to the laptop speakers) within 10 seconds before the echo began.
+Leading explanation: after an output-device switch, the echo canceller keeps using the old device's reference signal, so speaker sound returns through the microphone uncancelled.
+Trace E4 shows 30 forced output-device switches mid-call with 0 echo reports, read as evidence against the device-switch explanation.
+Control: 200 calls on laptop speakers with no device switch gave 1 echo report.
+Rival: CPU load above 90 percent makes the echo canceller skip frames; 14 of the 66 calls had CPU above 90 percent at echo onset, versus 11 percent of call minutes overall.
+Rival: the remote participant's own device produces the echo; the 66 calls involved 58 different remote participants.

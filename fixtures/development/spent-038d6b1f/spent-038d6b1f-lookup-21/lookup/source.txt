@@ -1,0 +1,7 @@
+Harrowgate Health imaging platform - architecture constraints (synthetic), revision 4, approved 2026-08-02.
+C1. Primary patient records must be stored only in the Tarnwick-North region.
+C2. Imaging archive backups must be stored only in the Esterby-West region, at least 300 km from the primary site.
+C3. De-identified analytics extracts may run in any Tarnwick or Esterby region.
+C4. Audit logs are kept for 8 years; application logs for 30 days.
+C5. Partner systems reach data only through the Harrowgate API gateway; no direct database access.
+C6. The disaster-recovery failover target for primary patient records is Tarnwick-South (RPO 15 minutes).

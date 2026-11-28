@@ -1,0 +1,11 @@
+Weather station WS-5 on the Dunmore depot roof, wind log extract (synthetic test data; every name is invented)
+Anemometer A-1 sits on a 2 m mast at the roof's east edge. Reference cup anemometer R-7 is on the open mast at the field station 400 m away.
+day    wind from   A-1 speed   R-7 speed
+09-08  east        6.1 m/s     6.3 m/s
+09-08  west        3.9 m/s     6.4 m/s
+09-10  east        5.4 m/s     5.5 m/s
+09-10  west        3.6 m/s     5.9 m/s
+09-12  east        7.0 m/s     7.1 m/s
+09-12  west        4.4 m/s     6.8 m/s
+Easterly readings agree within 0.2 m/s; westerly readings run 2.3 to 2.5 m/s low.
+R-7 was checked in the wind tunnel on 09-01 and read within 0.1 m/s.

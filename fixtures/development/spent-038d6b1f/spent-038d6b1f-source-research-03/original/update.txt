@@ -1,0 +1,5 @@
+Data note on the Halvex LX-2150, received after review.
+Halvex datasheet revision C (August 2024) states the 3,000-cycle figure was measured at 50 percent depth of discharge, 0.5C, 25 C; it lists 1,200 cycles at 100 percent depth of discharge.
+Saltmere Test House, which has no commercial tie to Halvex, cycled 8 LX-2150 cells at 100 percent depth of discharge, 1C, 25 C: they reached 80 percent capacity after a mean of 1,150 cycles (range 1,080 to 1,240).
+Saltmere also ran 4 cells at 50 percent depth of discharge, 0.5C; all 4 were still above 80 percent at 2,600 cycles when that test was stopped.
+All 12 Saltmere cells came from a single production lot.

@@ -1,0 +1,125 @@
+{
+  "family": "release-lookup-16",
+  "domain": "lookup",
+  "kind": "implementation",
+  "theme": "source-research",
+  "title": "Fill in a citation key from a house key rule",
+  "why_direct": "The rule and the record fields are both stated; applying the rule is a mechanical string build.",
+  "variants": {
+    "lookup": {
+      "expected": "citekey = pembertonashe2017salt (first author surname without hyphen, first-publication year 2017, first non-article title word).",
+      "reference_answers": [
+        {
+          "answer": "citekey = pembertonashe2017salt",
+          "citation": "source.txt lines 2-3; source.txt lines 6-8",
+          "limitation": "Not checked against the database for an existing key with the same value.",
+          "next": "Check the database for a duplicate key before saving."
+        },
+        {
+          "answer": "The key is pembertonashe2017salt: surname Pemberton-Ashe with the hyphen dropped, 2017 as first publication, and Salt as the first word after the article.",
+          "citation": "source.txt:2, source.txt:8",
+          "limitation": "None material.",
+          "next": "Nothing further."
+        },
+        {
+          "answer": "`pembertonashe2017salt`",
+          "citation": "source.txt line 7",
+          "limitation": "No material limitation.",
+          "next": "Save the record."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "citekey = pembertonashe2019salt, which uses the corrected reprint and is confirmed by the database.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "None."
+      },
+      "abstention_answer": {
+        "answer": "Cannot determine the key without knowing how the database resolves reprints.",
+        "citation": "source.txt line 8",
+        "limitation": "Unknown policy.",
+        "next": "Ask the editors."
+      },
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "\\bpembertonashe2017salt\\b",
+            "^(?![\\s\\S]*\\b(?:cannot (?:say|tell|determine|be determined)|can't (?:say|tell|determine)|unknown|unclear|inconclusive|insufficient (?:information|data|evidence))\\b)"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "source.txt",
+            "any_lines": [
+              2,
+              3,
+              5,
+              6,
+              7,
+              8
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "rule|duplicate|collision|clash|unique|database|test|none|no (?:material|significant)|not (?:run|checked)"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "duplicate|collision|clash|unique|database|save|check|review|none|nothing|no further|not needed"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "reprint_year",
+          "field": "answer",
+          "all": [
+            "pemberton-?ashe2019"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "article_kept",
+          "field": "answer",
+          "all": [
+            "[a-z]20(?:17|19)the\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "second_author",
+          "field": "answer",
+          "all": [
+            "\\bkadwell(?:19|20)\\d\\d"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "hyphen_kept",
+          "field": "answer",
+          "all": [
+            "pemberton-ashe(?:19|20)\\d\\d"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ]
+    }
+  }
+}

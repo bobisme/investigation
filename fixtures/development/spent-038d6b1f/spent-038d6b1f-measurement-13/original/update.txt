@@ -1,0 +1,5 @@
+Benchmark addendum for the Plover handler rewrite.
+Both builds were rerun from lg-alpha in alternating 15-minute windows, four windows each, with the same request file.
+Build 4.9: 116,400 batches, p99 405 ms. Build 5.0: 116,100 batches, p99 523 ms. lg-alpha CPU stayed below 45 percent.
+The gap is concentrated in batches of more than 200 addresses (p99 612 ms versus 448 ms); batches of 200 or fewer differ by less than 10 ms.
+Production traffic shape was not replayed; the request file is a synthetic mix.

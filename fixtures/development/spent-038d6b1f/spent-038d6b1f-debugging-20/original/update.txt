@@ -1,0 +1,6 @@
+Telemetry note for the Saffron Ladle list reports.
+Trace M2 was taken from internal beta 4.0b, where sort-by-aisle is forced on for every list, so it does not represent version 3.9.
+Version 3.9 telemetry for 50 reported reorders: 47 were on lists shared by two or more devices and followed a sync from a device whose clock was more than 2 minutes off.
+Of the same 50, 44 were on lists with sort-by-aisle switched off.
+Across 3,000 single-device list sessions on 3.9 with sort-by-aisle on, telemetry recorded 0 unprompted reorders, including sessions that spanned an aisle-map push.
+No build with changed position merging has been tested yet.

@@ -1,0 +1,9 @@
+Tallow Creek water plant dashboard notes (synthetic); dashboard version 6.1, chart panels fill missing points with the last value received.
+Over 3 weeks, operators reported 22 episodes in which the turbidity and flow charts went flat for 2 to 9 minutes.
+Control: raw readings exported from the field loggers' own storage for 8 of the episodes vary normally through the flat stretches, so the sensors kept measuring.
+Working explanation at review: the ingestion gateway restarts on a memory watchdog, the time-series store receives no points during the restart, and last-value fill draws the gap flat.
+Rival: the dashboard's query cache serves a stale result for the panel's time range, freezing the chart while the store holds normal data.
+Trace R4 matched restart times from the gateway's own log to the 22 episode start times: only 6 fell within 1 minute, which weakened the gateway explanation.
+The gateway restarted 31 times in the 3 weeks.
+The query cache keeps a result for up to 10 minutes per panel and time range.
+The time-series store keeps raw points for 14 days and 5-minute averages after that.

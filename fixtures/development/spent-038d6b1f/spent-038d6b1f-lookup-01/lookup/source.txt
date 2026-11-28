@@ -1,0 +1,7 @@
+Tidewell Pay gateway - decline and error codes (synthetic), API version 2026-09.
+Code 4127: card expired. Client action: ask the customer for a different card.
+Code 4172: issuer did not respond in time. Client action: retry once after 5 seconds.
+Code 4217: amount exceeds the per-transaction limit. Client action: do not retry.
+Code 5172: gateway internal error. Client action: retry with backoff, up to 3 times.
+Codes not listed here should be treated as hard declines and must not be retried.
+Merchant ticket TP-3308: checkout logs show repeated code 4172 since Friday; what does it mean and what should our client do?

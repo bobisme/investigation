@@ -1,0 +1,13 @@
+Fernhill Library, self-checkout kiosk K-2 event log (synthetic test data; every name is invented)
+Kiosk K-2 on the ground floor, on the branch Wi-Fi. Log clock: local time.
+2026-01-06 12:30:04 Wi-Fi clients on the ground-floor access point: 61 (lunchtime peak)
+2026-01-06 12:30:09 kiosk K-2 screen froze, loan transactions stopped
+2026-01-06 12:41:22 kiosk K-2 responsive again
+2026-01-07 12:30:02 Wi-Fi clients on the ground-floor access point: 58 (lunchtime peak)
+2026-01-07 12:30:11 kiosk K-2 screen froze, loan transactions stopped
+2026-01-07 12:40:57 kiosk K-2 responsive again
+2026-01-08 12:30:05 Wi-Fi clients on the ground-floor access point: 64 (lunchtime peak)
+2026-01-08 12:30:08 kiosk K-2 screen froze, loan transactions stopped
+2026-01-08 12:41:40 kiosk K-2 responsive again
+At 10:00, with about 15 Wi-Fi clients, K-2 ran normally on all three days.
+The kiosk's own system log is not part of this extract.

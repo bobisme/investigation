@@ -1,0 +1,4 @@
+Telemetry addendum for the Gimbal 3 recalculation review.
+Values above 250 ms fall into an open top bucket, and the percentile job caps any percentile landing there at 250 ms.
+Raw per-event timings were never collected for these windows, and the exported summaries kept only the computed percentiles, not the bucket counts.
+Per-event timings, or top-bucket counts, for both versions would be needed to place either p99 above 250 ms.

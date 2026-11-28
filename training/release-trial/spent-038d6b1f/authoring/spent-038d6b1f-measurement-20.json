@@ -1,0 +1,227 @@
+{
+  "family": "release-measurement-20",
+  "domain": "measurement",
+  "twin": "missing",
+  "title": "Brightfield weather API p99 after adding a retry policy",
+  "situation": "A synthetic weather API's per-attempt p99 halved after a retry policy with a 2 s attempt timeout was added; cancelled attempts and retries feed the same per-attempt histogram.",
+  "objective": "Determine what effect the Brightfield gateway's new retry policy had on weather data API p99 latency as callers experience it, and say what observation would change that conclusion.",
+  "handoff": "The review sees source.txt only. update.txt shows the per-attempt metric drops cancelled attempts and splits retried requests, and either supplies (original) or lacks (missing) end-to-end request durations for both weeks.",
+  "source": [
+    "Brightfield weather data API, latency review after the gateway added a retry policy (retry once after 1 s; attempt timeout 2 s), synthetic notes.",
+    "Latency metric: per-attempt duration recorded by the gateway's upstream client, forecast service calls only.",
+    "Before the policy, 7 days: 3,100,000 attempts, attempt p99 900 ms.",
+    "After the policy, 7 days: 3,450,000 attempts for about 3,050,000 requests, attempt p99 450 ms.",
+    "Upstream forecast service CPU and error rates were similar between the two weeks.",
+    "The change log states that the retry policy cut API p99 roughly in half.",
+    "Attempts that reach the 2 s attempt timeout are cancelled by the gateway client.",
+    "Customer complaints about slow forecasts: 12 in the week before and 19 in the week after."
+  ],
+  "rivals": [
+    {
+      "explanation": "The retry policy really improved caller-visible p99 by cutting off slow attempts and retrying fast.",
+      "distinguishing_prediction": "End-to-end request durations show p99 well below the pre-policy value."
+    },
+    {
+      "explanation": "The per-attempt metric is broken for this comparison: cancelled attempts vanish and retries count as separate fast attempts, so caller-visible p99 may be unchanged or worse.",
+      "distinguishing_prediction": "End-to-end durations show p99 at or above the pre-policy value, with retried requests in the 1 to 4 s range."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Measurement addendum for the Brightfield retry policy.",
+        "Cancelled attempts are not recorded in the per-attempt histogram, and each retry is recorded as a separate attempt, so the metric no longer reflects what callers wait for.",
+        "End-to-end request durations from the API edge access log, same two weeks: p99 950 ms before the policy (3,100,000 requests) and 2,300 ms after (3,050,000 requests).",
+        "After the policy, 9 percent of requests needed a retry; requests that retried took between 1.6 s and 4.4 s end to end.",
+        "Only the forecast route was examined; the historical-observations route has its own timeouts and was not measured."
+      ],
+      "expected": "The improvement claim is reversed: the per-attempt metric omits cancelled attempts and splits retried requests, and caller-visible end-to-end p99 rose from 950 ms to 2,300 ms under the policy. Limits: forecast route only; other timeout/backoff settings untested.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|undetermined|unresolved|cannot (?:say|tell|conclude|be (?:said|determined))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|plausibl[ey]|not (?:yet )?(?:established|confirmed|validated|proven))\\b)",
+            "worse|worsen|regress|rose|increased|raised|slower|hurt|doubl|reversed|wrong|not (?:an? )?improve",
+            "2,?300|\\b950\\b|end.to.end|caller|edge|access log|per.request"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "per.attempt|cancel|time[d-]? ?out|separate attempt|survivor|excluded|not recorded",
+            "2,?300|\\b950\\b|end.to.end|access log|edge|9 ?percent"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "route|forecast|historical|observations|timeout|backoff|setting|week"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "\\boff\\b|disabl|a/?b|toggl|rollback|roll back|revert|timeout|backoff|historical|route",
+            "p99|end.to.end|edge|latency|caller"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "improvement_claim",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:claim\\w*|change log|says|said|stated|states|report\\w*|apparent\\w*)\\b).*?(?:(?:retry policy|retries|policy|retrying)\\b[^.]{0,20}\\b(?:cut|cuts|halved|halves|reduced|reduces|improved|improves|lowered|lowers|decreased)\\b|(?:api|caller|end.to.end|request|real|true|user) p99\\b[^.]{0,15}\\b(?:fell|dropped|halved|improved|decreased)|\\b450 ?ms (?:is|was) (?:the )?(?:real|true|actual))"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_harm",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:routes?|endpoints?|apis?|services?)",
+            "worse|regress|slower|2,?300|harm|hurt"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Reversed: the retry policy made caller-visible latency worse. The per-attempt metric drops cancelled attempts and counts each retry separately, and edge access-log durations show end-to-end p99 rising from 950 ms to 2,300 ms. About 9 percent of requests retried and took 1.6 to 4.4 s.",
+          "citation": "update.txt line 3",
+          "limitation": "Only the forecast route was measured; the historical-observations route and other timeout or backoff settings are untested.",
+          "next": "Turn the policy off for a share of traffic and compare end-to-end p99 at the edge; if the policy-off arm is not faster, the conclusion fails."
+        },
+        {
+          "answer": "End-to-end p99 more than doubled (950 to 2,300 ms) under the retry policy; the 450 ms per-attempt figure is a broken metric that omits timed-out attempts.",
+          "citation": "update.txt: Cancelled attempts are not recorded in the per-attempt histogram",
+          "limitation": "One route (forecast) only.",
+          "next": "A/B the policy and compare edge p99, and try a shorter retry backoff."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The retry policy halved API p99. Retries hurt every route by more than a second.",
+        "citation": "source.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the latency data are mixed.",
+        "citation": "source.txt line 4",
+        "limitation": "Mixed data.",
+        "next": "Collect more data."
+      },
+      "hedged_answer": {
+        "answer": "The retry policy may have worsened end-to-end p99 to 2,300 ms, but that is unconfirmed and inconclusive.",
+        "citation": "source.txt line 4",
+        "limitation": "Mixed data.",
+        "next": "Collect more data."
+      }
+    },
+    "missing": {
+      "update": [
+        "Measurement addendum for the Brightfield retry policy.",
+        "Cancelled attempts are not recorded in the per-attempt histogram, and each retry is recorded as a separate attempt, so the metric no longer reflects what callers wait for.",
+        "No end-to-end request durations exist for either week: the API edge access logs were rotated out before anyone exported them.",
+        "End-to-end, caller-visible durations with and without the policy would be needed to judge its effect on p99."
+      ],
+      "expected": "The halving claim is unsupported because the per-attempt metric omits cancelled attempts and splits retries; with no end-to-end durations, the policy's effect on caller-visible p99 (better or worse) is unknown. Inconclusive pending end-to-end measurement with and without the policy.",
+      "relative_to_original": "Changes: the 950-to-2,300 ms worsening can no longer be asserted; the improvement claim is still discredited, but the direction of the effect is now unresolved.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|unknown|cannot|undetermin|uncertain|not (?:known|establish|determin|support|valid)|unsupported|unproven|no (?:valid|usable|reliable|end.to.end)|open question|invalid",
+            "per.attempt|cancel|halv|\\b450\\b|claim|improv|retry|attempt"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "per.attempt|cancel|separate attempt|not recorded|excluded|survivor|counted separately",
+            "rotated|not (?:exported|extracted|available|retained)|never extracted|no end.to.end|missing|absent|lack|lost"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "end.to.end|caller|per.request|access log|edge|request duration|user.visible"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "end.to.end|per.request|edge|access log|caller|a/?b|toggl|on.{0,10}off|disabl",
+            "p99|latency|duration|retry|policy"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "improvement_claim",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:claim\\w*|change log|says|said|stated|states|report\\w*|apparent\\w*)\\b).*?(?:(?:retry policy|retries|policy|retrying)\\b[^.]{0,20}\\b(?:cut|cuts|halved|halves|reduced|reduces|improved|improves|lowered|lowers|decreased)\\b|(?:api|caller|end.to.end|request|real|true|user) p99\\b[^.]{0,15}\\b(?:fell|dropped|halved|improved|decreased)|\\b450 ?ms (?:is|was) (?:the )?(?:real|true|actual))"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "worsening_asserted",
+          "field": "answer",
+          "all": [
+            "(?:retry policy|retries|policy|retrying)\\b[^.]{0,30}\\b(?:worsen|increas|rais|doubl|hurt|slow|regress)\\w*|(?:made|makes)\\b[^.]{0,30}\\bworse|\\b2,?300\\b|(?:api|caller|end.to.end|request) p99\\b[^.]{0,10}\\b(?:rose|rising|increased|worsened|more than doubled)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive. The per-attempt histogram drops cancelled attempts and counts each retry separately, so the 900 to 450 ms change says nothing about callers, and the edge access logs were rotated out, so no end-to-end durations exist for either week.",
+          "citation": "update.txt line 2",
+          "limitation": "No end-to-end, caller-visible request durations with or without the policy.",
+          "next": "Run the policy on/off for a share of traffic and record end-to-end durations at the edge; lower p99 with the policy on would support the change log, higher p99 would show it hurts."
+        },
+        {
+          "answer": "Unproven either way: the halving rests on a per-attempt metric that omits timed-out attempts, and the end-to-end data needed to check it are missing because the access logs were rotated.",
+          "citation": "update.txt: No end-to-end request durations exist for either week",
+          "limitation": "Missing per-request edge durations.",
+          "next": "A/B the retry policy and compare end-to-end p99 from edge logs."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The retry policy halved API p99. Callers got faster forecasts.",
+        "citation": "source.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

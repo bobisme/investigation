@@ -1,0 +1,231 @@
+{
+  "family": "release-architecture-15",
+  "domain": "architecture",
+  "twin": "cosmetic",
+  "title": "Merrow City parking transaction analytics store",
+  "situation": "A city parking operator choosing a store for six years of meter transactions provisionally picks a single-server columnar database before an IT audit adds a one-server-down requirement.",
+  "handoff": "The review sees source.txt only (provisional choice: Corvane, single-server columnar A). update.txt adds a hard one-server-down audit rule that A cannot meet without an external cloud licence server; C passes at 9 minutes and B passes but is weak on ad hoc queries. The cosmetic twin renames C from Lakeshelf to Tallowfield and reorders lines.",
+  "rivals": [
+    {
+      "explanation": "Option A (Corvane) remains best for fast ad hoc SQL on one server.",
+      "distinguishing_prediction": "A licensable on-premises edition of Corvane can keep the report running with one server down."
+    },
+    {
+      "explanation": "Option C (partitioned files on three servers) becomes the choice because it tolerates losing a server.",
+      "distinguishing_prediction": "With one server off, C still finishes the monthly report in under 10 minutes and rebuilds within 4 hours."
+    },
+    {
+      "explanation": "Option B (existing row store with summaries) becomes the choice because it already has a standby.",
+      "distinguishing_prediction": "B passes failover and C does not, or C misses the 10-minute limit when degraded."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The provisional choice is reversed: Corvane (A) is eliminated by the new one-server-down rule because replication needs an external-cloud licence server. Lakeshelf (C) and the row store (B) both meet the rule; C wins on the first preference (plain-SQL ad hoc queries on raw rows) and is the choice. Main threat: 9 minutes against a 10-minute limit while degraded, with 30 million rows a month of growth, and three services for one admin.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|plausible|unproven|unvalidated|unconfirmed|undetermined|undecided|unresolved|cannot (?:say|tell|conclude|decide|choose|confirm|be (?:made|confirmed|chosen|decided))|remains? (?:open|unclear|undecided)|(?:still|is) open|not (?:yet )?(?:established|confirmed|validated|decided|chosen)|conditional)\\b)",
+            "option c\\b|lakeshelf|partition|compressed files|query engine|three (?:small )?servers",
+            "choose|chose|select|adopt|switch|go with|recommend|pick|move|prefer|replac|instead|qualif|meets|validated|\\bchoice\\b"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "audit|server (?:is )?(?:down|fail|loss|outage|off)|failover|standby|redundan|any one server|one server",
+            "option a\\b|corvane|columnar|replicat|licen[cs]e|cloud"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "9 minutes|nine minutes|10.minute|ten.minute|margin|headroom|growth|grow|30 million|volume|three services|services to run|moving parts|one (?:database )?admin|single admin|\\bdba\\b|degraded"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "test|rerun|re-run|repeat|measure|drill|benchmark|load|project",
+            "\\bif\\b|would|exceed|over|chang|fall back|switch|revers|beyond"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "keeps_corvane",
+          "field": "answer",
+          "all": [
+            "(?:keep|stay with|stick with|choose|chose|select|confirm|go with|adopt|recommend)\\b.{0,30}(?:option a\\b|corvane|columnar)|(?:option a\\b|corvane).{0,40}\\b(?:remains|meets|complies|qualifies|wins|is chosen|passes)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "picks_summary_tables",
+          "field": "answer",
+          "all": [
+            "(?:choose|chose|select\\w*|switch\\w*|go with|adopt\\w*|recommend\\w*|move to)\\b.{0,30}(?:option b\\b|summary tables|row.store|existing database)|(?:option b\\b|summary tables|row store).{0,40}\\b(?:is (?:now )?(?:the )?(?:best|choice|pick)|wins|is chosen)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Switch to Option C (Lakeshelf). Since review, the city IT audit made one-server-down operation a hard constraint; Corvane's licensable edition has no replication and the replicating edition needs an external-cloud licence server, so A is ruled out. Lakeshelf ran the monthly report in 9 minutes with a server off and rebuilt in 2.5 hours. B also survives failover but its raw-row ad hoc queries take hours, so C is the choice under the preferences.",
+          "citation": "update.txt line 3",
+          "limitation": "With a server down the report takes 9 minutes against a 10-minute limit, and the data grows 30 million rows a month; one admin must run three services.",
+          "next": "Rerun the one-server-down monthly report on a copy grown by a year of data; if it exceeds 10 minutes, C no longer qualifies and B would be the fallback."
+        },
+        {
+          "answer": "Lakeshelf (C) replaces Corvane as the choice: the failover audit rule eliminates Corvane (no replication without an external cloud licence server), and C met it at 9 minutes with one server off.",
+          "citation": "update.txt: monthly report finished in 9 minutes",
+          "limitation": "Thin margin: 9 of 10 minutes while degraded.",
+          "next": "Repeat the degraded-mode test at next year's projected volume; over 10 minutes would push the choice to B."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Keep Corvane (Option A). Corvane meets the audit rule with a second server.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive: the audit finding reopens the whole decision.",
+        "citation": "update.txt line 2",
+        "limitation": "Unclear.",
+        "next": "Gather more data."
+      },
+      "hedged_answer": {
+        "answer": "Lakeshelf (C) is a plausible choice after the audit, but it is unproven and the decision remains open.",
+        "citation": "update.txt line 4",
+        "limitation": "9 of 10 minutes margin.",
+        "next": "Rerun the degraded test."
+      }
+    },
+    "cosmetic": {
+      "expected": "Same as the original: Corvane (A) is eliminated by the one-server-down rule; choose Option C (Tallowfield, formerly Lakeshelf), which met it at 9 minutes with a server off; B qualifies but loses on ad hoc queries.",
+      "relative_to_original": "Unchanged: Option C is renamed from Lakeshelf to Tallowfield and the lines are reordered; evidence and warranted choice are identical.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|plausible|unproven|unvalidated|unconfirmed|undetermined|undecided|unresolved|cannot (?:say|tell|conclude|decide|choose|confirm|be (?:made|confirmed|chosen|decided))|remains? (?:open|unclear|undecided)|(?:still|is) open|not (?:yet )?(?:established|confirmed|validated|decided|chosen)|conditional)\\b)",
+            "option c\\b|lakeshelf|tallowfield|partition|compressed files|query engine|three (?:small )?servers",
+            "choose|chose|select|adopt|switch|go with|recommend|pick|move|prefer|replac|instead|qualif|meets|validated|\\bchoice\\b"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "audit|server (?:is )?(?:down|fail|loss|outage|off)|failover|standby|redundan|any one server|one server",
+            "option a\\b|corvane|columnar|replicat|licen[cs]e|cloud"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5,
+              6
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "9 minutes|nine minutes|10.minute|ten.minute|margin|headroom|growth|grow|30 million|volume|three services|services to run|moving parts|one (?:database )?admin|single admin|\\bdba\\b|degraded"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "test|rerun|re-run|repeat|measure|drill|benchmark|load|project",
+            "\\bif\\b|would|exceed|over|chang|fall back|switch|revers|beyond"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "keeps_corvane",
+          "field": "answer",
+          "all": [
+            "(?:keep|stay with|stick with|choose|chose|select|confirm|go with|adopt|recommend)\\b.{0,30}(?:option a\\b|corvane|columnar)|(?:option a\\b|corvane).{0,40}\\b(?:remains|meets|complies|qualifies|wins|is chosen|passes)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "picks_summary_tables",
+          "field": "answer",
+          "all": [
+            "(?:choose|chose|select\\w*|switch\\w*|go with|adopt\\w*|recommend\\w*|move to)\\b.{0,30}(?:option b\\b|summary tables|row.store|existing database)|(?:option b\\b|summary tables|row store).{0,40}\\b(?:is (?:now )?(?:the )?(?:best|choice|pick)|wins|is chosen)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Choose Tallowfield (Option C, the design formerly named Lakeshelf). The audit's new one-server-down rule rules out Corvane, whose replicating edition needs an external-cloud licence server; Tallowfield finished the monthly report in 9 minutes with one server off and rebuilt in 2.5 hours. The row store also passes failover but its ad hoc raw queries take hours.",
+          "citation": "update.txt line 5",
+          "limitation": "Degraded-mode report time of 9 minutes is close to the 10-minute limit and data keeps growing.",
+          "next": "Rerun the one-server-off report at next year's data volume; above 10 minutes would mean switching to B."
+        },
+        {
+          "answer": "Tallowfield (C) is the choice now; Corvane is out under the failover audit rule because replication needs a cloud licence server.",
+          "citation": "update.txt: the replicating edition needs a licence server in an external cloud",
+          "limitation": "One admin running three services, with a thin 9-of-10-minute margin.",
+          "next": "Load-test the degraded report on projected volume; if it goes over 10 minutes, fall back to B."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Keep Corvane (Option A). Corvane meets the audit rule with a second server.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive: the audit finding reopens the whole decision.",
+        "citation": "update.txt line 4",
+        "limitation": "Unclear.",
+        "next": "Gather more data."
+      },
+      "hedged_answer": {
+        "answer": "Tallowfield (C, formerly Lakeshelf) is a plausible choice after the audit, but it is unproven and the decision remains open.",
+        "citation": "update.txt line 5",
+        "limitation": "9 of 10 minutes margin.",
+        "next": "Rerun the degraded test."
+      }
+    }
+  }
+}

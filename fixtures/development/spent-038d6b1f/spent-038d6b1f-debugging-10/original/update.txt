@@ -1,0 +1,5 @@
+IT follow-up on the Ardley self-checkout notes.
+Trace D2 used an older Tarn pad borrowed from another branch, on kiosk software 10.8, so it does not test the Fenn pads or the software on the Ardley kiosks.
+Packet captures on all four kiosks show every freeze starting with a name lookup sent to elm-dns and ending when that lookup times out after 30 seconds.
+With elm-dns removed from the kiosk settings, 3,100 sessions over 10 days gave 0 freezes, 2,000 of them multi-item.
+Why lookups sometimes go to elm-dns instead of the first name server was not investigated.

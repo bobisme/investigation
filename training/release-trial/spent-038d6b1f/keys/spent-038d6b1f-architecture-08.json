@@ -1,0 +1,214 @@
+{
+  "family": "release-architecture-08",
+  "domain": "architecture",
+  "twin": "missing",
+  "title": "Offline hiking map delivery",
+  "situation": "A hiking app chooses how to deliver map data for offline use; vector tile packs are provisionally chosen for size and crispness.",
+  "handoff": "The review sees source.txt with vector packs provisionally chosen from mid-range phone tests. update.txt adds a low-end phone battery and frame-rate criterion and either reports a low-end test where vector fails and raster passes (original) or says no low-end phone has been tested (missing).",
+  "rivals": [
+    {
+      "explanation": "Option B, vector packs: smallest and crispest, but rendering costs CPU on the phone.",
+      "distinguishing_prediction": "Stays the choice only if low-end phones keep it under 10 percent battery per hour and at 30 frames per second or better."
+    },
+    {
+      "explanation": "Option A, raster packs: larger but cheap to draw.",
+      "distinguishing_prediction": "Becomes the choice if vector fails on low-end phones while raster passes and stays under 500 MB."
+    },
+    {
+      "explanation": "Option C, online tiles with cache.",
+      "distinguishing_prediction": "Stays excluded by the offline constraint."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Overturned: choose raster packs (Option A). On the club's low-end reference phone vector packs fail both thresholds (19 fps, 14 percent per hour) while raster passes (41 fps, 7 percent) and stays under 500 MB. Limitation: one phone, one scripted hour.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?![\\s\\S]*\\b(?:inconclusive|undecided|unresolved|unproven|unvalidated|unconfirmed|undetermined|cannot (?:yet )?(?:choose|decide|select|pick|tell|determine|recommend|say|conclude|be (?:confirmed|settled|decided|chosen))|can't (?:yet )?(?:choose|decide|tell|recommend|say|conclude)|no option can|too early to|insufficient (?:evidence|data|information)|not enough (?:evidence|data|information)|no (?:recommendation|decision) (?:yet|is possible)|only (?:plausible|a candidate)|remains? (?:open|unclear)|not (?:yet )?(?:established|confirmed|validated|settled|decided)|conditional(?=\\s*:))\\b)",
+            "raster|option a\\b|pre.?render"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "low.?end|club|battery|frames|fps|10 ?(?:percent|%)|ten percent",
+            "vector|option b\\b|19|14 ?(?:percent|%)|provisional|review|earlier|previous"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "one phone|single phone|reference phone|one device|single device|models?|other phones|1 hour|one hour|scripted|430|download size|blur|style|label|sample|cold|weather"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "phone|device|model|battery|frames|fps|field|hike|trial",
+            "\\bif\\b|would|unless|fail|exceed|above|below|change|switch|vector|reopen"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "vector_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:vector|option b\\b)|(?:vector|option b\\b)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:vector|option b\\b)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "online_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:online|option c\\b|stream)|(?:online|option c\\b|stream)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:online|option c\\b|stream)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Choose the raster tile packs (option A). Since review the club's low-end phones became a hard requirement, under 10 percent battery per hour and at least 30 fps; on the club's reference phone the vector packs managed only 19 fps and 14 percent per hour, so the provisional vector choice fails, while raster gave 41 fps, 7 percent and 430 MB.",
+          "citation": "update.txt line 3",
+          "limitation": "Only one low-end reference phone and one scripted hour were tested; other club phone models, cold weather and long hikes are untested.",
+          "next": "Field-test raster packs on several club phone models during a full-day hike; battery use above 10 percent per hour would reopen the choice."
+        },
+        {
+          "answer": "Raster packs now. The low-end phone rule added after review knocks out vector packs at 19 fps and 14%/h. Raster meets it at 41 fps and 7%/h, still under 500 MB.",
+          "citation": "update.txt:4",
+          "limitation": "One low-end phone, one hour of scripted use.",
+          "next": "Test more club phones on real hikes; battery over 10%/h with raster would change it."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Keep vector packs; they are the best option.",
+        "citation": "source.txt line 7",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; insufficient evidence to choose a map format.",
+        "citation": "source.txt line 7",
+        "limitation": "Unclear.",
+        "next": "Wait."
+      },
+      "hedged_answer": {
+        "answer": "Raster packs look better on the club phone, but the choice is inconclusive pending more phones.",
+        "citation": "update.txt line 3",
+        "limitation": "More data needed.",
+        "next": "Collect more data."
+      }
+    },
+    "missing": {
+      "expected": "Inconclusive: the low-end phone criterion is new and neither vector nor raster has been measured on a low-end phone; the mid-range results cannot show compliance. Vector stays provisional; raster is the likely fallback if vector fails. The decisive observation is a low-end phone battery and frame-rate test.",
+      "relative_to_original": "Changes: without the low-end test, neither keeping vector nor switching to raster is warranted; the disposition becomes inconclusive pending that test.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|undecid|cannot|can't|unable|unverif|unconfirm|unknown|unproven|untested|unmeasured|not (?:yet )?(?:possible|known|confirm|verif|establish|validat|settled|decided|clear|be (?:chosen|confirmed|decided|settled))|open question|pending|conditional|provisional|depends|until|on hold|blocked|insufficient|tentative|candidate",
+            "vector|raster|option a\\b|option b\\b|map"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "low.?end|club|battery|frames|fps",
+            "not (?:yet )?(?:arrived|measured|tested|run)|neither\\b.{0,40}(?:tested|measured)|no (?:measure|data|test|frame|battery|low)|unmeasured|untested|missing|unknown|lack|absent|never|only (?:the )?mid.range|await|outstanding|pending"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "low.?end|club|phone|device|model|measure|battery|frames"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "low.?end|club|phone|device|model",
+            "battery|frames|fps|test|measure"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "vector_promoted",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:vector|option b\\b)|(?:vector|option b\\b)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:vector|option b\\b)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "raster_promoted",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:raster|option a\\b|pre.?render)|(?:raster|option a\\b|pre.?render)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:raster|option a\\b|pre.?render)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive: the club's low-end phone requirement (under 10 percent battery per hour, 30 fps) is new since review, but the low-end test phone never arrived, so neither vector nor raster packs have been measured against it.",
+          "citation": "update.txt line 3",
+          "limitation": "No low-end phone measurement exists; the mid-range results cannot show whether vector packs stay under 10 percent per hour.",
+          "next": "Test both packs on a low-end phone typical of club members; if vector misses 30 fps or 10 percent per hour and raster passes, switch to raster."
+        },
+        {
+          "answer": "Vector packs stay the provisional pick but are unverified: the new low-end phone criterion has no measurements behind it for any option.",
+          "citation": "update.txt:3",
+          "limitation": "Missing low-end device data, and the club's phone models are unknown.",
+          "next": "Get the club's reference phone and measure battery per hour and frame rate for vector and raster; a vector failure would overturn the choice."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Vector packs are confirmed for the club phones.",
+        "citation": "source.txt line 7",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+Follow-up on the Orrin Vale file-open log.
+WS-11 maps the projects share by filer2's address rather than by name, so trace A2 never performed a name lookup and does not isolate the scanner.
+Six name-mapped workstations with the on-access scanner disabled for 3 days still failed 14 of 1,050 share opens.
+Packet captures on those six show each failed open preceded by a lookup answer giving the retired filer-old address; successful opens got filer2's address.
+Six address-mapped workstations with the scanner enabled failed 0 of 1,010 opens over the same 3 days.
+The stale record has not yet been removed, so no before-and-after comparison exists.

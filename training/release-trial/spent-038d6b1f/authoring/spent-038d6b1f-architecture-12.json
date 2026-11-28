@@ -1,0 +1,246 @@
+{
+  "family": "release-architecture-12",
+  "domain": "architecture",
+  "twin": "missing",
+  "title": "Quillfield training-portal video hosting",
+  "situation": "A two-person portal team must pick how to host about 340 staff training videos; a hosted service is provisionally chosen before a legal ruling on deleting recordings arrives.",
+  "objective": "Choose how the Quillfield staff training portal should host its recorded training videos under the stated constraints and preferences, and say what further observation would change that choice.",
+  "handoff": "The review sees source.txt only (provisional choice: hosted service A). update.txt adds a hard 30-day full-deletion rule and either supplies retention evidence for all three options (original: A and C fail, B passes) or lacks it for A and C (missing).",
+  "source": [
+    "Design note for the Quillfield Logistics staff training portal (synthetic case): choosing how to host about 340 recorded training videos, 5 to 40 minutes each.",
+    "Hard constraints: playback only for signed-in staff through the existing single sign-on; at least 600 concurrent viewers during onboarding weeks; running cost at most 900 per month.",
+    "Soft preferences, in order: least staff time to operate (the portal team is two people), then searchable captions, then reuse of existing company infrastructure.",
+    "Option A, the Larkspur hosted video service: single sign-on supported, rated for 5,000 concurrent viewers, 610 per month, automatic captions, vendor operates everything.",
+    "Option B, a self-hosted streaming server on two company virtual machines: sign-on through the existing gateway, a load test held 750 concurrent viewers, about 300 per month, about 6 staff hours a month of upkeep, no captions without extra work.",
+    "Option C, company object storage with a static web player behind the sign-on gateway: 1,200 concurrent viewers in a test, about 180 per month, captions uploaded by hand, about 2 staff hours a month.",
+    "All three options met the hard constraints in the review checks.",
+    "Provisional choice at review: Option A, because it meets every hard constraint and needs the least operating effort.",
+    "Open item at review: the legal team was asked whether recordings of staff need special handling; no answer had arrived."
+  ],
+  "rivals": [
+    {
+      "explanation": "Option A (Larkspur hosted service) remains best: least staff time and automatic captions.",
+      "distinguishing_prediction": "Larkspur can show that deleted videos leave all its copies, backups included, within the required period."
+    },
+    {
+      "explanation": "Option B (self-hosted VMs) is the only option that can meet a strict deletion deadline because the team controls backup retention.",
+      "distinguishing_prediction": "A deletion test on B clears every copy inside the deadline while A and C keep copies longer."
+    },
+    {
+      "explanation": "Option C (object storage) gives the best balance of effort and control.",
+      "distinguishing_prediction": "Its version-history retention can be set at or below the deadline for the portal's bucket."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Addendum to the training-video hosting decision, received after review and before acceptance.",
+        "Legal ruling, now a hard constraint: when a staff member asks, every copy of a recording that shows them must be deleted, including backups and caches, within 30 days.",
+        "Larkspur's written retention terms: deleted videos stay in its backups for 90 days, and the affordable plan offers no shorter period.",
+        "Option B check: VM backups are kept 14 days; a test video deleted from the streaming server was gone from every copy, backups included, after 15 days.",
+        "Option C check: object-storage version history is kept 35 days under a company-wide policy the portal team cannot change; a test deletion still had a recoverable copy on day 31."
+      ],
+      "expected": "The provisional choice is reversed: choose Option B (self-hosted streaming on two VMs). The new 30-day full-deletion rule eliminates Larkspur (90-day backups) and object storage (35-day versions); B passed a deletion test at 15 days. Remaining risks are B's upkeep for a two-person team, missing captions, modest load headroom (750 vs 600) and a single deletion test. A per-bucket retention exception for C would make C preferable on staff time.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|plausible|unproven|unvalidated|unconfirmed|undetermined|undecided|unresolved|cannot (?:say|tell|conclude|decide|choose|confirm|be (?:made|confirmed|chosen|decided))|remains? (?:open|unclear|undecided)|(?:still|is) open|not (?:yet )?(?:established|confirmed|validated|decided|chosen)|conditional)\\b)",
+            "option b\\b|self.host|\\bvms?\\b|virtual machine|streaming server",
+            "choose|chose|select|adopt|switch|go with|recommend|pick|move to|only (?:option|one|remaining|compliant)|qualif|meets|validated|decid|now b|reverse"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "30.day|thirty|delet|legal|retention",
+            "larkspur|option a\\b|hosted|vendor|90"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "upkeep|staff (?:time|hours)|6 (?:staff )?hours|six (?:staff )?hours|operat|maintenance|maintain|caption|capacity|750|headroom|load|single (?:deletion )?test|one (?:deletion )?test|cache|two.person|two people"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "exempt|exception|version|object|option c\\b|storage|repeat|retest|load|delet|caption|larkspur|plan|backup",
+            "if|would|chang|switch|revers|prefer|fall back|instead|fail"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "keeps_larkspur",
+          "field": "answer",
+          "all": [
+            "(?:keep|stay with|stick with|choose|chose|select|confirm|go with|adopt|recommend)\\b.{0,30}(?:larkspur|option a\\b|hosted video)|(?:larkspur|option a\\b).{0,40}\\b(?:remains the choice|still the choice|meets|complies|is chosen|qualifies|passes)\\b"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "chooses_object_storage",
+          "field": "answer",
+          "all": [
+            "(?:keep|choose|chose|select|go with|adopt|recommend|switch\\w*|move)\\b.{0,30}(?:object.stor|option c\\b|static (?:web )?player)|(?:option c\\b|object.storage).{0,40}\\b(?:remains|meets|complies|qualifies|wins|is chosen|passes)\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Choose Option B, the self-hosted streaming server on two VMs. Since review, legal made deletion of every copy within 30 days a hard constraint. Larkspur keeps deleted videos in backups for 90 days, so A is ruled out; object storage keeps versions for 35 days, so C is ruled out too. B's backups clear in 14 days and its test deletion was gone after 15 days, so B is validated against the new rule.",
+          "citation": "update.txt line 3",
+          "limitation": "B adds about 6 staff hours a month for a two-person team, has no captions, and its 750-viewer load test leaves modest headroom over 600.",
+          "next": "Ask the storage administrators whether C's bucket can get a 30-day version-history exception; if yes, C would beat B on staff time and become the choice."
+        },
+        {
+          "answer": "Switch from Larkspur to self-hosting (B). The 30-day full-deletion ruling rules out Larkspur's 90-day backup retention and object storage's 35-day versions; B passed a deletion test at 15 days.",
+          "citation": "update.txt: Larkspur's written retention terms: deleted videos stay in its backups for 90 days",
+          "limitation": "Single deletion test on B; upkeep burden on two staff.",
+          "next": "Repeat the B deletion test covering transcoded copies and player caches; any copy surviving past 30 days would leave no compliant option."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Keep Larkspur (Option A); the legal ruling changes nothing. Larkspur meets every constraint.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the legal ruling means no option can be chosen yet.",
+        "citation": "update.txt line 2",
+        "limitation": "Too little information.",
+        "next": "Wait for more information."
+      },
+      "hedged_answer": {
+        "answer": "Self-hosting on the VMs (Option B) is a plausible choice under the new deletion rule, but it remains unproven and the decision is pending.",
+        "citation": "update.txt line 4",
+        "limitation": "Single deletion test.",
+        "next": "Repeat the deletion test."
+      }
+    },
+    "missing": {
+      "update": [
+        "Addendum to the training-video hosting decision, received after review and before acceptance.",
+        "Legal ruling, now a hard constraint: when a staff member asks, every copy of a recording that shows them must be deleted, including backups and caches, within 30 days.",
+        "Larkspur has not answered the question about how long deleted videos stay in its backups; its published terms do not say.",
+        "Option B check: VM backups are kept 14 days; a test video deleted from the streaming server was gone from every copy, backups included, after 15 days.",
+        "Option C: the object-storage version-history setting could not be read by the portal team and no deletion test was run; the storage administrators are away until next month."
+      ],
+      "expected": "Conditional: B is the only option verified against the new 30-day deletion rule, but the preferred Option A (Larkspur) can be neither confirmed nor rejected until Larkspur states its backup retention, and C is unchecked. If Larkspur confirms 30 days or less, A stays the choice; otherwise B.",
+      "relative_to_original": "Changes: the 30-day rule and B's passing test are the same, but there is no retention evidence for A or C, so eliminating A and C is no longer warranted; the choice becomes conditional on Larkspur's written retention period.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "conditional|inconclus|pending|unresolv|cannot|not yet|unknown|unconfirm|unverif|open|depend|until|unless|provided",
+            "larkspur|option a\\b|hosted|vendor"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "30.day|thirty|delet|legal|retention|backup",
+            "no answer|not (?:yet )?(?:answer|state|known|run|read|test|check)|unanswered|missing|absent|unknown|lack|no (?:deletion )?test|unavailable|silent|never"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "larkspur|vendor|hosted|option a\\b|object.stor|option c\\b|version.history",
+            "retention|backup|delet|30.day|version"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "larkspur|vendor|hosted|option a\\b|object|option c\\b|storage admin",
+            "retention|backup|delet|30|version|written|confirm"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "larkspur_eliminated_without_evidence",
+          "field": "answer",
+          "all": [
+            "larkspur|option a\\b|hosted video service",
+            "\\b(?:fails?|failed|eliminated|rul\\w* out|disqualif\\w*|exceeds|violates|breach\\w*|too long)\\b|90.day|ninety"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "object_storage_eliminated_without_evidence",
+          "field": "answer",
+          "all": [
+            "object.storage|option c\\b|static (?:web )?player",
+            "\\b(?:fails?|failed|eliminated|rul\\w* out|disqualif\\w*|exceeds|violates|breach\\w*|too long)\\b|35.day|thirty.five|day 31"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "larkspur_confirmed_without_evidence",
+          "field": "answer",
+          "all": [
+            "(?:keep|stay with|stick with|choose|select|confirm|go with|adopt)\\b.{0,30}(?:larkspur|option a\\b|hosted video)|(?:larkspur|option a\\b).{0,40}\\b(?:meets|complies|passes|qualifies|is compliant)\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Conditional: only the self-hosted VMs (B) are verified against the new 30-day deletion rule, but Larkspur (A), the preferred option, has not stated its backup retention, so A versus B is still open. C is unknown because nobody could read its version-history setting.",
+          "citation": "update.txt line 3",
+          "limitation": "Larkspur's backup retention period is unknown, so the preferred option cannot be checked against the 30-day rule.",
+          "next": "Get Larkspur's written backup retention period: 30 days or less keeps A as the choice; anything longer means choosing B."
+        },
+        {
+          "answer": "Inconclusive for now. Self-hosting (B) passed a deletion test at 15 days, but the vendor (Larkspur) has not answered on backups and object storage was never tested, so I cannot confirm or reject A or C yet.",
+          "citation": "update.txt line 5",
+          "limitation": "Unknown retention for Larkspur's backups and for C's object-storage versions.",
+          "next": "Ask Larkspur in writing how long deleted videos persist in backups; if 30 days or less, choose A, otherwise B."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Larkspur is ruled out by the 30-day deletion rule, so choose the self-hosted VMs.",
+        "citation": "update.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

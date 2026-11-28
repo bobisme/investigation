@@ -1,0 +1,213 @@
+{
+  "family": "release-measurement-12",
+  "domain": "measurement",
+  "twin": "missing",
+  "title": "Brindle recommendations p99 after enabling request tracing",
+  "situation": "A synthetic recommendation service shows a 47 ms p99 jump on the dashboard after request tracing was enabled; the dashboard switched to trace-derived data at the same time.",
+  "handoff": "The review sees source.txt only. update.txt reveals tail-based trace sampling bias and either supplies (original) or lacks (missing) a full-population, same-host tracing on/off comparison.",
+  "rivals": [
+    {
+      "explanation": "Tracing overhead on the request thread really added tens of milliseconds at p99.",
+      "distinguishing_prediction": "A full-population histogram with tracing on shows p99 near 131 ms, and toggling tracing off on the same hosts brings it back near 84 ms."
+    },
+    {
+      "explanation": "The jump is a measurement artifact: trace-derived percentiles come from a biased sample of requests, and the true tracing cost is small.",
+      "distinguishing_prediction": "The trace sampler over-represents slow requests, and the full-population p99 with tracing on stays within a few ms of 84 ms."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The 47 ms jump is a sampling artifact of the trace-derived dashboard. Tracing does cost something, but only about 2 ms at p99 (84.5 vs 86.6 ms interleaved; 86 ms full-population). This is validated for east-2 only; other regions with a different candidate mix are untested.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|undetermined|unresolved|cannot (?:say|tell|conclude|be (?:said|determined))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|plausibl[ey]|not (?:yet )?(?:established|confirmed|validated|proven))\\b)",
+            "sampl|artifact|bias|inflat|over-?weight|tail-based|overstat|misleading|spurious",
+            "\\b(?:2|two)(?:\\.\\d)? ?(?:ms|milliseconds?)|\\b86(?:\\.6)?\\b|84\\.5|small|minor|negligible|modest|slight|bounded"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "tail|sampl|over-?weight|2 ?percent|100 ?ms",
+            "histogram|full.population|interleav|toggl|on.{0,15}off|1,?203|\\b86"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "region|east-?2|candidate|mix|8 hosts|eight hosts|one cluster|single cluster|other clusters|48 hours|load|peak"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "region|cluster|west|other|mix|peak|longer|load|span",
+            "p99|latency|histogram|regress|tracing|overhead|ms"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "big_regression_asserted",
+          "field": "answer",
+          "all": [
+            "(?:tracing|7\\.4)\\b[^.]{0,30}\\b(?:caus|add|introduc|creat)\\w*\\b[^.]{0,30}\\b(?:47|131|4\\d ?ms)\\b|\\b(?:47|131) ?ms (?:p99 )?(?:regression|jump|increase) (?:is|was) (?:real|genuine|confirmed)|(?:real|genuine|confirmed) (?:47|131) ?ms"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_generalization",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:regions?|clusters?|services?|deployments?)",
+            "negligible|small|2 ?ms|safe|harmless|cheap|free"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Validated for east-2: the 47 ms jump is a sampling artifact. The trace collector keeps all requests over 100 ms but only 2 percent of faster ones, so the dashboard p99 was inflated. Full-population data show tracing adds about 2 ms at p99 (84.5 ms off vs 86.6 ms on, interleaved on the same hosts).",
+          "citation": "update.txt line 4",
+          "limitation": "Only east-2 was measured; other regions serve a different candidate mix.",
+          "next": "Run the same hourly tracing on/off toggle in another region; a p99 gap well above 2 ms there would change the conclusion."
+        },
+        {
+          "answer": "Tracing costs roughly 2 ms at p99, which is small. The 131 ms dashboard number came from tail-biased trace samples, and the server histogram shows 86 ms over 1,203,000 requests for 7.4.",
+          "citation": "update.txt: The server-side histogram stayed enabled during the after window",
+          "limitation": "One cluster (east-2) and one candidate mix over 48 hours.",
+          "next": "Measure full-population p99 with tracing toggled in the other regions and at peak load; a large gap would reopen the question."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Tracing caused a 47 ms p99 regression. Tracing overhead is negligible in every region.",
+        "citation": "source.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; more data are needed before judging the tracing change.",
+        "citation": "source.txt line 3",
+        "limitation": "Too little data.",
+        "next": "Collect more latency data."
+      },
+      "hedged_answer": {
+        "answer": "A sampling artifact is plausible: tracing may cost only about 2 ms at p99, but that remains unproven pending more data.",
+        "citation": "source.txt line 3",
+        "limitation": "Too little data.",
+        "next": "Collect more latency data."
+      }
+    },
+    "missing": {
+      "expected": "The 131 ms (47 ms jump) figure is invalid because the tail-based sampler over-weights slow requests, but there is no full-population or on/off data for the tracing period, so the real size of any tracing regression is unknown. The disposition is inconclusive pending a same-host tracing on/off test with full-population histograms.",
+      "relative_to_original": "Changes: the bounded '~2 ms' conclusion is no longer warranted; the dashboard figure is still discredited, but the effect size is unknown until a full-population on/off comparison exists.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|unknown|cannot|undetermin|uncertain|unsized|not (?:known|establish|determin|measur|possible|yet)|open question|no (?:valid|full|reliable|usable)",
+            "sampl|\\b131\\b|\\b47\\b|trace-derived|dashboard|tail|artifact|bias|inflat|overstat|invalid|over-?weight"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "tail|sampl|over-?weight|2 ?percent",
+            "histogram|full.population|export|switched off|disabled|not (?:been )?run|never run|no (?:full|population|server)|interleav|absent|missing|lack"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "full.population|histogram|on.{0,10}off|interleav|toggl|control|untraced|baseline|comparable|size|magnitude|unsampled"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "toggl|interleav|on.{0,15}off|a/?b|histogram|full.population|re-?enable|export",
+            "p99|latency|regress|same hosts|tracing|ms"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "sized_without_data",
+          "field": "answer",
+          "all": [
+            "\\b(?:2|two)(?:\\.\\d)? ?(?:ms|milliseconds?)\\b|negligible|insignificant|harmless|\\b86(?:\\.6)? ?ms|84\\.5|(?:entirely|purely|wholly|completely|just|only) (?:a |an )?(?:sampling )?artifact|regression (?:is|was) (?:spurious|fake|illusory)|tracing (?:is|was) (?:cheap|free)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "big_regression_asserted",
+          "field": "answer",
+          "all": [
+            "(?:tracing|7\\.4)\\b[^.]{0,30}\\b(?:caus|add|introduc|creat)\\w*\\b[^.]{0,30}\\b(?:47|131|4\\d ?ms)\\b|\\b(?:47|131) ?ms (?:p99 )?(?:regression|jump|increase) (?:is|was) (?:real|genuine|confirmed)|(?:real|genuine|confirmed) (?:47|131) ?ms"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive. The 131 ms dashboard p99 is biased by tail-based sampling (all requests over 100 ms kept, 2 percent of the rest), and the server histogram export was switched off, so there is no full-population number for the tracing period.",
+          "citation": "update.txt line 3",
+          "limitation": "No full-population p99 or same-host on/off comparison exists, so the size of the tracing effect is unknown.",
+          "next": "Re-enable the server histogram and toggle tracing hourly on the same hosts; a p99 gap of tens of ms with tracing on would mean a real regression, a gap of a few ms would mean it is minor."
+        },
+        {
+          "answer": "The size of any tracing regression is undetermined: the 47 ms jump rests on trace-derived percentiles that over-weight slow requests, and the interleaved test was never run while histogram export was off.",
+          "citation": "update.txt: The trace collector uses tail-based sampling",
+          "limitation": "Missing an untraced baseline on the same hosts for the 7.4 period.",
+          "next": "An interleaved tracing on/off run with full-population histograms; p99 near 84 ms with tracing on would rule out a meaningful regression."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The regression is entirely a sampling artifact. Tracing adds about 2 ms at p99.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

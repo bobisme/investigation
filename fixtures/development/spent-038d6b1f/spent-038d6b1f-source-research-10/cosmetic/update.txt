@@ -1,0 +1,7 @@
+Survey note on Greyholm Reservoir, received after review.
+Tessmor Hydrographic, which carried out the survey below, now trades as Tessmor Marine Survey; its report uses cubic hectometres (1 hm3 = 1 million m3).
+Re-computing the 1966 contour maps with the survey's method gives 47.2 hm3 as the original as-built capacity.
+The 2022 multibeam bathymetric survey, commissioned by the Ensdale water board, gives a present capacity of 41.3 hm3 at top water level (stated uncertainty plus or minus 0.6 hm3).
+The survey report attributes the difference from the 1966 design figure mainly to sediment in the upper arm, 5.9 hm3, with the rest from datum and contour-method differences.
+A 2023 update to the regional drought plan quotes 41.3 million m3, citing the Tessmor survey.
+The water board has not yet updated its public page.

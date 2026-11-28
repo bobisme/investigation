@@ -1,0 +1,13 @@
+Pneumatic tube send log, ward station 14 to laboratory, week of 12 October (synthetic test data; every name is invented)
+carrier 00 arrived at the laboratory in 38 s
+carrier 01 jammed at diverter D3 and was cleared by hand
+carrier 02 arrived at the laboratory in 38 s
+carrier 03 arrived at the laboratory in 38 s
+carrier 04 jammed at diverter D3 and was cleared by hand
+carrier 05 arrived at the laboratory in 38 s
+carrier 06 arrived at the laboratory in 38 s
+carrier 07 arrived at the laboratory in 38 s
+carrier 08 jammed at diverter D3 and was cleared by hand
+carrier 09 arrived at the laboratory in 38 s
+carrier 10 jammed at diverter D3 and was cleared by hand
+carrier 11 arrived at the laboratory in 38 s

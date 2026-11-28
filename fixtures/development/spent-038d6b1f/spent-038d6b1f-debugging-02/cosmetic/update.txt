@@ -1,0 +1,6 @@
+Gateway team follow-up on the Lumafold truncation notes.
+The gateway previously called quayside has been renamed harbourgate; version numbers and settings are unchanged.
+With the harbourgate v2.4 spool raised to 16 MiB on one production node, 2,200 chunked uploads over 4 MiB in 48 hours gave 0 truncations.
+Trace W3 came from a staging gateway on harbourgate v2.5-rc, which has a 16 MiB spool buffer, so it cannot test the v2.4 spool.
+Repeat on production harbourgate v2.4: 300 chunked uploads over 4 MiB gave 41 truncations, while 300 fixed-length uploads of the same files gave 0.
+Only 14 uploads in that window exceeded 16 MiB, none truncated; iOS and Android senders were not separated.

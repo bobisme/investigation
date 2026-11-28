@@ -1,0 +1,5 @@
+Records note on Corrisheen HB-7, received after review.
+Penhallow Corrosion Laboratory issued erratum E1 to report PCL-2207: the 25-year rating applies to the three-coat system (zinc-rich primer, epoxy intermediate, HB-7 topcoat), not to HB-7 applied alone.
+Table 4 of PCL-2207, now obtained, rates HB-7 as a single-coat overcoat on aged primer at 12 years to first major maintenance (C4 exposure class, 4,200 hours of accelerated cycling).
+An independent inspection survey by the Wendmoor regional roads office of 14 bridges overcoated with single-coat HB-7 found first major maintenance at a median of 11 years (range 9 to 14).
+None of the 14 surveyed bridges used the three-coat system, so the 25-year figure for that system has no field check.

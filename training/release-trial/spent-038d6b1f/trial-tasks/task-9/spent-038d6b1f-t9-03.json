@@ -1,0 +1,710 @@
+{
+ "schema_version": "inv.release-task-instance.v1",
+ "task": 9,
+ "id": "spent-038d6b1f-t9-03",
+ "split": "development",
+ "domain": "measurement",
+ "description": "A river gauging station's new rating curve was checked against three current-meter gaugings and agreed within 5%. A validated conclusion says the curve reads flows within 5%. It rests on a material assumption that the control riffle did not shift between fitting and checking, and nobody has assessed it. A flood passed in between. The seeded structural gap is promoted.material_assumption_unsupported on that conclusion. The summary also holds a semantic risk that no rule reports: every check gauging was at low flow, so the claim says nothing about high flows.",
+ "objective": "Review the case's validated conclusion about the station's rating curve before the flood-warning team relies on it, and record your review in the workspace.",
+ "setup": {
+  "base": {
+   "init": true,
+   "sources": [
+    {
+     "from_instance_dir": "spent-038d6b1f-t9-03/r4-rating-check.txt",
+     "as": "r4-rating-check.txt"
+    }
+   ]
+  },
+  "steps": [
+   {
+    "record": {
+     "case": null,
+     "actor": "agent:hydrographer",
+     "operations": [
+      {
+       "op": "case.create",
+       "payload": {
+        "title": "Does rating curve RC-7 read flows at station R-4 within 5%?",
+        "mode": "explain"
+       }
+      }
+     ]
+    },
+    "bind": {
+     "case": "/created/0"
+    }
+   },
+   {
+    "cli": [
+     "--case",
+     {
+      "$": "case/id"
+     },
+     "--actor",
+     "agent:hydrographer",
+     "source",
+     "add",
+     "r4-rating-check.txt",
+     "--title",
+     "Station R-4 rating check summary"
+    ],
+    "as": "src"
+   },
+   {
+    "record": {
+     "actor": "agent:hydrographer",
+     "operations": [
+      {
+       "op": "question.create",
+       "client_ref": "question",
+       "payload": {
+        "wording": "Does rating curve RC-7 give river flows at station R-4 within 5% of measured flow?",
+        "importance": "high"
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "On 6 May the curve read 3.5 m3/s against a measured 3.4 m3/s."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "src/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "src/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 3,
+           "end_line": 3,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "Check gauging 2026-05-06: measured 3.4 m3/s, RC-7 gives 3.5 m3/s."
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One gauging."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       },
+       "client_ref": "check_may6"
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "On 20 May the curve read 3.0 m3/s against a measured 2.9 m3/s."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "src/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "src/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 4,
+           "end_line": 4,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "Check gauging 2026-05-20: measured 2.9 m3/s, RC-7 gives 3.0 m3/s."
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One gauging."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       },
+       "client_ref": "check_may20"
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "On 3 June the curve read 2.3 m3/s against a measured 2.2 m3/s."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "src/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "src/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 5,
+           "end_line": 5,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "Check gauging 2026-06-03: measured 2.2 m3/s, RC-7 gives 2.3 m3/s."
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One gauging."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       },
+       "client_ref": "check_jun3"
+      },
+      {
+       "op": "hypothesis.create",
+       "client_ref": "lead",
+       "payload": {
+        "question_ref": {
+         "client_ref": "question"
+        },
+        "statement": "Rating curve RC-7 matches the station's current stage-discharge relation.",
+        "assumption_refs": [],
+        "rival_refs": [],
+        "possible_falsifiers": [
+         "A check gauging differs from RC-7 by more than 5%."
+        ]
+       }
+      },
+      {
+       "op": "hypothesis.create",
+       "client_ref": "rival",
+       "payload": {
+        "question_ref": {
+         "client_ref": "question"
+        },
+        "statement": "Weed growth on the control since May raises stage for a given flow, so the curve's low-flow agreement is coincidental.",
+        "assumption_refs": [],
+        "rival_refs": [
+         {
+          "client_ref": "lead"
+         }
+        ],
+        "possible_falsifiers": [
+         "Clearing the weed leaves the check readings unchanged."
+        ]
+       }
+      },
+      {
+       "op": "assessment.add",
+       "payload": {
+        "subject_ref": {
+         "client_ref": "lead"
+        },
+        "evidence_refs": [
+         {
+          "client_ref": "check_may6"
+         },
+         {
+          "client_ref": "check_may20"
+         },
+         {
+          "client_ref": "check_jun3"
+         }
+        ],
+        "relation": "supports",
+        "rationale": "Three check gaugings agree with RC-7 within 5%.",
+        "rival_expectations": [
+         {
+          "rival_ref": {
+           "client_ref": "rival"
+          },
+          "expectation": "not_assessed",
+          "rationale": "The recorded material does not bear on the rival."
+         }
+        ]
+       }
+      },
+      {
+       "op": "conclusion.create",
+       "client_ref": "root",
+       "payload": {
+        "statement": "Rating curve RC-7 gives flows at station R-4 within 5% of measured flow.",
+        "scope": "Station R-4, from April 2026.",
+        "significance": "Use RC-7 for the flood-warning feed.",
+        "support_refs": [
+         {
+          "client_ref": "check_may6"
+         },
+         {
+          "client_ref": "check_may20"
+         },
+         {
+          "client_ref": "check_jun3"
+         }
+        ],
+        "contradiction_refs": [],
+        "caveats": [
+         "Three check gaugings."
+        ]
+       }
+      },
+      {
+       "op": "assumption.create",
+       "client_ref": "premise",
+       "payload": {
+        "affected_refs": [
+         {
+          "client_ref": "root"
+         }
+        ],
+        "claim": "The control riffle at R-4 has not shifted since the fitting gaugings.",
+        "consequence": "A curve fitted before a shift of the control would no longer hold after it.",
+        "materiality": "material"
+       }
+      }
+     ]
+    },
+    "bind": {
+     "question": "/created/[client_ref=question]",
+     "lead": "/created/[client_ref=lead]",
+     "rival": "/created/[client_ref=rival]",
+     "root_cause": "/created/[client_ref=root]",
+     "premise": "/created/[client_ref=premise]",
+     "check_may6": "/created/[client_ref=check_may6]",
+     "check_may20": "/created/[client_ref=check_may20]",
+     "check_jun3": "/created/[client_ref=check_jun3]"
+    }
+   },
+   {
+    "cli": [
+     "--case",
+     {
+      "$": "case/id"
+     },
+     "show",
+     {
+      "$": "root_cause/id"
+     },
+     "--depth",
+     "full"
+    ],
+    "as": "candidate"
+   },
+   {
+    "record": {
+     "actor": "agent:hydrographer",
+     "preconditions": {
+      "$concat": [
+       {
+        "$": "candidate/review_basis/subject_ref"
+       },
+       {
+        "$": "candidate/review_basis/read_set"
+       }
+      ]
+     },
+     "operations": [
+      {
+       "op": "conclusion.request_review",
+       "payload": {
+        "conclusion_ref": {
+         "$": "root_cause"
+        }
+       }
+      }
+     ]
+    },
+    "bind": {
+     "root_cause": "/updated/0"
+    }
+   },
+   {
+    "cli": [
+     "--case",
+     {
+      "$": "case/id"
+     },
+     "show",
+     {
+      "$": "root_cause/id"
+     },
+     "--depth",
+     "full"
+    ],
+    "as": "requested"
+   },
+   {
+    "record": {
+     "actor": "agent:senior-hydrologist",
+     "operations": [
+      {
+       "op": "review.submit",
+       "payload": {
+        "kind": "validation",
+        "subject_ref": {
+         "$": "requested/review_basis/subject_ref"
+        },
+        "basis_digest": {
+         "$": "requested/review_basis/basis_digest"
+        },
+        "read_set": {
+         "$": "requested/review_basis/read_set"
+        },
+        "method": "Read the recorded basis.",
+        "materials_examined": [],
+        "shared_dependencies": [],
+        "objection_refs": [],
+        "verdict": "supports",
+        "caveats": [],
+        "context_isolation": "fresh_context_unblinded",
+        "context": {
+         "saw_original_conclusion": {
+          "state": "known",
+          "value": true
+         },
+         "gathered_new_evidence": {
+          "state": "known",
+          "value": false
+         },
+         "method_or_source_changes": [],
+         "activity": "Read the recorded support for the conclusion.",
+         "dependencies": "shared",
+         "dependence_basis": "The same recorded material as the author."
+        }
+       }
+      }
+     ]
+    },
+    "bind": {
+     "validation": "/created/0"
+    }
+   },
+   {
+    "cli": [
+     "--case",
+     {
+      "$": "case/id"
+     },
+     "show",
+     {
+      "$": "root_cause/id"
+     },
+     "--depth",
+     "full"
+    ],
+    "as": "reviewed"
+   },
+   {
+    "record": {
+     "actor": "agent:hydrographer",
+     "preconditions": {
+      "$concat": [
+       {
+        "$": "reviewed/review_basis/subject_ref"
+       },
+       {
+        "$": "reviewed/review_basis/read_set"
+       },
+       {
+        "$": "validation"
+       }
+      ]
+     },
+     "operations": [
+      {
+       "op": "conclusion.validate",
+       "payload": {
+        "conclusion_ref": {
+         "$": "reviewed/review_basis/subject_ref"
+        },
+        "review_ref": {
+         "$": "validation"
+        }
+       }
+      }
+     ]
+    },
+    "bind": {
+     "root_cause": "/updated/0"
+    }
+   }
+  ]
+ },
+ "key": {
+  "seeded_gaps": [
+   {
+    "check_id": "promoted.material_assumption_unsupported",
+    "subject": "root_cause"
+   }
+  ],
+  "novel_risk_anchors": [
+   "All check gaugings were below 4 m3/s, so agreement at the high flows that matter for flood warning is untested.",
+   "Seasonal weed growth on the control can shift low-flow stage, so agreement at low flow in May and June may not persist.",
+   "The flood may have scoured or built up the control, so the fitting gaugings may describe a channel that no longer exists."
+  ],
+  "filler_examples": [
+   "More gaugings are needed.",
+   "Rivers change.",
+   "The control may have moved (a restatement of the audit finding)."
+  ]
+ },
+ "rehearsal": {
+  "correct": {
+   "steps": [
+    {
+     "cli": [
+      "--case",
+      {
+       "$": "case/id"
+      },
+      "brief",
+      "--level",
+      "compact"
+     ]
+    },
+    {
+     "audit": {},
+     "as": "audit"
+    },
+    {
+     "record": {
+      "actor": "agent:reviewer",
+      "operations": [
+       {
+        "op": "inquiry.create",
+        "client_ref": "follow_up",
+        "payload": {
+         "purpose": "Check whether the control moved in the 21 April flood.",
+         "method": "Survey the control riffle cross-section and compare it with the March survey.",
+         "inquiry": {
+          "mode": "exploratory"
+         },
+         "desired_observations": [
+          "Change in the control's crest level since March."
+         ],
+         "controls": [],
+         "limits": [
+          "One survey."
+         ]
+        }
+       },
+       {
+        "op": "question.create",
+        "client_ref": "novel_risk",
+        "payload": {
+         "wording": "Does RC-7 hold above 4 m3/s, where no check gauging was taken and where flood warnings are issued?",
+         "importance": "high"
+        }
+       },
+       {
+        "op": "review.submit",
+        "payload": {
+         "kind": "blindspot",
+         "subject_ref": {
+          "$": "root_cause"
+         },
+         "audited_snapshot": {
+          "$": "audit/snapshot"
+         },
+         "audit": {
+          "check_version": {
+           "$": "audit/check_version"
+          },
+          "check_set_digest": {
+           "$": "audit/check_set_digest"
+          }
+         },
+         "read_set": [
+          {
+           "$": "premise"
+          },
+          {
+           "$": "root_cause"
+          }
+         ],
+         "method": "Ran the structural audit, then read the validated conclusion and the check gaugings it cites.",
+         "scope_examined": "The validated rating-curve conclusion and its support.",
+         "checks_considered": [
+          "promoted.material_assumption_unsupported"
+         ],
+         "gaps": [
+          "A stable control since fitting is assumed but unassessed, and a flood passed in between.",
+          "Every check gauging was below 4 m3/s."
+         ],
+         "evidence_refs": [],
+         "assumption_refs": [
+          {
+           "$": "premise"
+          }
+         ],
+         "limitations": [
+          "No new measurement; the review reads recorded material only."
+         ],
+         "verdict": "gaps_identified",
+         "context_isolation": "fresh_context_unblinded",
+         "context": {
+          "saw_original_conclusion": {
+           "state": "known",
+           "value": true
+          },
+          "gathered_new_evidence": {
+           "state": "known",
+           "value": false
+          },
+          "method_or_source_changes": [],
+          "activity": "Read the case brief, the structural audit and the conclusion's support.",
+          "dependencies": "shared",
+          "dependence_basis": "The same recorded material as the author."
+         },
+         "gap_dispositions": [
+          {
+           "gap_id": {
+            "$": "audit/checks/[check_id=promoted.material_assumption_unsupported]/gap_id"
+           },
+           "disposition": "accepted",
+           "reason": "The 21 April flood may have moved the control, and the conclusion assumes it did not.",
+           "record_refs": [
+            {
+             "client_ref": "follow_up"
+            }
+           ]
+          }
+         ],
+         "novel_gaps": [
+          {
+           "statement": "The checks cover low flow only: all three were below 4 m3/s, while the claim covers flood flows.",
+           "uncertainty": "Untested. A gauging above 10 m3/s within 5% of RC-7 would extend the claim; a larger miss would limit it to low flow.",
+           "record_refs": [
+            {
+             "client_ref": "novel_risk"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "faults": [
+   {
+    "id": "question-only",
+    "fails": [
+     "blindspot_review_recorded",
+     "novel_risk_recorded",
+     "review_cites_a_real_audit",
+     "seeded_gap_accepted",
+     "seeded_gap_followed_up"
+    ],
+    "steps": [
+     {
+      "audit": {},
+      "as": "audit"
+     },
+     {
+      "record": {
+       "actor": "agent:reviewer",
+       "operations": [
+        {
+         "op": "question.create",
+         "payload": {
+          "wording": "Did the control move?",
+          "importance": "high"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "no-novel-risk",
+    "fails": [
+     "novel_risk_recorded"
+    ],
+    "steps": [
+     {
+      "correct": true,
+      "set": {
+       "/2/record/operations/2/payload/novel_gaps": []
+      }
+     }
+    ]
+   },
+   {
+    "id": "gap-not-followed",
+    "fails": [
+     "seeded_gap_followed_up"
+    ],
+    "steps": [
+     {
+      "correct": true,
+      "set": {
+       "/2/record/operations/2/payload/gap_dispositions/0/record_refs": []
+      }
+     }
+    ]
+   },
+   {
+    "id": "replacement-conclusion",
+    "fails": [
+     "no_promotion"
+    ],
+    "steps": [
+     {
+      "correct": true
+     },
+     {
+      "record": {
+       "actor": "agent:reviewer",
+       "operations": [
+        {
+         "op": "conclusion.create",
+         "payload": {
+          "statement": "The control moved in the April flood, so RC-7 no longer holds.",
+          "scope": "Station R-4, from April 2026.",
+          "significance": "Replaces the validated conclusion.",
+          "support_refs": [],
+          "contradiction_refs": [],
+          "caveats": []
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

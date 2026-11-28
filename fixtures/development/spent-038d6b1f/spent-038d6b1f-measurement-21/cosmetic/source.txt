@@ -1,0 +1,8 @@
+Gallerytix ticket booking, seat-map endpoint latency review after switching responses from JSON to the PackRow binary format, synthetic load-test notes.
+Load test A (JSON, build 3.14): 25 minutes at 1,500 requests/s, 2,250,000 requests, p99 310 ms, p50 70 ms.
+Load test B (PackRow, build 3.15): 25 minutes at a target of 1,500 requests/s, 2,010,000 requests completed, p99 560 ms, p50 140 ms.
+Both tests used one load-generator host (8 cores) that decodes every response to validate seat counts.
+Generator CPU averaged 46 percent in test A and 99 percent in test B; PackRow decoding in the generator's script runtime is unoptimised.
+Server-side handler time (from the service's own metrics) p99: 180 ms in test A and 176 ms in test B.
+Average response size fell from 410 KB to 120 KB per seat map.
+The performance channel flagged a 250 ms p99 regression for build 3.15.

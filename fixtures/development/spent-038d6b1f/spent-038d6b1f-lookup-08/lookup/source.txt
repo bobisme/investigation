@@ -1,0 +1,9 @@
+Larkspur ETL - nightly ingest report (synthetic), cluster lark-east, week of 12-16 November 2026.
+Throughput is in records per second. Sustained is the median over the load phase; peak is the best 60-second window.
+Date | Records loaded | Sustained rec/s | Peak rec/s | Status
+2026-11-12 | 41,280,000 | 3,980 | 6,410 | ok
+2026-11-13 | 40,950,000 | 4,020 | 6,370 | ok
+2026-11-14 | 43,600,000 | 3,910 | 7,140 | ok
+2026-11-15 | 12,300,000 | 3,530 | 5,020 | partial (upstream feed paused)
+2026-11-16 | 39,870,000 | 3,960 | 6,290 | ok
+Weekly sustained median: 3,960 rec/s.

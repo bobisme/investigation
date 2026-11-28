@@ -1,0 +1,8 @@
+Design note for Fernhollow Audio, a small desktop audio editor (synthetic): choosing how third-party effect plugins will run.
+Hard constraints: a crashing plugin must not lose the user's unsaved project; added latency at most 3 ms per plugin at 48 kHz; must run on all three desktop operating systems the editor supports.
+Soft preferences, in order: plugins can be updated without restarting the editor, then plugin authors get a readable crash report, then the plugin SDK is small enough for one developer to maintain.
+Option A, native plugins loaded in-process as shared libraries: 0.1 ms added latency; a plugin crash takes down the editor, losing up to 5 minutes of work since the last autosave.
+Option B, native plugins each run in a helper process with audio exchanged through shared memory: 1.4 ms added latency; the editor survives plugin crashes; hot update and crash reports supported; SDK estimated at 3,000 lines.
+Option C, plugins compiled to a portable bytecode and run by an embedded runtime: 0.6 ms added latency; a faulting plugin is stopped without crashing the editor; hot update and crash reports supported; SDK estimated at 3,000 lines.
+Review: A breaks the crash rule; B and C meet the hard constraints in tests on all three systems and score the same on every stated preference.
+Provisional choice at review: Option B, picked over the equally rated C because the lead developer already knows the shared-memory library.

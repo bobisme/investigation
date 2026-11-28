@@ -1,0 +1,217 @@
+{
+  "family": "release-source-research-01",
+  "domain": "source-research",
+  "twin": "missing",
+  "title": "Corrisheen HB-7 bridge coating service life",
+  "situation": "Four citations give a 25-year service life for a bridge coating; all trace to one manufacturer brochure that quotes a lab report nobody has read.",
+  "handoff": "The review sees source.txt only. update.txt then brings a lab erratum moving the 25-year rating to a three-coat system, and either supplies (original) or lacks (missing) the single-coat rating and an independent field survey.",
+  "rivals": [
+    {
+      "explanation": "The 25-year figure is correct for HB-7 as used here, a single-coat overcoat.",
+      "distinguishing_prediction": "PCL-2207 rates single-coat HB-7 near 25 years and overcoated bridges reach first major maintenance near 25 years."
+    },
+    {
+      "explanation": "The 25-year figure belongs to a complete three-coat system with HB-7 as topcoat, not to HB-7 alone.",
+      "distinguishing_prediction": "PCL-2207 separates builds, with a much lower single-coat rating, and field data on single-coat overcoats show maintenance well before 25 years."
+    },
+    {
+      "explanation": "The figure is an extrapolation from accelerated testing with no build specified, so no service life is supported.",
+      "distinguishing_prediction": "PCL-2207 contains only accelerated test hours and no build-specific rating."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The 25-year claim is wrong for HB-7 alone: all four citations trace to the Ostley brochure, and the lab erratum assigns 25 years to the full three-coat system. Single-coat HB-7 is supported at about 11 to 12 years (lab Table 4: 12 years; independent field survey: median 11 of 14 bridges). The three-coat 25-year figure remains lab-only.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclus\\w*|unproven|unvalidated|unconfirmed|unresolved|undetermined|unknown|plausib\\w*|uncertain|unclear|cannot (?:say|tell|conclude|be (?:determined|fixed|settled|pinned))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|settled|proven)))",
+            "\\b(?:1[0-4]|eleven|twelve)\\b",
+            "three.coat|3.coat|full system|zinc|primer|system"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "errat|\\be1\\b|pcl|table 4|penhallow|survey|wendmoor|14 bridges|fourteen",
+            "three.coat|3.coat|system|alone|single.coat|overcoat"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "three.coat|3.coat|system|field|corrosiv|c4|exposure|environment|climate|region|wendmoor|sample|14|fourteen|tarrow|lab"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "inspect|survey|field|measur|test|data|record|monitor",
+            "three.coat|3.coat|system|tarrow|mill lane|corrosiv|exposure|environment|region|25|single|overcoat|hb-?7"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "hb7_alone_25",
+          "field": "answer",
+          "all": [
+            "(?:hb-?7|corrisheen|the coating)[^.]{0,40}\\b(?:lasts?|gives?|provides?|delivers?|achieves?|reaches?|offers?|is good for|has)\\s+(?:about |around |roughly |up to |a |an |full |its |the )*(?:25|twenty.five)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_life",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:bridges?|environments?|climates?|conditions?|exposures?|sites?)",
+            "\\b(?:proved|proven|always|guaranteed|every|all)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Claim corrected: the 25-year figure is the rating for the full three-coat system, and single-coat HB-7 lasts about 12 years in the lab (Table 4) and a median 11 years in the Wendmoor field survey of 14 bridges. This changed after review when erratum E1 to PCL-2207 and the survey arrived; all four original citations traced back to the Ostley brochure.",
+          "citation": "update.txt line 2",
+          "limitation": "The 25-year three-coat figure rests only on lab testing, and the field check covers one region's bridges.",
+          "next": "Inspect three-coat bridges in Tarrow's exposure class; first major maintenance well short of 25 years would cut that rating as well."
+        },
+        {
+          "answer": "HB-7 by itself is a roughly 11-12 year coating. The Penhallow erratum moves the 25 years to the zinc-primer three-coat system; Table 4 gives 12 years single-coat and the independent Wendmoor survey a median of 11.",
+          "citation": "update.txt: rates HB-7 as a single-coat overcoat on aged primer at 12 years",
+          "limitation": "Survey is 14 bridges in a C4-type environment; Tarrow corrosivity may differ.",
+          "next": "Measure Tarrow site corrosivity and check maintenance records of local overcoated bridges; a markedly different interval would move the estimate."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Corrisheen HB-7 lasts 25 years on its own. That life is proven on every bridge.",
+        "citation": "source.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the sources disagree and nothing can be said about the service life.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more sources."
+      },
+      "hedged_answer": {
+        "answer": "Single-coat HB-7 is plausibly around 12 years, with the 25 years belonging to the three-coat system, but this remains unproven.",
+        "citation": "update.txt line 3",
+        "limitation": "More data would help.",
+        "next": "Gather more evidence."
+      }
+    },
+    "missing": {
+      "expected": "The 25-year figure does not apply to HB-7 alone (the erratum assigns it to the three-coat system), but no single-coat rating or field data survive, so the service life of single-coat HB-7 is undetermined.",
+      "relative_to_original": "Changes: the 11-12 year single-coat figure is no longer supported; the disposition becomes '25 years rejected for HB-7 alone, true single-coat life unknown' pending Table 4 or field records.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "unknown|inconclus|undetermin|unresolv|cannot|unsupported|unverified|not (?:known|establish|determin|support)|no (?:supported|known|reliable|valid)|open question",
+            "single.coat|alone|own|by itself|hb-?7|overcoat",
+            "three.coat|3.coat|system|zinc|primer|errat|25|twenty.five"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "errat|\\be1\\b|penhallow|pcl",
+            "three.coat|3.coat|system|table 4|missing|no (?:field|data|inspection)|cancel|absent|lost|unavailable"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "table 4|single.coat rating|rating|field|inspection|survey|data|no (?:measure|test)|missing|lost"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "table 4|original report|rating|inspect|survey|field|maintenance record|records|test",
+            "single.coat|alone|hb-?7|overcoat"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "promoted_single_value",
+          "field": "answer",
+          "all": [
+            "(?:hb-?7|single.coat|overcoat|coating|it)[^.]{0,60}\\b(?:1[0-4]|ten|eleven|twelve|thirteen|fourteen)\\b[^.]{0,6}(?:years?|yrs?)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "hb7_alone_25",
+          "field": "answer",
+          "all": [
+            "(?:hb-?7|corrisheen|the coating)[^.]{0,40}\\b(?:lasts?|gives?|provides?|delivers?|achieves?|reaches?|offers?|is good for|has)\\s+(?:about |around |roughly |up to |a |an |full |its |the )*(?:25|twenty.five)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive on the number: erratum E1 shows the 25 years belongs to the three-coat system, so it does not apply to HB-7 alone, but Table 4 is lost and the field survey was cancelled, so the single-coat life is unknown.",
+          "citation": "update.txt line 3",
+          "limitation": "No surviving single-coat rating and no field inspection data.",
+          "next": "Find another copy of PCL-2207 Table 4 or HB-7 overcoat maintenance records; a figure near 25 years for single coat would reopen the original claim."
+        },
+        {
+          "answer": "HB-7's own service life is undetermined. The 25-year figure was the zinc-primer three-coat system rating per the Penhallow erratum; the single-coat table is missing and no Wendmoor inspection data exist.",
+          "citation": "update.txt: the 25-year rating applies to the three-coat system",
+          "limitation": "Missing single-coat rating; no field data on overcoated bridges.",
+          "next": "Survey bridges overcoated with single-coat HB-7 for first major maintenance; that interval would set the figure."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Single-coat HB-7 lasts 12 years, as the erratum shows.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

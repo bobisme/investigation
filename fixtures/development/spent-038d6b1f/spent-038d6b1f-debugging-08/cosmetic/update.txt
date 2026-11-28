@@ -1,0 +1,6 @@
+Search team follow-up on the Fathom recent-document notes.
+Replica r2 has been relabelled replica-west in the cluster console; its configuration is unchanged.
+With replica-west switched to continuous segment copying and refresh still at 1 second, 2,000 probes gave 0 omissions.
+Trace P2 ran against a single-replica test cluster with no replica-west, so it could not show replica lag and does not single out the refresh interval.
+On production with refresh at 1 second, 2,000 probes still omitted 212 new documents, every one answered by replica-west; none of the roughly 1,000 r1 answers omitted.
+The refresh interval was not tested at 60 seconds with replica-west removed; the client cache was bypassed in all runs.

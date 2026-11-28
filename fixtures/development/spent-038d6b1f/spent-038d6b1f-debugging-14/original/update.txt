@@ -1,0 +1,5 @@
+Delivery follow-up for the Larchfield Gazette notes.
+Trace D3 was not sent from the rw-2 host: it came from a developer laptop running the rw-2 template code, whose local mail library adds charset utf-8 by default.
+The same 9 November issue resent from the rw-2 host garbled accents in 8 of the 12 seed inboxes, including 6 that are not Postlark.
+With charset=utf-8 added to rw-2's Content-Type header, a further resend from the rw-2 host showed correct accents in all 12 seed inboxes.
+Only the 12 seed inboxes were checked; reader-side clients beyond those 12 were not sampled.

@@ -1,0 +1,4 @@
+Measurement addendum for the Brightfield retry policy.
+Cancelled attempts are not recorded in the per-attempt histogram, and each retry is recorded as a separate attempt, so the metric no longer reflects what callers wait for.
+No end-to-end request durations exist for either week: the API edge access logs were rotated out before anyone exported them.
+End-to-end, caller-visible durations with and without the policy would be needed to judge its effect on p99.

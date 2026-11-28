@@ -1,0 +1,10 @@
+Wrenfield bike-share dock log (synthetic); 24 stations, dock controller firmware 4.6, backend version 12 unless noted.
+Over October, the backend raised 63 bike-missing alerts for bikes that staff later found locked in their docks.
+The backend marks a docked bike missing when no tag-read report for it arrives for 5 minutes; dock reports travel over each station's cellular link.
+Control: a spare dock in the workshop, same firmware and link type, read a parked bike's tag every 30 seconds for 7 days with 0 missed reads.
+Working explanation at review: the RFID tag reader fails in cold, wet weather, so the dock stops reporting the bike.
+Trace W2 lines the 63 alerts up with the city weather feed: 49 of them fall in hours with rain and temperatures under 6 C.
+Hours with rain and temperatures under 6 C made up 22 percent of October.
+Rival: cellular link dropouts stop dock reports reaching the backend, which raises an alert after 5 minutes of silence.
+The 6 stations in the covered transit hall use fibre instead of cellular and raised 0 false alerts; they are also sheltered from rain.
+Station controllers keep a local tag-read log for 14 days and a cellular link-state log for 30 days.

@@ -1,0 +1,9 @@
+Hollis message bus publish latency notes, synthetic broker cluster MB-3 with 3 brokers, average payload 2 KB.
+Change under review: broker-side payload compression enabled for all topics.
+Load generator pulsegen runs 8 publisher threads; each thread sends its next message only after the previous one is acknowledged.
+Before (compression off, 10-minute run): 1,920,000 messages published, publish p99 12.1 ms, achieved rate 3,200 msg/s.
+After (compression on, 10-minute run): 1,310,000 messages published, publish p99 14.0 ms, achieved rate 2,180 msg/s.
+Production peak publish rate is about 5,000 msg/s.
+Broker CPU averaged 48 percent before and 71 percent after; compression runs inline on the single broker thread that owns each partition.
+Disk usage for stored messages fell by about 40 percent with compression on.
+Provisional reading at review: compression costs about 2 ms of publish p99, an acceptable trade for 40 percent less disk.

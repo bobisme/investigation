@@ -1,0 +1,9 @@
+Halvard Lab compute planning note (synthetic). Cluster: 6 nodes with 4 GPUs each; 1 part-time admin (a postdoc with about 3 hours per week for it).
+Hard constraints: no paid licence; runs on the existing 6 nodes; a running job can be paused or requeued when a deadline job arrives (preemption).
+Soft preferences: least admin time; students can learn it in an afternoon; fair sharing between the 4 project groups.
+Option A, Brindle queue (fictional): single config file, first-in-first-out queue with a priority flag, supports requeue on preemption; admin estimate 1 hour per week.
+Option B, Cobble fair-share scheduler (fictional): per-group shares, preemption, accounting database; admin estimate 3 hours per week; needs a small database service on the head node.
+Option C, shared booking calendar: students reserve whole nodes by the day; no preemption; admin estimate 0.5 hours per week.
+Option C fails the preemption constraint and is out.
+Fairness trial over 2 weeks: Brindle with priority flags gave the 4 groups 31, 27, 22 and 20 percent of GPU-hours; a replay of the same jobs under Cobble gave 26, 25, 25 and 24 percent.
+Provisional choice at review: Option A, Brindle, because it meets every hard constraint at the least admin time; the fairness gap was judged tolerable.

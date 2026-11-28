@@ -1,0 +1,5 @@
+Change to the backup requirements, received after review and before acceptance.
+The office's professional indemnity insurer now requires backups that cannot be altered or deleted by anyone, office admins included, for 7 years (new hard criterion).
+Stratum Vault's retention-lock tier keeps each version immutable for a chosen period of up to 10 years and costs 79 per month for 400 GB, within the 90 budget; the standard tier allows deletion.
+A restore test on the retention-lock tier took 2 h 55 min for the same 14 GB day, inside the 4-hour limit.
+The NAS snapshots and the offsite weekly drive can both be deleted or overwritten by an office admin, and the USB drives are reused weekly.

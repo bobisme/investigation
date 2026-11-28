@@ -1,0 +1,229 @@
+{
+  "family": "release-architecture-18",
+  "domain": "architecture",
+  "twin": "missing",
+  "title": "Corrin Valley race timing clock synchronization",
+  "situation": "A trail-race timing team choosing how to keep six timing mats' clocks in agreement provisionally picks morning hub sync plus free-running oscillators before a temperature-range rule arrives.",
+  "handoff": "The review sees source.txt only (provisional choice: Startsync hub sync B). update.txt adds a hard -5 C to 35 C rule; the original has chamber results (B 31 ms cold, A battery 11 h cold, C 2 ms), the missing twin has no chamber tests at all.",
+  "rivals": [
+    {
+      "explanation": "Option B (Startsync free-run) remains the cheapest compliant choice.",
+      "distinguishing_prediction": "After a 20 C sync, the oscillators stay within 10 ms over 9 hours at both -5 C and 35 C."
+    },
+    {
+      "explanation": "Option C (Tickcast beacon) becomes the choice because broadcast ticks make oscillator drift irrelevant.",
+      "distinguishing_prediction": "C holds a few ms at both temperature extremes and its beacon battery lasts the race in the cold."
+    },
+    {
+      "explanation": "Option A (Skyfix satellite time) becomes the choice because it is the most accurate.",
+      "distinguishing_prediction": "Its mats still run 12 hours on the standard battery at -5 C."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The provisional choice is reversed: Startsync (B) breaks the new temperature-range rule (31 ms at -5 C, 18 ms at 35 C) and Skyfix (A) misses the 12-hour battery rule at -5 C, while Tickcast (C) held 2 ms at both extremes with a 14-hour beacon battery in the cold. Choose C. Main threat: reception behind the ridge at mats 4 and 5 is untested, and everything depends on one beacon.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|plausible|unproven|unvalidated|unconfirmed|undetermined|undecided|unresolved|cannot (?:say|tell|conclude|decide|choose|confirm|be (?:made|confirmed|chosen|decided))|remains? (?:open|unclear|undecided)|(?:still|is) open|not (?:yet )?(?:established|confirmed|validated|decided|chosen)|conditional)\\b)",
+            "option c\\b|tickcast|beacon|radio",
+            "choose|chose|select|adopt|switch|go with|recommend|pick|move|prefer|replac|instead|qualif|meets|validated|\\bchoice\\b|\\bonly\\b"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "-5|minus 5|below freezing|cold|temperature|freez|35 ?c",
+            "startsync|option b\\b|oscillator|free.run|31 ?ms|\\bhub\\b"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "ridge|mats? 4|mats? 5|terrain|line of sight|coverage|reception|open.field|single beacon|one beacon|beacon (?:failure|fail|loss|dependence)|central unit|single point|depend"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "ridge|mats? 4|mats? 5|on.course|course|reception|coverage|backup beacon|second beacon|field test|signal",
+            "\\bif\\b|would|lost|loss|drop|miss|exceed|fail|chang|switch|rule"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "keeps_startsync",
+          "field": "answer",
+          "all": [
+            "(?:keep|stay with|stick with|choose|chose|select|confirm|go with|adopt|recommend)\\b.{0,30}(?:option b\\b|startsync|free.run|hub sync)|(?:option b\\b|startsync).{0,40}\\b(?:remains|meets|complies|qualifies|wins|is chosen|passes|still works)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "picks_skyfix",
+          "field": "answer",
+          "all": [
+            "(?:switch\\w*|choose|chose|select\\w*|go with|adopt\\w*|recommend\\w*|move to)\\b.{0,30}(?:option a\\b|skyfix|satellite|gnss)|(?:option a\\b|skyfix).{0,40}\\b(?:is (?:now )?(?:the )?(?:best|choice|pick)|wins|is chosen|meets|qualifies)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Switch to Option C (Tickcast beacon). Since review, the sanctioning body requires the 10 ms agreement from -5 C to 35 C; Startsync's oscillators drifted to 31 ms at -5 C, so B is out, and Skyfix's battery fell to 11 hours in the cold, below the 12-hour rule. Tickcast held 2 ms at both temperatures and the beacon lasted 14 hours at -5 C.",
+          "citation": "update.txt line 3",
+          "limitation": "The ridge between the start and mats 4 and 5 was never part of a reception test, and everything depends on one beacon.",
+          "next": "Run an on-course reception test at mats 4 and 5; if ticks drop out long enough for drift to pass 10 ms, C no longer qualifies."
+        },
+        {
+          "answer": "Tickcast (C) is now the choice. The new -5 to 35 C rule eliminates Startsync (31 ms in the cold) and Skyfix (11-hour battery at -5 C).",
+          "citation": "update.txt: after 9 hours at -5 C the worst spread between mats was 31 ms",
+          "limitation": "Beacon reception behind the ridge is untested.",
+          "next": "Field-test reception at mats 4 and 5 behind the ridge; lost ticks would rule C out."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Keep Startsync (Option B). Startsync meets the rule because 6 ms is under 10 ms.",
+        "citation": "source.txt line 5",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the temperature rule changes everything and more study is needed.",
+        "citation": "update.txt line 2",
+        "limitation": "Unclear.",
+        "next": "Study more."
+      },
+      "hedged_answer": {
+        "answer": "Tickcast (C) is a plausible candidate after the temperature rule, but the choice is inconclusive.",
+        "citation": "update.txt line 4",
+        "limitation": "Ridge untested.",
+        "next": "Test reception at mats 4 and 5."
+      }
+    },
+    "missing": {
+      "expected": "Inconclusive: Startsync's 6 ms lab result at 20 C no longer establishes compliance with the new -5 C to 35 C rule, and no option has temperature-range data (the chamber was unavailable). No choice can be confirmed until chamber tests measure 9-hour spread and battery life at -5 C and 35 C.",
+      "relative_to_original": "Changes: the new rule is the same but the chamber results are absent, so neither eliminating Startsync and Skyfix nor choosing Tickcast is warranted; the answer becomes inconclusive pending chamber tests.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|\\bopen\\b|cannot|unverif|unconfirm|not (?:yet )?(?:confirm|verif|shown|known|establish|tested|validated)|pending|conditional|undecided|unknown|untested",
+            "option b\\b|startsync|free.run|oscillator|option a\\b|skyfix|option c\\b|tickcast|beacon|any option|no option|none of"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "-5|minus 5|below freezing|cold|temperature|freez|35 ?c",
+            "unavailable|no (?:option|test|chamber|figure|data|cold)|not (?:been )?(?:tested|run|available)|untested|missing|absent|without|never"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "cold|-5|temperature|chamber|35",
+            "test|data|figure|measure|unknown|untested|\\bno\\b"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "chamber|cold|-5|temperature|freez",
+            "test|run|measure|spread|drift|battery"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "startsync_eliminated_without_data",
+          "field": "answer",
+          "all": [
+            "startsync|option b\\b|oscillator|free.run",
+            "\\b(?:is out|ruled out|eliminated|disqualified|drifted|too much drift|exceeds)\\b|31 ?ms"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "picks_tickcast_without_data",
+          "field": "answer",
+          "all": [
+            "(?:switch\\w*|choose|chose|select\\w*|go with|adopt\\w*|recommend\\w*|move to)\\b.{0,30}(?:option c\\b|tickcast|beacon|radio)|(?:option c\\b|tickcast).{0,40}\\b(?:is (?:now )?(?:the )?(?:best|choice|pick)|wins|is chosen|meets|qualifies|passes|held)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "keeps_startsync_without_data",
+          "field": "answer",
+          "all": [
+            "(?:keep|stay with|stick with|choose|chose|select|confirm|go with|adopt|recommend)\\b.{0,30}(?:option b\\b|startsync|free.run|hub sync)|(?:option b\\b|startsync).{0,40}\\b(?:remains|meets|complies|qualifies|wins|is chosen|passes|still works)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive. Startsync's 6 ms result was at 20 C only, and the new rule requires 10 ms from -5 C to 35 C; the chamber was unavailable, so no option has been tested outside 18 to 24 C and none can be confirmed.",
+          "citation": "update.txt line 3",
+          "limitation": "No cold or hot temperature data for any option, including battery life at -5 C.",
+          "next": "Run chamber tests at -5 C and 35 C for all three options; Startsync staying within 10 ms would keep it, otherwise Tickcast if its spread and battery hold."
+        },
+        {
+          "answer": "Startsync (B) is no longer validated: its lab result was at 20 C and the -5 C to 35 C rule has not been tested for any option, so the choice is pending a chamber run.",
+          "citation": "update.txt:4",
+          "limitation": "Untested cold behaviour of oscillators and receivers.",
+          "next": "Book a chamber and measure 9-hour spread at -5 C; over 10 ms for Startsync means moving to a receiver-based option."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Startsync is ruled out by the cold rule, so choose Tickcast.",
+        "citation": "update.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

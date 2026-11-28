@@ -1,0 +1,5 @@
+Change to the API requirements, received after review and before acceptance.
+A new labelling rule requires that a corrected allergen entry on any recipe be served to every user within 60 seconds of the edit (new hard criterion).
+Edge caching: a tag-based purge on edit was tested 50 times; the corrected recipe was served everywhere within 4 to 22 seconds; purges are included in the 25 per month.
+Larder: the app deletes the cache entry on edit; in 50 tests the corrected recipe was served within 1 second.
+In-process cache: the other servers' caches cannot be cleared on edit, so a corrected entry can be served stale for the full 10-minute lifetime; cutting the lifetime to 60 seconds drops the hit rate to 22 percent and raises p95 to 240 ms.

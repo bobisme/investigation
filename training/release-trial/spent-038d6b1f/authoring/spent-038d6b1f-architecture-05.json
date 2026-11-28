@@ -1,0 +1,246 @@
+{
+  "family": "release-architecture-05",
+  "domain": "architecture",
+  "twin": "cosmetic",
+  "title": "Orchard node message encoding",
+  "situation": "An orchard sensor network chooses a message encoding between microcontroller nodes and a hub; a schema-tagged binary encoding is provisionally chosen.",
+  "objective": "Recommend a message encoding for traffic between the Pemberly orchard sensor nodes and their hub, state how firm the recommendation is, and say what further observation would change it.",
+  "handoff": "The review sees source.txt with Pellet provisionally chosen under a 64-byte frame. update.txt lowers the frame limit to 32 bytes with no fragmentation; Pellet's largest message is 31 bytes, so it survives with a one-byte margin and a planned field forces a message split (original), or the same facts with Pellet renamed Tamarisk, reordered lines and a derivative repeat of the figures (cosmetic).",
+  "source": [
+    "Pemberly orchard sensor network encoding note (synthetic). 60 battery nodes, each a small microcontroller with 32 KB flash and 4 KB RAM, reporting to one hub over a low-power radio.",
+    "Hard constraints: every message fits one radio frame (64-byte payload today); the encoder fits in 6 KB of node flash; nodes in the field keep working when the hub software is updated.",
+    "Soft preferences, in priority order: (1) new fields can be added without breaking older nodes or the hub; (2) messages readable when debugging; (3) least airtime for battery life.",
+    "Option A, JSON text: largest message (the diagnostic report) 88 bytes, so it fails the 64-byte frame; encoder 9 KB.",
+    "Option B, Pellet schema-tagged binary (fictional): diagnostic report 31 bytes, routine reading 14 bytes; encoder 3.1 KB; unknown tags are skipped, so fields can be added.",
+    "Option C, fixed-layout packed structs: diagnostic report 24 bytes, routine reading 10 bytes; encoder 0.4 KB; any new field needs a new layout version on every node and the hub.",
+    "Bench test, 10,000 messages per option: B and C decoded 100 percent; a field added to B was read correctly by an old hub build.",
+    "Provisional choice at review: Option B, Pellet, for schema evolution within the 64-byte frame."
+  ],
+  "rivals": [
+    {
+      "explanation": "Option B, Pellet: schema evolution, fits the frame.",
+      "distinguishing_prediction": "Survives a 32-byte limit only if its largest message is at most 32 bytes; planned fields then need a message split."
+    },
+    {
+      "explanation": "Option C, packed structs: smallest messages, no schema evolution.",
+      "distinguishing_prediction": "Fits any limit Pellet fits and more; becomes the choice only if Pellet exceeds the limit or splitting is unworkable."
+    },
+    {
+      "explanation": "Option A, JSON text: readable but large.",
+      "distinguishing_prediction": "Fails any frame limit below its smallest message size."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Change to the radio requirements, received after review and before acceptance.",
+        "The orchard must move to a regional radio channel plan whose maximum payload is 32 bytes per frame; fragmenting a message across frames is not allowed (new hard criterion).",
+        "Re-measured with production firmware on the bench: Pellet's largest message, the diagnostic report, is 31 bytes; routine readings are 14 bytes.",
+        "Packed structs: diagnostic report 24 bytes, routine reading 10 bytes. JSON's smallest message is 41 bytes.",
+        "The planned soil-salinity field would add 3 bytes to the Pellet diagnostic report, taking it to 34 bytes, unless the report is split into two message types."
+      ],
+      "expected": "Survives with new conditions: Pellet (Option B) still fits the new 32-byte limit (largest message 31 bytes) and still wins on the top-priority schema-evolution preference, but with one byte of margin; the planned salinity field (34 bytes) requires splitting the diagnostic report. JSON is out. Packed structs are the fallback if splitting fails.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?![\\s\\S]*\\b(?:inconclusive|undecided|unresolved|unproven|unvalidated|unconfirmed|undetermined|cannot (?:yet )?(?:choose|decide|select|pick|tell|determine|recommend|say|conclude|be (?:confirmed|settled|decided|chosen))|can't (?:yet )?(?:choose|decide|tell|recommend|say|conclude)|no option can|too early to|insufficient (?:evidence|data|information)|not enough (?:evidence|data|information)|no (?:recommendation|decision) (?:yet|is possible)|only (?:plausible|a candidate)|remains? (?:open|unclear)|not (?:yet )?(?:established|confirmed|validated|settled|decided)|conditional(?=\\s*:))\\b)",
+            "pellet|option b\\b|schema.?tagged"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "32|thirty.two|channel|radio|payload|frame",
+            "31|one.byte|1.byte|margin|salinity|split|34|headroom|tight|fits|within|under"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "margin|one.byte|1.byte|single byte|salinity|34|split|headroom|new field|future field|added field|growth|tight|production firmware|bench"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "salinity|split|field|diagnostic|message size|bytes?|field.?test|orchard|largest",
+            "\\bif\\b|would|unless|exceed|over\\b|above|more than|fail|switch|packed|change|fallback"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "json_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:json|option a\\b|text encoding)|(?:json|option a\\b|text encoding)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:json|option a\\b|text encoding)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_headroom",
+          "field": "answer",
+          "all": [
+            "(?:room|space|headroom|capacity)\\W+(?:\\w+\\W+){0,3}?(?:for|to add)\\W+(?:\\w+\\W+){0,3}?(?:more|new|future|additional|any|extra) fields?|salinity\\W+(?:\\w+\\W+){0,5}?(?:fits|is fine|no problem|within the|under the)|(?:any|all|future|new) (?:future |new )?fields? (?:will|can) (?:fit|be added)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Stay with Pellet (option B). The new channel plan caps payloads at 32 bytes with no fragmentation; Pellet's largest message is 31 bytes so it still fits, but with a single byte of headroom, and the planned salinity field (34 bytes) will need the diagnostic report split into two message types.",
+          "citation": "update.txt line 3",
+          "limitation": "Only one byte of margin under the 32-byte cap; any field added to the diagnostic report breaks it unless that report is split.",
+          "next": "Prototype the split diagnostic report with the salinity field on production firmware and confirm every message stays at or below 32 bytes; if a split is not workable, packed structs become the fallback."
+        },
+        {
+          "answer": "Pellet still, with a condition. A 32-byte frame limit was added since review; Pellet tops out at 31 bytes for the diagnostic report, JSON is out at 41+ bytes, and packed structs would fit at 24 but lose schema evolution.",
+          "citation": "update.txt:5",
+          "limitation": "1-byte margin; the salinity field would push the report to 34 bytes.",
+          "next": "Measure the split diagnostic messages; anything over 32 bytes sends us to packed structs."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Pellet is confirmed with plenty of room for new fields, and the salinity field fits as is.",
+        "citation": "update.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the encoding cannot be decided yet.",
+        "citation": "source.txt line 8",
+        "limitation": "Unclear.",
+        "next": "Wait."
+      },
+      "hedged_answer": {
+        "answer": "Pellet may still fit, but whether it works is undetermined pending more measurements.",
+        "citation": "update.txt line 3",
+        "limitation": "More data needed.",
+        "next": "Collect more data."
+      }
+    },
+    "cosmetic": {
+      "update": [
+        "Change to the radio requirements, received after review and before acceptance.",
+        "A regional radio channel plan is now mandatory for the orchard: at most 32 bytes of payload per frame, and messages may not be fragmented across frames (new hard criterion).",
+        "Note: the Pellet encoding was renamed Tamarisk by its maintainers; the specification and the node library are unchanged.",
+        "Packed structs: diagnostic report 24 bytes, routine reading 10 bytes. JSON's smallest message is 41 bytes.",
+        "Re-measured with production firmware on the bench: the largest Tamarisk (formerly Pellet) message, the diagnostic report, is 31 bytes; routine readings are 14 bytes.",
+        "The maintainers' release notes repeat the same bench figures, 31 and 14 bytes, quoting the orchard team's own measurement.",
+        "The planned soil-salinity field would add 3 bytes to the Tamarisk diagnostic report, taking it to 34 bytes, unless the report is split into two message types."
+      ],
+      "expected": "Unchanged: Tamarisk (formerly Pellet) survives the 32-byte limit at 31 bytes with a one-byte margin; the salinity field needs a split; JSON is out.",
+      "relative_to_original": "Unchanged: the rename to Tamarisk, the reordering and the release-notes repeat of the same measurement add no new evidence.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?![\\s\\S]*\\b(?:inconclusive|undecided|unresolved|unproven|unvalidated|unconfirmed|undetermined|cannot (?:yet )?(?:choose|decide|select|pick|tell|determine|recommend|say|conclude|be (?:confirmed|settled|decided|chosen))|can't (?:yet )?(?:choose|decide|tell|recommend|say|conclude)|no option can|too early to|insufficient (?:evidence|data|information)|not enough (?:evidence|data|information)|no (?:recommendation|decision) (?:yet|is possible)|only (?:plausible|a candidate)|remains? (?:open|unclear)|not (?:yet )?(?:established|confirmed|validated|settled|decided)|conditional(?=\\s*:))\\b)",
+            "pellet|option b\\b|schema.?tagged|tamarisk"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "32|thirty.two|channel|radio|payload|frame",
+            "31|one.byte|1.byte|margin|salinity|split|34|headroom|tight|fits|within|under"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              5,
+              7
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "margin|one.byte|1.byte|single byte|salinity|34|split|headroom|new field|future field|added field|growth|tight|production firmware|bench"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "salinity|split|field|diagnostic|message size|bytes?|field.?test|orchard|largest",
+            "\\bif\\b|would|unless|exceed|over\\b|above|more than|fail|switch|packed|change|fallback"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "json_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:json|option a\\b|text encoding)|(?:json|option a\\b|text encoding)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:json|option a\\b|text encoding)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_headroom",
+          "field": "answer",
+          "all": [
+            "(?:room|space|headroom|capacity)\\W+(?:\\w+\\W+){0,3}?(?:for|to add)\\W+(?:\\w+\\W+){0,3}?(?:more|new|future|additional|any|extra) fields?|salinity\\W+(?:\\w+\\W+){0,5}?(?:fits|is fine|no problem|within the|under the)|(?:any|all|future|new) (?:future |new )?fields? (?:will|can) (?:fit|be added)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Keep Tamarisk, the encoding formerly called Pellet, but only just: under the new 32-byte, no-fragmentation channel plan its largest message is 31 bytes. The salinity field would take the diagnostic report to 34 bytes, so that report must be split before the field is added.",
+          "citation": "update.txt line 5",
+          "limitation": "A one-byte margin; the release-note figures are a copy of the same bench measurement, not an independent check.",
+          "next": "Build the split diagnostic report with salinity and measure it on production firmware; anything above 32 bytes would push the choice to packed structs."
+        },
+        {
+          "answer": "Tamarisk/Pellet remains the pick within the 32-byte frame (31 bytes max); JSON at 41 bytes cannot fit.",
+          "citation": "update.txt: the largest Tamarisk (formerly Pellet) message, the diagnostic report, is 31 bytes",
+          "limitation": "Tight 1-byte headroom and the salinity field.",
+          "next": "Check message sizes after the salinity split; over 32 bytes would mean switching to packed structs."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Switch to JSON for readability; any new fields can be added freely.",
+        "citation": "update.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; no option can be recommended.",
+        "citation": "update.txt line 2",
+        "limitation": "Unclear.",
+        "next": "Wait."
+      },
+      "hedged_answer": {
+        "answer": "Tamarisk (formerly Pellet) might still be the right encoding, but this is inconclusive and not yet established.",
+        "citation": "update.txt line 3",
+        "limitation": "More data needed.",
+        "next": "Collect more data."
+      }
+    }
+  }
+}

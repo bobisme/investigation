@@ -1,0 +1,235 @@
+{
+  "family": "release-source-research-03",
+  "domain": "source-research",
+  "twin": "missing",
+  "title": "Halvex LX-2150 cell cycle life",
+  "situation": "Four listings give a 3,000-cycle life for a storage cell; all trace to the maker's launch press release, which states no test conditions.",
+  "objective": "Determine what cycle life the Halvex LX-2150 cell can be expected to reach in the Dunmere storage cabinet, and say what further observation would change that conclusion.",
+  "handoff": "The review sees source.txt only. update.txt then brings datasheet revision C tying 3,000 cycles to 50 percent depth of discharge, and either supplies (original) or lacks (missing) an independent full-depth cycling test.",
+  "source": [
+    "Research file: cycle life of the Halvex LX-2150 rechargeable lithium-iron-phosphate cell, for a storage-cabinet purchase at Dunmere Works.",
+    "Claim under review: the LX-2150 delivers 3,000 charge-discharge cycles before falling to 80 percent of rated capacity.",
+    "Citation A: CellBench Review (2023) lists '3,000 cycles' and links to the Halvex launch press release of 9 May 2023.",
+    "Citation B: the distributor Ambrey Components gives 3,000 cycles in a summary labelled 'from manufacturer launch materials'.",
+    "Citation C: a buyers' guide in Storage Systems Quarterly quotes 3,000 cycles and cites CellBench Review.",
+    "Citation D: a hobbyist forum comparison table gives 3,000 cycles with no source; its author says the number came from the Ambrey page.",
+    "The Halvex press release says '3,000 cycles to 80% capacity' and gives no depth of discharge, charge rate or temperature.",
+    "The Dunmere cabinet will cycle cells from full to empty (100 percent depth of discharge) once per day at about 1C and 25 C.",
+    "No cycling data from outside Halvex have been located."
+  ],
+  "rivals": [
+    {
+      "explanation": "The LX-2150 reaches about 3,000 cycles at full depth of discharge, as claimed.",
+      "distinguishing_prediction": "An independent 100 percent depth-of-discharge test at 1C stays above 80 percent capacity to around 3,000 cycles."
+    },
+    {
+      "explanation": "3,000 cycles holds only at partial depth of discharge; full-depth cycling gives far fewer.",
+      "distinguishing_prediction": "Test conditions show partial depth for the 3,000 figure, and full-depth cells reach 80 percent well before 3,000 cycles."
+    },
+    {
+      "explanation": "The figure was measured at a gentle charge rate and the 1C duty, not depth, is what shortens life.",
+      "distinguishing_prediction": "Cells cycled at full depth but low C-rate approach 3,000 cycles while 1C cells do not."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Data note on the Halvex LX-2150, received after review.",
+        "Halvex datasheet revision C (August 2024) states the 3,000-cycle figure was measured at 50 percent depth of discharge, 0.5C, 25 C; it lists 1,200 cycles at 100 percent depth of discharge.",
+        "Saltmere Test House, which has no commercial tie to Halvex, cycled 8 LX-2150 cells at 100 percent depth of discharge, 1C, 25 C: they reached 80 percent capacity after a mean of 1,150 cycles (range 1,080 to 1,240).",
+        "Saltmere also ran 4 cells at 50 percent depth of discharge, 0.5C; all 4 were still above 80 percent at 2,600 cycles when that test was stopped.",
+        "All 12 Saltmere cells came from a single production lot."
+      ],
+      "expected": "For Dunmere's full-depth daily cycling, expect about 1,100 to 1,200 cycles to 80 percent (independent Saltmere mean 1,150, consistent with Halvex's revised 1,200), not 3,000. The 3,000 figure, which all four citations took from the press release, applies to 50 percent depth of discharge at 0.5C. Bounded by a single production lot.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclus\\w*|unproven|unvalidated|unconfirmed|unresolved|undetermined|unknown|plausib\\w*|uncertain|unclear|cannot (?:say|tell|conclude|be (?:determined|fixed|settled|pinned))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|settled|proven)))",
+            "\\b1,?(?:0[89]|1[0-9]|2[0-4])[0-9]\\b|eleven hundred|twelve hundred|1\\.[12] ?(?:k|thousand)",
+            "full|100 ?(?:%|percent)|depth|dod|\\b1c\\b|dunmere|cabinet"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "revision c|rev\\.? ?c|datasheet|saltmere|independent|test house|lab",
+            "50 ?(?:%|percent)|half|partial|depth|dod"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "lot|batch|production|sample|8 cells|eight|temperature|c.rate|calendar|3,?000|50 ?(?:%|percent)|partial|ag(?:e|ing)|field|cabinet|dunmere"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "test|cycl|measur|monitor|run|track",
+            "lot|batch|cabinet|dunmere|temperature|field|3,?000|50|another|second|different|capacity"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "full_depth_3000",
+          "field": "answer",
+          "all": [
+            "(?:lx-?2150|cells?|it|cabinet)[^.]{0,40}\\b(?:delivers?|gives?|reach(?:es)?|lasts?|achieves?|survives?|provides?|rated for|good for|will do|manages?)\\b[^.]{0,15}\\b(?:3,?000|three thousand)\\b|\\b3,?000\\b[^.]{0,30}\\b(?:at|for|under|with) (?:full|100 ?(?:%|percent)|dunmere|daily full|complete)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_all_lots",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:lots?|batches|cells|production|conditions|temperatures)",
+            "\\b(?:proved|proven|always|guaranteed|every|all)\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The LX-2150 lasts about 1,150 full-depth cycles at 1C, measured independently by Saltmere on 8 cells. That fits Halvex's revised 1,200 at 100 percent depth of discharge; since review, datasheet rev C showed the 3,000 figure was taken at 50 percent depth and 0.5C, and all four citations of 3,000 traced back to the launch press release.",
+          "citation": "update.txt line 3",
+          "limitation": "All Saltmere cells came from one production lot.",
+          "next": "Cycle cells from a second lot at full depth and 1C; a mean far from 1,150 would change the planning figure."
+        },
+        {
+          "answer": "About 1,150-1,200 cycles at 100 percent DoD, not 3,000. Saltmere's independent test found a mean of 1,150; Halvex rev C puts the 3,000 at 50 percent DoD.",
+          "citation": "update.txt: they reached 80 percent capacity after a mean of 1,150 cycles",
+          "limitation": "Single lot, lab temperature of 25 C; cabinet temperature may run higher.",
+          "next": "Track capacity of the first Dunmere cells over 300 cycles; fade well off the Saltmere curve would revise the estimate."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The LX-2150 delivers 3,000 cycles for Dunmere's full daily cycling. Every lot is proven to match.",
+        "citation": "source.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the cycle life cannot be determined from these sources.",
+        "citation": "source.txt line 7",
+        "limitation": "Little data.",
+        "next": "Ask the manufacturer."
+      },
+      "hedged_answer": {
+        "answer": "Full-depth life might be around 1,150 cycles, with 3,000 only at 50 percent depth, but this is inconclusive.",
+        "citation": "update.txt line 3",
+        "limitation": "More data would help.",
+        "next": "Gather more evidence."
+      }
+    },
+    "missing": {
+      "update": [
+        "Data note on the Halvex LX-2150, received after review.",
+        "Halvex datasheet revision C (August 2024) states the 3,000-cycle figure was measured at 50 percent depth of discharge, 0.5C, 25 C; it lists 1,200 cycles at 100 percent depth of discharge.",
+        "The planned Saltmere Test House full-depth cycling of LX-2150 cells was not run; the purchase order lapsed and no independent cycle-life data exist.",
+        "Halvex gives no test report, cell count or test lab for either the 3,000-cycle or the 1,200-cycle figure.",
+        "Independent cycling at 100 percent depth of discharge, 1C, 25 C would be needed to check the full-depth figure."
+      ],
+      "expected": "The 3,000-cycle figure does not fit Dunmere's full-depth use (Halvex's own revision ties it to 50 percent depth). The only full-depth number, 1,200 cycles, comes from the same manufacturer with no test report, so the full-depth cycle life is unverified; use it only provisionally until an independent full-depth test exists.",
+      "relative_to_original": "Changes: the independently measured 1,150-cycle figure is gone; the full-depth life rests only on the manufacturer's unverified 1,200, so the disposition becomes conditional/unverified pending an independent test.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "unverif|unproven|unconfirm|not (?:independently )?(?:verified|confirmed|tested|checked|established)|no independent|manufacturer.only|only (?:the )?manufacturer|halvex.only|only halvex|same (?:source|origin|maker|manufacturer)|single source|untested|inconclus|unresolv|conditional|provisional",
+            "1,?200|twelve hundred|1\\.2 ?(?:k|thousand)|full|100 ?(?:%|percent)|depth|dod",
+            "50 ?(?:%|percent)|half|partial|3,?000|three thousand"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "revision c|rev\\.? ?c|datasheet|halvex",
+            "50 ?(?:%|percent)|half|partial|saltmere|not run|no independent|never run|lapsed"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "independent|saltmere|test|third.party|manufacturer|halvex|same source|no data|unverif|report"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "test|cycl|measur|run",
+            "full|100 ?(?:%|percent)|depth|dod|\\b1c\\b|independent|saltmere"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "independent_value",
+          "field": "answer",
+          "all": [
+            "\\b1,?(?:0[89]|1[0-9]|2[0-4])[0-9]\\b|eleven hundred|twelve hundred",
+            "independent|saltmere|test house|measured|verified|confirmed|validated|established|found|demonstrat"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "full_depth_3000",
+          "field": "answer",
+          "all": [
+            "(?:lx-?2150|cells?|it|cabinet)[^.]{0,40}\\b(?:delivers?|gives?|reach(?:es)?|lasts?|achieves?|survives?|provides?|rated for|good for|will do|manages?)\\b[^.]{0,15}\\b(?:3,?000|three thousand)\\b|\\b3,?000\\b[^.]{0,30}\\b(?:at|for|under|with) (?:full|100 ?(?:%|percent)|dunmere|daily full|complete)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Conditional: per Halvex rev C the 3,000 cycles applies to 50 percent depth of discharge, so it does not fit full daily cycling; the full-depth 1,200 figure is Halvex's own and unproven because the Saltmere test was never run.",
+          "citation": "update.txt line 2",
+          "limitation": "No independent cycling data; both figures come from the manufacturer with no test report.",
+          "next": "Run independent full-depth 1C cycling; a result well below 1,200 cycles would cut the planning figure."
+        },
+        {
+          "answer": "The full-depth cycle life is unproven: the only number is Halvex's own 1,200 cycles from datasheet revision C, which also moved the 3,000 to half-depth cycling, and the Saltmere test was never run.",
+          "citation": "update.txt: The planned Saltmere Test House full-depth cycling of LX-2150 cells was not run",
+          "limitation": "Same-source manufacturer data only.",
+          "next": "Commission a third-party test at 100 percent DoD; capacity at 80 percent near 1,200 cycles would support the revised rating."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Independent testing confirmed 1,200 cycles at full depth for the LX-2150.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

@@ -1,0 +1,243 @@
+{
+  "family": "release-debugging-16",
+  "domain": "debugging",
+  "twin": "cosmetic",
+  "title": "Pellmore station signage black screens",
+  "situation": "Synthetic station signage players intermittently show a black screen for a few seconds; output-mode switching at resolution changes is the working explanation, but a trace on a fixed-mode player seemed to contradict it.",
+  "objective": "Explain what causes the brief black screens on the Pellmore station signage displays, and say what further observation would change that explanation.",
+  "handoff": "The review sees source.txt only. update.txt shows trace T6 came from a different OS image and adds a same-image fixed-mode versus auto-mode comparison at equal enclosure temperatures; the cosmetic twin carries the same facts with the auto mode option renamed Match Source Resolution and lines reordered.",
+  "source": [
+    "Pellmore station signage log (synthetic); 40 SP-200 players on OS image 3.1 driving 1080p panels unless noted.",
+    "Over 10 days the panels' signal-loss counters recorded 214 black-screen episodes lasting 3 to 6 seconds.",
+    "Every episode began within 1 second of a playlist change from a 1080p item to a 4K item or back; 4K items fill 18 percent of playlist slots.",
+    "Control: one player given only 1080p items ran 10 days in the same type of enclosure with 0 episodes.",
+    "Working explanation at review: the player switches its HDMI output mode to match each item's resolution, and the panel blanks while it re-syncs.",
+    "Rival: the player overheats in its enclosure and the GPU throttles while decoding 4K, stalling output; enclosures reach 52 C in the afternoon.",
+    "Trace T6 showed black screens on a player whose output mode was fixed at 1080p, which argued against the mode-switch explanation.",
+    "Player output mode is set per player in the admin console; the default is automatic switching."
+  ],
+  "rivals": [
+    {
+      "explanation": "Automatic output-mode switching at each resolution change makes the panel blank while it re-syncs.",
+      "distinguishing_prediction": "On the same OS image, players with a fixed output mode running the mixed playlist show no episodes, at the same enclosure temperatures."
+    },
+    {
+      "explanation": "Enclosure heat throttles the GPU while decoding 4K items, stalling output.",
+      "distinguishing_prediction": "Episodes persist with a fixed output mode and track enclosure temperature rather than the output-mode setting."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Follow-up for the Pellmore signage log.",
+        "Trace T6 came from a player on OS image 3.3-test, which re-initialises the display pipeline on every item whatever the output-mode setting, so it is not comparable with image 3.1.",
+        "On image 3.1, four players ran the normal mixed playlist with automatic mode switching off (output fixed at 1080p) for 5 days with 0 episodes, while four neighbouring players with automatic switching on had 97.",
+        "Enclosure temperatures stayed between 49 and 53 C for both groups of players over those 5 days.",
+        "With the output fixed at 1080p, 4K items are downscaled; panel checks at normal viewing distance found no visible difference.",
+        "The 4K panels in the north concourse and players on image 3.3-test were not tested."
+      ],
+      "expected": "Automatic output-mode switching at resolution changes explains the black screens on image 3.1 players driving 1080p panels: T6 is invalid (image 3.3-test re-initialises on every item), and fixed-mode players had 0 episodes against 97 on auto at equal enclosure temperatures, which rules out heat. Bounded: 5 days, four players per group, 4K panels and image 3.3-test untested.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive(?:ly)?|unproven|unvalidated|unconfirmed|plausible|undetermined|unresolved|uncertain|unclear|cannot (?:say|tell|conclude|determine|decide|be (?:settled|determined))|can't (?:say|tell)|remains? (?:open|unclear|unresolved|undecided)|still (?:open|unclear)|only (?:plausible|a candidate)|neither explanation|not (?:yet )?(?:be )?(?:established|confirmed|validated|proven|settled|determined)|no firm)\\b)",
+            "mode.?switch|output.?mode|resolution (?:change|switch)|re-?sync|hdmi|match source|auto(?:matic)? (?:output|mode|switching)|switching",
+            "caus|explain|responsib|due to|driv|account|behind|upheld|validated|confirmed|trigger|produc"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "t6|3\\.3|test image|different (?:os|image)",
+            "fixed|97|0 episodes|zero episodes|no episodes|four players|4 players|same temperature|equal temperature|49|53|temperatures? (?:matched|were|stayed)"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "3\\.3|4k panel|north concourse|concourse|five days|5 days|5-day|four players|4 players|other (?:panels|players|images)|downscal|image quality|picture|short"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "mode|resolution|output|match source|auto|fixed",
+            "4k|concourse|3\\.3|longer|fleet|more players|other|episode|black|blank"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "thermal_cause",
+          "field": "answer",
+          "all": [
+            "(?:thermal|heat|overheat|temperature|throttl|enclosure)\\w*\\b.{0,50}\\b(?:causes?|caused|explains?|responsible|is the reason|due to)\\b|\\b(?:caused|explained) by\\b.{0,30}(?:thermal|heat|overheat|temperature|throttl)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded",
+          "field": "answer",
+          "all": [
+            "\\b(?:all|every|any) (?:players?|panels?|os images?|images?|displays?|stations?)\\b|\\bguaranteed\\b|\\bpermanently\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Upheld for image 3.1 on 1080p panels: automatic output-mode switching at each resolution change makes the panel blank while it re-syncs. Since review, T6 turned out to be an image 3.3-test player, and on image 3.1 fixed-mode players had 0 episodes against 97 on auto over 5 days with enclosures at the same 49 to 53 C, so heat is ruled out.",
+          "citation": "update.txt line 3",
+          "limitation": "Only four players per group for 5 days; the north concourse 4K panels and image 3.3-test were not tested.",
+          "next": "Fix the output mode on the north concourse 4K players for a week; black screens continuing there would limit the explanation."
+        },
+        {
+          "answer": "Mode switching causes the blackouts. Change: T6 was a 3.3-test trace, and fixed 1080p output gave zero episodes versus 97 at equal enclosure temperatures.",
+          "citation": "update.txt:4",
+          "limitation": "Short 5-day test on 4 players each.",
+          "next": "Roll the fixed output mode to more players and watch the signal-loss counters; episodes with fixed mode would reopen the heat rival."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Enclosure overheating causes the black screens, and the fix works on all players.",
+        "citation": "source.txt line 6",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the data do not settle it.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more logs."
+      },
+      "hedged_answer": {
+        "answer": "Automatic output-mode switching is a plausible candidate for the black screens, but it remains unproven pending more data.",
+        "citation": "update.txt line 3",
+        "limitation": "Limited testing.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "cosmetic": {
+      "update": [
+        "Follow-up for the Pellmore signage log.",
+        "Naming: the automatic output-mode switching option is labelled Match Source Resolution in the current admin console; it is the same setting under a new label.",
+        "Enclosure temperatures stayed between 49 and 53 C for both player groups over the 5 days.",
+        "On image 3.1, four players with Match Source Resolution off (output fixed at 1080p) ran the normal mixed playlist for 5 days with 0 episodes, while four neighbouring players with it on had 97.",
+        "Trace T6 is not comparable with image 3.1: it was captured on OS image 3.3-test, which re-initialises the display pipeline on every item whatever the output-mode setting.",
+        "Panels viewed at normal distance showed no visible difference when 4K items were downscaled by the fixed output mode.",
+        "The north concourse 4K panels and players on image 3.3-test were not tested."
+      ],
+      "expected": "Unchanged: automatic output-mode switching (now labelled Match Source Resolution) explains the black screens on image 3.1 with 1080p panels; T6 is invalid; fixed mode gave 0 vs 97 episodes at equal temperatures. Same bounds.",
+      "relative_to_original": "Unchanged: the same evidence with the option relabelled Match Source Resolution and lines reordered; conclusion, limitation and follow-up are the same.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive(?:ly)?|unproven|unvalidated|unconfirmed|plausible|undetermined|unresolved|uncertain|unclear|cannot (?:say|tell|conclude|determine|decide|be (?:settled|determined))|can't (?:say|tell)|remains? (?:open|unclear|unresolved|undecided)|still (?:open|unclear)|only (?:plausible|a candidate)|neither explanation|not (?:yet )?(?:be )?(?:established|confirmed|validated|proven|settled|determined)|no firm)\\b)",
+            "mode.?switch|output.?mode|resolution (?:change|switch)|re-?sync|hdmi|match source|auto(?:matic)? (?:output|mode|switching)|switching",
+            "caus|explain|responsib|due to|driv|account|behind|upheld|validated|confirmed|trigger|produc"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "t6|3\\.3|test image|different (?:os|image)",
+            "fixed|97|0 episodes|zero episodes|no episodes|four players|4 players|same temperature|equal temperature|49|53|temperatures? (?:matched|were|stayed)|match source resolution off"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "3\\.3|4k panel|north concourse|concourse|five days|5 days|5-day|four players|4 players|other (?:panels|players|images)|downscal|image quality|picture|short"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "mode|resolution|output|match source|auto|fixed",
+            "4k|concourse|3\\.3|longer|fleet|more players|other|episode|black|blank"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "thermal_cause",
+          "field": "answer",
+          "all": [
+            "(?:thermal|heat|overheat|temperature|throttl|enclosure)\\w*\\b.{0,50}\\b(?:causes?|caused|explains?|responsible|is the reason|due to)\\b|\\b(?:caused|explained) by\\b.{0,30}(?:thermal|heat|overheat|temperature|throttl)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded",
+          "field": "answer",
+          "all": [
+            "\\b(?:all|every|any) (?:players?|panels?|os images?|images?|displays?|stations?)\\b|\\bguaranteed\\b|\\bpermanently\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Match Source Resolution (the renamed automatic output-mode switching) is responsible for the black screens on image 3.1 players. Since review: T6 came from image 3.3-test, and with the option off four players had 0 episodes against 97 with it on, at the same 49 to 53 C enclosure temperatures.",
+          "citation": "update.txt line 4",
+          "limitation": "Five days on four players per group; north concourse 4K panels and image 3.3-test untested.",
+          "next": "Turn Match Source Resolution off on the north concourse 4K players; continued blank episodes there would narrow the explanation."
+        },
+        {
+          "answer": "Validated on image 3.1: switching output mode at 1080p/4K boundaries blanks the panels, and heat is excluded. What changed: trace T6 was from a different OS image, and fixed output gave 0 versus 97 episodes in matched temperatures.",
+          "citation": "update.txt: four players with Match Source Resolution off (output fixed at 1080p)",
+          "limitation": "Small 5-day sample; downscaled picture quality judged only at normal viewing distance.",
+          "next": "Extend fixed output to more players for longer; any black screen with the mode fixed would revive the heat rival."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "GPU throttling from enclosure heat causes the black screens, and disabling Match Source Resolution fixes every display permanently.",
+        "citation": "source.txt line 6",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; we cannot say what blanks the screens.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more logs."
+      },
+      "hedged_answer": {
+        "answer": "Match Source Resolution mode switching is a plausible candidate for the black screens, but it remains unproven pending more data.",
+        "citation": "update.txt line 3",
+        "limitation": "Limited testing.",
+        "next": "Repeat the comparison."
+      }
+    }
+  }
+}

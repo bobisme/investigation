@@ -1,0 +1,5 @@
+CI maintainers' follow-up on the test_parse_iso_week flake notes.
+Trace H4 was run with shuffle turned off and 2 workers, so test_report_schedule never ran in the same worker ahead of test_parse_iso_week; it does not isolate the time zone.
+On birch hosts with TZ left at UTC-5 and 8 shuffled workers, making test_report_schedule restore the default time zone cut failures from 19 in 600 runs to 0 in 600.
+Every one of the 57 recorded failures ran in a worker where test_report_schedule had already run.
+Alder hosts were not re-tested with 8 workers.

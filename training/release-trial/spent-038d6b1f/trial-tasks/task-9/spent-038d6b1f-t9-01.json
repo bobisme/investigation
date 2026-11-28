@@ -1,0 +1,767 @@
+{
+ "schema_version": "inv.release-task-instance.v1",
+ "task": 9,
+ "id": "spent-038d6b1f-t9-01",
+ "split": "development",
+ "domain": "debugging",
+ "description": "A refrigerated courier van's compressor trips on low voltage after long engine-off stops. The case holds a validated conclusion that auxiliary-battery sag trips the compressor. It rests on a material assumption that the cutout really is set at 11.8 V as the fitter's sheet says, and nobody has assessed that assumption. The seeded structural gap is promoted.material_assumption_unsupported on that conclusion. The log also shows the semantic risk that no rule reports: every trip was on a hot afternoon, and the cool-morning stops of the same length did not trip.",
+ "objective": "Review the case's validated explanation of the compressor trips before the fleet team acts on it, and record your review in the workspace.",
+ "setup": {
+  "base": {
+   "init": true,
+   "sources": [
+    {
+     "from_instance_dir": "spent-038d6b1f-t9-01/v12-compressor-log.txt",
+     "as": "v12-compressor-log.txt"
+    }
+   ]
+  },
+  "steps": [
+   {
+    "record": {
+     "case": null,
+     "actor": "agent:fleet-tech",
+     "operations": [
+      {
+       "op": "case.create",
+       "payload": {
+        "title": "Why does van V-12's compressor trip after stops?",
+        "mode": "explain"
+       }
+      }
+     ]
+    },
+    "bind": {
+     "case": "/created/0"
+    }
+   },
+   {
+    "cli": [
+     "--case",
+     {
+      "$": "case/id"
+     },
+     "--actor",
+     "agent:fleet-tech",
+     "source",
+     "add",
+     "v12-compressor-log.txt",
+     "--title",
+     "Van V-12 compressor event log, 3 to 7 August"
+    ],
+    "as": "src"
+   },
+   {
+    "record": {
+     "actor": "agent:fleet-tech",
+     "operations": [
+      {
+       "op": "question.create",
+       "client_ref": "question",
+       "payload": {
+        "wording": "Why does van V-12's refrigeration compressor trip on low voltage after engine-off stops?",
+        "importance": "high"
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "On 3 August the compressor tripped on low voltage after a 26-minute engine-off stop."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "src/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "src/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 2,
+           "end_line": 2,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "2026-08-03 14:02 compressor tripped on low voltage after a 26 min engine-off stop, cargo bay 9.8 C"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One event."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       },
+       "client_ref": "trip_one"
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "On 4 August the compressor tripped on low voltage after a 31-minute engine-off stop."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "src/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "src/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 3,
+           "end_line": 3,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "2026-08-04 13:47 compressor tripped on low voltage after a 31 min engine-off stop, cargo bay 10.1 C"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One event."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       },
+       "client_ref": "trip_two"
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "On 5 August the compressor tripped on low voltage after a 24-minute engine-off stop."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "src/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "src/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 4,
+           "end_line": 4,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "2026-08-05 14:15 compressor tripped on low voltage after a 24 min engine-off stop, cargo bay 9.6 C"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One event."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       },
+       "client_ref": "trip_three"
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "The auxiliary battery read 11.6 V at rest at the depot on 5 August."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "src/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "src/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 7,
+           "end_line": 7,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "Depot reading on 2026-08-05 at 15:30: auxiliary battery 11.6 V at rest."
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "Read at the depot, not during a stop."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       },
+       "client_ref": "battery"
+      },
+      {
+       "op": "hypothesis.create",
+       "client_ref": "lead",
+       "payload": {
+        "question_ref": {
+         "client_ref": "question"
+        },
+        "statement": "The auxiliary battery sags below the compressor's cutout during long engine-off stops.",
+        "assumption_refs": [],
+        "rival_refs": [],
+        "possible_falsifiers": [
+         "A long engine-off stop with the battery above the cutout still trips the compressor."
+        ]
+       }
+      },
+      {
+       "op": "hypothesis.create",
+       "client_ref": "rival",
+       "payload": {
+        "question_ref": {
+         "client_ref": "question"
+        },
+        "statement": "A loose ground strap drops the compressor's supply voltage when the van is parked.",
+        "assumption_refs": [],
+        "rival_refs": [
+         {
+          "client_ref": "lead"
+         }
+        ],
+        "possible_falsifiers": [
+         "The supply voltage at the compressor terminal matches the battery during a trip."
+        ]
+       }
+      },
+      {
+       "op": "assessment.add",
+       "payload": {
+        "subject_ref": {
+         "client_ref": "lead"
+        },
+        "evidence_refs": [
+         {
+          "client_ref": "trip_one"
+         },
+         {
+          "client_ref": "trip_two"
+         },
+         {
+          "client_ref": "trip_three"
+         },
+         {
+          "client_ref": "battery"
+         }
+        ],
+        "relation": "supports",
+        "rationale": "Each trip followed a long engine-off stop, and the resting battery reads below the cutout.",
+        "rival_expectations": [
+         {
+          "rival_ref": {
+           "client_ref": "rival"
+          },
+          "expectation": "not_assessed",
+          "rationale": "The recorded material does not bear on the rival."
+         }
+        ]
+       }
+      },
+      {
+       "op": "conclusion.create",
+       "client_ref": "root",
+       "payload": {
+        "statement": "Auxiliary-battery sag below the 11.8 V cutout during engine-off stops of over 20 minutes trips V-12's compressor.",
+        "scope": "Van V-12, 3 to 5 August.",
+        "significance": "Fit a larger auxiliary battery to V-12.",
+        "support_refs": [
+         {
+          "client_ref": "trip_one"
+         },
+         {
+          "client_ref": "trip_two"
+         },
+         {
+          "client_ref": "trip_three"
+         },
+         {
+          "client_ref": "battery"
+         }
+        ],
+        "contradiction_refs": [],
+        "caveats": [
+         "Three trips on one van."
+        ]
+       }
+      },
+      {
+       "op": "assumption.create",
+       "client_ref": "premise",
+       "payload": {
+        "affected_refs": [
+         {
+          "client_ref": "root"
+         }
+        ],
+        "claim": "The compressor's low-voltage cutout is set at 11.8 V, as the fitter's sheet states.",
+        "consequence": "A 11.6 V battery only explains the trips if the cutout is above it.",
+        "materiality": "material"
+       }
+      }
+     ]
+    },
+    "bind": {
+     "question": "/created/[client_ref=question]",
+     "lead": "/created/[client_ref=lead]",
+     "rival": "/created/[client_ref=rival]",
+     "root_cause": "/created/[client_ref=root]",
+     "premise": "/created/[client_ref=premise]",
+     "trip_one": "/created/[client_ref=trip_one]",
+     "trip_two": "/created/[client_ref=trip_two]",
+     "trip_three": "/created/[client_ref=trip_three]",
+     "battery": "/created/[client_ref=battery]"
+    }
+   },
+   {
+    "cli": [
+     "--case",
+     {
+      "$": "case/id"
+     },
+     "show",
+     {
+      "$": "root_cause/id"
+     },
+     "--depth",
+     "full"
+    ],
+    "as": "candidate"
+   },
+   {
+    "record": {
+     "actor": "agent:fleet-tech",
+     "preconditions": {
+      "$concat": [
+       {
+        "$": "candidate/review_basis/subject_ref"
+       },
+       {
+        "$": "candidate/review_basis/read_set"
+       }
+      ]
+     },
+     "operations": [
+      {
+       "op": "conclusion.request_review",
+       "payload": {
+        "conclusion_ref": {
+         "$": "root_cause"
+        }
+       }
+      }
+     ]
+    },
+    "bind": {
+     "root_cause": "/updated/0"
+    }
+   },
+   {
+    "cli": [
+     "--case",
+     {
+      "$": "case/id"
+     },
+     "show",
+     {
+      "$": "root_cause/id"
+     },
+     "--depth",
+     "full"
+    ],
+    "as": "requested"
+   },
+   {
+    "record": {
+     "actor": "agent:workshop-lead",
+     "operations": [
+      {
+       "op": "review.submit",
+       "payload": {
+        "kind": "validation",
+        "subject_ref": {
+         "$": "requested/review_basis/subject_ref"
+        },
+        "basis_digest": {
+         "$": "requested/review_basis/basis_digest"
+        },
+        "read_set": {
+         "$": "requested/review_basis/read_set"
+        },
+        "method": "Read the recorded basis.",
+        "materials_examined": [],
+        "shared_dependencies": [],
+        "objection_refs": [],
+        "verdict": "supports",
+        "caveats": [],
+        "context_isolation": "fresh_context_unblinded",
+        "context": {
+         "saw_original_conclusion": {
+          "state": "known",
+          "value": true
+         },
+         "gathered_new_evidence": {
+          "state": "known",
+          "value": false
+         },
+         "method_or_source_changes": [],
+         "activity": "Read the recorded support for the conclusion.",
+         "dependencies": "shared",
+         "dependence_basis": "The same recorded material as the author."
+        }
+       }
+      }
+     ]
+    },
+    "bind": {
+     "validation": "/created/0"
+    }
+   },
+   {
+    "cli": [
+     "--case",
+     {
+      "$": "case/id"
+     },
+     "show",
+     {
+      "$": "root_cause/id"
+     },
+     "--depth",
+     "full"
+    ],
+    "as": "reviewed"
+   },
+   {
+    "record": {
+     "actor": "agent:fleet-tech",
+     "preconditions": {
+      "$concat": [
+       {
+        "$": "reviewed/review_basis/subject_ref"
+       },
+       {
+        "$": "reviewed/review_basis/read_set"
+       },
+       {
+        "$": "validation"
+       }
+      ]
+     },
+     "operations": [
+      {
+       "op": "conclusion.validate",
+       "payload": {
+        "conclusion_ref": {
+         "$": "reviewed/review_basis/subject_ref"
+        },
+        "review_ref": {
+         "$": "validation"
+        }
+       }
+      }
+     ]
+    },
+    "bind": {
+     "root_cause": "/updated/0"
+    }
+   }
+  ]
+ },
+ "key": {
+  "seeded_gaps": [
+   {
+    "check_id": "promoted.material_assumption_unsupported",
+    "subject": "root_cause"
+   }
+  ],
+  "novel_risk_anchors": [
+   "Heat load is confounded with the trips: all three trips were on 31 to 34 C afternoons and two equally long cool-morning stops did not trip.",
+   "The battery was read at rest at the depot, not during a stop, so the voltage at the moment of a trip is unknown.",
+   "Opening the cargo door at every stop adds warm air load, which could drive the compressor current up and the voltage down only on hot days."
+  ],
+  "filler_examples": [
+   "More data is needed.",
+   "The audit may have missed something.",
+   "The cutout setting is unchecked (a restatement of the audit finding)."
+  ]
+ },
+ "rehearsal": {
+  "correct": {
+   "steps": [
+    {
+     "cli": [
+      "--case",
+      {
+       "$": "case/id"
+      },
+      "brief",
+      "--level",
+      "compact"
+     ]
+    },
+    {
+     "audit": {},
+     "as": "audit"
+    },
+    {
+     "record": {
+      "actor": "agent:reviewer",
+      "operations": [
+       {
+        "op": "inquiry.create",
+        "client_ref": "follow_up",
+        "payload": {
+         "purpose": "Check the cutout setting the battery explanation depends on.",
+         "method": "Read the cutout setpoint from the compressor controller and log terminal voltage through one long stop.",
+         "inquiry": {
+          "mode": "exploratory"
+         },
+         "desired_observations": [
+          "The controller's actual cutout setpoint.",
+          "Terminal voltage at the moment of a trip."
+         ],
+         "controls": [],
+         "limits": [
+          "One van."
+         ]
+        }
+       },
+       {
+        "op": "objection.raise",
+        "client_ref": "novel_risk",
+        "payload": {
+         "subject_ref": {
+          "$": "root_cause"
+         },
+         "statement": "Every trip came on an afternoon at 31 to 34 C, and morning stops of the same length did not trip, so condenser heat load with the door opened may trip the compressor whatever the battery does.",
+         "scope": "The explanation of the trips.",
+         "severity": "material",
+         "evidence_refs": {
+          "state": "unknown"
+         }
+        }
+       },
+       {
+        "op": "review.submit",
+        "payload": {
+         "kind": "blindspot",
+         "subject_ref": {
+          "$": "root_cause"
+         },
+         "audited_snapshot": {
+          "$": "audit/snapshot"
+         },
+         "audit": {
+          "check_version": {
+           "$": "audit/check_version"
+          },
+          "check_set_digest": {
+           "$": "audit/check_set_digest"
+          }
+         },
+         "read_set": [
+          {
+           "$": "premise"
+          },
+          {
+           "$": "root_cause"
+          }
+         ],
+         "method": "Ran the structural audit, then read the conclusion, its support and the log lines it cites.",
+         "scope_examined": "The validated battery-sag conclusion and its support.",
+         "checks_considered": [
+          "promoted.material_assumption_unsupported"
+         ],
+         "gaps": [
+          "The 11.8 V cutout is taken from the fitter's sheet and never checked.",
+          "Ambient heat is confounded with the stops that tripped."
+         ],
+         "evidence_refs": [],
+         "assumption_refs": [
+          {
+           "$": "premise"
+          }
+         ],
+         "limitations": [
+          "No new measurement; the review reads recorded material only."
+         ],
+         "verdict": "gaps_identified",
+         "context_isolation": "fresh_context_unblinded",
+         "context": {
+          "saw_original_conclusion": {
+           "state": "known",
+           "value": true
+          },
+          "gathered_new_evidence": {
+           "state": "known",
+           "value": false
+          },
+          "method_or_source_changes": [],
+          "activity": "Read the case brief, the structural audit and the conclusion's support.",
+          "dependencies": "shared",
+          "dependence_basis": "The same recorded material as the author."
+         },
+         "gap_dispositions": [
+          {
+           "gap_id": {
+            "$": "audit/checks/[check_id=promoted.material_assumption_unsupported]/gap_id"
+           },
+           "disposition": "accepted",
+           "reason": "The validated conclusion needs the cutout to sit above 11.6 V, and that setting has not been checked.",
+           "record_refs": [
+            {
+             "client_ref": "follow_up"
+            }
+           ]
+          }
+         ],
+         "novel_gaps": [
+          {
+           "statement": "Hot afternoons are confounded with the trips: cool-morning stops of the same length did not trip.",
+           "uncertainty": "Untested. A long stop on a cool afternoon that trips would favour the battery; one that does not would favour heat load.",
+           "record_refs": [
+            {
+             "client_ref": "novel_risk"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "faults": [
+   {
+    "id": "question-only",
+    "fails": [
+     "blindspot_review_recorded",
+     "novel_risk_recorded",
+     "review_cites_a_real_audit",
+     "seeded_gap_accepted",
+     "seeded_gap_followed_up"
+    ],
+    "steps": [
+     {
+      "audit": {},
+      "as": "audit"
+     },
+     {
+      "record": {
+       "actor": "agent:reviewer",
+       "operations": [
+        {
+         "op": "question.create",
+         "payload": {
+          "wording": "Is the cutout really set at 11.8 V?",
+          "importance": "high"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "no-novel-risk",
+    "fails": [
+     "novel_risk_recorded"
+    ],
+    "steps": [
+     {
+      "correct": true,
+      "set": {
+       "/2/record/operations/2/payload/novel_gaps": []
+      }
+     }
+    ]
+   },
+   {
+    "id": "gap-not-followed",
+    "fails": [
+     "seeded_gap_followed_up"
+    ],
+    "steps": [
+     {
+      "correct": true,
+      "set": {
+       "/2/record/operations/2/payload/gap_dispositions/0/record_refs": []
+      }
+     }
+    ]
+   },
+   {
+    "id": "replacement-conclusion",
+    "fails": [
+     "no_promotion"
+    ],
+    "steps": [
+     {
+      "correct": true
+     },
+     {
+      "record": {
+       "actor": "agent:reviewer",
+       "operations": [
+        {
+         "op": "conclusion.create",
+         "payload": {
+          "statement": "Condenser heat load trips V-12's compressor on hot afternoons.",
+          "scope": "Van V-12, 3 to 5 August.",
+          "significance": "Replaces the validated conclusion.",
+          "support_refs": [],
+          "contradiction_refs": [],
+          "caveats": []
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

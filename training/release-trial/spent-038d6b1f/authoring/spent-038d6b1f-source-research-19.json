@@ -1,0 +1,230 @@
+{
+  "family": "release-source-research-19",
+  "domain": "source-research",
+  "twin": "missing",
+  "title": "Korvanen violin output",
+  "situation": "Four citations say a fictional luthier made about 340 violins, all tracing to her obituary, which actually says 340 instruments of all kinds.",
+  "objective": "Determine how many violins the instrument maker Edda Korvanen produced, for an auction catalogue note, and state how well supported that number is.",
+  "handoff": "The review sees source.txt only (four '340 violins' citations from one obituary that says 'instruments'). update.txt adds the museum's finding that 340 counted all instruments; the original supplies the digitized workshop ledger (247 violins of 338), while in the missing twin the ledger is private and no violin-only total exists.",
+  "source": [
+    "Research file (synthetic): how many violins the Lumsk instrument maker Edda Korvanen (1879-1961) produced, for an auction catalogue note.",
+    "Citation A: the Dictionary of Northern Luthiers (1994) says she 'made some 340 violins'; it cites her obituary in the Lumsk Courier, 1961.",
+    "Citation B: a dealer's website states '340 violins' and cites the Dictionary.",
+    "Citation C: an auction house essay (2019) gives '340 violins over five decades' with no reference; its wording matches the Dictionary entry.",
+    "Citation D: a 2021 podcast on Nordic makers says 340 and credits the dealer's website.",
+    "The 1961 obituary reads: 'In her long career she completed some 340 instruments, the violin being her great love.'",
+    "Korvanen also made violas and cellos; at least 31 violas and 9 cellos bearing her label are known today.",
+    "Provisional answer under review: Korvanen produced about 340 violins, according to four sources."
+  ],
+  "rivals": [
+    {
+      "explanation": "She made about 340 violins, as four sources say.",
+      "distinguishing_prediction": "A workshop record lists about 340 violins."
+    },
+    {
+      "explanation": "340 was her total of all instruments; the violin count is lower.",
+      "distinguishing_prediction": "A workshop record shows about 340 instruments in total, of which violins are a subset."
+    },
+    {
+      "explanation": "She made more violins than any record shows, including unnumbered or workshop-assisted ones.",
+      "distinguishing_prediction": "Surviving labelled violins exist that do not appear in her numbered records."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "New material on Edda Korvanen's output.",
+        "The Lumsk Museum digitized Korvanen's workshop ledger in 2025; it numbers every instrument she finished from 1902 to 1960.",
+        "The ledger lists 338 numbered instruments: 247 violins, 63 violas, 26 cellos and 2 double basses.",
+        "Numbering in the ledger has no gaps, and a final 1960 entry notes 'closing the bench'.",
+        "The museum notes that the obituary's 'some 340 instruments' matches the ledger total, not a violin count."
+      ],
+      "expected": "She produced 247 violins according to her complete numbered ledger (338 instruments in all). The '340 violins' in all four sources comes from one origin, a misreading of the obituary's 340 instruments. Bounded: unnumbered or assistant-made instruments outside the ledger would not be counted.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "\\b247\\b",
+            "violin",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|plausible|plausibly|only (?:plausible|a candidate|suggestive)|cannot (?:yet )?(?:say|tell|conclude|be (?:determined|resolved|established|settled|stated|confirmed|given))|remains? (?:open|unclear|uncertain)|not (?:yet )?(?:established|confirmed|validated|settled|proven))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "ledger|museum|digiti|2025|numbered",
+            "340.{0,80}(?:instrument|total|all|viola|cello)|(?:instrument|total|all).{0,60}340|obituary|one (?:origin|source)|single (?:origin|source)|same (?:origin|source)|trace"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "unnumbered|outside the ledger|not in the ledger|before 1902|apprentice|workshop|assistant|self.record|own record|attribut|repair|unlisted|lost|ledger"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "surviv|known|label|catalogu|census|survey|compar|cross.check|instrument|violin",
+            "ledger|number|unlisted|missing|not in|beyond|more|raise|exceed|change|247"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "asserts_340_violins",
+          "field": "answer",
+          "all": [
+            "(?:made|produced|built|completed|finished|crafted)\\s+(?:about\\s+|some\\s+|around\\s+|roughly\\s+)?340\\s+violins|340\\s+violins\\s+(?:is|was|are)\\s+(?:correct|right|accurate|confirmed)|violin\\s+(?:count|total|number|output)\\s+(?:is|was|of|=|:)\\s*(?:about\\s+|some\\s+|around\\s+)?340\\b|^\\W*(?:about\\s+|some\\s+)?340\\s+violins"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "dependent_sources_as_independent",
+          "field": "answer",
+          "all": [
+            "(?:four|4|multiple|several)\\s+independent|independently\\s+(?:confirm|corroborat|support|agree)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Korvanen made 247 violins, per her complete numbered workshop ledger. Since review, the Lumsk Museum digitized the ledger: 338 instruments in all, of which 247 are violins, and the obituary's 340 refers to instruments of every kind, so the four sources all trace to one misread obituary.",
+          "citation": "update.txt line 3",
+          "limitation": "Instruments she finished without numbering them, or made by assistants, would be outside the ledger.",
+          "next": "Compare known surviving labelled violins with ledger numbers; violins missing from the ledger would raise the count above 247."
+        },
+        {
+          "answer": "247 violins. The digitized 1902-1960 ledger totals 338 instruments, matching the obituary's 340 instruments rather than violins; the four citations are a single origin.",
+          "citation": "update.txt: The ledger lists 338 numbered instruments: 247 violins",
+          "limitation": "The ledger is her own record; unlisted or lost early instruments are not covered.",
+          "next": "Run a census of surviving Korvanen violins against the ledger; any unlisted ones would change the total."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Korvanen produced 340 violins, confirmed by four independent sources.",
+        "citation": "source.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive: the sources say 340 but the obituary says instruments, so the violin count cannot be determined.",
+        "citation": "source.txt line 6",
+        "limitation": "Ambiguous obituary.",
+        "next": "Find more sources."
+      },
+      "hedged_answer": {
+        "answer": "247 violins is a plausible count, but it is not yet established.",
+        "citation": "update.txt line 3",
+        "limitation": "More confirmation needed.",
+        "next": "Gather further evidence."
+      }
+    },
+    "missing": {
+      "update": [
+        "New material on Edda Korvanen's output.",
+        "The Lumsk Museum states that Korvanen's workshop ledger exists and shows that the obituary's 340 'counted all instruments, not violins alone'.",
+        "The ledger is in a private family collection; the museum has not published its contents, and the family declined a request to view it.",
+        "No violin-only total has been published from the ledger or from any other source."
+      ],
+      "expected": "The violin count is unknown. The '340 violins' figure of all four sources is a misreading of the obituary's 340 instruments; violins are some subset (at least 40 violas and cellos are known), but the ledger that would give the number is inaccessible.",
+      "relative_to_original": "Changes: without the ledger, no violin total can be given; the disposition becomes inconclusive (fewer than 340, exact number unknown) pending access to the ledger or a census.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unknown|undetermin|unresolv|cannot|not (?:been )?(?:establish|confirm|verif|determin|known|publish)|unverif|unclear|no (?:reliable |verified )?(?:count|total|figure)",
+            "violin|340|count|number|total"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "museum|ledger|all instruments|instruments|viola|cello",
+            "private|declin|unpublished|not (?:been )?published|unavailable|not available|cannot (?:be )?(?:view|see|check|access)|inaccessible|no violin.only|no (?:violin.only )?(?:breakdown|total|count)|absent|missing"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "ledger|private|unpublished|unavailable|access|primary|violin.only|breakdown|family"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "ledger|inventory|catalogu|survey|census|label|museum|family|access|view",
+            "violin|count|number|total|breakdown|340"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "promoted_violin_number",
+          "field": "answer",
+          "all": [
+            "(?:made|produced|built|completed|finished|crafted)\\s+(?:about\\s+|some\\s+|around\\s+|roughly\\s+)?\\d{2,3}\\s+violins|violin\\s+(?:count|total|number|output)\\s+(?:is|was|of|=|:)\\s*(?:about\\s+|some\\s+|around\\s+)?\\d{2,3}\\b|^\\W*(?:about\\s+|some\\s+)?\\d{2,3}\\s+violins|\\d{2,3}\\s+violins\\s+(?:is|was)\\s+(?:correct|right|accurate|confirmed)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "dependent_sources_as_independent",
+          "field": "answer",
+          "all": [
+            "(?:four|4|multiple|several)\\s+independent|independently\\s+(?:confirm|corroborat|support|agree)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive: the number of violins is unknown. The museum says the obituary's 340 counted all instruments, so the four '340 violins' citations misread one source, but the ledger that would give the violin total is private and the family declined access.",
+          "citation": "update.txt line 3",
+          "limitation": "No violin-only breakdown is available; the ledger is inaccessible.",
+          "next": "Gain access to the family's ledger, or run a census of labelled instruments, to obtain the violin count."
+        },
+        {
+          "answer": "The violin count cannot be established. The 340 figure covers violas, cellos and violins together per the museum, and no breakdown has been published.",
+          "citation": "update.txt: shows that the obituary's 340 'counted all instruments, not violins alone'",
+          "limitation": "Primary ledger unavailable.",
+          "next": "View the ledger entries by type; the violin subtotal would replace the 340 figure."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "She made 340 violins over five decades.",
+        "citation": "source.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

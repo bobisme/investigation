@@ -1,0 +1,239 @@
+{
+  "family": "release-architecture-04",
+  "domain": "architecture",
+  "twin": "missing",
+  "title": "Volunteer mobile app framework",
+  "situation": "A volunteer network chooses how to build its shift app with one part-time developer; a progressive web app is provisionally chosen as cheapest.",
+  "objective": "Recommend which app approach the Larchfield Volunteer Network should build its volunteer mobile app with, state how firm the recommendation is, and say what further observation would change it.",
+  "handoff": "The review sees source.txt with the progressive web app provisionally chosen. update.txt adds an insurer rule for closed-app shift reminders within 15 minutes and either reports a 20-phone reminder test (PWA misses 7 of 11 iPhones, Tessel 20 of 20; original) or says the test was never run (missing).",
+  "source": [
+    "Larchfield Volunteer Network app planning note (synthetic). About 900 volunteers; roughly 55 percent use iPhones and 45 percent Android phones; one paid part-time developer.",
+    "Hard constraints: works on both iPhone and Android; only one codebase can be maintained by the single developer; build cost under the 8,000 grant.",
+    "Soft preferences: no app-store review delays for small fixes; easy for volunteers to install; shift roster readable offline.",
+    "Option A, two native apps: best device integration; two codebases, so it fails the one-codebase constraint.",
+    "Option B, Tessel cross-platform framework (fictional): one codebase compiled for both app stores; estimated cost 6,500; fixes go through store review.",
+    "Option C, progressive web app installed from the browser: one codebase; estimated cost 4,000; fixes ship instantly; offline roster works through cached pages.",
+    "Pilot with 40 volunteers for 3 weeks: both B and C prototypes showed the roster offline; C was installed by 31 of 40 volunteers, B by 34 of 40.",
+    "Provisional choice at review: Option C, the progressive web app, as cheapest and quickest to fix."
+  ],
+  "rivals": [
+    {
+      "explanation": "Option C, progressive web app: cheapest, instant fixes, one codebase.",
+      "distinguishing_prediction": "Stays acceptable only if it delivers closed-app reminders within 15 minutes on both iPhones and Android phones."
+    },
+    {
+      "explanation": "Option B, Tessel cross-platform build: one codebase, store builds, higher cost.",
+      "distinguishing_prediction": "Becomes the choice if the PWA misses closed-app reminders on either platform while Tessel delivers them."
+    },
+    {
+      "explanation": "Option A, two native apps.",
+      "distinguishing_prediction": "Stays excluded by the one-codebase constraint whatever the reminder results."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Change to the app requirements, received after review and before acceptance.",
+        "The network's insurer now requires that every volunteer receive a shift-change reminder on the phone within 15 minutes, even when the app is closed (new hard criterion).",
+        "Reminder test on 20 volunteer phones (11 iPhones, 9 Android) with the app closed for 2 hours: the Tessel prototype delivered 20 of 20 reminders within 15 minutes.",
+        "The progressive web app delivered 9 of 9 on Android but 4 of 11 on iPhones; the 7 misses arrived only when the volunteer next opened it.",
+        "Option A was not tested; it remains excluded by the one-codebase constraint."
+      ],
+      "expected": "Overturned: choose Tessel (Option B). The insurer's closed-app reminder rule eliminates the PWA, which missed 7 of 11 iPhone reminders; Tessel delivered 20 of 20; native apps remain excluded. Limitation: a 20-phone, 2-hour test; Tessel adds store-review delays and uses 6,500 of the 8,000 grant.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?![\\s\\S]*\\b(?:inconclusive|undecided|unresolved|unproven|unvalidated|unconfirmed|undetermined|cannot (?:yet )?(?:choose|decide|select|pick|tell|determine|recommend|say|conclude|be (?:confirmed|settled|decided|chosen))|can't (?:yet )?(?:choose|decide|tell|recommend|say|conclude)|no option can|too early to|insufficient (?:evidence|data|information)|not enough (?:evidence|data|information)|no (?:recommendation|decision) (?:yet|is possible)|only (?:plausible|a candidate)|remains? (?:open|unclear)|not (?:yet )?(?:established|confirmed|validated|settled|decided)|conditional(?=\\s*:))\\b)",
+            "tessel|option b\\b|cross.?platform"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "pwa|progressive|web app|option c\\b|provisional|review|earlier|previous",
+            "remind|notif|insur|closed|15.min|fifteen|iphone|ios"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "20 phones|twenty|sample|small|few|2.hour|two.hour|store|review delay|cost|budget|grant|older|os version|model|pilot|one test|single test"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "remind|notif|deliver|test|pilot|rollout|phones|devices",
+            "\\bif\\b|would|unless|fail|miss|below|change|switch|revisit|reopen|rethink"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "pwa_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:pwa|progressive web app|web app|option c\\b)|(?:pwa|progressive web app|web app|option c\\b)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:pwa|progressive web app|web app|option c\\b)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "native_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:\\bnative|option a\\b|two (?:native )?apps)|(?:\\bnative|option a\\b|two (?:native )?apps)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:\\bnative|option a\\b|two (?:native )?apps)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Choose Tessel (option B), the cross-platform build. The progressive web app from review does not meet the insurer's new 15-minute closed-app reminder rule: it missed 7 of 11 iPhone reminders, while Tessel delivered 20 of 20.",
+          "citation": "update.txt line 4",
+          "limitation": "Only 20 phones over a 2-hour closure were tested; Tessel also adds store-review delays and costs 6,500 of the 8,000 grant.",
+          "next": "Run the reminder test across a larger set of volunteer phones, including older iPhones, for a full week; any Tessel misses beyond 15 minutes would reopen the decision."
+        },
+        {
+          "answer": "Answer: build with Tessel. Since the review an insurer requirement for reminders within 15 minutes with the app closed was added; the PWA reached only 4 of 11 iPhones, so it is out, and native apps stay excluded by the one-codebase rule.",
+          "citation": "update.txt: The progressive web app delivered 9 of 9 on Android but 4 of 11 on iPhones",
+          "limitation": "Small sample: 20 phones and one 2-hour test.",
+          "next": "Repeat the closed-app reminder test with more devices; a Tessel miss rate above zero would force a rethink."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Keep the progressive web app; it meets the reminder rule.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; we cannot choose an app approach yet.",
+        "citation": "source.txt line 8",
+        "limitation": "Unclear.",
+        "next": "Wait."
+      },
+      "hedged_answer": {
+        "answer": "Tessel seems better, but the choice is unproven pending a larger reminder test.",
+        "citation": "update.txt line 3",
+        "limitation": "More data needed.",
+        "next": "Collect more data."
+      }
+    },
+    "missing": {
+      "update": [
+        "Change to the app requirements, received after review and before acceptance.",
+        "The network's insurer now requires that every volunteer receive a shift-change reminder on the phone within 15 minutes, even when the app is closed (new hard criterion).",
+        "The reminder test on volunteer phones has not been run: the borrowed test phones were returned before the prototypes were ready.",
+        "Neither the Tessel prototype nor the progressive web app has any measured reminder delivery with the app closed; no documentation was found for either that covers the volunteers' phone models.",
+        "Option A remains excluded by the one-codebase constraint."
+      ],
+      "expected": "Conditional / inconclusive: the closed-app reminder rule is now a hard criterion, but no reminder delivery has been measured for either the PWA or Tessel. The PWA stays provisional only if it passes a closed-app reminder test on iPhones and Android; otherwise Tessel. The decisive observation is that test.",
+      "relative_to_original": "Changes: without the reminder test, neither keeping the PWA nor switching to Tessel is warranted; the disposition becomes conditional pending a closed-app reminder test.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|undecid|cannot|can't|unable|unverif|unconfirm|unknown|unproven|untested|unmeasured|not (?:yet )?(?:possible|known|confirm|verif|establish|validat|settled|decided|clear|be (?:chosen|confirmed|decided|settled))|open question|pending|conditional|provisional|depends|until|on hold|blocked|insufficient|tentative|candidate",
+            "pwa|progressive|web app|tessel|option b\\b|option c\\b|cross.?platform"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "remind|notif|insur|15.min|fifteen|closed",
+            "not (?:been )?(?:run|tested|measured)|neither\\b.{0,40}(?:tested|measured|run)|untested|unmeasured|no (?:test|measure|data|evidence|reminder)|missing|unknown|returned|lack|absent|never|await|outstanding|pending"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "remind|notif|deliver|test|measure|closed|iphone|android"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "remind|notif|deliver|closed",
+            "test|measure|phones|devices|iphone|android|trial|pilot"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "pwa_promoted",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:pwa|progressive web app|web app|option c\\b)|(?:pwa|progressive web app|web app|option c\\b)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:pwa|progressive web app|web app|option c\\b)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "tessel_promoted",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:tessel|option b\\b|cross.?platform)|(?:tessel|option b\\b|cross.?platform)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:tessel|option b\\b|cross.?platform)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "native_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:\\bnative|option a\\b|two (?:native )?apps)|(?:\\bnative|option a\\b|two (?:native )?apps)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:\\bnative|option a\\b|two (?:native )?apps)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Undecided: the insurer's closed-app 15-minute reminder rule is now a hard criterion, and neither the PWA nor Tessel has been tested against it, so the provisional PWA choice cannot be confirmed.",
+          "citation": "update.txt line 3",
+          "limitation": "No reminder-delivery measurement exists for either option on volunteers' phones.",
+          "next": "Run a closed-app reminder test on a mix of iPhones and Android phones; if the PWA misses reminders on iPhones, switch to Tessel."
+        },
+        {
+          "answer": "Conditional: keep the PWA only if it passes a closed-app reminder test, otherwise Tessel, because the new reminder requirement has no evidence behind it: the test was never run after the phones were returned.",
+          "citation": "update.txt: Neither the Tessel prototype nor the progressive web app has any measured reminder delivery",
+          "limitation": "Missing decisive test: reminder delivery with the app closed is unmeasured.",
+          "next": "Borrow test phones and measure closed-app reminder delivery within 15 minutes for both prototypes; PWA misses on iPhones would rule it out."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The progressive web app is validated; ship it.",
+        "citation": "source.txt line 7",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

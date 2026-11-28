@@ -1,0 +1,4 @@
+Change to the app requirements, received after review and before acceptance.
+The app will be issued to a hiking club whose members use low-end phones; on those phones map use must stay under 10 percent battery per hour and pan at 30 frames per second or better (new hard criterion).
+The club's low-end reference phone has not arrived; no frame-rate or battery measurement exists on a low-end phone for either option.
+The only measurements remain those from the mid-range phone in source.txt; the club could not say which phone models its members use.

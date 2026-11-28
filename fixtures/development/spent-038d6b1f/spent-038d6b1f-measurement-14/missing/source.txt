@@ -1,0 +1,8 @@
+Ledgerleaf desktop spreadsheet, recalculation latency review for formula engine Gimbal 3 (version 12.0) versus Gimbal 2 (version 11.8).
+Telemetry from opted-in clients, 14 days each side: 11.8 recorded 2,410,000 full recalculations and 12.0 recorded 2,380,000.
+Reported recalculation p99: 250 ms on 11.8 and 250 ms on 12.0. Reported p50: 38 ms on 11.8 and 29 ms on 12.0.
+The 12.0 release note calls Gimbal 3 a faster engine, citing the p50 drop and the unchanged p99.
+Gimbal 3 evaluates volatile functions lazily and rebuilds the dependency graph on structural edits.
+Recalculation telemetry uses a fixed histogram with bucket edges at 10, 25, 50, 100 and 250 ms; the percentile job interpolates within buckets.
+Support tickets mentioning slow recalculation: 41 in the 11.8 window and 66 in the 12.0 window.
+Client hardware mix (core count, memory) was within 2 percent between the two windows.

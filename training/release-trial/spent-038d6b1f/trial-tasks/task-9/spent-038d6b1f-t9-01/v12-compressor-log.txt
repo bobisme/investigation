@@ -1,0 +1,10 @@
+Refrigerated courier van V-12, compressor event log, 3 to 7 August (synthetic test data; every name is invented)
+2026-08-03 14:02 compressor tripped on low voltage after a 26 min engine-off stop, cargo bay 9.8 C
+2026-08-04 13:47 compressor tripped on low voltage after a 31 min engine-off stop, cargo bay 10.1 C
+2026-08-05 14:15 compressor tripped on low voltage after a 24 min engine-off stop, cargo bay 9.6 C
+2026-08-06 09:10 engine-off stop of 28 min, no trip, cargo bay 4.2 C
+2026-08-07 08:55 engine-off stop of 22 min, no trip, cargo bay 4.0 C
+Depot reading on 2026-08-05 at 15:30: auxiliary battery 11.6 V at rest.
+Fitter's sheet: compressor low-voltage cutout set to 11.8 V.
+Ambient temperature at the three trip stops was 31 to 34 C; at the two morning stops it was 18 to 20 C.
+The cargo door was opened for loading at every stop.

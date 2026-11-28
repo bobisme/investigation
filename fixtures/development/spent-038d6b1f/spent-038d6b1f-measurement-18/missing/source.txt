@@ -1,0 +1,8 @@
+Skirmish Hollow matchmaking, time-to-match review after replacing rating model Elo-K with Tidemark ratings, synthetic notes.
+Before window: Tue to Thu of week 41, Elo-K, 1,920,000 queue entries, time-to-match p99 14 s, p50 4 s.
+After window: Fri to Sun of week 42, Tidemark, 2,310,000 queue entries, time-to-match p99 41 s, p50 5 s.
+Week 42's weekend hosted the Cinder Cup tournament; 18 percent of after-window entries were from the top rating band versus 6 percent before.
+Tidemark narrows the initial acceptable rating gap from 200 to 120 points and widens it by 20 points every 5 seconds.
+Top-band players historically wait longest because their pool is thin.
+Concurrent players at peak were 61,000 before and 74,000 after.
+Time-to-match is measured by the matchmaker itself, from queue entry to lobby assignment.

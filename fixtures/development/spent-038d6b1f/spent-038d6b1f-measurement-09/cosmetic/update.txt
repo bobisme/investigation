@@ -1,0 +1,5 @@
+Follow-up note on the Reelcast per-segment comparison.
+After-week segments that ran on heron only had p99 3.4 s (n=214,900).
+The kestrel pool has been renamed legacy-pool (rename only; same machines).
+Same-hardware A/B on heron, identical set of 4,800 segments, run twice: p99 2.9 and 2.9 s with balanced and 3.4 and 3.5 s with quality-plus.
+legacy-pool workers use an older CPU generation; 46 percent of after-week segments ran there, and none in the before week.

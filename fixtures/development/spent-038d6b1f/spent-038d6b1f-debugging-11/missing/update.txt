@@ -1,0 +1,4 @@
+Data platform follow-up on the Tallow double-count review.
+Trace B6 ran on the staging pipeline, whose tally sink upserts by batch id, so a redelivered batch could not be counted twice there; it does not test production rollup 2.3.
+The production replica test of forced commit timeouts was cancelled when the replica cluster was reclaimed; no production timeout-injection results exist.
+Rebalance injection was not run either.

@@ -1,0 +1,4 @@
+Scanner fleet follow-up on the Gorsefield leading-zero log.
+HX2-117 was swapped for a re-provisioned spare mid-shift during Trace S5, and the option was read from the original unit's record, so S5 never tested a scanner with the option off.
+The option was not read from the scanners themselves, and the provisioning record still does not list it.
+The option was not switched on or off on any scanner during the review period, so no comparison with the option changed exists.

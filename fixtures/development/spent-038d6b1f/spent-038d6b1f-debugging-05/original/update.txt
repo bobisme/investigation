@@ -1,0 +1,5 @@
+Server admin follow-up on the Pinecrest rubber-band notes.
+The player recordings in Trace C7 were stamped by phone clocks that differed from the server clock by 95 to 170 seconds and were not corrected, so the C7 alignment with autosaves is invalid.
+Re-aligned using in-match chat messages that appear in both logs, 38 of the 41 C7 snap-backs fall within 2 seconds after an autosave.
+In 12 live 16-player matches on build 1.14.2, run as 4 with autosave off, 4 on and 4 off, players logged 0, 27 and 1 snap-backs.
+All runs used the Pinecrest spinning disk; a host with a solid-state disk was not tried.

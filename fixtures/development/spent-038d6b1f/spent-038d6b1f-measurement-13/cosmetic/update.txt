@@ -1,0 +1,6 @@
+Benchmark addendum for the Plover handler rewrite.
+Inventory note: load generator lg-alpha has been renamed bench-gen-1; it is the same 16-core host.
+Large batches carry the gap: above 200 addresses p99 is 612 ms on build 5.0 versus 448 ms on 4.9, while batches of 200 or fewer differ by under 10 ms.
+Both builds were rerun from bench-gen-1 in alternating 15-minute windows, four per build, with the same request file.
+Results: build 4.9 p99 405 ms over 116,400 batches; build 5.0 p99 523 ms over 116,100 batches; generator CPU under 45 percent.
+The request file is a synthetic mix; production traffic shape was not replayed.

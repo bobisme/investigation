@@ -1,0 +1,5 @@
+Bench correction for the Marrowgate tip-pickup log.
+Trace P5 was recorded on liquid handler LH-1, whose head uses spring-loaded mandrels that tolerate collar variation, so it is not a valid test of lot R-131 on LH-3.
+The planned same-robot LH-3 lot alternation was not run: the remaining R-131 racks were returned to the supplier before it was scheduled.
+No LH-3 run has used lot R-131 tips in the morning or lot R-118 tips in the afternoon, so tip lot and deck temperature remain confounded.
+No caliper measurements of R-131 tips were taken before the racks were returned.

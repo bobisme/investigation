@@ -1,0 +1,8 @@
+Brindle Payments - SLO dashboard export (synthetic), generated 2026-11-02 08:00 UTC.
+Objective: monthly availability of at least 99.95% for every gateway endpoint. Measured availability = good requests / valid requests.
+Endpoint | Month | Measured availability | Error budget used
+/authorize | 2026-09 | 99.971% | 58%
+/authorize | 2026-10 | 99.938% | 124%
+/capture | 2026-10 | 99.982% | 36%
+/refund | 2026-10 | 99.957% | 86%
+Error budget used above 100% means the endpoint missed its objective for that month.

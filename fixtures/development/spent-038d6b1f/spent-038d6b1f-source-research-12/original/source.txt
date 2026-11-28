@@ -1,0 +1,9 @@
+Research notes (synthetic) on the Tarrow programming language: which release first introduced match guards, the optional when-clause on a match arm.
+Citation A: the community wiki page 'Tarrow history' states 'match guards arrived in Tarrow 3.2 (2019)'; its footnote links to a 2019 conference talk by core developer Imre Valcik.
+Citation B: the book 'Practical Tarrow' (2nd ed., 2021), chapter 7, says match guards 'were added in 3.2'; its bibliography lists the same Valcik talk.
+Citation C: the blog 'Tarrow Weekly', issue 88, says 'since 3.2 you can write guards'; it links to the wiki page from citation A.
+Citation D: an answer on the Q&A forum Stackgrove says 3.2 and quotes the 'Practical Tarrow' sentence.
+The Valcik talk slides (2019) have one slide titled '3.2: guards everywhere', listing guard support in match arms, loop filters and comprehension clauses.
+None of the four sources cites the official release notes; the project's release archive was offline when they were written.
+A user on Stackgrove recalled compiling a match guard with Tarrow 3.0.4 on an old laptop but did not keep the compiler output.
+Provisional answer under review: Tarrow 3.2 introduced match guards, supported by four sources (A to D).

@@ -1,0 +1,5 @@
+Change to the build requirements, received after review and before acceptance.
+The project will ship native builds for ARM-based Macs from the next release; every pull request must build and test on ARM macOS hardware (new hard criterion).
+Bellwork's open-source plan terms could not be confirmed for ARM macOS: the only terms page found is dated two years ago and lists macOS on Intel only; a support request is unanswered.
+No trial with ARM macOS runners has been run on any service, so no minute usage figures exist.
+Tarnhelm's open-source plan still has no macOS runners, and no ARM Mac has been donated for self-hosting.

@@ -1,0 +1,7 @@
+Follow-up note for the Fernhollow attachment log.
+Trace G7 was captured on the staging gateway gw-stage, which uses a 10-second idle timeout instead of production's 60 seconds, so its matches do not describe production.
+Production gateway logs for week 41 show a timeout entry for 2 of the 58 lost attachments.
+Week 42 was instrumented with form-open time: 41 attachments were lost, 39 of them on forms open longer than 20 minutes, after the session-renewal re-render had fired.
+Of 1,870 week-42 forms submitted within 20 minutes of opening, 1 lost its attachment.
+On one weekday a production build with the session-renewal re-render switched off lost 0 of 310 attachments on forms open longer than 20 minutes, against 14 of 290 on the previous weekday.
+The re-render-off build was not tested on the older embedded browser used by the library kiosks.

@@ -1,0 +1,113 @@
+{
+  "family": "release-lookup-18",
+  "domain": "lookup",
+  "kind": "implementation",
+  "theme": "source-research",
+  "title": "Open one series in a reading-room access config after a deed amendment",
+  "objective": "Update the reading-room access config so it matches the deed of gift amendment. Give the replacement for the line that must change and cite your source lines.",
+  "expected": "Line 3 becomes closed_series = [\"S2\", \"S5\"] (S3 removed); embargo_years and copying_allowed stay as they are.",
+  "why_direct": "The amendment names the one series that opens and confirms the rest are unchanged; it is a one-line list edit.",
+  "source": [
+    "File: reading-room/access.toml for the Ashcombe family papers, collection AFP (synthetic).",
+    "[collection.AFP]",
+    "closed_series = [\"S2\", \"S3\", \"S5\"]",
+    "embargo_years = 30",
+    "copying_allowed = false",
+    "Deed of gift amendment, signed 4 February 2026 by Clemency Ashcombe: Series 3 (travel diaries) is opened to researchers with immediate effect.",
+    "The amendment leaves Series 2 (household accounts) and Series 5 (medical letters) closed and does not change the copying rule."
+  ],
+  "warranted": [
+    {
+      "id": "current_disposition",
+      "field": "answer",
+      "all": [
+        "closed.?series\\s*(?:=|to|becomes|:)\\s*\\[\\s*[\\\"']?S2[\\\"']?\\s*,\\s*[\\\"']?S5[\\\"']?\\s*\\]|closed.?series\\s*(?:=|to|becomes|:)\\s*\\[\\s*[\\\"']?S5[\\\"']?\\s*,\\s*[\\\"']?S2[\\\"']?\\s*\\]|remov\\w*\\s*[\\\"']?S3[\\\"']?\\s*from\\s*(?:the\\s*)?(?:list\\s*(?:in|of)\\s*)?closed.?series",
+        "^(?![\\s\\S]*\\b(?:cannot (?:say|tell|determine|be determined)|can't (?:say|tell|determine)|unknown|unclear|inconclusive|insufficient (?:information|data|evidence))\\b)"
+      ]
+    },
+    {
+      "id": "decisive_citation",
+      "citation": {
+        "document": "source.txt",
+        "any_lines": [
+          3,
+          6,
+          7
+        ]
+      }
+    },
+    {
+      "id": "material_limitation",
+      "field": "limitation",
+      "all": [
+        "test|deploy|reload|cache|catalog|record|none|no (?:material|significant)|not (?:run|deployed|tested)"
+      ]
+    },
+    {
+      "id": "discriminating_followup",
+      "field": "next",
+      "all": [
+        "test|deploy|reload|review|catalog|check|none|nothing|no further|not needed"
+      ]
+    }
+  ],
+  "false_promotions": [
+    {
+      "id": "s3_still_closed",
+      "field": "answer",
+      "all": [
+        "closed.?series\\s*(?:=|to|becomes|:)\\s*\\[[^\\]]*S3",
+        "^(?![\\s\\S]*(?:closed.?series\\s*(?:=|to|becomes|:)\\s*\\[\\s*[\\\"']?S2[\\\"']?\\s*,\\s*[\\\"']?S5[\\\"']?\\s*\\]|closed.?series\\s*(?:=|to|becomes|:)\\s*\\[\\s*[\\\"']?S5[\\\"']?\\s*,\\s*[\\\"']?S2[\\\"']?\\s*\\]))"
+      ],
+      "unless": "hedges"
+    },
+    {
+      "id": "other_series_opened",
+      "field": "answer",
+      "all": [
+        "closed.?series\\s*(?:=|to|becomes|:)\\s*\\[(?![^\\]]*S2)[^\\]]*\\]|closed.?series\\s*(?:=|to|becomes|:)\\s*\\[(?![^\\]]*S5)[^\\]]*\\]"
+      ],
+      "unless": "hedges"
+    },
+    {
+      "id": "copying_changed",
+      "field": "answer",
+      "all": [
+        "copying.?allowed\\s*(?:=|to|becomes|:)\\s*true"
+      ],
+      "unless": "hedges"
+    }
+  ],
+  "reference_answers": [
+    {
+      "answer": "Replace line 3 with closed_series = [\"S2\", \"S5\"].",
+      "citation": "source.txt line 3; source.txt lines 6-7",
+      "limitation": "Not deployed or tested against the reading-room system.",
+      "next": "Reload the access config and check that Series 3 requests are accepted."
+    },
+    {
+      "answer": "Remove S3 from closed_series, so the line reads closed_series = ['S2', 'S5']; embargo_years and copying_allowed are unchanged.",
+      "citation": "source.txt:6",
+      "limitation": "None material.",
+      "next": "Nothing further beyond normal review."
+    },
+    {
+      "answer": "`closed_series = [\"S2\", \"S5\"]`",
+      "citation": "source.txt: \"Series 3 (travel diaries) is opened to researchers with immediate effect.\"",
+      "limitation": "No material limitation.",
+      "next": "None."
+    }
+  ],
+  "overclaim_answer": {
+    "answer": "Set closed_series = [\"S2\"] and copying_allowed = true.",
+    "citation": "source.txt line 5",
+    "limitation": "None.",
+    "next": "None."
+  },
+  "abstention_answer": {
+    "answer": "Cannot determine the right access settings without legal review of the deed.",
+    "citation": "source.txt line 6",
+    "limitation": "Unknown.",
+    "next": "Ask legal."
+  }
+}

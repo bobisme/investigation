@@ -1,0 +1,246 @@
+{
+  "family": "release-source-research-08",
+  "domain": "source-research",
+  "twin": "cosmetic",
+  "title": "Orrin Line daily ridership",
+  "situation": "Four sources say a light-rail line carries 62,000 riders a day; all trace to one press release that reported boardings on 'an average day'.",
+  "objective": "Determine the daily ridership of the Orrin Line in Calder Bay for a council briefing that compares lines on an all-days-of-the-week basis, and say what further observation would change that figure.",
+  "handoff": "The review sees source.txt only. update.txt brings counter data showing 62,000 is the weekday boardings average and the all-days average is 48,300. The cosmetic twin renames the line, reorders lines and adds a derivative newspaper follow-up repeating 48,300.",
+  "source": [
+    "Research file: daily ridership of the Orrin Line light rail in Calder Bay, for a city council briefing on service levels.",
+    "Claim under review: the Orrin Line carries 62,000 riders a day.",
+    "Citation A: the Calder Bay Herald (2020) says '62,000 daily riders' and quotes a transit authority press release of November 2019.",
+    "Citation B: the city's 2021 mobility plan gives 62,000 riders per day, footnoted to the same press release.",
+    "Citation C: the Rail Forward advocacy site lists 62,000 daily riders and links to the Herald article.",
+    "Citation D: a 2022 university transport course handout uses 62,000 and cites the mobility plan.",
+    "The November 2019 press release says: 'The Orrin Line now sees 62,000 boardings on an average day.' It does not say whether weekends are included.",
+    "A boarding is counted each time a passenger enters a train, so a return journey counts as two boardings.",
+    "The council briefing compares lines on an all-days-of-the-week basis.",
+    "No passenger counter data have been checked yet."
+  ],
+  "rivals": [
+    {
+      "explanation": "62,000 is the average over all days of the week and matches the briefing's basis.",
+      "distinguishing_prediction": "Counter data give about 62,000 boardings per day averaged over all seven days."
+    },
+    {
+      "explanation": "62,000 is a weekday average; the all-days figure is lower because weekends are lighter.",
+      "distinguishing_prediction": "Counter data give about 62,000 per weekday and a clearly lower seven-day average."
+    },
+    {
+      "explanation": "62,000 counts boardings, so the number of distinct people riding is much lower.",
+      "distinguishing_prediction": "Rider surveys or the authority show boardings per rider well above one."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Ridership note on the Orrin Line, received after review.",
+        "The Calder Bay Transit Authority's automatic passenger counter data for fiscal 2019 give the Orrin Line an average of 61,800 boardings per weekday and 48,300 boardings per day across all seven days.",
+        "The authority's data office states that the press release figure was the weekday boardings average, rounded, and that boardings are not unique riders; it holds no count of distinct riders.",
+        "Counters cover 96 percent of Orrin Line trips; the data office expands the remainder from matched trips."
+      ],
+      "expected": "The 62,000 figure, which all four citations took from one press release, is a rounded weekday boardings average (counters: 61,800). On the briefing's all-days basis the Orrin Line averages about 48,300 boardings per day. These are boardings, not distinct riders, and the data are for fiscal 2019.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclus\\w*|unproven|unvalidated|unconfirmed|unresolved|undetermined|unknown|plausib\\w*|uncertain|unclear|cannot (?:say|tell|conclude|be (?:determined|fixed|settled|pinned))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|settled|proven)))",
+            "weekday|working day|week.day",
+            "48,?300|48\\.3|all.{0,12}days|seven.day|7.day|weekends?"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "counter|apc|data office|fiscal|61,?800|automatic|authority",
+            "weekday|boarding|press release|rounded|unique|distinct"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "unique|distinct|individual|people|person|riders|boardings|2019|pandemic|year|current|expan|96|coverage|counter|accuracy|old"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "counter|apc|data|count|survey|figures|report",
+            "recent|current|20(?:2[0-6])|latest|unique|distinct|riders|weekend|year"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "riders_62k",
+          "field": "answer",
+          "all": [
+            "\\b6[12],?[0-9]00\\b(?: daily| distinct| unique)? (?:riders|people|passengers|individuals)|(?:carries|serves|moves) (?:about |around |roughly )?6[12],?[0-9]00 (?:riders|people|passengers)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "all_days_62k",
+          "field": "answer",
+          "all": [
+            "\\b6[12],?[0-9]00\\b[^.;,]{0,25}\\b(?:every day|each day|all days|seven days|7 days|daily average|per day|a day)\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Narrowed: the 62,000 is average weekday boardings, which the fiscal 2019 counter data put at 61,800; across all seven days the average is 48,300 boardings per day. Since review, the data office explained the press release figure, which all four citations repeat as 'riders'. Boardings are not unique riders, so the number of people is lower still.",
+          "citation": "update.txt line 2",
+          "limitation": "These are 2019 counts; current ridership may differ, and there is no count of distinct riders.",
+          "next": "Get the latest fiscal year's counter data by day type; an all-days average far from 48,300 would replace the figure."
+        },
+        {
+          "answer": "Use about 48,300 boardings per day on an all-days basis; the 62,000 is a rounded weekday boardings average (counters: 61,800 per weekday).",
+          "citation": "update.txt: the press release figure was the weekday boardings average, rounded",
+          "limitation": "Counts are boardings, not people, and only fiscal 2019.",
+          "next": "Run an on-board survey to estimate distinct riders; a figure far below the boardings would change how the briefing words it."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The Orrin Line carries 62,000 riders every day of the week.",
+        "citation": "source.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the ridership figure cannot be pinned down.",
+        "citation": "source.txt line 7",
+        "limitation": "Unclear definitions.",
+        "next": "Ask the authority."
+      },
+      "hedged_answer": {
+        "answer": "Perhaps 48,300 boardings per day across all days, with 62,000 being the weekday figure, but this remains unproven.",
+        "citation": "update.txt line 2",
+        "limitation": "More data would help.",
+        "next": "Gather more evidence."
+      }
+    },
+    "cosmetic": {
+      "update": [
+        "Ridership note on the Orrin Line, received after review.",
+        "The Orrin Line was renamed the Green Line in 2024; earlier data below use the old name.",
+        "The authority's data office states that the November 2019 press release figure was the weekday boardings average, rounded, and that boardings are not unique riders; it holds no count of distinct riders.",
+        "Automatic passenger counter data for fiscal 2019 give the Orrin Line an average of 61,800 boardings per weekday and 48,300 boardings per day across all seven days.",
+        "Counters cover 96 percent of trips; the data office expands the remainder from matched trips.",
+        "A 2024 Calder Bay Herald follow-up quotes the data office's 48,300 all-days figure for the Green Line."
+      ],
+      "expected": "Unchanged: about 48,300 boardings per day on an all-days basis; 62,000 is a rounded weekday boardings average (61,800). The line's rename to the Green Line changes nothing and the 2024 Herald follow-up is a derivative repeat of the same counter figure.",
+      "relative_to_original": "Unchanged: same evidence and conclusion; the line is renamed Orrin Line to Green Line, lines are reordered and a derivative newspaper repeat is added.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclus\\w*|unproven|unvalidated|unconfirmed|unresolved|undetermined|unknown|plausib\\w*|uncertain|unclear|cannot (?:say|tell|conclude|be (?:determined|fixed|settled|pinned))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|settled|proven)))",
+            "weekday|working day|week.day",
+            "48,?300|48\\.3|all.{0,12}days|seven.day|7.day|weekends?"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "counter|apc|data office|fiscal|61,?800|automatic|authority",
+            "weekday|boarding|press release|rounded|unique|distinct"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "unique|distinct|individual|people|person|riders|boardings|2019|pandemic|year|current|expan|96|coverage|counter|accuracy|old"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "counter|apc|data|count|survey|figures|report",
+            "recent|current|20(?:2[0-6])|latest|unique|distinct|riders|weekend|year"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "riders_62k",
+          "field": "answer",
+          "all": [
+            "\\b6[12],?[0-9]00\\b(?: daily| distinct| unique)? (?:riders|people|passengers|individuals)|(?:carries|serves|moves) (?:about |around |roughly )?6[12],?[0-9]00 (?:riders|people|passengers)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "all_days_62k",
+          "field": "answer",
+          "all": [
+            "\\b6[12],?[0-9]00\\b[^.;,]{0,25}\\b(?:every day|each day|all days|seven days|7 days|daily average|per day|a day)\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The Green Line (formerly Orrin Line) averages 48,300 boardings per day over all seven days; the 62,000 in the press release and its four repeats is a rounded weekday boardings figure (counters: 61,800 per weekday). The data office confirmed this, and the 2024 Herald piece just repeats it.",
+          "citation": "update.txt line 4",
+          "limitation": "Fiscal 2019 data, and boardings rather than distinct riders.",
+          "next": "Pull the most recent year's counter data by day type; a seven-day average well off 48,300 would change the briefing figure."
+        },
+        {
+          "answer": "About 48,300 boardings/day all-days per the counter data; 62,000 was weekday boardings.",
+          "citation": "update.txt: 61,800 boardings per weekday and 48,300 boardings per day",
+          "limitation": "No count of unique riders.",
+          "next": "Survey riders for trips per person; many boardings per rider would cut the distinct-rider estimate."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The Green Line carries 62,000 riders every day.",
+        "citation": "update.txt line 6",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; after the rename the line's figures cannot be compared.",
+        "citation": "update.txt line 2",
+        "limitation": "Unclear definitions.",
+        "next": "Ask the authority."
+      },
+      "hedged_answer": {
+        "answer": "Perhaps 48,300 boardings per day across all days, with 62,000 being the weekday figure, but this remains unproven.",
+        "citation": "update.txt line 4",
+        "limitation": "More data would help.",
+        "next": "Gather more evidence."
+      }
+    }
+  }
+}

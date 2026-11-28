@@ -1,0 +1,7 @@
+Change to the radio requirements, received after review and before acceptance.
+A regional radio channel plan is now mandatory for the orchard: at most 32 bytes of payload per frame, and messages may not be fragmented across frames (new hard criterion).
+Note: the Pellet encoding was renamed Tamarisk by its maintainers; the specification and the node library are unchanged.
+Packed structs: diagnostic report 24 bytes, routine reading 10 bytes. JSON's smallest message is 41 bytes.
+Re-measured with production firmware on the bench: the largest Tamarisk (formerly Pellet) message, the diagnostic report, is 31 bytes; routine readings are 14 bytes.
+The maintainers' release notes repeat the same bench figures, 31 and 14 bytes, quoting the orchard team's own measurement.
+The planned soil-salinity field would add 3 bytes to the Tamarisk diagnostic report, taking it to 34 bytes, unless the report is split into two message types.

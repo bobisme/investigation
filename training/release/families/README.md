@@ -176,4 +176,5 @@ Keyed `verify` decrypts the bundle into a temporary `0700` directory and checks 
 
 - Open the seal only on the evaluator side, outside every participant mount. The W14.05 harness reads objectives and stages `source.txt` and `update.txt` from the opened directory with `check-fixture-families.stage_source`. It passes `<opened>/evaluator/sealed` to `grade-a-gate.py grade` after blinding.
 - Builders see the sealed content only after the trial. If you tune on failures, use fresh held-out families with new IDs and a new manifest. `seal` refuses to replace a registered sealed set.
+- After the trial for RC 0.1.0-038d6b1f, the spent families, lookups and task 5–10 instances were copied into the development set [spent-038d6b1f](../../release-trial/spent-038d6b1f/README.md) (bn-c6f2). The registrations, the manifest and the ciphertext here are unchanged. Because of those copies, keyed `verify` now reports cross-split byte reuse; see that README.
 - The passphrase file is the only way to recover the content. Keep a backup outside the repository.

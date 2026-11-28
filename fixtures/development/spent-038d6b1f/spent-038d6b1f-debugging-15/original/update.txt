@@ -1,0 +1,6 @@
+Correction to the Wrenfield dock alert analysis.
+Trace W2 joined backend alert times in UTC to weather times in local summer time, so every alert was shifted by one hour against the weather.
+Re-aligned, 15 of the 63 alerts fall in rainy hours under 6 C, close to the 22 percent of hours expected by chance.
+Station link-state logs show a cellular dropout longer than 5 minutes covering 58 of the 63 alerts.
+Local tag-read logs, pulled before their 14-day expiry for the 21 alerts in the last two weeks of October, show successful tag reads throughout each alert window.
+No firmware or backend changes were made in October; the 5 alerts without a matching dropout are unexplained.

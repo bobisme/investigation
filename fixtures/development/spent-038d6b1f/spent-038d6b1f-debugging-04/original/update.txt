@@ -1,0 +1,5 @@
+Export team follow-up on the Ledgerleaf missing-row notes.
+Trace F1 used a test set in which every sheet had fewer than 400 rows, so no export reached a second page and F1 cannot separate the flush and paging explanations.
+Each of the 73 affected sheets has a row count exactly one more than a multiple of 500 (501, 1,001, 4,501 and so on); none of 2,000 sampled unaffected exports does.
+With the timer close disabled, re-exporting the 73 affected sheets still lost the final row in 73 of 73; with the paging loop's end condition corrected, 0 of 73 lost it.
+Only CSV exports from tabulate 5.0 were re-run; the XLSX export path, which shares the paging loop, was not checked.

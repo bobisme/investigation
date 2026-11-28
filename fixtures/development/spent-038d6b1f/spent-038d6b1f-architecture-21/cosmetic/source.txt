@@ -1,0 +1,8 @@
+Design note for the Wrenlow Moor wildlife survey (synthetic): 60 battery-powered trail cameras send images over a low-power radio link to a base station.
+Hard constraints: each camera must run 90 days on one battery pack; the radio link carries at most 2 MB per camera per day; every animal detection needs an image good enough for species identification.
+Soft preferences, in order: least volunteer time spent reviewing images, then lowest hardware cost per camera, then full-resolution originals kept for later study.
+Option A, Steadysend: every triggered image is sent as an 80 KB reduced JPEG and the full-resolution original stays on the camera's card; about 14 triggers a day, 1.1 MB per day.
+Option B, Sifter: an on-camera classifier sends only images it flags as animals, as 80 KB JPEGs; it dropped 92 percent of empty triggers in a pilot; adds 25 per camera for a faster chip.
+Option C, Peekfetch: each trigger sends a 2 KB thumbnail, and volunteers request full-resolution images of animals, which the base station fetches from the camera.
+Summer pilot battery results: A lasted 118 days and C 126 days; B's battery life was estimated from the chip datasheet at 95 days, not measured.
+Provisional choice at review: Option B (Sifter), because it meets the hard constraints on the estimates and cuts volunteer review time the most.

@@ -1,0 +1,8 @@
+Pellmore station signage log (synthetic); 40 SP-200 players on OS image 3.1 driving 1080p panels unless noted.
+Over 10 days the panels' signal-loss counters recorded 214 black-screen episodes lasting 3 to 6 seconds.
+Every episode began within 1 second of a playlist change from a 1080p item to a 4K item or back; 4K items fill 18 percent of playlist slots.
+Control: one player given only 1080p items ran 10 days in the same type of enclosure with 0 episodes.
+Working explanation at review: the player switches its HDMI output mode to match each item's resolution, and the panel blanks while it re-syncs.
+Rival: the player overheats in its enclosure and the GPU throttles while decoding 4K, stalling output; enclosures reach 52 C in the afternoon.
+Trace T6 showed black screens on a player whose output mode was fixed at 1080p, which argued against the mode-switch explanation.
+Player output mode is set per player in the admin console; the default is automatic switching.

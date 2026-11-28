@@ -1,0 +1,13 @@
+Brightwell Print, press P-3 job log, week of 2 February (synthetic test data; every name is invented)
+job 00: all four plates in register within 0.05 mm
+job 01: all four plates in register within 0.05 mm
+job 02: cyan out of register by 0.3 mm, paper from the loading dock at 71% RH
+job 03: all four plates in register within 0.05 mm
+job 04: all four plates in register within 0.05 mm
+job 05: cyan out of register by 0.3 mm, paper from the loading dock at 71% RH
+job 06: all four plates in register within 0.05 mm
+job 07: cyan out of register by 0.3 mm, paper from the loading dock at 71% RH
+job 08: all four plates in register within 0.05 mm
+job 09: all four plates in register within 0.05 mm
+job 10: all four plates in register within 0.05 mm
+job 11: cyan out of register by 0.3 mm, paper from the loading dock at 71% RH

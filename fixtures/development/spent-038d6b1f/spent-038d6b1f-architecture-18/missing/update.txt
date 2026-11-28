@@ -1,0 +1,5 @@
+Sanctioning notice received after the review, before equipment is ordered.
+The sanctioning body's new rule, hard from this season: the 10 ms agreement must hold for mat temperatures from -5 C to 35 C, because autumn races start below freezing.
+The climate chamber booked for the cold and hot tests was unavailable; no option has been tested outside 18 to 24 C.
+The Startsync oscillator datasheet says drift increases below 0 C but gives no figure for -5 C.
+The Skyfix and Tickcast receiver datasheets rate them for -20 C to 60 C operation; neither gives battery life in the cold.

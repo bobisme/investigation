@@ -1,0 +1,5 @@
+Matchmaking addendum for the Tidemark review.
+The after window is not comparable with the before window: the tournament weekend changed both the rating mix and the hours played.
+Replaying the recorded week-41 Tuesday queue (640,000 entries) through both models in the matchmaking simulator gave time-to-match p99 15 s for Elo-K and 33 s for Tidemark.
+On that replay, entries outside the top rating band differ by less than 2 s at p99; top-band p99 rises from 38 s to 96 s.
+The simulator does not model players leaving the queue early; observed abandonment in week 41 was 3 percent.

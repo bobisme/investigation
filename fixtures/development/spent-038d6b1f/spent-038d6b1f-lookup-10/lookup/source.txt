@@ -1,0 +1,8 @@
+File: alerts/mistle-latency.yaml (synthetic)
+# p99 latency thresholds for the Mistle telemetry collector, in milliseconds over a 5-minute window
+evaluation_window: 5m
+ingest_p99_warn_ms: 800
+ingest_p99_page_ms: 1200
+export_p99_warn_ms: 1000
+export_p99_page_ms: 1500
+Ticket MT-214: The ingest p99 paging threshold is too lax. Lower it to 900 ms. Leave the warning thresholds and all export thresholds unchanged.

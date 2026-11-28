@@ -1,0 +1,228 @@
+{
+  "family": "release-debugging-01",
+  "domain": "debugging",
+  "twin": "missing",
+  "title": "Hollowmere till receipts one cent off",
+  "situation": "Point-of-sale terminals at a fictional bakery chain intermittently print receipt totals one cent different from the sum of the line amounts; a tax-rounding change is the leading explanation.",
+  "handoff": "The review sees source.txt only. update.txt then invalidates trace R9 (weights keyed by hand, no live scales) and either supplies (original) or lacks (missing) same-software runs separating per-receipt tax rounding from 3-decimal weight truncation.",
+  "rivals": [
+    {
+      "explanation": "Per-line sales-tax rounding introduced in 5.2.0 drifts the total by a cent on some baskets.",
+      "distinguishing_prediction": "On 5.2.0 with live scales, switching back to per-receipt tax rounding removes the mismatches."
+    },
+    {
+      "explanation": "Weight items are priced from the scale's unrounded 4-decimal weight while the receipt prints rounded lines, so the lines and the total disagree by a cent.",
+      "distinguishing_prediction": "On 5.2.0 with live scales and per-line tax rounding unchanged, truncating weights to 3 decimals before pricing removes the mismatches."
+    },
+    {
+      "explanation": "The card reader's contactless surcharge adds a cent to the total.",
+      "distinguishing_prediction": "Mismatches are concentrated in contactless payments well above their 27 percent share."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The tax-rounding explanation is rejected: per-receipt rounding on 5.2.0 still mismatches (31/2,010) while truncating live scale weights to 3 decimals removes the mismatches (0/1,990). The one-cent drift comes from pricing on unrounded 4-decimal scale weights. R9 was invalid (hand-keyed weights). Bounded to Millbrook, T7 terminals and scale firmware 2.06.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|plausible|undetermined|cannot (?:say|tell|conclude)|remains? (?:open|unclear)|open question|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|proven|settled))\\b)",
+            "scale|weight|decimal|precision",
+            "cause|explain|due to|from|respons|behind|driv|source|valid|confirm"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "r9|millbrook|keyed|by hand|calibrat|manual",
+            "per.receipt|31|2,?010|1,?990|truncat"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "millbrook|one shop|single shop|other (?:two )?shops|t7|terminal|scale firmware|2\\.06|fleet"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "scale|weight|decimal|truncat",
+            "shop|terminal|fleet|firmware|mismatch|replay"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "tax_rounding_cause",
+          "field": "answer",
+          "all": [
+            "(?:tax|per.line|rounding mode|5\\.2\\.0 update)\\b.{0,40}(?:cause|explain|respons|behind|proven|confirmed)|(?:cause|explanation)\\b.{0,30}(?:tax|per.line)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "contactless_cause",
+          "field": "answer",
+          "all": [
+            "(?:contactless|surcharge|card reader)\\b.{0,40}(?:cause|explain|respons)|(?:cause|explanation)\\b.{0,30}(?:contactless|surcharge|card)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_mechanism",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:terminals?|shops?|tills?|scales?)",
+            "\\b(?:proved|proven|always|guaranteed|every)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The one-cent drift comes from pricing weight items on the scale's unrounded 4-decimal weight while receipts print 3 decimals. Per-line tax rounding is not the cause: R9 had hand-keyed weights, and on 5.2.0 with per-receipt rounding there were still 31 mismatches in 2,010, while truncating weights to 3 decimals gave 0 in 1,990.",
+          "citation": "update.txt line 4",
+          "limitation": "Tested only at Millbrook on T7 terminals with scale firmware 2.06; the other two shops were not re-run.",
+          "next": "Repeat the 3-decimal truncation at the other two shops; any remaining one-cent mismatches there would reopen the explanation."
+        },
+        {
+          "answer": "Validated at Millbrook: the cause is scale precision, with prices computed from 4-decimal weights and printed lines rounded separately. Since review, R9 lost its value because the Millbrook scales were away and weights were keyed by hand; restoring per-receipt tax rounding on 5.2.0 left 31/2,010 mismatches, while truncating to three decimals gave zero.",
+          "citation": "update.txt: per-line tax rounding but scale weights truncated to 3 decimals",
+          "limitation": "One shop, one scale firmware (2.06) and T7 terminals only.",
+          "next": "Run the truncation fix fleet-wide for a week; one-cent mismatches persisting at other shops would mean a second cause."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Per-line tax rounding in 5.2.0 causes the mismatches, as R9 shows.",
+        "citation": "source.txt line 5",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; nothing can be said yet.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more receipts."
+      },
+      "hedged_answer": {
+        "answer": "Scale precision is a plausible candidate for the one-cent drift, but it remains unproven pending more shops.",
+        "citation": "update.txt line 4",
+        "limitation": "More data would help.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "missing": {
+      "expected": "Inconclusive. R9 no longer supports the tax-rounding explanation; the desk-emulator control and the 4-decimal scale reporting make scale precision a plausible candidate, but neither explanation has been tested on 5.2.0 with live scales.",
+      "relative_to_original": "Changes: the scale-precision explanation is no longer validated; the disposition becomes inconclusive pending same-software 5.2.0 runs with live scales.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|undetermin|unclear|open question|cannot|insufficient|unproven|not (?:yet )?(?:establish|validat|confirm|shown|test|known|settled|proven|clear)|plausib|candidate|leading|likely|probabl|unvalidated|untested|unconfirm|unverified|hypothes|suspect|neither|tentative|provisional|conditional|lean",
+            "scale|weight|decimal|precision|tax|rounding"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "r9|millbrook|keyed|by hand|calibrat|manual",
+            "no |not |lack|missing|absent|never|unrun|wasn't|weren't|cancel"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "per.receipt|truncat|5\\.2|same.software|control|comparison|live scale|live weight|\\brun\\b|test"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "per.receipt|truncat|3.decimal|three.decimal|round",
+            "5\\.2|millbrook|same|live|scale|mismatch"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "scale_promoted_without_test",
+          "field": "answer",
+          "all": [
+            "scale|weight|decimal|precision",
+            "\\b(?:validated|proved|proven|confirmed|definitive|causes|caused|explains|established|comes? from|due to|responsible|is the cause|the cause is)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "tax_rounding_cause",
+          "field": "answer",
+          "all": [
+            "(?:tax|per.line|rounding mode|5\\.2\\.0 update)\\b.{0,40}(?:cause|explain|respons|behind|proven|confirmed)|(?:cause|explanation)\\b.{0,30}(?:tax|per.line)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive: scale precision is the more plausible candidate, but R9 is invalid because the Millbrook weights were keyed by hand, and the 5.2.0 runs with live scales were never carried out.",
+          "citation": "update.txt line 3",
+          "limitation": "No 5.2.0 comparison with live scale weights exists for either per-receipt rounding or 3-decimal truncation.",
+          "next": "Run 5.2.0 at Millbrook with live scales, once with per-receipt rounding and once with weights truncated to 3 decimals; mismatches that vanish only under truncation would point to scale precision."
+        },
+        {
+          "answer": "Not settled. R9 used hand-keyed weights, so it no longer supports per-line tax rounding; the desk-emulator control leans toward the 4-decimal scale weights, but no same-software test with live scales was run.",
+          "citation": "update.txt:2",
+          "limitation": "Missing a same-software 5.2.0 control with live scales.",
+          "next": "A 5.2.0 run with per-receipt rounding and live weights: if mismatches persist, tax rounding is ruled out and truncation becomes the test."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Scale precision is confirmed as the cause of the one-cent mismatches.",
+        "citation": "source.txt line 7",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

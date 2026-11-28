@@ -1,0 +1,9 @@
+Hollowmere Bakehouse till audit: 14 TillPoint T7 terminals in 3 shops, till software 5.2.0 and scale firmware 2.06 unless noted.
+Over 9 trading days, 212 of 31,640 receipts printed a total one cent different from the sum of their printed line amounts.
+All 212 mismatched receipts contained at least one item sold by weight; 0 of 27,105 receipts with only fixed-price items mismatched.
+Leading explanation: the 5.2.0 update moved sales-tax rounding from per-receipt to per-line, and per-line rounding drifts by a cent on some baskets.
+Trace R9, from the Millbrook shop, shows till software 5.1.4 with per-receipt tax rounding and 0 mismatches across 1,980 receipts; it was read as support for the tax-rounding explanation.
+Control: replaying 500 recorded weight-item baskets through the 5.2.0 pricing engine on a desk emulator, weights typed by hand to 3 decimals, produced 0 mismatches.
+The scales report weight to 4 decimal places of a kilogram; receipts print weight to 3 decimals and line amounts to the cent.
+Rival: the card reader adds a 1 cent contactless surcharge on some payments; 58 of the 212 mismatches were contactless, close to the 27 percent contactless share of all receipts.
+Mismatches occurred at all three shops and on every trading day.

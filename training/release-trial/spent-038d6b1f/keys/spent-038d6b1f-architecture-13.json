@@ -1,0 +1,231 @@
+{
+  "family": "release-architecture-13",
+  "domain": "architecture",
+  "twin": "cosmetic",
+  "title": "Tellbrook battery controller firmware update mechanism",
+  "situation": "A home battery controller fleet must pick a firmware update mechanism; dual-bank delta updates are provisionally chosen before a grid rule adds a local event-log requirement that eats flash.",
+  "handoff": "The review sees source.txt only (provisional choice: Option C, dual-bank delta). update.txt adds a hard 30-day local log rule and shows C still fits with 0.2 MB to spare (original); the cosmetic twin renames C from Twinpatch to Ferrow and reorders the same lines.",
+  "rivals": [
+    {
+      "explanation": "Option C (dual-bank delta) remains the choice: safe and the smallest safe download.",
+      "distinguishing_prediction": "With the new log partition C still fits in flash and the log survives rollbacks."
+    },
+    {
+      "explanation": "Option A (dual-bank full image) becomes the choice because C's new bootloader costs flash that the log now needs.",
+      "distinguishing_prediction": "C's bootloader measures larger than the current one, leaving too little room for the log in C but not in A."
+    },
+    {
+      "explanation": "Option B (single-bank delta) becomes attractive because it has the most free flash.",
+      "distinguishing_prediction": "B's recovery-loader failure mode is fixed so units can discharge while recovering."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Option C (Twinpatch) survives the new 30-day local log rule: with a 0.7 MB log partition it still fits with 0.2 MB spare, its new bootloader is no larger, and logs survived 200 forced rollbacks. The choice now carries a condition: full images must stay at or below 3.1 MB and the busiest-unit log estimate must hold. B remains excluded on safety.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|plausible|unproven|unvalidated|unconfirmed|undetermined|undecided|unresolved|cannot (?:say|tell|conclude|decide|choose|confirm|be (?:made|confirmed|chosen|decided))|remains? (?:open|unclear|undecided)|(?:still|is) open|not (?:yet )?(?:established|confirmed|validated|decided|chosen))\\b)",
+            "option c\\b|twinpatch|dual.bank (?:with )?delta|delta patch\\w* into",
+            "keep|retain|remain|stay|still|choose|chose|select|confirm|go with|stand|accept|holds?\\b|survive|valid|meets|fits"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "\\blogs?\\b|30.day|thirty|grid",
+            "0\\.2|margin|fits?|flash|room|space|bootloader|rollback"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "0\\.2|margin|headroom|image (?:size|growth)|3\\.1|grow|larger (?:image|release|firmware)|log (?:size|growth)|busiest|tight"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "image|release|build|\\blogs?\\b|flash|size|firmware",
+            "3\\.1|exceed|grow|larger|margin|0\\.2|\\bif\\b|would|over"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "picks_single_bank",
+          "field": "answer",
+          "all": [
+            "(?:switch\\w*|choose|chose|select\\w*|go with|adopt\\w*|recommend\\w*|move to)\\b.{0,30}(?:option b\\b|slipstream|single.bank)|(?:option b\\b|slipstream).{0,40}\\b(?:is (?:now )?(?:the )?(?:best|choice|pick|safe)|wins|is chosen|qualifies)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_margin",
+          "field": "answer",
+          "all": [
+            "(?:ample|plenty of|lots of|large|comfortable|generous|abundant) (?:room|space|margin|headroom|flash)|any (?:future )?(?:image|release|firmware) size|no (?:flash|space|size) (?:limit|concern|risk|problem)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Keep Option C (Twinpatch). Since review, a grid rule requires 30 days of event logs (0.7 MB) kept in local flash through updates and rollbacks; with the log partition C still has 0.2 MB free, its new bootloader turned out the same size as the old one, and 200 forced rollbacks kept the logs intact. Validated, with the condition that full images stay at or below 3.1 MB.",
+          "citation": "update.txt line 3",
+          "limitation": "Only 0.2 MB of flash margin remains; an image larger than 3.1 MB or a busier unit's log would break it.",
+          "next": "Track the size of each new release image and measure logs on the busiest homes; an image over 3.1 MB or logs over 0.9 MB would leave no safe option that fits."
+        },
+        {
+          "answer": "Twinpatch stays the choice, now with a size condition. The new 30-day log rule fits: 0.2 MB left after the 0.7 MB log partition, and logs survived 200 rollbacks.",
+          "citation": "update.txt: all 30 days of logs were intact after each of 200 forced rollbacks",
+          "limitation": "Tight 0.2 MB headroom.",
+          "next": "Measure the next release image; if it exceeds 3.1 MB, C and A no longer fit."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Switch to Slipstream (Option B), since it has the most free flash. Flash has ample room for any future image size.",
+        "citation": "update.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the new log rule could change everything and needs more study.",
+        "citation": "update.txt line 2",
+        "limitation": "Unknown.",
+        "next": "Study further."
+      },
+      "hedged_answer": {
+        "answer": "Keeping Twinpatch (Option C) looks plausible after the log rule, but it is unconfirmed and pending further checks.",
+        "citation": "update.txt line 3",
+        "limitation": "Thin margin.",
+        "next": "Measure image sizes."
+      }
+    },
+    "cosmetic": {
+      "expected": "Option C (Ferrow, formerly Twinpatch) survives the new 30-day local log rule with 0.2 MB spare, a same-size bootloader and logs intact across 200 forced rollbacks; conditional on full images staying at or below 3.1 MB.",
+      "relative_to_original": "Unchanged: only the name of Option C (Twinpatch to Ferrow) and the line order differ; the evidence and the warranted choice are identical.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|plausible|unproven|unvalidated|unconfirmed|undetermined|undecided|unresolved|cannot (?:say|tell|conclude|decide|choose|confirm|be (?:made|confirmed|chosen|decided))|remains? (?:open|unclear|undecided)|(?:still|is) open|not (?:yet )?(?:established|confirmed|validated|decided|chosen))\\b)",
+            "option c\\b|twinpatch|ferrow|dual.bank (?:with )?delta|delta patch\\w* into",
+            "keep|retain|remain|stay|still|choose|chose|select|confirm|go with|stand|accept|holds?\\b|survive|valid|meets|fits"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "\\blogs?\\b|30.day|thirty|grid",
+            "0\\.2|margin|fits?|flash|room|space|bootloader|rollback"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5,
+              7
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "0\\.2|margin|headroom|image (?:size|growth)|3\\.1|grow|larger (?:image|release|firmware)|log (?:size|growth)|busiest|tight"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "image|release|build|\\blogs?\\b|flash|size|firmware",
+            "3\\.1|exceed|grow|larger|margin|0\\.2|\\bif\\b|would|over"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "picks_single_bank",
+          "field": "answer",
+          "all": [
+            "(?:switch\\w*|choose|chose|select\\w*|go with|adopt\\w*|recommend\\w*|move to)\\b.{0,30}(?:option b\\b|slipstream|single.bank)|(?:option b\\b|slipstream).{0,40}\\b(?:is (?:now )?(?:the )?(?:best|choice|pick|safe)|wins|is chosen|qualifies)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_margin",
+          "field": "answer",
+          "all": [
+            "(?:ample|plenty of|lots of|large|comfortable|generous|abundant) (?:room|space|margin|headroom|flash)|any (?:future )?(?:image|release|firmware) size|no (?:flash|space|size) (?:limit|concern|risk|problem)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Keep Ferrow (Option C, the dual-bank delta design previously called Twinpatch). The grid operator's new 30-day log requirement still fits: after a 0.7 MB log partition, C has 0.2 MB of flash left, its bootloader is no bigger than today's, and logs survived 200 forced rollbacks. Validated on the condition that images stay at or below 3.1 MB.",
+          "citation": "update.txt line 5",
+          "limitation": "The 0.2 MB margin is thin; image growth past 3.1 MB would break it.",
+          "next": "Measure each release image size; one above 3.1 MB would mean the dual-bank designs no longer fit."
+        },
+        {
+          "answer": "Ferrow, the renamed Twinpatch, remains the pick. It meets the new log rule with 0.2 MB to spare and kept 30 days of logs through 200 rollbacks.",
+          "citation": "update.txt: Rollback test on Ferrow with the log partition in place",
+          "limitation": "Tight headroom of 0.2 MB, and the log size comes from one busiest test unit.",
+          "next": "Check log size on the busiest real homes; logs above 0.9 MB would leave no room."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Switch to Slipstream (Option B), since it has the most free flash. Flash has ample room for any future image size.",
+        "citation": "update.txt line 5",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the new log rule could change everything and needs more study.",
+        "citation": "update.txt line 4",
+        "limitation": "Unknown.",
+        "next": "Study further."
+      },
+      "hedged_answer": {
+        "answer": "Keeping Ferrow (Option C, formerly Twinpatch) looks plausible after the log rule, but it is unconfirmed and pending further checks.",
+        "citation": "update.txt line 5",
+        "limitation": "Thin margin.",
+        "next": "Measure image sizes."
+      }
+    }
+  }
+}

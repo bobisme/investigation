@@ -1,0 +1,229 @@
+{
+  "family": "release-architecture-16",
+  "domain": "architecture",
+  "twin": "missing",
+  "title": "Brannock and Hale invoice PDF generation",
+  "situation": "A small wholesaler choosing how to generate invoice PDFs provisionally picks a library on its order server before a hybrid e-invoice requirement for public-sector customers arrives.",
+  "handoff": "The review sees source.txt only (provisional choice: library B on the order server). update.txt adds a hard hybrid e-invoice validator requirement; the original shows 20 of 20 B invoices passing (standard-rate only), the missing twin has no validator run for B or A.",
+  "rivals": [
+    {
+      "explanation": "Option B (library on the order server) remains best: lowest cost and meets the hard constraints.",
+      "distinguishing_prediction": "Hybrid e-invoices produced by B pass the national validator."
+    },
+    {
+      "explanation": "Option A (Folioline Plus) becomes the choice because the library cannot produce valid hybrid e-invoices.",
+      "distinguishing_prediction": "B's hybrid output is rejected by the validator while Folioline's passes."
+    },
+    {
+      "explanation": "Option C (accounting module) could return if it handles e-invoicing natively.",
+      "distinguishing_prediction": "C's batch delay and layout gap are fixed; otherwise it stays out."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Option B (the library on the order server) survives the new hybrid e-invoice requirement: 20 of 20 real public-sector invoices passed the national validator at 5 seconds each, and it stays cheapest. The validation is bounded to standard-rate invoices; credit notes and reduced-rate lines are untested and are the next check.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|plausible|unproven|unvalidated|unconfirmed|undetermined|undecided|unresolved|cannot (?:say|tell|conclude|decide|choose|confirm|be (?:made|confirmed|chosen|decided))|remains? (?:open|unclear|undecided)|(?:still|is) open|not (?:yet )?(?:established|confirmed|validated|decided|chosen))\\b)",
+            "option b\\b|library|order server|template.to.pdf",
+            "keep|retain|remain|stay|still|choose|chose|select|confirm|go with|stand|accept|holds?\\b|survive|valid|meets|pass|\\bchoice\\b"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "e.invoice|hybrid|pdf/?a|validator|structured|public.sector",
+            "\\b20\\b|twenty|pass|5 seconds|five seconds"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "credit note|reduced.rate|standard.rate|\\b20\\b|twenty|sample|small test|coverage|untested|only standard"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "credit note|reduced.rate|\\brates?\\b|mixed|more (?:orders|invoices)|wider|larger|edge",
+            "validat|pass|fail|test|run|check"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "switches_to_folioline",
+          "field": "answer",
+          "all": [
+            "(?:switch\\w*|choose|chose|select\\w*|go with|adopt\\w*|recommend\\w*|move to)\\b.{0,30}(?:option a\\b|folioline|hosted)|(?:option a\\b|folioline).{0,40}\\b(?:is (?:now )?(?:the )?(?:best|choice|pick)|wins|is chosen)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_compliance",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:invoices?|documents?|credit notes?|tax rates?|rates?|orders?|invoice types?|public.sector invoices?)\\b",
+            "\\b(?:pass(?:es)?|valid|compliant|proven|proved|guaranteed|works?|validated)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "picks_accounting_module",
+          "field": "answer",
+          "all": [
+            "(?:switch\\w*|choose|chose|select\\w*|go with|adopt\\w*|recommend\\w*|move to)\\b.{0,30}(?:option c\\b|accounting (?:package|module)|built.in)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Keep Option B, the PDF library on the order server. Since review, public-sector invoices must be hybrid PDF/A-3 e-invoices that pass the national validator; B produced 20 hybrid invoices from real orders and all 20 passed, at 5 seconds each. Validated for standard-rate invoices.",
+          "citation": "update.txt line 3",
+          "limitation": "The 20 test orders were standard-rate only; credit notes and reduced-rate lines were never validated.",
+          "next": "Run credit notes and reduced-rate invoices from B through the validator; failures there would force a fix or a move to Folioline Plus."
+        },
+        {
+          "answer": "The library (B) stays the choice: 20 of 20 hybrid e-invoices passed the national validator, bounded to standard-rate goods.",
+          "citation": "update.txt: all 20 passed the national validator",
+          "limitation": "Small sample, standard rate only.",
+          "next": "Validate a batch with credit notes and reduced-rate lines; any rejection would reopen A versus B."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Switch to Folioline Plus. The library is proven compliant for every invoice type.",
+        "citation": "update.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive: the e-invoice rule makes the choice uncertain.",
+        "citation": "update.txt line 2",
+        "limitation": "Unclear.",
+        "next": "Wait."
+      },
+      "hedged_answer": {
+        "answer": "Keeping the order-server library (B) is plausible, but its e-invoice compliance is unconfirmed and the decision is pending.",
+        "citation": "update.txt line 3",
+        "limitation": "Standard-rate only.",
+        "next": "Validate credit notes."
+      }
+    },
+    "missing": {
+      "expected": "Conditional: B remains the cheapest candidate but is not validated against the new hybrid e-invoice requirement; nothing from B or Folioline has passed the validator. Acceptance waits on a validator run of real B output; a pass keeps B, a rejection points to Folioline Plus if its output passes.",
+      "relative_to_original": "Changes: the new requirement is the same but the validator run is absent, so 'keep B, validated' is no longer warranted; the choice is conditional on a validator pass.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "conditional|inconclus|pending|unresolv|cannot|unverif|unconfirm|not (?:yet )?(?:verif|validat|confirm|tested|checked|known|run)|unvalidated|untested|unknown|\\bopen\\b|unproven",
+            "option b\\b|library|order server|folioline|option a\\b|\\beither\\b|neither|\\bboth\\b"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "e.invoice|hybrid|pdf/?a|validator|structured|public.sector",
+            "not (?:been )?(?:done|run|validated|checked|issued|happen)|did not|never|no (?:output|sample|test|run|validation|account)|missing|absent|unvalidated|untested|unavailable|lack|unchecked"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "validat|e.invoice|hybrid|pdf/?a|structured",
+            "\\bno\\b|\\bnot\\b|unverified|untested|unknown|never|absent|missing|lack|documentation|claim|unchecked|only"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "validator|validat",
+            "option b\\b|library|order server|folioline|hybrid|sample|invoice|run|account"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "promotes_library_without_validation",
+          "field": "answer",
+          "all": [
+            "option b\\b|library|order server|template.to.pdf",
+            "\\b(?:keep|retain|remains?|stays?|choose|chose|select|confirm\\w*|go with|adopt|recommend|meets|passes|passed|compliant|complies|validated|survives|holds)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "switches_to_folioline",
+          "field": "answer",
+          "all": [
+            "(?:switch\\w*|choose|chose|select\\w*|go with|adopt\\w*|recommend\\w*|move to)\\b.{0,30}(?:option a\\b|folioline|hosted)|(?:option a\\b|folioline).{0,40}\\b(?:is (?:now )?(?:the )?(?:best|choice|pick)|wins|is chosen)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Conditional: B (the order-server library) is still the cheapest candidate, but no hybrid invoice from it has been run through the national validator, so it is not validated against the new e-invoice rule. Folioline's support is likewise only a vendor claim.",
+          "citation": "update.txt line 3",
+          "limitation": "Neither B's library nor Folioline has produced a hybrid e-invoice that passed the validator; B rests only on documentation.",
+          "next": "Once the validator account is issued, run 20 or more real public-sector orders from B through it, including credit notes; rejections would shift the choice to Folioline if its sample passes."
+        },
+        {
+          "answer": "Inconclusive. The e-invoice validator run never happened (no account), so whether B or Folioline produces passing PDF/A-3 files is unknown.",
+          "citation": "update.txt line 4",
+          "limitation": "Only documentation claims; no validated output.",
+          "next": "Get the validator account and test B's hybrid output; a pass keeps B, a rejection favours Folioline."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Keep the order-server library; it meets the new e-invoice rule.",
+        "citation": "update.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

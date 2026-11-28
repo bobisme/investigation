@@ -1,0 +1,8 @@
+Wayfind address-autocomplete API latency notes; the service moved from hosting region north-2 to region west-5 on day 0.
+Synthetic probe P1 runs in region north-2 and sends 20 requests per minute to the public endpoint.
+Before the move (days -7 to -1): P1 p99 94 ms over 201,600 probe requests.
+After the move (days 1 to 7): P1 p99 161 ms over 201,600 probe requests.
+Network round trip from north-2 to west-5 is about 38 ms; inside north-2 it was about 2 ms.
+Most end users are located near west-5, which is why the service was moved.
+In west-5 the geodata index lives on a network-attached volume because local disks there are smaller; in north-2 it was on local disk.
+Provisional reading at review: the P1 increase is a probe-placement artifact, because P1 now crosses regions, and real users should see little or no change.

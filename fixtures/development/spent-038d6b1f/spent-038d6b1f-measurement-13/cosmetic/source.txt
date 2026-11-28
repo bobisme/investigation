@@ -1,0 +1,10 @@
+Plover geocoding service, batch endpoint, synthetic benchmark notes for the request-handler rewrite (build 5.0 replaces build 4.9).
+Baseline run R1: build 4.9, 30 minutes, 58,200 batches of 50 to 400 addresses, p99 410 ms, p50 120 ms.
+Candidate run R2: build 5.0, 30 minutes, 57,900 batches from the same request file, p99 690 ms, p50 131 ms.
+R1 used load generator host lg-alpha (16 cores); R2 used lg-beta (4 cores) because lg-alpha was reserved that day.
+lg-beta reported 97 percent CPU during R2; lg-alpha averaged 41 percent during R1.
+Both runs targeted the same 6-node geocoder pool with identical index files.
+The rewrite moves address normalisation from a worker pool into the request thread.
+Latency is measured at the load generator, from send to last byte received.
+A profile of build 5.0 shows normalisation taking 22 percent of request-thread time on 400-address batches.
+The release thread reports a 280 ms p99 regression for build 5.0.

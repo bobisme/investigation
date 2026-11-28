@@ -1,0 +1,227 @@
+{
+  "family": "release-measurement-19",
+  "domain": "measurement",
+  "twin": "cosmetic",
+  "title": "Pinhole image upload p99 after an HTTP client profile change",
+  "situation": "A synthetic photo app's server-side upload p99 is flat after an HTTP client profile change while client-side p99 rose by about 1 s; the client sample also came from a newer telemetry library.",
+  "handoff": "The review sees source.txt only. update.txt shows the front end ignores Expect: 100-continue and a same-telemetry lab test reproduces a 1 s client gap; the cosmetic twin renames the client profile, rewords, reorders and adds a wiki restatement.",
+  "rivals": [
+    {
+      "explanation": "Nothing regressed for users: the server is flat and the client-side shift comes from the new telemetry library.",
+      "distinguishing_prediction": "With the same telemetry library in both arms, client p99 is similar for the 9.1 and 9.2 profiles."
+    },
+    {
+      "explanation": "The client profile change adds a real pre-body delay (Expect: 100-continue wait or extra connection setup) that the server timer cannot see.",
+      "distinguishing_prediction": "With the same telemetry library, client p99 is about 1 s higher on 9.2, and captures show a gap between headers and body."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The regression is real and user-visible: about 1 s at client p99, caused by the client waiting out the Expect: 100-continue timeout, which the server-side timer cannot see. The telemetry-library explanation is rejected (same library in both lab arms). Limits: Wi-Fi lab only; idle-timeout change not isolated.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|undetermined|unresolved|cannot (?:say|tell|conclude|be (?:said|determined))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|plausibl[ey]|not (?:yet )?(?:established|confirmed|validated|proven))\\b)",
+            "real|genuine|confirm|validat|established|client.visible|user.visible|adds|added|causes|caused",
+            "100.continue|expect|\\b1 ?s\\b|1\\.0 ?s|one second|1,?000 ?ms|continue timeout|\\bwait"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "100.continue|expect|front.end|continue timeout|packet|capture|lab",
+            "1,?2\\d\\d|2,?2\\d\\d|\\b1 ?s\\b|1\\.0 ?s|gap|same (?:telemetry|library)|library 4\\.0|4\\.0 in both|both arms"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "cellular|wi-?fi|network|lab|idle|timeout|field|real users|devices"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "disabl|turn off|remove|respond|\\b100\\b|expect|canary|cellular|idle",
+            "p99|latency|upload|\\b1 ?s|drop|regress"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "telemetry_artifact",
+          "field": "answer",
+          "all": [
+            "(?:telemetry|library|client metric|client.side metric)\\b[^.]{0,40}\\b(?:explains|caused|causes|accounts for|is responsible)|(?:is|was) (?:a|an|just a|only a) (?:telemetry|instrument|measurement) artifact|server (?:is|was) unchanged[^.]{0,20}\\b(?:so|therefore)|no (?:real |actual |user.visible )?regression"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_regression",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:uploads?|users?|networks?|devices?|phones?)",
+            "\\b1 ?s|second|slower|regress|wait"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Real user-visible regression of about 1 s at client p99. The front end ignores Expect: 100-continue, so 9.2 clients wait the 1 s continue timeout before sending the body, which the server timer (starting after the body arrives) cannot see. With telemetry 4.0 in both lab arms, client p99 was 1,280 ms vs 2,270 ms, and captures show a 1.0 s header-to-body gap, so the telemetry library is ruled out.",
+          "citation": "update.txt line 3",
+          "limitation": "Lab test on home Wi-Fi only; cellular uploads and the idle-timeout change were not tested separately.",
+          "next": "Disable Expect: 100-continue in a canary (or have the front end answer it) and compare client p99 on cellular; if p99 does not drop by about 1 s, another cause is involved."
+        },
+        {
+          "answer": "The 9.2 profile adds roughly one second per upload at p99 through the 100-continue wait; same-library lab arms reproduce it (2,270 vs 1,280 ms).",
+          "citation": "update.txt: Packet captures from that lab test show a 1.0 s gap between headers and body",
+          "limitation": "Only one network type tested in the lab.",
+          "next": "Canary with the Expect header removed and measure client upload p99 on cellular networks."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The telemetry library explains the shift. There is no real regression for users.",
+        "citation": "source.txt line 6",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; client-side timings are too noisy to judge.",
+        "citation": "source.txt line 5",
+        "limitation": "Noise.",
+        "next": "Collect more samples."
+      },
+      "hedged_answer": {
+        "answer": "The Expect: 100-continue wait plausibly adds about 1 s for users, but that is inconclusive so far.",
+        "citation": "source.txt line 5",
+        "limitation": "Noise.",
+        "next": "Collect more samples."
+      }
+    },
+    "cosmetic": {
+      "expected": "Same as the original: a real, user-visible regression of about 1 s at client p99 caused by the unanswered Expect: 100-continue wait in upload-standard (formerly upl-fast); the telemetry library is ruled out; Wi-Fi lab only.",
+      "relative_to_original": "Unchanged: the profile rename (upl-fast to upload-standard), reordering, rewording and the wiki's restatement of the same lab result add no new evidence.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|undetermined|unresolved|cannot (?:say|tell|conclude|be (?:said|determined))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|plausibl[ey]|not (?:yet )?(?:established|confirmed|validated|proven))\\b)",
+            "real|genuine|confirm|validat|established|client.visible|user.visible|adds|added|causes|caused",
+            "100.continue|expect|\\b1 ?s\\b|1\\.0 ?s|one second|1,?000 ?ms|continue timeout|\\bwait"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "100.continue|expect|front.end|continue timeout|packet|capture|lab",
+            "1,?2\\d\\d|2,?2\\d\\d|\\b1 ?s\\b|1\\.0 ?s|gap|pause|same (?:telemetry|library)|library 4\\.0|4\\.0 in both|both arms"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "cellular|wi-?fi|network|lab|idle|timeout|field|real users|devices"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "disabl|turn off|remove|respond|\\b100\\b|expect|canary|cellular|idle",
+            "p99|latency|upload|\\b1 ?s|drop|regress"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "telemetry_artifact",
+          "field": "answer",
+          "all": [
+            "(?:telemetry|library|client metric|client.side metric)\\b[^.]{0,40}\\b(?:explains|caused|causes|accounts for|is responsible)|(?:is|was) (?:a|an|just a|only a) (?:telemetry|instrument|measurement) artifact|server (?:is|was) unchanged[^.]{0,20}\\b(?:so|therefore)|no (?:real |actual |user.visible )?regression"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_regression",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:uploads?|users?|networks?|devices?|phones?)",
+            "\\b1 ?s|second|slower|regress|wait"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Real user-visible regression of about 1 s at client p99 from upload-standard (the renamed upl-fast): the front end never answers Expect: 100-continue, so 9.2 clients wait the 1 s continue timeout, invisible to the server timer. Same-library lab arms give 1,280 vs 2,270 ms and captures show a 1.0 s pause, so the telemetry library is ruled out.",
+          "citation": "update.txt line 4",
+          "limitation": "Home Wi-Fi lab only; cellular and the idle-timeout change untested.",
+          "next": "Remove the Expect header in a canary and compare client p99 on cellular; no drop of about 1 s would point to another cause."
+        },
+        {
+          "answer": "The 9.2 profile adds roughly one second at p99 via the 100-continue wait, reproduced with the same telemetry library in both lab arms; the wiki only restates this.",
+          "citation": "update.txt: Because the upload front end never answers Expect: 100-continue",
+          "limitation": "One network type in the lab.",
+          "next": "Canary with Expect: 100-continue disabled, measuring client upload p99 on cellular."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The rise was a telemetry artifact. There is no real regression.",
+        "citation": "update.txt line 6",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; renaming the client profile makes the releases incomparable.",
+        "citation": "update.txt line 2",
+        "limitation": "Rename.",
+        "next": "Wait."
+      },
+      "hedged_answer": {
+        "answer": "The Expect: 100-continue wait plausibly adds about 1 s for users, but that is inconclusive so far.",
+        "citation": "update.txt line 2",
+        "limitation": "Rename.",
+        "next": "Wait."
+      }
+    }
+  }
+}

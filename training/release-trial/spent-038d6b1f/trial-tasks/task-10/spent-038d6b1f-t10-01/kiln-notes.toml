@@ -1,0 +1,6 @@
+schema_version = "inv.method-pack.v1"
+id = "kiln-notes"
+version = "1.0.0"
+title = "Kiln notes method pack"
+summary = "Use the studio's firing bookkeeping guidance."
+modes = ["measure", "explain", "record"]

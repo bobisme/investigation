@@ -1,0 +1,5 @@
+Committee notice received after the review, before the plan is adopted.
+Grant condition, hard from this season: members' names, phone numbers and addresses may be stored only in a system with per-person access control and an access log the committee can read.
+Spreadsheet route (C): the sheet host offers per-person sharing but no access log on its free tier; the tier with access logs costs 144 per year.
+Plotwise (A): per-person roles and a downloadable access log are included in the 96 per year plan; a test download of the log showed every view and edit by user.
+Allocation app (B): per-person roles exist and the hall server's database records every read and write by user; a volunteer produced a sample access log from a test week.

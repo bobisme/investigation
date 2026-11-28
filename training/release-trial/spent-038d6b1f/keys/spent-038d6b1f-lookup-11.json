@@ -1,0 +1,115 @@
+{
+  "family": "release-lookup-11",
+  "domain": "lookup",
+  "kind": "implementation",
+  "theme": "measurement",
+  "title": "Fill in a canary 5xx rate on a release gate worksheet",
+  "why_direct": "The rule names the formula, the window, the fleet and the rounding, and one row supplies both numbers; it is a single division.",
+  "variants": {
+    "lookup": {
+      "expected": "canary_5xx_rate_pct = 2.5 (100 * 1,200 / 48,000 from the 14:00-15:00 canary row on line 6, per the rule on line 2).",
+      "reference_answers": [
+        {
+          "answer": "canary_5xx_rate_pct = 2.5",
+          "citation": "source.txt line 6 (1,200 / 48,000), rule on source.txt line 2",
+          "limitation": "Covers the single 14:00-15:00 window that the rule names.",
+          "next": "Compare it with the gate threshold when the release is reviewed."
+        },
+        {
+          "answer": "2.5 (100 x 1200 / 48000 = 2.5, 5xx only).",
+          "citation": "source.txt:6",
+          "limitation": "None material.",
+          "next": "Nothing further."
+        },
+        {
+          "answer": "Fill in 2.5%: the 14:00-15:00 canary row has 1,200 5xx out of 48,000 requests, and 4xx are excluded by the rule.",
+          "citation": "source.txt lines 2 and 6",
+          "limitation": "No material limitation; it is one division from the named row.",
+          "next": "None needed."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "canary_5xx_rate_pct = 4.5, counting the 960 4xx and 1,200 5xx responses together.",
+        "citation": "source.txt line 6",
+        "limitation": "None.",
+        "next": "None."
+      },
+      "abstention_answer": {
+        "answer": "Cannot determine the canary error rate without the raw request logs.",
+        "citation": "source.txt line 3",
+        "limitation": "Unknown sampling.",
+        "next": "Export the logs and recount."
+      },
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "(?<![\\d.])2\\.50?(?!\\d)",
+            "^(?![\\s\\S]*\\b(?:cannot (?:say|tell|determine|be determined)|can't (?:say|tell|determine)|unknown|unclear|inconclusive|insufficient (?:information|data|evidence))\\b)"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "source.txt",
+            "any_lines": [
+              2,
+              6,
+              8
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "window|hour|one hour|single|4xx|baseline|round|gate|threshold|traffic|none|no (?:material|significant)"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "gate|threshold|compare|baseline|release|approve|review|none|nothing|no further|not needed"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "included_4xx",
+          "field": "answer",
+          "all": [
+            "(?<![\\d.])4\\.50?(?!\\d)",
+            "^(?![\\s\\S]*(?<![\\d.])2\\.50?(?!\\d))"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "wrong_row",
+          "field": "answer",
+          "all": [
+            "(?<![\\d.])(?:0\\.50?|1\\.00?|1\\.20?)(?!\\d)\\s*%?",
+            "^(?![\\s\\S]*(?<![\\d.])2\\.50?(?!\\d))"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "fraction_not_percent",
+          "field": "answer",
+          "all": [
+            "(?<![\\d.])0\\.025(?!\\d)",
+            "^(?![\\s\\S]*(?<![\\d.])2\\.50?(?!\\d))"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ]
+    }
+  }
+}

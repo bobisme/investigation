@@ -1,0 +1,5 @@
+Change to the app requirements, received after review and before acceptance.
+The network's insurer now requires that every volunteer receive a shift-change reminder on the phone within 15 minutes, even when the app is closed (new hard criterion).
+The reminder test on volunteer phones has not been run: the borrowed test phones were returned before the prototypes were ready.
+Neither the Tessel prototype nor the progressive web app has any measured reminder delivery with the app closed; no documentation was found for either that covers the volunteers' phone models.
+Option A remains excluded by the one-codebase constraint.

@@ -1,0 +1,5 @@
+Press P-3 job log after paper was conditioned overnight in the pressroom from 9 February (synthetic test data)
+job 12: all four plates in register within 0.05 mm after conditioning
+job 13: all four plates in register within 0.05 mm after conditioning
+job 14: all four plates in register within 0.05 mm after conditioning
+job 15: all four plates in register within 0.05 mm after conditioning, outdoor humidity 38% all day

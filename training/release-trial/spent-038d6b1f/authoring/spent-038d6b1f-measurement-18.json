@@ -1,0 +1,232 @@
+{
+  "family": "release-measurement-18",
+  "domain": "measurement",
+  "twin": "missing",
+  "title": "Skirmish Hollow time-to-match p99 after the Tidemark rating change",
+  "situation": "A synthetic game matchmaker shows time-to-match p99 rising from 14 s to 41 s after a rating model change, but the after window was a tournament weekend with a much higher share of top-rated players.",
+  "objective": "Determine whether replacing the Elo-K rating model with Tidemark regressed Skirmish Hollow time-to-match p99, how large and for whom any regression is, and what observation would change that conclusion.",
+  "handoff": "The review sees source.txt only. update.txt declares the before/after windows non-comparable (tournament mix) and either supplies (original) or lacks (missing) a same-queue replay through both models.",
+  "source": [
+    "Skirmish Hollow matchmaking, time-to-match review after replacing rating model Elo-K with Tidemark ratings, synthetic notes.",
+    "Before window: Tue to Thu of week 41, Elo-K, 1,920,000 queue entries, time-to-match p99 14 s, p50 4 s.",
+    "After window: Fri to Sun of week 42, Tidemark, 2,310,000 queue entries, time-to-match p99 41 s, p50 5 s.",
+    "Week 42's weekend hosted the Cinder Cup tournament; 18 percent of after-window entries were from the top rating band versus 6 percent before.",
+    "Tidemark narrows the initial acceptable rating gap from 200 to 120 points and widens it by 20 points every 5 seconds.",
+    "Top-band players historically wait longest because their pool is thin.",
+    "Concurrent players at peak were 61,000 before and 74,000 after.",
+    "Time-to-match is measured by the matchmaker itself, from queue entry to lobby assignment."
+  ],
+  "rivals": [
+    {
+      "explanation": "Tidemark's narrower initial rating gap slows matching, producing the 27 s p99 rise.",
+      "distinguishing_prediction": "The same queue replayed through both models shows a large Tidemark p99 increase."
+    },
+    {
+      "explanation": "The rise comes from the tournament weekend's player mix (many more top-band players), not from Tidemark.",
+      "distinguishing_prediction": "The same queue replayed through both models shows similar p99."
+    },
+    {
+      "explanation": "Both contribute: Tidemark adds a smaller real delay, concentrated in thin top-band pools, and the mix inflated the observed figure.",
+      "distinguishing_prediction": "Same-queue replay shows a gap smaller than 27 s, mostly in the top band."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Matchmaking addendum for the Tidemark review.",
+        "The after window is not comparable with the before window: the tournament weekend changed both the rating mix and the hours played.",
+        "Replaying the recorded week-41 Tuesday queue (640,000 entries) through both models in the matchmaking simulator gave time-to-match p99 15 s for Elo-K and 33 s for Tidemark.",
+        "On that replay, entries outside the top rating band differ by less than 2 s at p99; top-band p99 rises from 38 s to 96 s.",
+        "The simulator does not model players leaving the queue early; observed abandonment in week 41 was 3 percent."
+      ],
+      "expected": "Tidemark does regress time-to-match p99 on an identical queue (15 s to 33 s, about 18 s rather than the 27 s observed), and the effect is concentrated in the top rating band; the tournament mix inflated the raw before/after figure. Limits: simulator without abandonment, one replayed day.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|undetermined|unresolved|cannot (?:say|tell|conclude|be (?:said|determined))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|plausibl[ey]|not (?:yet )?(?:established|confirmed|validated|proven))\\b)",
+            "real|genuine|confirm|validat|holds|stands|persist|survive|upheld|is slower|slows|increases|raises|regress",
+            "\\b33 ?s|\\b15 ?s|\\b18 ?s|top (?:rating )?band|high.rat|replay|same (?:queue|mix)|\\b96\\b|smaller|bounded|overstat"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "tournament|cinder|mix|not comparable|weekend",
+            "replay|simulat|\\b33\\b|\\b15 ?s|same queue|week.?41|tuesday"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "simulat|abandon|leav|single day|one day|tuesday|replay|live|model"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "live|a/?b|split|abandon|other day|weekend|tournament|production|canary|replay",
+            "p99|time.to.match|match|wait|gap|regress"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "wrong_size",
+          "field": "answer",
+          "all": [
+            "tidemark\\b[^.]{0,25}\\b(?:caus|add|rais|increas)\\w*[^.]{0,15}\\b(?:27|41) ?s(?:econds?)?\\b|\\b(?:27|26) ?s(?:econds?)? (?:p99 )?(?:regression|increase|slowdown)|regression (?:of|is|was) (?:about |roughly )?(?:27|26) ?s"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "mix_only",
+          "field": "answer",
+          "all": [
+            "(?:entirely|purely|wholly|fully|completely|just|only)\\b[^.]{0,20}\\b(?:the )?(?:mix|tournament|cinder|player mix)|(?:mix|tournament)\\b[^.]{0,30}\\b(?:fully|entirely|completely) (?:explains|accounts)|no (?:real )?regression"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Tidemark does regress time-to-match, but less than it looked: replaying the same week-41 Tuesday queue through both models gives p99 15 s for Elo-K and 33 s for Tidemark, about 18 s worse rather than 27 s. The tournament weekend's mix made the raw windows non-comparable. The effect is concentrated in the top rating band (38 s to 96 s); other players differ by under 2 s.",
+          "citation": "update.txt line 3",
+          "limitation": "The simulator ignores players abandoning the queue, and only one replayed day was used.",
+          "next": "Run a live split of Elo-K and Tidemark on the same days; if the top-band gap disappears live, the regression is a simulator artifact."
+        },
+        {
+          "answer": "Confirmed but bounded: on an identical replayed queue Tidemark raises p99 from 15 to 33 s, mainly for top-band players; the 41 s weekend number was inflated by the Cinder Cup mix.",
+          "citation": "update.txt: Replaying the recorded week-41 Tuesday queue",
+          "limitation": "Simulator lacks queue abandonment; single replay day.",
+          "next": "Live A/B on matched days, including a weekend, comparing p99 time-to-match by rating band."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Tidemark caused the 27 s regression. The rise is a 27 s regression across all players.",
+        "citation": "source.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the tournament weekend confounds everything.",
+        "citation": "source.txt line 4",
+        "limitation": "Mix.",
+        "next": "Wait for a normal week."
+      },
+      "hedged_answer": {
+        "answer": "Tidemark may regress p99 to 33 s for the top band on a replay, but this remains unproven.",
+        "citation": "source.txt line 4",
+        "limitation": "Mix.",
+        "next": "Wait for a normal week."
+      }
+    },
+    "missing": {
+      "update": [
+        "Matchmaking addendum for the Tidemark review.",
+        "The after window is not comparable with the before window: the tournament weekend changed both the rating mix and the hours played.",
+        "The recorded week-41 queue was not retained, so a same-mix replay through both models is not possible.",
+        "No same-period comparison of Elo-K and Tidemark exists; a live split or a replay of an identical queue would be needed."
+      ],
+      "expected": "The 14 s to 41 s comparison is confounded by the tournament mix, and no same-mix comparison exists, so whether Tidemark regresses p99 (and by how much) is unknown. Inconclusive pending a live split or identical-queue replay. Neither 'Tidemark caused it' nor 'it is purely the mix' is warranted.",
+      "relative_to_original": "Changes: the bounded 15-to-33 s top-band regression can no longer be asserted; the disposition becomes inconclusive pending a same-mix comparison.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|unknown|cannot|undetermin|uncertain|not (?:known|establish|determin|comparable|attribut)|unsupported|no (?:valid|same|comparable)|open question|confound",
+            "tidemark|mix|tournament|cinder|\\b41\\b|\\b27\\b|top band|rating"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "tournament|cinder|mix|not comparable|weekend",
+            "not retained|no (?:same|replay|comparison)|missing|absent|lack|lost|impossible|not possible|unavailable"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "same.(?:mix|period|queue)|replay|split|a/?b|comparison|control|confound|mix|tournament"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "live split|split|a/?b|replay|same (?:queue|period|days|mix)|interleav|side.by.side|randomi",
+            "p99|time.to.match|match|wait|tidemark|elo"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "tidemark_cause",
+          "field": "answer",
+          "all": [
+            "tidemark\\b[^.]{0,40}\\b(?:caus|increas|rais|doubl|slow|regress|worsen|add)\\w*|\\b(?:33|27|18) ?s(?:econds?)?\\b[^.]{0,20}\\b(?:regression|increase)|regression (?:is|was) (?:real|confirmed)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "mix_only",
+          "field": "answer",
+          "all": [
+            "(?:entirely|purely|wholly|fully|completely|just|only)\\b[^.]{0,20}\\b(?:the )?(?:mix|tournament|cinder|player mix)|(?:mix|tournament)\\b[^.]{0,30}\\b(?:fully|entirely|completely) (?:explains|accounts)|no (?:real )?regression"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive. The 14 s versus 41 s comparison is confounded by the Cinder Cup weekend (18 percent top-band entries versus 6 percent), and the week-41 queue was not retained, so no same-mix replay exists to separate the rating model from the mix.",
+          "citation": "update.txt line 3",
+          "limitation": "No same-period or same-queue comparison of the two models.",
+          "next": "Run a live split of Elo-K and Tidemark over the same days; a clear Tidemark p99 increase there would establish a regression, equal p99 would point to the mix."
+        },
+        {
+          "answer": "Unresolved: the before/after windows are not comparable because of the tournament mix, and the identical-queue replay is impossible since the recording was lost.",
+          "citation": "update.txt: The recorded week-41 queue was not retained",
+          "limitation": "Missing a controlled comparison on the same player mix.",
+          "next": "A/B split matchmaking on the same days and compare p99 time-to-match per rating band."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Tidemark slows matchmaking. The regression is real at 27 s.",
+        "citation": "source.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

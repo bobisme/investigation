@@ -1,0 +1,231 @@
+{
+  "family": "release-measurement-08",
+  "domain": "measurement",
+  "twin": "missing",
+  "title": "Harrow per-page build p99 after tessel upgrade",
+  "situation": "A synthetic documentation site build shows per-page render p99 rising from 31 to 47 ms after a template engine upgrade; the build timer ticks every 15.6 ms.",
+  "objective": "Determine whether upgrading the Harrow docs site build to tessel 4.0 made per-page rendering slower at p99, by how much, and what observation would change that conclusion.",
+  "handoff": "The review sees source.txt only and accepts a ~50 percent per-page regression. update.txt explains the 15.6 ms timer quantization and either supplies (original) or lacks (missing) a high-resolution rebuild of both versions.",
+  "source": [
+    "Harrow documentation site build notes, build host BH-1, 9,400 pages, the same content commit for both builds.",
+    "Change under review: template engine tessel upgraded from 3.4 to 4.0.",
+    "Per-page render time p99 from the build timing report: 31 ms with tessel 3.4 and 47 ms with tessel 4.0 (one build each).",
+    "Per-page p50: 16 ms with 3.4 and 16 ms with 4.0; total build wall time 212 s and 219 s.",
+    "The timing report takes timestamps from the build host's default system timer, which is documented with a 15.6 ms tick on BH-1.",
+    "tessel 4.0 compiles each template on first use and caches the result; tessel 3.4 precompiled all templates before rendering.",
+    "The site has 42 templates, so 42 pages (0.45 percent of pages) are the first to use a template.",
+    "Provisional reading at review: tessel 4.0 makes per-page p99 about 50 percent slower (16 ms more) and the upgrade should wait."
+  ],
+  "rivals": [
+    {
+      "explanation": "tessel 4.0 renders pages more slowly, adding about 16 ms at p99.",
+      "distinguishing_prediction": "A high-resolution timing rebuild shows a p99 gap near 16 ms."
+    },
+    {
+      "explanation": "The 15.6 ms timer tick quantizes per-page times, so a small shift near a tick boundary appears as a one-tick (about 16 ms) jump.",
+      "distinguishing_prediction": "A high-resolution rebuild shows per-page p99 within about 1 ms between versions."
+    },
+    {
+      "explanation": "First-use template compilation in tessel 4.0 adds cost to the pages that first use each template.",
+      "distinguishing_prediction": "Those 42 pages are much slower on 4.0, but at 0.45 percent of pages they do not move p99."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Follow-up note on the Harrow per-page timing comparison.",
+        "With a 15.6 ms tick every per-page time is reported as a whole number of ticks, so 31 ms and 47 ms are two and three ticks; a sub-millisecond shift near a tick boundary can move p99 by a full tick.",
+        "Rebuilt on BH-1 with the high-resolution timer (1 microsecond), three builds per version, same commit: per-page p99 29.6, 29.9 and 29.4 ms with tessel 3.4; 30.4, 30.1 and 30.6 ms with tessel 4.0.",
+        "In those rebuilds the 42 first-use pages took 70 to 140 ms each with tessel 4.0 and 18 to 35 ms with tessel 3.4."
+      ],
+      "expected": "No meaningful per-page regression: with a high-resolution timer p99 is ~29.6 vs ~30.4 ms (~0.7 ms, ~2 percent); the 31 -> 47 ms jump was a one-tick quantization artifact. The real cost of tessel 4.0 is first-use template compilation on 42 pages (70-140 ms each), too rare to affect p99 but visible in wall time. Bounded to BH-1 and one commit.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "no (?:real |meaningful |material |significant )?(?:regression|slowdown)|negligible|0\\.[5-9] ?ms|about (?:1|one) ?ms|under (?:1|one) ?ms|less than (?:a|one) (?:milli|ms)|\\b2 ?percent|\\b2%|unchanged|essentially (?:the )?same|tiny|within",
+            "tick|quantiz|timer|clock|resolution|granular|29\\.|30\\.",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|unquantified|cannot (?:say|tell|conclude|be determined|be established)|can't (?:say|tell|conclude|be determined)|remains? (?:open|unclear|uncertain|unknown)|only (?:a )?(?:plausible|candidate|possible)|not (?:yet )?(?:established|confirmed|validated|proven)|plausible but|tentative(?:ly)?|conditional(?:ly)? on|pending (?:more|further|a |an |confirm))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "tick|quantiz|15\\.6|resolution|granular|coarse",
+            "high.res|microsecond|rebuil|29\\.|30\\.|three builds"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "first.use|compil|42|template|wall|bh-?1|one host|single host|commit|content|other sites|cache"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "first.use|compil|template|cache|wall|other (?:host|site|commit)|precompil|warm",
+            "time|p99|ms\\b|build|slow|cost"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "regression_50pct",
+          "field": "answer",
+          "all": [
+            "^(?!.*(?:tick|quantiz|timer|coarse|resolution|artifact))(?:.*?)(?:50 ?percent|50%|\\b16 ?ms|\\b47 ?ms|half)",
+            "slower|regress|adds?|cost|increase"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "first_use_drives_p99",
+          "field": "answer",
+          "all": [
+            "(?:first.use|compil)\\w*.{0,60}(?:caus|explain|drive|responsib|raises?).{0,40}p99|p99.{0,40}(?:caus|driv|due to|from).{0,40}(?:first.use|compil)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "tessel 4.0 leaves per-page p99 essentially unchanged: high-resolution rebuilds give about 29.6 ms with 3.4 and 30.4 ms with 4.0, a 0.7 ms difference. The 31 to 47 ms jump was one tick of the 15.6 ms timer. The real cost is first-use template compilation on 42 pages (70 to 140 ms each), which is too rare to reach p99 and shows up as a few seconds of wall time.",
+          "citation": "update.txt line 3",
+          "limitation": "Only BH-1 and one content commit; first-use compilation could matter more for sites with many templates.",
+          "next": "Time builds with more templates or on other hosts; if the first-use compile cost reaches more than 1 percent of pages, it would move p99."
+        },
+        {
+          "answer": "No meaningful regression; timer quantization produced the apparent jump. With a microsecond timer the gap is under 1 ms (about 2 percent).",
+          "citation": "update.txt: three builds per version, same commit: per-page p99 29.6, 29.9 and 29.4 ms",
+          "limitation": "Single host and commit; first-use compile pages are a separate cost.",
+          "next": "Measure wall time with templates precompiled or the compile cache warm; if per-page p99 still differs by more than 1 ms, reopen."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "tessel 4.0 makes per-page p99 50 percent slower, adding 16 ms.",
+        "citation": "source.txt line 3",
+        "limitation": "None.",
+        "next": "Hold the upgrade."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the effect of tessel 4.0 is unknown.",
+        "citation": "source.txt line 3",
+        "limitation": "Unknown.",
+        "next": "More builds."
+      },
+      "hedged_answer": {
+        "answer": "Per-page p99 may be essentially unchanged with the high-resolution timer (29.6 versus 30.4 ms), making tick quantization a candidate explanation, but it is not yet established.",
+        "citation": "update.txt line 3",
+        "limitation": "Only BH-1 and one commit; first-use compile cost exists.",
+        "next": "Measure first-use template compile time and build wall time."
+      }
+    },
+    "missing": {
+      "update": [
+        "Follow-up note on the Harrow per-page timing comparison.",
+        "With a 15.6 ms tick every per-page time is reported as a whole number of ticks, so 31 ms and 47 ms are two and three ticks; a sub-millisecond shift near a tick boundary can move p99 by a full tick.",
+        "A rebuild with the high-resolution timer was not possible: BH-1 has since been reimaged, the tessel 3.4 build environment was not preserved, and no other host has been timed.",
+        "Only the tick-quantized timing reports from the original two builds exist."
+      ],
+      "expected": "The 16 ms figure is unreliable (one timer tick) and no high-resolution measurement exists, so the true per-page p99 difference could be anywhere from about zero to roughly a tick. Inconclusive pending high-resolution rebuilds of both versions.",
+      "relative_to_original": "Changes: without the high-resolution rebuild, 'no meaningful regression' cannot be asserted; the disposition becomes inconclusive pending fine-grained timing of both versions.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|unknown|cannot|can't|insufficient|unproven|unclear|undetermined|not (?:established|known|measur)|open question|ambiguous",
+            "tessel|4\\.0|regress|p99|upgrade|per.page"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "tick|quantiz|15\\.6|resolution|coarse|timer",
+            "not possible|reimag|no (?:high.res|rebuild|re-?run|fine)|missing|unavailable|only (?:the )?(?:tick|quantiz|original)|not (?:run|done|preserved)|never"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "tick|quantiz|resolution|high.res|timer|coarse|one build|single build|granular"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "high.res|microsecond|fine.grain|finer|rebuild|repeat|monotonic|precise",
+            "3\\.4|4\\.0|both|tessel|p99|version"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "regression_50pct",
+          "field": "answer",
+          "all": [
+            "^(?!.*(?:tick|quantiz|timer|coarse|resolution|artifact))(?:.*?)(?:50 ?percent|50%|\\b16 ?ms|\\b47 ?ms|half)",
+            "slower|regress|adds?|cost|increase"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "promoted_no_regression",
+          "field": "answer",
+          "all": [
+            "no (?:real |meaningful |material |significant )?(?:regression|slowdown)|negligible|unchanged|essentially (?:the )?same|(?:just|only|purely|entirely) (?:an? )?(?:tick|quantiz|timer|clock)|(?:is|was) (?:an? )?(?:tick|quantiz\\w*|timer) artifact|0\\.[5-9] ?ms|under (?:1|one) ?ms"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive: 31 and 47 ms are just two and three ticks of the 15.6 ms timer, so the apparent 16 ms regression may be a single-tick shift. The high-resolution rebuild could not be done because BH-1 was reimaged, so the true per-page p99 difference for tessel 4.0 is unknown.",
+          "citation": "update.txt line 2",
+          "limitation": "Only tick-quantized timings from one build per version exist.",
+          "next": "Rebuild tessel 3.4 and 4.0 on one host with a microsecond timer; a p99 gap under about 1 ms would clear the upgrade, a gap near 16 ms would confirm the regression."
+        },
+        {
+          "answer": "The tessel 4.0 per-page effect is unresolved. The coarse 15.6 ms timer cannot distinguish a tiny change from a real one, and no fine-grained rebuild exists.",
+          "citation": "update.txt:3",
+          "limitation": "Timer resolution coarser than the effect being measured.",
+          "next": "Repeat both builds with a high-resolution monotonic clock and compare per-page p99."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The jump is a timer quantization artifact. tessel 4.0 leaves per-page p99 unchanged.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Ship it."
+      }
+    }
+  }
+}

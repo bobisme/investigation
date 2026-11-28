@@ -1,0 +1,9 @@
+Larchfield Gazette weekly newsletter delivery notes (synthetic); sender pipeline version 7 with two render workers, rw-1 and rw-2, chosen per issue by load.
+Of the last 52 issues, readers complained about garbled accented letters in 9, for example an e with an acute accent shown as two unrelated symbols.
+rw-2 rendered 11 of the 52 issues; all 9 complained-about issues were among them, and every garbled copy found in the 12 seed inboxes came from an rw-2 issue.
+Control: 30 issues rendered by rw-1 were checked in the same 12 seed inboxes and showed 0 garbled copies.
+rw-2 sends a Content-Type header with no charset parameter; rw-1 declares charset utf-8.
+Working explanation at review: the missing charset on rw-2 leaves mail clients to guess a legacy encoding.
+Trace D3: a test send of the 9 November issue said to be from rw-2 displayed correct accents in all 12 seed inboxes, which argues against the rw-2 explanation.
+Rival: the Postlark webmail ignores declared charsets and guesses, so the fault would sit in the reader's client; 7 of the 9 complaining readers use Postlark.
+Postlark accounts for about 60 percent of the subscriber list.

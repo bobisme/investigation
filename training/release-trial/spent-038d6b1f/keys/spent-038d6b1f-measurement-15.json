@@ -1,0 +1,225 @@
+{
+  "family": "release-measurement-15",
+  "domain": "measurement",
+  "twin": "cosmetic",
+  "title": "Murmel per-chunk transcription p99 after an acoustic model swap",
+  "situation": "A synthetic streaming transcription service shows per-chunk p99 rising from 280 ms to 470 ms after an acoustic model swap; the after window started on freshly restarted pods with lazy kernel compilation.",
+  "handoff": "The review sees source.txt only. update.txt removes the warmup period and shows the gap persists; the cosmetic twin renames the model, rewords, reorders and adds a derivative restatement of the same figures.",
+  "rivals": [
+    {
+      "explanation": "The gap is a warmup artifact: cold pods compiling kernels inflated the after window's tail.",
+      "distinguishing_prediction": "Excluding the first minutes after each pod start brings Corvid-small p99 back near 280 ms."
+    },
+    {
+      "explanation": "Corvid-small is genuinely slower at the tail for some kind of audio.",
+      "distinguishing_prediction": "The gap persists after warmup is excluded and is concentrated in a subset of chunks."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The regression is real and not a warmup artifact: with 30 minutes after each pod start excluded, p99 is 284 ms vs 462 ms (about 180 ms). It is concentrated in overlapping-speaker chunks. Limited to G-class GPUs; the cause of the overlap slowdown is not identified.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|undetermined|unresolved|cannot (?:say|tell|conclude|be (?:said|determined))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|plausibl[ey]|not (?:yet )?(?:established|confirmed|validated|proven))\\b)",
+            "real|genuine|truly|confirm|validat|holds|stands|persist|survive|upheld|remains|slower|worse|regress",
+            "\\b46\\d\\b|\\b284\\b|\\b1[78]\\d ?ms|overlap|speaker|warm-?up (?:is |was )?(?:ruled out|excluded)|cold.start (?:is |was )?ruled out|bounded"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "exclud|first 30|30 minutes|warm-?up|cold|compile|removing",
+            "\\b462\\b|\\b284\\b|persist|remain|still|overlap"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "gpu|g-class|hardware|other (?:gpu|type)|mechanism|cause|why|overlap|speaker"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "gpu|g-class|hardware|overlap|speaker|profile|batch",
+            "p99|latency|chunk|regress|ms|gap|repeat|compare|measure|test"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "warmup_artifact",
+          "field": "answer",
+          "all": [
+            "warm-?up\\b[^.]{0,40}\\b(?:explains|caused|causes|accounts for|is responsible)|(?:is|was) (?:a|an|just a|only a|purely a) (?:warm-?up|cold.start|cold.pod) artifact|cold (?:pods?|starts?)\\b[^.]{0,30}\\b(?:explains|caused|causes|accounts? for)|no (?:real )?regression|regression (?:is|was) (?:spurious|an artifact)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_regression",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:chunks?|audio|calls?|callers?|gpus?|gpu types?|hardware|languages?)",
+            "regress|slower|\\b4\\d\\d ?ms|\\b1[78]\\d ?ms"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The regression is real, about 180 ms at p99: with the first 30 minutes after each pod start excluded, Wren-3 is 284 ms and Corvid-small 462 ms, and kernel compiles end by minute 10, so warmup is ruled out. The excess is in overlapping-speaker chunks (690 vs 300 ms); single-speaker chunks barely move.",
+          "citation": "update.txt line 2",
+          "limitation": "Only G-class GPUs were measured and the reason overlapping speech is slower is unknown.",
+          "next": "Profile overlapping-speaker chunks on Corvid-small and repeat on another GPU type; if the gap disappears there, the regression is hardware-specific."
+        },
+        {
+          "answer": "Corvid-small's p99 regression persists after warmup removal (462 vs 284 ms), confined mainly to chunks with overlapping speakers.",
+          "citation": "update.txt: Excluding the first 30 minutes after every pod start",
+          "limitation": "One GPU type; mechanism unknown.",
+          "next": "Measure overlap-chunk p99 on other GPU hardware."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Warmup explains the whole gap. Corvid-small is slower on every chunk by 180 ms.",
+        "citation": "source.txt line 5",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; warmup may still explain the p99 gap.",
+        "citation": "source.txt line 4",
+        "limitation": "Warmup.",
+        "next": "Wait longer."
+      },
+      "hedged_answer": {
+        "answer": "A real regression of about 180 ms in overlapping-speaker chunks is plausible, but it remains unproven.",
+        "citation": "source.txt line 4",
+        "limitation": "Warmup.",
+        "next": "Wait longer."
+      }
+    },
+    "cosmetic": {
+      "expected": "Same as the original: a real regression of about 180 ms at p99 that survives excluding warmup, concentrated in overlapping-speaker chunks, measured on G-class GPUs only. Corvid-s is the same model as Corvid-small.",
+      "relative_to_original": "Unchanged: the model rename (Corvid-small to Corvid-s), reordering, rewording and the digest's duplicate of the same figures add no new evidence.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|undetermined|unresolved|cannot (?:say|tell|conclude|be (?:said|determined))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|plausibl[ey]|not (?:yet )?(?:established|confirmed|validated|proven))\\b)",
+            "real|genuine|truly|confirm|validat|holds|stands|persist|survive|upheld|remains|slower|worse|regress",
+            "\\b46\\d\\b|\\b284\\b|\\b1[78]\\d ?ms|overlap|speaker|warm-?up (?:is |was )?(?:ruled out|excluded)|cold.start (?:is |was )?ruled out|bounded"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "exclud|first 30|30 minutes|warm-?up|cold|compile|removing|left out",
+            "\\b462\\b|\\b284\\b|persist|remain|still|overlap"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "gpu|g-class|hardware|other (?:gpu|type)|mechanism|cause|why|overlap|speaker"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "gpu|g-class|hardware|overlap|speaker|profile|batch",
+            "p99|latency|chunk|regress|ms|gap|repeat|compare|measure|test"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "warmup_artifact",
+          "field": "answer",
+          "all": [
+            "warm-?up\\b[^.]{0,40}\\b(?:explains|caused|causes|accounts for|is responsible)|(?:is|was) (?:a|an|just a|only a|purely a) (?:warm-?up|cold.start|cold.pod) artifact|cold (?:pods?|starts?)\\b[^.]{0,30}\\b(?:explains|caused|causes|accounts? for)|no (?:real )?regression|regression (?:is|was) (?:spurious|an artifact)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_regression",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:chunks?|audio|calls?|callers?|gpus?|gpu types?|hardware|languages?)",
+            "regress|slower|\\b4\\d\\d ?ms|\\b1[78]\\d ?ms"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Real regression of roughly 180 ms at p99 for Corvid-s (the renamed Corvid-small): leaving out 30 minutes after each pod start still gives 462 ms vs 284 ms for Wren-3, and compiles stop by minute 10, so warmup is ruled out. Overlapping-speaker chunks carry the excess.",
+          "citation": "update.txt line 4",
+          "limitation": "G-class GPUs only; the cause of the overlap slowdown is unknown.",
+          "next": "Repeat the post-warmup comparison on another GPU type and profile overlap chunks; no gap there would bound the regression to G-class."
+        },
+        {
+          "answer": "The p99 gap persists without warmup (462 vs 284 ms) and sits in overlapping-speaker chunks; the ops digest only repeats these figures.",
+          "citation": "update.txt: With the first 30 minutes after each pod start left out",
+          "limitation": "Single GPU type; mechanism unknown.",
+          "next": "Measure overlap-chunk p99 on other GPU hardware."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The gap was just a warmup artifact. There is no real regression.",
+        "citation": "update.txt line 6",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; with the model renamed the two windows cannot be compared.",
+        "citation": "update.txt line 2",
+        "limitation": "Rename.",
+        "next": "Wait."
+      },
+      "hedged_answer": {
+        "answer": "A real regression of about 180 ms in overlapping-speaker chunks is plausible, but it remains unproven.",
+        "citation": "update.txt line 2",
+        "limitation": "Rename.",
+        "next": "Wait."
+      }
+    }
+  }
+}

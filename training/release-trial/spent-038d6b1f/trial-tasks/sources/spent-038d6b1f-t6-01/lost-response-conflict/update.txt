@@ -1,0 +1,7 @@
+Service technician's visit report for floor scale FS-3 (synthetic test data)
+Found: FS-3's front-left foot sits on the defrost drain heater cable, which ices into a ridge overnight and thaws by midday.
+Action on 11-09: moved FS-3 25 cm onto a level steel plate clear of the cable. Nothing else was changed.
+11-10 07:30  FS-3 500.2 kg, reference 500.0 kg
+11-11 07:30  FS-3 500.1 kg, reference 500.0 kg
+After the move the morning difference is 0.2 kg. The load cells were not replaced or recalibrated.
+Only two mornings have been weighed since the move.

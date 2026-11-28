@@ -1,0 +1,7 @@
+Vellum search cluster - capacity note CN-7 (synthetic), catalogue index.
+Primary index size to provision for: 410 GB.
+Sizing rule: primary shards = index size divided by the target shard size, rounded up to a whole number.
+Target shard size: 30 GB. Hard maximum shard size: 50 GB (an upper limit, never a planning value).
+Replicas: 1 replica per primary shard; replica shards are not counted in number_of_shards.
+History: the previous catalogue index used 8 primary shards at 230 GB.
+Field to fill in: catalogue.number_of_shards = ?

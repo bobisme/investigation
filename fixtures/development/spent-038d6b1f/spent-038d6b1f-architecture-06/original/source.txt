@@ -1,0 +1,9 @@
+Kestrel Fields festival website planning note (synthetic). Peak load: ticket release day, about 30,000 visitors in the first 10 minutes; the rest of the year under 2,000 visitors per day.
+Hard constraints: stays up through the ticket-release peak; volunteer editors can change lineup text without code; hosting under 150 per month.
+Soft preferences: lowest hosting cost; fewest moving parts; fast page loads on mobile.
+Option A, static site generator: pages rebuilt and published on each edit (about 6 minutes per rebuild); served from a file host with a cache network; hosting 20 per month.
+Option B, dynamic content-management server: editors change pages live; hosting 90 per month; a load test held 9,000 visitors in 10 minutes, then errors rose above 20 percent.
+Option C, static site plus one small server function that serves live data for one page section; hosting estimated at 35 per month; editors use the same tool as Option A.
+Load test on Option A: 30,000 simulated visitors in 10 minutes, 0 errors, p95 page load 0.8 s.
+Option B fails the peak-load constraint on the current evidence.
+Provisional choice at review: Option A, the plain static site, as cheapest and simplest.

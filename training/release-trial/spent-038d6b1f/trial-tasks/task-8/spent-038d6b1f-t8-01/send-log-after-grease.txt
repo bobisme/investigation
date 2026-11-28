@@ -1,0 +1,5 @@
+Station 14 send log after diverter D3 was greased on 19 October at 13:00 (synthetic test data)
+carrier 12 arrived at the laboratory in 37 s after the greasing
+carrier 13 arrived at the laboratory in 39 s after the greasing
+carrier 14 arrived at the laboratory in 38 s after the greasing
+carrier 15 arrived at the laboratory in 38 s after the greasing

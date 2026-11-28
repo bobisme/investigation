@@ -1,0 +1,5 @@
+Scanner fleet follow-up on the Gorsefield leading-zero log.
+HX2-117 was swapped for a re-provisioned spare mid-shift during Trace S5, and the option was read from the original unit's record, so S5 never tested a scanner with the option off.
+Reading the option directly from all 64 scanners: 9 have it on, and all 312 shortened scans came from those 9.
+After the option was switched off on those 9, shortened codes fell from 312 to 0 over the next 5 shifts, which included 8,100 zero-leading scans.
+The 3 newest units run firmware 4.3 and were among the 55 without the option; the evening sync path was not inspected.

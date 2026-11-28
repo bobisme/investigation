@@ -1,0 +1,8 @@
+Hollin Street branch library, catalog search latency notes (synthetic test data; every name is invented)
+Before: catalog index on the shared network volume, 400-query benchmark at 10:00 on 2026-03-09, median 840 ms, p95 2.1 s.
+Change on 2026-03-09 at 11:30: index moved to the local SSD volume of search host SH-2.
+After: same 400-query benchmark at 11:45 on 2026-03-09, median 390 ms, p95 0.9 s.
+The benchmark query set was exported from the 2023 staff training sandbox.
+The after run started 15 minutes after the index copy finished; no cache was cleared between runs.
+Patron search peaks between 15:00 and 17:00 on weekdays.
+No patron-hour measurement has been taken since the move.

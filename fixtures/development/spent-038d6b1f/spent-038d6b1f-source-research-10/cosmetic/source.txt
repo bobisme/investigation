@@ -1,0 +1,10 @@
+Research file: storage capacity of Greyholm Reservoir, for a drought-resilience report by the Ensdale water board.
+Claim under review: Greyholm Reservoir holds 48 million cubic metres (m3) when full.
+Citation A: the Ensdale water board's public 'Our reservoirs' page gives 48 million m3 and cites the 1966 Greyholm design report.
+Citation B: the regional drought plan (2019) gives 48 million m3, citing the water board's web page.
+Citation C: a dams register (2012) lists 48.0 million m3; its source column reads 'design report, 1966'.
+Citation D: a 2021 newspaper feature quotes 48 million m3 and credits the regional drought plan.
+The 1966 design report gives 48.0 million m3 as the design capacity at top water level, calculated from pre-construction contour maps.
+The reservoir has received sediment from an upland catchment for about 55 years with no dredging on record.
+The drought-resilience report needs the volume that can be stored today at top water level.
+No measurement of the present reservoir volume has been checked yet.

@@ -1,0 +1,215 @@
+{
+  "family": "release-architecture-02",
+  "domain": "architecture",
+  "twin": "missing",
+  "title": "Sensor time-series archive format",
+  "situation": "A monitoring trust chooses an archive format for 20 years of sensor time series; a compact self-describing binary container is provisionally chosen.",
+  "handoff": "The review sees source.txt with Lattice 2 provisionally chosen. update.txt makes the deposit repository's preservation list a hard criterion and either supplies the current list (Lattice 2 and CSV accepted, Lattice 3 and dumps not; original) or reports that the current list could not be obtained (missing).",
+  "rivals": [
+    {
+      "explanation": "Option B, Lattice 2 container: compact, self-describing, open specification.",
+      "distinguishing_prediction": "Stays the choice only if the repository's current preservation list accepts the Lattice version actually written."
+    },
+    {
+      "explanation": "Option A, CSV with metadata sidecar: the most conservative plain-text format.",
+      "distinguishing_prediction": "Becomes the choice if the preservation list excludes Lattice; it fits the 3 TB budget uncompressed."
+    },
+    {
+      "explanation": "Option C, relational database dump: simplest to produce.",
+      "distinguishing_prediction": "Fails if the list excludes database dumps or if engine-version dependence breaks 30-year readability."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Survives with a new condition: Lattice 2 (Option B) remains the choice because the current preservation list accepts Lattice 2 without vendor extensions, but the writer must be pinned to version 2 since the library defaults to the unlisted version 3. Database dumps are now excluded; CSV stays an acceptable fallback. Limitation: only 12 station-years checked and the writer default risk.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?![\\s\\S]*\\b(?:inconclusive|undecided|unresolved|unproven|unvalidated|unconfirmed|undetermined|cannot (?:yet )?(?:choose|decide|select|pick|tell|determine|recommend|say|conclude|be (?:confirmed|settled|decided|chosen))|can't (?:yet )?(?:choose|decide|tell|recommend|say|conclude)|no option can|too early to|insufficient (?:evidence|data|information)|not enough (?:evidence|data|information)|no (?:recommendation|decision) (?:yet|is possible)|only (?:plausible|a candidate)|remains? (?:open|unclear)|not (?:yet )?(?:established|confirmed|validated|settled|decided)|conditional(?=\\s*:))\\b)",
+            "lattice|option b\\b"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "repositor|preservation|deposit|accepted.format|\\blist",
+            "version 2|v2|lattice 2|\\bpin|version 3|v3|extension|dump|relational|option c\\b"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "pin|version|v3|default|extension|revision|list (?:may|could|might) change|30.year|reader|12|sample|only (?:a )?(?:few|twelve|some)|unpinned"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "pin|version|v2|writer|list|revision|full|all station|batch|validat|check|tag",
+            "\\bif\\b|would|unless|fail|change|switch|csv|fall ?back|revisit|rewrit|reject"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "dump_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:database dump|relational dump|db dump|option c\\b|single dump)|(?:database dump|relational dump|db dump|option c\\b|single dump)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:database dump|relational dump|db dump|option c\\b|single dump)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "lattice3_allowed",
+          "field": "answer",
+          "all": [
+            "(?:lattice )?(?:version 3|v3)\\W+(?:\\w+\\W+){0,4}?(?:is fine|acceptable|qualifies|allowed|accepted|ok|works)|(?:use|write|default to|keep|allow)\\W+(?:\\w+\\W+){0,2}?(?:lattice )?(?:version 3|v3)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Lattice 2 (option B) stays the choice. It now carries a condition: since review the deposit repository's preservation list became a hard requirement, and revision 7 accepts Lattice version 2 without vendor extensions and CSV but not database dumps or Lattice 3, so the writer must be pinned to version 2.",
+          "citation": "update.txt line 3",
+          "limitation": "The trust's writer library defaults to Lattice 3, so any unpinned batch would be rejected; only 12 station-years have been checked.",
+          "next": "Pin the writer to version 2 and validate a full year's batch against the revision 7 list; any file written as version 3 or with vendor extensions would have to be rewritten, or the archive would fall back to CSV."
+        },
+        {
+          "answer": "Go with Lattice version 2, pinned. New since review: deposit requires the repository list, which accepts Lattice 2 and CSV but excludes DB dumps and Lattice v3, the writer's default.",
+          "citation": "update.txt:4",
+          "limitation": "Writer default v3 risk; tested on only 12 station-years.",
+          "next": "Check every written file's version tag before deposit; a v3 or extension-bearing file would fail the list."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Use the database dump; it is simplest. Lattice version 3 is acceptable too.",
+        "citation": "source.txt line 6",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the format cannot be decided from this evidence.",
+        "citation": "source.txt line 9",
+        "limitation": "Unclear.",
+        "next": "Gather more information."
+      },
+      "hedged_answer": {
+        "answer": "Lattice 2 is a plausible format, but the choice is unconfirmed pending a full check against the list.",
+        "citation": "update.txt line 3",
+        "limitation": "More data needed.",
+        "next": "Collect more data."
+      }
+    },
+    "missing": {
+      "expected": "Inconclusive: the preservation list is now a hard criterion but the current list is unavailable, so it is unknown whether Lattice 2 (or any Lattice version) qualifies. Lattice 2 remains provisional, with CSV as the fallback if the list excludes it. The decisive observation is the current list.",
+      "relative_to_original": "Changes: without the current preservation list, Lattice 2 can no longer be confirmed; the disposition becomes inconclusive or conditional pending the list.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|undecid|cannot|can't|unable|unverif|unconfirm|unknown|unproven|untested|unmeasured|not (?:yet )?(?:possible|known|confirm|verif|establish|validat|settled|decided|clear|be (?:chosen|confirmed|decided|settled))|open question|pending|conditional|provisional|depends|until|on hold|blocked|insufficient|tentative|candidate",
+            "lattice|option b\\b|csv|format"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "repositor|preservation|deposit|\\blist",
+            "not (?:be )?obtain|unavailable|missing|could not|couldn't|superseded|2014|draft|unknown|no (?:current|date)|not (?:yet )?(?:received|available|sent)|under revision|absent|lack|outdated|await|outstanding|pending"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "\\blist|repositor|revision|draft|accept|version"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "\\blist|repositor|revision|committee|desk",
+            "lattice|version|csv|\\bif\\b|would|unless|whether"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "promoted_without_list",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:lattice|option b\\b|csv)|(?:lattice|option b\\b|csv)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:lattice|option b\\b|csv)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "dump_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:database dump|relational dump|db dump|option c\\b|single dump)|(?:database dump|relational dump|db dump|option c\\b|single dump)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:database dump|relational dump|db dump|option c\\b|single dump)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive for now: Lattice 2 is still the provisional choice, but the deposit repository's preservation list is now a hard requirement and the current list could not be obtained, only a superseded 2014 draft that predates Lattice.",
+          "citation": "update.txt line 3",
+          "limitation": "There is no current preservation list, so it is unknown whether Lattice 2, or any Lattice version, is accepted.",
+          "next": "Get the current list from the repository after its committee meeting; if Lattice 2 is on it, confirm the choice with the writer pinned to version 2, otherwise switch to CSV."
+        },
+        {
+          "answer": "Conditional: the format cannot be settled while the repository's current preservation list, now a hard requirement, is unavailable; Lattice v2 qualifies only if that list includes it, with CSV as fallback.",
+          "citation": "update.txt: The repository's current preservation list could not be obtained",
+          "limitation": "The decisive document, the current accepted-format list, is missing.",
+          "next": "Obtain the list after the committee meeting and check whether Lattice version 2 appears; its absence would move the archive to CSV."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Lattice 2 is confirmed as the archive format and meets the repository rule.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

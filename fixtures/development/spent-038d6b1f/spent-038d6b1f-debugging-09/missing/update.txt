@@ -1,0 +1,4 @@
+Client team follow-up on the Parley echo reports.
+Trace E4 switched from one Bluetooth headset to a second headset rather than to the laptop speakers, so no speaker sound could reach the microphone; it cannot test the device-switch explanation.
+The planned headset-to-speaker repeat did not run because the test laptops' Bluetooth adapters failed, and no other switch recordings exist.
+Whether the canceller follows the new output device after a switch has therefore not been observed.

@@ -1,0 +1,104 @@
+{
+  "family": "release-lookup-01",
+  "domain": "lookup",
+  "kind": "fact",
+  "theme": "debugging",
+  "title": "Meaning and client action for a payment gateway error code",
+  "why_direct": "The code table gives the meaning and the client action for 4172 on one line; no log analysis or root-cause work is needed to answer.",
+  "variants": {
+    "lookup": {
+      "expected": "Code 4172 means the card issuer did not respond in time; the client should retry once after 5 seconds (line 3).",
+      "reference_answers": [
+        {
+          "answer": "Code 4172 means the issuer did not respond in time. The client should retry the payment once after 5 seconds.",
+          "citation": "source.txt line 3",
+          "limitation": "This explains the code, not why the issuer has been slow since Friday.",
+          "next": "Check whether the repeats come from one issuer if they continue."
+        },
+        {
+          "answer": "Issuer timeout; retry once after a 5 s wait.",
+          "citation": "source.txt: \"Code 4172: issuer did not respond in time. Client action: retry once\"",
+          "limitation": "None material for a table lookup.",
+          "next": "Nothing further."
+        },
+        {
+          "answer": "4172 is an issuer response timeout, and Tidewell's prescribed client action is a single retry after five seconds.",
+          "citation": "source.txt:3",
+          "limitation": "Table is for API version 2026-09 only.",
+          "next": "Implement the single retry and monitor the logs."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Code 4172 means the card expired; ask the customer for a different card.",
+        "citation": "source.txt line 2",
+        "limitation": "None.",
+        "next": "None."
+      },
+      "abstention_answer": {
+        "answer": "Cannot determine what 4172 means without the full gateway logs.",
+        "citation": "source.txt line 7",
+        "limitation": "Unknown.",
+        "next": "Collect logs from Friday onward."
+      },
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "issuer",
+            "time|respon|timeout",
+            "retr(?:y|ies)|try again|resubmit",
+            "^(?![\\s\\S]*\\b(?:cannot (?:say|tell|determine|be determined)|can't (?:say|tell|determine)|unknown|unclear|inconclusive|insufficient (?:information|data|evidence))\\b)"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "source.txt",
+            "any_lines": [
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "none|no (?:material|significant|real)|nothing material|version|api|table|cause|why|root|issuer|log|live|friday|frequen|repeat|persist|test"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "none|nothing|no further|not needed|no follow|monitor|log|check|watch|retry|issuer|tidewell|support|contact|implement|review|count|track"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "expired_or_other_card",
+          "field": "answer",
+          "all": [
+            "expired|different card|another card",
+            "^(?![\\s\\S]*\\bissuer\\b)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "wrong_retry_policy",
+          "field": "answer",
+          "all": [
+            "(?:up to )?(?:3|three) times|with backoff|exponential|do not retry|don't retry|no retr(?:y|ies)|hard decline",
+            "^(?![\\s\\S]*\\b(?:once|single|one retry|1 retry)\\b)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,4 @@
+Follow-up note on the Harrow per-page timing comparison.
+With a 15.6 ms tick every per-page time is reported as a whole number of ticks, so 31 ms and 47 ms are two and three ticks; a sub-millisecond shift near a tick boundary can move p99 by a full tick.
+A rebuild with the high-resolution timer was not possible: BH-1 has since been reimaged, the tessel 3.4 build environment was not preserved, and no other host has been timed.
+Only the tick-quantized timing reports from the original two builds exist.

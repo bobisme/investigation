@@ -1,0 +1,4 @@
+Staging addendum for the Siltway parser change.
+The load tool is closed-loop: during a server pause each connection simply waits, so requests that should have been sent during the pause are never timed.
+The planned open-loop rerun at a fixed arrival rate has not been run; the staging pool was reassigned before it could start.
+No other latency data exist for v4 beyond the closed-loop run.

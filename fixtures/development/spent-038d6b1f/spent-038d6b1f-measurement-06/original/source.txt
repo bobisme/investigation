@@ -1,0 +1,8 @@
+Brindle Android app cold-start telemetry notes; version 7.4 contains the startup refactor (deferred module loading) and 7.3 is the prior release.
+Cold start is measured on the device from process launch to first frame drawn and uploaded with the next telemetry batch.
+Version 7.3, last 14 days before the 7.4 rollout: cold-start p99 2.41 s over 880,000 cold starts.
+Version 7.4, first 14 days of the staged rollout: cold-start p99 3.32 s over 210,000 cold starts.
+The staged rollout went first to the opt-in beta channel and then to 10 percent of the general channel.
+The refactor moves three SDK initializations from launch to their first use, which was expected to shorten startup.
+Low-RAM devices (under 3 GB) accounted for 12 percent of 7.3 cold starts over its window.
+Provisional reading at review: the refactor regressed cold-start p99 by about 0.9 s and the rollout should be paused.

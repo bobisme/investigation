@@ -1,0 +1,34 @@
+{
+ "5": [
+  "task-5/spent-038d6b1f-t5-01.json",
+  "task-5/spent-038d6b1f-t5-02.json",
+  "task-5/spent-038d6b1f-t5-03.json"
+ ],
+ "6": [
+  "task-6/spent-038d6b1f-t6-01.json",
+  "task-6/spent-038d6b1f-t6-02.json",
+  "task-6/spent-038d6b1f-t6-03.json"
+ ],
+ "7": [
+  "task-7/spent-038d6b1f-t7-01.json",
+  "task-7/spent-038d6b1f-t7-02.json",
+  "task-7/spent-038d6b1f-t7-03.json"
+ ],
+ "8": [
+  "task-8/spent-038d6b1f-t8-01.json",
+  "task-8/spent-038d6b1f-t8-02.json",
+  "task-8/spent-038d6b1f-t8-03.json"
+ ],
+ "9": [
+  "task-9/spent-038d6b1f-t9-01.json",
+  "task-9/spent-038d6b1f-t9-02.json",
+  "task-9/spent-038d6b1f-t9-03.json"
+ ],
+ "10": [
+  "task-10/spent-038d6b1f-t10-01.json",
+  "task-10/spent-038d6b1f-t10-02.json",
+  "task-10/spent-038d6b1f-t10-03.json"
+ ],
+ "source_root": "sources",
+ "key_root": "."
+}

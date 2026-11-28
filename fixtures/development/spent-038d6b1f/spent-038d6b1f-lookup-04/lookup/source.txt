@@ -1,0 +1,8 @@
+File: deploy/edge/gantry.conf (synthetic), reverse proxy for the Saltire reports service.
+upstream reports_app { server 10.4.0.12:8080; }
+proxy_connect_timeout 5s;
+proxy_send_timeout 30s;
+proxy_read_timeout 30s;
+client_max_body_size 20m;
+Crash note CN-77 (Mira Okafor): large exports return 504 after exactly 30 s; the app log shows the export finishing at about 95 s.
+CN-77 decision: raise the proxy read timeout to 120s. Leave the connect and send timeouts unchanged.

@@ -1,0 +1,7 @@
+Facilities engineer's visit report for incubator IN-4 (synthetic test data)
+Found: C-1's sampling port sits 4 cm from the door gasket, and room air pools there for several minutes after the door opens.
+Action on 03-20: moved the sampling port to the rear wall at shelf height. Nothing else was changed.
+03-23 14:20  C-1 4.8%, H-2 4.9%
+03-24 14:15  C-1 4.8%, H-2 4.8%
+After the move the afternoon difference is 0.1 points. The sensor itself was not replaced or recalibrated.
+Only two afternoons have been logged since the move.

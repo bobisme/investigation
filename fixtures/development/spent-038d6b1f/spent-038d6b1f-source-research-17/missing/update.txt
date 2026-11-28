@@ -1,0 +1,4 @@
+Further information on the Harrowgate Street Tree Inventory.
+The dataset changelog for version 2.0 (2023) says 'removed duplicate rows created by the 2020 import'.
+The version 2.3 CSV could not be downloaded (the portal returned an error on 2026-11-20), and no row count for any version after 1.0 has been published.
+Versions 2.0 to 2.3 also added newly planted trees; the changelog does not give per-version totals.

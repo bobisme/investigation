@@ -1,0 +1,6 @@
+Latency addendum for the Almanac ORM upgrade.
+Excluding the two canary hosts moves the merged p99 by under 2 ms in either window.
+Naming note: the list-events endpoint has been renamed agenda-list in the API catalogue; its behaviour is unchanged.
+From merged raw histograms of all 12 hosts (request-weighted, 1 ms buckets to 5 s), p99 is 121 ms for Tessel 4 and 184 ms for Tessel 5 over the same 7-day windows.
+The rise is in agenda-list requests for calendars with more than 50 events per week (p99 410 ms versus 160 ms); single-event reads moved under 5 ms.
+No load test has yet been run with eager loading set back to the Tessel 4 join.

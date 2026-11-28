@@ -1,0 +1,5 @@
+Records note on Corrisheen HB-7, received after review.
+Penhallow Corrosion Laboratory issued erratum E1 to report PCL-2207: the 25-year rating applies to the three-coat system (zinc-rich primer, epoxy intermediate, HB-7 topcoat), not to HB-7 applied alone.
+Table 4 of PCL-2207, which holds the single-coat rating, is missing from the archived copy the laboratory supplied; the laboratory says the original file is not recoverable.
+The planned Wendmoor field survey of bridges overcoated with single-coat HB-7 was cancelled, and no inspection data exist.
+A single-coat rating or field maintenance records for HB-7 overcoats would be needed to state a service life for HB-7 applied alone.

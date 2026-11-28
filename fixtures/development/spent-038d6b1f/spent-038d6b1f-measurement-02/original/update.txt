@@ -1,0 +1,5 @@
+Follow-up note on the Corvel read latency comparison.
+The after window began at the rolling restart, so its first 25 minutes ran with a cold block cache; the before window contained no restart.
+Re-measured with tiered compaction on the change day 10:00-14:00 and on the two following days, same mix and rate, restart period excluded: read p99 5.0, 4.8 and 5.2 ms (about 1.2 million reads each).
+Across those re-measured windows the block cache hit rate was 92 to 93 percent, matching the leveled window.
+Leveled read p99 on three comparable earlier days ranged from 3.0 to 3.2 ms.

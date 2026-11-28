@@ -1,0 +1,5 @@
+Test note for the Harbourlight playback notes.
+Trace K3 was recorded on app build 8.2-beta, whose new audio engine reopens the output on every track, so it does not describe version 8.1.
+On version 8.1 with the same phone and headphones, 60 changes with a sample-rate change but the same host gave 27 skips, and 60 changes with a host change but the same rate gave 0 skips.
+With the output forced to a fixed 48 kHz and resampling done in the app, 60 rate-changing transitions gave 0 skips.
+Bluetooth output and other phone models were not tested, and 3 of the original 41 skips had no rate change.

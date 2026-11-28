@@ -1,0 +1,8 @@
+Saltbox Kitchen recipe API caching note (synthetic). 3 app servers behind a load balancer; about 220 requests per second at the evening peak; 95 percent are recipe reads.
+Hard constraints: API p95 under 200 ms at peak; added cost under 120 per month; no change to the mobile app.
+Soft preferences, weighted equally by the team: lowest p95, and lowest added monthly cost.
+Option A, in-process memory cache on each app server: needs larger app servers, 40 per month extra; each server caches separately; peak hit rate 61 percent; p95 175 ms; 10-minute cache lifetime.
+Option B, Larder shared cache server (fictional, self-run): 70 per month; one shared cache; hit rate 93 percent; p95 62 ms.
+Option C, edge caching at the content delivery network using cache headers: 25 per month extra; hit rate 90 percent; p95 70 ms.
+All three options met the hard constraints in a one-week replay of peak traffic.
+Provisional choice at review: Option C, edge caching, as cheapest with a p95 close to B.

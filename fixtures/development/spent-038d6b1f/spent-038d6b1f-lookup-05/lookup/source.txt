@@ -1,0 +1,9 @@
+File: src/uploader/flush.js (synthetic), Kestrel field-notes app.
+export async function flushChunks(chunks, send) {
+  for (let i = 1; i < chunks.length; i++) {
+    await send(chunks[i], i);
+  }
+  return chunks.length;
+}
+Bug KFN-140: after a sync, the first chunk of every note is missing on the server; the last chunk always arrives.
+KFN-140 fix note: change only the loop start so the loop visits every index from 0 to chunks.length - 1.

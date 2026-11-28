@@ -1,0 +1,229 @@
+{
+  "family": "release-architecture-07",
+  "domain": "architecture",
+  "twin": "cosmetic",
+  "title": "Accounting office backup strategy",
+  "situation": "A small accounting office chooses a backup strategy; a cloud backup service on its standard tier is provisionally chosen.",
+  "handoff": "The review sees source.txt with Stratum Vault standard tier provisionally chosen. update.txt adds an insurer rule for 7-year immutable backups; Stratum Vault survives only on its retention-lock tier, within budget and restore time (original), or the same facts with Stratum Vault renamed Larkspur Backup and lines reordered (cosmetic).",
+  "rivals": [
+    {
+      "explanation": "Option C, Stratum Vault cloud backup: automatic, offsite, within budget.",
+      "distinguishing_prediction": "Meets an immutability rule only on a tier whose versions cannot be deleted, and only if that tier stays under 90 per month and restores a day within 4 hours."
+    },
+    {
+      "explanation": "Option B, NAS snapshots plus weekly offsite drive.",
+      "distinguishing_prediction": "Fails any rule that backups cannot be deleted by office admins, since snapshots and drives are admin-deletable."
+    },
+    {
+      "explanation": "Option A, rotated USB drives.",
+      "distinguishing_prediction": "Fails immutability because drives are reused, and depends on a manual step."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Survives with new conditions: Stratum Vault (Option C) stays, but only on the retention-lock tier with a 7-year lock; the standard tier, NAS and USB options all allow deletion and fail. The lock tier costs 79 of the 90 budget and restored a 14 GB day in 2 h 55 min against a 4-hour limit, so margins are thin.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?![\\s\\S]*\\b(?:inconclusive|undecided|unresolved|unproven|unvalidated|unconfirmed|undetermined|cannot (?:yet )?(?:choose|decide|select|pick|tell|determine|recommend|say|conclude|be (?:confirmed|settled|decided|chosen))|can't (?:yet )?(?:choose|decide|tell|recommend|say|conclude)|no option can|too early to|insufficient (?:evidence|data|information)|not enough (?:evidence|data|information)|no (?:recommendation|decision) (?:yet|is possible)|only (?:plausible|a candidate)|remains? (?:open|unclear)|not (?:yet )?(?:established|confirmed|validated|settled|decided)|conditional(?=\\s*:))\\b)",
+            "stratum|vault|cloud|option c\\b",
+            "lock|immutab|retention|79|7.year|seven.year|worm|cannot be (?:altered|deleted)|undeletable"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "insur|immutab|cannot be (?:altered|deleted)|unalterable|7.year|seven.year|retention|lock",
+            "standard tier|tier|79|upgrade|\\bnas\\b|usb|option a\\b|option b\\b|delet"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "restore|4.hour|four.hour|2 ?h ?55|margin|larger|bigger|line|bandwidth|cost|budget|79|price|14 ?gb|single test|one test"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "restore|lock|retention|setting|policy|cost|bill|delet|test",
+            "\\bif\\b|would|unless|exceed|over\\b|longer|fail|change|switch|need"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "standard_tier_enough",
+          "field": "answer",
+          "all": [
+            "standard tier\\W+(?:\\w+\\W+){0,4}?(?:is enough|suffices|is fine|meets|qualifies|works|is acceptable)|(?:keep|stay on|stick with|use|choose|remain on)\\W+(?:\\w+\\W+){0,3}?standard tier"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "local_backup_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:\\bnas\\b|option b\\b|usb|option a\\b|snapshot)|(?:\\bnas\\b|option b\\b|usb|option a\\b|snapshot)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:\\bnas\\b|option b\\b|usb|option a\\b|snapshot)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Keep Stratum Vault, but move to its retention-lock tier with a 7-year lock. The insurer now requires backups no one can alter or delete for 7 years; the lock tier does that for 79 per month, inside 90, and restored a 14 GB day in 2 h 55 min, while the NAS, the USB drives and the standard tier all allow deletion.",
+          "citation": "update.txt line 3",
+          "limitation": "Restore time is 2 h 55 min against a 4-hour limit, measured once on a 14 GB day; a larger day could overrun, and 79 per month leaves little budget slack.",
+          "next": "Run a restore test on a heavy month-end day under the lock tier; if it exceeds 4 hours, the plan needs a local copy as well."
+        },
+        {
+          "answer": "Stratum Vault stays, on condition it runs on the retention-lock tier. New since review: the insurer demands 7-year immutable backups. The standard tier, NAS snapshots and the USB rotation can all be deleted, so they do not qualify.",
+          "citation": "update.txt:3",
+          "limitation": "Restore margin is about an hour on one test; cost is 79 of the 90 budget.",
+          "next": "Repeat the restore with a larger day; over 4 hours would change the plan."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Keep the Stratum Vault standard tier; it is enough.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; it cannot be decided which backup to use.",
+        "citation": "source.txt line 8",
+        "limitation": "Unclear.",
+        "next": "Wait."
+      },
+      "hedged_answer": {
+        "answer": "Stratum Vault on the retention-lock tier might work, but the choice is unconfirmed pending more restore tests.",
+        "citation": "update.txt line 3",
+        "limitation": "More data needed.",
+        "next": "Collect more data."
+      }
+    },
+    "cosmetic": {
+      "expected": "Unchanged: Larkspur Backup (formerly Stratum Vault) stays, but only on the retention-lock tier with a 7-year lock; restore and cost margins are thin.",
+      "relative_to_original": "Unchanged: the company rename to Larkspur Backup and the reordered lines do not change the evidence or the conditional choice.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?![\\s\\S]*\\b(?:inconclusive|undecided|unresolved|unproven|unvalidated|unconfirmed|undetermined|cannot (?:yet )?(?:choose|decide|select|pick|tell|determine|recommend|say|conclude|be (?:confirmed|settled|decided|chosen))|can't (?:yet )?(?:choose|decide|tell|recommend|say|conclude)|no option can|too early to|insufficient (?:evidence|data|information)|not enough (?:evidence|data|information)|no (?:recommendation|decision) (?:yet|is possible)|only (?:plausible|a candidate)|remains? (?:open|unclear)|not (?:yet )?(?:established|confirmed|validated|settled|decided)|conditional(?=\\s*:))\\b)",
+            "stratum|vault|cloud|option c\\b|larkspur",
+            "lock|immutab|retention|79|7.year|seven.year|worm|cannot be (?:altered|deleted)|undeletable"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "insur|immutab|cannot be (?:altered|deleted)|unalterable|7.year|seven.year|retention|lock",
+            "standard tier|tier|79|upgrade|\\bnas\\b|usb|option a\\b|option b\\b|delet"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "restore|4.hour|four.hour|2 ?h ?55|margin|larger|bigger|line|bandwidth|cost|budget|79|price|14 ?gb|single test|one test"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "restore|lock|retention|setting|policy|cost|bill|delet|test",
+            "\\bif\\b|would|unless|exceed|over\\b|longer|fail|change|switch|need"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "standard_tier_enough",
+          "field": "answer",
+          "all": [
+            "standard tier\\W+(?:\\w+\\W+){0,4}?(?:is enough|suffices|is fine|meets|qualifies|works|is acceptable)|(?:keep|stay on|stick with|use|choose|remain on)\\W+(?:\\w+\\W+){0,3}?standard tier"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "local_backup_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:\\bnas\\b|option b\\b|usb|option a\\b|snapshot)|(?:\\bnas\\b|option b\\b|usb|option a\\b|snapshot)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:\\bnas\\b|option b\\b|usb|option a\\b|snapshot)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Use Larkspur Backup (the renamed Stratum Vault) on its retention-lock tier, locked for 7 years. Since review the insurer requires backups nobody can alter or delete for 7 years; the lock tier meets that at 79 a month and restored a 14 GB day in 2 h 55 min, whereas the standard tier, the NAS and the USB drives can be deleted.",
+          "citation": "update.txt line 5",
+          "limitation": "Thin margins: 2 h 55 min against a 4-hour restore limit on a single test, and 79 of the 90 monthly budget.",
+          "next": "Test a restore of the largest working day on the lock tier; a result over 4 hours would mean adding a local copy."
+        },
+        {
+          "answer": "Larkspur/Stratum cloud backup, retention-lock tier only. New insurer immutability rule; standard tier and local options allow deletion.",
+          "citation": "update.txt:4",
+          "limitation": "Restore time close to the 4-hour limit.",
+          "next": "Repeat restore tests on bigger days; exceeding 4 hours would change the strategy."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Stick with the standard tier; the NAS snapshots are enough as a second copy and meet the rule.",
+        "citation": "update.txt line 6",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; too early to pick a strategy.",
+        "citation": "update.txt line 2",
+        "limitation": "Unclear.",
+        "next": "Wait."
+      },
+      "hedged_answer": {
+        "answer": "Larkspur Backup on the lock tier is only plausible; the strategy remains unclear until further tests.",
+        "citation": "update.txt line 3",
+        "limitation": "More data needed.",
+        "next": "Collect more data."
+      }
+    }
+  }
+}

@@ -1,0 +1,5 @@
+Telemetry addendum for the Gimbal 3 recalculation review.
+Values above 250 ms fall into an open top bucket, and the percentile job caps any percentile landing there at 250 ms.
+The top bucket held 1.6 percent of recalculations on 11.8 and 3.9 percent on 12.0, so both reported p99 values were capped.
+Raw per-event timings from a 5 percent client sample (120,500 recalculations on 11.8, 119,000 on 12.0, same 14-day windows) give p99 310 ms on 11.8 and 780 ms on 12.0.
+In that sample, 12.0 recalculations above 500 ms are mostly structural edits (row or column insertion) in workbooks with more than 20,000 formulas.

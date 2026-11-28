@@ -1,0 +1,8 @@
+Research file (synthetic): number of records in the Harrowgate Street Tree Inventory open dataset, for a paper's methods section.
+Citation A: the city open-data portal's dataset description says it 'contains 48,212 tree records'.
+Citation B: a 2022 paper in Urban Canopy Letters reports 48,212 records and cites the city's 2021 launch blog post.
+Citation C: a 2023 thesis reports 48,212 records and cites the paper in citation B.
+Citation D: a 2024 data-journalism article gives 48,212 and quotes the portal description.
+The 2021 launch blog post says 'version 1.0 contains 48,212 tree records'; the portal description was written at launch and was last edited on 2021-05-03.
+The dataset is now at version 2.3 (released 2025-09-14); the download page lists a file size but no row count.
+Provisional answer under review: the inventory contains 48,212 records, supported by four citations.

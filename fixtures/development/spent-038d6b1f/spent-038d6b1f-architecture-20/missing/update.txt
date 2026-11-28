@@ -1,0 +1,6 @@
+Distribution notice received after the review, before the SDK is published.
+New hard requirement for the first release: a hung plugin (one that stops returning audio or loops forever) must not freeze the editor or lose unsaved edits; the editor must drop it and resume playback within 2 seconds on all three systems.
+The forced-hang tests for B and C were not run; the test machines were reassigned to a release build.
+B would rely on a watchdog in the editor that stops a stalled helper process; the watchdog is designed but not yet built.
+C's runtime documentation says an instruction budget stops a looping plugin; this has not been tested with the editor.
+Option A cannot meet this: a hung in-process plugin froze the editor until it was force-quit, losing unsaved edits.

@@ -1,0 +1,11 @@
+Research file: compression ratio of the Quillpress log compressor, for sizing log archive storage at the Brackwater data office.
+Claim under review: Quillpress compresses web server access logs at about 18:1.
+Citation A: a 2024 post on the Loglines engineering blog reports 18:1 and links to the Quillpress README benchmark table.
+Citation B: a conference talk slide (Ops Gathering 2024) shows '18x smaller' and credits the README.
+Citation C: a storage vendor sizing guide uses 18:1 for Quillpress and footnotes the Loglines post.
+Citation D: the project's comparison page gives 18:1; it is maintained by the same authors as the README.
+The README benchmark used one 12 GB access-log corpus from the project's own test servers, with Quillpress 2.1 default settings.
+Correction: a widely shared post by D. Merrin (March 2025), 'Quillpress does not deliver', reports 4.2:1 on access logs and calls the 18:1 figure inflated.
+Merrin's post gives the command line used but not the Quillpress version.
+Brackwater's logs are mostly web server access logs in the combined format, about 300 GB a day, plus a smaller stream of JSON application logs.
+No measurement independent of both the README and Merrin's post has been located.

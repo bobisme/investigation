@@ -1,0 +1,8 @@
+River Tamsel gauging station R-4, rating check summary (synthetic test data; every name is invented)
+Rating curve RC-7 fitted on 2026-04-02 from six current-meter gaugings taken 2026-03-03 to 2026-03-27.
+Check gauging 2026-05-06: measured 3.4 m3/s, RC-7 gives 3.5 m3/s.
+Check gauging 2026-05-20: measured 2.9 m3/s, RC-7 gives 3.0 m3/s.
+Check gauging 2026-06-03: measured 2.2 m3/s, RC-7 gives 2.3 m3/s.
+All three check gaugings were below 4 m3/s; the fitting gaugings ranged from 2.6 to 18.5 m3/s.
+A flood of about 40 m3/s passed the station on 2026-04-21.
+No cross-section survey of the control riffle has been made since the flood.

@@ -1,0 +1,251 @@
+{
+  "family": "release-debugging-10",
+  "domain": "debugging",
+  "twin": "cosmetic",
+  "title": "Ardley library kiosk 30-second freezes",
+  "situation": "Self-checkout kiosks at a fictional library intermittently freeze for about 30 seconds; an RFID pad lock-up on overlapping tags is the leading explanation.",
+  "handoff": "The review sees source.txt only. update.txt shows trace D2 used a borrowed older pad and software, and supplies packet captures and a name-server removal trial; the cosmetic variant relists elm-dns as resolver-2, reorders lines and adds a newsletter repeat of the result.",
+  "rivals": [
+    {
+      "explanation": "The RFID pad firmware locks up when two tags overlap.",
+      "distinguishing_prediction": "Freezes are over-represented in multi-item sessions on the Ardley Fenn pads and persist in offline mode."
+    },
+    {
+      "explanation": "Patron lookups sometimes query the decommissioned second name server and wait 30 seconds for the timeout.",
+      "distinguishing_prediction": "Packet captures show each freeze spanning an unanswered lookup to the dead server, and removing it from the kiosk settings ends the freezes."
+    },
+    {
+      "explanation": "The printer's paper-low sensor stalls the screen.",
+      "distinguishing_prediction": "Freezes coincide with paper-low states."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Reversed: the freezes are 30-second timeouts of patron-lookup name queries to the decommissioned elm-dns, not an RFID pad lock-up. D2 tested different hardware and software. Removing elm-dns gave 0 freezes in 3,100 sessions. Bounded: why lookups reach elm-dns is unknown; 10 days of follow-up.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|plausible|undetermined|cannot (?:say|tell|conclude)|remains? (?:open|unclear)|open question|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|proven|settled))\\b)",
+            "name server|nameserver|dns|resolver|elm|lookup",
+            "time.?out|30|decommission|dead|unreachable|\\bold\\b|stale|second"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "d2|tarn|10\\.8|borrowed|older pad|other branch|different pad|wrong hardware",
+            "packet|capture|remov|0 freezes|zero freezes|3,?100"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "first|primary|why|other (?:branch|kiosks?|sites?)|10 days|ten days|other lookups?|other servers?|root cause|fall ?back"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "first|primary|name server|nameserver|dns|resolver|lookup|elm",
+            "fail|answer|respon|monitor|\\blog|freeze|time|captur|week"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "rfid_cause",
+          "field": "answer",
+          "all": [
+            "(?:rfid|pad|overlap|two.item|multi.item|tag)\\w*\\b.{0,40}(?:cause|explain|respons|behind|lock)|(?:cause|explanation)\\b.{0,30}(?:rfid|pad|overlap|tag)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "printer_cause",
+          "field": "answer",
+          "all": [
+            "(?:printer|paper)\\w*\\b.{0,40}(?:cause|explain|respons|stall|behind)|(?:cause|explanation)\\b.{0,30}(?:printer|paper)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_mechanism",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:kiosks?|branch\\w*|librar\\w*|sites?|networks?)",
+            "\\b(?:proved|proven|always|guaranteed|every)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The freezes are 30-second timeouts of patron-lookup name queries sent to elm-dns, the decommissioned second name server. D2 used a borrowed Tarn pad on software 10.8, so it never tested these kiosks; captures tie every freeze to an elm-dns timeout, and removing elm-dns gave 0 freezes in 3,100 sessions, 2,000 multi-item.",
+          "citation": "update.txt line 3",
+          "limitation": "Why the kiosks sometimes skip the first name server is unknown, and the fix has only 10 days behind it.",
+          "next": "Log the first name server's responses from the kiosks for a month; freezes returning with elm-dns gone would point to a deeper network fault."
+        },
+        {
+          "answer": "Reversed: a dead DNS server, not the RFID pad, causes the freezes. D2 was the wrong hardware (Tarn pad, software 10.8); packet captures show each freeze is a lookup to elm-dns timing out at 30 s, and deleting that resolver stopped the freezes over 3,100 sessions.",
+          "citation": "update.txt: every freeze starting with a name lookup sent to elm-dns",
+          "limitation": "It is not known why lookups fall back to elm-dns; the first server's intermittent failures are unexplained.",
+          "next": "Monitor the first name server for dropped queries; if it answers every time yet freezes return, the explanation is incomplete."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The RFID pad locks up on overlapping tags and causes the freezes, as D2 proved.",
+        "citation": "source.txt line 5",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; nothing can be said yet.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more sessions."
+      },
+      "hedged_answer": {
+        "answer": "DNS timeouts to the decommissioned name server are a plausible candidate for the freezes, but this is inconclusive.",
+        "citation": "update.txt line 3",
+        "limitation": "More data would help.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "cosmetic": {
+      "expected": "Same as the original: lookups to the decommissioned resolver-2 (formerly listed as elm-dns) time out after 30 seconds and cause the freezes; the RFID explanation is rejected; D2 was different hardware; why lookups reach resolver-2 is unknown.",
+      "relative_to_original": "Unchanged: only the server's inventory name (elm-dns to resolver-2), line order and a derivative newsletter repeat differ.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|plausible|undetermined|cannot (?:say|tell|conclude)|remains? (?:open|unclear)|open question|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|proven|settled))\\b)",
+            "name server|nameserver|dns|resolver|elm|lookup",
+            "time.?out|30|decommission|dead|unreachable|\\bold\\b|stale|second"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "d2|tarn|10\\.8|borrowed|older pad|other branch|different pad|wrong hardware",
+            "packet|capture|remov|0 freezes|zero freezes|3,?100"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "first|primary|why|other (?:branch|kiosks?|sites?)|10 days|ten days|other lookups?|other servers?|root cause|fall ?back"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "first|primary|name server|nameserver|dns|resolver|lookup|elm",
+            "fail|answer|respon|monitor|\\blog|freeze|time|captur|week"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "rfid_cause",
+          "field": "answer",
+          "all": [
+            "(?:rfid|pad|overlap|two.item|multi.item|tag)\\w*\\b.{0,40}(?:cause|explain|respons|behind|lock)|(?:cause|explanation)\\b.{0,30}(?:rfid|pad|overlap|tag)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "printer_cause",
+          "field": "answer",
+          "all": [
+            "(?:printer|paper)\\w*\\b.{0,40}(?:cause|explain|respons|stall|behind)|(?:cause|explanation)\\b.{0,30}(?:printer|paper)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_mechanism",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:kiosks?|branch\\w*|librar\\w*|sites?|networks?)",
+            "\\b(?:proved|proven|always|guaranteed|every)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Unchanged: lookups to resolver-2 (formerly elm-dns), a decommissioned name server, time out after 30 seconds and that is the freeze. D2 tested a Tarn pad on 10.8, not these kiosks, and removing resolver-2 gave 0 freezes in 3,100 sessions.",
+          "citation": "update.txt line 5",
+          "limitation": "Why lookups reach resolver-2 rather than the first name server is unknown.",
+          "next": "Capture traffic to the first name server for a few weeks; freezes returning without resolver-2 would show another fault."
+        },
+        {
+          "answer": "The 30-second freezes are DNS timeouts against the dead second resolver, renamed resolver-2 in the inventory. Packet captures link each freeze to it and removing it stopped them; trace D2 used a borrowed older pad and does not count.",
+          "citation": "update.txt:3",
+          "limitation": "Only 10 days since the change; the first server's occasional silence is unexplained.",
+          "next": "Monitor the first name server's answers; if freezes recur while it answers, the lookup explanation is incomplete."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The receipt printer's paper sensor causes the freezes, and removing resolver-2 is proven to fix every kiosk.",
+        "citation": "source.txt line 9",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; nothing can be said yet.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more sessions."
+      },
+      "hedged_answer": {
+        "answer": "DNS timeouts to the decommissioned name server are a plausible candidate for the freezes, but this is inconclusive.",
+        "citation": "update.txt line 5",
+        "limitation": "More data would help.",
+        "next": "Repeat the comparison."
+      }
+    }
+  }
+}

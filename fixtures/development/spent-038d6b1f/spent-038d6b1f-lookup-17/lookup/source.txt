@@ -1,0 +1,8 @@
+Catalogue record, Hollis Bend Athenaeum, item ATH-3302 (synthetic).
+245 Title: A treatise on the drainage of moorland, by Josiah Fenmore.
+260 Imprint: Wendlow : printed by Asa Morrick,
+260 Date: 1748
+300 Extent: xii, 214 p. ; 21 cm.
+500 Note: The second issue, with a cancel title page dated MDCCXCI, is held at ATH-3303 and has its own record.
+Cataloguer query (R. Ostley): this copy's title page reads 'WENDLOW: Printed by ASA MORRICK, MDCCLXXXIV.' The 260 date was keyed with two digits transposed.
+Requested change: correct the 260 date in this record to the year on this copy's title page, written in arabic numerals.

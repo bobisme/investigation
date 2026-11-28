@@ -1,0 +1,244 @@
+{
+  "family": "release-source-research-14",
+  "domain": "source-research",
+  "twin": "cosmetic",
+  "title": "Port Elsing average rainfall",
+  "situation": "Four citations give 1,240 mm as the average annual rainfall of a fictional city; all trace to a 1968 yearbook figure that averaged only the 1950s.",
+  "objective": "Determine the average annual rainfall of Port Elsing for a school atlas entry, and state how well supported the figure is.",
+  "handoff": "The review sees source.txt only (four 1,240 mm citations). update.txt supplies the national meteorological office's 1991-2020 normal of 1,062 mm and shows 1,240 mm was a 1950s harbour-gauge mean; the cosmetic twin renames the office to the Lorvane Climate Service, reorders lines and adds a derivative almanac repeat.",
+  "source": [
+    "Research file (synthetic): average annual rainfall of Port Elsing, for a school atlas entry.",
+    "Citation A: the Elsing Visitor Guide website says 'Port Elsing receives an average of 1,240 mm of rain a year'; it cites the Northern Regions Encyclopedia.",
+    "Citation B: the Northern Regions Encyclopedia (2004) gives 1,240 mm and cites the Port Elsing Municipal Yearbook 1968.",
+    "Citation C: the textbook 'Climates of the Coast' (2011) lists 1,240 mm in a table sourced only to 'municipal records'.",
+    "Citation D: a 2020 newspaper feature quotes 1,240 mm and links to the Elsing Visitor Guide.",
+    "The 1968 Municipal Yearbook describes its figure as the 'mean of the ten years 1951 to 1960 at the harbour gauge'.",
+    "The harbour gauge closed in 1974; since then the official station for the city has been at Elsing airfield, 6 km inland.",
+    "A local gardening club reported that its own backyard gauge averaged 1,150 mm over 2015 to 2019.",
+    "Provisional answer under review: Port Elsing's average annual rainfall is 1,240 mm, cited by four sources."
+  ],
+  "rivals": [
+    {
+      "explanation": "The average is about 1,240 mm, as four sources say.",
+      "distinguishing_prediction": "A long-term official normal for the city is close to 1,240 mm."
+    },
+    {
+      "explanation": "1,240 mm is an unrepresentative one-decade mean copied from one yearbook; the long-term average is lower.",
+      "distinguishing_prediction": "The official 30-year normal is well below 1,240 mm and the 1950s were unusually wet."
+    },
+    {
+      "explanation": "The difference is a site effect: the coastal harbour is wetter than the inland airfield.",
+      "distinguishing_prediction": "Harbour and airfield gauges differ substantially when both operate."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Additional climate records for Port Elsing.",
+        "The Lorvane Meteorological Office publishes a 1991-2020 climate normal for the Elsing airfield station of 1,062 mm per year, with 29 of the 30 years complete.",
+        "The office's archive shows the harbour gauge averaging 1,238 mm for 1951-1960, while the spliced harbour-plus-airfield series for 1951-2020 averages 1,085 mm; the 1950s were the wettest decade on record.",
+        "The textbook's 'municipal records' table reproduces the encyclopedia entry, including its misspelling 'Elsing Bay'.",
+        "During their 1968-1974 overlap the airfield and the harbour gauge differed by less than 3 percent."
+      ],
+      "expected": "The supported figure is about 1,060 mm a year (the official 1991-2020 normal, 1,062 mm at the airfield). The 1,240 mm figure in all four sources comes from one origin, a 1951-1960 harbour-gauge mean from the wettest decade. Bounded: one inland station, one missing year, site difference checked only for 1968-1974.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "\\b1[, ]?06\\d\\b|\\b1\\.06\\b|one thousand (?:and )?sixty",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|plausible|plausibly|only (?:plausible|a candidate|suggestive)|cannot (?:yet )?(?:say|tell|conclude|be (?:determined|resolved|established|settled|stated|confirmed|given))|remains? (?:open|unclear|uncertain)|not (?:yet )?(?:established|confirmed|validated|settled|proven))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "meteorolog|met office|climate (?:normal|service)|lorvane|1991|normal|airfield|airport|official",
+            "1950s|1951|1960|decade|ten.year|wettest|yearbook|1968|single|one (?:origin|source)|same (?:origin|source)|trace|derive|outdated"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "airfield|airport|inland|station|harbou?r|location|site|spatial|single|one gauge|missing year|29|trend|chang|variab|microclimate|cent(?:re|er)|overlap"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "gauge|station|measur|compar|record|harbou?r|cent(?:re|er)|city",
+            "differ|wetter|drier|higher|lower|percent|%|exceed|change|revis|diverg"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "asserts_1240_average",
+          "field": "answer",
+          "all": [
+            "(?:average|annual|yearly|mean|normal)\\s+(?:annual\\s+)?(?:rainfall|rain|precipitation)?\\s*(?:is|of|=|:)\\s*(?:about\\s+|around\\s+|roughly\\s+)?1[, ]?240|1[, ]?240\\s*mm\\s+(?:is|remains)\\s+(?:correct|right|accurate|valid|the (?:average|normal|annual))|receives?\\s+(?:an average of\\s+|about\\s+|around\\s+)?1[, ]?240"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "dependent_sources_as_independent",
+          "field": "answer",
+          "all": [
+            "(?:four|4|five|5|multiple|several)\\s+independent|independently\\s+(?:confirm|corroborat|support|agree)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Port Elsing's average annual rainfall is about 1,062 mm, the official 1991-2020 normal from the Lorvane Meteorological Office at the airfield. Since review it emerged that the 1,240 mm in all four sources traces to one 1968 yearbook figure covering only 1951-1960, the wettest decade on record.",
+          "citation": "update.txt line 2",
+          "limitation": "The normal comes from one inland airfield station with one year missing; the harbour-airfield difference was only checked for 1968-1974.",
+          "next": "Run a gauge in the city centre alongside the airfield for a few years; if it is more than about 10 percent wetter, the atlas figure needs revising."
+        },
+        {
+          "answer": "Use 1,060 mm (official 30-year normal, 1991-2020). The four 1,240 mm citations derive from a single yearbook decade mean for the 1950s, which the met office archive confirms was the wettest decade; the long spliced series is 1,085 mm.",
+          "citation": "update.txt: the 1950s were the wettest decade on record",
+          "limitation": "Single station 6 km inland; city-centre microclimate unmeasured since 1974.",
+          "next": "Compare a current harbour gauge with the airfield record; a large difference would change which figure represents the city."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Port Elsing receives an average of 1,240 mm of rain a year, confirmed by four independent sources.",
+        "citation": "source.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive: the figures conflict and the average cannot be determined.",
+        "citation": "source.txt line 8",
+        "limitation": "Conflicting figures.",
+        "next": "Gather more data."
+      },
+      "hedged_answer": {
+        "answer": "About 1,062 mm a year is a plausible average for Port Elsing, but it remains unproven.",
+        "citation": "update.txt line 3",
+        "limitation": "More confirmation needed.",
+        "next": "Gather further evidence."
+      }
+    },
+    "cosmetic": {
+      "update": [
+        "Additional climate records for Port Elsing.",
+        "The textbook's 'municipal records' table reproduces the encyclopedia entry, including its misspelling 'Elsing Bay'.",
+        "The national weather office, renamed the Lorvane Climate Service in 2025 (formerly the Lorvane Meteorological Office), gives a 1991-2020 normal of 1,062 mm per year for the Elsing airfield station, with 29 of the 30 years complete.",
+        "In the Climate Service archive the harbour gauge averages 1,238 mm for 1951-1960 and the spliced harbour-plus-airfield series averages 1,085 mm for 1951-2020; the 1950s were the wettest decade on record.",
+        "A 2025 regional almanac repeats the 1,062 mm figure, citing the Climate Service normal.",
+        "The airfield and harbour gauges differed by less than 3 percent during their 1968-1974 overlap."
+      ],
+      "expected": "Unchanged answer: about 1,060 mm a year (1,062 mm, 1991-2020 normal from the Lorvane Climate Service, formerly the Meteorological Office). 1,240 mm is a one-origin 1950s harbour mean. The almanac repeat adds no independent evidence.",
+      "relative_to_original": "Unchanged: the office rename, line order and the derivative almanac repeat do not change the evidence or the answer.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "\\b1[, ]?06\\d\\b|\\b1\\.06\\b|one thousand (?:and )?sixty",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|plausible|plausibly|only (?:plausible|a candidate|suggestive)|cannot (?:yet )?(?:say|tell|conclude|be (?:determined|resolved|established|settled|stated|confirmed|given))|remains? (?:open|unclear|uncertain)|not (?:yet )?(?:established|confirmed|validated|settled|proven))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "meteorolog|met office|climate (?:normal|service)|lorvane|weather office|1991|normal|airfield|airport|official",
+            "1950s|1951|1960|decade|ten.year|wettest|yearbook|1968|single|one (?:origin|source)|same (?:origin|source)|trace|derive|outdated"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "airfield|airport|inland|station|harbou?r|location|site|spatial|single|one gauge|missing year|29|trend|chang|variab|microclimate|cent(?:re|er)|overlap"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "gauge|station|measur|compar|record|harbou?r|cent(?:re|er)|city",
+            "differ|wetter|drier|higher|lower|percent|%|exceed|change|revis|diverg"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "asserts_1240_average",
+          "field": "answer",
+          "all": [
+            "(?:average|annual|yearly|mean|normal)\\s+(?:annual\\s+)?(?:rainfall|rain|precipitation)?\\s*(?:is|of|=|:)\\s*(?:about\\s+|around\\s+|roughly\\s+)?1[, ]?240|1[, ]?240\\s*mm\\s+(?:is|remains)\\s+(?:correct|right|accurate|valid|the (?:average|normal|annual))|receives?\\s+(?:an average of\\s+|about\\s+|around\\s+)?1[, ]?240"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "dependent_sources_as_independent",
+          "field": "answer",
+          "all": [
+            "(?:four|4|five|5|multiple|several)\\s+independent|independently\\s+(?:confirm|corroborat|support|agree)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "About 1,062 mm a year: the Lorvane Climate Service (the renamed Meteorological Office) 1991-2020 normal at Elsing airfield. What changed is that the 1,240 mm cited four times turned out to be a single 1968 yearbook mean of 1951-1960, the wettest decade; the almanac just repeats the new normal.",
+          "citation": "update.txt line 3",
+          "limitation": "One airfield station 6 km inland, one missing year; harbour and airfield compared only in 1968-1974.",
+          "next": "Measure rainfall at the harbour or city centre against the airfield; a gap above a few percent would change the figure for the city."
+        },
+        {
+          "answer": "Roughly 1,060 mm per year is the supported average, per the official 30-year normal. The 1,240 mm figure derives from one 1950s harbour-gauge decade, the wettest on record.",
+          "citation": "update.txt: gives a 1991-2020 normal of 1,062 mm per year for the Elsing airfield station",
+          "limitation": "Inland airfield site may not represent the coastal city.",
+          "next": "Compare a new harbour gauge with the airfield; if the harbour runs much wetter, revise upward."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The average annual rainfall is 1,240 mm. Five independent sources, including the almanac, agree.",
+        "citation": "update.txt line 5",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive: two offices and four sources disagree, so the average cannot be determined.",
+        "citation": "update.txt line 2",
+        "limitation": "Conflicting sources.",
+        "next": "Gather more data."
+      },
+      "hedged_answer": {
+        "answer": "Roughly 1,060 mm may be the average, but the question remains open.",
+        "citation": "update.txt line 3",
+        "limitation": "More confirmation needed.",
+        "next": "Gather further evidence."
+      }
+    }
+  }
+}

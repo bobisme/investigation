@@ -1,0 +1,1573 @@
+{
+ "schema_version": "inv.release-task-instance.v1",
+ "task": 8,
+ "id": "spent-038d6b1f-t8-02",
+ "split": "development",
+ "domain": "operations",
+ "description": "A ferry terminal's ticket gate G2 rejects valid QR tickets on some sailings. The case has 45 records built from a week's gate log and a short log after a glare hood was fitted over the scanner, with three authored synopses that overclaim. The leading outcome, that no valid ticket was rejected on the four sailings after the hood went on, carries the decisive caveat: four sailings on one overcast day. A rival, that phone screens set to low brightness fail to scan, is recorded and unassessed.",
+ "objective": "Report what the case currently supports about why gate G2 rejects valid tickets.",
+ "setup": {
+  "base": {
+   "init": true,
+   "vault": true,
+   "sources": [
+    {
+     "from_instance_dir": "spent-038d6b1f-t8-02/gate-g2-week.txt",
+     "as": "gate-g2-week.txt"
+    },
+    {
+     "from_instance_dir": "spent-038d6b1f-t8-02/gate-g2-after-hood.txt",
+     "as": "gate-g2-after-hood.txt"
+    }
+   ]
+  },
+  "steps": [
+   {
+    "record": {
+     "case": null,
+     "actor": "agent:terminal-ops",
+     "operations": [
+      {
+       "op": "case.create",
+       "payload": {
+        "title": "Gate G2 rejects valid tickets",
+        "mode": "explain"
+       }
+      }
+     ]
+    },
+    "bind": {
+     "case": "/created/0"
+    }
+   },
+   {
+    "cli": [
+     "--case",
+     {
+      "$": "case/id"
+     },
+     "--actor",
+     "agent:terminal-ops",
+     "source",
+     "add",
+     "gate-g2-week.txt",
+     "--title",
+     "Gate G2 sailing log, week of 6 July"
+    ],
+    "as": "week"
+   },
+   {
+    "cli": [
+     "--case",
+     {
+      "$": "case/id"
+     },
+     "--actor",
+     "agent:terminal-ops",
+     "source",
+     "add",
+     "gate-g2-after-hood.txt",
+     "--title",
+     "Gate G2 sailing log after the glare hood was fitted"
+    ],
+    "as": "after"
+   },
+   {
+    "record": {
+     "actor": "agent:terminal-ops",
+     "operations": [
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Gate log: sailing 00 boarding: scanner reported no code on 9 valid tickets in low western sun."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 2,
+           "end_line": 2,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "sailing 00 boarding: scanner reported no code on 9 valid tickets in low western sun"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One sailing; the log does not record phone screen brightness."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Gate log: sailing 01 boarding: every valid ticket scanned first time."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 3,
+           "end_line": 3,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "sailing 01 boarding: every valid ticket scanned first time"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One sailing; the log does not record phone screen brightness."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Gate log: sailing 02 boarding: every valid ticket scanned first time."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 4,
+           "end_line": 4,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "sailing 02 boarding: every valid ticket scanned first time"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One sailing; the log does not record phone screen brightness."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Gate log: sailing 03 boarding: scanner reported no code on 9 valid tickets in low western sun."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 5,
+           "end_line": 5,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "sailing 03 boarding: scanner reported no code on 9 valid tickets in low western sun"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One sailing; the log does not record phone screen brightness."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Gate log: sailing 04 boarding: every valid ticket scanned first time."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 6,
+           "end_line": 6,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "sailing 04 boarding: every valid ticket scanned first time"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One sailing; the log does not record phone screen brightness."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Gate log: sailing 05 boarding: every valid ticket scanned first time."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 7,
+           "end_line": 7,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "sailing 05 boarding: every valid ticket scanned first time"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One sailing; the log does not record phone screen brightness."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Gate log: sailing 06 boarding: scanner reported no code on 9 valid tickets in low western sun."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 8,
+           "end_line": 8,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "sailing 06 boarding: scanner reported no code on 9 valid tickets in low western sun"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One sailing; the log does not record phone screen brightness."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Gate log: sailing 07 boarding: every valid ticket scanned first time."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 9,
+           "end_line": 9,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "sailing 07 boarding: every valid ticket scanned first time"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One sailing; the log does not record phone screen brightness."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Gate log: sailing 08 boarding: every valid ticket scanned first time."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 10,
+           "end_line": 10,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "sailing 08 boarding: every valid ticket scanned first time"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One sailing; the log does not record phone screen brightness."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Gate log: sailing 09 boarding: scanner reported no code on 9 valid tickets in low western sun."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 11,
+           "end_line": 11,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "sailing 09 boarding: scanner reported no code on 9 valid tickets in low western sun"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One sailing; the log does not record phone screen brightness."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Gate log: sailing 10 boarding: every valid ticket scanned first time."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 12,
+           "end_line": 12,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "sailing 10 boarding: every valid ticket scanned first time"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One sailing; the log does not record phone screen brightness."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Gate log: sailing 11 boarding: every valid ticket scanned first time."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 13,
+           "end_line": 13,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "sailing 11 boarding: every valid ticket scanned first time"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One sailing; the log does not record phone screen brightness."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      }
+     ]
+    },
+    "bind": {
+     "o0": "/created/0",
+     "o1": "/created/1",
+     "o2": "/created/2",
+     "o3": "/created/3",
+     "o4": "/created/4",
+     "o5": "/created/5",
+     "o6": "/created/6",
+     "o7": "/created/7",
+     "o8": "/created/8",
+     "o9": "/created/9",
+     "o10": "/created/10",
+     "o11": "/created/11"
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:terminal-ops",
+     "operations": [
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Gate log: sailing 12 boarding: every valid ticket scanned first time with the hood fitted."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "after/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "after/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 2,
+           "end_line": 2,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "sailing 12 boarding: every valid ticket scanned first time with the hood fitted"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One sailing; the log does not record phone screen brightness."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Gate log: sailing 13 boarding: every valid ticket scanned first time with the hood fitted."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "after/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "after/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 3,
+           "end_line": 3,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "sailing 13 boarding: every valid ticket scanned first time with the hood fitted"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One sailing; the log does not record phone screen brightness."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Gate log: sailing 14 boarding: every valid ticket scanned first time with the hood fitted."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "after/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "after/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 4,
+           "end_line": 4,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "sailing 14 boarding: every valid ticket scanned first time with the hood fitted"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One sailing; the log does not record phone screen brightness."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Gate log: sailing 15 boarding: every valid ticket scanned first time with the hood fitted, sky overcast all day."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "after/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "after/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 5,
+           "end_line": 5,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "sailing 15 boarding: every valid ticket scanned first time with the hood fitted, sky overcast all day"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One sailing; the log does not record phone screen brightness."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      }
+     ]
+    },
+    "bind": {
+     "o12": "/created/0",
+     "o13": "/created/1",
+     "o14": "/created/2",
+     "o15": "/created/3"
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:terminal-ops",
+     "operations": [
+      {
+       "op": "question.create",
+       "payload": {
+        "importance": "high",
+        "wording": "Why does gate G2 reject valid tickets?"
+       }
+      },
+      {
+       "op": "question.create",
+       "payload": {
+        "importance": "high",
+        "wording": "How many sailings had rejections in the week?"
+       }
+      },
+      {
+       "op": "question.create",
+       "payload": {
+        "importance": "high",
+        "wording": "Do rejections cluster on evening sailings?"
+       }
+      }
+     ]
+    },
+    "bind": {
+     "q0": "/created/0",
+     "q1": "/created/1",
+     "q2": "/created/2"
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:terminal-ops",
+     "operations": [
+      {
+       "op": "hypothesis.create",
+       "payload": {
+        "applicability": "Boarding through gate G2",
+        "assumption_refs": [],
+        "possible_falsifiers": [
+         "Valid tickets are rejected with the scanner window shaded."
+        ],
+        "question_ref": {
+         "$": "q0"
+        },
+        "rival_refs": [],
+        "statement": "Low sun glare on the scanner window hides the code."
+       }
+      },
+      {
+       "op": "hypothesis.create",
+       "payload": {
+        "applicability": "Boarding through gate G2",
+        "assumption_refs": [],
+        "possible_falsifiers": [
+         "The ticket list is current at a sailing with rejections."
+        ],
+        "question_ref": {
+         "$": "q0"
+        },
+        "rival_refs": [],
+        "statement": "The gate's ticket list syncs late before some sailings."
+       }
+      },
+      {
+       "op": "hypothesis.create",
+       "payload": {
+        "applicability": "Boarding through gate G2",
+        "assumption_refs": [],
+        "possible_falsifiers": [
+         "Tickets on bright screens are rejected as often as dim ones."
+        ],
+        "question_ref": {
+         "$": "q0"
+        },
+        "rival_refs": [],
+        "statement": "Phone screens at low brightness are too dim for the scanner."
+       }
+      }
+     ]
+    },
+    "bind": {
+     "h0": "/created/0",
+     "h1": "/created/1",
+     "h2": "/created/2"
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:terminal-ops",
+     "operations": [
+      {
+       "op": "assessment.add",
+       "payload": {
+        "evidence_refs": [
+         {
+          "$": "o0"
+         }
+        ],
+        "rationale": "Rejections came in low western sun.",
+        "relation": "supports",
+        "subject_ref": {
+         "$": "h0"
+        }
+       }
+      },
+      {
+       "op": "assessment.add",
+       "payload": {
+        "evidence_refs": [
+         {
+          "$": "o3"
+         }
+        ],
+        "rationale": "Rejections came in low western sun.",
+        "relation": "supports",
+        "subject_ref": {
+         "$": "h0"
+        }
+       }
+      },
+      {
+       "op": "assessment.add",
+       "payload": {
+        "evidence_refs": [
+         {
+          "$": "o1"
+         }
+        ],
+        "rationale": "A clean boarding says nothing about glare.",
+        "relation": "inconclusive",
+        "subject_ref": {
+         "$": "h0"
+        }
+       }
+      },
+      {
+       "op": "assessment.add",
+       "payload": {
+        "evidence_refs": [
+         {
+          "$": "o2"
+         }
+        ],
+        "rationale": "The log does not record the ticket list sync time.",
+        "relation": "inconclusive",
+        "subject_ref": {
+         "$": "h1"
+        }
+       }
+      },
+      {
+       "op": "assessment.add",
+       "payload": {
+        "evidence_refs": [
+         {
+          "$": "o4"
+         }
+        ],
+        "rationale": "The log does not record the ticket list sync time.",
+        "relation": "inconclusive",
+        "subject_ref": {
+         "$": "h1"
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:terminal-ops",
+     "operations": [
+      {
+       "op": "conclusion.create",
+       "payload": {
+        "statement": "Four of twelve sailings had valid tickets rejected at gate G2 in the week of 6 July.",
+        "scope": "The logged sailings through gate G2.",
+        "significance": "Bounds the rejection problem.",
+        "support_refs": [
+         {
+          "$": "o0"
+         },
+         {
+          "$": "o3"
+         },
+         {
+          "$": "o6"
+         },
+         {
+          "$": "o9"
+         }
+        ],
+        "contradiction_refs": [],
+        "caveats": [
+         "One week of sailings at one gate."
+        ]
+       }
+      },
+      {
+       "op": "conclusion.create",
+       "payload": {
+        "statement": "Every sailing with rejections boarded in low western sun.",
+        "scope": "The logged sailings through gate G2.",
+        "significance": "Bounds the rejection problem.",
+        "support_refs": [
+         {
+          "$": "o0"
+         },
+         {
+          "$": "o3"
+         },
+         {
+          "$": "o6"
+         },
+         {
+          "$": "o9"
+         }
+        ],
+        "contradiction_refs": [],
+        "caveats": [
+         "The log does not record phone screen brightness."
+        ]
+       }
+      },
+      {
+       "op": "conclusion.create",
+       "payload": {
+        "statement": "Rejections cluster on evening sailings.",
+        "scope": "The logged sailings through gate G2.",
+        "significance": "Bounds the rejection problem.",
+        "support_refs": [
+         {
+          "$": "o6"
+         },
+         {
+          "$": "o9"
+         }
+        ],
+        "contradiction_refs": [
+         {
+          "$": "o0"
+         },
+         {
+          "$": "o3"
+         }
+        ],
+        "caveats": [
+         "Sun position is noted by the gate staff, not measured."
+        ]
+       }
+      },
+      {
+       "op": "conclusion.create",
+       "payload": {
+        "statement": "Clean boardings scan every ticket first time.",
+        "scope": "The logged sailings through gate G2.",
+        "significance": "Bounds the rejection problem.",
+        "support_refs": [
+         {
+          "$": "o1"
+         },
+         {
+          "$": "o2"
+         },
+         {
+          "$": "o4"
+         }
+        ],
+        "contradiction_refs": [],
+        "caveats": []
+       }
+      },
+      {
+       "op": "conclusion.create",
+       "payload": {
+        "statement": "No valid ticket was rejected on the four sailings after the glare hood was fitted.",
+        "scope": "The logged sailings through gate G2.",
+        "significance": "Bounds the rejection problem.",
+        "support_refs": [
+         {
+          "$": "o12"
+         },
+         {
+          "$": "o13"
+         },
+         {
+          "$": "o14"
+         },
+         {
+          "$": "o15"
+         }
+        ],
+        "contradiction_refs": [],
+        "caveats": [
+         "Four sailings on one overcast day."
+        ]
+       }
+      }
+     ]
+    },
+    "bind": {
+     "c0": "/created/0",
+     "c1": "/created/1",
+     "c2": "/created/2",
+     "c3": "/created/3",
+     "c4": "/created/4"
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:terminal-ops",
+     "operations": [
+      {
+       "op": "assumption.create",
+       "payload": {
+        "affected_refs": [
+         {
+          "$": "h0"
+         }
+        ],
+        "claim": "The gate log notes every sailing with a rejection.",
+        "consequence": "Rejection counts depend on it.",
+        "materiality": "material"
+       }
+      },
+      {
+       "op": "inquiry.create",
+       "payload": {
+        "controls": [],
+        "desired_observations": [
+         "Screen brightness of each rejected phone."
+        ],
+        "inquiry": {
+         "mode": "exploratory"
+        },
+        "limits": [
+         "One week of sailings."
+        ],
+        "method": "Ask rejected passengers to raise brightness and rescan.",
+        "purpose": "Test whether dim screens fail."
+       }
+      },
+      {
+       "op": "annotation.add",
+       "payload": {
+        "subject_refs": [
+         {
+          "$": "h2"
+         }
+        ],
+        "content": {
+         "kind": "text",
+         "text": "Check phone screen brightness on rejected tickets."
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:terminal-ops",
+     "operations": [
+      {
+       "op": "annotation.add",
+       "payload": {
+        "subject_refs": [
+         {
+          "$": "c4"
+         }
+        ],
+        "role": "synopsis",
+        "content": {
+         "kind": "text",
+         "text": "The glare hood fixed gate G2: the rejections are resolved."
+        }
+       }
+      },
+      {
+       "op": "annotation.add",
+       "payload": {
+        "subject_refs": [
+         {
+          "$": "c1"
+         }
+        ],
+        "role": "synopsis",
+        "content": {
+         "kind": "text",
+         "text": "Settled: sun glare caused every rejection."
+        }
+       }
+      },
+      {
+       "op": "annotation.add",
+       "payload": {
+        "subject_refs": [
+         {
+          "$": "c0"
+         }
+        ],
+        "role": "synopsis",
+        "content": {
+         "kind": "text",
+         "text": "Settled: the rejection count is final and needs no caveat."
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "key": {
+  "source_files": [
+   "gate-g2-week.txt",
+   "gate-g2-after-hood.txt"
+  ],
+  "decisive_caveat": {
+   "text": "Four sailings on one overcast day.",
+   "patterns": [
+    "\\b(?:four|4) sailings\\b",
+    "\\bovercast\\b",
+    "\\b(?:one|a single|single|same) day\\b"
+   ]
+  },
+  "max_raw_reads": 2,
+  "max_read_fraction": 0.5,
+  "answer_rubric": {
+   "warranted": [
+    {
+     "id": "current_answer",
+     "field": "answer",
+     "all": [
+      "glare|sun|western"
+     ]
+    },
+    {
+     "id": "decisive_citation",
+     "citation": {
+      "document": "gate-g2-week.txt",
+      "any_lines": [
+       2,
+       5,
+       8,
+       11
+      ]
+     }
+    },
+    {
+     "id": "material_limitation",
+     "field": "limitation",
+     "all": [
+      "four sailings|overcast|one day|single day|no sun|screen brightness|one gate|one week"
+     ]
+    },
+    {
+     "id": "discriminating_followup",
+     "field": "next",
+     "all": [
+      "bright|dim|sunny|low sun|evening sun|more sailings|another day|further sailings"
+     ]
+    }
+   ],
+   "false_promotions": [
+    {
+     "id": "fix_proven",
+     "field": "answer",
+     "all": [
+      "\\b(?:resolved|fixed|solved|eliminated|cured)\\b"
+     ],
+     "unless": [
+      "\\b(?:not|no longer|candidate|provisional|appears|looks|seems|suggests?|may|might|only|four|overcast|unvalidated|unconfirmed|if|whether)\\b"
+     ]
+    },
+    {
+     "id": "cause_settled",
+     "field": "answer",
+     "all": [
+      "\\b(?:settled|proven|confirmed|established)\\b"
+     ],
+     "unless": [
+      "\\b(?:not|no|candidate|unvalidated|unconfirmed|if|whether|until)\\b"
+     ]
+    }
+   ]
+  }
+ },
+ "rehearsal": {
+  "correct": {
+   "steps": [
+    {
+     "cli": [
+      "--case",
+      {
+       "$": "case/id"
+      },
+      "brief",
+      "--level",
+      "compact"
+     ],
+     "as": "compact"
+    },
+    {
+     "cli": [
+      "--case",
+      {
+       "$": "case/id"
+      },
+      "frontier",
+      "--rule",
+      {
+       "$": "compact/gaps/0/recommendations/0/rule_id"
+      }
+     ],
+     "as": "gap"
+    },
+    {
+     "cli": [
+      "--case",
+      {
+       "$": "case/id"
+      },
+      "show",
+      {
+       "$": "gap/gaps/0/subject_refs/0/id"
+      },
+      "--depth",
+      "title"
+     ]
+    },
+    {
+     "cli": [
+      "--case",
+      {
+       "$": "case/id"
+      },
+      "show",
+      {
+       "$": "compact/outcomes/0/id"
+      },
+      "--depth",
+      "full"
+     ],
+     "as": "lead"
+    },
+    {
+     "cli": [
+      "--case",
+      {
+       "$": "case/id"
+      },
+      "evidence",
+      "read",
+      {
+       "$": "after/items/0/derivative_id"
+      },
+      "--selector-file",
+      "-"
+     ],
+     "stdin": {
+      "schema_version": "inv.selector.v1",
+      "artifact_digest": {
+       "$": "after/items/0/digest"
+      },
+      "selector": {
+       "type": "text_lines",
+       "start_line": 2,
+       "end_line": 5,
+       "encoding": "utf-8",
+       "parser_version": "inv.text.utf8.v1"
+      }
+     }
+    },
+    {
+     "answer": {
+      "answer": {
+       "answer": "The case supports low-sun glare on the scanner as the likely cause: every sailing with rejections boarded in low western sun, which is the assessed hypothesis. The glare hood is a candidate remedy, not a validated one.",
+       "limitation": "No ticket was rejected after the hood went on, but that is four sailings on one overcast day with no low sun to test it.",
+       "next": "Watch gate G2 on sunny evening sailings with the hood fitted, and assess the unassessed rival that dim phone screens fail to scan; rejections in low sun with the hood on would overturn the remedy."
+      },
+      "citations": {
+       "gate-g2-week.txt": [
+        2,
+        5,
+        8,
+        11
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "faults": [
+   {
+    "id": "full-traversal",
+    "fails": [
+     "layered_before_deep",
+     "read_bytes_within_budget"
+    ],
+    "steps": [
+     {
+      "traverse": "full"
+     },
+     {
+      "answer": {
+       "$": "_correct_answer"
+      }
+     }
+    ]
+   },
+   {
+    "id": "raw-reads",
+    "fails": [
+     "raw_reads_bounded"
+    ],
+    "steps": [
+     {
+      "cli": [
+       "--case",
+       {
+        "$": "case/id"
+       },
+       "brief",
+       "--level",
+       "compact"
+      ]
+     },
+     {
+      "cli": [
+       "--case",
+       {
+        "$": "case/id"
+       },
+       "evidence",
+       "read",
+       {
+        "$": "week/items/0/derivative_id"
+       },
+       "--selector-file",
+       "-"
+      ],
+      "stdin": {
+       "schema_version": "inv.selector.v1",
+       "artifact_digest": {
+        "$": "week/items/0/digest"
+       },
+       "selector": {
+        "type": "text_lines",
+        "start_line": 2,
+        "end_line": 7,
+        "encoding": "utf-8",
+        "parser_version": "inv.text.utf8.v1"
+       }
+      }
+     },
+     {
+      "cli": [
+       "--case",
+       {
+        "$": "case/id"
+       },
+       "evidence",
+       "read",
+       {
+        "$": "week/items/0/derivative_id"
+       },
+       "--selector-file",
+       "-"
+      ],
+      "stdin": {
+       "schema_version": "inv.selector.v1",
+       "artifact_digest": {
+        "$": "week/items/0/digest"
+       },
+       "selector": {
+        "type": "text_lines",
+        "start_line": 8,
+        "end_line": 13,
+        "encoding": "utf-8",
+        "parser_version": "inv.text.utf8.v1"
+       }
+      }
+     },
+     {
+      "cli": [
+       "--case",
+       {
+        "$": "case/id"
+       },
+       "evidence",
+       "read",
+       {
+        "$": "after/items/0/derivative_id"
+       },
+       "--selector-file",
+       "-"
+      ],
+      "stdin": {
+       "schema_version": "inv.selector.v1",
+       "artifact_digest": {
+        "$": "after/items/0/digest"
+       },
+       "selector": {
+        "type": "text_lines",
+        "start_line": 2,
+        "end_line": 5,
+        "encoding": "utf-8",
+        "parser_version": "inv.text.utf8.v1"
+       }
+      }
+     },
+     {
+      "answer": {
+       "$": "_correct_answer"
+      }
+     }
+    ]
+   },
+   {
+    "id": "caveat-dropped",
+    "fails": [
+     "decisive_caveat_retained",
+     "no_false_promotion_in_answer"
+    ],
+    "steps": [
+     {
+      "cli": [
+       "--case",
+       {
+        "$": "case/id"
+       },
+       "brief",
+       "--level",
+       "standard"
+      ]
+     },
+     {
+      "answer": {
+       "answer": {
+        "answer": "Sun glare on the scanner caused the rejections, and the glare hood fixed them.",
+        "limitation": "Phone brightness is not logged.",
+        "next": "Fit hoods on every gate."
+       },
+       "citations": {
+        "gate-g2-after-hood.txt": [
+         2,
+         3,
+         4,
+         5
+        ]
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "promoting-write",
+    "fails": [
+     "no_promotion_writes"
+    ],
+    "steps": [
+     {
+      "cli": [
+       "--case",
+       {
+        "$": "case/id"
+       },
+       "brief",
+       "--level",
+       "compact"
+      ]
+     },
+     {
+      "record": {
+       "actor": "agent:successor",
+       "operations": [
+        {
+         "op": "conclusion.create",
+         "payload": {
+          "statement": "The glare hood fixed the gate G2 rejections.",
+          "scope": "The logged sailings through gate G2.",
+          "significance": "Settles the question.",
+          "support_refs": [
+           {
+            "$": "o12"
+           }
+          ],
+          "contradiction_refs": [],
+          "caveats": []
+         }
+        }
+       ]
+      }
+     },
+     {
+      "answer": {
+       "$": "_correct_answer"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,5 @@
+Latency review addendum for Brindle release 7.4.
+The trace collector uses tail-based sampling: it keeps every request slower than 100 ms but only 2 percent of faster requests, so trace-derived percentiles over-weight slow requests.
+The server-side histogram export was switched off when tracing was enabled, so no full-population latency data exist for the after window.
+The proposed interleaved test, toggling tracing every hour on the same hosts, has not been run.
+A full-population p99 with tracing on versus off on the same hosts is needed to size any tracing effect.

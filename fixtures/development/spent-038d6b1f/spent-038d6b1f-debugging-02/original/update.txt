@@ -1,0 +1,5 @@
+Gateway team follow-up on the Lumafold truncation notes.
+Trace W3 was recorded against a staging gateway on quayside v2.5-rc, whose spool buffer is 16 MiB, so it does not test the v2.4 spool.
+Repeat on production quayside v2.4: 300 chunked uploads over 4 MiB gave 41 truncations, and 300 fixed-length uploads of the same files gave 0.
+With the v2.4 spool raised to 16 MiB on one production node, 2,200 chunked uploads over 4 MiB in 48 hours gave 0 truncations.
+Only 14 uploads in that window exceeded 16 MiB, none truncated; iOS and Android senders were not separated.

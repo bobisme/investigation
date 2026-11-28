@@ -1,0 +1,5 @@
+Follow-up measurement for the Murmel model swap.
+Excluding the first 30 minutes after every pod start, Wren-3 p99 was 284 ms (378,000 chunks) and Corvid-small p99 was 462 ms (371,000 chunks).
+Kernel-compile events stopped within 9 minutes of each pod start; none occurred after minute 10.
+The excess is in chunks with overlapping speakers: their p99 is 690 ms on Corvid-small versus 300 ms on Wren-3; single-speaker chunks differ by less than 15 ms.
+Only the G-class GPU type was measured.

@@ -1,0 +1,6 @@
+Field note received after the review, before cameras are ordered.
+Naming note: the survey board's papers call Option C 'Glanceback'; it is the same thumbnail-first design the review knew as Peekfetch.
+In the same trial volunteers spent about 5.5 hours a week reviewing Steadysend's images and about 3 hours a week on Glanceback's thumbnails plus requested full images.
+Survey board ruling, hard from now on: the 90-day battery requirement must be shown by a winter field measurement, because surveys now run November to February; bench, datasheet or summer figures no longer count.
+All 212 animal detections in the Glanceback trial had a full image fetched on request within 2 days; its radio use averaged 0.4 MB per camera per day.
+Winter field trial, 6 cameras per option at -3 to 8 C: Steadysend lasted 96 to 104 days, Glanceback 101 to 112 days, and Sifter's classifier chip ran its batteries flat after 64 to 71 days.

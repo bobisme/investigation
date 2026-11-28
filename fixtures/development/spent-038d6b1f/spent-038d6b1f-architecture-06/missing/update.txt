@@ -1,0 +1,5 @@
+Change to the website requirements, received after review and before acceptance.
+The ticketing partner's contract now requires the lineup and ticket pages to show remaining tickets per day, no more than 60 seconds old (new hard criterion).
+Option A cannot meet this: each rebuild takes about 6 minutes, so published ticket counts would always be at least 6 minutes old.
+The planned peak load test of Option C, with the server function fetching the partner feed, was not run before the test environment was taken down; no peak figures exist for Option C.
+Option B could show live counts but still fails the peak-load constraint.

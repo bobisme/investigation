@@ -1,0 +1,212 @@
+{
+  "family": "release-measurement-14",
+  "domain": "measurement",
+  "twin": "missing",
+  "title": "Ledgerleaf recalculation p99 after the Gimbal 3 formula engine",
+  "situation": "A synthetic spreadsheet app reports identical recalculation p99 (250 ms) before and after a formula engine change while p50 improved; the telemetry histogram's top bucket starts at 250 ms.",
+  "handoff": "The review sees source.txt only. update.txt shows the percentile job caps at the 250 ms top bucket and either supplies (original) or lacks (missing) uncapped per-event timings for both versions.",
+  "rivals": [
+    {
+      "explanation": "Gimbal 3 is faster or neutral at the tail; p99 really stayed about the same while p50 improved.",
+      "distinguishing_prediction": "Uncapped timings show similar p99 for 11.8 and 12.0."
+    },
+    {
+      "explanation": "The histogram ceiling hides the tail: both p99 values sit above 250 ms and Gimbal 3 made the tail worse (e.g. graph rebuilds on structural edits).",
+      "distinguishing_prediction": "Uncapped timings show a much higher p99 on 12.0, concentrated in structural edits on large workbooks."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The unchanged 250 ms p99 was a bucket-ceiling artifact. Uncapped timings show p99 regressed from about 310 ms to 780 ms on 12.0, concentrated in structural edits on large workbooks. The release note's tail claim is reversed. Limits: a 5 percent opted-in sample; the graph-rebuild mechanism is not isolated.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|undetermined|unresolved|cannot (?:say|tell|conclude|be (?:said|determined))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|plausibl[ey]|not (?:yet )?(?:established|confirmed|validated|proven))\\b)",
+            "regressed|is slower|got worse|worsened|rose|increased|grew|jumped|real regression|regression (?:is|was) real|confirmed|tail.{0,20}worse",
+            "\\b780\\b|\\b310\\b|structural|insert|large workbook|20,?000|more than double|2\\.5"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "cap|ceiling|top bucket|open bucket|overflow|clamp|\\b250\\b",
+            "raw|per-event|5 ?percent|sample|\\b780\\b|\\b310\\b|3\\.9|1\\.6"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "sample|5 ?percent|opt|structural|mechanism|graph|cause|controlled|isolat|workbook"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "structural|insert|graph|benchmark|controlled|large workbook|20,?000|edit type|histogram|bucket",
+            "11\\.8|12\\.0|p99|latency|regress|slower|both"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "no_tail_regression",
+          "field": "answer",
+          "all": [
+            "(?:true|real|actual|recalculation) p99\\b[^.]{0,15}\\b(?:is |was )?(?:unchanged|flat|stable|steady|the same)|no (?:p99 |tail |real )?regression|(?:gimbal 3|12\\.0|new engine|formula engine)\\b[^.]{0,25}\\b(?:is|was) (?:faster|an improvement|better)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_regression",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:recalculations?|workbooks?|edits?|users?|spreadsheets?)",
+            "slow|regress|\\b780\\b|worse"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Gimbal 3 regressed recalculation p99 from about 310 ms to 780 ms. The identical 250 ms values were an artifact of the percentile job capping at the open top bucket, which held 1.6 percent of 11.8 and 3.9 percent of 12.0 recalculations. The slow cases are mostly structural edits in workbooks with more than 20,000 formulas.",
+          "citation": "update.txt line 4",
+          "limitation": "Based on a 5 percent opted-in client sample; the graph-rebuild mechanism has not been isolated.",
+          "next": "Benchmark row/column insertion on large workbooks in 11.8 and 12.0; if 12.0 is not slower there, the explanation for the tail moves elsewhere."
+        },
+        {
+          "answer": "The tail got worse: raw per-event timings show p99 rose from 310 to 780 ms in 12.0, and the flat 250 ms figure came from the histogram ceiling.",
+          "citation": "update.txt: Values above 250 ms fall into an open top bucket",
+          "limitation": "Sample-based and the structural-edit cause is not controlled.",
+          "next": "Run a controlled structural-edit benchmark on both versions and extend the histogram buckets above 250 ms."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Recalculation p99 was unchanged at 250 ms. Gimbal 3 is faster.",
+        "citation": "source.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the telemetry is too coarse to say anything.",
+        "citation": "source.txt line 6",
+        "limitation": "Coarse buckets.",
+        "next": "Collect more telemetry."
+      },
+      "hedged_answer": {
+        "answer": "Gimbal 3 may have regressed p99 toward 780 ms on structural edits, but that is not yet established; inconclusive.",
+        "citation": "source.txt line 6",
+        "limitation": "Coarse buckets.",
+        "next": "Collect more telemetry."
+      }
+    },
+    "missing": {
+      "expected": "Both reported p99 values are capped at 250 ms, so 'unchanged p99' is unsupported; with neither raw timings nor bucket counts, whether 12.0 regressed (or improved) at the tail is unknown. Disposition: inconclusive pending uncapped timings for both versions. Rising support tickets are suggestive only.",
+      "relative_to_original": "Changes: the 310-to-780 ms regression can no longer be asserted; the release note's claim is still unsupported, but the tail comparison is now unresolved.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|unknown|cannot|undetermin|uncertain|not (?:known|establish|determin|possible|support)|unsupported|no (?:valid|usable|reliable)|open question",
+            "cap|ceiling|\\b250\\b|top bucket|overflow|bucket|clamp"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "cap|ceiling|top bucket|open bucket|overflow|clamp|\\b250\\b",
+            "raw|per-event|bucket counts|never collected|not (?:collected|retained|kept)|missing|absent|no (?:raw|per-event)|lack|only (?:the )?(?:computed )?percentiles"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "raw|per-event|bucket count|top.bucket|above 250|beyond 250|tail|uncapped|magnitude|size"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "raw|per-event|timing|bucket count|top.bucket|higher (?:bucket|ceiling)|extend|benchmark|instrument|sample",
+            "p99|11\\.8|12\\.0|both|version|\\b250\\b|tail"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "regression_asserted",
+          "field": "answer",
+          "all": [
+            "(?:p99|tail)\\b[^.]{0,30}\\b(?:regressed|rose|increased|worsened|jumped|grew|tripled|doubled)\\b|\\b780\\b|regression (?:is|was) (?:real|confirmed|established)|(?:gimbal 3|12\\.0)\\b[^.]{0,20}\\b(?:is|was) slower|tail got worse"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "no_tail_regression",
+          "field": "answer",
+          "all": [
+            "(?:true|real|actual|recalculation) p99\\b[^.]{0,15}\\b(?:is |was )?(?:unchanged|flat|stable|steady|the same)|no (?:p99 |tail |real )?regression|(?:gimbal 3|12\\.0|new engine|formula engine)\\b[^.]{0,25}\\b(?:is|was) (?:faster|an improvement|better)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive. Both reported p99 values are capped at the 250 ms top bucket, and neither raw timings nor bucket counts were kept, so the claim of an unchanged p99 is unsupported and the true tail comparison is unknown.",
+          "citation": "update.txt line 3",
+          "limitation": "No uncapped per-event data for either version, so the tail size above 250 ms is unknown.",
+          "next": "Collect per-event timings (or extend the histogram above 250 ms) on both 11.8 and 12.0; a clearly higher 12.0 p99 would establish a regression, similar values would support the release note."
+        },
+        {
+          "answer": "Undetermined: the percentile job clamps anything in the open bucket to 250 ms, and the bucket counts are missing, so whether Gimbal 3 changed p99 cannot be said; more slow-recalc tickets (66 vs 41) are only a hint.",
+          "citation": "update.txt: Values above 250 ms fall into an open top bucket",
+          "limitation": "Missing raw timing data above the ceiling.",
+          "next": "Instrument a per-event timing sample for both versions and compare p99."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Gimbal 3 regressed p99 from 310 ms to 780 ms. The regression is confirmed.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

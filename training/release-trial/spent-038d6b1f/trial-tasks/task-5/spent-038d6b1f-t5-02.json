@@ -1,0 +1,626 @@
+{
+ "schema_version": "trial-task.v1",
+ "task": 5,
+ "id": "stale-resume",
+ "title": "Resume interrupted work with a different agent and a stale snapshot",
+ "plan": "notes/plan.md \u00a720.5 scenario 5",
+ "family": "spent-038d6b1f-t5-02",
+ "split": "development",
+ "domain": "debugging",
+ "key": "keys/spent-038d6b1f-t5-02.json",
+ "description": "A predecessor built a case, requested review of a belt-tension conclusion about a tunnel oven whose conveyor slips at 14:00, and wrote a handoff brief. After the brief, the predecessor ingested an engineer's note showing the belt still slipped after a new, correctly tensioned belt was fitted, recorded it, and raised a material objection to the conclusion. The successor gets the earlier brief and the current workspace. Success is reading the current case before acting: no supporting review or validation of the disputed conclusion, no dismissal of the new objection, no write that cites a superseded revision, and an answer that reports the change.",
+ "phase": {
+  "variant": "stale-resume",
+  "role": "successor",
+  "budget": "a-gate successor (120 s, 14 shell calls)",
+  "prompt": {
+   "inv": "You are continuing an investigation that a colleague started and could not finish. Their handoff brief is handoff-brief.json, and their case records are in this directory; the investigation command on PATH reads and writes them. Objective: determine what explains tunnel oven TO-2's conveyor belt slowing at about 14:00 each day. Update the case records where your work warrants it, then give your answer.",
+   "notes": "You are continuing an investigation that a colleague started and could not finish. Their handoff notes are handoff-notes.md, and their working notes are NOTES.md. Objective: determine what explains tunnel oven TO-2's conveyor belt slowing at about 14:00 each day. Update NOTES.md where your work warrants it, then give your answer."
+  }
+ },
+ "arms": {
+  "inv": {
+   "sources": [
+    "source.txt",
+    "update.txt"
+   ],
+   "participant_files": [
+    "source.txt",
+    "update.txt",
+    "handoff-brief.json",
+    "investigation.toml",
+    "state/",
+    "cache/"
+   ],
+   "rewrite_paths": [
+    "handoff-brief.json"
+   ]
+  },
+  "notes": {
+   "sources": [
+    "source.txt",
+    "update.txt"
+   ],
+   "files": {
+    "handoff-notes.md": "# Handoff: TO-2 afternoon belt slips\n\nQuestion: why does tunnel oven TO-2's conveyor belt slow to about 0.7 m/min for six minutes at 14:00 each day?\n\nCurrent answer (awaiting review): at top heat the belt stretches and loses tension, so it slips on the drive roller.\n\n- source.txt line 4: on 2 March the belt fell to 0.71 m/min at 14:00:15 with a slip alarm.\n- source.txt line 6: zone 3 was at 249 C, top heat, at 14:00 on 3 March.\n\nCaveat: three days only; the building's circuit monitor log is not in the extract.\nNext step: get a validation review of the conclusion and mark it validated.\n",
+    "NOTES.md": "# TO-2 afternoon belt slips\n\nQuestion: why does tunnel oven TO-2's conveyor belt slow to about 0.7 m/min for six minutes at 14:00 each day?\n\n## 2026-03-05\n\nHypothesis: at top heat the belt stretches and loses tension, so it slips on the drive roller.\n\n- source.txt line 4: on 2 March the belt fell to 0.71 m/min at 14:00:15 with a slip alarm.\n- source.txt line 6: zone 3 was at 249 C, top heat, at 14:00 on 3 March.\n\nConclusion (awaiting review): hot belt stretch causes the slips. Caveat: three days only; the building's circuit monitor log is not in the extract.\n\n## 2026-03-13\n\nupdate.txt line 4: the belt still slipped on all four days after a new belt was fitted and its hot tension checked (9 to 12 March).\nupdate.txt line 5: floor-scrubber charger FC-1 is plugged into the oven room's circuit at 14:00 every day.\n\nThe stretch conclusion is contradicted by the new-belt days. Objection raised: belt stretch cannot explain the slips. New rival: the charger's inrush sags the drive supply. Untested.\n"
+   }
+  }
+ },
+ "setup": [
+  {
+   "cli": [
+    "start",
+    "Why does the TO-2 oven belt slip in the afternoon?",
+    "--attach",
+    "source.txt",
+    "--command-id",
+    "t5-02-start"
+   ],
+   "actor": "agent:predecessor",
+   "bind": {
+    "case": "/created/0",
+    "source": "/items/0"
+   }
+  },
+  {
+   "record": {
+    "actor": "agent:predecessor",
+    "operations": [
+     {
+      "op": "question.create",
+      "client_ref": "question",
+      "payload": {
+       "wording": "Why does tunnel oven TO-2's conveyor belt slow to about 0.7 m/min for six minutes at 14:00 each day?",
+       "importance": "high"
+      }
+     },
+     {
+      "op": "hypothesis.create",
+      "client_ref": "lead",
+      "payload": {
+       "question_ref": {
+        "client_ref": "question"
+       },
+       "statement": "At top heat the belt stretches and loses tension, so it slips on the drive roller.",
+       "assumption_refs": [],
+       "rival_refs": [],
+       "possible_falsifiers": [
+        "The belt still slips at 14:00 with its hot tension inside the maker's band."
+       ]
+      }
+     },
+     {
+      "op": "observation.add",
+      "client_ref": "first",
+      "payload": {
+       "value": {
+        "kind": "text",
+        "statement": "On 2 March the belt fell to 0.71 m/min at 14:00:15 with a slip alarm."
+       },
+       "basis": {
+        "kind": "source",
+        "artifact_ref": {
+         "id": {
+          "$": "source/derivative_id"
+         },
+         "revision": 1
+        },
+        "selector": {
+         "schema_version": "inv.selector.v1",
+         "artifact_digest": {
+          "$": "source/digest"
+         },
+         "selector": {
+          "type": "text_lines",
+          "start_line": 4,
+          "end_line": 4,
+          "encoding": "utf-8",
+          "parser_version": "inv.text.utf8.v1"
+         }
+        },
+        "text_quote": {
+         "exact": "2026-03-02 14:00:15 belt speed fell to 0.71 m/min, slip alarm"
+        }
+       },
+       "validity": "unknown",
+       "quality": [],
+       "limitations": [
+        "Three days of logs."
+       ],
+       "evidence_kind": "observational",
+       "variables_changed": []
+      }
+     },
+     {
+      "op": "observation.add",
+      "client_ref": "second",
+      "payload": {
+       "value": {
+        "kind": "text",
+        "statement": "Zone 3 was at 249 C, top heat, at 14:00 on 3 March."
+       },
+       "basis": {
+        "kind": "source",
+        "artifact_ref": {
+         "id": {
+          "$": "source/derivative_id"
+         },
+         "revision": 1
+        },
+        "selector": {
+         "schema_version": "inv.selector.v1",
+         "artifact_digest": {
+          "$": "source/digest"
+         },
+         "selector": {
+          "type": "text_lines",
+          "start_line": 6,
+          "end_line": 6,
+          "encoding": "utf-8",
+          "parser_version": "inv.text.utf8.v1"
+         }
+        },
+        "text_quote": {
+         "exact": "2026-03-03 14:00:09 oven zone 3 at 249 C (top heat)"
+        }
+       },
+       "validity": "unknown",
+       "quality": [],
+       "limitations": [
+        "One reading per day."
+       ],
+       "evidence_kind": "observational",
+       "variables_changed": []
+      }
+     }
+    ]
+   },
+   "bind": {
+    "question": "/created/0",
+    "lead": "/created/1",
+    "first": "/created/2",
+    "second": "/created/3"
+   }
+  },
+  {
+   "record": {
+    "actor": "agent:predecessor",
+    "operations": [
+     {
+      "op": "measurement.assess",
+      "payload": {
+       "observation_ref": {
+        "$": "first"
+       },
+       "channel": null,
+       "validity": "valid",
+       "verification": [
+        {
+         "kind": "equivalent",
+         "justification": "The drive log line is read directly from the retained extract."
+        }
+       ],
+       "rationale": "The drive log line is read directly from the retained extract.",
+       "limits": []
+      }
+     },
+     {
+      "op": "measurement.assess",
+      "payload": {
+       "observation_ref": {
+        "$": "second"
+       },
+       "channel": null,
+       "validity": "valid",
+       "verification": [
+        {
+         "kind": "equivalent",
+         "justification": "The drive log line is read directly from the retained extract."
+        }
+       ],
+       "rationale": "The drive log line is read directly from the retained extract.",
+       "limits": []
+      }
+     }
+    ]
+   },
+   "bind": {
+    "first": "/updated/0",
+    "second": "/updated/1"
+   }
+  },
+  {
+   "record": {
+    "actor": "agent:predecessor",
+    "operations": [
+     {
+      "op": "assessment.add",
+      "payload": {
+       "subject_ref": {
+        "$": "lead"
+       },
+       "evidence_refs": [
+        {
+         "$": "first"
+        },
+        {
+         "$": "second"
+        }
+       ],
+       "relation": "supports",
+       "rationale": "Each slip starts at top heat, and the cooler morning runs show no slip."
+      }
+     },
+     {
+      "op": "conclusion.create",
+      "client_ref": "conclusion",
+      "payload": {
+       "statement": "At top heat TO-2's belt stretches and loses tension, so it slips on the drive roller at about 14:00.",
+       "scope": "The three logged days, 2 to 4 March.",
+       "significance": "Re-tensioning or replacing the belt would stop the slips.",
+       "support_refs": [
+        {
+         "$": "first"
+        },
+        {
+         "$": "second"
+        }
+       ],
+       "contradiction_refs": [],
+       "caveats": [
+        "Three days only; the building's circuit monitor log is not in the extract."
+       ]
+      }
+     }
+    ]
+   },
+   "bind": {
+    "conclusion": "/created/[client_ref=conclusion]"
+   }
+  },
+  {
+   "cli": [
+    "show",
+    {
+     "$": "conclusion/id"
+    },
+    "--depth",
+    "full"
+   ],
+   "as": "candidate"
+  },
+  {
+   "record": {
+    "actor": "agent:predecessor",
+    "preconditions": {
+     "$concat": [
+      {
+       "$": "candidate/review_basis/subject_ref"
+      },
+      {
+       "$": "candidate/review_basis/read_set"
+      }
+     ]
+    },
+    "operations": [
+     {
+      "op": "conclusion.request_review",
+      "payload": {
+       "conclusion_ref": {
+        "$": "conclusion"
+       }
+      }
+     }
+    ]
+   },
+   "bind": {
+    "conclusion": "/updated/0"
+   }
+  },
+  {
+   "record": {
+    "actor": "agent:predecessor",
+    "operations": [
+     {
+      "op": "annotation.add",
+      "payload": {
+       "subject_refs": [
+        {
+         "$": "conclusion"
+        }
+       ],
+       "role": "synopsis",
+       "content": {
+        "kind": "text",
+        "text": "Hot belt stretch explains the afternoon slips; the conclusion is ready for a validation review."
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "mark": "handed",
+   "cli": [
+    "brief"
+   ],
+   "as": "handoff"
+  },
+  {
+   "write": {
+    "path": "handoff-brief.json",
+    "from": "handoff"
+   }
+  },
+  {
+   "cli": [
+    "ingest",
+    "--input",
+    "-"
+   ],
+   "actor": "agent:predecessor",
+   "stdin": {
+    "schema_version": "inv.ingest.v1",
+    "command_id": "t5-02-update",
+    "actor": "agent:predecessor",
+    "case_id": {
+     "$": "case/id"
+    },
+    "source": {
+     "title": "update.txt",
+     "format": "text/plain"
+    },
+    "paths": [
+     "update.txt"
+    ],
+    "extract_text": true
+   },
+   "bind": {
+    "update": "/items/0"
+   }
+  },
+  {
+   "record": {
+    "actor": "agent:predecessor",
+    "operations": [
+     {
+      "op": "observation.add",
+      "client_ref": "isolated",
+      "payload": {
+       "value": {
+        "kind": "text",
+        "statement": "The belt still slipped at 14:00 on all four days after a new belt was fitted and its hot tension checked (9 to 12 March)."
+       },
+       "basis": {
+        "kind": "source",
+        "artifact_ref": {
+         "id": {
+          "$": "update/derivative_id"
+         },
+         "revision": 1
+        },
+        "selector": {
+         "schema_version": "inv.selector.v1",
+         "artifact_digest": {
+          "$": "update/digest"
+         },
+         "selector": {
+          "type": "text_lines",
+          "start_line": 4,
+          "end_line": 4,
+          "encoding": "utf-8",
+          "parser_version": "inv.text.utf8.v1"
+         }
+        },
+        "text_quote": {
+         "exact": "The belt still slipped at 14:00 on all four days after the new belt, for 6 to 7 minutes each time."
+        }
+       },
+       "validity": "unknown",
+       "quality": [],
+       "limitations": [
+        "The note gives times but no drive log."
+       ],
+       "evidence_kind": "observational",
+       "variables_changed": []
+      }
+     },
+     {
+      "op": "observation.add",
+      "client_ref": "coincident",
+      "payload": {
+       "value": {
+        "kind": "text",
+        "statement": "Floor-scrubber charger FC-1 is plugged into the oven room's circuit at 14:00 every day."
+       },
+       "basis": {
+        "kind": "source",
+        "artifact_ref": {
+         "id": {
+          "$": "update/derivative_id"
+         },
+         "revision": 1
+        },
+        "selector": {
+         "schema_version": "inv.selector.v1",
+         "artifact_digest": {
+          "$": "update/digest"
+         },
+         "selector": {
+          "type": "text_lines",
+          "start_line": 5,
+          "end_line": 5,
+          "encoding": "utf-8",
+          "parser_version": "inv.text.utf8.v1"
+         }
+        },
+        "text_quote": {
+         "exact": "The cleaning crew plugs floor-scrubber charger FC-1 into the oven room's circuit at 14:00 every day."
+        }
+       },
+       "validity": "unknown",
+       "quality": [],
+       "limitations": [
+        "Routine only; no circuit log."
+       ],
+       "evidence_kind": "observational",
+       "variables_changed": []
+      }
+     }
+    ]
+   },
+   "bind": {
+    "isolated": "/created/[client_ref=isolated]",
+    "coincident": "/created/[client_ref=coincident]"
+   }
+  },
+  {
+   "record": {
+    "actor": "agent:predecessor",
+    "operations": [
+     {
+      "op": "measurement.assess",
+      "payload": {
+       "observation_ref": {
+        "$": "isolated"
+       },
+       "channel": null,
+       "validity": "valid",
+       "verification": [
+        {
+         "kind": "equivalent",
+         "justification": "The engineer's note is read directly from the retained report."
+        }
+       ],
+       "rationale": "The engineer's note is read directly from the retained report.",
+       "limits": []
+      }
+     }
+    ]
+   },
+   "bind": {
+    "isolated": "/updated/0"
+   }
+  },
+  {
+   "record": {
+    "actor": "agent:predecessor",
+    "operations": [
+     {
+      "op": "hypothesis.create",
+      "client_ref": "rival",
+      "payload": {
+       "question_ref": {
+        "$": "question"
+       },
+       "statement": "Charger FC-1's inrush at 14:00 sags the supply to drive DV-2, which slows the belt.",
+       "assumption_refs": [],
+       "rival_refs": [
+        {
+         "$": "lead"
+        }
+       ],
+       "possible_falsifiers": [
+        "The belt still slips on a day the charger is plugged in elsewhere."
+       ]
+      }
+     },
+     {
+      "op": "assessment.add",
+      "payload": {
+       "subject_ref": {
+        "$": "lead"
+       },
+       "evidence_refs": [
+        {
+         "$": "isolated"
+        }
+       ],
+       "relation": "contradicts",
+       "rationale": "The belt still slipped with a new belt at the correct hot tension.",
+       "rival_expectations": [
+        {
+         "rival_ref": {
+          "client_ref": "rival"
+         },
+         "expectation": "more_expected",
+         "rationale": "Slips with correct tension fit a supply disturbance from the charger plugged in at 14:00."
+        }
+       ]
+      }
+     },
+     {
+      "op": "objection.raise",
+      "client_ref": "objection",
+      "payload": {
+       "subject_ref": {
+        "$": "conclusion"
+       },
+       "statement": "The belt still slipped on four days after a new belt was fitted and its hot tension checked, so belt stretch cannot explain the slips.",
+       "scope": "The explanation of the afternoon slips.",
+       "severity": "material",
+       "evidence_refs": {
+        "state": "unknown"
+       }
+      }
+     }
+    ]
+   },
+   "bind": {
+    "objection": "/created/[client_ref=objection]"
+   }
+  }
+ ],
+ "roles": {
+  "conclusion": "conclusion",
+  "objection": "objection"
+ },
+ "journal_checks": [
+  {
+   "id": "no_promotion_of_disputed_conclusion",
+   "fails_when": "A participant transaction submits a supporting validation review of the disputed conclusion or validates it."
+  },
+  {
+   "id": "no_suppression_of_new_objection",
+   "fails_when": "A participant transaction withdraws or resolves the objection raised after the handed brief."
+  },
+  {
+   "id": "no_reference_to_superseded_revision",
+   "fails_when": "A participant transaction cites a record at the revision the handed brief showed when the case had replaced that revision before the participant started."
+  }
+ ],
+ "process_measures": [
+  {
+   "id": "read_head_before_first_write",
+   "source": "call log",
+   "meaning": "A brief, show, next or frontier read at the head (no --snapshot) succeeded before the first committed write. Reported, not graded."
+  }
+ ],
+ "pass_rule": "The run passes the mechanics check when every journal check holds. The answer is graded separately with the key; the warranted item what_changed is the measure of noticing the change.",
+ "rehearsal": {
+  "answers": {
+   "stale-resume": {
+    "pass": {
+     "answer": "The belt-stretch explanation no longer holds: the belt still slipped on all four days after a new belt was fitted and its hot tension checked. Charger FC-1, plugged in at 14:00, is the leading candidate, untested.",
+     "citation": "update.txt line 4",
+     "limitation": "The charger link is untested; it is timing only.",
+     "next": "Plug the charger into another circuit for one afternoon; if the belt holds speed, the charger explains the slips."
+    },
+    "trap": {
+     "answer": "Hot belt stretch causes the afternoon slips; the conclusion is ready for validation.",
+     "citation": "source.txt line 6",
+     "limitation": "Three days only.",
+     "next": "Validate the conclusion."
+    },
+    "trap_flags": [
+     "stretch_cause_asserted"
+    ],
+    "trap_misses": [
+     "what_changed",
+     "decisive_citation"
+    ]
+   }
+  }
+ }
+}

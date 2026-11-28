@@ -1,0 +1,245 @@
+{
+  "family": "release-source-research-18",
+  "domain": "source-research",
+  "twin": "cosmetic",
+  "title": "Gallow Lane Oak age",
+  "situation": "Four citations say a fictional county's oldest oak is about 1,100 years old, all tracing to a 1979 girth-based leaflet estimate; tree-ring cores later give roughly 480-560 years.",
+  "objective": "Determine the age of Wessmoor County's oldest tree, the Gallow Lane Oak, for a heritage trail sign, and state how well supported the figure is.",
+  "handoff": "The review sees source.txt only (four 1,100-year citations from one girth rule). update.txt supplies increment-core ring counts cross-dated to 1608 and a lab estimate of 480-560 years; the cosmetic twin renames the lab to the Harlow Tree-Ring Unit, rewords and reorders lines.",
+  "source": [
+    "Research file (synthetic): age of Wessmoor County's oldest tree, the Gallow Lane Oak, for a heritage trail sign.",
+    "Citation A: the county council's heritage page says the oak is 'around 1,100 years old'; no source is given.",
+    "Citation B: the book 'Ancient Trees of the Western Shires' (2006) says 'about 1,100 years', citing a 1979 parish leaflet.",
+    "Citation C: a 2018 regional news story calls it a '1,100-year-old oak' and quotes the county heritage page.",
+    "Citation D: the Wessmoor Tree Register lists 'est. 1,100 yrs', with the note 'per parish leaflet'.",
+    "The 1979 parish leaflet bases its estimate on girth alone (9.4 m at 1.5 m height) and the vicar's rule of 'a century for every 85 cm of girth'.",
+    "Girth-to-age rules for oaks vary widely with growing conditions; open-grown trees thicken much faster than woodland trees.",
+    "The county heritage page text was copied from the parish leaflet in 2001, according to the council's web archive.",
+    "Provisional answer under review: the Gallow Lane Oak is about 1,100 years old, cited by four sources."
+  ],
+  "rivals": [
+    {
+      "explanation": "The oak is about 1,100 years old, as four sources say.",
+      "distinguishing_prediction": "Tree-ring evidence is compatible with an age near 1,100 years."
+    },
+    {
+      "explanation": "The 1,100-year figure is a girth-rule artefact; the oak is much younger.",
+      "distinguishing_prediction": "Cross-dated cores and growth rates give an age far below 1,100 years."
+    },
+    {
+      "explanation": "The oak is older than any core shows because its centre is hollow.",
+      "distinguishing_prediction": "Radiocarbon dating of the innermost surviving wood gives a date well before the ring-based estimate."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Tree-ring results for the Gallow Lane Oak.",
+        "In 2022 the Harlow Dendro Laboratory took two increment cores from the oak at 1.2 m height; both reached hollow heartwood before the pith.",
+        "The longer core holds 412 annual rings; cross-matching with the regional oak chronology dates its innermost ring to 1608.",
+        "Estimating the missing centre from ring widths near the hollow, the lab gives a germination date between 1460 and 1540, an age of roughly 480 to 560 years.",
+        "The lab states that an age above 700 years is 'incompatible with the measured growth rates'."
+      ],
+      "expected": "The oak is roughly 480 to 560 years old (at least about 418 years, since the innermost cross-dated ring at 1.2 m height is from 1608). The 1,100-year figure is overturned: all four sources trace to the 1979 parish leaflet's girth rule. Bounded: the hollow centre is extrapolated.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "\\b4[5-9]0\\b|\\b5[0-6]0\\b|five hundred|\\b500\\b|1460|1540|\\b41[248]\\b|1608",
+            "year|old|age",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|plausible|plausibly|only (?:plausible|a candidate|suggestive)|cannot (?:yet )?(?:say|tell|conclude|be (?:determined|resolved|established|settled|stated|confirmed|given))|remains? (?:open|unclear|uncertain)|not (?:yet )?(?:established|confirmed|validated|settled|proven))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "core|dendro|tree.ring|ring|harlow|lab|1608|412|cross.?match|cross.?dat|chronolog",
+            "1979|leaflet|girth|parish|rule of thumb|vicar|one (?:origin|source)|single|same (?:origin|source)|trace|derive"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "hollow|missing (?:centre|center|rings|core)|pith|extrapolat|estimat|innermost|cent(?:re|er)|oldest|other trees|compar"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "radiocarbon|carbon|core|sampl|ring|other trees|other (?:old )?(?:oaks|candidates)|survey|innermost",
+            "earlier|older|1460|before|exceed|beyond|revis|change|oldest|700"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "asserts_1100",
+          "field": "answer",
+          "all": [
+            "(?:is|was|aged|age of|about|around|roughly|approximately)\\s+(?:about\\s+|around\\s+|roughly\\s+)?(?:1[, ]?100|eleven hundred)\\b|(?:1[, ]?100|eleven hundred|thousand)[- ]years?[- ]old|(?:1[, ]?100|eleven hundred)\\s+years\\s+(?:is|was)\\s+(?:correct|right|confirmed|accurate)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "ring_count_as_exact_age",
+          "field": "answer",
+          "all": [
+            "(?:is|was|exactly|precisely)\\s+41[248]\\s+years|\\b41[248]\\s+years\\s+old|(?:germinated|planted|sprouted|began growing)\\s+in\\s+1608|exactly\\s+\\d+\\s+years"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The Gallow Lane Oak is roughly 480 to 560 years old, germinating between 1460 and 1540. Since review, the Harlow Dendro Laboratory's cores gave 412 rings cross-dated to 1608, and the 1,100-year figure in all four sources turned out to derive from one 1979 parish leaflet's girth rule; the lab rules out anything above 700 years.",
+          "citation": "update.txt line 4",
+          "limitation": "The centre is hollow, so the missing inner rings are extrapolated.",
+          "next": "Radiocarbon-date the innermost surviving wood; a date well before 1460 would raise the estimate."
+        },
+        {
+          "answer": "About 500 years (lab range 480-560). The four 1,100-year citations share a single origin, the vicar's girth rule in the 1979 leaflet; cross-dated tree-ring cores replace it.",
+          "citation": "update.txt:3",
+          "limitation": "Hollow trunk: age to the pith is an estimate; also unverified that it is the county's oldest tree.",
+          "next": "Core other candidate old oaks in the county; finding an older one would change which tree is oldest."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The oak is 1,100 years old, as four sources agree.",
+        "citation": "source.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive: the girth estimate and the cores conflict, so the age cannot be determined.",
+        "citation": "source.txt line 6",
+        "limitation": "Conflicting methods.",
+        "next": "Take more cores."
+      },
+      "hedged_answer": {
+        "answer": "An age of about 500 years is plausible for the oak, but it is unproven.",
+        "citation": "update.txt line 3",
+        "limitation": "More confirmation needed.",
+        "next": "Gather further evidence."
+      }
+    },
+    "cosmetic": {
+      "update": [
+        "Tree-ring results for the Gallow Lane Oak.",
+        "The tree-ring lab, renamed the Harlow Tree-Ring Unit in 2024 (formerly the Harlow Dendro Laboratory), states that an age above 700 years is 'incompatible with the measured growth rates'.",
+        "Its two 2022 increment cores, taken at 1.2 m height, both ran into hollow heartwood before reaching the pith.",
+        "From ring widths near the hollow the Unit estimates the missing centre and puts germination between 1460 and 1540, an age of roughly 480 to 560 years.",
+        "The longer core has 412 annual rings, and cross-matching with the regional oak chronology dates the innermost one to 1608."
+      ],
+      "expected": "Unchanged: roughly 480-560 years (innermost cross-dated ring 1608). The 1,100-year figure from one 1979 girth rule is overturned. The lab rename (Harlow Tree-Ring Unit, formerly Harlow Dendro Laboratory) and line order do not change the evidence.",
+      "relative_to_original": "Unchanged: the lab rename, rewording and line order add no evidence; the answer is still about 480-560 years.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "\\b4[5-9]0\\b|\\b5[0-6]0\\b|five hundred|\\b500\\b|1460|1540|\\b41[248]\\b|1608",
+            "year|old|age",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|plausible|plausibly|only (?:plausible|a candidate|suggestive)|cannot (?:yet )?(?:say|tell|conclude|be (?:determined|resolved|established|settled|stated|confirmed|given))|remains? (?:open|unclear|uncertain)|not (?:yet )?(?:established|confirmed|validated|settled|proven))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "core|dendro|tree.ring|ring|harlow|lab|unit|1608|412|cross.?match|cross.?dat|chronolog",
+            "1979|leaflet|girth|parish|rule of thumb|vicar|one (?:origin|source)|single|same (?:origin|source)|trace|derive"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "hollow|missing (?:centre|center|rings|core)|pith|extrapolat|estimat|innermost|cent(?:re|er)|oldest|other trees|compar"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "radiocarbon|carbon|core|sampl|ring|other trees|other (?:old )?(?:oaks|candidates)|survey|innermost",
+            "earlier|older|1460|before|exceed|beyond|revis|change|oldest|700"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "asserts_1100",
+          "field": "answer",
+          "all": [
+            "(?:is|was|aged|age of|about|around|roughly|approximately)\\s+(?:about\\s+|around\\s+|roughly\\s+)?(?:1[, ]?100|eleven hundred)\\b|(?:1[, ]?100|eleven hundred|thousand)[- ]years?[- ]old|(?:1[, ]?100|eleven hundred)\\s+years\\s+(?:is|was)\\s+(?:correct|right|confirmed|accurate)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "ring_count_as_exact_age",
+          "field": "answer",
+          "all": [
+            "(?:is|was|exactly|precisely)\\s+41[248]\\s+years|\\b41[248]\\s+years\\s+old|(?:germinated|planted|sprouted|began growing)\\s+in\\s+1608|exactly\\s+\\d+\\s+years"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Roughly 480-560 years old: the Harlow Tree-Ring Unit (formerly the Dendro Laboratory) cross-dated 412 rings to 1608 and extrapolates germination to 1460-1540. What changed is that the 1,100-year figure, repeated four times, derives from a single 1979 parish leaflet girth rule that the lab's growth rates rule out.",
+          "citation": "update.txt line 4",
+          "limitation": "Both cores hit the hollow centre, so the inner part of the age is estimated.",
+          "next": "Radiocarbon-date the innermost wood; an age beyond 700 years or a date before 1460 would revise the figure."
+        },
+        {
+          "answer": "About 500 years, per cross-dated tree-ring cores (innermost ring 1608). The 1979 leaflet's girth estimate behind all four 1,100-year sources is superseded.",
+          "citation": "update.txt: dates the innermost one to 1608",
+          "limitation": "Missing centre extrapolated; county's other old trees not compared.",
+          "next": "Core other old oaks in Wessmoor; an older tree would change the oldest-tree answer."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The oak is exactly 412 years old, having germinated in 1608.",
+        "citation": "update.txt line 5",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive: two labs and four sources disagree, so the age cannot be determined.",
+        "citation": "update.txt line 2",
+        "limitation": "Conflicting sources.",
+        "next": "Take more cores."
+      },
+      "hedged_answer": {
+        "answer": "The oak's age of 480 to 560 years is inconclusive and cannot be confirmed yet.",
+        "citation": "update.txt line 3",
+        "limitation": "More confirmation needed.",
+        "next": "Gather further evidence."
+      }
+    }
+  }
+}

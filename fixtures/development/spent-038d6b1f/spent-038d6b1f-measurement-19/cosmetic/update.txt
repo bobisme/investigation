@@ -1,0 +1,7 @@
+Upload latency addendum for Pinhole 9.2.
+Configuration note: the client profile upl-fast has been renamed upload-standard; its 9.2 settings are unchanged.
+Lab captures show a 1.0 s pause between headers and body on 9.2 uploads and no pause on 9.1.
+In a controlled lab test (same phones and network, telemetry library 4.0 in both arms, 5,000 uploads each) client p99 was 1,280 ms on the 9.1 profile and 2,270 ms on the 9.2 profile.
+Because the upload front end never answers Expect: 100-continue, 9.2 clients wait their 1 s continue timeout before sending the body; the server timer starts only once the body has arrived.
+The mobile platform wiki summarises the same lab result: about 1 s added at client p99 on 9.2.
+Only home Wi-Fi was used in the lab; cellular uploads were not tested, and the idle-timeout change was not isolated.

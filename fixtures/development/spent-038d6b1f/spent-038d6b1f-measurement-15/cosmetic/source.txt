@@ -1,0 +1,9 @@
+Murmel streaming transcription, per-chunk latency review after swapping acoustic model Wren-3 for Corvid-small, synthetic notes.
+Before: 6 hours on Wren-3, 412,000 two-second chunks, per-chunk p99 280 ms, p50 95 ms.
+After: 6 hours on Corvid-small, 405,000 chunks, per-chunk p99 470 ms, p50 101 ms.
+The Corvid-small window began immediately after the rollout restarted all 12 inference pods; the Wren-3 window began on pods that had been up for 3 days.
+Corvid-small compiles GPU kernels lazily on first use of each batch shape; a cold pod takes about 8 minutes to see all shapes.
+Per-chunk latency is measured server-side from chunk arrival to partial transcript emitted.
+Pods use the same GPU type (G-class, 24 GB) and the same batching settings in both windows.
+Caller audio mix (language, sample rate) matched within 2 percent between the windows.
+A reviewer proposed that the p99 gap is a warmup artifact from cold pods.

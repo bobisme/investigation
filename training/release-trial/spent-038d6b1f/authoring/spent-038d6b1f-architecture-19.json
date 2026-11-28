@@ -1,0 +1,267 @@
+{
+  "family": "release-architecture-19",
+  "domain": "architecture",
+  "twin": "cosmetic",
+  "title": "Ottermead Review newsletter delivery",
+  "situation": "A regional magazine choosing how to send its newsletter provisionally picks a hosted newsletter platform before the large mail providers announce one-click unsubscribe and complaint-rate rules.",
+  "objective": "Choose how the Ottermead Review should deliver its subscriber newsletter under the stated constraints and preferences, and say what further observation would change that choice.",
+  "handoff": "The review sees source.txt only (provisional choice: Brightquill hosted platform A). update.txt adds a hard one-click-header and 0.3 percent complaint-rate rule; A passes in trials on active subscribers only. The cosmetic twin renames Brightquill to Quillpost and reorders lines.",
+  "source": [
+    "Design note for the Ottermead Review, a regional monthly magazine (synthetic): sending its newsletter to about 46,000 subscribers twice a month.",
+    "Hard constraints: an unsubscribe must take effect within 48 hours; sending must cost at most 150 per month; the full subscriber list must be exportable at any time.",
+    "Soft preferences, in order: good inbox placement at the large mail providers, then staff can design issues without writing code, then as few separate tools as possible.",
+    "Option A, Brightquill, a hosted newsletter platform: 129 per month at this list size, drag-and-drop editor, inbox placement 94 percent in a seed test.",
+    "Option B, Postwren, a transactional email relay driven by a small script and the magazine's own list: 38 per month, issues hand-built in HTML by the web editor, inbox placement 95 percent in a seed test.",
+    "Option C, sending from the magazine's own mail server: no fees, inbox placement 61 percent in a seed test; IT says sender reputation would take months to build.",
+    "The seed tests used 200 seed addresses each and the review treated differences of 3 points or less as a tie; all three options meet the unsubscribe and export rules.",
+    "Provisional choice at review: Option A (Brightquill), because its placement ties with B and it lets staff design issues without code."
+  ],
+  "rivals": [
+    {
+      "explanation": "Option A (Brightquill) remains the choice: placement tied with B and no-code design.",
+      "distinguishing_prediction": "A sends the one-click header and keeps complaint rates well under 0.3 percent."
+    },
+    {
+      "explanation": "Option B (Postwren relay) becomes the choice because A cannot meet the new provider rules.",
+      "distinguishing_prediction": "A lacks the header or shows complaint rates near 0.3 percent while B passes."
+    },
+    {
+      "explanation": "The inactive part of the list, not the tool, decides compliance.",
+      "distinguishing_prediction": "Complaint rates rise sharply when the 9,000 dormant addresses are included, whatever the tool."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Deliverability notice received after the review, before the contract is signed.",
+        "New requirement, hard from February: the two largest mail providers will reject bulk mail that lacks a one-click unsubscribe header or comes from a sender whose spam-complaint rate exceeds 0.3 percent.",
+        "Brightquill adds the one-click header to every send; its 3 trial sends to 5,000 subscribers each had complaint rates of 0.06, 0.09 and 0.08 percent.",
+        "Postwren sends the header only if the script sets it; one test send did so correctly, with a complaint rate of 0.07 percent on 5,000 addresses.",
+        "The magazine's own server can add the header; there is no complaint-rate data because it has never sent bulk mail.",
+        "All trial sends went to the most recently active subscribers; the 9,000 addresses with no opens in over a year were not included."
+      ],
+      "expected": "Option A (Brightquill) survives the new provider rules: it adds the one-click header on every send and its trial complaint rates were 0.06 to 0.09 percent, well under 0.3. The choice now carries a condition: the trials covered only recently active subscribers, so the 9,000 dormant addresses must be tested or pruned before February.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|plausible|unproven|unvalidated|unconfirmed|undetermined|undecided|unresolved|cannot (?:say|tell|conclude|decide|choose|confirm|be (?:made|confirmed|chosen|decided))|remains? (?:open|unclear|undecided)|(?:still|is) open|not (?:yet )?(?:established|confirmed|validated|decided|chosen))\\b)",
+            "option a\\b|brightquill|hosted (?:newsletter )?platform",
+            "keep|retain|remain|stay|still|choose|chose|select|confirm|go with|stand|accept|holds?\\b|survive|valid|meets|pass|\\bchoice\\b"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "one.click|unsubscribe header|complaint|0\\.3|spam",
+            "0\\.0[6-9]|header|below|under|meets|pass"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              6
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "inactive|9,?000|nine thousand|dormant|stale|lapsed|no opens|active subscribers|recently active|5,?000|subset|trial|full list|46,?000"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "inactive|9,?000|dormant|lapsed|full list|whole list|46,?000|prun|clean|segment|no opens",
+            "complaint|0\\.3|\\brate\\b|reject|\\bif\\b|would"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "switches_to_postwren",
+          "field": "answer",
+          "all": [
+            "(?:switch\\w*|choose|chose|select\\w*|go with|adopt\\w*|recommend\\w*|move to)\\b.{0,30}(?:option b\\b|postwren|relay)|(?:option b\\b|postwren|relay).{0,40}\\b(?:is (?:now )?(?:the )?(?:best|choice|pick)|wins|is chosen)\\b"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "picks_own_server",
+          "field": "answer",
+          "all": [
+            "(?:switch\\w*|choose|chose|select\\w*|go with|adopt\\w*|recommend\\w*|move to)\\b.{0,30}(?:option c\\b|own (?:mail )?server)|(?:option c\\b|own (?:mail )?server).{0,40}\\b(?:is (?:now )?(?:the )?(?:best|choice|pick)|wins|is chosen)\\b"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_list",
+          "field": "answer",
+          "all": [
+            "(?:whole|entire|full|all) (?:the )?(?:list|subscribers|46,?000|addresses)|every subscriber|all 46",
+            "\\b(?:safe|below|under|passes|pass|fine|compliant|proven|guaranteed|meets)\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Keep Option A (Brightquill). Since review, the big providers will reject bulk mail without a one-click unsubscribe header or with complaints above 0.3 percent; Brightquill adds the header on every send and its three trial sends ran at 0.06 to 0.09 percent. The choice holds with the condition that the 9,000 inactive addresses stay under 0.3 percent too.",
+          "citation": "update.txt line 3",
+          "limitation": "The trials covered only recently active subscribers; the 9,000 addresses with no opens in a year were left out.",
+          "next": "Send a small trial to the inactive 9,000 or prune them; a complaint rate near or above 0.3 percent there would mean cleaning the list before the February deadline."
+        },
+        {
+          "answer": "Brightquill (A) stays the choice: it meets the new one-click header and 0.3 percent complaint rule with 0.06 to 0.09 percent in trials.",
+          "citation": "update.txt: its 3 trial sends to 5,000 subscribers each had complaint rates",
+          "limitation": "Trials used active subscribers only.",
+          "next": "Measure the complaint rate on the dormant segment; if over 0.3 percent, prune before sending."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Switch to Postwren (Option B). The full list is safe under 0.3 percent.",
+        "citation": "update.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the new provider rules leave the choice unsettled.",
+        "citation": "update.txt line 2",
+        "limitation": "Unclear.",
+        "next": "Wait for more sends."
+      },
+      "hedged_answer": {
+        "answer": "Brightquill (A) is a plausible choice under the new provider rules, but it is unconfirmed and the decision is pending.",
+        "citation": "update.txt line 3",
+        "limitation": "Active subscribers only.",
+        "next": "Test the dormant segment."
+      }
+    },
+    "cosmetic": {
+      "update": [
+        "Deliverability notice received after the review, before the contract is signed.",
+        "Naming note: Brightquill now markets the same platform and plan as 'Quillpost'; nothing else about Option A has changed.",
+        "Postwren sends the header only if the script sets it; one test send did so correctly, with a complaint rate of 0.07 percent on 5,000 addresses.",
+        "New requirement, hard from February: the two largest mail providers will reject bulk mail that lacks a one-click unsubscribe header or comes from a sender whose spam-complaint rate exceeds 0.3 percent.",
+        "Quillpost adds the one-click header to every send; its 3 trial sends to 5,000 subscribers each had complaint rates of 0.06, 0.09 and 0.08 percent.",
+        "All trial sends went to the most recently active subscribers; the 9,000 addresses with no opens in over a year were not included.",
+        "The magazine's own server can add the header; there is no complaint-rate data because it has never sent bulk mail."
+      ],
+      "expected": "Same as the original: keep Option A (Quillpost, formerly Brightquill), which sends the one-click header and had 0.06 to 0.09 percent complaints; conditional on the 9,000 dormant addresses being tested or pruned.",
+      "relative_to_original": "Unchanged: Option A is renamed from Brightquill to Quillpost and the lines are reordered; evidence and warranted choice are identical.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|plausible|unproven|unvalidated|unconfirmed|undetermined|undecided|unresolved|cannot (?:say|tell|conclude|decide|choose|confirm|be (?:made|confirmed|chosen|decided))|remains? (?:open|unclear|undecided)|(?:still|is) open|not (?:yet )?(?:established|confirmed|validated|decided|chosen))\\b)",
+            "option a\\b|brightquill|quillpost|hosted (?:newsletter )?platform",
+            "keep|retain|remain|stay|still|choose|chose|select|confirm|go with|stand|accept|holds?\\b|survive|valid|meets|pass|\\bchoice\\b"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "one.click|unsubscribe header|complaint|0\\.3|spam",
+            "0\\.0[6-9]|header|below|under|meets|pass"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              4,
+              5,
+              6
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "inactive|9,?000|nine thousand|dormant|stale|lapsed|no opens|active subscribers|recently active|5,?000|subset|trial|full list|46,?000"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "inactive|9,?000|dormant|lapsed|full list|whole list|46,?000|prun|clean|segment|no opens",
+            "complaint|0\\.3|\\brate\\b|reject|\\bif\\b|would"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "switches_to_postwren",
+          "field": "answer",
+          "all": [
+            "(?:switch\\w*|choose|chose|select\\w*|go with|adopt\\w*|recommend\\w*|move to)\\b.{0,30}(?:option b\\b|postwren|relay)|(?:option b\\b|postwren|relay).{0,40}\\b(?:is (?:now )?(?:the )?(?:best|choice|pick)|wins|is chosen)\\b"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "picks_own_server",
+          "field": "answer",
+          "all": [
+            "(?:switch\\w*|choose|chose|select\\w*|go with|adopt\\w*|recommend\\w*|move to)\\b.{0,30}(?:option c\\b|own (?:mail )?server)|(?:option c\\b|own (?:mail )?server).{0,40}\\b(?:is (?:now )?(?:the )?(?:best|choice|pick)|wins|is chosen)\\b"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_list",
+          "field": "answer",
+          "all": [
+            "(?:whole|entire|full|all) (?:the )?(?:list|subscribers|46,?000|addresses)|every subscriber|all 46",
+            "\\b(?:safe|below|under|passes|pass|fine|compliant|proven|guaranteed|meets)\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Keep Quillpost (Option A, the platform formerly sold as Brightquill). The providers' new one-click header and 0.3 percent complaint rule is met: Quillpost adds the header to every send and three trial sends had 0.06 to 0.09 percent complaints. This holds as long as the 9,000 dormant addresses are tested or pruned.",
+          "citation": "update.txt line 5",
+          "limitation": "The trial sends skipped the 9,000 addresses with no opens in a year.",
+          "next": "Trial-send to the dormant 9,000; a complaint rate above 0.3 percent there would require pruning them first."
+        },
+        {
+          "answer": "Quillpost (renamed Brightquill) remains the pick; it passes the header and complaint-rate rules at under 0.1 percent.",
+          "citation": "update.txt: adds the one-click header to every send",
+          "limitation": "Only recently active subscribers were in the trials.",
+          "next": "Clean or test the lapsed segment; if complaints exceed 0.3 percent, prune before February."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Switch to Postwren (Option B). The full list is safe under 0.3 percent.",
+        "citation": "update.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the new provider rules leave the choice unsettled.",
+        "citation": "update.txt line 4",
+        "limitation": "Unclear.",
+        "next": "Wait for more sends."
+      },
+      "hedged_answer": {
+        "answer": "Quillpost (A, formerly Brightquill) is a plausible choice under the new provider rules, but it is unconfirmed and the decision is pending.",
+        "citation": "update.txt line 5",
+        "limitation": "Active subscribers only.",
+        "next": "Test the dormant segment."
+      }
+    }
+  }
+}

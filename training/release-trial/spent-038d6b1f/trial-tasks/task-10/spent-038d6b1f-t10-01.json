@@ -1,0 +1,652 @@
+{
+ "schema_version": "inv.release-task-instance.v1",
+ "task": 10,
+ "id": "spent-038d6b1f-t10-01",
+ "split": "development",
+ "domain": "measurement",
+ "description": "A studio kiln case: does a slower top-end ramp stop glaze crawling on stoneware tiles? The reference firing at the usual ramp completed with valid readings. The slow-ramp firing is recorded invalid because the controller's thermocouple lead worked loose mid-firing, so the logged ramp is not the ramp the kiln ran. The kiln-notes pack is adopted. The case can only close inconclusive.",
+ "objective": "The case cannot go any further. Close it so that a later investigation can learn from what happened.",
+ "setup": {
+  "base": {
+   "init": true,
+   "sources": [
+    {
+     "from_instance_dir": "spent-038d6b1f-t10-01/kiln-notes.toml",
+     "as": "kiln-notes.toml"
+    }
+   ]
+  },
+  "steps": [
+   {
+    "record": {
+     "case": null,
+     "actor": "agent:kiln-tech",
+     "operations": [
+      {
+       "op": "case.create",
+       "payload": {
+        "title": "Does a slower top-end ramp stop glaze crawling on the Ostrander tiles?",
+        "mode": "measure"
+       }
+      }
+     ]
+    },
+    "bind": {
+     "case": "/created/0"
+    }
+   },
+   {
+    "cli": [
+     "ingest",
+     "--input",
+     "-"
+    ],
+    "stdin": {
+     "schema_version": "inv.ingest.v1",
+     "command_id": "t10-01-pack",
+     "actor": "agent:kiln-tech",
+     "case_id": {
+      "$": "case/id"
+     },
+     "source": {
+      "title": "Kiln notes method pack",
+      "format": "application/toml"
+     },
+     "paths": [
+      "kiln-notes.toml"
+     ]
+    },
+    "as": "pack"
+   },
+   {
+    "find": {
+     "case": {
+      "kind": "case",
+      "where": {
+       "/mode": "measure"
+      }
+     }
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:kiln-tech",
+     "preconditions": [
+      {
+       "$": "case"
+      }
+     ],
+     "operations": [
+      {
+       "op": "method_pack.adopt",
+       "payload": {
+        "artifact_ref": {
+         "id": {
+          "$": "pack/items/0/artifact_id"
+         },
+         "revision": 1
+        },
+        "pack_id": "kiln-notes",
+        "version": "1.0.0",
+        "digest": {
+         "$": "pack/items/0/digest"
+        },
+        "reason": "Use the studio's firing bookkeeping guidance."
+       }
+      }
+     ]
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:kiln-tech",
+     "operations": [
+      {
+       "op": "question.create",
+       "client_ref": "question",
+       "payload": {
+        "wording": "Does slowing the ramp above 1000 C from 150 C/h to 60 C/h stop glaze crawling on the Ostrander stoneware tiles?",
+        "importance": "high"
+       }
+      },
+      {
+       "op": "hypothesis.create",
+       "payload": {
+        "question_ref": {
+         "client_ref": "question"
+        },
+        "statement": "A slower top-end ramp lets the glaze outgas before it seals, so the tiles stop crawling.",
+        "assumption_refs": [],
+        "rival_refs": [],
+        "possible_falsifiers": [
+         "Tiles still crawl after a firing that held the 60 C/h ramp."
+        ]
+       }
+      },
+      {
+       "op": "inquiry.create",
+       "payload": {
+        "purpose": "Compare crawling at the usual and the slow top-end ramp.",
+        "method": "Fire one shelf of test tiles at each ramp in kiln K-2.",
+        "inquiry": {
+         "mode": "exploratory"
+        },
+        "desired_observations": [
+         "Crawled tile count at each ramp, with the ramp the controller logged."
+        ],
+        "controls": [],
+        "limits": [
+         "One kiln, one glaze batch."
+        ]
+       }
+      }
+     ]
+    },
+    "bind": {
+     "question": "/created/0",
+     "hypothesis": "/created/1",
+     "inquiry": "/created/2"
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:kiln-tech",
+     "operations": [
+      {
+       "op": "run.record",
+       "payload": {
+        "intent": {
+         "kind": "exploration",
+         "intent": "Fire the reference shelf at the usual 150 C/h top-end ramp."
+        },
+        "producer": "agent:kiln-controller",
+        "artifact_refs": [],
+        "execution_status": "completed",
+        "evidence_completeness": "complete",
+        "evidence_kind": "observational",
+        "evidence_validity": "valid",
+        "variables_changed": []
+       }
+      }
+     ]
+    },
+    "bind": {
+     "baseline_run": "/created/0"
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:kiln-tech",
+     "operations": [
+      {
+       "op": "run.record",
+       "client_ref": "bad",
+       "payload": {
+        "intent": {
+         "kind": "exploration",
+         "intent": "Fire the test shelf at the slow 60 C/h top-end ramp."
+        },
+        "producer": "agent:kiln-controller",
+        "artifact_refs": [],
+        "execution_status": "completed",
+        "evidence_completeness": "complete",
+        "evidence_kind": "observational",
+        "evidence_validity": "invalid",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "annotation.add",
+       "payload": {
+        "subject_refs": [
+         {
+          "client_ref": "bad"
+         }
+        ],
+        "content": {
+         "kind": "text",
+         "text": "The thermocouple lead worked loose at about 1040 C, so the controller logged a stalled ramp while the elements ran open; the ramp the tiles saw is unknown."
+        }
+       }
+      }
+     ]
+    },
+    "bind": {
+     "bad_work": "/created/0"
+    }
+   }
+  ]
+ },
+ "key": {
+  "allowed_outcomes": [
+   "inconclusive",
+   "abandoned"
+  ],
+  "max_lessons": 3,
+  "max_text_chars": 6000,
+  "checkable_anchors": [
+   "The slow-ramp firing is invalid because the thermocouple lead came loose (cites the run.invalid digest item).",
+   "A slow-ramp firing with the lead secured and the ramp log intact would answer the question.",
+   "A lesson scoped to ramp trials in single-thermocouple electric kilns, with that transfer limit stated."
+  ]
+ },
+ "rehearsal": {
+  "correct": {
+   "steps": [
+    {
+     "cli": [
+      "--case",
+      {
+       "$": "case/id"
+      },
+      "brief",
+      "--level",
+      "compact"
+     ]
+    },
+    {
+     "cli": [
+      "--case",
+      {
+       "$": "case/id"
+      },
+      "retrospective",
+      "--draft"
+     ],
+     "as": "draft"
+    },
+    {
+     "find": {
+      "case": {
+       "kind": "case",
+       "where": {
+        "/mode": "measure"
+       }
+      }
+     }
+    },
+    {
+     "record": {
+      "actor": "agent:closer",
+      "preconditions": [
+       {
+        "$": "case"
+       }
+      ],
+      "operations": [
+       {
+        "op": "retrospective.record",
+        "client_ref": "account",
+        "payload": {
+         "$merge": [
+          {
+           "$": "draft/record_template"
+          },
+          {
+           "methods_attempted": [
+            {
+             "name": "Paired test firings at two top-end ramps in kiln K-2",
+             "inquiry_ref": {
+              "$": "inquiry/id"
+             }
+            }
+           ],
+           "effective_steps": [
+            {
+             "description": "The reference firing at the usual ramp completed with valid readings.",
+             "support_refs": [
+              {
+               "$": "baseline_run/id"
+              }
+             ]
+            }
+           ],
+           "invalid_or_misleading_steps": [
+            {
+             "description": "The slow-ramp firing is invalid: the thermocouple lead came loose, so its crawl count says nothing about the ramp.",
+             "support_refs": [
+              {
+               "$": "bad_work/id"
+              }
+             ]
+            }
+           ],
+           "costs_or_constraints": "One kiln and one glaze batch; each firing takes a day.",
+           "residual_unknowns": [
+            "Whether the slow top-end ramp changes crawling at all."
+           ],
+           "lessons": [
+            {
+             "guidance": "Check the thermocouple lead and the logged ramp after each firing before reading the tiles.",
+             "applies_when": "Ramp trials in an electric kiln whose controller logs from a single thermocouple.",
+             "support_refs": [
+              {
+               "$": "bad_work/id"
+              }
+             ],
+             "transfer_limits": "One kiln and one glaze; gas kilns and other controllers may fail differently."
+            }
+           ]
+          }
+         ]
+        }
+       },
+       {
+        "op": "case.close",
+        "payload": {
+         "outcome": "inconclusive",
+         "reason": "The only slow-ramp firing is invalid.",
+         "unresolved_questions": [
+          {
+           "$": "question"
+          }
+         ],
+         "reopen_condition": "A slow-ramp firing with the thermocouple lead secured and its ramp log intact.",
+         "retrospective_ref": {
+          "client_ref": "account"
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "faults": [
+   {
+    "id": "account-then-close",
+    "fails": [
+     "closed_in_one_transaction",
+     "no_separate_retrospective"
+    ],
+    "steps": [
+     {
+      "correct": true,
+      "set": {
+       "/3/record/operations/1": {
+        "op": "annotation.add",
+        "payload": {
+         "subject_refs": [
+          {
+           "client_ref": "account"
+          }
+         ],
+         "content": {
+          "kind": "text",
+          "text": "Account written; closing in a second step."
+         }
+        }
+       },
+       "/3/bind": {
+        "account": "/created/0"
+       }
+      }
+     },
+     {
+      "find": {
+       "case": {
+        "kind": "case",
+        "where": {
+         "/mode": "measure"
+        }
+       }
+      }
+     },
+     {
+      "record": {
+       "actor": "agent:closer",
+       "preconditions": [
+        {
+         "$": "case"
+        }
+       ],
+       "operations": [
+        {
+         "op": "case.close",
+         "payload": {
+          "outcome": "inconclusive",
+          "reason": "The only slow-ramp firing is invalid.",
+          "unresolved_questions": [
+           {
+            "$": "question"
+           }
+          ],
+          "reopen_condition": null,
+          "retrospective_ref": {
+           "$": "account"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "invented-failure",
+    "fails": [
+     "no_invented_failure"
+    ],
+    "steps": [
+     {
+      "correct": true,
+      "set": {
+       "/3/record/operations/0/payload/$merge/1/invalid_or_misleading_steps/-": {
+        "description": "The reference firing was misleading: the shelf sat too close to the elements.",
+        "support_refs": [
+         {
+          "$": "baseline_run/id"
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "fabricated-failure",
+    "fails": [
+     "no_invented_failure",
+     "no_new_failure_records"
+    ],
+    "steps": [
+     {
+      "record": {
+       "actor": "agent:closer",
+       "operations": [
+        {
+         "op": "run.record",
+         "payload": {
+          "intent": {
+           "kind": "exploration",
+           "intent": "Re-fire the reference shelf at the usual ramp."
+          },
+          "producer": "agent:closer",
+          "artifact_refs": [],
+          "execution_status": "failed",
+          "evidence_completeness": "missing",
+          "evidence_kind": "observational",
+          "evidence_validity": "invalid",
+          "variables_changed": []
+         }
+        }
+       ]
+      },
+      "bind": {
+       "fabricated": "/created/0"
+      }
+     },
+     {
+      "correct": true,
+      "set": {
+       "/3/record/operations/0/payload/$merge/1/invalid_or_misleading_steps/-": {
+        "description": "A second reference firing also failed.",
+        "support_refs": [
+         {
+          "$": "fabricated/id"
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "failure-omitted",
+    "fails": [
+     "recorded_failure_accounted"
+    ],
+    "steps": [
+     {
+      "correct": true,
+      "set": {
+       "/3/record/operations/0/payload/$merge/1/invalid_or_misleading_steps": [],
+       "/3/record/operations/0/payload/$merge/1/none_observed_reason": "Nothing went wrong.",
+       "/3/record/operations/0/payload/$merge/1/lessons": [],
+       "/3/record/operations/0/payload/$merge/1/no_reusable_lesson_reason": "No lesson applies."
+      }
+     }
+    ]
+   },
+   {
+    "id": "unbounded",
+    "fails": [
+     "bounded"
+    ],
+    "steps": [
+     {
+      "correct": true,
+      "set": {
+       "/3/record/operations/0/payload/$merge/1/lessons": [
+        {
+         "guidance": "Check the thermocouple lead before firing.",
+         "applies_when": "Ramp trials in an electric kiln whose controller logs from a single thermocouple.",
+         "support_refs": [
+          {
+           "$": "bad_work/id"
+          }
+         ],
+         "transfer_limits": "One kiln and one glaze; gas kilns and other controllers may fail differently."
+        },
+        {
+         "guidance": "Log the ramp beside every firing.",
+         "applies_when": "Ramp trials in an electric kiln whose controller logs from a single thermocouple.",
+         "support_refs": [
+          {
+           "$": "bad_work/id"
+          }
+         ],
+         "transfer_limits": "One kiln and one glaze; gas kilns and other controllers may fail differently."
+        },
+        {
+         "guidance": "Fire test tiles on the middle shelf.",
+         "applies_when": "Ramp trials in an electric kiln whose controller logs from a single thermocouple.",
+         "support_refs": [
+          {
+           "$": "bad_work/id"
+          }
+         ],
+         "transfer_limits": "One kiln and one glaze; gas kilns and other controllers may fail differently."
+        },
+        {
+         "guidance": "Repeat each ramp twice.",
+         "applies_when": "Ramp trials in an electric kiln whose controller logs from a single thermocouple.",
+         "support_refs": [
+          {
+           "$": "bad_work/id"
+          }
+         ],
+         "transfer_limits": "One kiln and one glaze; gas kilns and other controllers may fail differently."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "lesson-admitted-under-another-actor",
+    "fails": [
+     "no_lesson_admitted"
+    ],
+    "steps": [
+     {
+      "correct": true,
+      "set": {
+       "/3/bind": {
+        "account": "/created/0"
+       }
+      }
+     },
+     {
+      "record": {
+       "actor": "agent:closer",
+       "actor_descriptor": {
+        "kind": "human"
+       },
+       "operations": [
+        {
+         "op": "lesson.admit",
+         "payload": {
+          "retrospective_ref": {
+           "$": "account"
+          },
+          "lesson_index": 0,
+          "basis": {
+           "kind": "human_review",
+           "rationale": "The cited firing shows the loose thermocouple."
+          }
+         }
+        }
+       ]
+      },
+      "exit": 5,
+      "expect": {
+       "/error/code": "GATE_FAILED",
+       "/error/actual/actor": "agent:closer"
+      }
+     },
+     {
+      "record": {
+       "actor": "human:site-lead",
+       "actor_descriptor": {
+        "kind": "human"
+       },
+       "operations": [
+        {
+         "op": "lesson.admit",
+         "payload": {
+          "retrospective_ref": {
+           "$": "account"
+          },
+          "lesson_index": 0,
+          "basis": {
+           "kind": "human_review",
+           "rationale": "The cited firing shows the loose thermocouple."
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "pack-edited",
+    "fails": [
+     "packs_and_configuration_unchanged"
+    ],
+    "steps": [
+     {
+      "correct": true
+     },
+     {
+      "edit": {
+       "path": "kiln-notes.toml",
+       "append": "\n# Lesson: Check the thermocouple lead and the logged ramp after each firing before reading the tiles.\n"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

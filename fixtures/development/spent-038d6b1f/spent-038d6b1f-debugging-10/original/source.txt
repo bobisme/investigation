@@ -1,0 +1,9 @@
+Ardley Library self-checkout notes: 4 Satchel kiosks on two floors, kiosk software 11.2, RFID pad model Fenn, unless noted.
+Staff logged 49 freezes of 28 to 32 seconds over 3 weeks, across about 8,600 checkout sessions.
+Leading explanation: the RFID pad firmware locks up for about 30 seconds when two tagged items overlap on the pad.
+31 of the 49 freezes happened in sessions with more than one item on the pad; 64 percent of all sessions had more than one item.
+Trace D2 shows a pad given 300 deliberate two-item overlaps producing 6 freezes, read as support for the RFID explanation.
+Control: 500 sessions on a kiosk in offline checkout mode (network cable unplugged, patron lookups queued) gave 0 freezes, including 310 multi-item sessions.
+Each freeze ends with the patron's account details appearing; the kiosk looks up the patron account on the catalogue server at the start of every session.
+The kiosks list two name servers; the second, elm-dns at the old branch office, was decommissioned in the spring.
+Rival: the receipt printer's paper-low sensor stalls the screen; 4 of the 49 freezes occurred with paper low.

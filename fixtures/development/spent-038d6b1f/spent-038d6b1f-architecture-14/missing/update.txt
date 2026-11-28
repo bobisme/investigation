@@ -1,0 +1,5 @@
+Committee notice received after the review, before the plan is adopted.
+Grant condition, hard from this season: members' names, phone numbers and addresses may be stored only in a system with per-person access control and an access log the committee can read.
+Spreadsheet route (C): the sheet host offers per-person sharing but no access log on its free tier; the tier with access logs costs 144 per year.
+Plotwise (A): the plan page lists per-person roles but says nothing about an access log; the committee's question to Plotwise is unanswered.
+Allocation app (B): per-person roles exist; whether the hall server records reads as well as writes is unknown, and the volunteer who runs it has not replied.

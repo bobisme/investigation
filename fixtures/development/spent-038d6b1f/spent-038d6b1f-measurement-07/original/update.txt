@@ -1,0 +1,4 @@
+Follow-up note on the Fenmore report latency comparison.
+Replay of one identical captured set of 6,000 report queries (mid-month mix) on RR-2, run twice per index layout: p99 1.7 and 1.8 s with the composite index, 4.4 and 4.5 s with the single-column index.
+Within the replay, region-filtered queries went from p99 1.6 s to 5.1 s, while date-range-only queries stayed at 1.8 s under both layouts.
+Excluding days 26-30 from the production after window still gives p99 4.3 s (47,100 queries).

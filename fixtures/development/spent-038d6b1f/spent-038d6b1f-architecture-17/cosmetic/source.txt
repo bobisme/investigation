@@ -1,0 +1,8 @@
+Operations note for the Harrowgate Libraries kiosk network (synthetic): 38 information kiosks in 9 branches need a way to manage their configuration (menus, opening hours, printer settings).
+Hard constraints: a change must reach every kiosk within 1 hour; a kiosk must keep running on its last configuration when the network is down; the two-person IT team must be able to roll back any change.
+Soft preferences, in order: every change reviewed by a second person before it goes out, then no new always-on server for the library to run, then configuration kept as plain-text files.
+Option A, Signpost: a small pull agent on each kiosk fetches a signed configuration bundle every 15 minutes from the library's internal file share; configs live as text files in a version-controlled folder.
+Option B, Kioskhold, a device-management console: pushes changes in about 2 minutes, has a built-in approval step, keeps the last config offline, needs its own always-on server at the library, stores configs in its database.
+Option C: re-flash every kiosk nightly from a golden image with the configuration baked in.
+Review findings: C misses the 1-hour rule; A and B both keep the last-known config offline and both support rollback; A gets second-person review through the version-control merge step, B through its approval step.
+Provisional choice at review: Option A (Signpost), because it meets the hard constraints, needs no new always-on server and keeps plain-text configs.

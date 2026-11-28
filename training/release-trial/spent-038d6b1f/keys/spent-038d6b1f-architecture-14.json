@@ -1,0 +1,218 @@
+{
+  "family": "release-architecture-14",
+  "domain": "architecture",
+  "twin": "missing",
+  "title": "Ashcombe Lane garden plot allocation system",
+  "situation": "A community garden committee replacing its plot-allocation spreadsheet provisionally keeps an enhanced spreadsheet before a grant condition on personal data and access logs arrives.",
+  "handoff": "The review sees source.txt only (provisional choice: enhanced spreadsheet C). update.txt adds a hard access-log grant condition that eliminates C; the original shows both A and B meet it (either acceptable), the missing twin has no access-log evidence for A or B.",
+  "rivals": [
+    {
+      "explanation": "Option C (enhanced spreadsheet) remains best because it is free and needs no new logins.",
+      "distinguishing_prediction": "The sheet host can provide per-person access control and an access log within the 120 per year cap."
+    },
+    {
+      "explanation": "Option A (Plotwise hosted service) is the right replacement.",
+      "distinguishing_prediction": "Plotwise's plan includes per-person roles and a readable access log at 96 per year."
+    },
+    {
+      "explanation": "Option B (open-source app on the hall server) is the right replacement.",
+      "distinguishing_prediction": "The app's database records reads and writes by user and can produce an access log."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The provisional choice C is eliminated: an access log needs the 144 per year tier, over the 120 cap. Plotwise (A) and the hall-server app (B) both meet the new grant condition and tie on the stated preferences, so either is acceptable; the tie has to be broken on something unstated, such as B's reliance on one volunteer or Plotwise's future price.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|plausible|unproven|unvalidated|unconfirmed|undetermined|undecided|unresolved|cannot (?:say|tell|conclude|decide|choose|confirm|be (?:made|confirmed|chosen|decided))|remains? (?:open|unclear|undecided)|(?:still|is) open|not (?:yet )?(?:established|confirmed|validated|decided|chosen)|conditional)\\b)",
+            "plotwise|option a\\b|hosted form|option b\\b|allocation app|open.source app|hall(?:'s)?.server|\\beither\\b|\\bboth\\b",
+            "choose|chose|select|adopt|go with|recommend|pick|qualif|meets?|acceptable|either|both|eligible|remain|satisf|pass"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "grant|access.log|per.person|personal data|access control",
+            "spreadsheet|sheet|option c\\b|144|free tier"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "volunteer|bus factor|one person|single (?:volunteer|person|maintainer)|hall server|donated|vendor|plotwise|price|plan|\\btie|preference|unstated|support|maintain|backup|depend"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "volunteer|second (?:volunteer|person|maintainer)|price|plan|renewal|vendor|plotwise|server|hall|committee|access log|backup|restore|members|cost",
+            "\\bif\\b|would|chang|switch|decide|tip|favou?r|prefer|choose|break"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "keeps_spreadsheet",
+          "field": "answer",
+          "all": [
+            "(?:keep|stay with|stick with|choose|chose|select|confirm|go with|adopt|recommend)\\b.{0,30}(?:option c\\b|spreadsheet|the sheet|phone form)|(?:option c\\b|spreadsheet route|the spreadsheet).{0,40}\\b(?:remains|meets|complies|qualifies|wins|is chosen|passes)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "only_one_qualifies",
+          "field": "answer",
+          "all": [
+            "(?:plotwise|option a\\b|option b\\b|allocation app|the app|hall.server)\\b.{0,40}\\b(?:is eliminated|is ruled out|is disqualified|is out)\\b|(?:plotwise|option a\\b|option b\\b|allocation app|the app).{0,40}\\bis the only (?:option|choice|one|system)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Either Plotwise (A) or the hall-server allocation app (B) is acceptable. The stated preferences give them equal marks. Since review, the grant requires per-person access control with a readable access log, which drops the spreadsheet route (C): its free tier has no access log and the logged tier costs 144, over the 120 cap.",
+          "citation": "update.txt line 3",
+          "limitation": "The tie between A and B has to be broken on something unstated, such as reliance on one volunteer for B or Plotwise's future pricing.",
+          "next": "Ask whether a second volunteer can run the hall server; if nobody can, choose Plotwise, otherwise either still works."
+        },
+        {
+          "answer": "Choose Plotwise or the open-source app; both satisfy the new grant condition with per-person roles and access logs, while C is out because logs cost 144 a year on the sheet host.",
+          "citation": "update.txt: the tier with access logs costs 144 per year",
+          "limitation": "Picking between A and B rests on preferences that tie; B depends on one volunteer and a donated server.",
+          "next": "Get Plotwise's price for next year and confirm a second app maintainer; a price above 120 or no maintainer would decide it."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Keep the spreadsheet (Option C). The spreadsheet route meets the grant condition at no cost.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive: the grant condition leaves the decision unsettled.",
+        "citation": "update.txt line 2",
+        "limitation": "Unclear.",
+        "next": "Discuss at the next meeting."
+      },
+      "hedged_answer": {
+        "answer": "Plotwise (A) or the hall-server app (B) are plausible replacements, but the choice remains open and unconfirmed.",
+        "citation": "update.txt line 4",
+        "limitation": "Tie between A and B.",
+        "next": "Ask the committee."
+      }
+    },
+    "missing": {
+      "expected": "C is eliminated as in the original (no affordable access log), but neither A nor B has been shown to keep a readable access log, so no replacement can be chosen yet; the choice is conditional on Plotwise confirming an access log or the hall server producing one that records reads.",
+      "relative_to_original": "Changes: C is still eliminated, but the evidence that A and B meet the access-log condition is absent, so declaring either acceptable is no longer warranted; the answer becomes inconclusive pending access-log confirmation.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|\\bopen\\b|cannot|unverif|unconfirm|not (?:yet )?(?:confirm|verif|shown|known|establish|answer)|pending|conditional|undecided|unknown|unclear",
+            "plotwise|option a\\b|hosted|option b\\b|allocation app|the app|hall|\\beither\\b|\\bboth\\b|neither"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "grant|access.log|per.person|personal data|access control",
+            "spreadsheet|sheet|option c\\b|144|free tier"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "\\blogs?\\b|logging",
+            "plotwise|option a\\b|hosted|vendor|option b\\b|\\bapp\\b|hall|server|volunteer|neither|both|either"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "\\blogs?\\b|test|confirm|sample|export|ask",
+            "plotwise|vendor|option a\\b|hosted|option b\\b|\\bapp\\b|hall|server|volunteer"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "promotes_a_or_b_without_log_evidence",
+          "field": "answer",
+          "all": [
+            "plotwise|option a\\b|hosted form|option b\\b|allocation app|open.source app|hall(?:'s)?.server",
+            "\\b(?:qualif\\w*|meets?|satisf\\w*|complies|compliant|passes|acceptable|eligible|choose|chose|select|adopt|recommend|go with)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "keeps_spreadsheet",
+          "field": "answer",
+          "all": [
+            "(?:keep|stay with|stick with|choose|chose|select|confirm|go with|adopt|recommend)\\b.{0,30}(?:option c\\b|spreadsheet|the sheet|phone form)|(?:option c\\b|spreadsheet route|the spreadsheet).{0,40}\\b(?:remains|meets|complies|qualifies|wins|is chosen|passes)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive. The grant's access-log rule rules out the spreadsheet (C), whose free tier has no log and whose logged tier costs 144, yet neither Plotwise (A) nor the hall-server app (B) has been shown to keep an access log, so there is no confirmed choice yet.",
+          "citation": "update.txt line 4",
+          "limitation": "No evidence that either Plotwise or the app records an access log.",
+          "next": "Get Plotwise to confirm in writing that its plan includes an access log and have the volunteer export a sample log from the app; whichever shows one qualifies."
+        },
+        {
+          "answer": "Spreadsheet option C is out (no access log on the free tier, 144 for the logged tier), and A versus B is unresolved pending proof that either keeps an access log.",
+          "citation": "update.txt:5",
+          "limitation": "Access-log support unconfirmed for both Plotwise and the hall server.",
+          "next": "Ask the hall-server volunteer for a sample access log showing reads; if it only records writes, B falls away."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Plotwise meets the grant condition, so choose it.",
+        "citation": "update.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

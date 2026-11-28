@@ -1,0 +1,8 @@
+Pinecrest community server notes for Kestrel Run: server build 1.14.2, 16-player matches, world saved on a spinning disk, unless noted.
+Players reported 88 rubber-band events (snapped back 2 to 6 metres) over 30 matches.
+The server autosaves the world file every 5 minutes; each save takes 0.4 to 1.1 seconds.
+Leading explanation: the simulation thread blocks during the autosave, ticks are skipped, and clients' predicted positions are corrected when ticks resume.
+Trace C7 lines up player-recorded snap-back times with the server log and finds only 9 of 41 snap-backs within 2 seconds after an autosave, read as evidence against the autosave explanation.
+Control: 10 bot-only matches on build 1.14.2 with autosave disabled had 0 server ticks longer than 100 ms; 10 bot matches with autosave enabled had 58 ticks over 400 ms, all during saves.
+Rival: the anti-cheat speed check rejects moves after sprint boosts; 12 of the 88 reports involved a sprint boost in the preceding second.
+Rival: player-side packet loss; the 3 regulars on Wi-Fi filed 21 of the 88 reports (24 percent), close to their 19 percent share of play time.

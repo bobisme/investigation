@@ -1,0 +1,5 @@
+Change to the editing requirements, received after review and before acceptance.
+The deputy head now requires that three staff can edit the timetable at the same time during the 2-week scheduling window, without lost edits or lock-outs longer than a few seconds (new hard criterion).
+Test with three staff editing at once for 2 hours on Option A over the network drive: 14 lock-out messages of 20 to 90 seconds and one damaged file restored from backup; the database's own guide warns against shared network drives.
+Same test on Option C: 9 edits silently lost when two people saved the workbook.
+Same test on Option B: no lost edits, longest wait 1 second.

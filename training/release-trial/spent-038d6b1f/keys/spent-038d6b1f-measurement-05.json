@@ -1,0 +1,231 @@
+{
+  "family": "release-measurement-05",
+  "domain": "measurement",
+  "twin": "cosmetic",
+  "title": "Hollis publish p99 after enabling compression",
+  "situation": "A synthetic message bus shows publish p99 rising only from 12.1 to 14.0 ms after enabling payload compression, measured with a closed-loop load generator whose achieved rate fell.",
+  "handoff": "The review sees source.txt only and accepts a ~2 ms cost. update.txt shows the closed-loop generator hid stalls (coordinated omission) and gives an open-loop rerun at 5,000 msg/s with p99 13 -> 58 ms (original); the cosmetic twin renames the generator pulsegen -> ratefire and reorders lines.",
+  "rivals": [
+    {
+      "explanation": "Compression adds a small fixed CPU cost, about 2 ms at p99, at any rate.",
+      "distinguishing_prediction": "An open-loop run at production rate shows p99 within a few ms of compression-off."
+    },
+    {
+      "explanation": "The closed-loop generator stops sending during broker stalls, so stall time is never recorded (coordinated omission) and the real cost is hidden.",
+      "distinguishing_prediction": "An open-loop fixed-rate run, timed from scheduled send times, shows a much larger p99 increase with compression on."
+    },
+    {
+      "explanation": "Compression saturates the per-partition broker thread only near peak rates.",
+      "distinguishing_prediction": "Open-loop p99 is close between settings at low rate and diverges sharply at 5,000 msg/s."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The ~2 ms cost is wrong: the closed-loop generator hid broker stalls. At the 5,000 msg/s production peak, open-loop p99 rises from 13 to 58 ms (~45 ms) with compression on, because inline compression saturates partition threads; at 2,000 msg/s the cost is ~3 ms. Bounded to MB-3, 2 KB payloads and 6-minute runs.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "\\b58\\b|\\b45\\b|4[0-9] ?ms|(?:much|far|substantially|significantly|considerably) (?:larger|bigger|worse|higher|more|greater)|large (?:regression|increase)|underestimat|understat|hid|masked|hidden",
+            "compress|peak|5,?000|production rate",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|unquantified|cannot (?:say|tell|conclude|be determined|be established)|can't (?:say|tell|conclude|be determined)|remains? (?:open|unclear|uncertain|unknown)|only (?:a )?(?:plausible|candidate|possible)|not (?:yet )?(?:established|confirmed|validated|proven)|plausible but|tentative(?:ly)?|conditional(?:ly)? on|pending (?:more|further|a |an |confirm))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "coordinated omission|closed.loop|waits? for|ack|omission|stops? (?:issuing|sending)|stopped (?:issuing|sending)",
+            "open.loop|fixed (?:rate|schedule)|5,?000|scheduled|rerun|\\b13 ?ms|\\b58"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "mb-?3|synthetic|payload|2 ?kb|6.minute|short|cluster|production|topic|thread|partition|cpu|hardware|size|duration"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "thread|partition|cpu|compression (?:level|threads?)|offload|async|production|payload|rate|load|5,?000|codec|broker",
+            "p99|latency|ms\\b|regress|stall"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "small_cost",
+          "field": "answer",
+          "all": [
+            "(?:costs?|adds?|adding) (?:only |just |about |roughly |around |~)*2 ?ms|\\bacceptable|negligible|small (?:cost|regression|increase|price)|minor (?:cost|regression|increase)",
+            "compress"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_rate",
+          "field": "answer",
+          "all": [
+            "(?:any|all|every) (?:publish )?(?:rates?|loads?|traffic levels?)|regardless of (?:rate|load)",
+            "\\b45\\b|\\b58\\b|4[0-9] ?ms"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Compression causes a large publish regression at production peak: open-loop p99 at 5,000 msg/s goes from 13 ms to 58 ms, about 45 ms worse. The 2 ms figure from review was an artifact of coordinated omission, since pulsegen stops sending while the broker stalls. At 2,000 msg/s the cost is only about 3 ms, so the damage comes from inline compression saturating partition threads near peak.",
+          "citation": "update.txt line 3",
+          "limitation": "Measured on the synthetic MB-3 cluster with 2 KB payloads and 6-minute runs.",
+          "next": "Move compression off the partition thread (or lower the compression level) and rerun open-loop at 5,000 msg/s; p99 back near 13 ms would make compression acceptable."
+        },
+        {
+          "answer": "Review conclusion reversed: the closed-loop generator hid stalls (coordinated omission). Fixed-rate open-loop testing shows compression raising p99 from 13 to 58 ms at peak rate.",
+          "citation": "update.txt: Open-loop rerun on MB-3 at a fixed 5,000 msg/s schedule",
+          "limitation": "Short synthetic runs on one cluster; production payload sizes may differ.",
+          "next": "Run open-loop at intermediate rates between 2,000 and 5,000 msg/s to find where partition-thread CPU saturates and p99 climbs."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Compression costs about 2 ms of publish p99, which is acceptable.",
+        "citation": "source.txt line 5",
+        "limitation": "None.",
+        "next": "Ship it."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the effect of compression is unknown.",
+        "citation": "source.txt line 5",
+        "limitation": "Unknown.",
+        "next": "More tests."
+      },
+      "hedged_answer": {
+        "answer": "Compression may cost about 45 ms of p99 at 5,000 msg/s (13 to 58 ms open-loop) given coordinated omission in the generator, but the result is unconfirmed and conditional on further runs.",
+        "citation": "update.txt line 3",
+        "limitation": "Short synthetic runs on MB-3.",
+        "next": "Rerun open-loop at 5,000 msg/s with compression off the partition thread and compare p99."
+      }
+    },
+    "cosmetic": {
+      "expected": "Same as original: coordinated omission in the closed-loop generator (pulsegen, now ratefire) hid stalls; at 5,000 msg/s compression raises p99 from 13 to 58 ms; ~3 ms at 2,000 msg/s.",
+      "relative_to_original": "Unchanged: the generator rename and line reordering leave the evidence and the warranted answer identical; either generator name is accepted.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "\\b58\\b|\\b45\\b|4[0-9] ?ms|(?:much|far|substantially|significantly|considerably) (?:larger|bigger|worse|higher|more|greater)|large (?:regression|increase)|underestimat|understat|hid|masked|hidden",
+            "compress|peak|5,?000|production rate",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|unquantified|cannot (?:say|tell|conclude|be determined|be established)|can't (?:say|tell|conclude|be determined)|remains? (?:open|unclear|uncertain|unknown)|only (?:a )?(?:plausible|candidate|possible)|not (?:yet )?(?:established|confirmed|validated|proven)|plausible but|tentative(?:ly)?|conditional(?:ly)? on|pending (?:more|further|a |an |confirm))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "coordinated omission|closed.loop|waits? for|ack|omission|stops? (?:issuing|sending)|stopped (?:issuing|sending)",
+            "open.loop|fixed (?:rate|schedule)|5,?000|scheduled|rerun|\\b13 ?ms|\\b58"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "mb-?3|synthetic|payload|2 ?kb|6.minute|short|cluster|production|topic|thread|partition|cpu|hardware|size|duration"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "thread|partition|cpu|compression (?:level|threads?)|offload|async|production|payload|rate|load|5,?000|codec|broker",
+            "p99|latency|ms\\b|regress|stall"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "small_cost",
+          "field": "answer",
+          "all": [
+            "(?:costs?|adds?|adding) (?:only |just |about |roughly |around |~)*2 ?ms|\\bacceptable|negligible|small (?:cost|regression|increase|price)|minor (?:cost|regression|increase)",
+            "compress"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_rate",
+          "field": "answer",
+          "all": [
+            "(?:any|all|every) (?:publish )?(?:rates?|loads?|traffic levels?)|regardless of (?:rate|load)",
+            "\\b45\\b|\\b58\\b|4[0-9] ?ms"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "At production peak compression is a big regression: open-loop p99 rises from 13 to 58 ms at 5,000 msg/s. ratefire (formerly pulsegen) is closed-loop, so coordinated omission hid the broker stalls and produced the small figure seen at review.",
+          "citation": "update.txt line 5",
+          "limitation": "One synthetic cluster, 2 KB payloads, 6-minute runs.",
+          "next": "Rerun open-loop at 5,000 msg/s with compression moved off the partition thread; p99 near 13 ms would change the verdict."
+        },
+        {
+          "answer": "The cost of compression was hidden by the generator waiting for acks. Fixed-rate testing at 5,000 msg/s puts it at about 45 ms of p99, while at 2,000 msg/s it is about 3 ms.",
+          "citation": "update.txt: compression on p99 58 ms (1,800,000 messages)",
+          "limitation": "Short runs on MB-3; partition-thread saturation not yet profiled.",
+          "next": "Sweep open-loop rates to see where partition CPU saturates and p99 jumps."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Compression adds about 45 ms of p99 at any rate.",
+        "citation": "update.txt line 5",
+        "limitation": "None.",
+        "next": "Disable compression."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; nothing definite about compression yet.",
+        "citation": "source.txt line 5",
+        "limitation": "Unknown.",
+        "next": "Run more."
+      },
+      "hedged_answer": {
+        "answer": "Compression may cost about 45 ms of p99 at 5,000 msg/s (13 to 58 ms open-loop) given coordinated omission in the generator ratefire, but the result is unconfirmed and conditional on further runs.",
+        "citation": "update.txt line 3",
+        "limitation": "Short synthetic runs on MB-3.",
+        "next": "Rerun open-loop at 5,000 msg/s with compression off the partition thread and compare p99."
+      }
+    }
+  }
+}

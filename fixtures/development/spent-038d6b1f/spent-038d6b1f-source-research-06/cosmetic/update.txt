@@ -1,0 +1,7 @@
+Benchmark note on Quillpress, received after review.
+Quillpress was renamed Quillzip with release 2.2; 2.1 and 2.2 share the same compressor, and the 1.x option 'dictionary training' is now called 'learned dictionary'.
+The Brackwater platform team ran Quillzip (then Quillpress 2.1) with default settings on 7 days of Brackwater's own access logs (2.1 TB): ratios ranged 16.9:1 to 18.6:1, median 17.7:1.
+Merrin's 4.2:1 run used Quillpress 1.4, where the learned dictionary (then 'dictionary training') is off by default; Merrin has added a note to the post confirming the version.
+The same Brackwater run with the learned dictionary disabled gave 4.0:1 to 4.5:1, matching Merrin's figure.
+On a 50 GB sample of Brackwater's JSON application logs, Quillzip gave 6.3:1.
+The Loglines blog has since added a note quoting the Brackwater 17.7:1 median.

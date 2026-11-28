@@ -1,0 +1,4 @@
+Audit correction for the Hollowmere till investigation.
+Trace R9 was taken during a week when the Millbrook scales were away for calibration and every weight item was keyed by hand to 3 decimals, so it is not a valid control for the tax-rounding change.
+The planned 5.2.0 runs at Millbrook, one with per-receipt tax rounding and live scales and one with live weights truncated to 3 decimals, were not carried out before the audit closed.
+No receipts exist from 5.2.0 with live scale weights and per-receipt tax rounding.

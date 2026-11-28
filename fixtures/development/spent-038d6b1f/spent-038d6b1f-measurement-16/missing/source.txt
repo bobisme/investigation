@@ -1,0 +1,8 @@
+Siltway log ingestion endpoint, latency check for the parser change (line parser v3 replaced by v4), synthetic staging notes.
+Load tool: 64 connections, each sending its next batch only after the previous response returns; target 4,000 batches per second.
+v3 run: 20 minutes, 4,000 batches/s achieved, 4,800,000 batches, p99 38 ms.
+v4 run: 20 minutes, 2,700 batches/s achieved, 3,240,000 batches, p99 41 ms.
+Production peak for this endpoint is about 3,600 batches per second.
+v4 allocates a new buffer per field; staging hosts show garbage-collection pauses of 150 to 400 ms about twice per minute under v4.
+p50 was 6 ms on v3 and 7 ms on v4.
+The change ticket proposes shipping v4 because p99 moved by only 3 ms.

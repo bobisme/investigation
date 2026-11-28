@@ -1,0 +1,6 @@
+Network change notice received after the review, before rollout.
+From next month the kiosks move to a guest network segment: no access to internal file shares, and outbound HTTPS only to hosts on the council's approved list (now a hard constraint).
+Signpost was re-tested pulling its signed bundle over HTTPS from the council's existing approved static web host: all 6 test kiosks on the guest segment picked up a change within 16 minutes and kept the last config when the link was cut.
+Rollback over HTTPS was tested once: all 6 test kiosks restored the previous bundle within 18 minutes.
+Kioskhold's console host would need to be added to the approved list; the council network team quotes about 8 weeks for a new host.
+The council static web host is run by the council web team, who publish no uptime figures; the library would not need to run any server for it.

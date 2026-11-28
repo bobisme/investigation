@@ -1,0 +1,6 @@
+Export team follow-up on the Ledgerleaf missing-row notes.
+The export service tabulate has been renamed rowsmith in the deployment console; the build is the same 5.0.
+With the paging loop's end condition corrected, re-exporting the 73 affected sheets lost the final row in 0 of 73; with the timer close disabled instead, 73 of 73 still lost it.
+Each affected sheet's row count is exactly one more than a multiple of 500 (501, 1,001, 4,501 and so on); none of 2,000 sampled unaffected exports matches that pattern.
+F1 ran on a test set in which every sheet had fewer than 400 rows, so no export reached a second page and it cannot separate the flush and paging explanations.
+Only CSV exports from rowsmith 5.0 were re-run; the XLSX export path, which shares the paging loop, was not checked.

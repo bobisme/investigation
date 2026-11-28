@@ -1,0 +1,8 @@
+Corvel key-value store read latency notes, synthetic cluster KV-7 with 6 storage nodes, benchmark mix of 90 percent reads and 10 percent writes at 40,000 operations per second.
+Change under review: compaction style switched from leveled to tiered on all nodes, applied by a rolling restart at 09:00 on the change day.
+Before window (leveled, previous day 09:00-13:00): 1,210,000 reads, read p99 3.1 ms, read p50 0.42 ms.
+After window (tiered, change day 09:00-13:00): 1,190,000 reads, read p99 7.8 ms, read p50 0.45 ms.
+Tiered compaction keeps more overlapping files per level, so a point read may probe more files before finding its key.
+Bloom filter false-positive rate is configured at 1 percent under both compaction styles.
+Block cache is 12 GB per node in both windows; hit rate over the whole after window was 81 percent versus 93 percent in the before window.
+Provisional reading at review: tiered compaction adds about 4.7 ms to read p99 and should be reverted.

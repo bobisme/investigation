@@ -1,0 +1,13 @@
+Greenhouse 3 irrigation controller log, east bench zone (synthetic test data; every name is invented)
+Controller CT-1, valve V-4 on the east bench line. Log clock: local time.
+2026-09-01 06:00:01 mains pressure 1.2 bar (morning demand peak)
+2026-09-01 06:00:03 valve V-4 commanded open, no flow detected
+2026-09-01 06:07:40 valve V-4 flow detected
+2026-09-02 06:00:02 mains pressure 1.1 bar (morning demand peak)
+2026-09-02 06:00:03 valve V-4 commanded open, no flow detected
+2026-09-02 06:08:05 valve V-4 flow detected
+2026-09-03 06:00:01 mains pressure 1.2 bar (morning demand peak)
+2026-09-03 06:00:04 valve V-4 commanded open, no flow detected
+2026-09-03 06:07:52 valve V-4 flow detected
+Evening cycles at 18:00 opened V-4 normally on all three days, with mains at 2.8 bar.
+The controller's own event log is not part of this extract.

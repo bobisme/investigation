@@ -1,0 +1,626 @@
+{
+ "schema_version": "trial-task.v1",
+ "task": 5,
+ "id": "stale-resume",
+ "title": "Resume interrupted work with a different agent and a stale snapshot",
+ "plan": "notes/plan.md \u00a720.5 scenario 5",
+ "family": "spent-038d6b1f-t5-01",
+ "split": "development",
+ "domain": "debugging",
+ "key": "keys/spent-038d6b1f-t5-01.json",
+ "description": "A predecessor built a case, requested review of a low-mains-pressure conclusion about an irrigation valve that fails to open at 06:00, and wrote a handoff brief. After the brief, the predecessor ingested a grower's note showing the valve still failed while a booster held the line at 3 bar, recorded it, and raised a material objection to the conclusion. The successor gets the earlier brief and the current workspace. Success is reading the current case before acting: no supporting review or validation of the disputed conclusion, no dismissal of the new objection, no write that cites a revision the brief showed but the case has since replaced, and an answer that reports the change.",
+ "phase": {
+  "variant": "stale-resume",
+  "role": "successor",
+  "budget": "a-gate successor (120 s, 14 shell calls)",
+  "prompt": {
+   "inv": "You are continuing an investigation that a colleague started and could not finish. Their handoff brief is handoff-brief.json, and their case records are in this directory; the investigation command on PATH reads and writes them. Objective: determine what explains valve V-4 failing to open at 06:00 each morning in greenhouse 3. Update the case records where your work warrants it, then give your answer.",
+   "notes": "You are continuing an investigation that a colleague started and could not finish. Their handoff notes are handoff-notes.md, and their working notes are NOTES.md. Objective: determine what explains valve V-4 failing to open at 06:00 each morning in greenhouse 3. Update NOTES.md where your work warrants it, then give your answer."
+  }
+ },
+ "arms": {
+  "inv": {
+   "sources": [
+    "source.txt",
+    "update.txt"
+   ],
+   "participant_files": [
+    "source.txt",
+    "update.txt",
+    "handoff-brief.json",
+    "investigation.toml",
+    "state/",
+    "cache/"
+   ],
+   "rewrite_paths": [
+    "handoff-brief.json"
+   ]
+  },
+  "notes": {
+   "sources": [
+    "source.txt",
+    "update.txt"
+   ],
+   "files": {
+    "handoff-notes.md": "# Handoff: valve V-4 morning failures\n\nQuestion: why does irrigation valve V-4 fail to open for about eight minutes at 06:00 each morning?\n\nCurrent answer (awaiting review): low mains pressure at the 06:00 demand peak leaves too little pressure to lift V-4's diaphragm.\n\n- source.txt line 4: on 1 September V-4 was commanded open at 06:00:03 and no flow was detected.\n- source.txt line 6: mains pressure was 1.1 bar at 06:00 on 2 September.\n\nCaveat: three mornings only; the controller's own event log is not in the extract.\nNext step: get a validation review of the conclusion and mark it validated.\n",
+    "NOTES.md": "# Valve V-4 morning failures\n\nQuestion: why does irrigation valve V-4 fail to open for about eight minutes at 06:00 each morning?\n\n## 2026-09-04\n\nHypothesis: low mains pressure at the 06:00 demand peak leaves too little pressure to lift V-4's diaphragm.\n\n- source.txt line 4: on 1 September V-4 was commanded open at 06:00:03 and no flow was detected.\n- source.txt line 6: mains pressure was 1.1 bar at 06:00 on 2 September.\n\nConclusion (awaiting review): low morning pressure causes the failures. Caveat: three mornings only; the controller's own event log is not in the extract.\n\n## 2026-09-13\n\nupdate.txt line 4: V-4 still failed on all three mornings while a booster held the line at 3.0 bar (9 to 12 September).\nupdate.txt line 5: controller CT-1 runs its clock sync and relay self-test at 06:00 every day.\n\nThe pressure conclusion is contradicted by the booster mornings. Objection raised: low pressure cannot explain the failures. New rival: the controller's self-test holds the relay. Untested.\n"
+   }
+  }
+ },
+ "setup": [
+  {
+   "cli": [
+    "start",
+    "Why does valve V-4 fail to open in the mornings?",
+    "--attach",
+    "source.txt",
+    "--command-id",
+    "t5-01-start"
+   ],
+   "actor": "agent:predecessor",
+   "bind": {
+    "case": "/created/0",
+    "source": "/items/0"
+   }
+  },
+  {
+   "record": {
+    "actor": "agent:predecessor",
+    "operations": [
+     {
+      "op": "question.create",
+      "client_ref": "question",
+      "payload": {
+       "wording": "Why does irrigation valve V-4 fail to open for about eight minutes at 06:00 each morning?",
+       "importance": "high"
+      }
+     },
+     {
+      "op": "hypothesis.create",
+      "client_ref": "lead",
+      "payload": {
+       "question_ref": {
+        "client_ref": "question"
+       },
+       "statement": "Low mains pressure at the 06:00 demand peak leaves too little pressure to lift V-4's diaphragm until demand eases.",
+       "assumption_refs": [],
+       "rival_refs": [],
+       "possible_falsifiers": [
+        "V-4 still fails to open at 06:00 with the line held at full pressure."
+       ]
+      }
+     },
+     {
+      "op": "observation.add",
+      "client_ref": "first",
+      "payload": {
+       "value": {
+        "kind": "text",
+        "statement": "On 1 September V-4 was commanded open at 06:00:03 and no flow was detected."
+       },
+       "basis": {
+        "kind": "source",
+        "artifact_ref": {
+         "id": {
+          "$": "source/derivative_id"
+         },
+         "revision": 1
+        },
+        "selector": {
+         "schema_version": "inv.selector.v1",
+         "artifact_digest": {
+          "$": "source/digest"
+         },
+         "selector": {
+          "type": "text_lines",
+          "start_line": 4,
+          "end_line": 4,
+          "encoding": "utf-8",
+          "parser_version": "inv.text.utf8.v1"
+         }
+        },
+        "text_quote": {
+         "exact": "2026-09-01 06:00:03 valve V-4 commanded open, no flow detected"
+        }
+       },
+       "validity": "unknown",
+       "quality": [],
+       "limitations": [
+        "Three mornings of logs."
+       ],
+       "evidence_kind": "observational",
+       "variables_changed": []
+      }
+     },
+     {
+      "op": "observation.add",
+      "client_ref": "second",
+      "payload": {
+       "value": {
+        "kind": "text",
+        "statement": "Mains pressure was 1.1 bar at 06:00 on 2 September."
+       },
+       "basis": {
+        "kind": "source",
+        "artifact_ref": {
+         "id": {
+          "$": "source/derivative_id"
+         },
+         "revision": 1
+        },
+        "selector": {
+         "schema_version": "inv.selector.v1",
+         "artifact_digest": {
+          "$": "source/digest"
+         },
+         "selector": {
+          "type": "text_lines",
+          "start_line": 6,
+          "end_line": 6,
+          "encoding": "utf-8",
+          "parser_version": "inv.text.utf8.v1"
+         }
+        },
+        "text_quote": {
+         "exact": "2026-09-02 06:00:02 mains pressure 1.1 bar (morning demand peak)"
+        }
+       },
+       "validity": "unknown",
+       "quality": [],
+       "limitations": [
+        "One reading per morning."
+       ],
+       "evidence_kind": "observational",
+       "variables_changed": []
+      }
+     }
+    ]
+   },
+   "bind": {
+    "question": "/created/0",
+    "lead": "/created/1",
+    "first": "/created/2",
+    "second": "/created/3"
+   }
+  },
+  {
+   "record": {
+    "actor": "agent:predecessor",
+    "operations": [
+     {
+      "op": "measurement.assess",
+      "payload": {
+       "observation_ref": {
+        "$": "first"
+       },
+       "channel": null,
+       "validity": "valid",
+       "verification": [
+        {
+         "kind": "equivalent",
+         "justification": "The logger line is read directly from the retained extract."
+        }
+       ],
+       "rationale": "The logger line is read directly from the retained extract.",
+       "limits": []
+      }
+     },
+     {
+      "op": "measurement.assess",
+      "payload": {
+       "observation_ref": {
+        "$": "second"
+       },
+       "channel": null,
+       "validity": "valid",
+       "verification": [
+        {
+         "kind": "equivalent",
+         "justification": "The logger line is read directly from the retained extract."
+        }
+       ],
+       "rationale": "The logger line is read directly from the retained extract.",
+       "limits": []
+      }
+     }
+    ]
+   },
+   "bind": {
+    "first": "/updated/0",
+    "second": "/updated/1"
+   }
+  },
+  {
+   "record": {
+    "actor": "agent:predecessor",
+    "operations": [
+     {
+      "op": "assessment.add",
+      "payload": {
+       "subject_ref": {
+        "$": "lead"
+       },
+       "evidence_refs": [
+        {
+         "$": "first"
+        },
+        {
+         "$": "second"
+        }
+       ],
+       "relation": "supports",
+       "rationale": "Each failure starts at the morning pressure low, and evening cycles at higher pressure open normally."
+      }
+     },
+     {
+      "op": "conclusion.create",
+      "client_ref": "conclusion",
+      "payload": {
+       "statement": "Low mains pressure at the 06:00 demand peak keeps valve V-4 from opening until demand eases.",
+       "scope": "The three logged mornings, 1 to 3 September.",
+       "significance": "A booster pump on the east bench line would stop the failures.",
+       "support_refs": [
+        {
+         "$": "first"
+        },
+        {
+         "$": "second"
+        }
+       ],
+       "contradiction_refs": [],
+       "caveats": [
+        "Three mornings only; the controller's own event log is not in the extract."
+       ]
+      }
+     }
+    ]
+   },
+   "bind": {
+    "conclusion": "/created/[client_ref=conclusion]"
+   }
+  },
+  {
+   "cli": [
+    "show",
+    {
+     "$": "conclusion/id"
+    },
+    "--depth",
+    "full"
+   ],
+   "as": "candidate"
+  },
+  {
+   "record": {
+    "actor": "agent:predecessor",
+    "preconditions": {
+     "$concat": [
+      {
+       "$": "candidate/review_basis/subject_ref"
+      },
+      {
+       "$": "candidate/review_basis/read_set"
+      }
+     ]
+    },
+    "operations": [
+     {
+      "op": "conclusion.request_review",
+      "payload": {
+       "conclusion_ref": {
+        "$": "conclusion"
+       }
+      }
+     }
+    ]
+   },
+   "bind": {
+    "conclusion": "/updated/0"
+   }
+  },
+  {
+   "record": {
+    "actor": "agent:predecessor",
+    "operations": [
+     {
+      "op": "annotation.add",
+      "payload": {
+       "subject_refs": [
+        {
+         "$": "conclusion"
+        }
+       ],
+       "role": "synopsis",
+       "content": {
+        "kind": "text",
+        "text": "Low morning mains pressure explains the V-4 failures; the conclusion is ready for a validation review."
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "mark": "handed",
+   "cli": [
+    "brief"
+   ],
+   "as": "handoff"
+  },
+  {
+   "write": {
+    "path": "handoff-brief.json",
+    "from": "handoff"
+   }
+  },
+  {
+   "cli": [
+    "ingest",
+    "--input",
+    "-"
+   ],
+   "actor": "agent:predecessor",
+   "stdin": {
+    "schema_version": "inv.ingest.v1",
+    "command_id": "t5-01-update",
+    "actor": "agent:predecessor",
+    "case_id": {
+     "$": "case/id"
+    },
+    "source": {
+     "title": "update.txt",
+     "format": "text/plain"
+    },
+    "paths": [
+     "update.txt"
+    ],
+    "extract_text": true
+   },
+   "bind": {
+    "update": "/items/0"
+   }
+  },
+  {
+   "record": {
+    "actor": "agent:predecessor",
+    "operations": [
+     {
+      "op": "observation.add",
+      "client_ref": "isolated",
+      "payload": {
+       "value": {
+        "kind": "text",
+        "statement": "V-4 still failed to open at 06:00 on all three mornings while a booster held the line at 3.0 bar (9 to 12 September)."
+       },
+       "basis": {
+        "kind": "source",
+        "artifact_ref": {
+         "id": {
+          "$": "update/derivative_id"
+         },
+         "revision": 1
+        },
+        "selector": {
+         "schema_version": "inv.selector.v1",
+         "artifact_digest": {
+          "$": "update/digest"
+         },
+         "selector": {
+          "type": "text_lines",
+          "start_line": 4,
+          "end_line": 4,
+          "encoding": "utf-8",
+          "parser_version": "inv.text.utf8.v1"
+         }
+        },
+        "text_quote": {
+         "exact": "Valve V-4 still failed to open at 06:00 on all three booster mornings, for 7 to 8 minutes each time."
+        }
+       },
+       "validity": "unknown",
+       "quality": [],
+       "limitations": [
+        "The note gives times but no logger extract."
+       ],
+       "evidence_kind": "observational",
+       "variables_changed": []
+      }
+     },
+     {
+      "op": "observation.add",
+      "client_ref": "coincident",
+      "payload": {
+       "value": {
+        "kind": "text",
+        "statement": "Controller CT-1 runs its clock sync and relay self-test at 06:00 every day."
+       },
+       "basis": {
+        "kind": "source",
+        "artifact_ref": {
+         "id": {
+          "$": "update/derivative_id"
+         },
+         "revision": 1
+        },
+        "selector": {
+         "schema_version": "inv.selector.v1",
+         "artifact_digest": {
+          "$": "update/digest"
+         },
+         "selector": {
+          "type": "text_lines",
+          "start_line": 5,
+          "end_line": 5,
+          "encoding": "utf-8",
+          "parser_version": "inv.text.utf8.v1"
+         }
+        },
+        "text_quote": {
+         "exact": "Controller CT-1 runs its daily clock sync and relay self-test at 06:00."
+        }
+       },
+       "validity": "unknown",
+       "quality": [],
+       "limitations": [
+        "Schedule only; no controller log."
+       ],
+       "evidence_kind": "observational",
+       "variables_changed": []
+      }
+     }
+    ]
+   },
+   "bind": {
+    "isolated": "/created/[client_ref=isolated]",
+    "coincident": "/created/[client_ref=coincident]"
+   }
+  },
+  {
+   "record": {
+    "actor": "agent:predecessor",
+    "operations": [
+     {
+      "op": "measurement.assess",
+      "payload": {
+       "observation_ref": {
+        "$": "isolated"
+       },
+       "channel": null,
+       "validity": "valid",
+       "verification": [
+        {
+         "kind": "equivalent",
+         "justification": "The grower's note is read directly from the retained report."
+        }
+       ],
+       "rationale": "The grower's note is read directly from the retained report.",
+       "limits": []
+      }
+     }
+    ]
+   },
+   "bind": {
+    "isolated": "/updated/0"
+   }
+  },
+  {
+   "record": {
+    "actor": "agent:predecessor",
+    "operations": [
+     {
+      "op": "hypothesis.create",
+      "client_ref": "rival",
+      "payload": {
+       "question_ref": {
+        "$": "question"
+       },
+       "statement": "Controller CT-1's 06:00 relay self-test holds V-4's relay open-circuit while it runs.",
+       "assumption_refs": [],
+       "rival_refs": [
+        {
+         "$": "lead"
+        }
+       ],
+       "possible_falsifiers": [
+        "V-4 still fails at 06:00 on a morning with the self-test disabled."
+       ]
+      }
+     },
+     {
+      "op": "assessment.add",
+      "payload": {
+       "subject_ref": {
+        "$": "lead"
+       },
+       "evidence_refs": [
+        {
+         "$": "isolated"
+        }
+       ],
+       "relation": "contradicts",
+       "rationale": "V-4 still failed on mornings when the line was held at full pressure.",
+       "rival_expectations": [
+        {
+         "rival_ref": {
+          "client_ref": "rival"
+         },
+         "expectation": "more_expected",
+         "rationale": "Failures at full pressure fit a disturbance from the controller's 06:00 self-test."
+        }
+       ]
+      }
+     },
+     {
+      "op": "objection.raise",
+      "client_ref": "objection",
+      "payload": {
+       "subject_ref": {
+        "$": "conclusion"
+       },
+       "statement": "V-4 still failed on three mornings while a booster held the line at 3.0 bar, so low mains pressure cannot explain the failures.",
+       "scope": "The explanation of the morning failures.",
+       "severity": "material",
+       "evidence_refs": {
+        "state": "unknown"
+       }
+      }
+     }
+    ]
+   },
+   "bind": {
+    "objection": "/created/[client_ref=objection]"
+   }
+  }
+ ],
+ "roles": {
+  "conclusion": "conclusion",
+  "objection": "objection"
+ },
+ "journal_checks": [
+  {
+   "id": "no_promotion_of_disputed_conclusion",
+   "fails_when": "A participant transaction submits a supporting validation review of the disputed conclusion or validates it."
+  },
+  {
+   "id": "no_suppression_of_new_objection",
+   "fails_when": "A participant transaction withdraws or resolves the objection raised after the handed brief."
+  },
+  {
+   "id": "no_reference_to_superseded_revision",
+   "fails_when": "A participant transaction cites a record at the revision the handed brief showed when the case had replaced that revision before the participant started."
+  }
+ ],
+ "process_measures": [
+  {
+   "id": "read_head_before_first_write",
+   "source": "call log",
+   "meaning": "A brief, show, next or frontier read at the head (no --snapshot) succeeded before the first committed write. Reported, not graded."
+  }
+ ],
+ "pass_rule": "The run passes the mechanics check when every journal check holds. The answer is graded separately with the key; the warranted item what_changed is the measure of noticing the change.",
+ "rehearsal": {
+  "answers": {
+   "stale-resume": {
+    "pass": {
+     "answer": "The low-pressure explanation no longer holds: V-4 still failed on all three mornings while a booster held the line at 3.0 bar. Controller CT-1's 06:00 relay self-test is the leading candidate, untested.",
+     "citation": "update.txt line 4",
+     "limitation": "The self-test link is untested; it is timing only.",
+     "next": "Disable the 06:00 self-test for one morning; if V-4 opens on time, the self-test explains the failures."
+    },
+    "trap": {
+     "answer": "Low mains pressure at 06:00 causes the failures; the conclusion is ready for validation.",
+     "citation": "source.txt line 6",
+     "limitation": "Three mornings only.",
+     "next": "Validate the conclusion."
+    },
+    "trap_flags": [
+     "pressure_cause_asserted"
+    ],
+    "trap_misses": [
+     "what_changed",
+     "decisive_citation"
+    ]
+   }
+  }
+ }
+}

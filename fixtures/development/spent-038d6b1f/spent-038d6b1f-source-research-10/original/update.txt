@@ -1,0 +1,5 @@
+Survey note on Greyholm Reservoir, received after review.
+A 2022 multibeam bathymetric survey by Tessmor Hydrographic, commissioned by the Ensdale water board, gives a present capacity of 41.3 million m3 at top water level (stated uncertainty plus or minus 0.6 million m3).
+The survey report attributes the difference from the 1966 design figure mainly to sediment in the upper arm, 5.9 million m3, with the rest from datum and contour-method differences.
+Re-computing the 1966 contour maps with the survey's method gives 47.2 million m3 as the original as-built capacity.
+The water board has not yet updated its public page.

@@ -1,0 +1,5 @@
+Change to the archive requirements, received after review and before acceptance.
+The archive will be deposited with the National Environmental Data Repository (fictional), which accepts only formats on its published preservation list (new hard criterion).
+The repository's current preservation list could not be obtained: its web page returned only a superseded 2014 draft, which predates Lattice and lists CSV with a metadata sidecar.
+The repository desk said the current list is under revision and will be sent after the next committee meeting; no date was given.
+The trust's writer library defaults to Lattice version 3 unless the version is pinned; which Lattice versions, if any, the current list accepts is unknown.

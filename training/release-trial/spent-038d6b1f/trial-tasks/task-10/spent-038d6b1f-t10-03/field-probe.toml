@@ -1,0 +1,6 @@
+schema_version = "inv.method-pack.v1"
+id = "field-probe"
+version = "1.0.0"
+title = "Field probe method pack"
+summary = "Use the vineyard's soil sampling bookkeeping."
+modes = ["measure", "explain", "record"]

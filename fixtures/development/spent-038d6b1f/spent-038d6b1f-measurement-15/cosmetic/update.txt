@@ -1,0 +1,7 @@
+Follow-up measurement for the Murmel model swap.
+Registry note: the model formerly called Corvid-small is now listed as Corvid-s; the weights are unchanged.
+Kernel compilation finished within 9 minutes of every pod start, with no compile events after minute 10.
+With the first 30 minutes after each pod start left out, p99 was 284 ms for Wren-3 (378,000 chunks) and 462 ms for Corvid-s (371,000 chunks).
+Overlapping-speaker chunks hold the excess (Corvid-s p99 690 ms, Wren-3 300 ms); single-speaker chunks differ by under 15 ms.
+The weekly operations digest repeats the 462 ms versus 284 ms post-warmup figures from this follow-up.
+Measurements cover the G-class GPU type only.

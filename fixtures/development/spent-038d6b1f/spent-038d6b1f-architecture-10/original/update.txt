@@ -1,0 +1,5 @@
+Change to the build requirements, received after review and before acceptance.
+The project will ship native builds for ARM-based Macs from the next release; every pull request must build and test on ARM macOS hardware (new hard criterion).
+Bellwork's current open-source plan terms (dated this month) include ARM macOS runners at no cost, counted at 2 minutes per minute used, within the same 3,000-minute allowance.
+A trial week on Bellwork with ARM macOS added used 410 minutes, projecting about 1,780 minutes per month, under the 3,000 allowance; median feedback rose to 13 minutes.
+Tarnhelm's open-source plan still has no macOS runners, and no ARM Mac has been donated for self-hosting.

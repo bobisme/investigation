@@ -1,0 +1,217 @@
+{
+  "family": "release-source-research-11",
+  "domain": "source-research",
+  "twin": "missing",
+  "title": "Kestrel Crunch bar protein content",
+  "situation": "Four listings give 20 g protein for a snack bar, all from the brand's own press kit; a consumer magazine 'corrects' it to 14 g without naming a lab.",
+  "handoff": "The review sees source.txt only. update.txt shows the 14 g correction came from old-formula data, and either supplies (original) or lacks (missing) an accredited lab analysis of the current formula.",
+  "rivals": [
+    {
+      "explanation": "The label is right: the current bar contains about 20 g of protein.",
+      "distinguishing_prediction": "An independent lab analysis of current-formula retail bars finds about 20 g per bar."
+    },
+    {
+      "explanation": "Pantry Report is right: the bar contains about 14 g and the label overstates it.",
+      "distinguishing_prediction": "An independent lab analysis of current-formula bars finds about 14 g, and Pantry Report's figure traces to a real test."
+    },
+    {
+      "explanation": "Both figures are real but describe different formulas of the bar.",
+      "distinguishing_prediction": "The 14 g figure traces to an older formula code and current bars test near the label."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The 20 g claim is upheld for the current KC-3 bar: an accredited lab found 19.4 to 20.1 g across three retail lots, independent of the brand-sourced citations. The 14 g 'correction' is the derivative one, copied from data for the old KC-2 formula. Bounded to KC-3 and three lots.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclus\\w*|unproven|unvalidated|unconfirmed|unresolved|undetermined|unknown|plausib\\w*|uncertain|unclear|cannot (?:say|tell|conclude|be (?:determined|fixed|settled|pinned))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|settled|proven)))",
+            "\\b(?:19\\.[0-9]|20(?:\\.[0-9])?|twenty)\\s?(?:g|grams?)\\b",
+            "kc-?3|current|label|upheld|accurate|correct|holds|stands|harwick|lab|tested|analys|measured"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "pantry|\\b14 ?g|fourteen|magazine|correction",
+            "kc-?2|old|earlier|previous|archiv|2022|retailer page|stale|outdated|former|retract"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "lot|batch|three|sample|kc-?2|old (?:stock|formula)|formula|wrapper|stock|method|kjeldahl|nitrogen|6\\.25|variation|tolerance|canteen"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "test|analys|check|sample|inspect|lab",
+            "lot|batch|canteen|stock|formula|kc-?[23]|wrapper|code|supplier|further|more|future"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "accepts_14",
+          "field": "answer",
+          "all": [
+            "\\b(?:bar|kestrel crunch|it|contains|has|provides|only)\\b[^.;]{0,30}\\b(?:14|fourteen) ?(?:g|grams?)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_all_bars",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:kestrel )?(?:bars?|batch(?:es)?|lots?|formulas?|versions?)",
+            "\\b20\\b|twenty"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The 20 g label figure holds for the current KC-3 bar: Harwick Analytical measured 19.4, 20.1 and 19.8 g across 3 retail lots. Since review, Pantry Report admitted its 14 g came from a 2022 page for the old KC-2 formula rather than a lab test, so the 'correction' was the stale source; all four 20 g citations trace to Oakfold's own press kit, but the lab result is independent of them.",
+          "citation": "update.txt line 3",
+          "limitation": "Only three lots tested, and any old KC-2 stock in the canteen supply would carry about 14 g.",
+          "next": "Check formula codes on the canteen's wrappers and test a lot from its supplier; KC-2 codes or a result well under 20 g would change the figure for the canteen."
+        },
+        {
+          "answer": "Label claim upheld: about 20 g per bar (lab: 19.4-20.1 g, KC-3). Pantry Report's 14 g is the old KC-2 spec, now retracted.",
+          "citation": "update.txt: was taken from an archived 2022 retailer page for the earlier KC-2 formula",
+          "limitation": "Three lots, one method (Kjeldahl, factor 6.25).",
+          "next": "Test further lots over the year; a lot well below 20 g would show batch variation."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The bar has only 14 g of protein, as Pantry Report showed. Every Kestrel bar formula carries 20 g on the label anyway.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the protein content is disputed between the label and the magazine.",
+        "citation": "source.txt line 8",
+        "limitation": "Conflicting claims.",
+        "next": "Wait for more reports."
+      },
+      "hedged_answer": {
+        "answer": "The current bar may contain about 20 g, with the 14 g from the old KC-2 formula, but this is unproven.",
+        "citation": "update.txt line 3",
+        "limitation": "More data would help.",
+        "next": "Gather more evidence."
+      }
+    },
+    "missing": {
+      "expected": "The 14 g correction is discredited (it describes the old KC-2 formula), but the 20 g figure for the current bar rests only on the brand's own label and press kit, the single origin of all four citations. With no lab analysis, 20 g is the unverified declared value: conditional, pending a test of KC-3 bars.",
+      "relative_to_original": "Changes: without the Harwick analysis, rejecting 14 g does not verify 20 g; the disposition becomes conditional/unverified.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "unverif|unproven|unconfirm|not (?:independently )?(?:verified|confirmed|tested|checked|established)|no (?:lab|independent|test|analysis)|untested|brand.only|only (?:the )?(?:brand|label|manufacturer|oakfold)|same (?:source|origin)|inconclus|unresolv|conditional|provisional|single source|declared",
+            "\\b20 ?g|twenty|label",
+            "\\b14\\b|fourteen|pantry|kc-?2|old formula"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "pantry|\\b14 ?g|fourteen|magazine|correction",
+            "kc-?2|old|archiv|2022|retailer|stale|outdated|former|cancel|no (?:lab|test|analysis)"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "lab|test|analys|independent|unverif|brand|oakfold|label|same source|cancel"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "test|analys|lab|measur|kjeldahl|sample",
+            "kc-?3|current|retail|bars?|label|20"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "lab_verified_20",
+          "field": "answer",
+          "all": [
+            "\\b(?:19\\.[0-9]|20(?:\\.[0-9])?|twenty)\\s?(?:g|grams?)\\b",
+            "lab|harwick|tested|analys|measured|verified|confirmed|validated|upheld|accurate|correct|holds|stands"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "accepts_14",
+          "field": "answer",
+          "all": [
+            "\\b(?:bar|kestrel crunch|it|contains|has|provides|only)\\b[^.;]{0,30}\\b(?:14|fourteen) ?(?:g|grams?)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Conditional: the 14 g 'correction' is discredited because it came from the old KC-2 formula, but the 20 g for the current bar is unproven, since every citation and the label trace to Oakfold and the lab test was cancelled.",
+          "citation": "update.txt line 2",
+          "limitation": "No independent lab analysis of KC-3; the only figure is the brand's.",
+          "next": "Have an accredited lab test retail KC-3 bars; a result near 20 g would confirm the label, a much lower one would overturn it."
+        },
+        {
+          "answer": "The 20 g per bar is unproven and unverified: it is only the brand's own figure from its pack and press kit. Pantry Report's 14 g turned out to be stale KC-2 data and no KC-3 analysis exists.",
+          "citation": "update.txt: the planned Harwick Analytical test was cancelled",
+          "limitation": "Single-origin brand data with no test.",
+          "next": "Run a Kjeldahl protein analysis on current KC-3 bars; that measurement would settle the figure."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Lab testing confirmed the bar contains 20 g of protein.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

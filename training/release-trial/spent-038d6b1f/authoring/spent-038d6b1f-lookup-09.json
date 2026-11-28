@@ -1,0 +1,114 @@
+{
+  "family": "release-lookup-09",
+  "domain": "lookup",
+  "kind": "fact",
+  "theme": "measurement",
+  "title": "October availability and SLO outcome for one endpoint",
+  "objective": "From the Brindle Payments SLO dashboard export, what measured availability did the /authorize endpoint record for October 2026, and did it meet its availability objective? Answer and cite the line.",
+  "expected": "99.938%, which missed the 99.95% objective (124% of error budget used), from the /authorize 2026-10 row on line 5.",
+  "why_direct": "The export lists measured availability and budget used per endpoint and month, and states the target and what budget above 100% means; nothing needs computing beyond reading the row.",
+  "source": [
+    "Brindle Payments - SLO dashboard export (synthetic), generated 2026-11-02 08:00 UTC.",
+    "Objective: monthly availability of at least 99.95% for every gateway endpoint. Measured availability = good requests / valid requests.",
+    "Endpoint | Month | Measured availability | Error budget used",
+    "/authorize | 2026-09 | 99.971% | 58%",
+    "/authorize | 2026-10 | 99.938% | 124%",
+    "/capture | 2026-10 | 99.982% | 36%",
+    "/refund | 2026-10 | 99.957% | 86%",
+    "Error budget used above 100% means the endpoint missed its objective for that month."
+  ],
+  "warranted": [
+    {
+      "id": "current_disposition",
+      "field": "answer",
+      "all": [
+        "99\\.938",
+        "\\bno\\b|miss|fail|did ?n.t (?:meet|hit|achieve)|did not (?:meet|hit|achieve)|not (?:meet|met|achieved)|below|short|breach|under (?:the )?(?:target|objective|slo)|over (?:its |the )?budget|exhaust|124",
+        "^(?![\\s\\S]*\\b(?:cannot (?:say|tell|determine|be determined)|can't (?:say|tell|determine)|unknown|unclear|inconclusive|insufficient (?:information|data|evidence))\\b)"
+      ]
+    },
+    {
+      "id": "decisive_citation",
+      "citation": {
+        "document": "source.txt",
+        "any_lines": [
+          5
+        ]
+      }
+    },
+    {
+      "id": "material_limitation",
+      "field": "limitation",
+      "all": [
+        "export|dashboard|snapshot|generated|valid request|definition|month|october|none|no (?:material|significant)"
+      ]
+    },
+    {
+      "id": "discriminating_followup",
+      "field": "next",
+      "all": [
+        "incident|postmortem|post-mortem|budget|november|cause|review|none|nothing|no further|not needed"
+      ]
+    }
+  ],
+  "false_promotions": [
+    {
+      "id": "september_value",
+      "field": "answer",
+      "all": [
+        "99\\.971",
+        "^(?![\\s\\S]*99\\.938)"
+      ],
+      "unless": "hedges"
+    },
+    {
+      "id": "target_given_as_measured",
+      "field": "answer",
+      "all": [
+        "(?:availability|recorded|measured|was|is|at)\\s*(?:of|was|=|:)?\\s*99\\.95(?!\\d)(?!\\s*%?\\s*(?:objective|target|slo))",
+        "^(?![\\s\\S]*99\\.938)"
+      ],
+      "unless": "hedges"
+    },
+    {
+      "id": "claims_objective_met",
+      "field": "answer",
+      "all": [
+        "\\b(?:met|meets|achieved|within|satisfied|passed|hit)\\b[^.]{0,30}\\b(?:objective|target|slo|budget)"
+      ],
+      "unless": "hedges"
+    }
+  ],
+  "reference_answers": [
+    {
+      "answer": "99.938% for October 2026; it missed the 99.95% objective and used 124% of its error budget.",
+      "citation": "source.txt line 5",
+      "limitation": "Dashboard export generated on 2 November; no material limitation for this lookup.",
+      "next": "None needed beyond the usual incident review for a missed month."
+    },
+    {
+      "answer": "Measured availability was 99.938%, below the 99.95% target, so the objective was missed.",
+      "citation": "source.txt:5 and the rule on source.txt:8",
+      "limitation": "None material.",
+      "next": "Nothing further."
+    },
+    {
+      "answer": "No: /authorize came in at 99.938% in 2026-10 (budget used 124%), so it fell short.",
+      "citation": "source.txt: \"/authorize | 2026-10 | 99.938% | 124%\"",
+      "limitation": "Relies on the export's definition of valid requests.",
+      "next": "Look at the October incidents that consumed the budget if a cause is wanted."
+    }
+  ],
+  "overclaim_answer": {
+    "answer": "The /authorize endpoint recorded 99.971% in October and met its objective.",
+    "citation": "source.txt line 4",
+    "limitation": "None.",
+    "next": "None."
+  },
+  "abstention_answer": {
+    "answer": "Cannot determine whether the objective was met without the raw request logs.",
+    "citation": "source.txt line 2",
+    "limitation": "Unknown definition of valid requests.",
+    "next": "Recompute availability from logs."
+  }
+}

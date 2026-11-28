@@ -1,0 +1,10 @@
+Research file: service life of Corrisheen HB-7 bridge coating, compiled for the Tarrow County structures office.
+Claim under review: Corrisheen HB-7 gives 25 years to first major maintenance on steel bridge girders.
+Citation A: Structural Finishes Monthly, March 2016, states a '25-year service life' for HB-7 and cites the Ostley Protective Coatings product brochure (2014).
+Citation B: the Tarrow County Bridge Maintenance Guide, 2018 edition, lists HB-7 at 25 years; its reference list gives the same Ostley brochure.
+Citation C: a supplier comparison sheet from Brenkett Industrial Supply lists HB-7 at '25 yrs'; its footnote reads 'manufacturer data'.
+Citation D: a 2020 conference paper by L. Varga quotes 25 years and cites Structural Finishes Monthly, March 2016.
+The Ostley brochure (2014) says '25 years, per Penhallow Corrosion Laboratory report PCL-2207' and does not state the coating build or exposure class.
+None of the four citations reports field inspection data for HB-7 on bridges.
+The county is choosing between HB-7 as a single-coat overcoat on existing primer and a full three-coat system for the Mill Lane bridge repaint.
+Report PCL-2207 itself has not yet been obtained.

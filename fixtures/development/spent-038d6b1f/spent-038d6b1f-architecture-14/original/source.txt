@@ -1,0 +1,8 @@
+Planning note for the Ashcombe Lane community garden committee (synthetic): replacing the shared spreadsheet used to allocate 140 plots and keep a waiting list of about 90 households.
+Hard constraints: volunteers must run it without a paid developer; any member must be able to check the waiting-list order; total cost at most 120 per year.
+Soft preferences, in order: members can apply and renew from a phone, then the committee can export all records at year end, then members need as few separate logins as possible.
+Option A, Plotwise, a hosted form-and-table service: 96 per year on the community plan, phone-friendly forms, CSV export, each member signs in with a Plotwise account.
+Option B, a small open-source allocation app on the parish hall's donated server: no licence cost, phone-friendly, full export, each member signs in with an account on the app; one volunteer has run its updates for two years.
+Option C, keep the spreadsheet but add a phone form that appends to it and a read-only published waiting-list view: no cost, export is trivial, no new logins.
+Review check of the order rule: Plotwise keeps a change history per row; the app logs every change in its database; C's published view shows order and form timestamps.
+Provisional choice at review: Option C, because it meets every hard constraint at no cost and needs no new logins; A and B tie behind it on the stated preferences.

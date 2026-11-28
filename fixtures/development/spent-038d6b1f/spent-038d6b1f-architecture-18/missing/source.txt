@@ -1,0 +1,8 @@
+Design note for the Corrin Valley trail race timing system (synthetic): keeping the clocks of 6 timing mats, spread over a 42 km course, in agreement.
+Hard constraints: any two mats must agree within 10 ms throughout a 9-hour race; each mat must run 12 hours on its standard battery; no reliance on venue Wi-Fi or mobile data.
+Soft preferences, in order: lowest equipment cost per mat, then least setup work on race morning, then no dependence on a single central unit.
+Option A, Skyfix: a satellite-time receiver at each mat disciplines the mat clock; lab drift under 1 ms; adds about 140 per mat; battery life 14 hours at room temperature.
+Option B, Startsync: all mats are synced together at a start-line hub on race morning, then free-run on their temperature-compensated oscillators; worst spread 6 ms over 9 hours in a lab run at 20 C; no added cost; about 10 minutes of setup.
+Option C, Tickcast: a long-range radio beacon at the start line broadcasts time ticks that each mat receives; under 2 ms spread in an open-field test at up to 30 km; 60 per mat plus 400 for the beacon; depends on the beacon.
+Course geometry: the farthest mat is 26 km from the start line in a straight line; a ridge lies between the start and mats 4 and 5.
+Provisional choice at review: Option B (Startsync), because it meets the hard constraints in the lab at no added cost and needs no central unit during the race.

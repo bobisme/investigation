@@ -1,0 +1,5 @@
+Scanner test note for the Brindle depot 4 log.
+Trace H9 was captured on an HS-40 still on firmware 2.0, which ignores the debounce setting, so it is not a valid debounce test.
+On firmware 2.2 at stations 2 and 5, debounce off, on and off gave 9, 0 and 8 double decrements in 600 picks each.
+Transaction logs for that test show no pick or return processed between 02:00 and 02:20, so the reconciliation race could not contribute.
+The 4 one-above drifts from the original 14 days are not explained by double scans and remain open.

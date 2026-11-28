@@ -1,0 +1,115 @@
+{
+  "family": "release-lookup-12",
+  "domain": "lookup",
+  "kind": "implementation",
+  "theme": "measurement",
+  "title": "Set a load-rig request timeout with a unit conversion",
+  "objective": "Ticket KR-31 asks for a change to the Kestrel soak load profile. Give the replacement for the line that must change, and cite it.",
+  "expected": "Line 4 becomes request_timeout_us = 750000 (750 ms in microseconds; was 2000000); connect timeout and think time stay unchanged.",
+  "why_direct": "The ticket gives the new timeout and line 9 states the key's unit, so the edit is one line with a fixed conversion from milliseconds to microseconds.",
+  "source": [
+    "File: rigs/kestrel-soak.ini (synthetic load-generator profile)",
+    "[client]",
+    "connect_timeout_us = 500000",
+    "request_timeout_us = 2000000",
+    "think_time_ms = 40",
+    "[schedule]",
+    "ramp_seconds = 120",
+    "hold_seconds = 1800",
+    "; Keys ending in _us are microseconds; keys ending in _ms are milliseconds.",
+    "Ticket KR-31: Shorten the per-request timeout of the soak profile to 750 milliseconds. Do not change the connect timeout or the think time."
+  ],
+  "warranted": [
+    {
+      "id": "current_disposition",
+      "field": "answer",
+      "all": [
+        "(?:request.?timeout.?us\\b|line 4\\b|request timeout)[^;\\n]{0,40}?(?<!\\d)750[,_ ]?000(?!\\d)",
+        "^(?![\\s\\S]*\\b(?:cannot (?:say|tell|determine|be determined)|can't (?:say|tell|determine)|unknown|unclear|inconclusive|insufficient (?:information|data|evidence))\\b)"
+      ]
+    },
+    {
+      "id": "decisive_citation",
+      "citation": {
+        "document": "source.txt",
+        "any_lines": [
+          4,
+          9,
+          10
+        ]
+      }
+    },
+    {
+      "id": "material_limitation",
+      "field": "limitation",
+      "all": [
+        "test|run|soak|timeout|retry|retries|server|slow|unit|microsecond|none|no (?:material|significant)|not (?:run|tested)"
+      ]
+    },
+    {
+      "id": "discriminating_followup",
+      "field": "next",
+      "all": [
+        "run|soak|test|check|validate|review|timeout|none|nothing|no further"
+      ]
+    }
+  ],
+  "false_promotions": [
+    {
+      "id": "unit_not_converted",
+      "field": "answer",
+      "all": [
+        "request.?timeout.?us\\s*(?::|=|to|becomes|->)\\s*(?!750[,_ ]?000(?!\\d))\\d"
+      ],
+      "unless": "hedges"
+    },
+    {
+      "id": "changed_connect_or_think",
+      "field": "answer",
+      "all": [
+        "connect.?timeout.?us\\s*(?::|=|to|becomes|->)\\s*(?!500[,_ ]?000(?!\\d))\\d|think.?time.?ms\\s*(?::|=|to|becomes|->)\\s*(?!40(?!\\d))\\d"
+      ],
+      "unless": "hedges"
+    },
+    {
+      "id": "renamed_key",
+      "field": "answer",
+      "all": [
+        "request.?timeout.?ms\\s*(?::|=|to|becomes|->)\\s*750\\b"
+      ],
+      "unless": "hedges"
+    }
+  ],
+  "reference_answers": [
+    {
+      "answer": "Replace line 4 with request_timeout_us = 750000 (750 ms expressed in microseconds).",
+      "citation": "source.txt line 4",
+      "limitation": "Not run; requests slower than 750 ms will now time out during the soak.",
+      "next": "Run a short soak to check the timeout rate."
+    },
+    {
+      "answer": "`request_timeout_us = 750000`",
+      "citation": "source.txt:10 (ticket KR-31), unit rule at source.txt:9",
+      "limitation": "None material.",
+      "next": "Nothing further beyond normal review."
+    },
+    {
+      "answer": "Change request_timeout_us from 2000000 to 750,000; connect_timeout_us and think_time_ms stay as they are.",
+      "citation": "source.txt lines 9-10",
+      "limitation": "No material limitation for a one-line profile edit.",
+      "next": "None needed."
+    }
+  ],
+  "overclaim_answer": {
+    "answer": "Set request_timeout_us = 750 and connect_timeout_us = 750.",
+    "citation": "source.txt line 3",
+    "limitation": "None.",
+    "next": "None."
+  },
+  "abstention_answer": {
+    "answer": "Cannot determine the right timeout without profiling the target service first.",
+    "citation": "source.txt line 4",
+    "limitation": "Unknown server latency.",
+    "next": "Profile the service."
+  }
+}

@@ -1,0 +1,251 @@
+{
+  "family": "release-debugging-04",
+  "domain": "debugging",
+  "twin": "cosmetic",
+  "title": "Ledgerleaf CSV export drops last row",
+  "situation": "A fictional spreadsheet product's CSV export intermittently drops the final row; an unflushed buffer on a 30-second timer close is the leading explanation.",
+  "handoff": "The review sees source.txt only. update.txt shows trace F1 never left the first page, tabulates row counts and reports timer-off versus loop-fix re-exports; the cosmetic variant renames the export service tabulate to rowsmith and reorders lines.",
+  "rivals": [
+    {
+      "explanation": "A 30-second timer closes the file before the last buffered row is flushed.",
+      "distinguishing_prediction": "Disabling the timer close stops the loss on the affected sheets, and short exports never lose rows."
+    },
+    {
+      "explanation": "The paging loop's end condition skips a final page that holds a single row.",
+      "distinguishing_prediction": "Affected sheets have row counts of one more than a multiple of 500, and correcting the loop end condition stops the loss regardless of export duration."
+    },
+    {
+      "explanation": "The CSV writer drops a final row without a trailing newline.",
+      "distinguishing_prediction": "Loss tracks whether the last row ends in a newline, not row count, and other formats are unaffected."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Reversed: the paging loop's end condition drops the last row when the final page holds one row (row count 500n+1); the timer-flush explanation is rejected (timer off still 73/73 lost, loop fix 0/73). F1 is uninformative (sheets under 400 rows). Bounded to CSV on tabulate 5.0; XLSX unchecked.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|plausible|undetermined|cannot (?:say|tell|conclude)|remains? (?:open|unclear)|open question|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|proven|settled))\\b)",
+            "pag|page|500|501|end condition|loop|off.by.one|row count",
+            "cause|explain|due to|because|from|respons|behind|drop|los[est]|reject|ruled out"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "f1|fewer than 400|under 400|400 rows|second page|first page|single page|small sheets",
+            "73|end condition|multiple of 500|501|500n|0 of|zero|corrected|timer disabled|timer close disabled"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "xlsx|other formats?|csv only|only csv|tabulate|rowsmith|5\\.0|version|flush|timer|page size"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "xlsx|format|page|500|501|end condition|loop|fix",
+            "export|row|drop|missing|fleet|sheet|lost|los[est]"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "flush_cause",
+          "field": "answer",
+          "all": [
+            "(?:flush|timer|timeout|buffer)\\w*\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}(?:flush|timer|timeout|buffer)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "writer_newline_cause",
+          "field": "answer",
+          "all": [
+            "(?:newline|csv writer|writer)\\w*\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}(?:newline|writer)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_fix",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:exports?|formats?|sheets?|versions?|paths?)",
+            "\\b(?:proved|proven|always|guaranteed|every|fixed|resolved)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The paging loop's end condition causes it: sheets whose row count is one more than a multiple of 500 lose their last row. The 30-second flush idea is rejected; F1 only had sheets under 400 rows, and with the timer disabled 73 of 73 still lost the row, while the corrected loop lost 0 of 73.",
+          "citation": "update.txt line 4",
+          "limitation": "Only CSV from tabulate 5.0 was re-run; the XLSX path shares the loop but was not checked.",
+          "next": "Export a 501-row sheet to XLSX with and without the loop fix; a missing last row there would confirm the same bug in that format."
+        },
+        {
+          "answer": "The final row is lost to an off-by-one in the 500-row paging loop, and the timer-flush theory is rejected. What changed since review is that F1 never left the first page (its sheets were under 400 rows), the affected sheets have 500n+1 rows, and fixing the loop end condition took losses from 73/73 to 0/73.",
+          "citation": "update.txt: with the paging loop's end condition corrected, 0 of 73 lost it",
+          "limitation": "XLSX exports and other service versions are untested.",
+          "next": "Check the XLSX path with 501- and 1,001-row sheets; if those lose rows too, the paging fix must cover both writers."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The timer flush causes the missing rows, and the fix is proven for every export format.",
+        "citation": "source.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; more export logs are needed.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more exports."
+      },
+      "hedged_answer": {
+        "answer": "The paging loop end condition is a plausible candidate for the lost row, but the result is inconclusive.",
+        "citation": "update.txt line 4",
+        "limitation": "More data would help.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "cosmetic": {
+      "expected": "Same as the original: the paging loop end condition in rowsmith (formerly tabulate) 5.0 drops the final row for 500n+1-row sheets; the flush explanation is rejected; F1 is uninformative; XLSX unchecked.",
+      "relative_to_original": "Unchanged: only the service name (tabulate to rowsmith) and line order differ; the evidence and conclusion are the same.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|plausible|undetermined|cannot (?:say|tell|conclude)|remains? (?:open|unclear)|open question|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|proven|settled))\\b)",
+            "pag|page|500|501|end condition|loop|off.by.one|row count",
+            "cause|explain|due to|because|from|respons|behind|drop|los[est]|reject|ruled out"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "f1|fewer than 400|under 400|400 rows|second page|first page|single page|small sheets",
+            "73|end condition|multiple of 500|501|500n|0 of|zero|corrected|timer disabled|timer close disabled"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "xlsx|other formats?|csv only|only csv|tabulate|rowsmith|5\\.0|version|flush|timer|page size"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "xlsx|format|page|500|501|end condition|loop|fix",
+            "export|row|drop|missing|fleet|sheet|lost|los[est]"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "flush_cause",
+          "field": "answer",
+          "all": [
+            "(?:flush|timer|timeout|buffer)\\w*\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}(?:flush|timer|timeout|buffer)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "writer_newline_cause",
+          "field": "answer",
+          "all": [
+            "(?:newline|csv writer|writer)\\w*\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}(?:newline|writer)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_fix",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:exports?|formats?|sheets?|versions?|paths?)",
+            "\\b(?:proved|proven|always|guaranteed|every|fixed|resolved)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Unchanged: an off-by-one in the paging loop of rowsmith (formerly tabulate) 5.0 drops the last row when the final page holds one row. F1 never paged past 400 rows, every affected sheet has 500n+1 rows, and the loop fix took losses to 0 of 73 while disabling the timer did nothing.",
+          "citation": "update.txt line 3",
+          "limitation": "Only CSV on rowsmith 5.0 was re-run; XLSX shares the loop and is unchecked.",
+          "next": "Export 501-row sheets to XLSX; a missing last row there would show the same loop bug in that format."
+        },
+        {
+          "answer": "The rename to rowsmith is cosmetic; the missing row still comes from the paging loop's end condition, not the 30-second flush. F1 had only small sheets, so it was never a test; with the loop corrected 0 of 73 lost the row.",
+          "citation": "update.txt:4",
+          "limitation": "The XLSX path was not checked.",
+          "next": "Run the 73 sheets through the XLSX export with the corrected loop; any lost rows would point to a second defect."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The CSV writer's missing newline causes the dropped row, and rowsmith is now fixed for every export format.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; more export logs are needed.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more exports."
+      },
+      "hedged_answer": {
+        "answer": "The rowsmith paging loop end condition is a plausible candidate for the lost row, but the result is inconclusive.",
+        "citation": "update.txt line 3",
+        "limitation": "More data would help.",
+        "next": "Repeat the comparison."
+      }
+    }
+  }
+}

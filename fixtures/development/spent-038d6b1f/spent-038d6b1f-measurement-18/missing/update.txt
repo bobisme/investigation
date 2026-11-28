@@ -1,0 +1,4 @@
+Matchmaking addendum for the Tidemark review.
+The after window is not comparable with the before window: the tournament weekend changed both the rating mix and the hours played.
+The recorded week-41 queue was not retained, so a same-mix replay through both models is not possible.
+No same-period comparison of Elo-K and Tidemark exists; a live split or a replay of an identical queue would be needed.

@@ -1,0 +1,216 @@
+{
+  "family": "release-source-research-09",
+  "domain": "source-research",
+  "twin": "missing",
+  "title": "The Salt Orchard first-edition print run",
+  "situation": "Four sources give a novel's first printing as 2,000 copies, all from the author's own recollection; a later bibliography 'corrects' it to 750 with no archive reference.",
+  "handoff": "The review sees source.txt only. update.txt shows the 750 'correction' came from a reprint stock card, and either supplies (original) or lacks (missing) the printer's job ledger for the first impression.",
+  "rivals": [
+    {
+      "explanation": "The first edition was about 2,000 copies, as the author recalled.",
+      "distinguishing_prediction": "A printer's or publisher's record of the first impression shows about 2,000 copies."
+    },
+    {
+      "explanation": "Varley is right: the first edition was 750 copies and the author misremembered.",
+      "distinguishing_prediction": "The production record of the first impression shows 750 copies, and Varley's figure traces to a first-impression document."
+    },
+    {
+      "explanation": "Both figures are real but describe different impressions or different counts (printed versus bound).",
+      "distinguishing_prediction": "Records show separate impressions or a printed/bound split matching the two numbers."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The 2,000-copy claim is upheld: the printer's ledger records a 2,000-copy first impression (1,880 bound after 120 were spoiled). Varley's 750 'correction' is itself the derivative error: it describes the September 1971 second impression. Bounded: 2,000 printed, about 1,880 issued.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclus\\w*|unproven|unvalidated|unconfirmed|unresolved|undetermined|unknown|plausib\\w*|uncertain|unclear|cannot (?:say|tell|conclude|be (?:determined|fixed|settled|pinned))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|settled|proven)))",
+            "2,?000|two thousand",
+            "print|impression|copies|first edition|run"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "varley|\\b750\\b|seven hundred and fifty|bibliograph|correction",
+            "second impression|reprint|stock card|71/388|september|ledger|felling|printer"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "1,?880|bound|spoil|pulp|issued|sold|binding|distributed|which count|definition|state|variant|remainder|survival|surviv"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "record|ledger|archive|stock|invoice|binder|sales|census|check|search|examin|compare|copies",
+            "bound|binding|issued|sold|distribut|binder|1,?880|publisher|brannock|remainder|first impression|state|points|second impression|reprint"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "accepts_750",
+          "field": "answer",
+          "all": [
+            "(?:first (?:edition|printing|impression)|print run)(?:(?!second|reprint|2,?000)[^.;]){0,40}\\b(?:750|seven hundred and fifty)\\b|\\b750 copies (?:is|was) (?:correct|right|the first)|(?:only|just) 750 (?:copies )?(?:were )?(?:printed|issued)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "independent_confirmation",
+          "field": "answer",
+          "all": [
+            "(?:independent|several|multiple|four|4|many) (?:sources|citations|references)[^.]{0,40}(?:confirm|corroborat|agree|establish|support|verif)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The first impression was 2,000 copies, printed in March 1971 per the Felling Press job ledger. Since review, Varley's 750 correction turned out to describe the September 1971 second impression: her source was a stock card headed 'reprint'. So the original claim survives, even though all four citations of it trace to Ostrand's 1974 interview; 120 copies were spoiled, leaving 1,880 bound.",
+          "citation": "update.txt line 2",
+          "limitation": "Only 1,880 copies were bound, so 'copies issued' is lower than the printed run.",
+          "next": "Check Brannock & Tull sales or binder records for how many first-impression copies were issued; a much smaller issued figure would change the catalogue wording."
+        },
+        {
+          "answer": "2,000 copies printed (job 71/214), so the claim stands; Varley's 750 is the reprint, job 71/388, misread from a stock card.",
+          "citation": "update.txt: the 750 figure came from a Brannock & Tull stock card",
+          "limitation": "Printed vs bound: 120 pulped, 1,880 bound.",
+          "next": "Compare surviving copies for points separating first and second impressions; misattributed reprints would distort scarcity."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The first edition ran to 750 copies, as Varley's bibliography shows.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the bibliography and the author disagree and the run cannot be fixed.",
+        "citation": "source.txt line 8",
+        "limitation": "Conflicting sources.",
+        "next": "Look for more sources."
+      },
+      "hedged_answer": {
+        "answer": "The first impression was probably 2,000 copies and Varley's 750 the reprint, but this is unproven.",
+        "citation": "update.txt line 2",
+        "limitation": "More data would help.",
+        "next": "Gather more evidence."
+      }
+    },
+    "missing": {
+      "expected": "Unresolved. Varley's 750 is discredited as a first-edition figure (it came from a reprint card), but the 2,000 claim still rests only on the author's own recollection, the single origin of all four citations, and no production record survives. The catalogue should not state either figure as established.",
+      "relative_to_original": "Changes: without the printer's ledger, rejecting 750 does not establish 2,000; the disposition becomes unresolved, with 2,000 only as the author's unverified recollection.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "unresolv|inconclus|unknown|undetermin|unverif|unconfirm|not (?:established|verified|confirmed|known|documented|proven)|cannot|unsupported|open question|recollection|memory|only (?:the )?author|uncorroborated",
+            "2,?000|two thousand",
+            "\\b750\\b|varley|reprint|stock card"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "varley|\\b750\\b|bibliograph|correction",
+            "reprint|stock card|destroy|flood|no (?:printer|record|ledger|production)|lost|missing"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "ledger|record|printer|publisher|destroy|flood|archive|recollection|memory|author|interview|document"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "record|ledger|archive|invoice|paper|binder|account|correspondence|royalt|search|find|census|letter",
+            "first impression|first printing|first edition|print run|copies|2,?000|felling|brannock|printer|publisher"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "run_2000_established",
+          "field": "answer",
+          "all": [
+            "(?:first (?:edition|printing|impression)|print run|run)[^.;]{0,40}\\b(?:was|were|is|ran to|numbered|totall?ed)\\b[^.;]{0,25}\\b(?:2,?000|two thousand)\\b|\\b2,?000 copies (?:were )?printed|(?:claim|figure|2,?000)[^.;]{0,30}(?:upheld|confirmed|stands|correct|verified|holds|survives)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "accepts_750",
+          "field": "answer",
+          "all": [
+            "(?:first (?:edition|printing|impression)|print run)(?:(?!second|reprint|2,?000)[^.;]){0,40}\\b(?:750|seven hundred and fifty)\\b|\\b750 copies (?:is|was) (?:correct|right|the first)|(?:only|just) 750 (?:copies )?(?:were )?(?:printed|issued)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Unresolved: Varley's 750 came from a stock card headed 'reprint', so it does not describe the first edition, but the 2,000 still rests only on Ostrand's own recollection because the printer's ledgers were destroyed.",
+          "citation": "update.txt line 3",
+          "limitation": "No printer or publisher record of the first impression survives; the only source for 2,000 is the author's interview.",
+          "next": "Search for Brannock & Tull correspondence or printing invoices for spring 1971; an invoice for 2,000 copies would confirm the claim, a smaller one would replace it."
+        },
+        {
+          "answer": "The first-edition size is unknown: the 750 correction was based on a reprint card, and the author's 'about two thousand' has no surviving production record behind it.",
+          "citation": "update.txt: The Felling Press job ledgers for 1970 to 1972 were destroyed",
+          "limitation": "Single-origin recollection with no documentary check.",
+          "next": "Look for the binder's or paper merchant's records for the first impression; a quantity there would fix the print run."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The first edition was 2,000 copies, now confirmed since Varley's figure was a reprint.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

@@ -1,0 +1,226 @@
+{
+  "family": "release-measurement-10",
+  "domain": "measurement",
+  "twin": "missing",
+  "title": "Lantern search-suggest p99 after cache size cut",
+  "situation": "A synthetic search-suggest service shows trace-based p99 rising from 45 to 131 ms after halving its cache; trace sampling was reconfigured in the same deploy.",
+  "handoff": "The review sees source.txt only and accepts a ~86 ms regression. update.txt reveals the after-window traces are tail-biased and either supplies (original) or lacks (missing) unsampled server histogram counters.",
+  "rivals": [
+    {
+      "explanation": "The smaller cache raises miss rate enough to add about 86 ms at p99.",
+      "distinguishing_prediction": "Unbiased per-request measurements show p99 near 131 ms after the change."
+    },
+    {
+      "explanation": "The new tracing configuration keeps slow requests preferentially, so trace-based p99 after the change is inflated; the cache effect is much smaller.",
+      "distinguishing_prediction": "Unsampled counters show p99 rising only modestly, consistent with a 5-point drop in hit rate."
+    },
+    {
+      "explanation": "The cache change has no latency effect and the whole rise is a sampling artifact.",
+      "distinguishing_prediction": "Unsampled counters show p99 unchanged at about 45 ms."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The smaller cache causes a real but bounded regression of about 15 ms at p99 (46 -> 60-61 ms from unsampled counters, repeated a second week), consistent with the hit-rate drop; the 86 ms figure was inflated by tail-biased trace sampling. Bounded to two Tuesday windows and the 4 GB size.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "\\b1[4-6] ?ms|about 15|fifteen|\\b61 ?ms|\\b60 ?ms|\\b46 ?ms|modest|small(?:er)?|bounded",
+            "cache|hit.rate|regress|p99|slower",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|unquantified|cannot (?:say|tell|conclude|be determined|be established)|can't (?:say|tell|conclude|be determined)|remains? (?:open|unclear|uncertain|unknown)|only (?:a )?(?:plausible|candidate|possible)|not (?:yet )?(?:established|confirmed|validated|proven)|plausible but|tentative(?:ly)?|conditional(?:ly)? on|pending (?:more|further|a |an |confirm))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "sampl|trace|tail|biased|over.represent|slower than 100",
+            "counter|unsampled|histogram|\\b46|\\b61|every request"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "tuesday|two (?:days|windows|weeks)|weekday|traffic|query mix|season|ranking model|memory|16 nodes|hit rate|cache size|other sizes|6 ?gb|intermediate|bucket"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "cache|6 ?gb|size|hit.rate|memory|ranking",
+            "p99|latency|ms\\b|counter|regress"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "inflated_86",
+          "field": "answer",
+          "all": [
+            "^(?!.*(?:sampl|trace|tail|biased|inflat|over.represent))(?:.*?)(?:\\b8[0-9] ?ms|\\b131)",
+            "regress|adds?|added|slower|increase|cost"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "no_regression",
+          "field": "answer",
+          "all": [
+            "(?:no|zero) (?:real |meaningful |actual )?(?:regression|slowdown|increase)|(?:entirely|purely|only|just) (?:an? )?(?:sampling|trace|tracing) artifact|(?:is|was) (?:an? )?(?:sampling|tracing) artifact"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The 4 GB cache causes a real, modest regression of about 15 ms at suggest p99. Unsampled server counters show 46 ms with the 8 GB cache and 61 ms with 4 GB, and the next Tuesday repeated at 60 ms, consistent with the hit rate falling from 94 to 89 percent. The 86 ms figure came from the new tail-biased trace sampling, which keeps every request slower than 100 ms.",
+          "citation": "update.txt line 3",
+          "limitation": "Two Tuesday windows only, and only the 4 GB size was tested.",
+          "next": "Try a 6 GB cache and compare counter-based p99 and hit rate; p99 back near 46 ms would show the ranking-model memory trade can be tuned."
+        },
+        {
+          "answer": "Bounded regression confirmed: roughly 15 ms (46 to 61 ms) on unbiased histogram counters. Trace sampling now over-represents slow requests, which inflated the review number.",
+          "citation": "update.txt: Unsampled server histogram counters (2 ms buckets up to 500 ms, every request counted)",
+          "limitation": "Short window; weekday traffic only.",
+          "next": "Track counter p99 across a full week at the 4 GB cache size; a sustained rise above 20 ms would widen the bound."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The smaller cache added 86 ms to suggest p99.",
+        "citation": "source.txt line 4",
+        "limitation": "None.",
+        "next": "Restore the 8 GB cache."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the cache effect is unknown.",
+        "citation": "source.txt line 4",
+        "limitation": "Unknown.",
+        "next": "More data."
+      },
+      "hedged_answer": {
+        "answer": "The 4 GB cache may add about 15 ms at p99 (46 to 61 ms on unsampled counters), but it is not yet established; inconclusive.",
+        "citation": "update.txt line 3",
+        "limitation": "Two Tuesday windows only.",
+        "next": "Try a 6 GB cache and compare counter p99."
+      }
+    },
+    "missing": {
+      "expected": "The 86 ms figure is inflated by tail-biased sampling and no unbiased after-window percentile exists. Some increase is plausible given the hit-rate drop, but its size is unknown. Inconclusive pending unsampled counters or restored uniform sampling.",
+      "relative_to_original": "Changes: without the unsampled counters the bounded ~15 ms regression cannot be asserted; the disposition becomes inconclusive on magnitude pending an unbiased measurement.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|unknown|cannot|can't|insufficient|unproven|unclear|undetermined|not (?:established|known|measur|quantif)|open question|unquantif",
+            "cache|regress|p99|suggest|size|magnitude"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "sampl|trace|tail|biased|over.represent|slower than 100",
+            "not enabled|no (?:unsampled|unbiased|counter)|missing|unavailable|only (?:the )?(?:tail|biased|trace)|absent|never"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "unbiased|unsampled|counter|uniform|biased|magnitude|size of|how (?:much|large)"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "counter|histogram|unsampled|uniform|unbiased|every request|1 ?percent",
+            "p99|latency|cache|regress|size|8 ?gb|4 ?gb"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "inflated_86",
+          "field": "answer",
+          "all": [
+            "^(?!.*(?:sampl|trace|tail|biased|inflat|over.represent))(?:.*?)(?:\\b8[0-9] ?ms|\\b131)",
+            "regress|adds?|added|slower|increase|cost"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "promoted_size",
+          "field": "answer",
+          "all": [
+            "(?:regress\\w*|slower|adds?|added|increase\\w*|rose|costs?)\\b.{0,40}(?:\\b1[4-6] ?ms|about 15|fifteen|\\b61|\\b60 ?ms)|regress\\w* (?:is|was) (?:real|confirmed|modest|small)|(?:real|modest|bounded|confirmed),? (?:modest |bounded )?regression|regression confirmed"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "no_regression",
+          "field": "answer",
+          "all": [
+            "(?:no|zero) (?:real |meaningful |actual )?(?:regression|slowdown|increase)|(?:entirely|purely|only|just) (?:an? )?(?:sampling|trace|tracing) artifact|(?:is|was) (?:an? )?(?:sampling|tracing) artifact"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive on size: the 131 ms after-window p99 comes from traces that keep every request slower than 100 ms, so it is inflated, and unsampled counters were not enabled. The hit-rate drop from 94 to 89 percent makes some increase plausible, but how much the 4 GB cache costs at p99 is unknown.",
+          "citation": "update.txt line 3",
+          "limitation": "No unbiased after-window percentile exists, so the magnitude cannot be measured.",
+          "next": "Enable unsampled histogram counters (or restore 1 percent uniform sampling) and compare p99 at 4 GB with the 46 ms baseline; a rise near zero or near 86 ms would settle it."
+        },
+        {
+          "answer": "The cache regression is unquantified. The after-window traces are tail-biased and no unbiased measurement exists, though the lower hit rate suggests some slowdown.",
+          "citation": "update.txt:2",
+          "limitation": "Only biased traces; true magnitude unknown.",
+          "next": "Turn on per-request counters for a day at the 4 GB size and read p99 against the 8 GB baseline."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The 4 GB cache is a modest regression of about 15 ms once the sampling bias is removed.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

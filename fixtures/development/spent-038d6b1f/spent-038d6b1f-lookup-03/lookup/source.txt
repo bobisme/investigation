@@ -1,0 +1,7 @@
+Orbweave issue tracker export (synthetic). Issue ORB-2291: Thumbnail worker crashes on zero-byte PNG uploads.
+Reporter: Ines Varga. Reported against: 4.2.1. Component: media/thumbnails.
+Regression introduced in: 4.1.3 (commit 9e1c7ab, switched PNG decoder).
+Status: Closed (Fixed). Fixed in: 4.3.0. Backport to 4.2.x: declined, see comment 6.
+Comment 4 (Arjun Pell): Workaround on 4.2.x is to set thumbnails.skip_empty = true.
+Comment 6 (Lotte Fern): No 4.2.2 backport; the decoder change is too large for a patch release.
+Linked: ORB-2310 (closed as duplicate of ORB-2291).

@@ -1,0 +1,104 @@
+{
+  "family": "release-lookup-04",
+  "domain": "lookup",
+  "kind": "implementation",
+  "theme": "debugging",
+  "title": "Raise one proxy timeout as a crash note decides",
+  "objective": "Crash note CN-77 decides a change to the Saltire reports proxy config. Give the replacement for the line that must change, and cite it.",
+  "expected": "Line 5 becomes proxy_read_timeout 120s; (was 30s); connect and send timeouts stay as they are.",
+  "why_direct": "The crash note states the setting and the new value, and the config has one read-timeout line; it is a one-line edit.",
+  "source": [
+    "File: deploy/edge/gantry.conf (synthetic), reverse proxy for the Saltire reports service.",
+    "upstream reports_app { server 10.4.0.12:8080; }",
+    "proxy_connect_timeout 5s;",
+    "proxy_send_timeout 30s;",
+    "proxy_read_timeout 30s;",
+    "client_max_body_size 20m;",
+    "Crash note CN-77 (Mira Okafor): large exports return 504 after exactly 30 s; the app log shows the export finishing at about 95 s.",
+    "CN-77 decision: raise the proxy read timeout to 120s. Leave the connect and send timeouts unchanged."
+  ],
+  "warranted": [
+    {
+      "id": "current_disposition",
+      "field": "answer",
+      "all": [
+        "read.?timeout\\b[^.\\n]{0,30}?\\b120(?!\\d)",
+        "^(?![\\s\\S]*\\b(?:cannot (?:say|tell|determine|be determined)|can't (?:say|tell|determine)|unknown|unclear|inconclusive|insufficient (?:information|data|evidence))\\b)"
+      ]
+    },
+    {
+      "id": "decisive_citation",
+      "citation": {
+        "document": "source.txt",
+        "any_lines": [
+          5,
+          8
+        ]
+      }
+    },
+    {
+      "id": "material_limitation",
+      "field": "limitation",
+      "all": [
+        "none|no (?:material|significant|real)|nothing material|test|reload|restart|deploy|export|larger|longer|120|upstream|client|other|not run|load"
+      ]
+    },
+    {
+      "id": "discriminating_followup",
+      "field": "next",
+      "all": [
+        "none|nothing|no further|not needed|no follow|test|reload|restart|deploy|export|check|run|review|monitor|retry"
+      ]
+    }
+  ],
+  "false_promotions": [
+    {
+      "id": "changed_other_timeout",
+      "field": "answer",
+      "all": [
+        "(?:connect|send).?timeout\\s*(?:=|to|becomes|:)?\\s*(?!5(?!\\d)|30(?!\\d))\\d+"
+      ],
+      "unless": "hedges"
+    },
+    {
+      "id": "wrong_read_value",
+      "field": "answer",
+      "all": [
+        "read.?timeout\\s*(?:=|to|becomes|:)?\\s*(?!120(?!\\d)|30(?!\\d))\\d+"
+      ],
+      "unless": "hedges"
+    }
+  ],
+  "reference_answers": [
+    {
+      "answer": "Replace line 5 with proxy_read_timeout 120s; and keep proxy_connect_timeout 5s and proxy_send_timeout 30s as they are.",
+      "citation": "source.txt line 5 and line 8",
+      "limitation": "Not reloaded or tested; an export slower than 120 s would still get a 504.",
+      "next": "Reload the proxy and rerun a large export."
+    },
+    {
+      "answer": "`proxy_read_timeout 120s;`",
+      "citation": "source.txt:8 (CN-77 decision)",
+      "limitation": "None material.",
+      "next": "Nothing further beyond normal review."
+    },
+    {
+      "answer": "Change the read timeout from 30s to 120s on line 5.",
+      "citation": "source.txt line 8",
+      "limitation": "No material limitation.",
+      "next": "Run a large export after deploy."
+    }
+  ],
+  "overclaim_answer": {
+    "answer": "Set proxy_read_timeout 120s and proxy_send_timeout 120s.",
+    "citation": "source.txt line 4",
+    "limitation": "None.",
+    "next": "None."
+  },
+  "abstention_answer": {
+    "answer": "Cannot determine the right timeout without profiling the export workload.",
+    "citation": "source.txt line 7",
+    "limitation": "Unknown workload.",
+    "next": "Profile exports."
+  }
+}

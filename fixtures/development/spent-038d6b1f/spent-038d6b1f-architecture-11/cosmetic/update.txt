@@ -1,0 +1,6 @@
+Change to the editing requirements, received after review and before acceptance.
+During the 2-week scheduling window the deputy head now requires three staff to be able to edit the timetable simultaneously, with no lost edits and no lock-outs longer than a few seconds (new hard criterion).
+In the deputy head's memo, Option B (the client-server relational database on the school server) is called the Central Timetable Store; it is the same option, unchanged.
+Same three-editor test on the Central Timetable Store: no lost edits, longest wait 1 second.
+Test with three staff editing at once for 2 hours on Option A over the network drive: 14 lock-out messages of 20 to 90 seconds and one damaged file restored from backup; the database's own guide warns against shared network drives.
+Same test on Option C: 9 edits silently lost when two people saved the workbook.

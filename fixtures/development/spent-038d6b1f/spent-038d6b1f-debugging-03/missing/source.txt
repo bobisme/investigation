@@ -1,0 +1,9 @@
+Tallyforge build cache report: remote cache stowbin 3.1, developer client 0.19, unless noted.
+Over 3 weeks developers filed 44 stale-artifact reports; 39 were reproduced by comparing artifact content hashes with a clean build.
+Leading explanation: the stowbin cache key omits the OPT_LEVEL environment variable, so an artifact built with other flags can be served.
+Trace K2 shows stowbin with OPT_LEVEL added to the key and 0 stale artifacts across 5,000 builds, read as support for the key explanation.
+Control: CI agents, which always build from clean checkouts, recorded 0 stale artifacts across 61,000 builds against the same stowbin instance.
+All 39 reproduced cases came from developer laptops; 31 followed an edit saved within 2 seconds of a previous build of the same file.
+Client 0.19 decides whether a local input changed by comparing file size and modification time, and only then asks stowbin.
+23 of the 39 cases were on laptops whose project folders sit on the shared fernmount network filesystem, which stores modification times with 2-second resolution.
+Artifact diffs were kept for 9 of the 39 cases: all 9 differed in source content, and 2 of them also differed in compiler flags.

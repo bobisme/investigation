@@ -1,0 +1,6 @@
+Follow-up note on the Pinewick thumbnail latency comparison.
+The exporter formerly called statsbridge is now named metricrelay; this is a rename only and the 2.0 build is unchanged.
+Raw per-request timings taken from the worker access logs over the same two windows: p99 was 186 ms on lumapix 4.2 (n=48,200) and 193 ms on lumapix 5.0 (n=47,900).
+metricrelay 2.0 shows each percentile as the upper edge of its histogram bucket (edges 100, 200, 400, 800 ms) rather than interpolating as 1.x did, so a true p99 anywhere between 200 and 400 ms appears as 400 ms.
+For source images above 20 megapixels (about 190 requests per window), p99 was 1,310 ms on 4.2 and 1,620 ms on 5.0.
+Access-log timing code was unchanged across the windows.

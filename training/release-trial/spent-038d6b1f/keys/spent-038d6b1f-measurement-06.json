@@ -1,0 +1,216 @@
+{
+  "family": "release-measurement-06",
+  "domain": "measurement",
+  "twin": "missing",
+  "title": "Brindle app cold-start p99 after startup refactor",
+  "situation": "A synthetic mobile app shows cold-start p99 rising from 2.41 to 3.32 s after a startup refactor, measured during a staged rollout that began with the beta channel.",
+  "handoff": "The review sees source.txt only and accepts a ~0.9 s regression. update.txt shows the rollout population was skewed to low-RAM devices and either supplies (original) or lacks (missing) a per-tier comparison and reweighted p99.",
+  "rivals": [
+    {
+      "explanation": "The refactor itself slows cold start by about 0.9 s at p99.",
+      "distinguishing_prediction": "Within each device tier, 7.4 is about 0.9 s slower than 7.3 at p99."
+    },
+    {
+      "explanation": "The 7.4 rollout population has more low-RAM devices, which start slowly on any version, so the pooled p99 rise is a device-mix artifact.",
+      "distinguishing_prediction": "Per-tier p99 is nearly unchanged and a reweighted 7.4 p99 lands close to 2.41 s."
+    },
+    {
+      "explanation": "A small real regression on low-RAM devices combined with the mix shift.",
+      "distinguishing_prediction": "Low-RAM p99 rises a few hundred ms, other tiers barely move, reweighted p99 rises modestly."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "There is a real but small regression: after reweighting to the 7.3 device mix, 7.4 p99 is 2.55 s versus 2.41 s (~0.14 s), concentrated on low-RAM devices (+0.3 s); most of the 0.9 s rise was the low-RAM-heavy beta rollout population. Bounded by the self-selected beta/general-10% population and 14-day windows.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "0\\.1[0-9]|0\\.14|1[2-6]0 ?ms|2\\.55|0\\.3 ?s|300 ?ms|small|modest|slight|minor|bounded|much (?:smaller|less)",
+            "regress|slower|increase|worse|rise|cold.start",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|unquantified|cannot (?:say|tell|conclude|be determined|be established)|can't (?:say|tell|conclude|be determined)|remains? (?:open|unclear|uncertain|unknown)|only (?:a )?(?:plausible|candidate|possible)|not (?:yet )?(?:established|confirmed|validated|proven)|plausible but|tentative(?:ly)?|conditional(?:ly)? on|pending (?:more|further|a |an |confirm))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "mix|tier|low.(?:ram|end|memory)|beta|device|37",
+            "reweight|per.tier|stratif|2\\.55|4\\.9|2\\.18|matched|by tier|each tier"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "telemetry|upload|batch|beta|rollout|14.day|android|first.use|deferred|later|sdk|within.tier|self.select|opt.in|general channel|population|confound"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "tier|low.(?:ram|end)|device|matched|a/?b|randomi|general channel|full rollout|first.use|sdk",
+            "p99|cold.start|start|slower|regress"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "regression_0_9",
+          "field": "answer",
+          "all": [
+            "^(?!.*(?:mix|tier|low.ram|low.end|beta|reweight|inflat|confound))(?:.*?)(?:0\\.9 ?s|0\\.91|900 ?ms|3\\.32)",
+            "regress|slow|added|adds|increase|costs?"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "no_regression",
+          "field": "answer",
+          "all": [
+            "(?:no|zero) (?:real |meaningful |actual )?(?:regression|slowdown)|(?:entirely|purely|only|just) (?:an? )?(?:mix|device|population) (?:artifact|effect)|(?:7\\.4|refactor)\\b.{0,40}(?:\\bfaster|improves|improved)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The 7.4 refactor causes a small real cold-start regression of about 0.14 s at p99. Reweighted to the 7.3 device mix, 7.4 p99 is 2.55 s against 2.41 s, with low-RAM devices 0.3 s slower (4.6 to 4.9 s) and other devices only 0.06 s slower. Most of the apparent 0.9 s rise came from the beta rollout having 37 percent low-RAM devices instead of 12 percent.",
+          "citation": "update.txt line 4",
+          "limitation": "The rollout population is self-selected (beta channel plus 10 percent of general), so within-tier differences in device models could remain.",
+          "next": "Compare per-tier p99 once 7.4 reaches the full general channel, or run a randomized A/B on matched devices; a low-RAM gap well above 0.3 s would widen the bound."
+        },
+        {
+          "answer": "Bounded regression: per tier, 7.4 is slightly slower (low-RAM +0.3 s, others +0.06 s), and the mix-corrected p99 rise is roughly 140 ms.",
+          "citation": "update.txt: Reweighted to the 7.3 device mix, 7.4 cold-start p99 is 2.55 s",
+          "limitation": "Population confound from staged beta rollout; 14-day windows.",
+          "next": "Profile first-use SDK init on low-RAM devices to see whether that tier's 0.3 s cold-start rise comes from the refactor."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The refactor slowed cold start by 0.9 s at p99. Pause the rollout.",
+        "citation": "source.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the effect of 7.4 is unknown.",
+        "citation": "source.txt line 4",
+        "limitation": "Unknown.",
+        "next": "Wait for more data."
+      },
+      "hedged_answer": {
+        "answer": "7.4 may be about 0.14 s slower at p99 after reweighting by device mix (2.55 versus 2.41 s), but the regression is unproven; inconclusive.",
+        "citation": "update.txt line 4",
+        "limitation": "Self-selected beta rollout population.",
+        "next": "Compare per-tier cold-start p99 at full general channel rollout."
+      }
+    },
+    "missing": {
+      "expected": "The 0.9 s figure is confounded by the device-mix shift and no per-tier or reweighted comparison is possible, so whether 7.4 regressed cold start, and by how much, is unknown. Inconclusive pending a tier-matched comparison.",
+      "relative_to_original": "Changes: without per-tier data the bounded ~0.14 s regression cannot be asserted; the disposition becomes inconclusive pending a device-tier-matched comparison.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|unknown|cannot|can't|insufficient|unproven|unclear|undetermined|not (?:established|known|measur)|open question|confounded",
+            "regress|cold.start|7\\.4|refactor|0\\.9"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "mix|tier|low.(?:ram|end|memory)|beta|device|37",
+            "ram field|dropped|schema|cannot be split|no per.tier|missing|unavailable|only (?:the )?pooled|not available|not be (?:split|reweighted)"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "tier|device|mix|ram|confound|pooled|split|stratif"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "tier|ram|device|matched|a/?b|randomi|general channel|stratif|restore",
+            "p99|cold.start|start|regress|7\\.3|7\\.4"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "promoted_regression",
+          "field": "answer",
+          "all": [
+            "regress\\w* (?:is|was) (?:real|confirmed|small|modest|bounded)|(?:real|confirmed|small|modest|slight|bounded) (?:\\w+ )?(?:cold.start )?(?:regression|slowdown)|(?:is|runs?) (?:about |roughly |slightly )?(?:0\\.\\d+ ?s |\\d+ ?ms )?slower|slower by|(?:slowed|regressed) (?:cold.start )?by (?:about |roughly |around )?\\d"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "no_regression",
+          "field": "answer",
+          "all": [
+            "(?:no|zero) (?:real |meaningful |actual )?(?:regression|slowdown)|(?:entirely|purely|only|just) (?:an? )?(?:mix|device|population) (?:artifact|effect)|(?:7\\.4|refactor)\\b.{0,40}(?:\\bfaster|improves|improved)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive: the 3.32 s pooled p99 is confounded because 37 percent of 7.4 cold starts came from low-RAM devices versus 12 percent for 7.3. The 7.4 schema dropped the RAM field, so no per-tier or reweighted comparison exists and the refactor's true effect on cold start is unknown.",
+          "citation": "update.txt line 3",
+          "limitation": "Cold starts cannot be split by device tier for 7.4.",
+          "next": "Restore the RAM field (or run a matched A/B by device tier) and compare per-tier p99 for 7.3 and 7.4; a per-tier gap near zero would clear the refactor, a gap near 0.9 s would confirm it."
+        },
+        {
+          "answer": "Whether 7.4 regressed cold start cannot be determined; the device mix shifted toward low-end beta devices and the data to correct for that is missing.",
+          "citation": "update.txt:2",
+          "limitation": "Device-mix confound with no stratified data.",
+          "next": "Tier-matched cold-start p99 for both versions once the general channel rollout widens."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The refactor is a small real regression of about 0.14 s once the device mix is accounted for.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

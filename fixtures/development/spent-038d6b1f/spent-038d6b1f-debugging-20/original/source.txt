@@ -1,0 +1,8 @@
+Saffron Ladle recipe app shopping-list notes (synthetic); production app version 3.9 unless noted.
+Over 30 days, 412 users reported that their shopping list changed order while they were not editing it.
+Control: a scripted single-device list of 40 items, edited and reopened 2,000 times on version 3.9, never changed order unprompted.
+Working explanation at review: when the server pushes an updated aisle map for the user's store, the sort-by-aisle feature re-sorts the list.
+Trace M2: 9 of 10 sampled reorders came within 5 minutes of an aisle-map push.
+Aisle-map pushes reach each store's users about twice a day.
+Rival: shared lists sync item positions by last-writer-wins using each device's own clock, so a device with a wrong clock can overwrite a newer order.
+On version 3.9, sort-by-aisle is off by default and about 8 percent of users switch it on.

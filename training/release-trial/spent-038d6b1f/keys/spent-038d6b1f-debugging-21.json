@@ -1,0 +1,213 @@
+{
+  "family": "release-debugging-21",
+  "domain": "debugging",
+  "twin": "missing",
+  "title": "Harbourlight audio skips at track changes",
+  "situation": "A synthetic audio streaming app intermittently skips about a second at the start of a new track; a sample-rate change reopening the audio output is the working explanation, but a trace seemed to contradict it and late prefetch from a different storage host is the rival.",
+  "handoff": "The review sees source.txt only. update.txt shows trace K3 came from a beta build with a different audio engine; the original adds a same-build comparison separating rate changes from host changes plus a fixed-output-rate run, the missing twin says neither was run.",
+  "rivals": [
+    {
+      "explanation": "A sample-rate change makes the app reopen the audio output, losing about a second.",
+      "distinguishing_prediction": "On 8.1, rate changes on the same host skip, host changes at the same rate do not, and forcing a fixed output rate removes the skips."
+    },
+    {
+      "explanation": "Late prefetch from a different storage host stalls the start of the next track.",
+      "distinguishing_prediction": "On 8.1, host changes at the same rate skip, rate changes on the same host do not, and a fixed output rate does not help."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Sample-rate changes reopening the audio output explain the skips on version 8.1 with wired output: K3 is invalid (8.2-beta engine reopens output on every track); the same-build split gave 27/60 skips for rate-only changes and 0/60 for host-only changes, and a fixed 48 kHz output removed them. Late prefetch is rejected. Bounded: Q7 phone, wired output, 3 skips without a rate change unexplained.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive(?:ly)?|unproven|unvalidated|unconfirmed|plausible|undetermined|unresolved|uncertain|unclear|cannot (?:say|tell|conclude|determine|decide|be (?:settled|determined))|can't (?:say|tell)|remains? (?:open|unclear|unresolved|undecided)|still (?:open|unclear)|only (?:plausible|a candidate)|neither explanation|not (?:yet )?(?:be )?(?:established|confirmed|validated|proven|settled|determined)|no firm)\\b)",
+            "sample.?rate|44\\.1|48 ?khz|output (?:reopen|re-open|restart)|reopen|re-open|audio output",
+            "caus|explain|responsib|due to|driv|account|behind|upheld|validated|confirmed|produc|trigger"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "k3|8\\.2|beta|new audio engine",
+            "27|0 skips|zero skips|no skips|host change|same host|fixed (?:48|output|rate)|forced|resampl|separat"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "bluetooth|other (?:phones?|models?|devices?)|one phone|single phone|q7|3 (?:of|skips)|three|wired"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "bluetooth|other phone|another phone|model|device|wireless|speaker|no rate change",
+            "skip|rate|fixed|48|resampl|transition|track change"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "host_cause",
+          "field": "answer",
+          "all": [
+            "(?:host|prefetch|cdn|connection|network|storage)\\w*\\b.{0,50}\\b(?:causes?|caused|explains?|responsible|is the reason|due to)\\b|\\b(?:caused|explained) by\\b.{0,30}(?:host|prefetch|connection|network)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded",
+          "field": "answer",
+          "all": [
+            "\\b(?:all|every|any) (?:phones?|devices?|models?|outputs?|platforms?|headphones?)\\b|\\bguaranteed\\b|\\bpermanently\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Validated for version 8.1 on wired output: sample-rate changes make the app reopen the audio output, and that causes the one-second skips. Since review, K3 turned out to be from 8.2-beta, whose engine reopens output on every track; the same-build split gave 27 of 60 skips for rate-only changes and 0 of 60 for host-only changes, and a fixed 48 kHz output gave 0 skips.",
+          "citation": "update.txt line 3",
+          "limitation": "Only the Q7 phone with wired headphones was tested; Bluetooth is untested and 3 skips had no rate change.",
+          "next": "Repeat the rate-only versus host-only split over Bluetooth on another phone model; skips on same-rate changes there would limit the explanation."
+        },
+        {
+          "answer": "The output reopen on sample-rate change explains the skips; late prefetch is ruled out. Change: K3 came from the 8.2-beta engine, and forcing a fixed 48 kHz output removed the skips.",
+          "citation": "update.txt: With the output forced to a fixed 48 kHz and resampling done in the app",
+          "limitation": "One phone, wired output only.",
+          "next": "Test fixed 48 kHz output on Bluetooth devices; skips that remain at rate changes would mean the Bluetooth path behaves differently."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "A slow connection to the new storage host causes the skips. The fixed rate fixes every phone.",
+        "citation": "source.txt line 6",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; nothing can be said yet.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more logs."
+      },
+      "hedged_answer": {
+        "answer": "Sample-rate changes reopening the audio output are a plausible candidate for the skips, but the cause remains unproven.",
+        "citation": "update.txt line 3",
+        "limitation": "Limited testing.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "missing": {
+      "expected": "Inconclusive: K3 no longer counts against the sample-rate explanation, but in the valid 8.1 data rate changes and host changes travel together at album boundaries, and no run separates them or fixes the output rate; sample-rate reopen remains the leading candidate but is not established, and late prefetch is not excluded.",
+      "relative_to_original": "Changes: without the same-build split and the fixed-rate run, the sample-rate explanation is no longer warranted and prefetch is not rejected; the disposition becomes inconclusive.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|undetermin|cannot|can't|insufficient|unproven|unconfirmed|unvalidated|untested|not (?:yet )?(?:be )?(?:establish|validat|confirm|determin|separat|distinguish|prov|settled|exclud)|open|confound|unclear|either|undecided|neither|leading|candidate|plausible",
+            "sample.?rate|host|prefetch|reopen|output"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "k3|8\\.2|beta|audio engine",
+            "not run|never (?:ran|run)|wasn't|was not|no (?:separat|comparison|fixed|8\\.1|split|run)|repair|missing|absent|lack|confound"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "confound|host.{0,40}rate|rate.{0,40}host|separat|together|both|comparison|fixed.output|no (?:valid|8\\.1|split)"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "same host|same.rate|host change|rate change|separat|fixed|48|resampl|split",
+            "skip|8\\.1|transition|change"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "rate_promoted",
+          "field": "answer",
+          "all": [
+            "sample.?rate|reopen|re-open|audio output",
+            "\\b(?:validated|proved|proven|confirmed|definitive|cause|causes|caused|explains?|established|due to|responsible)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "host_promoted",
+          "field": "answer",
+          "all": [
+            "host|prefetch|connection",
+            "\\b(?:validated|proved|proven|confirmed|definitive|cause|causes|caused|explains?|established|due to|responsible|ruled out|rejected|excluded)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive: sample-rate reopen and late prefetch are still confounded. K3 was from the 8.2-beta engine, and the 8.1 comparison separating rate changes from host changes was never run.",
+          "citation": "update.txt line 3",
+          "limitation": "In the valid 8.1 data, rate changes and host changes come together at album boundaries.",
+          "next": "On 8.1, compare rate-only changes on one host with host-only changes at one rate; skips only on rate changes would favour the output reopen, skips on host changes would favour prefetch."
+        },
+        {
+          "answer": "Sample-rate reopen is the leading candidate but unproven, since the trace against it (K3) used a different audio engine and no fixed-output-rate or split test exists.",
+          "citation": "update.txt: The planned version 8.1 comparison separating sample-rate changes from storage-host changes was not run",
+          "limitation": "No 8.1 split of rate changes from host changes.",
+          "next": "Force a fixed 48 kHz output on 8.1 and count skips at rate-changing transitions; skips that persist would point to prefetch."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Sample-rate changes are confirmed as the cause of the skips.",
+        "citation": "source.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

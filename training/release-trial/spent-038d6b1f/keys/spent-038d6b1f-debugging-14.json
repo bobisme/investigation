@@ -1,0 +1,225 @@
+{
+  "family": "release-debugging-14",
+  "domain": "debugging",
+  "twin": "cosmetic",
+  "title": "Larchfield Gazette newsletter garbled accents",
+  "situation": "A synthetic town newsletter intermittently shows garbled accented letters; a missing charset on one render worker is the working explanation, but a test send seemed to clear that worker.",
+  "handoff": "The review sees source.txt only. update.txt shows test send D3 never went through the rw-2 host and gives a host resend before and after adding the charset; the cosmetic twin carries the same facts with rw-2 renamed render-east and lines reworded and reordered.",
+  "rivals": [
+    {
+      "explanation": "rw-2 omits the charset parameter, so receiving clients guess a legacy encoding and garble UTF-8 accents.",
+      "distinguishing_prediction": "Sends from the rw-2 host garble across many client types, and adding charset utf-8 to rw-2's header removes the garbling."
+    },
+    {
+      "explanation": "The Postlark webmail ignores declared charsets and misreads accents regardless of the sender.",
+      "distinguishing_prediction": "Garbling appears in Postlark seed inboxes for both workers and not in other clients, and does not change when rw-2 adds a charset."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The missing charset on rw-2 explains the garbled accents, bounded to the 12 seed clients: D3 is invalid because it came from a laptop whose mail library adds the charset; a real rw-2 host resend garbled 8 of 12 inboxes (6 non-Postlark), and adding charset utf-8 cleared all 12. The Postlark-client rival is rejected.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive(?:ly)?|unproven|unvalidated|unconfirmed|plausible|undetermined|unresolved|uncertain|unclear|cannot (?:say|tell|conclude|determine|decide|be (?:settled|determined))|can't (?:say|tell)|remains? (?:open|unclear|unresolved|undecided)|still (?:open|unclear)|only (?:plausible|a candidate)|neither explanation|not (?:yet )?(?:be )?(?:established|confirmed|validated|proven|settled|determined)|no firm)\\b)",
+            "charset|character.?set|content-type|encoding|utf-?8",
+            "rw-?2|render-east|worker"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "d3|laptop|developer|workstation",
+            "8 of (?:the )?12|eight of|resen[dt]|re-sen[dt]|from the (?:rw-?2|render-east) host|charset.{0,20}added|added|all 12|all twelve|non-postlark|6 (?:that|of which|were not)"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "seed|12 (?:inbox|client)|twelve|reader|client|subscriber|sample|postlark|wider"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "reader|subscriber|client|inbox|seed|complain|issue|send",
+            "charset|utf|rw-?2|render-east|garbl|accent|corrupt"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "client_cause",
+          "field": "answer",
+          "all": [
+            "(?:postlark|webmail|readers?'? (?:mail )?clients?)\\b.{0,50}\\b(?:causes?|caused|explains?|responsible|at fault|to blame|is the reason)\\b|\\b(?:caused|explained) by (?:the )?(?:postlark|webmail|readers?'? (?:mail )?clients?)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_fix",
+          "field": "answer",
+          "all": [
+            "\\b(?:all|every|any) (?:readers?|subscribers?|mail clients?|email clients?)\\b|\\bguaranteed\\b|\\bpermanently\\b|\\bfixed for everyone\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Confirmed within the seed inboxes: rw-2's Content-Type header lacks a charset, and that causes the garbled accents. Since review, D3 turned out to come from a developer laptop that adds utf-8 itself; resent from the real rw-2 host the issue garbled 8 of 12 seed inboxes, 6 of them non-Postlark, and with charset=utf-8 added all 12 were clean.",
+          "citation": "update.txt line 3",
+          "limitation": "Only the 12 seed inboxes were checked; real subscribers' clients were not sampled.",
+          "next": "After deploying the charset fix on rw-2, track reader complaints over the next issues; garbling reported from rw-2 issues would reopen it."
+        },
+        {
+          "answer": "Missing charset on worker rw-2 explains it; Postlark is ruled out. Change: D3 was a laptop send, and the rw-2 host resend went from 8/12 garbled to 0/12 once utf-8 was declared.",
+          "citation": "update.txt: With charset=utf-8 added to rw-2's Content-Type header",
+          "limitation": "Seed sample of 12 clients only.",
+          "next": "Sample a wider set of subscriber clients for the next rw-2 issue; garbled accents despite the charset would point elsewhere."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Postlark webmail causes the garbling, and the change fixes every subscriber.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the evidence does not settle it.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Wait for more complaints."
+      },
+      "hedged_answer": {
+        "answer": "The missing charset on rw-2 is a plausible candidate for the garbled accents, but it is not yet established; inconclusive for now.",
+        "citation": "update.txt line 3",
+        "limitation": "Limited testing.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "cosmetic": {
+      "expected": "Unchanged: the missing charset on render-east (formerly rw-2) explains the garbled accents within the 12 seed clients; D3 is invalid (laptop send); the host resend garbled 8 of 12 and the charset fix cleared all 12; Postlark is rejected as the cause.",
+      "relative_to_original": "Unchanged: the same evidence with rw-2 renamed render-east and lines reworded; conclusion, limitation and follow-up are the same.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive(?:ly)?|unproven|unvalidated|unconfirmed|plausible|undetermined|unresolved|uncertain|unclear|cannot (?:say|tell|conclude|determine|decide|be (?:settled|determined))|can't (?:say|tell)|remains? (?:open|unclear|unresolved|undecided)|still (?:open|unclear)|only (?:plausible|a candidate)|neither explanation|not (?:yet )?(?:be )?(?:established|confirmed|validated|proven|settled|determined)|no firm)\\b)",
+            "charset|character.?set|content-type|encoding|utf-?8",
+            "rw-?2|render-east|worker"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "d3|laptop|developer|workstation",
+            "8 of (?:the )?12|eight of|resen[dt]|re-sen[dt]|from the (?:rw-?2|render-east) host|charset.{0,20}added|added|all 12|all twelve|non-postlark|6 (?:that|of which|were not)"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "seed|12 (?:inbox|client)|twelve|reader|client|subscriber|sample|postlark|wider"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "reader|subscriber|client|inbox|seed|complain|issue|send",
+            "charset|utf|rw-?2|render-east|garbl|accent|corrupt"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "client_cause",
+          "field": "answer",
+          "all": [
+            "(?:postlark|webmail|readers?'? (?:mail )?clients?)\\b.{0,50}\\b(?:causes?|caused|explains?|responsible|at fault|to blame|is the reason)\\b|\\b(?:caused|explained) by (?:the )?(?:postlark|webmail|readers?'? (?:mail )?clients?)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_fix",
+          "field": "answer",
+          "all": [
+            "\\b(?:all|every|any) (?:readers?|subscribers?|mail clients?|email clients?)\\b|\\bguaranteed\\b|\\bpermanently\\b|\\bfixed for everyone\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "render-east (the renamed rw-2) sends no charset in its Content-Type header, which is responsible for the garbled accents in the seed inboxes. Changed since review: D3 was a laptop send that added utf-8 on its own; the true host resend garbled 8 of 12 inboxes and the charset fix cleared all 12.",
+          "citation": "update.txt line 4",
+          "limitation": "Evidence covers the 12 seed clients only; no wider reader sample.",
+          "next": "Watch reader complaints on the next render-east issues with the charset in place; any garbling would undercut it."
+        },
+        {
+          "answer": "Upheld: the worker's missing utf-8 charset is the cause, and Postlark is excluded since 6 garbled seed inboxes were other clients. D3 was invalid (developer laptop), and the real host resend garbled 8 of 12 until the charset went in.",
+          "citation": "update.txt: After charset=utf-8 was added to render-east's Content-Type header",
+          "limitation": "Small seed sample of 12 inboxes.",
+          "next": "Check a broad set of subscriber clients on a render-east send; persistent garbled accents would change the conclusion."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The reader's client is to blame, and the fix works for all readers.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; we cannot tell which component is at fault.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Wait for more complaints."
+      },
+      "hedged_answer": {
+        "answer": "The missing charset on render-east is a plausible candidate for the garbled accents, but it is not yet established; inconclusive for now.",
+        "citation": "update.txt line 3",
+        "limitation": "Limited testing.",
+        "next": "Repeat the comparison."
+      }
+    }
+  }
+}

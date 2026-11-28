@@ -1,0 +1,231 @@
+{
+  "family": "release-source-research-15",
+  "domain": "source-research",
+  "twin": "missing",
+  "title": "Orchard Gate sky pigment",
+  "situation": "Four citations say the sky of a fictional 1792 painting is natural ultramarine; all trace to one 1956 visual judgement, and a technical bulletin says Prussian blue.",
+  "objective": "Determine which blue pigment was used for the sky in Maren Ollesen's painting 'The Orchard Gate', for a catalogue revision, and state how well supported the identification is.",
+  "handoff": "The review sees source.txt only (four ultramarine citations from one visual note). update.txt adds the 2024 technical bulletin; the original gives Raman/XRF results by sample (sky Prussian blue, mantle ultramarine), while the missing twin gives only the bulletin summary with the analytical appendix withdrawn.",
+  "source": [
+    "Research file (synthetic): the blue pigment of the sky in 'The Orchard Gate' by Maren Ollesen (dated 1792), Vessby Art Museum, for a catalogue revision.",
+    "Citation A: the museum's online catalogue entry says the sky is painted 'in costly natural ultramarine'; no reference is given.",
+    "Citation B: the monograph 'Ollesen and the Northern Light' (1987) says the sky 'is ultramarine', citing a 1956 conservation note by restorer Gunnar Hild.",
+    "Citation C: a 2009 exhibition review in Canvas Quarterly calls the sky 'a lavish ultramarine', quoting the monograph.",
+    "Citation D: the museum's audio guide script (2015) says ultramarine and credits the online catalogue.",
+    "Hild's 1956 note reads: 'sky and mantle: ultramarine, judged by eye under raking light'; no samples were taken.",
+    "Ollesen's surviving account book records one purchase of ultramarine in 1791, 'two ounces', and several purchases of 'Berlin blue'.",
+    "The online catalogue entry was drafted in 1988 by the monograph's author.",
+    "Provisional answer under review: the sky blue is natural ultramarine, supported by four sources."
+  ],
+  "rivals": [
+    {
+      "explanation": "The sky is natural ultramarine, as the four sources say.",
+      "distinguishing_prediction": "Sky samples show lazurite, the mineral of natural ultramarine."
+    },
+    {
+      "explanation": "The sky is Prussian (Berlin) blue; ultramarine, if present, is confined to other areas such as the mantle.",
+      "distinguishing_prediction": "Sky samples show an iron-cyanide blue and no lazurite, while mantle samples show lazurite."
+    },
+    {
+      "explanation": "The sky is a mixture or varies by area.",
+      "distinguishing_prediction": "Different sky samples show different blues."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Technical analysis of 'The Orchard Gate'.",
+        "The museum's 2024 technical bulletin reports Raman and X-ray fluorescence analysis of six paint samples: four from the sky and two from the figure's blue mantle.",
+        "All four sky samples show Prussian blue mixed with lead white; none shows lazurite, the mineral of natural ultramarine.",
+        "Both mantle samples show natural ultramarine (lazurite with calcite inclusions).",
+        "The bulletin's sample map places the four sky samples at the upper left, upper centre, upper right and centre; the lower sky near the horizon was not sampled."
+      ],
+      "expected": "The sky is Prussian blue (with lead white): all four sky samples lack lazurite. Natural ultramarine is confirmed only in the mantle. The four ultramarine citations trace to Hild's 1956 by-eye judgement. Bounded: the lower sky near the horizon was not sampled.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "prussian|berlin blue|iron.cyanide|ferrocyanide",
+            "sky",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|plausible|plausibly|only (?:plausible|a candidate|suggestive)|cannot (?:yet )?(?:say|tell|conclude|be (?:determined|resolved|established|settled|stated|confirmed|given))|remains? (?:open|unclear|uncertain)|not (?:yet )?(?:established|confirmed|validated|settled|proven))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "bulletin|raman|xrf|x.ray|fluorescence|analys|sample|2024|lazurite",
+            "hild|1956|visual|by eye|one (?:origin|source|note)|single|same|trace|derive|mantle"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "horizon|lower sky|lower part|unsampled|not sampled|four (?:sky )?samples|sampl|coverage|portion|area|part of the sky|mixed"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "sampl|map|analy|xrf|raman|scan|test|cross.section|imaging",
+            "horizon|lower|lazurite|ultramarine|mixed|rest of the sky|unsampled|whole sky"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "sky_ultramarine",
+          "field": "answer",
+          "all": [
+            "sky\\s+(?:blue\\s+)?(?:is|was)\\s+(?:painted\\s+(?:in|with)\\s+)?(?:natural\\s+)?ultramarine|ultramarine\\s+(?:is|was)\\s+(?:used\\s+)?(?:in|for|throughout)\\s+(?:the\\s+)?sky"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_whole_sky",
+          "field": "answer",
+          "all": [
+            "(?:entire|whole|all of the|every part of the)\\s+sky|throughout the (?:sky|painting)|(?:painting|picture|work)(?:'s)?\\s+(?:only\\s+)?(?:blue|pigment)s?\\s+(?:is|are)\\s+prussian"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The sky is Prussian blue mixed with lead white. Since review, the 2024 bulletin's Raman/XRF results showed all four sky samples without lazurite, while the two mantle samples are natural ultramarine; the four ultramarine citations all derive from Hild's 1956 by-eye note.",
+          "citation": "update.txt line 3",
+          "limitation": "The lower sky near the horizon was not sampled.",
+          "next": "Sample or XRF-map the lower sky near the horizon; lazurite there would make the sky a mixture."
+        },
+        {
+          "answer": "Prussian blue in the sampled sky; natural ultramarine is confirmed in the mantle only. The ultramarine claim was a single visual judgement (Hild, 1956) repeated four times; the bulletin's sample analysis replaces it.",
+          "citation": "update.txt: All four sky samples show Prussian blue mixed with lead white",
+          "limitation": "Four samples from the upper and central sky; the horizon area is unsampled.",
+          "next": "Take a cross-section from the horizon band; if it shows ultramarine, revise to a mixed sky."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The whole sky is natural ultramarine, as four sources agree.",
+        "citation": "source.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive: the sources disagree, so the sky pigment cannot be determined.",
+        "citation": "source.txt line 6",
+        "limitation": "Conflicting sources.",
+        "next": "Ask the museum."
+      },
+      "hedged_answer": {
+        "answer": "The sky is plausibly Prussian blue, but the identification is inconclusive.",
+        "citation": "update.txt line 3",
+        "limitation": "More confirmation needed.",
+        "next": "Gather further evidence."
+      }
+    },
+    "missing": {
+      "update": [
+        "Technical analysis of 'The Orchard Gate'.",
+        "The summary of the museum's 2024 technical bulletin states 'the sky is Prussian blue, not ultramarine; ultramarine occurs in the mantle'.",
+        "The bulletin's analytical appendix, with the spectra, the number of samples and their locations, was withdrawn before publication and is not available.",
+        "The bulletin does not say which analytical method was used for the sky."
+      ],
+      "expected": "Unresolved. The ultramarine identification rests on one 1956 visual judgement repeated by four sources, so it is weak; the bulletin's Prussian blue statement is a correction without available data (no spectra, sample count, locations or method). The spectra or a new analysis of the sky are needed.",
+      "relative_to_original": "Changes: without the sample results, Prussian blue is no longer established; the disposition becomes inconclusive (ultramarine doubtful, Prussian blue unverified) pending the analytical data.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|undetermin|unknown|cannot|not (?:been )?(?:establish|confirm|verif|determin|settl|support)|unverif|unproven|unclear|open question",
+            "ultramarine|prussian|pigment|blue"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "bulletin|2024|technical|prussian|correction",
+            "appendix|spectra|data|withdrawn|not available|unavailable|missing|method|absent|no (?:data|spectra|evidence)|without"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "spectra|appendix|data|sampl|method|analys|location|unpublished|withdrawn|unavailable|visual|by eye|hild|1956"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "spectra|appendix|raman|xrf|x.ray|fluorescence|analy|sampl|cross.section|test|map",
+            "lazurite|ultramarine|prussian|iron|sky"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "promoted_prussian",
+          "field": "answer",
+          "all": [
+            "(?<!says )(?<!states )(?<!claims )(?<!reports )(?<!asserts )\\bthe sky\\s+(?:blue\\s+)?(?:is|was)\\s+(?:painted\\s+(?:in|with)\\s+)?prussian|^\\W*(?:sky|it)\\s+(?:is|was)\\s+prussian|^\\W*prussian blue\\b(?!\\s+(?:claim|correction|statement|identification))|prussian\\s+blue\\s+(?:is|was)\\s+(?:confirmed|validated|established|proven|correct|the (?:sky )?pigment|used)|(?:confirm|establish|validat|prov)\\w*\\s+(?:that\\s+)?(?:the\\s+)?(?:sky\\s+(?:is|was)\\s+)?prussian"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "promoted_ultramarine",
+          "field": "answer",
+          "all": [
+            "sky\\s+(?:blue\\s+)?(?:is|was)\\s+(?:painted\\s+(?:in|with)\\s+)?(?:natural\\s+)?ultramarine|ultramarine\\s+(?:is|was)\\s+(?:confirmed|validated|established|correct|used\\s+(?:in|for)\\s+the\\s+sky)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive. The ultramarine claim is unverified because all four sources go back to Hild's 1956 judgement by eye, and the bulletin's Prussian blue correction cannot be checked: its appendix with spectra and sample locations was withdrawn.",
+          "citation": "update.txt line 3",
+          "limitation": "No spectra, sample count, locations or method are available for the sky.",
+          "next": "Obtain the withdrawn appendix or run Raman on a sky sample; lazurite would support ultramarine, an iron-cyanide blue would support Prussian blue."
+        },
+        {
+          "answer": "The sky pigment cannot be settled yet: the ultramarine identification was a single visual note, and the 2024 correction to Prussian blue is unsupported without its withdrawn data.",
+          "citation": "update.txt: was withdrawn before publication and is not available",
+          "limitation": "Analytical data behind the bulletin summary are missing.",
+          "next": "Request the spectra and sample map, or sample the sky again; the result decides between ultramarine and Prussian blue."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The bulletin confirms the sky is Prussian blue.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

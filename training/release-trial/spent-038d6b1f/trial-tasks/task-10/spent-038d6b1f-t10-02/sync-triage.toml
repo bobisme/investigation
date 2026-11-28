@@ -1,0 +1,6 @@
+schema_version = "inv.method-pack.v1"
+id = "sync-triage"
+version = "1.0.0"
+title = "Sync triage method pack"
+summary = "Use the team's sync bug triage bookkeeping."
+modes = ["measure", "explain", "record"]

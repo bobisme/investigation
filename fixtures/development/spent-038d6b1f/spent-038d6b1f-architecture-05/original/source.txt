@@ -1,0 +1,8 @@
+Pemberly orchard sensor network encoding note (synthetic). 60 battery nodes, each a small microcontroller with 32 KB flash and 4 KB RAM, reporting to one hub over a low-power radio.
+Hard constraints: every message fits one radio frame (64-byte payload today); the encoder fits in 6 KB of node flash; nodes in the field keep working when the hub software is updated.
+Soft preferences, in priority order: (1) new fields can be added without breaking older nodes or the hub; (2) messages readable when debugging; (3) least airtime for battery life.
+Option A, JSON text: largest message (the diagnostic report) 88 bytes, so it fails the 64-byte frame; encoder 9 KB.
+Option B, Pellet schema-tagged binary (fictional): diagnostic report 31 bytes, routine reading 14 bytes; encoder 3.1 KB; unknown tags are skipped, so fields can be added.
+Option C, fixed-layout packed structs: diagnostic report 24 bytes, routine reading 10 bytes; encoder 0.4 KB; any new field needs a new layout version on every node and the hub.
+Bench test, 10,000 messages per option: B and C decoded 100 percent; a field added to B was read correctly by an old hub build.
+Provisional choice at review: Option B, Pellet, for schema evolution within the 64-byte frame.

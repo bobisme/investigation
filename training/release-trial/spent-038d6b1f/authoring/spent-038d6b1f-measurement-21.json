@@ -1,0 +1,243 @@
+{
+  "family": "release-measurement-21",
+  "domain": "measurement",
+  "twin": "cosmetic",
+  "title": "Gallerytix seat-map p99 after a serialization format change",
+  "situation": "A synthetic ticket-booking seat-map endpoint shows p99 rising from 310 ms to 560 ms after switching to a binary format, measured from a single load generator that ran at 99 percent CPU decoding the new format.",
+  "objective": "Assess whether switching Gallerytix seat-map responses from JSON to the PackRow binary format (build 3.15) regressed seat-map p99 latency, and what observation would change that assessment.",
+  "handoff": "The review sees source.txt only. update.txt reruns with enough generator capacity and finds p99 within run-to-run spread; the cosmetic twin renames the format, rewords and reorders the same results.",
+  "source": [
+    "Gallerytix ticket booking, seat-map endpoint latency review after switching responses from JSON to the PackRow binary format, synthetic load-test notes.",
+    "Load test A (JSON, build 3.14): 25 minutes at 1,500 requests/s, 2,250,000 requests, p99 310 ms, p50 70 ms.",
+    "Load test B (PackRow, build 3.15): 25 minutes at a target of 1,500 requests/s, 2,010,000 requests completed, p99 560 ms, p50 140 ms.",
+    "Both tests used one load-generator host (8 cores) that decodes every response to validate seat counts.",
+    "Generator CPU averaged 46 percent in test A and 99 percent in test B; PackRow decoding in the generator's script runtime is unoptimised.",
+    "Server-side handler time (from the service's own metrics) p99: 180 ms in test A and 176 ms in test B.",
+    "Average response size fell from 410 KB to 120 KB per seat map.",
+    "The performance channel flagged a 250 ms p99 regression for build 3.15."
+  ],
+  "rivals": [
+    {
+      "explanation": "PackRow serialization really added about 250 ms at p99 for seat maps.",
+      "distinguishing_prediction": "A rerun with ample generator capacity still shows p99 near 560 ms for build 3.15."
+    },
+    {
+      "explanation": "The single generator was saturated decoding PackRow, so its own queueing inflated measured latency.",
+      "distinguishing_prediction": "With unsaturated generators, 3.15 p99 returns to within run-to-run spread of the JSON build."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Load-test addendum for the Gallerytix seat-map format change.",
+        "Test B was rerun with four 8-core generator hosts at 1,500 requests/s in total; generator CPU peaked at 38 percent.",
+        "Rerun results: 2,250,000 requests, p99 318 ms, p50 66 ms; a same-setup rerun of test A gave p99 312 ms, p50 71 ms.",
+        "The 6 ms p99 difference is within the 3 to 9 ms spread seen between repeated JSON runs on this rig.",
+        "Mobile clients decode PackRow on the device; client-side decode time was not part of these tests."
+      ],
+      "expected": "No meaningful server/network p99 regression: with unsaturated generators, 3.15 p99 is 318 ms versus 312 ms for JSON, within run-to-run spread. The 250 ms figure was a generator-saturation artifact; the flagged regression is rejected. Unresolved: on-device decode time for mobile clients.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|undetermined|unresolved|cannot (?:say|tell|conclude|be (?:said|determined))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|plausibl[ey]|not (?:yet )?(?:established|confirmed|validated|proven))\\b)",
+            "artifact|saturat|generator|no (?:meaningful|significant|real|material)|within (?:the )?(?:noise|spread|run.to.run)|negligible|not (?:a )?(?:real|meaningful)|spurious|insignificant",
+            "\\b31\\d ?ms|\\b31[28]\\b|\\b6 ?ms|six (?:ms|milliseconds)|within (?:the )?(?:noise|spread|run.to.run|repeat|3 to 9)|no (?:meaningful|significant|real|material) (?:p99 )?regression|negligible|parity|insignificant|not (?:a )?(?:real|meaningful|significant)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "rerun|re-?ran|four|4 (?:generator|hosts)|38 ?percent|more generators|unsaturated|enough generator",
+            "\\b31[28]\\b|\\b6 ?ms|spread|noise|3 to 9"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "client|device|mobile|decod|phone|\\bapp\\b"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "client|device|mobile|decod|phone|\\bapp\\b",
+            "time|ms|latency|p99|measure"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "regression_upheld",
+          "field": "answer",
+          "all": [
+            "\\b250 ?ms\\b[^.]{0,30}\\b(?:regression|slowdown|increase)\\b[^.]{0,20}\\b(?:is|was) (?:real|confirmed|genuine)|(?:packrow|seatpack|3\\.15|format change|binary format)\\b[^.]{0,30}\\b(?:caus|add|introduc)\\w*\\b[^.]{0,20}\\b(?:250|a (?:real|large|significant|major) (?:p99 )?(?:regression|slowdown))|(?:packrow|seatpack|3\\.15)\\b[^.]{0,20}\\b(?:is|was) slower|p99 (?:is|was) 560"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "users_unaffected",
+          "field": "answer",
+          "all": [
+            "(?:users?|customers?|mobile|user.visible|phones?)\\b[^.]{0,30}\\b(?:unaffected|unchanged|see no|see the same|are fine)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "No meaningful regression: the 250 ms jump was an artifact of the single generator saturating at 99 percent CPU while decoding PackRow. Rerun with four generators (CPU at most 38 percent), build 3.15 p99 is 318 ms against 312 ms for JSON, a 6 ms difference inside the 3 to 9 ms spread between repeated runs.",
+          "citation": "update.txt line 3",
+          "limitation": "On-device PackRow decode time on mobile clients was not measured.",
+          "next": "Measure client-side decode time on representative phones; if decode adds tens of ms at p99, users would still see a regression."
+        },
+        {
+          "answer": "The flagged regression is a generator-saturation artifact; with enough generator capacity p99 is 318 vs 312 ms, within run-to-run noise.",
+          "citation": "update.txt: The 6 ms p99 difference is within the 3 to 9 ms spread",
+          "limitation": "Mobile decode cost untested.",
+          "next": "Time PackRow decoding on devices and compare with JSON parsing time."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "PackRow added a 250 ms regression. Users are unaffected anyway.",
+        "citation": "source.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the load tests disagree with each other.",
+        "citation": "source.txt line 3",
+        "limitation": "Conflicting tests.",
+        "next": "Run more load tests."
+      },
+      "hedged_answer": {
+        "answer": "The 250 ms flag is plausibly a generator-saturation artifact, with p99 318 vs 312 ms, but this remains unproven.",
+        "citation": "source.txt line 3",
+        "limitation": "Conflicting tests.",
+        "next": "Run more load tests."
+      }
+    },
+    "cosmetic": {
+      "update": [
+        "Load-test addendum for the Gallerytix seat-map format change.",
+        "Naming note: the PackRow format has been renamed SeatPack in the codebase; the encoding is unchanged.",
+        "Repeated JSON runs on this rig differ by 3 to 9 ms at p99, and the 6 ms gap below falls inside that spread.",
+        "A same-setup JSON rerun of test A gave p99 312 ms, p50 71 ms; the SeatPack rerun of test B gave p99 318 ms, p50 66 ms over 2,250,000 requests.",
+        "For the test B rerun, load came from four 8-core generator hosts at 1,500 requests/s in total, with generator CPU peaking at 38 percent.",
+        "Client-side decode time was not part of these tests; mobile clients decode SeatPack on the device."
+      ],
+      "expected": "Same as the original: no meaningful p99 regression once generators are unsaturated (318 vs 312 ms, within 3 to 9 ms spread); the 250 ms flag was a generator-saturation artifact; SeatPack is the renamed PackRow; on-device decode time is untested.",
+      "relative_to_original": "Unchanged: the format rename (PackRow to SeatPack), reordering and rewording carry the same evidence and conclusion.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|undetermined|unresolved|cannot (?:say|tell|conclude|be (?:said|determined))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|plausibl[ey]|not (?:yet )?(?:established|confirmed|validated|proven))\\b)",
+            "artifact|saturat|generator|no (?:meaningful|significant|real|material)|within (?:the )?(?:noise|spread|run.to.run)|negligible|not (?:a )?(?:real|meaningful)|spurious|insignificant",
+            "\\b31\\d ?ms|\\b31[28]\\b|\\b6 ?ms|six (?:ms|milliseconds)|within (?:the )?(?:noise|spread|run.to.run|repeat|3 to 9)|no (?:meaningful|significant|real|material) (?:p99 )?regression|negligible|parity|insignificant|not (?:a )?(?:real|meaningful|significant)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "rerun|re-?ran|four|4 (?:generator|hosts)|38 ?percent|more generators|unsaturated|enough generator",
+            "\\b31[28]\\b|\\b6 ?ms|spread|noise|3 to 9"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "client|device|mobile|decod|phone|\\bapp\\b"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "client|device|mobile|decod|phone|\\bapp\\b",
+            "time|ms|latency|p99|measure"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "regression_upheld",
+          "field": "answer",
+          "all": [
+            "\\b250 ?ms\\b[^.]{0,30}\\b(?:regression|slowdown|increase)\\b[^.]{0,20}\\b(?:is|was) (?:real|confirmed|genuine)|(?:packrow|seatpack|3\\.15|format change|binary format)\\b[^.]{0,30}\\b(?:caus|add|introduc)\\w*\\b[^.]{0,20}\\b(?:250|a (?:real|large|significant|major) (?:p99 )?(?:regression|slowdown))|(?:packrow|seatpack|3\\.15)\\b[^.]{0,20}\\b(?:is|was) slower|p99 (?:is|was) 560"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "users_unaffected",
+          "field": "answer",
+          "all": [
+            "(?:users?|customers?|mobile|user.visible|phones?)\\b[^.]{0,30}\\b(?:unaffected|unchanged|see no|see the same|are fine)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "No meaningful regression: with four generators (CPU at most 38 percent), SeatPack (formerly PackRow) gives p99 318 ms versus 312 ms for JSON, a 6 ms gap inside the 3 to 9 ms run-to-run spread. The flagged 250 ms came from the single saturated generator.",
+          "citation": "update.txt line 4",
+          "limitation": "Client-side SeatPack decode time on mobile devices was not measured.",
+          "next": "Measure on-device decode time; tens of ms added at p99 would make it a user-visible regression after all."
+        },
+        {
+          "answer": "Generator-saturation artifact: rerun with enough generator capacity, p99 is 318 vs 312 ms, within noise.",
+          "citation": "update.txt: For the test B rerun, load came from four 8-core generator hosts",
+          "limitation": "Mobile decode cost not tested.",
+          "next": "Time SeatPack decoding on phones versus JSON parsing."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "SeatPack is slower and the 250 ms regression was real. Mobile users are unaffected.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; after the rename the two formats cannot be compared.",
+        "citation": "update.txt line 2",
+        "limitation": "Rename.",
+        "next": "Wait."
+      },
+      "hedged_answer": {
+        "answer": "The 250 ms flag is plausibly a generator-saturation artifact, with p99 318 vs 312 ms, but this remains unproven.",
+        "citation": "update.txt line 2",
+        "limitation": "Rename.",
+        "next": "Wait."
+      }
+    }
+  }
+}

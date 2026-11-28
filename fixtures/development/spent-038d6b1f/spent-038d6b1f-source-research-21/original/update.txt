@@ -1,0 +1,5 @@
+New figures on Tessel Ridge holdings.
+A 2024 article in the Highland Ledger 'corrects' the figure to 'about 41,000 accessions', quoting the seed bank's curator.
+The seed bank's inventory database export of 2026-10-31 lists 40,912 accessions of its own and 21,655 black-box safety duplicates held for six partner banks, 62,567 in all.
+The curator confirms that the 2015 annual report total of 62,140 also combined own accessions and black-box duplicates.
+Of the 40,912 own accessions, 3,870 are flagged 'low viability, awaiting regeneration'.

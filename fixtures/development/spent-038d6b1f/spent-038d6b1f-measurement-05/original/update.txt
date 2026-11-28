@@ -1,0 +1,5 @@
+Follow-up note on the Hollis publish latency comparison.
+pulsegen waits for each acknowledgement before sending, so while the broker stalls it stops issuing messages and the stalled time is never recorded as latency (coordinated omission); its achieved rate also fell from 3,200 to 2,180 msg/s.
+Open-loop rerun on MB-3 at a fixed 5,000 msg/s schedule, latency timed from each message's scheduled send time, 6 minutes each: compression off p99 13 ms (1,800,000 messages), compression on p99 58 ms (1,800,000 messages).
+In the compression-on run, partition threads sat at 100 percent CPU for stretches of 30 to 60 ms several times per second.
+Open-loop at 2,000 msg/s: p99 12 ms with compression off and 15 ms with compression on.

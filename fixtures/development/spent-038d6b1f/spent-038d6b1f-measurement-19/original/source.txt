@@ -1,0 +1,8 @@
+Pinhole mobile app, image upload latency review after HTTP client profile upl-fast was changed in app release 9.2, synthetic notes.
+Server-side upload p99 (timed from full request body received to response sent): 9.1 220 ms, 9.2 224 ms, about 2,000,000 uploads each over 7 days.
+Client-side upload p99 (timed in the app from upload start to response received): 9.1 1,310 ms, 9.2 2,290 ms, 410,000 sampled uploads each.
+Release 9.2 turned on Expect: 100-continue in upl-fast and lowered the idle connection timeout from 60 s to 15 s.
+Client-side timings include radio wake-up and network transit and are known to be noisy; median client latency was 640 ms in 9.1 and 690 ms in 9.2.
+The 9.2 client sample came from a newer telemetry library build (4.0 versus 3.7).
+The upload team's provisional reading is that the server is unchanged and the client metric shift reflects the telemetry library change.
+Upload size distribution matched within 3 percent between releases.

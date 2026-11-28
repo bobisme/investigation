@@ -1,0 +1,9 @@
+Brindle recommendation service, release 7.4 (request tracing enabled), synthetic latency review, production cluster east-2.
+Before window: Oct 5 to Oct 11, release 7.3 without tracing, 1,184,000 requests, p99 84 ms from the server-side latency histogram.
+After window: Oct 12 to Oct 18, release 7.4 with tracing on, p99 131 ms on the latency dashboard, computed from 61,400 traced requests.
+Release 7.4 changed only the tracing setting; request volume and the item-candidate mix were within 3 percent of the before window.
+Tracing creates and exports spans on the request thread; a microbenchmark puts the overhead at 0.3 ms per request with 9 spans.
+p50 on the same dashboard moved from 31 ms to 33 ms.
+When 7.4 shipped, the dashboard latency panel switched its data source from the server histogram to trace data.
+Per-host CPU utilisation rose from 52 to 55 percent.
+On-call proposed turning tracing off, citing a 47 ms p99 regression.

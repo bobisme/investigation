@@ -1,0 +1,4 @@
+Follow-up note on the Brindle cold-start comparison.
+Low-RAM devices (under 3 GB) made up 37 percent of 7.4 cold starts in the rollout window versus 12 percent for 7.3, because the beta channel skews toward low-end devices.
+Per-tier figures cannot be produced: the 7.4 telemetry schema dropped the device RAM field, so 7.4 cold starts cannot be split by device tier or reweighted.
+Only the pooled 7.4 p99 of 3.32 s is available for the rollout window.

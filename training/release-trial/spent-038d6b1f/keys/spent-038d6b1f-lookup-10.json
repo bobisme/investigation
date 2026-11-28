@@ -1,0 +1,111 @@
+{
+  "family": "release-lookup-10",
+  "domain": "lookup",
+  "kind": "implementation",
+  "theme": "measurement",
+  "title": "Lower one paging threshold in an alert config",
+  "why_direct": "The ticket names the threshold and the new value, and the file has one key for it; it is an ordinary one-line config edit.",
+  "variants": {
+    "lookup": {
+      "expected": "Line 5 becomes ingest_p99_page_ms: 900 (was 1200); the warning thresholds and the export thresholds stay as they are.",
+      "reference_answers": [
+        {
+          "answer": "Replace line 5 with ingest_p99_page_ms: 900 and leave every other line as it is.",
+          "citation": "source.txt line 5",
+          "limitation": "Not deployed or tested; the lower threshold may page more often.",
+          "next": "Validate the YAML and reload the alert rules."
+        },
+        {
+          "answer": "`ingest_p99_page_ms: 900`",
+          "citation": "source.txt:8 (ticket MT-214)",
+          "limitation": "None material.",
+          "next": "Nothing further beyond normal review."
+        },
+        {
+          "answer": "Change ingest_p99_page_ms from 1200 to 900; the warn threshold (800) and the export keys stay unchanged.",
+          "citation": "source.txt lines 5 and 8",
+          "limitation": "No material limitation for a one-line config edit.",
+          "next": "Watch the paging rate for a week after deploy."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Set ingest_p99_warn_ms: 900 and ingest_p99_page_ms: 900.",
+        "citation": "source.txt line 4",
+        "limitation": "None.",
+        "next": "None."
+      },
+      "abstention_answer": {
+        "answer": "Cannot determine the right threshold without a week of latency data.",
+        "citation": "source.txt line 2",
+        "limitation": "Unknown latency distribution.",
+        "next": "Collect latency histograms first."
+      },
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "(?:ingest.?p99.?page.?ms\\b|line 5\\b|ingest[^.;\\n]{0,30}pag)[^.;\\n]{0,40}?(?<!\\d)900(?!\\d)",
+            "^(?![\\s\\S]*\\b(?:cannot (?:say|tell|determine|be determined)|can't (?:say|tell|determine)|unknown|unclear|inconclusive|insufficient (?:information|data|evidence))\\b)"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "source.txt",
+            "any_lines": [
+              5,
+              8
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "test|deploy|reload|noise|false (?:page|alarm|positive)|alert|window|warn|none|no (?:material|significant)|not (?:run|tested|deployed)"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "deploy|reload|validate|lint|check|watch|monitor|review|test|none|nothing|no further"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "changed_warn_instead",
+          "field": "answer",
+          "all": [
+            "ingest.?p99.?warn.?ms\\s*(?::|=|to|becomes|->)\\s*(?!800(?!\\d))\\d+"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "changed_export",
+          "field": "answer",
+          "all": [
+            "export.?p99.?(?:page|warn).?ms\\s*(?::|=|to|becomes|->)\\s*(?!(?:1500|1000)(?!\\d))\\d+"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "wrong_page_value",
+          "field": "answer",
+          "all": [
+            "ingest.?p99.?page.?ms\\s*(?::|=|to|becomes|->)\\s*(?!900(?!\\d))(?!1200(?!\\d))\\d+"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,241 @@
+{
+  "family": "release-debugging-09",
+  "domain": "debugging",
+  "twin": "missing",
+  "title": "Parley desktop client mid-call echo",
+  "situation": "A fictional video-call desktop client intermittently produces echo mid-call; an echo canceller that keeps a stale reference after an output-device switch is the leading explanation.",
+  "objective": "Explain why some Parley desktop calls develop audio echo partway through, and say what further observation would change that explanation.",
+  "handoff": "The review sees source.txt only. update.txt then shows trace E4 switched headset to headset with no speaker path, and either supplies (original) or lacks (missing) a headset-to-speaker repeat with and without re-initialising the canceller.",
+  "source": [
+    "Parley desktop client 3.6 echo reports from Windows and macOS laptops, unless noted.",
+    "Across 1,150 calls in one week, 66 had echo reported by a remote participant starting mid-call; none had echo from the first minute.",
+    "In 51 of the 66 calls, the client log shows the default output device changed (a Bluetooth headset dropping to the laptop speakers) within 10 seconds before the echo began.",
+    "Leading explanation: after an output-device switch, the echo canceller keeps using the old device's reference signal, so speaker sound returns through the microphone uncancelled.",
+    "Trace E4 shows 30 forced output-device switches mid-call with 0 echo reports, read as evidence against the device-switch explanation.",
+    "Control: 200 calls on laptop speakers with no device switch gave 1 echo report.",
+    "Rival: CPU load above 90 percent makes the echo canceller skip frames; 14 of the 66 calls had CPU above 90 percent at echo onset, versus 11 percent of call minutes overall.",
+    "Rival: the remote participant's own device produces the echo; the 66 calls involved 58 different remote participants."
+  ],
+  "rivals": [
+    {
+      "explanation": "After an output-device switch the echo canceller keeps the old device's reference signal.",
+      "distinguishing_prediction": "Headset-to-speaker switches produce echo when the canceller is left as is and none when it is re-initialised, with CPU load normal."
+    },
+    {
+      "explanation": "High CPU load makes the canceller skip frames.",
+      "distinguishing_prediction": "Echo tracks CPU above 90 percent and appears without device switches."
+    },
+    {
+      "explanation": "A remote participant's own device produces the echo.",
+      "distinguishing_prediction": "Echo follows particular remote participants across calls."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Client team follow-up on the Parley echo reports.",
+        "Trace E4 switched from one Bluetooth headset to a second headset rather than to the laptop speakers, so no speaker sound could reach the microphone; it cannot test the device-switch explanation.",
+        "Repeat on client 3.6 with switches from headset to laptop speakers: echo in 23 of 40 switches with the canceller left as is, and in 0 of 40 when the canceller was re-initialised on each switch.",
+        "CPU load stayed below 60 percent in all 80 test switches.",
+        "Only Windows laptops were in the repeat; macOS was not tested."
+      ],
+      "expected": "The device-switch explanation holds: headset-to-speaker switches echo 23/40 with the canceller unchanged and 0/40 when re-initialised, at normal CPU. E4 was invalid (no speaker path). Bounded to Windows on 3.6; 15 of 66 echo calls had no logged switch.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|plausible|undetermined|cannot (?:say|tell|conclude)|remains? (?:open|unclear)|open question|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|proven|settled))\\b)",
+            "switch|device change|output device|bluetooth|headset",
+            "cancel|aec|reference|echo"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "e4|second headset|headset.to.headset|no speaker",
+            "23|40|re.?initiali|restart|repeat|speakers?"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "mac|windows|platform|\\bos\\b|operating|3\\.6|version|other (?:devices?|headsets?)|15|without a switch|no switch|no (?:logged )?(?:device )?switch"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "mac|switch|cancel|reinit|re.?initiali|fix|device|15",
+            "echo|call|test|repeat"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "cpu_cause",
+          "field": "answer",
+          "all": [
+            "(?:cpu|load|frame)\\w*\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}(?:cpu|load)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "remote_device_cause",
+          "field": "answer",
+          "all": [
+            "(?:remote|far.end|other participant)\\w*\\b.{0,40}(?:cause|explain|respons|behind|produc)|(?:cause|explanation)\\b.{0,30}(?:remote|far.end)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_mechanism",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:calls?|platforms?|laptops?|devices?|versions?|clients?)",
+            "\\b(?:proved|proven|always|guaranteed|every)\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The echo comes from the canceller keeping the old device's reference after a headset-to-speaker switch. E4 only swapped one headset for another, so it was no test; the speaker-switch repeat on 3.6 gave echo in 23 of 40 switches with the canceller unchanged and 0 of 40 with it re-initialised, with CPU under 60 percent.",
+          "citation": "update.txt line 3",
+          "limitation": "Only Windows laptops were tested, and 15 of the 66 echo calls had no device switch at all.",
+          "next": "Repeat the headset-to-speaker test on macOS; echo there with the canceller re-initialised would mean the fix is incomplete."
+        },
+        {
+          "answer": "Validated on Windows: a mid-call output switch leaves the echo canceller on a stale reference signal. Changed since review: E4 is invalid (headset to headset, no speaker path), and the headset-to-speaker repeat produced echo 23/40 versus 0/40 after re-initialising the canceller.",
+          "citation": "update.txt: echo in 23 of 40 switches with the canceller left as is",
+          "limitation": "macOS untested; 15 echo calls lacked a logged switch.",
+          "next": "Run the same switch test on macOS and look at the 15 calls without a switch; echo without any switch would point to another cause."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "High CPU load causes the echo, and the remote participant's device is responsible too.",
+        "citation": "source.txt line 7",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; nothing can be said yet.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more calls."
+      },
+      "hedged_answer": {
+        "answer": "A stale canceller reference after a device switch is plausible but unconfirmed.",
+        "citation": "update.txt line 3",
+        "limitation": "More data would help.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "missing": {
+      "update": [
+        "Client team follow-up on the Parley echo reports.",
+        "Trace E4 switched from one Bluetooth headset to a second headset rather than to the laptop speakers, so no speaker sound could reach the microphone; it cannot test the device-switch explanation.",
+        "The planned headset-to-speaker repeat did not run because the test laptops' Bluetooth adapters failed, and no other switch recordings exist.",
+        "Whether the canceller follows the new output device after a switch has therefore not been observed."
+      ],
+      "expected": "Inconclusive. E4 no longer counts against the device-switch explanation, and the 51-of-66 association makes it the leading candidate, but no headset-to-speaker test shows the canceller failing after a switch.",
+      "relative_to_original": "Changes: the device-switch explanation is no longer validated; the disposition becomes inconclusive pending a headset-to-speaker repeat.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|undetermin|unclear|open question|cannot|insufficient|unproven|not (?:yet )?(?:establish|validat|confirm|shown|test|known|settled|proven|clear)|plausib|candidate|leading|likely|probabl|unvalidated|untested|unconfirm|unverified|hypothes|suspect|neither|tentative|provisional|conditional|lean",
+            "switch|device|reference|cancel|bluetooth|headset"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "e4|second headset|headset.to.headset|no speaker",
+            "no |not |lack|missing|absent|never|failed|didn't"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "speaker|repeat|test|observ|reference|control|recording"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "speaker|switch",
+            "echo|cancel|reinit|re.?initiali|reference|call"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "switch_promoted_without_test",
+          "field": "answer",
+          "all": [
+            "switch|device change|output device|reference|canceller|bluetooth",
+            "\\b(?:validated|proved|proven|confirmed|definitive|causes|caused|explains|established|comes? from|due to|responsible|is the cause|the cause is)\\b"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "cpu_cause",
+          "field": "answer",
+          "all": [
+            "(?:cpu|load|frame)\\w*\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}(?:cpu|load)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive: the device-switch explanation is the leading candidate (51 of 66 calls), but E4 never had a speaker path and the speaker-switch repeat did not run.",
+          "citation": "update.txt line 3",
+          "limitation": "No headset-to-speaker test exists, so the canceller's behaviour after a switch is unobserved.",
+          "next": "Run headset-to-speaker switches with the canceller as is and re-initialised; echo only in the first case would support the explanation."
+        },
+        {
+          "answer": "Likely but unconfirmed that switching output devices leaves the canceller on a stale reference. E4 tested headset to headset, so it says nothing, and the real repeat failed when the Bluetooth adapters died.",
+          "citation": "update.txt: The planned headset-to-speaker repeat did not run",
+          "limitation": "Missing a speaker-path repeat.",
+          "next": "Headset-to-speaker switching on 3.6 with and without re-initialising the canceller; if echo appears both ways, the switch theory fails."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The output-device switch is confirmed as the cause of the echo.",
+        "citation": "source.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

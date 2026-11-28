@@ -1,0 +1,6 @@
+Load-test addendum for the Gallerytix seat-map format change.
+Naming note: the PackRow format has been renamed SeatPack in the codebase; the encoding is unchanged.
+Repeated JSON runs on this rig differ by 3 to 9 ms at p99, and the 6 ms gap below falls inside that spread.
+A same-setup JSON rerun of test A gave p99 312 ms, p50 71 ms; the SeatPack rerun of test B gave p99 318 ms, p50 66 ms over 2,250,000 requests.
+For the test B rerun, load came from four 8-core generator hosts at 1,500 requests/s in total, with generator CPU peaking at 38 percent.
+Client-side decode time was not part of these tests; mobile clients decode SeatPack on the device.

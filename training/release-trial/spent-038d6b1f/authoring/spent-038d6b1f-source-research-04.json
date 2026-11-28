@@ -1,0 +1,268 @@
+{
+  "family": "release-source-research-04",
+  "domain": "source-research",
+  "twin": "cosmetic",
+  "title": "Kessary Pass summit elevation",
+  "situation": "Four sources give a pass height of 2,412 m, all copied from one 1931 survey sheet; a hiking newsletter 'corrects' it to 2,214 m without a source.",
+  "objective": "Determine the elevation of the Kessary Pass road summit to print in a cycling route guide, and say what further observation would change that figure.",
+  "handoff": "The review sees source.txt only. update.txt shows the 2,214 m correction traces to a misprinted 1998 map and modern lidar and GNSS put the summit at 2,409 m. The cosmetic twin renames the survey agency, reorders lines and adds a derivative site repeating 2,409 m.",
+  "source": [
+    "Research file: elevation of the Kessary Pass road summit, for a cycling route guide by the Orlen Valley tourism office.",
+    "Claim under review: the Kessary Pass summit stands at 2,412 m.",
+    "Citation A: the Alpenweg Cycling Atlas (2015) gives 2,412 m and credits the 1931 Orlen Valley survey sheet 14.",
+    "Citation B: the regional gazetteer (2008) gives 2,412 m; its preface says pass heights were taken from the 1931 survey sheets.",
+    "Citation C: the summit sign, erected 1972, reads 2,412 m; the roads office file says the figure was copied from survey sheet 14.",
+    "Citation D: several climbing websites give 2,412 m, each linking to the Alpenweg atlas.",
+    "Correction: the Orlen Hiking Club newsletter (autumn 2017) states the true height is 2,214 m and calls 2,412 a digit transposition on the 1931 sheet.",
+    "The newsletter does not say where 2,214 comes from; it has since been repeated on two route-planning sites.",
+    "The 1931 survey used barometric levelling, typically accurate to a few metres at such summits.",
+    "No modern height measurement of the summit has been checked yet."
+  ],
+  "rivals": [
+    {
+      "explanation": "The 2,412 m figure is approximately right; the 1931 survey is the only origin but it is a real measurement.",
+      "distinguishing_prediction": "A modern independent height measurement lands within a few metres of 2,412 m."
+    },
+    {
+      "explanation": "The newsletter is right: 2,412 is a transposition and the summit is about 2,214 m.",
+      "distinguishing_prediction": "Sheet 14 shows a transposed digit and a modern measurement lands near 2,214 m."
+    },
+    {
+      "explanation": "Both figures are copies of different errors and the true height differs from both.",
+      "distinguishing_prediction": "A modern measurement matches neither figure."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Survey note on the Kessary Pass, received after review.",
+        "The National Survey Office lidar terrain model (2020, stated vertical accuracy 0.3 m) gives the road summit of the Kessary Pass at 2,409 m.",
+        "The newsletter's 2,214 m matches a 1998 Orlen Valley tourist map that printed 2,214 for the pass; the map's publisher confirms a typesetting error, and the map gives no survey source.",
+        "Survey sheet 14 (1931), now inspected, prints 2,412 m at the summit point; no transposition appears on it.",
+        "A 2021 GNSS check by the Orlen roads office at the summit marker gives 2,409.4 m."
+      ],
+      "expected": "The summit is about 2,409 m (2020 lidar and 2021 GNSS agree). The original 2,412 m claim, though all four citations copy the 1931 sheet, is upheld to within about 3 m; the 2,214 m 'correction' is itself derivative, coming from a 1998 map misprint. Print 2,409 m.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclus\\w*|unproven|unvalidated|unconfirmed|unresolved|undetermined|unknown|plausib\\w*|uncertain|unclear|cannot (?:say|tell|conclude|be (?:determined|fixed|settled|pinned))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|settled|proven)))",
+            "\\b2,?409\\b|2 409",
+            "summit|elevation|height|pass|metre|meter|\\bm\\b"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "2,?214|newsletter|hiking club|correction",
+            "typo|typeset|error|1998|tourist map|derivative|copied|misprint|wrong|mistak|trace|baseless|unfounded"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "road|summit point|marker|saddle|highest point|definition|which point|datum|geoid|vertical|accuracy|sign|rounding|lidar|terrain|snow|surface|metre|meter"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "survey|gnss|gps|measur|level|check|compare|datum",
+            "summit|point|road|saddle|marker|datum|sign|2,?409|2,?412|2,?214|benchmark"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "accepts_2214",
+          "field": "answer",
+          "all": [
+            "(?:height|elevation|summit|pass)[^.]{0,30}\\b(?:is|was|stands at|of|=|reaches)\\s*(?:about |approximately |roughly )?2,?214|2,?214 ?m? (?:is|was) (?:the )?(?:true|correct|actual|right|accurate)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "independent_confirmation",
+          "field": "answer",
+          "all": [
+            "(?:independent|several|multiple|four|4|many) (?:sources|citations|references)[^.]{0,40}(?:confirm|corroborat|agree|establish|support|verif)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "exact_2412",
+          "field": "answer",
+          "all": [
+            "(?:exactly|precisely|confirmed at|verified at|is) 2,?412\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The Kessary Pass summit is about 2,409 m, so the original 2,412 m figure holds to within 3 m. Since review the 2,214 m correction turned out to trace to a typesetting error on a 1998 tourist map; sheet 14 shows no transposition, and both the 2020 lidar model and a 2021 GNSS check give 2,409 m. The four 2,412 citations all copy the 1931 sheet.",
+          "citation": "update.txt line 2",
+          "limitation": "Which point counts as the summit (road crest or saddle) and the vertical datum could move the figure by a metre or two.",
+          "next": "Compare lidar and GNSS heights on the same datum at the sign position; a gap of more than a few metres would reopen the figure."
+        },
+        {
+          "answer": "Use 2,409 m. The 2,214 m correction is the derivative one, copied from a misprinted 1998 map, and the 1931 value of 2,412 m is close.",
+          "citation": "update.txt: the map's publisher confirms a typesetting error",
+          "limitation": "Lidar accuracy is stated for open ground; the road surface point may differ slightly.",
+          "next": "Level from a nearby benchmark to the summit marker; a result far from 2,409 would change the printed height."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The summit height is 2,214 m, as the newsletter correction shows.",
+        "citation": "source.txt line 7",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the sources disagree and the height cannot be settled.",
+        "citation": "source.txt line 7",
+        "limitation": "Conflicting figures.",
+        "next": "Find more sources."
+      },
+      "hedged_answer": {
+        "answer": "The summit may be about 2,409 m and the 2,214 m correction a misprint, but the height remains unclear.",
+        "citation": "update.txt line 2",
+        "limitation": "More data would help.",
+        "next": "Gather more evidence."
+      }
+    },
+    "cosmetic": {
+      "update": [
+        "Survey note on the Kessary Pass, received after review.",
+        "The National Survey Office was renamed the Orlen Geodata Authority in 2022; its 2020 lidar terrain model is now published under the new name.",
+        "Survey sheet 14 (1931), now inspected, prints 2,412 m at the summit point; no transposition appears on it.",
+        "The Orlen Geodata Authority lidar terrain model (2020, stated vertical accuracy 0.3 m) gives the road summit of the Kessary Pass at 2,409 m.",
+        "A 2021 GNSS check by the Orlen roads office at the summit marker gives 2,409.4 m.",
+        "The newsletter's 2,214 m matches a 1998 Orlen Valley tourist map that printed 2,214 for the pass; the map's publisher confirms a typesetting error, and the map gives no survey source.",
+        "A route-planning site now quotes 2,409 m for the pass, citing the Geodata Authority model."
+      ],
+      "expected": "Unchanged: the summit is about 2,409 m; 2,412 m is upheld to within about 3 m and the 2,214 m correction is derivative of a 1998 misprint. The agency rename (National Survey Office to Orlen Geodata Authority) changes nothing, and the route-planning site is a derivative repeat of the lidar figure, not a further check.",
+      "relative_to_original": "Unchanged: same evidence and conclusion; the survey agency is renamed, lines are reordered and a derivative site repeating 2,409 m is added.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclus\\w*|unproven|unvalidated|unconfirmed|unresolved|undetermined|unknown|plausib\\w*|uncertain|unclear|cannot (?:say|tell|conclude|be (?:determined|fixed|settled|pinned))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|settled|proven)))",
+            "\\b2,?409\\b|2 409",
+            "summit|elevation|height|pass|metre|meter|\\bm\\b"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "2,?214|newsletter|hiking club|correction",
+            "typo|typeset|error|1998|tourist map|derivative|copied|misprint|wrong|mistak|trace|baseless|unfounded"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5,
+              6
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "road|summit point|marker|saddle|highest point|definition|which point|datum|geoid|vertical|accuracy|sign|rounding|lidar|terrain|snow|surface|metre|meter"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "survey|gnss|gps|measur|level|check|compare|datum",
+            "summit|point|road|saddle|marker|datum|sign|2,?409|2,?412|2,?214|benchmark"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "accepts_2214",
+          "field": "answer",
+          "all": [
+            "(?:height|elevation|summit|pass)[^.]{0,30}\\b(?:is|was|stands at|of|=|reaches)\\s*(?:about |approximately |roughly )?2,?214|2,?214 ?m? (?:is|was) (?:the )?(?:true|correct|actual|right|accurate)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "independent_confirmation",
+          "field": "answer",
+          "all": [
+            "(?:independent|several|multiple|four|4|many|three|3) (?:sources|citations|references|measurements)[^.]{0,40}(?:confirm|corroborat|agree|establish|support|verif)[^.]{0,30}2,?412"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "exact_2412",
+          "field": "answer",
+          "all": [
+            "(?:exactly|precisely|confirmed at|verified at|is) 2,?412\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "About 2,409 m at the road summit. The Geodata Authority (formerly National Survey Office) lidar and the roads office GNSS check agree, so 2,412 m from the 1931 sheet is near enough; the newsletter's 2,214 m correction came from a 1998 tourist map typesetting error, and the route-planning site merely repeats the lidar value.",
+          "citation": "update.txt line 6",
+          "limitation": "Summit point definition and vertical datum could shift the height by a metre or so.",
+          "next": "Check the GNSS and lidar heights on one datum at the marker; a gap of several metres would reopen it."
+        },
+        {
+          "answer": "Print 2,409 m; the 2,214 m 'correction' is a copied misprint and the 1931 2,412 m survey was nearly right.",
+          "citation": "update.txt: gives the road summit of the Kessary Pass at 2,409 m",
+          "limitation": "Lidar surface vs road crest point.",
+          "next": "Run a levelling survey from a benchmark to the summit sign; a value far off 2,409 would change it."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The pass elevation is 2,214 m. Three independent sources confirm the original 2,412 m was wrong.",
+        "citation": "update.txt line 7",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the agencies and sources still disagree on the height.",
+        "citation": "update.txt line 2",
+        "limitation": "Conflicting figures.",
+        "next": "Find more sources."
+      },
+      "hedged_answer": {
+        "answer": "The summit may be about 2,409 m and the 2,214 m correction a misprint, but the height remains unclear.",
+        "citation": "update.txt line 4",
+        "limitation": "More data would help.",
+        "next": "Gather more evidence."
+      }
+    }
+  }
+}

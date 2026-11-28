@@ -1,0 +1,9 @@
+Fennick Search API - load benchmark (synthetic). Harness corvid-bench 2.1, 10-minute steady state per row, all latencies in milliseconds.
+build,endpoint,load_rps,p50_ms,p95_ms,p99_ms,errors
+3.8.1,/search,1000,18,41,77,0
+3.8.1,/suggest,1000,6,14,29,0
+3.8.2,/search,1000,17,39,70,0
+3.8.2,/suggest,1000,6,12,25,0
+3.8.2,/suggest,2500,9,23,58,3
+3.8.2,/search,2500,26,64,131,11
+Note: the 2500 rps rows ran on the shared rack; the 1000 rps rows ran on the dedicated rack.

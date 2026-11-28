@@ -1,0 +1,8 @@
+Ashby Moor Library catalogue search options (synthetic). 41,000 records; about 2,500 searches per day; one in-house server with 8 GB RAM, of which 5 GB is free.
+Hard constraints: total running cost under 60 per month; results in under 1 second at the 95th percentile; maintainable by the one systems librarian.
+Soft preferences: typo tolerance (misspelled author names are common) and low maintenance effort. The library has said these two weigh equally.
+Option A, built-in text index of the existing catalogue database: no extra service; p95 0.21 s in a replay of one week of searches; no typo tolerance; maintenance near zero.
+Option B, Quillon search server (fictional, self-hosted): needs 3 GB RAM; p95 0.09 s in the same replay; typo tolerant; needs a nightly reindex job and an upgrade about twice a year.
+Option C, Findwell hosted search service (fictional): 35 per month; p95 0.30 s from the library network; typo tolerant; no maintenance on site.
+In the replay, 11 percent of searches had a misspelling; Options B and C recovered the intended record in 84 and 86 percent of those, Option A in 9 percent.
+Provisional choice at review: Option C, Findwell, since it is typo tolerant and needs no on-site maintenance.

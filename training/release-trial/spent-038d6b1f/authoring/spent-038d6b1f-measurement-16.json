@@ -1,0 +1,226 @@
+{
+  "family": "release-measurement-16",
+  "domain": "measurement",
+  "twin": "missing",
+  "title": "Siltway log ingestion p99 after a parser change",
+  "situation": "A synthetic log ingestion endpoint shows p99 moving only from 38 ms to 41 ms after a parser change, measured by a closed-loop load tool that fell short of its target rate on the new parser.",
+  "objective": "Decide whether the Siltway line parser v4 regresses log ingestion endpoint p99 latency at production load compared with v3, and state what observation would change that decision.",
+  "handoff": "The review sees source.txt only. update.txt explains the closed-loop (coordinated omission) flaw and either supplies (original) or lacks (missing) an open-loop fixed-rate rerun.",
+  "source": [
+    "Siltway log ingestion endpoint, latency check for the parser change (line parser v3 replaced by v4), synthetic staging notes.",
+    "Load tool: 64 connections, each sending its next batch only after the previous response returns; target 4,000 batches per second.",
+    "v3 run: 20 minutes, 4,000 batches/s achieved, 4,800,000 batches, p99 38 ms.",
+    "v4 run: 20 minutes, 2,700 batches/s achieved, 3,240,000 batches, p99 41 ms.",
+    "Production peak for this endpoint is about 3,600 batches per second.",
+    "v4 allocates a new buffer per field; staging hosts show garbage-collection pauses of 150 to 400 ms about twice per minute under v4.",
+    "p50 was 6 ms on v3 and 7 ms on v4.",
+    "The change ticket proposes shipping v4 because p99 moved by only 3 ms."
+  ],
+  "rivals": [
+    {
+      "explanation": "v4 has no meaningful p99 cost; the 3 ms difference is the true effect.",
+      "distinguishing_prediction": "An open-loop run at a fixed production-like rate shows v3 and v4 p99 within a few ms."
+    },
+    {
+      "explanation": "The closed-loop tool hides queueing during GC pauses (coordinated omission), and v4 has a large tail regression at production rates.",
+      "distinguishing_prediction": "An open-loop run timed from scheduled send times shows v4 p99 far above v3, with slow requests clustered after GC pauses."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Staging addendum for the Siltway parser change.",
+        "The load tool is closed-loop: during a server pause each connection simply waits, so requests that should have been sent during the pause are never timed.",
+        "An open-loop rerun at a constant 3,600 batches/s for 20 minutes per version, timed from each scheduled send time, gave p99 44 ms on v3 (4,320,000 batches) and 520 ms on v4 (4,320,000 batches).",
+        "In the v4 open-loop run, 92 percent of batches slower than 200 ms were scheduled within 1 second after a garbage-collection pause began.",
+        "Staging hosts have half the memory of production hosts; production GC behaviour was not measured."
+      ],
+      "expected": "The ticket's 3 ms figure is a coordinated-omission artifact. At the production-peak rate in open-loop mode, v4 p99 is 520 ms versus 44 ms for v3, a large real regression tied to GC pauses. The no-regression reading is reversed. Limit: staging hosts have half of production memory.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|undetermined|unresolved|cannot (?:say|tell|conclude|be (?:said|determined))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|plausibl[ey]|not (?:yet )?(?:established|confirmed|validated|proven))\\b)",
+            "regress|slower|worse|severe|substantial|rose|jumped|balloon|\\b5[12]0 ?ms|do not ship|don't ship|not (?:safe|ready) to ship|hold (?:v4|it|back)",
+            "\\b5[12]0\\b|\\b44 ?ms|garbage|\\bgc\\b|pause"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "closed.loop|coordinated omission|never timed|waits|open.loop|scheduled send|constant (?:rate|arrival)",
+            "\\b5[12]0\\b|\\b44\\b|3,?600|rerun|re-?ran"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "staging|memory|production|host|hardware|gc behaviou?r"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "production|canary|production-sized|memory|host|gc|garbage|heap",
+            "p99|latency|open.loop|regress|rate|3,?600|pause|repeat|rerun|test|measure"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "ship_ok",
+          "field": "answer",
+          "all": [
+            "(?:p99|regression|change|difference)\\b[^.]{0,15}\\b(?:is|was) (?:only|just|merely) (?:about )?3 ?ms|(?:safe|fine|ok|okay|acceptable|ready) to (?:ship|release|deploy|roll out)|v4 (?:is|was) (?:fine|acceptable|safe)|regression (?:is|was) (?:small|minor|negligible)|no (?:meaningful |real |significant )?regression"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "production_claim",
+          "field": "answer",
+          "all": [
+            "(?:in|on|for) production(?![ -](?:peak|rate|like|sized))\\b[^.]{0,40}\\b(?:confirmed|proven|established|will (?:see|hit|reach|be)|p99 (?:is|of|will be|reaches))|production p99 (?:is|will be|of|reaches)|production (?:users|traffic) (?:will )?(?:see|get|hit)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "v4 regressed p99 badly: an open-loop rerun at 3,600 batches/s, timed from scheduled send times, gives 44 ms on v3 and 520 ms on v4. The ticket's 3 ms came from the closed-loop tool, which stops sending during GC pauses (coordinated omission). The slow batches cluster right after garbage-collection pauses.",
+          "citation": "update.txt line 3",
+          "limitation": "Staging hosts have half the memory of production, and production GC behaviour was not measured.",
+          "next": "Run the open-loop test at 3,600 batches/s on production-sized hosts (or a canary); if v4 p99 stays near 44 ms there, the regression is a staging-memory effect."
+        },
+        {
+          "answer": "Large real tail regression for v4 (p99 roughly 520 ms vs 44 ms at production-peak rate) once coordinated omission is removed; it tracks the GC pauses.",
+          "citation": "update.txt: The load tool is closed-loop: during a server pause each connection simply waits",
+          "limitation": "Staging memory differs from production.",
+          "next": "Repeat open-loop on production-memory hosts and check GC pause frequency and p99."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "v4 is safe to ship. The p99 change was only 3 ms.",
+        "citation": "source.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the load tool might be misleading so nothing can be concluded.",
+        "citation": "source.txt line 2",
+        "limitation": "Tooling.",
+        "next": "Gather more data."
+      },
+      "hedged_answer": {
+        "answer": "v4 plausibly regresses p99 to 520 ms because of GC pauses, but this is inconclusive pending more tests.",
+        "citation": "source.txt line 2",
+        "limitation": "Tooling.",
+        "next": "Gather more data."
+      }
+    },
+    "missing": {
+      "update": [
+        "Staging addendum for the Siltway parser change.",
+        "The load tool is closed-loop: during a server pause each connection simply waits, so requests that should have been sent during the pause are never timed.",
+        "The planned open-loop rerun at a fixed arrival rate has not been run; the staging pool was reassigned before it could start.",
+        "No other latency data exist for v4 beyond the closed-loop run."
+      ],
+      "expected": "The 3 ms result is invalid because the closed-loop tool hides pauses (and v4 did not even reach the target rate), so the ship case is unsupported; but without an open-loop rerun the size of any v4 p99 regression at production rate is unknown. Inconclusive pending an open-loop test at about 3,600 batches/s.",
+      "relative_to_original": "Changes: the 44-to-520 ms regression can no longer be asserted; the 3 ms figure is still discredited, so the disposition becomes inconclusive rather than either 'safe' or 'regressed'.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|unknown|cannot|undetermin|uncertain|not (?:known|establish|determin|valid|support|safe)|unsupported|no (?:valid|usable|reliable)|open question|invalid",
+            "closed.loop|coordinated|3 ?ms|omission|load tool|waits|2,?700|throughput|open.loop"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "closed.loop|coordinated omission|never timed|waits|omission",
+            "not (?:been )?run|never run|no (?:open.loop|other|rerun)|missing|absent|reassigned|lack|only (?:the )?closed"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "open.loop|fixed (?:arrival )?rate|constant rate|arrival rate|scheduled|no (?:valid|other)|valid measurement|uncorrected|3,?600"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "open.loop|fixed (?:arrival )?rate|constant (?:arrival )?rate|scheduled send|3,?600",
+            "p99|latency|regress|v3|v4|gc|pause"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "ship_ok",
+          "field": "answer",
+          "all": [
+            "(?:p99|regression|change|difference)\\b[^.]{0,15}\\b(?:is|was) (?:only|just|merely) (?:about )?3 ?ms|(?:safe|fine|ok|okay|acceptable|ready) to (?:ship|release|deploy|roll out)|v4 (?:is|was) (?:fine|acceptable|safe)|regression (?:is|was) (?:small|minor|negligible)|no (?:meaningful |real |significant )?regression"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "regression_asserted",
+          "field": "answer",
+          "all": [
+            "\\b5[12]0 ?ms|(?:v4|parser change|new parser)\\b[^.]{0,30}\\b(?:regressed|regresses|is slower|worsens|worsened|increases p99|raised)\\b|(?:large|major|severe|real|confirmed|substantial) (?:p99 |tail |latency )?regression|p99\\b[^.]{0,20}\\b(?:rose|jumped|increased|balloon\\w*)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive. The 3 ms comparison is invalid because the closed-loop tool waits out server pauses (coordinated omission), and v4 only reached 2,700 of 4,000 batches/s; the open-loop rerun was never run, so v4's p99 at production rate is unknown and the ship case is unsupported.",
+          "citation": "update.txt line 2",
+          "limitation": "No open-loop, fixed-rate measurement of either parser exists.",
+          "next": "Run an open-loop test at 3,600 batches/s timed from scheduled send times for v3 and v4; a v4 p99 far above v3 would show a real regression, similar values would clear it."
+        },
+        {
+          "answer": "Undetermined: the only v4 data come from a closed-loop run that hides GC-pause queueing, and the planned fixed-rate rerun is missing because staging was reassigned.",
+          "citation": "update.txt: The planned open-loop rerun at a fixed arrival rate has not been run",
+          "limitation": "No valid measurement at a constant arrival rate.",
+          "next": "Open-loop run at a constant 3,600 batches/s per parser, comparing p99."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "v4 has a severe p99 regression. Parser v4 raised p99 to about 520 ms.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

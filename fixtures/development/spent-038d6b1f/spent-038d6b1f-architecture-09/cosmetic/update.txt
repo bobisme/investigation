@@ -1,0 +1,6 @@
+Change to the API requirements, received after review and before acceptance.
+Under a new labelling rule, a corrected allergen entry on any recipe must reach every user within 60 seconds of the edit (new hard criterion).
+In-process cache: the other servers' caches cannot be cleared on edit, so a corrected entry can be served stale for the full 10-minute lifetime; cutting the lifetime to 60 seconds drops the hit rate to 22 percent and raises p95 to 240 ms.
+The self-run Larder shared cache has been renamed Pantry Cache by its maintainers (same software and version); on edit the app deletes the entry, and in 50 tests the corrected recipe was served within 1 second.
+Edge caching: a tag-based purge on edit was tested 50 times; the corrected recipe was served everywhere within 4 to 22 seconds; purges are included in the 25 per month.
+The CDN provider's status page quotes the same 4 to 22 second purge range, copied from Saltbox's own test report.

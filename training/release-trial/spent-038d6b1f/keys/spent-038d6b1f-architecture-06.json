@@ -1,0 +1,214 @@
+{
+  "family": "release-architecture-06",
+  "domain": "architecture",
+  "twin": "missing",
+  "title": "Festival site static versus dynamic",
+  "situation": "A music festival chooses between a static site, a dynamic CMS site and a static-plus-function hybrid; the plain static site is provisionally chosen.",
+  "handoff": "The review sees source.txt with the plain static site provisionally chosen. update.txt adds a contract rule for ticket counts at most 60 seconds old, eliminating the plain static site, and either reports a passing peak load test of the hybrid (original) or says the hybrid's peak test was never run (missing).",
+  "rivals": [
+    {
+      "explanation": "Option A, plain static site: cheapest, proven at peak.",
+      "distinguishing_prediction": "Fails any freshness rule shorter than its 6-minute rebuild time."
+    },
+    {
+      "explanation": "Option C, static site plus a server function for live data.",
+      "distinguishing_prediction": "Becomes the choice if it holds the 30,000-visitor peak while keeping ticket counts under 60 seconds old; unverified without its own peak test."
+    },
+    {
+      "explanation": "Option B, dynamic CMS server.",
+      "distinguishing_prediction": "Stays excluded unless a new load test shows it holding 30,000 visitors in 10 minutes."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Overturned: choose the hybrid (Option C). The 60-second ticket-count rule eliminates the plain static site (6-minute rebuilds); the dynamic site still fails the peak; the hybrid passed a 30,000-visitor test with counts at most 25 seconds old and 0.1 percent errors. Limitation: one simulated load test; real release-day traffic and partner feed behaviour untested.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?![\\s\\S]*\\b(?:inconclusive|undecided|unresolved|unproven|unvalidated|unconfirmed|undetermined|cannot (?:yet )?(?:choose|decide|select|pick|tell|determine|recommend|say|conclude|be (?:confirmed|settled|decided|chosen))|can't (?:yet )?(?:choose|decide|tell|recommend|say|conclude)|no option can|too early to|insufficient (?:evidence|data|information)|not enough (?:evidence|data|information)|no (?:recommendation|decision) (?:yet|is possible)|only (?:plausible|a candidate)|remains? (?:open|unclear)|not (?:yet )?(?:established|confirmed|validated|settled|decided)|conditional(?=\\s*:))\\b)",
+            "hybrid|option c\\b|server function|serverless|static (?:site |pages )?(?:plus|\\+|with)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "ticket|remaining|count|partner|contract|60.s|sixty|live",
+            "rebuild|6.minute|six.minute|option a\\b|plain static|static site generator|provisional|review|earlier|previous"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "simulat|load test|real|single test|one test|feed|partner|rate|function|cold start|cost|estimate|25 s|error"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "load|traffic|release|peak|feed|count|freshness|stale|function|rehears|dry.run|test",
+            "\\bif\\b|would|unless|fail|exceed|older|above|error|change|switch|reopen"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "plain_static_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:plain static|option a\\b|static site generator|pure static|static.only)|(?:plain static|option a\\b|static site generator|pure static|static.only)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:plain static|option a\\b|static site generator|pure static|static.only)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "dynamic_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:dynamic|option b\\b|content.management|\\bcms\\b)|(?:dynamic|option b\\b|content.management|\\bcms\\b)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:dynamic|option b\\b|content.management|\\bcms\\b)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Go with the hybrid, option C: static pages plus one server function for live ticket counts. Since review the partner contract requires remaining-ticket counts no more than 60 seconds old; the plain static site cannot do that with 6-minute rebuilds, and in a 30,000-visitor load test the hybrid kept counts within 25 seconds with 0.1 percent errors.",
+          "citation": "update.txt line 4",
+          "limitation": "The hybrid's peak result comes from one simulated load test; real release-day traffic and the partner feed's behaviour under load are untested.",
+          "next": "Run a dry-run ticket release against the real partner feed; error rates well above 0.1 percent or counts older than 60 seconds would reopen the choice."
+        },
+        {
+          "answer": "Recommend static site + small server function (C). New hard criterion since review: live ticket counts at most 60 s old. Option A's 6-minute rebuilds miss it and option B still fails the peak. C passed 30k visitors with counts at most 25 s old.",
+          "citation": "update.txt:3",
+          "limitation": "Single simulated load test; real traffic may differ.",
+          "next": "Rehearse the ticket release with the real feed; stale counts over 60 s or errors would change the choice."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Keep the plain static site; it is the cheapest choice.",
+        "citation": "source.txt line 9",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; we cannot decide on the site architecture.",
+        "citation": "source.txt line 9",
+        "limitation": "Unclear.",
+        "next": "Wait."
+      },
+      "hedged_answer": {
+        "answer": "The hybrid is probably right, but it is not yet established pending a real release-day test.",
+        "citation": "update.txt line 3",
+        "limitation": "More data needed.",
+        "next": "Collect more data."
+      }
+    },
+    "missing": {
+      "expected": "Conditional: the 60-second ticket-count rule eliminates the plain static site and the dynamic site still fails the peak, leaving the hybrid (Option C) as the only candidate, but its peak behaviour is untested. The hybrid is acceptable only if a 30,000-visitor load test with the live feed passes; if it fails, no option meets both hard criteria.",
+      "relative_to_original": "Changes: without the hybrid's peak load test, the hybrid cannot be confirmed; the answer becomes conditional on that test.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|undecid|cannot|can't|unable|unverif|unconfirm|unknown|unproven|untested|unmeasured|not (?:yet )?(?:possible|known|confirm|verif|establish|validat|settled|decided|clear|be (?:chosen|confirmed|decided|settled))|open question|pending|conditional|provisional|depends|until|on hold|blocked|insufficient|tentative|candidate",
+            "hybrid|option c\\b|server function|serverless|static (?:site |pages )?(?:plus|\\+|with)|option c"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "ticket|count|partner|contract|60.s|sixty|live",
+            "not (?:been )?run|no (?:peak|load|figures|data|test)|untested|unverified|missing|taken down|lack|absent|never|await|outstanding|pending"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "load|peak|30,?000|traffic|function|feed|test"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "load|peak|30,?000|traffic|stress",
+            "option c\\b|hybrid|function|test|feed"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "hybrid_promoted",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:hybrid|option c\\b|server function|serverless|static (?:site |pages )?(?:plus|\\+|with))|(?:hybrid|option c\\b|server function|serverless|static (?:site |pages )?(?:plus|\\+|with))\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:hybrid|option c\\b|server function|serverless|static (?:site |pages )?(?:plus|\\+|with))\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "plain_static_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:plain static|option a\\b|static site generator|pure static|static.only)|(?:plain static|option a\\b|static site generator|pure static|static.only)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:plain static|option a\\b|static site generator|pure static|static.only)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Conditional on a load test: the hybrid (static site plus server function) is the only option left that could meet the new 60-second ticket-count rule, but its peak load test was never run, so it is not yet validated.",
+          "citation": "update.txt line 4",
+          "limitation": "No peak-load figures exist for the hybrid; it may not hold 30,000 visitors in 10 minutes while calling the partner feed.",
+          "next": "Run the 30,000-visitor, 10-minute load test on option C with the live feed; errors or stale counts over 60 seconds would leave no option passing both rules."
+        },
+        {
+          "answer": "Unresolved. The plain static build is out because of 6-minute rebuilds against the 60 s count rule, and the dynamic server still fails the peak, leaving option C, which is untested at peak because its load test was not run.",
+          "citation": "update.txt: The planned peak load test of Option C, with the server function fetching the partner feed, was not run",
+          "limitation": "Option C's ability to survive the ticket-release peak is unknown.",
+          "next": "Load-test option C at 30,000 visitors in 10 minutes; if it fails, no option meets both hard criteria and the contract or budget must be renegotiated."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The hybrid is confirmed; go with option C.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

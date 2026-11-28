@@ -1,0 +1,5 @@
+Sanctioning notice received after the review, before equipment is ordered.
+The sanctioning body's new rule, hard from this season: the 10 ms agreement must hold for mat temperatures from -5 C to 35 C, because autumn races start below freezing.
+Chamber test of Startsync oscillators synced at 20 C: after 9 hours at -5 C the worst spread between mats was 31 ms; at 35 C it was 18 ms.
+Chamber test of Tickcast receivers at -5 C and at 35 C with the beacon at 20 C: worst spread 2 ms at both; the beacon battery lasted 14 hours at -5 C.
+Skyfix receivers held under 1 ms at both temperatures, but mat battery life with the receiver fell to 11 hours at -5 C, short of the 12-hour rule.

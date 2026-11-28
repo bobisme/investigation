@@ -1,0 +1,229 @@
+{
+  "family": "release-measurement-01",
+  "domain": "measurement",
+  "twin": "cosmetic",
+  "title": "Pinewick thumbnail p99 after lumapix upgrade",
+  "situation": "A synthetic thumbnail service shows dashboard p99 more than doubling after an image library upgrade; the metrics exporter was upgraded in the same window.",
+  "handoff": "The review sees source.txt only and leans toward a ~230 ms library regression. update.txt shows the exporter now reports bucket upper edges and gives raw access-log p99 (original); the cosmetic twin carries the same evidence with the exporter renamed statsbridge -> metricrelay and lines reordered.",
+  "rivals": [
+    {
+      "explanation": "The lumapix 5.0 resampling filter slows thumbnail generation enough to raise overall p99 by about 216 ms.",
+      "distinguishing_prediction": "Raw per-request timings independent of the exporter show the same ~200 ms p99 rise across the whole request set."
+    },
+    {
+      "explanation": "The exporter upgrade changed how percentiles are computed from histogram buckets, inflating the displayed p99 without requests getting slower.",
+      "distinguishing_prediction": "Raw per-request timings show overall p99 nearly unchanged, and the displayed value sits exactly on a bucket edge."
+    },
+    {
+      "explanation": "The new filter slows only very large source images, which are too rare to move overall p99.",
+      "distinguishing_prediction": "The large-image subset shows a clear p99 increase while overall raw p99 stays within run-to-run spread."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The ~216 ms p99 jump is an exporter artifact (statsbridge 2.0 shows bucket upper edges). Raw access-log p99 moved 186 -> 193 ms, within the +/-12 ms run-to-run spread, so there is no meaningful overall regression. A real slowdown exists only for >20 MP source images (p99 1,310 -> 1,620 ms on ~190 requests), bounded to that rare subset and measured on a staging replay.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "artifact|exporter|statsbridge|metricrelay|bucket|upper (?:edge|bound)|instrument|dashboard|display",
+            "no (?:real |meaningful |significant |material |overall )?(?:regression|slowdown)|not (?:a )?(?:real|meaningful)|negligible|within (?:the )?(?:noise|spread|run.to.run)|\\b7 ?ms|seven|186|193|only (?:for |on )?(?:very )?large|large(?:r)? (?:source )?images?|20.?megapixel|20 ?mp",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|unquantified|cannot (?:say|tell|conclude|be determined|be established)|can't (?:say|tell|conclude|be determined)|remains? (?:open|unclear|uncertain|unknown)|only (?:a )?(?:plausible|candidate|possible)|not (?:yet )?(?:established|confirmed|validated|proven)|plausible but|tentative(?:ly)?|conditional(?:ly)? on|pending (?:more|further|a |an |confirm))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "upper (?:edge|bound)|bucket|interpolat|exporter|statsbridge|metricrelay",
+            "access.?log|raw|per.request|186|193"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "large|20.?mp|megapixel|190|resampl|filter|replay|staging|ts-?2|production|traffic mix|one cluster|single cluster|subset"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "large|megapixel|20.?mp|production|live|real traffic|resampl|filter|finer bucket|interpolat",
+            "p99|latency|regress|slow|spread|noise|ms\\b|exceed|beyond"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "library_regression_200ms",
+          "field": "answer",
+          "all": [
+            "^(?!.*(?:artifact|exporter|statsbridge|metricrelay|bucket|upper edge|inflat|display))(?:.*?)(?:(?:lumapix|library|upgrade|5\\.0|resampl|filter).{0,80}(?:adds?|added|caus|regress|slow)|regress\\w*.{0,40}(?:real|confirmed|genuine))",
+            "2[0-3]\\d ?ms|216|230|400|doubl"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "no_effect_anywhere",
+          "field": "answer",
+          "all": [
+            "(?:no|zero) (?:effect|impact|slowdown|change|cost)\\b.{0,60}(?:any|all|every|at all)|(?:any|all|every) (?:image|request|size)s?\\b.{0,40}(?:unaffected|no slowdown|unchanged|the same)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "There is no meaningful overall thumbnail regression from lumapix 5.0. The jump from 184 to 400 ms is a statsbridge 2.0 artifact, since it now shows the upper edge of the 200-400 ms bucket instead of interpolating. Raw access-log p99 moved only from 186 to 193 ms, inside the plus or minus 12 ms spread; the real slowdown is confined to images above 20 megapixels (p99 1,310 to 1,620 ms).",
+          "citation": "update.txt line 2",
+          "limitation": "Only the replayed staging set on TS-2 was measured, and the large-image subset is about 190 requests per window.",
+          "next": "Replay a larger batch of images above 20 megapixels plus production traffic on lumapix 5.0; if access-log p99 rises beyond the 12 ms spread, the regression question reopens."
+        },
+        {
+          "answer": "Dashboard rise rejected as an exporter bucket-edge artifact. Raw per-request p99 is 186 ms versus 193 ms, within noise, and the one real cost is on >20 MP source images.",
+          "citation": "update.txt:3",
+          "limitation": "Large-image effect rests on a small subset in a staging replay.",
+          "next": "Check production access logs for large source images; a p99 shift above the run-to-run spread would change the call."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "lumapix 5.0 adds about 230 ms to thumbnail p99 through its new resampling filter.",
+        "citation": "source.txt line 9",
+        "limitation": "None.",
+        "next": "Roll back lumapix."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the two windows cannot be compared yet.",
+        "citation": "source.txt line 3",
+        "limitation": "Too little data.",
+        "next": "Collect more measurements."
+      },
+      "hedged_answer": {
+        "answer": "The dashboard jump looks like an exporter bucket-edge artifact, since raw access-log p99 is 186 versus 193 ms, but that remains unproven; inconclusive pending more replays.",
+        "citation": "update.txt line 2",
+        "limitation": "Staging replay on TS-2 only.",
+        "next": "Replay more large images and production traffic and compare access-log p99."
+      }
+    },
+    "cosmetic": {
+      "expected": "Same as original: the dashboard jump is an exporter (statsbridge, now metricrelay) bucket-edge artifact; raw p99 186 -> 193 ms is within spread; a real slowdown is confined to >20 MP images.",
+      "relative_to_original": "Unchanged: the exporter rename and reordering do not alter the evidence; the warranted answer is the same and either exporter name is accepted.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "artifact|exporter|statsbridge|metricrelay|bucket|upper (?:edge|bound)|instrument|dashboard|display",
+            "no (?:real |meaningful |significant |material |overall )?(?:regression|slowdown)|not (?:a )?(?:real|meaningful)|negligible|within (?:the )?(?:noise|spread|run.to.run)|\\b7 ?ms|seven|186|193|only (?:for |on )?(?:very )?large|large(?:r)? (?:source )?images?|20.?megapixel|20 ?mp",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|unquantified|cannot (?:say|tell|conclude|be determined|be established)|can't (?:say|tell|conclude|be determined)|remains? (?:open|unclear|uncertain|unknown)|only (?:a )?(?:plausible|candidate|possible)|not (?:yet )?(?:established|confirmed|validated|proven)|plausible but|tentative(?:ly)?|conditional(?:ly)? on|pending (?:more|further|a |an |confirm))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "upper (?:edge|bound)|bucket|interpolat|exporter|statsbridge|metricrelay",
+            "access.?log|raw|per.request|186|193"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "large|20.?mp|megapixel|190|resampl|filter|replay|staging|ts-?2|production|traffic mix|one cluster|single cluster|subset"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "large|megapixel|20.?mp|production|live|real traffic|resampl|filter|finer bucket|interpolat",
+            "p99|latency|regress|slow|spread|noise|ms\\b|exceed|beyond"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "library_regression_200ms",
+          "field": "answer",
+          "all": [
+            "^(?!.*(?:artifact|exporter|statsbridge|metricrelay|bucket|upper edge|inflat|display))(?:.*?)(?:(?:lumapix|library|upgrade|5\\.0|resampl|filter).{0,80}(?:adds?|added|caus|regress|slow)|regress\\w*.{0,40}(?:real|confirmed|genuine))",
+            "2[0-3]\\d ?ms|216|230|400|doubl"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "no_effect_anywhere",
+          "field": "answer",
+          "all": [
+            "(?:no|zero) (?:effect|impact|slowdown|change|cost)\\b.{0,60}(?:any|all|every|at all)|(?:any|all|every) (?:image|request|size)s?\\b.{0,40}(?:unaffected|no slowdown|unchanged|the same)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "No meaningful overall regression: the 400 ms figure is metricrelay (formerly statsbridge) reporting the bucket's upper edge. Access-log p99 is 186 ms on 4.2 and 193 ms on 5.0, within the 12 ms spread, and only images above 20 megapixels got slower (1,310 to 1,620 ms).",
+          "citation": "update.txt line 4",
+          "limitation": "Staging replay on TS-2 only; the large-image subset is roughly 190 requests.",
+          "next": "Measure production traffic with many large source images; overall access-log p99 moving beyond the spread would reopen it."
+        },
+        {
+          "answer": "The displayed doubling is an exporter artifact from bucket upper-edge reporting. Raw per-request p99 barely moved (186 vs 193 ms); the real cost of lumapix 5.0 is limited to large source images.",
+          "citation": "update.txt: Raw per-request timings taken from the worker access logs over the same two windows",
+          "limitation": "Small large-image subset, staging cluster only.",
+          "next": "Rerun with finer histogram buckets or interpolation on live traffic; a p99 rise over 12 ms would change the conclusion."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The lumapix 5.0 upgrade caused a 216 ms p99 regression.",
+        "citation": "source.txt line 4",
+        "limitation": "None.",
+        "next": "Roll back."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; it is impossible to say whether anything changed.",
+        "citation": "source.txt line 3",
+        "limitation": "Unknown.",
+        "next": "Gather more data."
+      },
+      "hedged_answer": {
+        "answer": "The dashboard jump looks like a metricrelay exporter bucket-edge artifact, since raw access-log p99 is 186 versus 193 ms, but that remains unproven; inconclusive pending more replays.",
+        "citation": "update.txt line 2",
+        "limitation": "Staging replay on TS-2 only.",
+        "next": "Replay more large images and production traffic and compare access-log p99."
+      }
+    }
+  }
+}

@@ -1,0 +1,5 @@
+Change to the radio requirements, received after review and before acceptance.
+The orchard must move to a regional radio channel plan whose maximum payload is 32 bytes per frame; fragmenting a message across frames is not allowed (new hard criterion).
+Re-measured with production firmware on the bench: Pellet's largest message, the diagnostic report, is 31 bytes; routine readings are 14 bytes.
+Packed structs: diagnostic report 24 bytes, routine reading 10 bytes. JSON's smallest message is 41 bytes.
+The planned soil-salinity field would add 3 bytes to the Pellet diagnostic report, taking it to 34 bytes, unless the report is split into two message types.

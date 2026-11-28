@@ -1,0 +1,5 @@
+Latency review addendum for Brindle release 7.4.
+The trace collector uses tail-based sampling: it keeps every request slower than 100 ms but only 2 percent of faster requests, so trace-derived percentiles over-weight slow requests.
+The server-side histogram stayed enabled during the after window; its full-population p99 for 7.4 was 86 ms over 1,203,000 requests.
+An interleaved test on the same 8 hosts, tracing toggled every hour for 48 hours, gave p99 84.5 ms with tracing off and 86.6 ms with tracing on (about 300,000 requests per arm).
+Only east-2 was measured; the other regions serve a different candidate mix and were not tested.

@@ -1,0 +1,11 @@
+Cold store CS-1, floor scale FS-3 check-weight log (synthetic test data; every name is invented)
+Scale FS-3 stands inside the freezer door. Each morning and afternoon a 500.0 kg reference weight set is weighed.
+day    time   FS-3 reading   reference
+11-02  07:30  503.1 kg       500.0 kg
+11-02  15:00  500.2 kg       500.0 kg
+11-03  07:30  502.8 kg       500.0 kg
+11-03  15:00  500.1 kg       500.0 kg
+11-05  07:30  503.4 kg       500.0 kg
+11-05  15:00  500.3 kg       500.0 kg
+Morning readings run 2.8 to 3.4 kg heavy; afternoon readings agree within 0.3 kg.
+The reference weight set was certified on 10-28 to within 0.05 kg.

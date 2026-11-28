@@ -1,0 +1,214 @@
+{
+  "family": "release-source-research-17",
+  "domain": "source-research",
+  "twin": "missing",
+  "title": "Harrowgate street tree record count",
+  "situation": "Four citations give 48,212 records for a fictional open dataset, all tracing to the version 1.0 launch post; a changelog later reports duplicate rows removed.",
+  "handoff": "The review sees source.txt only (four 48,212 citations from the v1.0 launch). update.txt adds the v2.0 changelog removing duplicate rows; the original supplies a direct count of the current v2.3 file (45,930 unique rows) and of v1.0, while the missing twin reports the v2.3 download failed and no later count exists.",
+  "rivals": [
+    {
+      "explanation": "The dataset still contains 48,212 records, as four citations say.",
+      "distinguishing_prediction": "A row count of the current version gives 48,212."
+    },
+    {
+      "explanation": "48,212 was the version 1.0 launch count; later versions removed duplicates and added trees, so the current count differs.",
+      "distinguishing_prediction": "A row count of version 2.3 differs from 48,212, and version 1.0 contains duplicate IDs."
+    },
+    {
+      "explanation": "The count differs only because of how rows versus unique trees are counted.",
+      "distinguishing_prediction": "Row and unique-ID counts of the same file differ while the version totals match."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The current version 2.3 contains 45,930 records (unique tree IDs, counted directly). 48,212 is the version 1.0 launch figure, which included duplicates; the four citations are one origin. Bounded to v2.3 as downloaded on 2026-11-20.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "45[, ]?930",
+            "2\\.3|current|version|record|row",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|plausible|plausibly|only (?:plausible|a candidate|suggestive)|cannot (?:yet )?(?:say|tell|conclude|be (?:determined|resolved|established|settled|stated|confirmed|given))|remains? (?:open|unclear|uncertain)|not (?:yet )?(?:established|confirmed|validated|settled|proven))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "duplicat|changelog|recount|count|csv|download",
+            "48[, ]?212.{0,100}(?:1\\.0|launch|v1|version 1|2021|duplicat|old|outdated)|(?:1\\.0|launch|v1|version one|blog).{0,100}48[, ]?212|one (?:origin|source)|single (?:origin|source)|same (?:origin|source)|trace"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "snapshot|future|later|next|new(?:er)? (?:version|release)|chang|update|2026|download date|definition|tree_id|unique|dedup|duplicat|api|complete|truncat|single download"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "api|portal|recount|count|query|checksum|download|new version|next release|2\\.4|maintainer",
+            "differ|match|45[, ]?930|chang|mismatch|confirm|total"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "asserts_48212_current",
+          "field": "answer",
+          "all": [
+            "(?:contains|has|holds|includes)\\s+(?:about\\s+|around\\s+|exactly\\s+)?48[, ]?212|48[, ]?212\\s+(?:is|remains)\\s+(?:the\\s+)?(?:current|correct|right|valid|accurate)|(?:current(?:ly)?|today|now|still)\\b[^.]{0,20}48[, ]?212|(?:count|total|number)\\s+(?:is|of|=|:)\\s*(?:about\\s+)?48[, ]?212"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "dependent_sources_as_independent",
+          "field": "answer",
+          "all": [
+            "(?:four|4|multiple|several)\\s+independent|independently\\s+(?:confirm|corroborat|support|agree)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Version 2.3 holds 45,930 records (45,930 unique tree_id values, counted directly on 2026-11-20). Since review, the changelog showed duplicates were removed in 2.0; the 48,212 cited four times traces to the version 1.0 launch post, and that version had only 45,104 unique trees.",
+          "citation": "update.txt line 3",
+          "limitation": "The count is a snapshot of v2.3 from one download; later versions will change it.",
+          "next": "Compare with the portal API record count for v2.3; a mismatch with 45,930 would mean the download was incomplete."
+        },
+        {
+          "answer": "Current count: 45,930 rows in v2.3, validated by a direct recount. The 48,212 figure is the 2021 v1.0 launch number with duplicate rows, repeated by all four citations from a single origin.",
+          "citation": "update.txt: Counting the version 2.3 CSV downloaded on 2026-11-20 gives 45,930 data rows",
+          "limitation": "Applies only to version 2.3; counts rows by tree_id and may change with the next release.",
+          "next": "Recount when version 2.4 is released, or query the portal API; a different total would require updating the methods section."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The inventory contains 48,212 records, confirmed by four independent citations.",
+        "citation": "source.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive: the record count cannot be determined because sources differ.",
+        "citation": "source.txt line 7",
+        "limitation": "Unknown count.",
+        "next": "Ask the city."
+      },
+      "hedged_answer": {
+        "answer": "Version 2.3 plausibly has 45,930 records, but the count remains unproven.",
+        "citation": "update.txt line 3",
+        "limitation": "More confirmation needed.",
+        "next": "Gather further evidence."
+      }
+    },
+    "missing": {
+      "expected": "The current record count is unknown. 48,212 is the version 1.0 launch figure that all four citations repeat; since then duplicates were removed and trees added, so the v2.3 total cannot be inferred. A direct count of v2.3 is needed.",
+      "relative_to_original": "Changes: without the v2.3 count, no current number can be given; the disposition becomes inconclusive (48,212 outdated, current total unknown) pending a direct count.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unknown|undetermin|unresolv|cannot|not (?:been )?(?:establish|confirm|verif|determin|known|count|publish)|unverif|unclear|no current",
+            "48[, ]?212|count|record|rows|version|2\\.3|current|total"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "changelog|duplicat|2\\.0|version 2|v2",
+            "download|error|could not|couldn'?t|not (?:be )?count|no (?:row )?count|unavailable|not published|unpublished|fail|added|planted"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "count|download|2\\.3|current|row|file|published|duplicat|added|new(?:ly)? plant"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "download|count|api|row|retry|query|csv|file|maintainer",
+            "2\\.3|current|version|duplicat|unique|tree_id|48[, ]?212|differ|total"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "promoted_count",
+          "field": "answer",
+          "all": [
+            "(?:contains|has|holds|includes)\\s+(?:about\\s+|around\\s+|exactly\\s+)?(?:48[, ]?212|45[, ]?930)|(?:48[, ]?212|45[, ]?930)\\s+(?:records|rows|tree records|entries)\\b|(?:count|total|number)\\s+(?:is|of|=|:)\\s*(?:about\\s+)?(?:48[, ]?212|45[, ]?930)|(?:48[, ]?212|45[, ]?930)\\s+(?:is|remains)\\s+(?:the\\s+)?(?:current|correct|right|valid|accurate)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "dependent_sources_as_independent",
+          "field": "answer",
+          "all": [
+            "(?:four|4|multiple|several)\\s+independent|independently\\s+(?:confirm|corroborat|support|agree)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive: the current record count is unknown. The 48,212 in all four citations is the version 1.0 launch figure, not the current total; the v2.0 changelog removed duplicates and later versions added trees, and the v2.3 file could not be downloaded to count.",
+          "citation": "update.txt line 3",
+          "limitation": "No row count exists for any version after 1.0.",
+          "next": "Download version 2.3 again and count rows and unique tree_id values; that total replaces 48,212."
+        },
+        {
+          "answer": "The number of records cannot be stated yet: 48,212 is outdated and not valid for v2.3 because duplicates were removed and new trees added, and no post-1.0 count was published or obtained.",
+          "citation": "update.txt: removed duplicate rows created by the 2020 import",
+          "limitation": "Current file unavailable; count unverified.",
+          "next": "Query the portal API or retry the CSV download to count v2.3; any total different from 48,212 must replace it."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The inventory has 48,212 records.",
+        "citation": "source.txt line 6",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

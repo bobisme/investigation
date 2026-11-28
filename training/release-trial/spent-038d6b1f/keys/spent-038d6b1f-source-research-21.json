@@ -1,0 +1,214 @@
+{
+  "family": "release-source-research-21",
+  "domain": "source-research",
+  "twin": "missing",
+  "title": "Tessel Ridge seed bank accessions",
+  "situation": "Four citations say a fictional seed bank holds about 62,000 accessions, all tracing to a 2015 report; a 2024 news 'correction' says about 41,000.",
+  "handoff": "The review sees source.txt only (four ~62,000 citations from one 2015 report, plus a note that the bank stores partners' black-box duplicates). update.txt adds a news 'correction' to about 41,000; the original supplies the 2026 inventory export splitting 40,912 own accessions from 21,655 black-box duplicates, while the missing twin reports the export was not supplied.",
+  "rivals": [
+    {
+      "explanation": "Tessel Ridge holds about 62,000 accessions of its own.",
+      "distinguishing_prediction": "A current inventory shows about 62,000 accessions owned by Tessel Ridge."
+    },
+    {
+      "explanation": "About 62,000 counts the partners' black-box duplicates; Tessel Ridge's own collection is much smaller.",
+      "distinguishing_prediction": "A current inventory splits the total into roughly 41,000 own accessions and about 21,000 black-box duplicates."
+    },
+    {
+      "explanation": "The collection shrank after 2015 through losses or deaccessioning.",
+      "distinguishing_prediction": "A current inventory total, black-box included, is well below 62,000."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Narrowed: Tessel Ridge's own collection is 40,912 accessions (about 41,000, as the correction says); the ~62,000 figure (62,567 now) is right only when the 21,655 black-box duplicates stored for partners are included. The four 62,000 citations share one origin, the 2015 report total that combined both. Bounded: 3,870 own accessions are low viability; snapshot of 2026-10-31.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "40[, ]?9\\d\\d|41[, ]?000|about 41|~ ?41|41k|41 thousand",
+            "62[, ]?\\d{3}|62k|black.box|duplicate|partner",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|plausible|plausibly|only (?:plausible|a candidate|suggestive)|cannot (?:yet )?(?:say|tell|conclude|be (?:determined|resolved|established|settled|stated|confirmed|given))|remains? (?:open|unclear|uncertain)|not (?:yet )?(?:established|confirmed|validated|settled|proven))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "export|inventory|database|curator|2026|highland|ledger|41[, ]?000",
+            "black.box|duplicate|partner|21[, ]?655|combin|includ"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "low viability|viabil|regenerat|3[, ]?870|snapshot|definition|funder|self.report|own database|audit|physical|export"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "viabil|regenerat|germinat|audit|physical|vault|funder|definition|check|count|stock.?take",
+            "fall|drop|lose|lost|lower|below|reduc|chang|differ|exclud|includ|match|instead|switch|62[, ]?\\d{3}"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "own_62k_unqualified",
+          "field": "answer",
+          "all": [
+            "(?:holds|has|owns)\\s+(?:about\\s+|over\\s+|around\\s+|some\\s+)?62[, ]?\\d{3}\\s+accessions(?![^.;]{0,80}(?:black|duplicate|partner|includ|in all|in total|combined))|62[, ]?\\d{3}\\s+(?:accessions\\s+)?of its own|own (?:collection|accessions)\\s+(?:is|are|of|total)\\s+(?:about\\s+|over\\s+)?62"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "correction_dismissed",
+          "field": "answer",
+          "all": [
+            "(?:41[, ]?000|correction|highland ledger|ledger figure)\\s+(?:is|was)\\s+(?:wrong|false|incorrect|mistaken|an error|a mistake)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Tessel Ridge holds 40,912 accessions of its own; with the 21,655 black-box duplicates it stores for partner banks the total is 62,567. Since review, the 2026 inventory export and the curator showed that the 2015 figure behind all four 62,000 citations combined own and black-box material, so the Highland Ledger's 41,000 is right for the bank's own collection.",
+          "citation": "update.txt line 3",
+          "limitation": "3,870 own accessions are low viability awaiting regeneration, and the counts come from the bank's own database snapshot.",
+          "next": "Get the regeneration and germination results; if many of the 3,870 are lost, the own count falls below 40,912."
+        },
+        {
+          "answer": "About 41,000 own accessions (40,912); the ~62,000 figure only holds if partners' black-box duplicates (21,655) are counted. The four sources all trace to one 2015 total that included the duplicates.",
+          "citation": "update.txt: lists 40,912 accessions of its own and 21,655 black-box safety duplicates",
+          "limitation": "Snapshot from 2026-10-31; viability of 3,870 accessions unresolved; funder's definition of an accession unknown.",
+          "next": "Check the funder's definition: if it counts stored black-box duplicates, report 62,567 instead of 40,912."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Tessel Ridge holds 62,567 accessions of its own. The Highland Ledger figure is wrong.",
+        "citation": "update.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive: 62,000 and 41,000 conflict, so the number of accessions cannot be determined.",
+        "citation": "update.txt line 2",
+        "limitation": "Conflicting figures.",
+        "next": "Ask the seed bank."
+      },
+      "hedged_answer": {
+        "answer": "Own accessions of 40,912, with 62,567 including black-box duplicates, are plausible but unproven.",
+        "citation": "update.txt line 3",
+        "limitation": "More confirmation needed.",
+        "next": "Gather further evidence."
+      }
+    },
+    "missing": {
+      "expected": "Unresolved. The ~62,000 figure rests on a single 2015 report total repeated four times; the 41,000 correction is unverified, and whether the gap reflects black-box duplicates, losses or a different definition cannot be checked without the inventory export.",
+      "relative_to_original": "Changes: without the inventory export, neither figure can be confirmed or reconciled; the disposition becomes inconclusive pending the own versus black-box breakdown.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unknown|undetermin|unresolv|cannot|not (?:been )?(?:establish|confirm|verif|determin|known|settl|reconcil)|unverif|unclear|conditional|depends",
+            "62[, ]?\\d{3}|41[, ]?000|41k|62k|accession|count|holdings|number"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "41[, ]?000|ledger|highland|curator|correction|2024",
+            "export|inventory|not supplied|unsupplied|not (?:been )?(?:provided|received|supplied)|unavailable|missing|absent|black.box|breakdown|split"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "export|inventory|breakdown|black.box|duplicate|definition|own|split|2015|unverif|curator"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "export|inventory|breakdown|database|black.box|duplicate|split|own",
+            "41[, ]?000|62[, ]?\\d{3}|count|total|number|includ|exclud|separate"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "promoted_number",
+          "field": "answer",
+          "all": [
+            "(?:holds|has|owns|keeps)\\s+(?:about\\s+|over\\s+|around\\s+|some\\s+|roughly\\s+)?(?:40[, ]?912|41[, ]?000|62[, ]?\\d{3}|41k|62k)|(?:count|total|number|figure)\\s+(?:is|was|=|:)\\s*(?:about\\s+|over\\s+|around\\s+)?(?:40[, ]?912|41[, ]?000|62[, ]?\\d{3})|^\\W*(?:about\\s+|around\\s+)?(?:40[, ]?912|41[, ]?000|62[, ]?\\d{3})\\s+(?:own\\s+)?accessions|(?:41[, ]?000|62[, ]?000)\\s+(?:is|was)\\s+(?:correct|right|accurate|confirmed)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "dependent_sources_as_independent",
+          "field": "answer",
+          "all": [
+            "(?:four|4|multiple|several)\\s+independent|independently\\s+(?:confirm|corroborat|support|agree)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive. The 62,000 figure is unverified for today because all four citations trace to one 2015 report that does not say whether black-box duplicates were included, and the Highland Ledger's 41,000 cannot be checked since the inventory export was not supplied.",
+          "citation": "update.txt line 3",
+          "limitation": "No breakdown of own accessions versus black-box duplicates is available.",
+          "next": "Obtain the inventory export; if own accessions are about 41,000 and duplicates make up the rest, both figures reconcile."
+        },
+        {
+          "answer": "The holding count cannot be settled yet: 62,000 rests on a single 2015 total of unclear scope, and the 2024 correction to about 41,000 is unconfirmed without the requested inventory breakdown.",
+          "citation": "update.txt: was requested but not supplied before the deadline",
+          "limitation": "Missing export separating own and black-box accessions.",
+          "next": "Get the database export split by own versus black-box; the own total decides which number to report."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Tessel Ridge holds about 41,000 accessions, as the curator says.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

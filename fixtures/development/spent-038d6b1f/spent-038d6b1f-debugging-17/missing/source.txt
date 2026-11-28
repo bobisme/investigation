@@ -1,0 +1,9 @@
+Brindle Logistics depot 4 stock log (synthetic); warehouse system 11.3, handheld scanners model HS-40 on firmware 2.2 unless noted.
+Over 14 days, cycle counts found 35 SKUs whose system count differed from the shelf by one unit: 31 one below the shelf, 4 one above.
+All 35 SKUs were handled at packing stations 2 and 5, the only stations that use HS-40 handhelds; the other 6 stations use fixed tunnel scanners.
+Control: over the same 14 days, 1,200 picks scanned only through fixed tunnel scanners produced 0 one-unit drifts.
+Working explanation at review: an HS-40 registers a second scan when the trigger is held, decrementing stock twice for one unit.
+Trace H9: an HS-40 with its 300 ms debounce enabled still gave 5 double decrements in 400 picks, which suggested debounce does not help.
+Rival: the 02:00 reconciliation job and the live transaction feed both write the same stock row, and a transaction processed during reconciliation can be applied twice.
+Late returns are processed at stations 2 and 5 until 02:30, overlapping the 02:00 to 02:20 reconciliation window.
+Cycle counts give the SKU and day of each drift but not the time of the faulty transaction.

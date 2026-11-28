@@ -1,0 +1,6 @@
+Follow-up note on the Fenmore report latency comparison.
+Replica RR-2 has been renamed report-replica-b (rename only; same host and configuration).
+In the replay, region-filtered queries rose from p99 1.6 s to 5.1 s, and date-range-only queries held at 1.8 s under both layouts.
+A replay of one identical captured set of 6,000 mid-month report queries on report-replica-b, run twice per index layout, gave p99 1.7 and 1.8 s with the composite index and 4.4 and 4.5 s with the single-column index.
+Leaving out days 26-30 from the production after window still gives p99 4.3 s (47,100 queries).
+The weekly operations digest repeats the same replay result (about 1.75 s versus 4.45 s), citing the run above.

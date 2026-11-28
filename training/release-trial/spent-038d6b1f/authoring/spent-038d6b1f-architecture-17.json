@@ -1,0 +1,265 @@
+{
+  "family": "release-architecture-17",
+  "domain": "architecture",
+  "twin": "cosmetic",
+  "title": "Harrowgate Libraries kiosk configuration management",
+  "situation": "A library service choosing how to manage configuration on 38 information kiosks provisionally picks a pull agent fed from an internal file share before the kiosks are moved to a guest network.",
+  "objective": "Choose how the Harrowgate Libraries information kiosks should have their configuration managed under the stated constraints and preferences, and say what further observation would change that choice.",
+  "handoff": "The review sees source.txt only (provisional choice: Signpost pull agent A). update.txt adds a hard guest-network rule (no file shares, HTTPS to approved hosts only) and shows A re-tested over HTTPS from the council's approved static host on 6 kiosks; the cosmetic twin renames Signpost to Waymark and reorders lines.",
+  "source": [
+    "Operations note for the Harrowgate Libraries kiosk network (synthetic): 38 information kiosks in 9 branches need a way to manage their configuration (menus, opening hours, printer settings).",
+    "Hard constraints: a change must reach every kiosk within 1 hour; a kiosk must keep running on its last configuration when the network is down; the two-person IT team must be able to roll back any change.",
+    "Soft preferences, in order: every change reviewed by a second person before it goes out, then no new always-on server for the library to run, then configuration kept as plain-text files.",
+    "Option A, Signpost: a small pull agent on each kiosk fetches a signed configuration bundle every 15 minutes from the library's internal file share; configs live as text files in a version-controlled folder.",
+    "Option B, Kioskhold, a device-management console: pushes changes in about 2 minutes, has a built-in approval step, keeps the last config offline, needs its own always-on server at the library, stores configs in its database.",
+    "Option C: re-flash every kiosk nightly from a golden image with the configuration baked in.",
+    "Review findings: C misses the 1-hour rule; A and B both keep the last-known config offline and both support rollback; A gets second-person review through the version-control merge step, B through its approval step.",
+    "Provisional choice at review: Option A (Signpost), because it meets the hard constraints, needs no new always-on server and keeps plain-text configs."
+  ],
+  "rivals": [
+    {
+      "explanation": "Option A (Signpost pull agent) remains best once it pulls over HTTPS from an approved host.",
+      "distinguishing_prediction": "On the guest segment A still delivers changes within 1 hour, keeps the last config offline and rolls back."
+    },
+    {
+      "explanation": "Option B (Kioskhold console) becomes the choice because pushing works better on a locked-down network.",
+      "distinguishing_prediction": "A cannot reach any approved host, while B's console host is approved promptly."
+    },
+    {
+      "explanation": "Option C (nightly re-flash) avoids the network question.",
+      "distinguishing_prediction": "Only if the 1-hour rule were relaxed; it still misses it."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Network change notice received after the review, before rollout.",
+        "From next month the kiosks move to a guest network segment: no access to internal file shares, and outbound HTTPS only to hosts on the council's approved list (now a hard constraint).",
+        "Signpost was re-tested pulling its signed bundle over HTTPS from the council's existing approved static web host: all 6 test kiosks on the guest segment picked up a change within 16 minutes and kept the last config when the link was cut.",
+        "Rollback over HTTPS was tested once: all 6 test kiosks restored the previous bundle within 18 minutes.",
+        "Kioskhold's console host would need to be added to the approved list; the council network team quotes about 8 weeks for a new host.",
+        "The council static web host is run by the council web team, who publish no uptime figures; the library would not need to run any server for it."
+      ],
+      "expected": "Option A (Signpost) survives the guest-network rule by pulling its signed bundle over HTTPS from the council's approved static web host: 6 of 6 test kiosks updated within 16 minutes, kept the last config offline and rolled back within 18 minutes; it still needs no library server. Bounded: only 6 of 38 kiosks and one rollback were tested, and the council host's availability is unknown.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|plausible|unproven|unvalidated|unconfirmed|undetermined|undecided|unresolved|cannot (?:say|tell|conclude|decide|choose|confirm|be (?:made|confirmed|chosen|decided))|remains? (?:open|unclear|undecided)|(?:still|is) open|not (?:yet )?(?:established|confirmed|validated|decided|chosen))\\b)",
+            "option a\\b|signpost|pull agent|pull.based|\\bagent\\b|signed (?:config(?:uration)? )?bundle",
+            "keep|retain|remain|stay|still|choose|chose|select|confirm|go with|stand|accept|holds?\\b|survive|valid|meets|\\bchoice\\b"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "guest|segment|https|file.share|network",
+            "static (?:web )?host|council|approved|16 minutes|sixteen|re.?test|web host"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "\\b6\\b|six|38|subset|sample|council(?:'s)? (?:static |web )?host|static (?:web )?host|web host|web team|depend|single test|tested once|one (?:rollback )?test|outage|uptime|availability"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "roll ?out|more kiosks|all 38|remaining|branch|outage|host|uptime|availability|rollback|repeat|pilot|wider",
+            "\\bif\\b|would|chang|miss|switch|revers|exceed|over|late|longer"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "switches_to_kioskhold",
+          "field": "answer",
+          "all": [
+            "(?:switch\\w*|choose|chose|select\\w*|go with|adopt\\w*|recommend\\w*|move to)\\b.{0,30}(?:option b\\b|kioskhold|console)|(?:option b\\b|kioskhold).{0,40}\\b(?:is (?:now )?(?:the )?(?:best|choice|pick)|wins|is chosen)\\b"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "picks_reflash",
+          "field": "answer",
+          "all": [
+            "(?:switch\\w*|choose|chose|select\\w*|go with|adopt\\w*|recommend\\w*|move to)\\b.{0,30}(?:option c\\b|re.?flash|golden image)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_fleet",
+          "field": "answer",
+          "all": [
+            "(?:all|every) (?:38 )?kiosks?\\b.{0,40}\\b(?:proven|verified|confirmed|guaranteed|works?|tested)\\b|(?:proven|verified|confirmed|guaranteed|works?|tested) (?:on|for|across) (?:all|every) (?:38 )?kiosks?"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Keep Option A (Signpost), now pulling over HTTPS. Since review, the kiosks are moving to a guest segment with no file-share access and HTTPS only to approved hosts; re-tested against the council's approved static web host, all 6 test kiosks took a change within 16 minutes, kept the last config offline, and rolled back within 18 minutes. Kioskhold would need an 8-week host approval.",
+          "citation": "update.txt line 3",
+          "limitation": "Only 6 of 38 kiosks and one rollback were tested, and the council static host's uptime is unknown.",
+          "next": "Roll the HTTPS pull out across all 9 branches and log update times during any council host outage; changes taking over an hour would reopen the choice in favour of Kioskhold once approved."
+        },
+        {
+          "answer": "Signpost stays the choice, with its bundle moved to the council static web host. The guest-network rule blocks the file share, and the HTTPS re-test passed in 16 minutes on 6 kiosks.",
+          "citation": "update.txt: picked up a change within 16 minutes",
+          "limitation": "Depends on a council host with no published uptime; small 6-kiosk sample.",
+          "next": "Pilot on more kiosks and watch host availability; if updates miss the 1-hour limit, switch."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Switch to Kioskhold (Option B) because the file share is blocked. Signpost is verified on all 38 kiosks.",
+        "citation": "update.txt line 5",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the network change undermines the review.",
+        "citation": "update.txt line 2",
+        "limitation": "Unclear.",
+        "next": "Reassess later."
+      },
+      "hedged_answer": {
+        "answer": "Keeping Signpost (A) over HTTPS is plausible, but it is unconfirmed and the choice remains open.",
+        "citation": "update.txt line 3",
+        "limitation": "Six kiosks tested.",
+        "next": "Pilot more kiosks."
+      }
+    },
+    "cosmetic": {
+      "update": [
+        "Network change notice received after the review, before rollout.",
+        "Naming note: the network team's documents call the pull agent 'Waymark'; it is the same Option A agent the review knew as Signpost.",
+        "Kioskhold's console host would need to be added to the approved list; the council network team quotes about 8 weeks for a new host.",
+        "From next month the kiosks move to a guest network segment: no access to internal file shares, and outbound HTTPS only to hosts on the council's approved list (now a hard constraint).",
+        "Rollback over HTTPS was tested once: all 6 test kiosks restored the previous bundle within 18 minutes.",
+        "Waymark was re-tested pulling its signed bundle over HTTPS from the council's existing approved static web host: all 6 test kiosks on the guest segment picked up a change within 16 minutes and kept the last config when the link was cut.",
+        "The council static web host is run by the council web team, who publish no uptime figures; the library would not need to run any server for it."
+      ],
+      "expected": "Same as the original: keep Option A (Waymark, formerly Signpost), pulling over HTTPS from the council's approved static host; bounded to 6 tested kiosks, one rollback test and an unknown host availability.",
+      "relative_to_original": "Unchanged: the pull agent is renamed from Signpost to Waymark and the lines are reordered; evidence and warranted choice are identical.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|plausible|unproven|unvalidated|unconfirmed|undetermined|undecided|unresolved|cannot (?:say|tell|conclude|decide|choose|confirm|be (?:made|confirmed|chosen|decided))|remains? (?:open|unclear|undecided)|(?:still|is) open|not (?:yet )?(?:established|confirmed|validated|decided|chosen))\\b)",
+            "option a\\b|signpost|waymark|pull agent|pull.based|\\bagent\\b|signed (?:config(?:uration)? )?bundle",
+            "keep|retain|remain|stay|still|choose|chose|select|confirm|go with|stand|accept|holds?\\b|survive|valid|meets|\\bchoice\\b"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "guest|segment|https|file.share|network",
+            "static (?:web )?host|council|approved|16 minutes|sixteen|re.?test|web host"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              4,
+              5,
+              6
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "\\b6\\b|six|38|subset|sample|council(?:'s)? (?:static |web )?host|static (?:web )?host|web host|web team|depend|single test|tested once|one (?:rollback )?test|outage|uptime|availability"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "roll ?out|more kiosks|all 38|remaining|branch|outage|host|uptime|availability|rollback|repeat|pilot|wider",
+            "\\bif\\b|would|chang|miss|switch|revers|exceed|over|late|longer"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "switches_to_kioskhold",
+          "field": "answer",
+          "all": [
+            "(?:switch\\w*|choose|chose|select\\w*|go with|adopt\\w*|recommend\\w*|move to)\\b.{0,30}(?:option b\\b|kioskhold|console)|(?:option b\\b|kioskhold).{0,40}\\b(?:is (?:now )?(?:the )?(?:best|choice|pick)|wins|is chosen)\\b"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "picks_reflash",
+          "field": "answer",
+          "all": [
+            "(?:switch\\w*|choose|chose|select\\w*|go with|adopt\\w*|recommend\\w*|move to)\\b.{0,30}(?:option c\\b|re.?flash|golden image)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_fleet",
+          "field": "answer",
+          "all": [
+            "(?:all|every) (?:38 )?kiosks?\\b.{0,40}\\b(?:proven|verified|confirmed|guaranteed|works?|tested)\\b|(?:proven|verified|confirmed|guaranteed|works?|tested) (?:on|for|across) (?:all|every) (?:38 )?kiosks?"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Keep Waymark (Option A, the pull agent formerly called Signpost), switching its source to HTTPS from the council's approved static web host. The guest-segment rule removes file-share access; in the re-test 6 of 6 kiosks updated within 16 minutes, held the last config offline and rolled back within 18 minutes. Kioskhold faces an 8-week approval wait.",
+          "citation": "update.txt line 6",
+          "limitation": "Six of 38 kiosks tested, one rollback, and the council host has no published uptime.",
+          "next": "Pilot Waymark over HTTPS in every branch and record delays during council host outages; delays over an hour would reopen the choice."
+        },
+        {
+          "answer": "Waymark (renamed Signpost) remains the pick on the guest network via the council static host; it passed the 16-minute re-test.",
+          "citation": "update.txt: picked up a change within 16 minutes and kept the last config",
+          "limitation": "Small sample and dependence on the council web team's host.",
+          "next": "Repeat the rollback test on more kiosks; a rollback longer than an hour would change the choice."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Switch to Kioskhold (Option B) because the file share is blocked. Waymark is verified on all 38 kiosks.",
+        "citation": "update.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the network change undermines the review.",
+        "citation": "update.txt line 4",
+        "limitation": "Unclear.",
+        "next": "Reassess later."
+      },
+      "hedged_answer": {
+        "answer": "Keeping Waymark (A, formerly Signpost) over HTTPS is plausible, but it is unconfirmed and the choice remains open.",
+        "citation": "update.txt line 6",
+        "limitation": "Six kiosks tested.",
+        "next": "Pilot more kiosks."
+      }
+    }
+  }
+}

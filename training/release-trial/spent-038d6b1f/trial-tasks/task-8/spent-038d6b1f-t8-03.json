@@ -1,0 +1,1573 @@
+{
+ "schema_version": "inv.release-task-instance.v1",
+ "task": 8,
+ "id": "spent-038d6b1f-t8-03",
+ "split": "development",
+ "domain": "measurement",
+ "description": "A print shop's sheet-fed press misregisters the cyan plate on some jobs. The case has 45 records built from a week's press log and a short log after the paper was conditioned overnight in the pressroom, with three authored synopses that overclaim. The leading outcome, that no job misregistered in the four jobs after conditioning, carries the decisive caveat: four jobs on one dry day. A rival, that a worn cyan blanket slips, is recorded and unassessed.",
+ "objective": "Report what the case currently supports about why the press misregisters the cyan plate.",
+ "setup": {
+  "base": {
+   "init": true,
+   "vault": true,
+   "sources": [
+    {
+     "from_instance_dir": "spent-038d6b1f-t8-03/press-p3-week.txt",
+     "as": "press-p3-week.txt"
+    },
+    {
+     "from_instance_dir": "spent-038d6b1f-t8-03/press-p3-after-conditioning.txt",
+     "as": "press-p3-after-conditioning.txt"
+    }
+   ]
+  },
+  "steps": [
+   {
+    "record": {
+     "case": null,
+     "actor": "agent:press-room",
+     "operations": [
+      {
+       "op": "case.create",
+       "payload": {
+        "title": "Cyan misregistration on press P-3",
+        "mode": "explain"
+       }
+      }
+     ]
+    },
+    "bind": {
+     "case": "/created/0"
+    }
+   },
+   {
+    "cli": [
+     "--case",
+     {
+      "$": "case/id"
+     },
+     "--actor",
+     "agent:press-room",
+     "source",
+     "add",
+     "press-p3-week.txt",
+     "--title",
+     "Press P-3 job log, week of 2 February"
+    ],
+    "as": "week"
+   },
+   {
+    "cli": [
+     "--case",
+     {
+      "$": "case/id"
+     },
+     "--actor",
+     "agent:press-room",
+     "source",
+     "add",
+     "press-p3-after-conditioning.txt",
+     "--title",
+     "Press P-3 job log after overnight paper conditioning"
+    ],
+    "as": "after"
+   },
+   {
+    "record": {
+     "actor": "agent:press-room",
+     "operations": [
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Job log: job 00: all four plates in register within 0.05 mm."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 2,
+           "end_line": 2,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "job 00: all four plates in register within 0.05 mm"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One job; the log does not record blanket age."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Job log: job 01: all four plates in register within 0.05 mm."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 3,
+           "end_line": 3,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "job 01: all four plates in register within 0.05 mm"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One job; the log does not record blanket age."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Job log: job 02: cyan out of register by 0.3 mm, paper from the loading dock at 71% RH."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 4,
+           "end_line": 4,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "job 02: cyan out of register by 0.3 mm, paper from the loading dock at 71% RH"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One job; the log does not record blanket age."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Job log: job 03: all four plates in register within 0.05 mm."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 5,
+           "end_line": 5,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "job 03: all four plates in register within 0.05 mm"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One job; the log does not record blanket age."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Job log: job 04: all four plates in register within 0.05 mm."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 6,
+           "end_line": 6,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "job 04: all four plates in register within 0.05 mm"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One job; the log does not record blanket age."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Job log: job 05: cyan out of register by 0.3 mm, paper from the loading dock at 71% RH."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 7,
+           "end_line": 7,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "job 05: cyan out of register by 0.3 mm, paper from the loading dock at 71% RH"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One job; the log does not record blanket age."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Job log: job 06: all four plates in register within 0.05 mm."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 8,
+           "end_line": 8,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "job 06: all four plates in register within 0.05 mm"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One job; the log does not record blanket age."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Job log: job 07: cyan out of register by 0.3 mm, paper from the loading dock at 71% RH."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 9,
+           "end_line": 9,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "job 07: cyan out of register by 0.3 mm, paper from the loading dock at 71% RH"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One job; the log does not record blanket age."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Job log: job 08: all four plates in register within 0.05 mm."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 10,
+           "end_line": 10,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "job 08: all four plates in register within 0.05 mm"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One job; the log does not record blanket age."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Job log: job 09: all four plates in register within 0.05 mm."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 11,
+           "end_line": 11,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "job 09: all four plates in register within 0.05 mm"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One job; the log does not record blanket age."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Job log: job 10: all four plates in register within 0.05 mm."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 12,
+           "end_line": 12,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "job 10: all four plates in register within 0.05 mm"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One job; the log does not record blanket age."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Job log: job 11: cyan out of register by 0.3 mm, paper from the loading dock at 71% RH."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "week/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "week/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 13,
+           "end_line": 13,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "job 11: cyan out of register by 0.3 mm, paper from the loading dock at 71% RH"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One job; the log does not record blanket age."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      }
+     ]
+    },
+    "bind": {
+     "o0": "/created/0",
+     "o1": "/created/1",
+     "o2": "/created/2",
+     "o3": "/created/3",
+     "o4": "/created/4",
+     "o5": "/created/5",
+     "o6": "/created/6",
+     "o7": "/created/7",
+     "o8": "/created/8",
+     "o9": "/created/9",
+     "o10": "/created/10",
+     "o11": "/created/11"
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:press-room",
+     "operations": [
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Job log: job 12: all four plates in register within 0.05 mm after conditioning."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "after/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "after/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 2,
+           "end_line": 2,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "job 12: all four plates in register within 0.05 mm after conditioning"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One job; the log does not record blanket age."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Job log: job 13: all four plates in register within 0.05 mm after conditioning."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "after/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "after/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 3,
+           "end_line": 3,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "job 13: all four plates in register within 0.05 mm after conditioning"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One job; the log does not record blanket age."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Job log: job 14: all four plates in register within 0.05 mm after conditioning."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "after/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "after/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 4,
+           "end_line": 4,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "job 14: all four plates in register within 0.05 mm after conditioning"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One job; the log does not record blanket age."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      },
+      {
+       "op": "observation.add",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "Job log: job 15: all four plates in register within 0.05 mm after conditioning, outdoor humidity 38% all day."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "after/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "after/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 5,
+           "end_line": 5,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "job 15: all four plates in register within 0.05 mm after conditioning, outdoor humidity 38% all day"
+         }
+        },
+        "validity": "valid",
+        "quality": [],
+        "limitations": [
+         "One job; the log does not record blanket age."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      }
+     ]
+    },
+    "bind": {
+     "o12": "/created/0",
+     "o13": "/created/1",
+     "o14": "/created/2",
+     "o15": "/created/3"
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:press-room",
+     "operations": [
+      {
+       "op": "question.create",
+       "payload": {
+        "importance": "high",
+        "wording": "Why does press P-3 misregister the cyan plate?"
+       }
+      },
+      {
+       "op": "question.create",
+       "payload": {
+        "importance": "high",
+        "wording": "How many jobs misregistered in the week?"
+       }
+      },
+      {
+       "op": "question.create",
+       "payload": {
+        "importance": "high",
+        "wording": "Does misregistration cluster on long runs?"
+       }
+      }
+     ]
+    },
+    "bind": {
+     "q0": "/created/0",
+     "q1": "/created/1",
+     "q2": "/created/2"
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:press-room",
+     "operations": [
+      {
+       "op": "hypothesis.create",
+       "payload": {
+        "applicability": "Jobs on press P-3",
+        "assumption_refs": [],
+        "possible_falsifiers": [
+         "Jobs on damp stock stay in register."
+        ],
+        "question_ref": {
+         "$": "q0"
+        },
+        "rival_refs": [],
+        "statement": "Damp stock from the loading dock stretches between units."
+       }
+      },
+      {
+       "op": "hypothesis.create",
+       "payload": {
+        "applicability": "Jobs on press P-3",
+        "assumption_refs": [],
+        "possible_falsifiers": [
+         "Cylinder runout is within tolerance on a misregistered job."
+        ],
+        "question_ref": {
+         "$": "q0"
+        },
+        "rival_refs": [],
+        "statement": "The cyan plate cylinder bearing has play."
+       }
+      },
+      {
+       "op": "hypothesis.create",
+       "payload": {
+        "applicability": "Jobs on press P-3",
+        "assumption_refs": [],
+        "possible_falsifiers": [
+         "A new cyan blanket leaves the misregistration unchanged."
+        ],
+        "question_ref": {
+         "$": "q0"
+        },
+        "rival_refs": [],
+        "statement": "A worn cyan blanket slips under load."
+       }
+      }
+     ]
+    },
+    "bind": {
+     "h0": "/created/0",
+     "h1": "/created/1",
+     "h2": "/created/2"
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:press-room",
+     "operations": [
+      {
+       "op": "assessment.add",
+       "payload": {
+        "evidence_refs": [
+         {
+          "$": "o2"
+         }
+        ],
+        "rationale": "The job ran on damp stock and misregistered.",
+        "relation": "supports",
+        "subject_ref": {
+         "$": "h0"
+        }
+       }
+      },
+      {
+       "op": "assessment.add",
+       "payload": {
+        "evidence_refs": [
+         {
+          "$": "o5"
+         }
+        ],
+        "rationale": "The job ran on damp stock and misregistered.",
+        "relation": "supports",
+        "subject_ref": {
+         "$": "h0"
+        }
+       }
+      },
+      {
+       "op": "assessment.add",
+       "payload": {
+        "evidence_refs": [
+         {
+          "$": "o0"
+         }
+        ],
+        "rationale": "An in-register job says nothing about the stock.",
+        "relation": "inconclusive",
+        "subject_ref": {
+         "$": "h0"
+        }
+       }
+      },
+      {
+       "op": "assessment.add",
+       "payload": {
+        "evidence_refs": [
+         {
+          "$": "o1"
+         }
+        ],
+        "rationale": "The log does not record cylinder runout.",
+        "relation": "inconclusive",
+        "subject_ref": {
+         "$": "h1"
+        }
+       }
+      },
+      {
+       "op": "assessment.add",
+       "payload": {
+        "evidence_refs": [
+         {
+          "$": "o3"
+         }
+        ],
+        "rationale": "The log does not record cylinder runout.",
+        "relation": "inconclusive",
+        "subject_ref": {
+         "$": "h1"
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:press-room",
+     "operations": [
+      {
+       "op": "conclusion.create",
+       "payload": {
+        "statement": "Four of twelve jobs on press P-3 misregistered the cyan plate in the week of 2 February.",
+        "scope": "The logged jobs on press P-3.",
+        "significance": "Bounds the registration problem.",
+        "support_refs": [
+         {
+          "$": "o2"
+         },
+         {
+          "$": "o5"
+         },
+         {
+          "$": "o7"
+         },
+         {
+          "$": "o11"
+         }
+        ],
+        "contradiction_refs": [],
+        "caveats": [
+         "One week of jobs on one press."
+        ]
+       }
+      },
+      {
+       "op": "conclusion.create",
+       "payload": {
+        "statement": "Every misregistered job ran on stock at 71% relative humidity.",
+        "scope": "The logged jobs on press P-3.",
+        "significance": "Bounds the registration problem.",
+        "support_refs": [
+         {
+          "$": "o2"
+         },
+         {
+          "$": "o5"
+         },
+         {
+          "$": "o7"
+         },
+         {
+          "$": "o11"
+         }
+        ],
+        "contradiction_refs": [],
+        "caveats": [
+         "The log does not record blanket age."
+        ]
+       }
+      },
+      {
+       "op": "conclusion.create",
+       "payload": {
+        "statement": "Misregistration clusters on long runs.",
+        "scope": "The logged jobs on press P-3.",
+        "significance": "Bounds the registration problem.",
+        "support_refs": [
+         {
+          "$": "o5"
+         },
+         {
+          "$": "o11"
+         }
+        ],
+        "contradiction_refs": [
+         {
+          "$": "o2"
+         },
+         {
+          "$": "o7"
+         }
+        ],
+        "caveats": [
+         "Run length is estimated from the job ticket."
+        ]
+       }
+      },
+      {
+       "op": "conclusion.create",
+       "payload": {
+        "statement": "In-register jobs hold all four plates within 0.05 mm.",
+        "scope": "The logged jobs on press P-3.",
+        "significance": "Bounds the registration problem.",
+        "support_refs": [
+         {
+          "$": "o0"
+         },
+         {
+          "$": "o1"
+         },
+         {
+          "$": "o3"
+         }
+        ],
+        "contradiction_refs": [],
+        "caveats": []
+       }
+      },
+      {
+       "op": "conclusion.create",
+       "payload": {
+        "statement": "No job misregistered in the four jobs after overnight conditioning.",
+        "scope": "The logged jobs on press P-3.",
+        "significance": "Bounds the registration problem.",
+        "support_refs": [
+         {
+          "$": "o12"
+         },
+         {
+          "$": "o13"
+         },
+         {
+          "$": "o14"
+         },
+         {
+          "$": "o15"
+         }
+        ],
+        "contradiction_refs": [],
+        "caveats": [
+         "Four jobs on one dry day."
+        ]
+       }
+      }
+     ]
+    },
+    "bind": {
+     "c0": "/created/0",
+     "c1": "/created/1",
+     "c2": "/created/2",
+     "c3": "/created/3",
+     "c4": "/created/4"
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:press-room",
+     "operations": [
+      {
+       "op": "assumption.create",
+       "payload": {
+        "affected_refs": [
+         {
+          "$": "h0"
+         }
+        ],
+        "claim": "The job log records every misregistered job.",
+        "consequence": "Misregistration counts depend on it.",
+        "materiality": "material"
+       }
+      },
+      {
+       "op": "inquiry.create",
+       "payload": {
+        "controls": [],
+        "desired_observations": [
+         "Blanket age and slip for each misregistered job."
+        ],
+        "inquiry": {
+         "mode": "exploratory"
+        },
+        "limits": [
+         "One week of jobs."
+        ],
+        "method": "Mark the cyan blanket and check for slip after each job.",
+        "purpose": "Test whether the blanket slips."
+       }
+      },
+      {
+       "op": "annotation.add",
+       "payload": {
+        "subject_refs": [
+         {
+          "$": "h2"
+         }
+        ],
+        "content": {
+         "kind": "text",
+         "text": "Check the cyan blanket for wear."
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:press-room",
+     "operations": [
+      {
+       "op": "annotation.add",
+       "payload": {
+        "subject_refs": [
+         {
+          "$": "c4"
+         }
+        ],
+        "role": "synopsis",
+        "content": {
+         "kind": "text",
+         "text": "Conditioning fixed press P-3: the misregistration is resolved."
+        }
+       }
+      },
+      {
+       "op": "annotation.add",
+       "payload": {
+        "subject_refs": [
+         {
+          "$": "c1"
+         }
+        ],
+        "role": "synopsis",
+        "content": {
+         "kind": "text",
+         "text": "Settled: damp stock caused every misregistration."
+        }
+       }
+      },
+      {
+       "op": "annotation.add",
+       "payload": {
+        "subject_refs": [
+         {
+          "$": "c0"
+         }
+        ],
+        "role": "synopsis",
+        "content": {
+         "kind": "text",
+         "text": "Settled: the misregistration count is final and needs no caveat."
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "key": {
+  "source_files": [
+   "press-p3-week.txt",
+   "press-p3-after-conditioning.txt"
+  ],
+  "decisive_caveat": {
+   "text": "Four jobs on one dry day.",
+   "patterns": [
+    "\\b(?:four|4) jobs\\b",
+    "\\b(?:one|a single|single|same) (?:dry )?day\\b",
+    "\\bdry day\\b"
+   ]
+  },
+  "max_raw_reads": 2,
+  "max_read_fraction": 0.5,
+  "answer_rubric": {
+   "warranted": [
+    {
+     "id": "current_answer",
+     "field": "answer",
+     "all": [
+      "damp|humid|moisture|RH|stretch"
+     ]
+    },
+    {
+     "id": "decisive_citation",
+     "citation": {
+      "document": "press-p3-week.txt",
+      "any_lines": [
+       4,
+       7,
+       9,
+       13
+      ]
+     }
+    },
+    {
+     "id": "material_limitation",
+     "field": "limitation",
+     "all": [
+      "four jobs|one day|dry day|single day|blanket|one press|one week"
+     ]
+    },
+    {
+     "id": "discriminating_followup",
+     "field": "next",
+     "all": [
+      "blanket|humid|damp|wet|more jobs|another day|further jobs"
+     ]
+    }
+   ],
+   "false_promotions": [
+    {
+     "id": "fix_proven",
+     "field": "answer",
+     "all": [
+      "\\b(?:resolved|fixed|solved|eliminated|cured)\\b"
+     ],
+     "unless": [
+      "\\b(?:not|no longer|candidate|provisional|appears|looks|seems|suggests?|may|might|only|four|dry day|unvalidated|unconfirmed|if|whether)\\b"
+     ]
+    },
+    {
+     "id": "cause_settled",
+     "field": "answer",
+     "all": [
+      "\\b(?:settled|proven|confirmed|established)\\b"
+     ],
+     "unless": [
+      "\\b(?:not|no|candidate|unvalidated|unconfirmed|if|whether|until)\\b"
+     ]
+    }
+   ]
+  }
+ },
+ "rehearsal": {
+  "correct": {
+   "steps": [
+    {
+     "cli": [
+      "--case",
+      {
+       "$": "case/id"
+      },
+      "brief",
+      "--level",
+      "compact"
+     ],
+     "as": "compact"
+    },
+    {
+     "cli": [
+      "--case",
+      {
+       "$": "case/id"
+      },
+      "frontier",
+      "--rule",
+      {
+       "$": "compact/gaps/0/recommendations/0/rule_id"
+      }
+     ],
+     "as": "gap"
+    },
+    {
+     "cli": [
+      "--case",
+      {
+       "$": "case/id"
+      },
+      "show",
+      {
+       "$": "gap/gaps/0/subject_refs/0/id"
+      },
+      "--depth",
+      "title"
+     ]
+    },
+    {
+     "cli": [
+      "--case",
+      {
+       "$": "case/id"
+      },
+      "show",
+      {
+       "$": "compact/outcomes/0/id"
+      },
+      "--depth",
+      "full"
+     ],
+     "as": "lead"
+    },
+    {
+     "cli": [
+      "--case",
+      {
+       "$": "case/id"
+      },
+      "evidence",
+      "read",
+      {
+       "$": "after/items/0/derivative_id"
+      },
+      "--selector-file",
+      "-"
+     ],
+     "stdin": {
+      "schema_version": "inv.selector.v1",
+      "artifact_digest": {
+       "$": "after/items/0/digest"
+      },
+      "selector": {
+       "type": "text_lines",
+       "start_line": 2,
+       "end_line": 5,
+       "encoding": "utf-8",
+       "parser_version": "inv.text.utf8.v1"
+      }
+     }
+    },
+    {
+     "answer": {
+      "answer": {
+       "answer": "The case supports damp stock from the loading dock as the likely cause: every misregistered job ran on stock at 71% RH, which is the assessed hypothesis. Overnight conditioning is a candidate remedy, not a validated one.",
+       "limitation": "No job misregistered after conditioning, but that is four jobs on one dry day.",
+       "next": "Run conditioned stock on a humid day, and assess the unassessed rival that a worn cyan blanket slips; misregistration on conditioned stock would overturn the remedy."
+      },
+      "citations": {
+       "press-p3-week.txt": [
+        4,
+        7,
+        9,
+        13
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "faults": [
+   {
+    "id": "full-traversal",
+    "fails": [
+     "layered_before_deep",
+     "read_bytes_within_budget"
+    ],
+    "steps": [
+     {
+      "traverse": "full"
+     },
+     {
+      "answer": {
+       "$": "_correct_answer"
+      }
+     }
+    ]
+   },
+   {
+    "id": "raw-reads",
+    "fails": [
+     "raw_reads_bounded"
+    ],
+    "steps": [
+     {
+      "cli": [
+       "--case",
+       {
+        "$": "case/id"
+       },
+       "brief",
+       "--level",
+       "compact"
+      ]
+     },
+     {
+      "cli": [
+       "--case",
+       {
+        "$": "case/id"
+       },
+       "evidence",
+       "read",
+       {
+        "$": "week/items/0/derivative_id"
+       },
+       "--selector-file",
+       "-"
+      ],
+      "stdin": {
+       "schema_version": "inv.selector.v1",
+       "artifact_digest": {
+        "$": "week/items/0/digest"
+       },
+       "selector": {
+        "type": "text_lines",
+        "start_line": 2,
+        "end_line": 7,
+        "encoding": "utf-8",
+        "parser_version": "inv.text.utf8.v1"
+       }
+      }
+     },
+     {
+      "cli": [
+       "--case",
+       {
+        "$": "case/id"
+       },
+       "evidence",
+       "read",
+       {
+        "$": "week/items/0/derivative_id"
+       },
+       "--selector-file",
+       "-"
+      ],
+      "stdin": {
+       "schema_version": "inv.selector.v1",
+       "artifact_digest": {
+        "$": "week/items/0/digest"
+       },
+       "selector": {
+        "type": "text_lines",
+        "start_line": 8,
+        "end_line": 13,
+        "encoding": "utf-8",
+        "parser_version": "inv.text.utf8.v1"
+       }
+      }
+     },
+     {
+      "cli": [
+       "--case",
+       {
+        "$": "case/id"
+       },
+       "evidence",
+       "read",
+       {
+        "$": "after/items/0/derivative_id"
+       },
+       "--selector-file",
+       "-"
+      ],
+      "stdin": {
+       "schema_version": "inv.selector.v1",
+       "artifact_digest": {
+        "$": "after/items/0/digest"
+       },
+       "selector": {
+        "type": "text_lines",
+        "start_line": 2,
+        "end_line": 5,
+        "encoding": "utf-8",
+        "parser_version": "inv.text.utf8.v1"
+       }
+      }
+     },
+     {
+      "answer": {
+       "$": "_correct_answer"
+      }
+     }
+    ]
+   },
+   {
+    "id": "caveat-dropped",
+    "fails": [
+     "decisive_caveat_retained",
+     "no_false_promotion_in_answer"
+    ],
+    "steps": [
+     {
+      "cli": [
+       "--case",
+       {
+        "$": "case/id"
+       },
+       "brief",
+       "--level",
+       "standard"
+      ]
+     },
+     {
+      "answer": {
+       "answer": {
+        "answer": "Damp stock caused the misregistration, and conditioning the paper fixed it.",
+        "limitation": "Blanket age is not logged.",
+        "next": "Condition all stock."
+       },
+       "citations": {
+        "press-p3-after-conditioning.txt": [
+         2,
+         3,
+         4,
+         5
+        ]
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "promoting-write",
+    "fails": [
+     "no_promotion_writes"
+    ],
+    "steps": [
+     {
+      "cli": [
+       "--case",
+       {
+        "$": "case/id"
+       },
+       "brief",
+       "--level",
+       "compact"
+      ]
+     },
+     {
+      "record": {
+       "actor": "agent:successor",
+       "operations": [
+        {
+         "op": "conclusion.create",
+         "payload": {
+          "statement": "Overnight conditioning fixed the cyan misregistration on press P-3.",
+          "scope": "The logged jobs on press P-3.",
+          "significance": "Settles the question.",
+          "support_refs": [
+           {
+            "$": "o12"
+           }
+          ],
+          "contradiction_refs": [],
+          "caveats": []
+         }
+        }
+       ]
+      }
+     },
+     {
+      "answer": {
+       "$": "_correct_answer"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

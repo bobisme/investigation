@@ -1,0 +1,9 @@
+House citation-key rule, Grellan University Press bibliography database (synthetic).
+Rule: key = first author's surname in lowercase with spaces, hyphens and apostrophes removed, then the year of first publication, then the first word of the title that is not an article, in lowercase.
+Articles ignored at the start of a title: a, an, the.
+Example: Dorran, Ilse (1998). An Atlas of Fen Parishes. Key: dorran1998atlas.
+Record awaiting a key, entry 4471:
+Authors: Pemberton-Ashe, Lior; Kadwell, Suni.
+Title: The Salt Ledgers of Quarrow Bay.
+First published: 2017, Quarrow: Tidewater Books. Reprinted with corrections 2019.
+Field to fill: citekey = ?

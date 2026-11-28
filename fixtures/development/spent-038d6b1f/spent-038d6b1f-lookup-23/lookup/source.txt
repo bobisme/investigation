@@ -1,0 +1,14 @@
+Rollout plan RP-12 (synthetic): move the Brindle checkout route from the ledger-v1 backend to ledger-v2.
+Phase 1: ledger-v1 weight 90, ledger-v2 weight 10 (live since 2026-11-02).
+Phase 2: ledger-v1 weight 75, ledger-v2 weight 25.
+Phase 3: ledger-v1 weight 50, ledger-v2 weight 50.
+Phase 4: ledger-v2 weight 100; ledger-v1 removed from the route.
+Rule: weights on a route sum to 100. Only weight values change between phases; hosts, ports and timeouts stay the same.
+Approval record 2026-11-20: Phase 2 approved. Phase 3 and Phase 4 await a later review.
+Current file gateway/routes/checkout.yaml:
+route: /checkout
+  - backend: ledger-v1.internal:8443
+    weight: 90
+  - backend: ledger-v2.internal:8443
+    weight: 10
+  timeout_ms: 2500

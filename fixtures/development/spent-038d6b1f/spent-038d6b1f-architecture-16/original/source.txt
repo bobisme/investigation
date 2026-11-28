@@ -1,0 +1,8 @@
+Design note for Brannock and Hale, a small food wholesaler (synthetic): generating about 2,500 invoice PDFs a month from the order system.
+Hard constraints: each invoice must be produced within 5 minutes of dispatch; output must match the current printed layout; it must run without a dedicated developer once set up.
+Soft preferences, in order: lowest monthly cost, then layout changes possible by office staff, then no new servers.
+Option A, Folioline, a hosted document-rendering service: 0.02 per document (about 50 a month), a template editor for office staff, results in about 20 seconds.
+Option B, a template-to-PDF library added to the existing order server: no fees, layout changes need a contractor (about 2 hours each, a few times a year), results in 3 seconds.
+Option C, the accounting package's built-in invoice module: 35 per month add-on, office staff can edit the layout, invoices are produced in batches every 15 minutes.
+Layout check: A and B reproduced the current invoice exactly on a test of 50 invoices; C cannot place the delivery-route code in the header.
+Provisional choice at review: Option B, because it meets the hard constraints at the lowest cost on the existing server; C misses the 5-minute rule and the layout.

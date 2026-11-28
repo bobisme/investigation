@@ -1,0 +1,9 @@
+Marrowgate core lab tip-pickup log (synthetic); liquid handler LH-3 with an 8-channel head, method version 2.4 unless noted.
+Over 9 working days, 46 of 3,840 tip pickups were missed: the channel rose without a tip and the pressure check flagged it.
+Every missed pickup used tips from rack lot R-131; lot R-118 was also in use on those days.
+Control: 960 pickups on LH-3 with lot R-118 tips, same method, produced 0 misses; all of these runs were scheduled before 11:00.
+Deck temperature ranged from 21 to 27 C over the day; 38 of the 46 misses happened after 13:00, when the deck was above 25 C.
+Trace P5: 960 pickups with lot R-131 tips produced 0 misses, which seemed to clear the tip lot.
+Working explanation at review: thermal expansion shifts the Z-axis home, so on warm afternoons the head stops short of the tip collar.
+The Z-axis home was last calibrated at 09:30 on day 1, at a deck temperature of 22 C.
+Lot R-131 comes from a new tip supplier; its certificate states the nominal collar diameter but gives no measured values.

@@ -1,0 +1,6 @@
+Grower's note, greenhouse 3 (synthetic test data)
+A booster pump held the east bench line at 3.0 bar from 2026-09-09 05:00 to 2026-09-12 20:00.
+The line gauge read 3.0 bar at 06:00 on all three booster mornings.
+Valve V-4 still failed to open at 06:00 on all three booster mornings, for 7 to 8 minutes each time.
+Controller CT-1 runs its daily clock sync and relay self-test at 06:00.
+Nobody has checked whether the self-test holds the V-4 relay open-circuit while it runs.

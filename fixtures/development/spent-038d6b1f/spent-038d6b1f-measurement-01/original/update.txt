@@ -1,0 +1,5 @@
+Follow-up note on the Pinewick thumbnail latency comparison.
+statsbridge 2.0 reports a percentile as the upper edge of the histogram bucket that contains it (edges 100, 200, 400, 800 ms) instead of interpolating as 1.x did, so any true p99 between 200 and 400 ms displays as 400 ms.
+Raw per-request timings from the worker access logs, same windows: p99 186 ms with lumapix 4.2 (n=48,200) and 193 ms with lumapix 5.0 (n=47,900).
+Requests with source images above 20 megapixels: p99 1,310 ms with 4.2 and 1,620 ms with 5.0 (about 190 requests per window).
+The access-log timing code did not change between the windows.

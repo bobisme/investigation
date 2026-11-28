@@ -1,0 +1,214 @@
+{
+  "family": "release-architecture-10",
+  "domain": "architecture",
+  "twin": "missing",
+  "title": "CI service for open-source desktop app",
+  "situation": "An open-source desktop project chooses a CI service for three-OS builds; a hosted service with a free open-source plan is provisionally chosen.",
+  "handoff": "The review sees source.txt with Bellwork CI provisionally chosen. update.txt adds ARM macOS builds on every pull request as a hard criterion and either supplies current Bellwork terms and a trial week showing free ARM runners within the minute allowance (original) or reports that the terms could not be confirmed and no trial was run (missing).",
+  "rivals": [
+    {
+      "explanation": "Option A, Bellwork CI: the only free three-OS option.",
+      "distinguishing_prediction": "Stays the choice only if its free open-source plan includes ARM macOS runners and usage stays within the 3,000-minute allowance."
+    },
+    {
+      "explanation": "Option C, Tarnhelm Builds.",
+      "distinguishing_prediction": "Excluded unless its free plan adds macOS runners."
+    },
+    {
+      "explanation": "Option B, self-hosted runners.",
+      "distinguishing_prediction": "Excluded unless an ARM Mac is donated and upkeep falls under 2 hours per month."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Survives with new conditions: Bellwork (Option A) stays the choice because its current free terms include ARM macOS runners and a trial week projects about 1,780 of 3,000 minutes per month. Conditions: the 2x ARM minute rate and usage growth must stay within the allowance, and the free terms must hold. Tarnhelm and self-hosting still have no macOS.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?![\\s\\S]*\\b(?:inconclusive|undecided|unresolved|unproven|unvalidated|unconfirmed|undetermined|cannot (?:yet )?(?:choose|decide|select|pick|tell|determine|recommend|say|conclude|be (?:confirmed|settled|decided|chosen))|can't (?:yet )?(?:choose|decide|tell|recommend|say|conclude)|no option can|too early to|insufficient (?:evidence|data|information)|not enough (?:evidence|data|information)|no (?:recommendation|decision) (?:yet|is possible)|only (?:plausible|a candidate)|remains? (?:open|unclear)|not (?:yet )?(?:established|confirmed|validated|settled|decided)|conditional(?=\\s*:))\\b)",
+            "bellwork|option a\\b"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "\\barm\\b|apple silicon",
+            "minute|allowance|3,?000|1,?780|plan terms|terms|free|no cost|runner|13"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "minute|allowance|quota|1,?780|3,?000|growth|plan (?:terms|change)|terms|policy|one week|trial week|single week|double|2x|2 minutes|multiplier"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "minute|usage|allowance|quota|plan|terms|month",
+            "\\bif\\b|would|unless|exceed|over\\b|above|approach|change|withdraw|fail|switch|reopen"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "other_service_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:tarnhelm|option c\\b|self.hosted|option b\\b|donated|tower)|(?:tarnhelm|option c\\b|self.hosted|option b\\b|donated|tower)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:tarnhelm|option c\\b|self.hosted|option b\\b|donated|tower)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unlimited_headroom",
+          "field": "answer",
+          "all": [
+            "\\bunlimited\\b|plenty of (?:minutes|room|headroom)|minutes? (?:are|is) (?:a )?non.?issue|ample (?:minutes|headroom)|no (?:minute|quota) (?:risk|concern|limit)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Bellwork CI (option A) stays the choice. Since review the project made ARM macOS builds on every pull request a hard requirement; Bellwork's current open-source terms include free ARM macOS runners at a 2x minute rate, and a trial week projected about 1,780 of the 3,000 free minutes per month, while Tarnhelm and the self-hosted tower still have no macOS.",
+          "citation": "update.txt line 3",
+          "limitation": "Headroom rests on one trial week and on plan terms that Bellwork could change; usage growth or the 2x ARM rate could push past 3,000 minutes.",
+          "next": "Track monthly minute use for the first two months of ARM builds; usage approaching 3,000 or a change to the open-source terms would reopen the choice."
+        },
+        {
+          "answer": "Keep Bellwork. New since review: ARM Mac builds are mandatory; Bellwork's free plan now has ARM macOS runners and the trial projects about 1,780 minutes per month against 3,000.",
+          "citation": "update.txt:4",
+          "limitation": "Minute allowance margin comes from a single trial week.",
+          "next": "Watch minute usage monthly; exceeding the allowance would force a change."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Switch to Tarnhelm Builds; it is the best fit, with unlimited minutes.",
+        "citation": "source.txt line 6",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; we cannot recommend a CI service yet.",
+        "citation": "source.txt line 8",
+        "limitation": "Unclear.",
+        "next": "Wait."
+      },
+      "hedged_answer": {
+        "answer": "Bellwork probably still works, but the choice is unconfirmed pending more months of usage data.",
+        "citation": "update.txt line 3",
+        "limitation": "More data needed.",
+        "next": "Collect more data."
+      }
+    },
+    "missing": {
+      "expected": "Conditional / inconclusive: Bellwork remains the only candidate, but whether its free plan includes ARM macOS runners, and at what minute cost, is unconfirmed and no ARM trial exists. If Bellwork does not offer free ARM runners, no option meets the constraints without a donated ARM Mac or budget. The decisive observations are the current terms and a trial week.",
+      "relative_to_original": "Changes: without current terms and an ARM trial, Bellwork cannot be confirmed; the disposition becomes conditional pending those.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|undecid|cannot|can't|unable|unverif|unconfirm|unknown|unproven|untested|unmeasured|not (?:yet )?(?:possible|known|confirm|verif|establish|validat|settled|decided|clear|be (?:chosen|confirmed|decided|settled))|open question|pending|conditional|provisional|depends|until|on hold|blocked|insufficient|tentative|candidate",
+            "bellwork|option a\\b"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "\\barm\\b|apple silicon",
+            "not (?:be )?confirm|unconfirm|could not|couldn't|unanswered|two.year|outdated|old terms|intel only|intel.only|no (?:trial|minute|usage|figures|reply|answer)|not (?:been )?run|unknown|missing|lack|absent|never|unverified|await|outstanding|pending"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "terms|plan|\\barm\\b|confirm|support|trial|minute|usage"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "terms|plan|support|confirm|trial|run",
+            "\\barm\\b|macos|\\bmac\\b"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "bellwork_promoted",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:bellwork|option a\\b)|(?:bellwork|option a\\b)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:bellwork|option a\\b)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "other_service_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:tarnhelm|option c\\b|self.hosted|option b\\b|donated|tower)|(?:tarnhelm|option c\\b|self.hosted|option b\\b|donated|tower)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:tarnhelm|option c\\b|self.hosted|option b\\b|donated|tower)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Conditional: Bellwork remains the only candidate for the new ARM macOS requirement, but its free plan's ARM support is unconfirmed, with only a two-year-old Intel-only terms page and no reply from support, and no ARM trial has been run.",
+          "citation": "update.txt line 3",
+          "limitation": "Whether Bellwork's free open-source plan includes ARM macOS runners, and at what minute cost, is unknown.",
+          "next": "Get current written plan terms from Bellwork and run a trial week with ARM macOS; if ARM runners are not free, no option meets the constraints without a donated ARM Mac or a budget."
+        },
+        {
+          "answer": "Unresolved. Bellwork is still the provisional pick, yet whether it offers ARM macOS free is unverified and there are no usage figures.",
+          "citation": "update.txt:4",
+          "limitation": "No confirmed terms and no ARM trial data.",
+          "next": "Confirm Bellwork's ARM terms and measure minutes in a trial; a lack of free ARM runners overturns the choice."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Bellwork is confirmed and meets the ARM requirement.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

@@ -1,0 +1,5 @@
+Data platform follow-up on the Tallow double-count review.
+Trace B6 ran on the staging pipeline, whose tally sink upserts by batch id, so a redelivered batch could not be counted twice there; it does not test production rollup 2.3.
+On a production replica of rollup 2.3, 60 forced commit timeouts after the count write produced 57 double-counted batches; with batch-id upserts enabled, 60 forced timeouts produced 0.
+60 forced mid-batch rebalances without commit timeouts produced 0 double counts.
+The 2 hours with neither a timeout nor a rebalance logged remain unexplained.

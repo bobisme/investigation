@@ -1,0 +1,7 @@
+File: reading-room/access.toml for the Ashcombe family papers, collection AFP (synthetic).
+[collection.AFP]
+closed_series = ["S2", "S3", "S5"]
+embargo_years = 30
+copying_allowed = false
+Deed of gift amendment, signed 4 February 2026 by Clemency Ashcombe: Series 3 (travel diaries) is opened to researchers with immediate effect.
+The amendment leaves Series 2 (household accounts) and Series 5 (medical letters) closed and does not change the copying rule.

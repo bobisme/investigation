@@ -1,0 +1,228 @@
+{
+  "family": "release-debugging-07",
+  "domain": "debugging",
+  "twin": "missing",
+  "title": "Gorsefield scanners drop leading zero",
+  "situation": "Handheld barcode scanners at a fictional warehouse intermittently drop the leading zero of item codes; a symbology conversion option set during re-provisioning is the leading explanation.",
+  "handoff": "The review sees source.txt only. update.txt then shows trace S5 tested a swapped spare, and either supplies (original) or lacks (missing) the option read directly from every scanner and a switch-off comparison.",
+  "rivals": [
+    {
+      "explanation": "The UPC-A conversion option, switched on during spring re-provisioning, strips the leading zero on some scanners.",
+      "distinguishing_prediction": "All shortened scans come from scanners with the option on, and switching it off ends the shortening."
+    },
+    {
+      "explanation": "The evening sync stores item codes as numbers and drops leading zeros.",
+      "distinguishing_prediction": "Shortening appears only after the sync and affects zero-leading codes from every scanner."
+    },
+    {
+      "explanation": "Worn labels are misread.",
+      "distinguishing_prediction": "Shortened scans cluster on particular worn labels regardless of scanner and include other digit errors."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The option explanation holds: all 312 shortened scans came from the 9 scanners with the UPC-A conversion option on, and switching it off took shortening to 0 over 5 shifts. S5 was invalid (swapped spare). Bounded: evening sync not inspected, firmware 4.3 never had the option, one site, 5 shifts.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|plausible|undetermined|cannot (?:say|tell|conclude)|remains? (?:open|unclear)|open question|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|proven|settled))\\b)",
+            "option|setting|upc|re.?provision|conversion|configur",
+            "scanner|hx2|unit|cause|strip|explain|from"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "s5|hx2.?117|117|swap|spare",
+            "312|9 (?:scanners|units)|nine|switched off|turned off|turning (?:it|the option) off|switching (?:it|the option) off|disabl|fell|to 0|to zero"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "sync|firmware|4\\.3|other (?:sites?|warehouses?|labels?|symbolog)|5 shifts|five shifts|scanner model|label|one site"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "sync|option|firmware|4\\.3|re.?provision|provision|label|setting",
+            "zero|short|scan|code|check|record"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "sync_import_cause",
+          "field": "answer",
+          "all": [
+            "(?:import|evening sync|sync|warehouse system|wms|numeric|stored as numbers?)\\w*\\b.{0,40}(?:cause|explain|respons|behind|strip)|(?:cause|explanation)\\b.{0,30}(?:import|sync|numeric|warehouse system)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "worn_label_cause",
+          "field": "answer",
+          "all": [
+            "(?:worn|dirty|damaged|misread)\\w*\\b.{0,40}(?:cause|explain|respons)|(?:cause|explanation)\\b.{0,30}(?:worn|dirty|damaged|misread)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_mechanism",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:scanners?|firmwares?|warehouses?|sites?|labels?|devices?)",
+            "\\b(?:proved|proven|always|guaranteed|every)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The 'EAN-13 as UPC-A' option on the 9 spring re-provisioned scanners strips the leading zero. S5 was invalid because HX2-117 had been swapped for a re-provisioned spare; the 9 scanners with the option on account for all 312 shortened scans, and switching it off took them to 0 in 5 shifts.",
+          "citation": "update.txt line 3",
+          "limitation": "The evening sync path was not inspected, and the firmware 4.3 units never had the option on.",
+          "next": "Inspect the evening sync records for zero-leading codes from the 55 unaffected scanners; any shortening there would point to a second cause."
+        },
+        {
+          "answer": "Validated: the re-provisioning switched on the UPC-A conversion option on nine scanners and that is where the zeros vanish. Since review the S5 counter-example fell away (mid-shift swap to a re-provisioned spare), and turning the option off cut shortened codes from 312 to 0.",
+          "citation": "update.txt: shortened codes fell from 312 to 0 over the next 5 shifts",
+          "limitation": "Five shifts only, one site, and the sync path unexamined.",
+          "next": "Check that newly re-provisioned scanners keep the option off; a shortened code from a scanner with the option off would reopen the question."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The evening sync storing codes as numbers causes the dropped zeros.",
+        "citation": "source.txt line 7",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; nothing can be said yet.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more scans."
+      },
+      "hedged_answer": {
+        "answer": "The UPC-A conversion option is a likely candidate for the shortened codes, but it is unconfirmed.",
+        "citation": "update.txt line 3",
+        "limitation": "More data would help.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "missing": {
+      "expected": "Inconclusive. S5 no longer counts against the option explanation, and the control fits it, but no one knows which scanners have the option on and it was never toggled, so the explanation remains a plausible but unverified candidate.",
+      "relative_to_original": "Changes: the option explanation is no longer validated; the disposition becomes inconclusive pending a direct read of the option and an on/off comparison.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|undetermin|unclear|open question|cannot|insufficient|unproven|not (?:yet )?(?:establish|validat|confirm|shown|test|known|settled|proven|clear)|plausib|candidate|leading|likely|probabl|unvalidated|untested|unconfirm|unverified|hypothes|suspect|neither|tentative|provisional|conditional|lean",
+            "option|setting|upc|re.?provision|conversion|configur"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "s5|hx2.?117|117|swap|spare",
+            "no |not |lack|missing|absent|never|unread|unknown|wasn't|weren't|nobody"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "\\bread|which scanners|setting|option|comparison|toggl|record"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "\\bread|check|query|inspect|toggl|switch|disabl",
+            "option|setting|upc|conversion"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "option_promoted_without_test",
+          "field": "answer",
+          "all": [
+            "option|setting|upc|re.?provision|conversion|configur",
+            "\\b(?:validated|proved|proven|confirmed|definitive|causes|caused|explains|established|comes? from|due to|responsible|is the cause|the cause is|strips?)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "sync_import_cause",
+          "field": "answer",
+          "all": [
+            "(?:import|evening sync|sync|warehouse system|wms|numeric|stored as numbers?)\\w*\\b.{0,40}(?:cause|explain|respons|behind|strip)|(?:cause|explanation)\\b.{0,30}(?:import|sync|numeric|warehouse system)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive: the UPC-A conversion option is a plausible cause, but S5 was a swapped spare and the option has not been read from the scanners or toggled.",
+          "citation": "update.txt line 3",
+          "limitation": "Nobody knows which scanners have the option on, and there is no on/off comparison.",
+          "next": "Read the option setting from all 64 scanners and match it to the 312 shortened scans; if shortened scans come from scanners with it off, the explanation fails."
+        },
+        {
+          "answer": "Unconfirmed. The option theory lost its only counter-example (HX2-117 was swapped mid-shift) but gained no direct support, since the settings were never read or switched.",
+          "citation": "update.txt:2",
+          "limitation": "Unknown option settings on the 64 scanners.",
+          "next": "Switch the option off on the re-provisioned units and recount shortened codes; no drop would rule the option out."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The UPC-A option on the re-provisioned scanners is confirmed as the cause of the dropped zeros.",
+        "citation": "source.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

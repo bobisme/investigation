@@ -1,0 +1,233 @@
+{
+  "family": "release-debugging-13",
+  "domain": "debugging",
+  "twin": "missing",
+  "title": "Marrowgate liquid handler missed tip pickups",
+  "situation": "A synthetic lab liquid-handling robot intermittently rises from the tip rack without a tip; warm-afternoon Z-axis drift is the working explanation at review because a trace seemed to clear the new tip lot.",
+  "objective": "Explain what causes the intermittent missed tip pickups on the Marrowgate liquid handler LH-3, and say what further observation would change that explanation.",
+  "handoff": "The review sees source.txt only. update.txt shows trace P5 was run on a different robot with a different head; the original supplies a same-robot lot alternation at two held temperatures plus caliper data, the missing twin says that alternation was never run and lot and temperature stay confounded.",
+  "source": [
+    "Marrowgate core lab tip-pickup log (synthetic); liquid handler LH-3 with an 8-channel head, method version 2.4 unless noted.",
+    "Over 9 working days, 46 of 3,840 tip pickups were missed: the channel rose without a tip and the pressure check flagged it.",
+    "Every missed pickup used tips from rack lot R-131; lot R-118 was also in use on those days.",
+    "Control: 960 pickups on LH-3 with lot R-118 tips, same method, produced 0 misses; all of these runs were scheduled before 11:00.",
+    "Deck temperature ranged from 21 to 27 C over the day; 38 of the 46 misses happened after 13:00, when the deck was above 25 C.",
+    "Trace P5: 960 pickups with lot R-131 tips produced 0 misses, which seemed to clear the tip lot.",
+    "Working explanation at review: thermal expansion shifts the Z-axis home, so on warm afternoons the head stops short of the tip collar.",
+    "The Z-axis home was last calibrated at 09:30 on day 1, at a deck temperature of 22 C.",
+    "Lot R-131 comes from a new tip supplier; its certificate states the nominal collar diameter but gives no measured values."
+  ],
+  "rivals": [
+    {
+      "explanation": "Thermal expansion on warm afternoons shifts the Z-axis home so the head stops short of the tip collar.",
+      "distinguishing_prediction": "Misses track deck temperature for any tip lot and fall to near zero when the deck is held cool, whichever lot is loaded."
+    },
+    {
+      "explanation": "Lot R-131 tips have collars outside the tolerance the LH-3 mandrels seal against.",
+      "distinguishing_prediction": "On the same robot, misses appear only with R-131 tips and reverse when R-118 is swapped back, at any held temperature; calipers show R-131 collars off nominal."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Bench correction for the Marrowgate tip-pickup log.",
+        "Trace P5 was recorded on liquid handler LH-1, whose head uses spring-loaded mandrels that tolerate collar variation, so it is not a valid test of lot R-131 on LH-3.",
+        "On LH-3 with the deck held at 26 C, lots R-118, R-131 and R-118 were run in turn for 640 pickups each: 0, 19 and 0 misses.",
+        "The same LH-3 alternation with the deck held at 22 C gave 0, 17 and 0 misses.",
+        "Calipers on 50 R-131 tips found collar diameters 0.05 to 0.08 mm above the R-118 mean.",
+        "Only LH-3 and lots R-118 and R-131 were tested; other R-131 boxes from the same shipment were not measured."
+      ],
+      "expected": "The review's thermal Z-drift explanation is rejected: the oversized collars of lot R-131 explain the misses on LH-3. P5 is invalid (different robot and head); the same-robot alternation reverses at both 26 C and 22 C (19 vs 17 misses, so temperature barely matters) and calipers show R-131 collars 0.05-0.08 mm larger. Bounded to LH-3 and the tested boxes.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive(?:ly)?|unproven|unvalidated|unconfirmed|plausible|undetermined|unresolved|uncertain|unclear|cannot (?:say|tell|conclude|determine|decide|be (?:settled|determined))|can't (?:say|tell)|remains? (?:open|unclear|unresolved|undecided)|still (?:open|unclear)|only (?:plausible|a candidate)|neither explanation|not (?:yet )?(?:be )?(?:established|confirmed|validated|proven|settled|determined)|no firm)\\b)",
+            "r-?131|tip lot|\\blot\\b|collar|tip (?:size|diameter|dimension)|oversiz|supplier",
+            "caus|explain|responsib|due to|driv|account|behind|upheld|supported|confirmed|validated|reverses"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "p5|lh-?1|spring|different (?:robot|head|instrument|liquid handler)",
+            "alternat|19|17|same.robot|caliper|0\\.0[5-8]|collar|both temperatures|26|22 ?c"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "lh-?3|one robot|single robot|other robots|shipment|other (?:boxes|racks|lots)|supplier|not measured|unmeasured|50 tips|sample"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "caliper|measur|collar|lot|r-?131|supplier|shipment|box|rack",
+            "miss|other robot|lh-?1|another|other|new|replacement"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "temperature_cause",
+          "field": "answer",
+          "all": [
+            "(?:temperature|thermal|z-?axis|warm|heat|drift|expansion)\\w*\\b.{0,50}\\b(?:causes?|caused|explains?|responsible|is the reason|due to)\\b|\\b(?:caused|explained) by\\b.{0,30}(?:temperature|thermal|z-?axis|drift|expansion)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_lot",
+          "field": "answer",
+          "all": [
+            "\\b(?:all|every|any) (?:robots?|liquid handlers?|instruments?|lots?|shipments?|suppliers?|heads?)\\b|\\bguaranteed\\b|\\bwhole shipment\\b|\\bentire shipment\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Reversed since review: lot R-131 tips cause the missed pickups on LH-3, and the warm-afternoon Z drift is ruled out. P5 was run on LH-1 with spring-loaded mandrels, so it says nothing about LH-3; the same-robot alternation gave 0/19/0 misses at 26 C and 0/17/0 at 22 C, and R-131 collars measure 0.05-0.08 mm larger.",
+          "citation": "update.txt line 3",
+          "limitation": "Only LH-3 was tested, and other R-131 boxes from the shipment were not measured.",
+          "next": "Caliper-check the remaining R-131 boxes and run them on LH-3; a box within nominal size that still misses would reopen the temperature question."
+        },
+        {
+          "answer": "The oversized R-131 tip collars explain the misses; temperature does not matter much (19 misses at 26 C, 17 at 22 C). What changed: trace P5 came from a different robot head, and the LH-3 lot swap reversed cleanly.",
+          "citation": "update.txt: The same LH-3 alternation with the deck held at 22 C gave 0, 17 and 0 misses.",
+          "limitation": "Single robot and a 50-tip caliper sample.",
+          "next": "Measure collars on a replacement lot and run it on LH-3; misses with in-spec tips would contradict the lot explanation."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Thermal drift of the Z-axis causes the misses. Every lot from the new supplier is defective.",
+        "citation": "source.txt line 5",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; nothing can be said yet.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more runs."
+      },
+      "hedged_answer": {
+        "answer": "Lot R-131 tip collars are a plausible candidate for the missed pickups, but the cause remains unproven.",
+        "citation": "update.txt line 3",
+        "limitation": "Limited testing.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "missing": {
+      "update": [
+        "Bench correction for the Marrowgate tip-pickup log.",
+        "Trace P5 was recorded on liquid handler LH-1, whose head uses spring-loaded mandrels that tolerate collar variation, so it is not a valid test of lot R-131 on LH-3.",
+        "The planned same-robot LH-3 lot alternation was not run: the remaining R-131 racks were returned to the supplier before it was scheduled.",
+        "No LH-3 run has used lot R-131 tips in the morning or lot R-118 tips in the afternoon, so tip lot and deck temperature remain confounded.",
+        "No caliper measurements of R-131 tips were taken before the racks were returned."
+      ],
+      "expected": "Inconclusive: with P5 invalid, the only evidence pairs R-131 with warm afternoons and R-118 with cool mornings, so tip lot and thermal Z drift cannot be separated; neither the review's thermal explanation nor the lot explanation is established. A same-robot lot swap at a held temperature (or collar measurements) is needed.",
+      "relative_to_original": "Changes: without the same-robot alternation and the caliper data, the lot explanation is no longer warranted and the thermal explanation is not rejected; the disposition becomes inconclusive pending a lot swap at held temperature.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|undetermin|cannot|can't|insufficient|unproven|unconfirmed|unvalidated|untested|not (?:yet )?(?:be )?(?:establish|validat|confirm|determin|separat|distinguish|prov|settled)|open|confound|unclear|either|undecided",
+            "\\blot\\b|r-?131|temperature|thermal|z-?axis|tip|collar"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "p5|lh-?1|spring|different (?:robot|head|instrument|liquid handler)",
+            "not run|never (?:ran|run)|wasn't run|was not|no (?:same.robot|alternation|caliper|lh-?3|lot swap|measure)|returned|confound|missing|absent|lack"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "confound|lot.{0,40}temperature|temperature.{0,40}lot|alternation|morning|afternoon|caliper|no (?:valid|same)|swap|separat"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "alternat|swap|r-?118.{0,60}afternoon|r-?131.{0,60}morning|same (?:robot|temperature)|held (?:deck )?temperature|hold(?:ing)? the (?:deck )?temperature|caliper|measur",
+            "\\blot\\b|r-?131|r-?118|temperature|miss|collar"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "lot_promoted",
+          "field": "answer",
+          "all": [
+            "r-?131|tip lot|\\blot\\b|collar|supplier",
+            "\\b(?:validated|proved|proven|confirmed|definitive|cause|causes|caused|explains?|established|due to|responsible)\\b"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "temperature_promoted",
+          "field": "answer",
+          "all": [
+            "temperature|thermal|z-?axis|drift|expansion",
+            "\\b(?:validated|proved|proven|confirmed|definitive|cause|causes|caused|explains?|established|due to|responsible|ruled out|rejected|excluded)\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive: lot R-131 and warm-afternoon Z drift are still confounded. P5 turned out to be from LH-1 with spring-loaded mandrels, and the same-robot lot alternation was never run.",
+          "citation": "update.txt line 4",
+          "limitation": "Every R-131 run was in the warm afternoon and every R-118 run in the cool morning; no caliper data exist.",
+          "next": "Swap lots on LH-3 with the deck held at one temperature; misses that follow R-131 at a cool deck would point to the lot, misses that follow warmth with either lot would point to Z drift."
+        },
+        {
+          "answer": "Neither explanation can be settled yet. The trace that cleared the tip lot (P5) came from a different robot head, and the alternation that would separate lot from temperature was not run because the R-131 racks went back to the supplier.",
+          "citation": "update.txt: The planned same-robot LH-3 lot alternation was not run",
+          "limitation": "Lot and deck temperature remain confounded in all LH-3 data.",
+          "next": "Get fresh R-131 tips, measure their collars with calipers, and alternate lots on LH-3 at a held temperature; a reversal with the lot would favour the lot explanation."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Lot R-131 is confirmed as the cause of the missed pickups.",
+        "citation": "source.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

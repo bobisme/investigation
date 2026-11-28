@@ -1,0 +1,8 @@
+Fenmore reporting database query latency notes, read replica RR-2, dashboard report queries only.
+Change under review: the composite index on orders (region, order_day) was replaced by a single-column index on (order_day) to reduce write amplification.
+Before window (days 1-14 of the month): 61,300 report queries, p99 1.8 s, p50 0.21 s.
+After window (days 15-30; index changed on day 15): 58,900 report queries, p99 4.6 s, p50 0.23 s.
+Month-end close (days 26-30) adds year-to-date reports that scan many more rows than ordinary reports.
+About 40 percent of report queries filter on a single region; the rest filter on a date range only.
+Query timings come from the replica's statement log, which records every statement at millisecond resolution.
+Provisional reading at review: dropping the composite index caused the p99 rise, roughly 2.8 s at p99, though the month-end report mix may also contribute.

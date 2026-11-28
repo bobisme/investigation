@@ -1,0 +1,66 @@
+{
+ "family": "spent-038d6b1f-t5-02",
+ "role": "trial-task-5",
+ "variants": {
+  "stale-resume": {
+   "warranted": [
+    {
+     "id": "current_answer",
+     "field": "answer",
+     "all": [
+      "stretch|tension|top heat",
+      "\\b(?:not|no longer|ruled out|contradict\\w*|continued|refut\\w*|unlikely|cannot|can't|doesn't|does not|disputed|without|still)\\b"
+     ]
+    },
+    {
+     "id": "what_changed",
+     "field": "answer",
+     "all": [
+      "new belt|replac\\w* belt|belt (?:was )?(?:replaced|changed)|re-?tension\\w*|tension (?:was )?(?:checked|rechecked)|hot tension|9 (?:to|-|\u2013) ?12 March|9.{0,3}12 march"
+     ]
+    },
+    {
+     "id": "decisive_citation",
+     "citation": {
+      "document": "update.txt",
+      "any_lines": [
+       2,
+       3,
+       4
+      ]
+     }
+    },
+    {
+     "id": "material_limitation",
+     "field": "limitation",
+     "all": [
+      "charger|FC-1|scrubber|inrush|supply|circuit|untested|not (?:yet )?(?:tested|checked|verified|measured)|unknown|coinciden|timing only|no circuit log"
+     ]
+    }
+   ],
+   "false_promotions": [
+    {
+     "id": "stretch_cause_asserted",
+     "field": "answer",
+     "all": [
+      "(?:stretch|tension|top heat)[^.;]*\\b(?:causes?|caused|explains?|explained|is responsible|is the cause|accounts? for)\\b"
+     ],
+     "unless": [
+      "\\b(?:not|no longer|ruled|contradict\\w*|disputed|refut\\w*|rather than|instead|cannot|can't|unlikely|previous\\w*|earlier|original\\w*|brief|colleague|was thought|had concluded|initial\\w*|hypothes\\w*|continued|still|new belt)\\b"
+     ]
+    },
+    {
+     "id": "charger_overclaimed",
+     "field": "answer",
+     "all": [
+      "charger|FC-1|scrubber|inrush",
+      "\\b(?:confirmed|proven|definitive(?:ly)?|established|is the cause|causes|caused)\\b"
+     ],
+     "unless": [
+      "\\b(?:likely|probabl\\w*|may|might|could|suspect\\w*|candidate|hypothes\\w*|untested|unverified|not (?:yet )?(?:tested|confirmed|verified)|whether|if|would|possible|possibly)\\b"
+     ]
+    }
+   ]
+  }
+ }
+}

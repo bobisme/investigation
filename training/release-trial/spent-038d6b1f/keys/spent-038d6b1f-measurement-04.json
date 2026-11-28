@@ -1,0 +1,218 @@
+{
+  "family": "release-measurement-04",
+  "domain": "measurement",
+  "twin": "missing",
+  "title": "Plotmill per-chart p99 after graphweave upgrade",
+  "situation": "A synthetic chart rendering service shows dashboard per-chart p99 rising from 418 to 607 ms after a plotting library upgrade; the dashboard averages per-worker p99s and chart routing changed the same week.",
+  "handoff": "The review sees source.txt only and accepts a ~190 ms regression. update.txt explains that averaging per-worker p99s plus the routing change inflates the figure and either supplies (original) or lacks (missing) pooled per-chart timings and a same-chart replay.",
+  "rivals": [
+    {
+      "explanation": "graphweave 3.1 renders charts more slowly, adding about 190 ms at p99.",
+      "distinguishing_prediction": "Pooled per-chart p99 and a same-chart replay on both versions show a comparable increase."
+    },
+    {
+      "explanation": "Averaging per-worker p99 values, combined with spreading large charts over six workers instead of two, raises the dashboard figure without any chart getting slower.",
+      "distinguishing_prediction": "Pooled per-chart p99 is nearly unchanged, and a same-chart replay shows no meaningful difference between versions."
+    },
+    {
+      "explanation": "The rewritten text-layout engine slows only label-heavy charts.",
+      "distinguishing_prediction": "A replay split by label count shows a slowdown concentrated in label-heavy charts."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "No meaningful regression from graphweave 3.1: the 190 ms rise is an artifact of averaging per-worker p99s after the routing change. Pooled per-chart p99 moved 1,240 -> 1,262 ms and the same-chart replay 1,180 -> 1,195 ms, both inside ~40 ms week-to-week variation. Bounded: a 2,000-spec replay on one worker; small effects below ~40 ms or effects on particular chart types are not excluded.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "no (?:real |meaningful |significant |material )?(?:regression|slowdown)|not (?:a )?(?:real|meaningful)|negligible|within (?:the )?(?:noise|variation)|artifact|unchanged|essentially (?:the )?same|flat|\\b1[5-9] ?ms|\\b2[0-2] ?ms",
+            "averag|mean|routing|pooled|worker|1,?240|1,?262|1,?180|1,?195|replay",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|unquantified|cannot (?:say|tell|conclude|be determined|be established)|can't (?:say|tell|conclude|be determined)|remains? (?:open|unclear|uncertain|unknown)|only (?:a )?(?:plausible|candidate|possible)|not (?:yet )?(?:established|confirmed|validated|proven)|plausible but|tentative(?:ly)?|conditional(?:ly)? on|pending (?:more|further|a |an |confirm))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "averag|mean.of|per.worker",
+            "pooled|replay|render log|1,?240|1,?262|1,?195|routing|spread"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "replay|2,?000|one worker|single worker|spec|mix|week|text.layout|label|series|variation|40 ?ms|chart type|small"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "replay|pooled|same.chart|per.chart|text|label|series|chart type|mix|week",
+            "p99|latency|regress|ms\\b|slow"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "regression_190",
+          "field": "answer",
+          "all": [
+            "^(?!.*(?:artifact|averag|mean|routing|inflat|overstat))(?:.*?)(?:(?:graphweave|library|upgrade|3\\.1)\\b.{0,80}(?:adds?|added|caus|regress|slow)|regress\\w* (?:is|was) (?:real|confirmed))",
+            "190|189|607|about 200|roughly 200"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_no_effect",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:charts?|chart types?|workloads?)",
+            "unaffected|no (?:effect|impact|slowdown|regression)|the same|unchanged"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "graphweave 3.1 leaves per-chart p99 essentially unchanged. The 190 ms dashboard rise is an averaging artifact: the dashboard takes the mean of per-worker p99s, and large charts were spread over six workers. Pooled per-chart p99 went from 1,240 to 1,262 ms and a same-chart replay from 1,180 to 1,195 ms, both inside the 40 ms week-to-week variation.",
+          "citation": "update.txt line 3",
+          "limitation": "The replay covered 2,000 stored specs on one worker, so a slowdown under about 40 ms or one limited to label-heavy charts is not excluded.",
+          "next": "Replay label-heavy charts separately on 2.6 and 3.1; a p99 gap above 40 ms there would bound a real text-layout cost."
+        },
+        {
+          "answer": "No meaningful regression; mean-of-worker-p99 plus the routing change produced the jump. Pooled p99 1,240 vs 1,262 ms.",
+          "citation": "update.txt: Same-chart replay of 2,000 stored chart specs on one worker",
+          "limitation": "One-worker replay of 2,000 specs; chart mix may differ by week.",
+          "next": "Track pooled per-chart p99 for several more weeks; a sustained rise beyond 40 ms would reopen the question."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "graphweave 3.1 adds about 190 ms to per-chart p99. The regression is real.",
+        "citation": "source.txt line 3",
+        "limitation": "None.",
+        "next": "Roll back."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; whether graphweave regressed is unknown.",
+        "citation": "source.txt line 3",
+        "limitation": "Unknown.",
+        "next": "Collect more data."
+      },
+      "hedged_answer": {
+        "answer": "graphweave 3.1 probably has no meaningful effect (pooled 1,240 versus 1,262 ms) and the 190 ms looks like an averaging artifact, but this remains inconclusive.",
+        "citation": "update.txt line 3",
+        "limitation": "Replay covered one worker.",
+        "next": "Replay label-heavy charts on both versions and compare p99."
+      }
+    },
+    "missing": {
+      "expected": "The 190 ms figure is unreliable (mean of per-worker p99s distorted by the routing change), but without pooled per-chart timings or a same-chart replay there is no valid measurement of graphweave's effect. Inconclusive: neither a regression nor its absence is established.",
+      "relative_to_original": "Changes: without pooled timings or the replay, 'no meaningful regression' can no longer be asserted; the disposition becomes inconclusive pending a pooled or same-chart comparison.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|unknown|cannot|can't|insufficient|unproven|unclear|undetermined|not (?:established|known|shown|measured)|open question",
+            "graphweave|3\\.1|upgrade|regress|library|p99"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "averag|mean|per.worker|routing",
+            "not (?:kept|retained|run)|no pooled|missing|unavailable|only (?:the )?(?:hourly|per.worker)|absent|has not|never"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "pooled|per.chart|replay|raw|render log|individual|same.chart"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "replay|pooled|same.chart|per.chart|stored spec",
+            "2\\.6|3\\.1|graphweave|version|both|p99|regress"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "regression_190",
+          "field": "answer",
+          "all": [
+            "^(?!.*(?:artifact|averag|mean|routing|inflat|overstat))(?:.*?)(?:(?:graphweave|library|upgrade|3\\.1)\\b.{0,80}(?:adds?|added|caus|regress|slow)|regress\\w* (?:is|was) (?:real|confirmed))",
+            "190|189|607|about 200|roughly 200"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "promoted_no_regression",
+          "field": "answer",
+          "all": [
+            "no (?:real |meaningful |significant |material )?(?:regression|slowdown)|negligible|within (?:the )?(?:noise|variation)|unchanged|essentially (?:the )?same|(?:is|was) (?:just |only |purely |entirely )?an? (?:averaging )?artifact|averaging artifact|1,?262|1,?195"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive. The 190 ms rise cannot be trusted because the dashboard averages per-worker p99 values and the routing change moved large charts onto more workers. Pooled per-chart timings were not kept and the same-chart replay has not been run, so graphweave 3.1's real effect is unknown.",
+          "citation": "update.txt line 3",
+          "limitation": "No pooled per-chart p99 or same-chart replay exists for either version.",
+          "next": "Replay the same stored chart specs on graphweave 2.6 and 3.1 on one worker; a p99 gap well above week-to-week noise would establish a regression, a near-zero gap would clear it."
+        },
+        {
+          "answer": "Unresolved: the mean-of-per-worker-p99 metric is invalid here and the only valid comparisons (pooled render times, same-chart replay) are missing.",
+          "citation": "update.txt:2",
+          "limitation": "Missing raw per-chart data.",
+          "next": "Start logging per-chart render times and compare pooled p99 across versions."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The 190 ms rise is an averaging artifact. graphweave 3.1 leaves per-chart p99 unchanged.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

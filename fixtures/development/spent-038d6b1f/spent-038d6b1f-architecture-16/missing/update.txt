@@ -1,0 +1,5 @@
+Compliance notice received after the review, before go-live approval.
+New requirement, hard from next quarter: invoices to public-sector customers, about 300 a month, must be hybrid e-invoices (PDF/A-3 with an embedded structured data file) that pass the national e-invoice validator.
+Option B test: the planned run of hybrid invoices through the national validator did not happen because the validator account was not issued in time.
+The library's documentation says it can write PDF/A-3 files with embedded attachments; no output from it has been checked by the validator.
+Folioline says its Plus tier at 0.05 per document supports hybrid e-invoices; no Folioline sample has been checked against the validator either.

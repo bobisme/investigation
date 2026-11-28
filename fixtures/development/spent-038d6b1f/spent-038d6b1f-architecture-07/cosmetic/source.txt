@@ -1,0 +1,8 @@
+Dunmore and Pike accounting office backup note (synthetic). 7 staff; about 400 GB of client files and ledgers; one office internet line, 100 Mbit/s down and 40 Mbit/s up.
+Hard constraints: a full day's lost work can be restored within 4 hours; a copy survives loss of the office (fire, theft); total cost under 90 per month.
+Soft preferences: no daily manual step for staff; simple restores the office manager can do alone.
+Option A, nightly copy to USB drives, with the owner taking one home in rotation: nothing per month after the drives; depends on a daily manual swap; restore of a day's files 20 minutes.
+Option B, office NAS with hourly snapshots plus a weekly drive taken offsite: 25 per month amortized; the offsite copy can be up to 7 days old; restore from a snapshot 10 minutes.
+Option C, Stratum Vault cloud backup (fictional) with versioning, standard tier: 48 per month; automatic; a restore test of a full day's changed files (14 GB) took 2 h 50 min over the office line.
+Option A was judged weak because the daily manual swap was missed 6 times in the last 2 months.
+Provisional choice at review: Option C, Stratum Vault standard tier.

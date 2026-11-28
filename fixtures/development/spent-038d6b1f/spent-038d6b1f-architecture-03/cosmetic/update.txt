@@ -1,0 +1,6 @@
+Change to the catalogue requirements, received after review and before acceptance.
+A town council data rule now applies to library systems: patron search text may not be sent to or stored on servers outside town control (new hard criterion).
+Options A and B both run on the library's own server; the replay showed neither sends search text elsewhere.
+Findwell handles every query on its own servers and keeps query logs for 30 days; there is no on-premises edition.
+The self-hosted Quillon server is now distributed as Marten Search after a rename by its maintainers; it is the same software and version as in source.txt, and its 3 GB fits in the 5 GB of free memory.
+The systems librarian estimated Marten's reindex and upgrades at about 1 hour per month.

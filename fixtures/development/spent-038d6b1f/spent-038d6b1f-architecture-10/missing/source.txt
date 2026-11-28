@@ -1,0 +1,8 @@
+Fernhollow desktop app CI planning note (synthetic). Open-source project; builds for Windows, Linux and macOS on every pull request; about 1,400 build minutes per month.
+Hard constraints: builds and tests on all three operating systems; no cost to the project; volunteer maintainers spend under 2 hours per month on CI upkeep.
+Soft preferences: fastest pull-request feedback; least upkeep; logs visible to outside contributors.
+Option A, Bellwork CI hosted service (fictional): free open-source plan with Windows, Linux and macOS (Intel) runners, 3,000 minutes per month; median pull-request feedback 11 minutes.
+Option B, self-hosted runners on a donated tower PC: free; Windows and Linux only, no macOS hardware donated; upkeep estimated at 5 hours per month.
+Option C, Tarnhelm Builds hosted service (fictional): free open-source plan with Linux and Windows only, macOS on paid plans; median feedback 17 minutes.
+Options B and C fail the three-operating-system constraint on the free terms.
+Provisional choice at review: Option A, Bellwork CI.

@@ -1,0 +1,213 @@
+{
+  "family": "release-debugging-03",
+  "domain": "debugging",
+  "twin": "missing",
+  "title": "Tallyforge build cache serves stale artifacts",
+  "situation": "A fictional build cache intermittently serves stale artifacts to developers; a cache key that omits a compiler-flag variable is the leading explanation.",
+  "handoff": "The review sees source.txt only. update.txt then shows trace K2 came from CI agents that never use the laptop change check, and either supplies (original) or lacks (missing) a laptop comparison of content hashing versus adding OPT_LEVEL to the key.",
+  "rivals": [
+    {
+      "explanation": "The cache key omits OPT_LEVEL, so artifacts built with different flags collide.",
+      "distinguishing_prediction": "On developer laptops, adding OPT_LEVEL to the key removes the stale artifacts even with the size-and-mtime check unchanged."
+    },
+    {
+      "explanation": "Client 0.19's local size-and-mtime change check misses edits made within the coarse timestamp resolution, so an old artifact is reused.",
+      "distinguishing_prediction": "On developer laptops, switching the local check to content hashing removes the stale artifacts even with OPT_LEVEL still missing from the key."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Reversed: the size-and-mtime local change check (with fernmount's 2-second timestamps) causes the stale artifacts, not the OPT_LEVEL key omission. K2 was CI-only and irrelevant. Content hashing cut stale artifacts 17/2,400 to 0/2,350 while adding OPT_LEVEL left 15/2,380. Bounded to fernmount laptops on client 0.19.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|plausible|undetermined|cannot (?:say|tell|conclude)|remains? (?:open|unclear)|open question|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|proven|settled))\\b)",
+            "mtime|modification time|timestamp|size.and.mtime|local (?:change )?check|change check|content hash|2.second|two.second|fernmount|resolution"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "k2|ci agents?|clean checkout|\\bci\\b",
+            "17|2,?400|2,?350|15|2,?380|content hash|laptop"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "fernmount|local disk|network filesystem|12 laptops|twelve|other laptops|other filesystems?|client version|0\\.19|opt_level|flags"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "local disk|fernmount|filesystem|mtime|content hash|opt_level|timestamp|key",
+            "laptop|stale|build|repeat|rollout"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "key_omission_cause",
+          "field": "answer",
+          "all": [
+            "(?:cache key|key|opt_level|opt.level|flags?)\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}(?:key|opt_level|opt.level)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_mechanism",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:laptops?|developers?|filesystems?|machines?|clients?|disks?)",
+            "\\b(?:proved|proven|always|guaranteed|every)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The stale artifacts come from the client 0.19 size-and-mtime check missing quick edits on fernmount's 2-second timestamps. Since review, K2 turned out to be CI agents with clean checkouts, which tells us nothing about laptops; on laptops, content hashing took stale artifacts from 17/2,400 to 0/2,350 with the key unchanged, while adding OPT_LEVEL left 15/2,380. The cache key is not the cause.",
+          "citation": "update.txt line 3",
+          "limitation": "Only 12 laptops, all on fernmount; laptops on local disks were not re-tested.",
+          "next": "Run the content-hash check on laptops with local disks; stale artifacts persisting there would point to a second cause."
+        },
+        {
+          "answer": "Reversed: the client's local change check is the cause, and the missing OPT_LEVEL in the key is not what makes artifacts stale. K2 was CI-only (clean checkouts); on laptops the size-and-mtime check explains the failures, since content hashing removed them (17 to 0) and adding OPT_LEVEL left 15.",
+          "citation": "update.txt: adding OPT_LEVEL to the key while keeping the size-and-mtime check",
+          "limitation": "The repeat covered fernmount laptops on client 0.19 only.",
+          "next": "Check laptops on local disks with the size-and-mtime check; if they also go stale with sub-2-second edits, the mechanism is broader than fernmount."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The missing OPT_LEVEL in the cache key causes the stale artifacts, as K2 proved.",
+        "citation": "source.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; nothing can be said yet.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more reports."
+      },
+      "hedged_answer": {
+        "answer": "The size-and-mtime local check is a likely candidate for the stale artifacts, but it is not yet established.",
+        "citation": "update.txt line 3",
+        "limitation": "More data would help.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "missing": {
+      "expected": "Inconclusive. K2 no longer supports the key explanation; the timing and fernmount correlations make the size-and-mtime check a plausible candidate, but no laptop comparison separates it from the key omission.",
+      "relative_to_original": "Changes: the reversal to the size-and-mtime check is no longer validated; the disposition becomes inconclusive pending a laptop comparison.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|undetermin|unclear|open question|cannot|insufficient|unproven|not (?:yet )?(?:establish|validat|confirm|shown|test|known|settled|proven|clear)|plausib|candidate|leading|likely|probabl|unvalidated|untested|unconfirm|unverified|hypothes|suspect|neither|tentative|provisional|conditional|lean",
+            "mtime|modification time|timestamp|size.and.mtime|local (?:change )?check|key|opt_level|opt.level|fernmount"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "k2|ci agents?|clean checkout|\\bci\\b",
+            "no |not |lack|missing|absent|never|unrun|wasn't|weren't|reassign"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "laptop.{0,8}(?:test|run|comparison|build)|content hash|no (?:laptop|test|comparison|control)|untested|comparison|control"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "content hash|mtime|size.and.mtime|opt_level|key|local check",
+            "laptop|stale|build|developer"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "mtime_promoted_without_test",
+          "field": "answer",
+          "all": [
+            "mtime|modification time|timestamp|size.and.mtime|local (?:change )?check|fernmount|2.second|two.second",
+            "\\b(?:validated|proved|proven|confirmed|definitive|causes|caused|explains|established|comes? from|due to|responsible|is the cause|the cause is)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "key_omission_cause",
+          "field": "answer",
+          "all": [
+            "(?:cache key|key|opt_level|opt.level|flags?)\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}(?:key|opt_level|opt.level)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive: K2 was captured on CI agents with clean checkouts, so it does not support the cache-key explanation, and the size-and-mtime check is a plausible candidate that was never tested because the laptop comparison did not run.",
+          "citation": "update.txt line 2",
+          "limitation": "No laptop comparison of content hashing versus size-and-mtime, or of OPT_LEVEL in the key, exists.",
+          "next": "On fernmount laptops, swap in content hashing with the key unchanged; stale artifacts dropping to zero would implicate the mtime check, while persisting stale builds would point back to the key."
+        },
+        {
+          "answer": "Open question. The laptop repeat was not run, and K2 (CI, clean builds) cannot speak to laptops, so neither the timestamp check nor the missing OPT_LEVEL is established.",
+          "citation": "update.txt: was not run because the test laptops were reassigned",
+          "limitation": "Missing a laptop-side test of either change.",
+          "next": "Laptop builds with content hashing versus size-and-mtime; if stale hits vanish only with hashing, the timestamp check is the cause."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The size-and-mtime check on fernmount is confirmed as the cause of the stale artifacts.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

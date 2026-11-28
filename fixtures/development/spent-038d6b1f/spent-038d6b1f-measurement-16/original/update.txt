@@ -1,0 +1,5 @@
+Staging addendum for the Siltway parser change.
+The load tool is closed-loop: during a server pause each connection simply waits, so requests that should have been sent during the pause are never timed.
+An open-loop rerun at a constant 3,600 batches/s for 20 minutes per version, timed from each scheduled send time, gave p99 44 ms on v3 (4,320,000 batches) and 520 ms on v4 (4,320,000 batches).
+In the v4 open-loop run, 92 percent of batches slower than 200 ms were scheduled within 1 second after a garbage-collection pause began.
+Staging hosts have half the memory of production hosts; production GC behaviour was not measured.

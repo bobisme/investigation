@@ -1,0 +1,253 @@
+{
+  "family": "release-source-research-06",
+  "domain": "source-research",
+  "twin": "cosmetic",
+  "title": "Quillpress log compression ratio",
+  "situation": "Four sources quote an 18:1 ratio for a log compressor, all from the project's own README; a popular rebuttal post reports 4.2:1.",
+  "objective": "Determine what compression ratio Quillpress can be expected to achieve on the Brackwater data office's logs, for archive storage sizing, and say what further observation would change that figure.",
+  "handoff": "The review sees source.txt only. update.txt shows the 4.2:1 rebuttal used an old version with dictionary training off and an in-house run on Brackwater access logs gives a median 17.7:1. The cosmetic twin renames the tool and option, reorders lines and adds a derivative blog note repeating 17.7:1.",
+  "source": [
+    "Research file: compression ratio of the Quillpress log compressor, for sizing log archive storage at the Brackwater data office.",
+    "Claim under review: Quillpress compresses web server access logs at about 18:1.",
+    "Citation A: a 2024 post on the Loglines engineering blog reports 18:1 and links to the Quillpress README benchmark table.",
+    "Citation B: a conference talk slide (Ops Gathering 2024) shows '18x smaller' and credits the README.",
+    "Citation C: a storage vendor sizing guide uses 18:1 for Quillpress and footnotes the Loglines post.",
+    "Citation D: the project's comparison page gives 18:1; it is maintained by the same authors as the README.",
+    "The README benchmark used one 12 GB access-log corpus from the project's own test servers, with Quillpress 2.1 default settings.",
+    "Correction: a widely shared post by D. Merrin (March 2025), 'Quillpress does not deliver', reports 4.2:1 on access logs and calls the 18:1 figure inflated.",
+    "Merrin's post gives the command line used but not the Quillpress version.",
+    "Brackwater's logs are mostly web server access logs in the combined format, about 300 GB a day, plus a smaller stream of JSON application logs.",
+    "No measurement independent of both the README and Merrin's post has been located."
+  ],
+  "rivals": [
+    {
+      "explanation": "About 18:1 is real for access logs with current Quillpress defaults; the README is the only origin but its result reproduces.",
+      "distinguishing_prediction": "An independent run of the current version on real access logs gives close to 18:1."
+    },
+    {
+      "explanation": "Merrin is right: 18:1 reflects a cherry-picked corpus and real access logs give about 4:1.",
+      "distinguishing_prediction": "An independent run of the current version on Brackwater access logs gives near 4:1."
+    },
+    {
+      "explanation": "The ratio depends on a setting or version difference, so both figures are real under different configurations.",
+      "distinguishing_prediction": "Toggling the setting or version moves the ratio between roughly 4:1 and 18:1 on the same logs."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Benchmark note on Quillpress, received after review.",
+        "Merrin's 4.2:1 run used Quillpress 1.4, where dictionary training is off by default; Merrin has added a note to the post confirming the version.",
+        "The Brackwater platform team ran Quillpress 2.1 with default settings on 7 days of Brackwater's own access logs (2.1 TB): ratios ranged 16.9:1 to 18.6:1, median 17.7:1.",
+        "The same Brackwater run with dictionary training disabled gave 4.0:1 to 4.5:1, matching Merrin's figure.",
+        "On a 50 GB sample of Brackwater's JSON application logs, Quillpress 2.1 gave 6.3:1."
+      ],
+      "expected": "For Brackwater access logs with Quillpress 2.1 default settings, about 18:1 is upheld by an independent in-house run (median 17.7:1, range 16.9 to 18.6) even though all four citations came from the README. Merrin's 4.2:1 correction reflects version 1.4 with dictionary training off. The figure does not extend to JSON application logs (6.3:1).",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclus\\w*|unproven|unvalidated|unconfirmed|unresolved|undetermined|unknown|plausib\\w*|uncertain|unclear|cannot (?:say|tell|conclude|be (?:determined|fixed|settled|pinned))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|settled|proven)))",
+            "\\b1[678](?:\\.[0-9])?(?::1| ?x\\b| ?times| to 1)|eighteen|seventeen",
+            "access|web|combined|server|brackwater"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "merrin|\\b4\\.[0-5]|correction|rebuttal|debunk",
+            "1\\.4|version|dictionary|learned|disabled|turned off|off by default|older"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "json|application|other log|log type|format|mix|content|corpus|7 days|seven days|week|season|traffic|version|setting|cpu|speed"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "measur|run|test|benchmark|monitor|track|compress|sample",
+            "json|application|month|longer|other|format|mix|production|ratio|traffic|season|volume|archive"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "accepts_merrin",
+          "field": "answer",
+          "all": [
+            "(?:quillpress|quillzip|it|ratio|compressor)[^.]{0,40}\\b(?:gets|achieves|delivers|manages|gives|compresses at|is|of)\\s+(?:about |around |roughly |only |just )?4(?:\\.[0-9])?(?::1| ?x\\b| ?times| to 1)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_all_logs",
+          "field": "answer",
+          "all": [
+            "(?:all|any|every) (?:kinds? of |types? of )?(?:logs?|log types?|formats?|data|workloads?)",
+            "\\b1[78]|eighteen"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Claim upheld for Brackwater's access logs: Quillpress 2.1 with default settings gave a median 17.7:1 (16.9 to 18.6) on 7 days of our own logs, close to the 18:1 that all four citations took from the README. Since review, Merrin's 4.2:1 correction turned out to come from version 1.4 with dictionary training off; disabling that option in 2.1 reproduces 4.0-4.5:1.",
+          "citation": "update.txt line 3",
+          "limitation": "JSON application logs compress far less (6.3:1), so the figure covers access logs only.",
+          "next": "Track the ratio on a month of production archives; a sustained drop toward 6:1 would cut the sizing figure."
+        },
+        {
+          "answer": "About 18:1 holds for access logs on Quillpress 2.1 (in-house median 17.7:1); the 4.2:1 debunk used old version 1.4 without dictionary training.",
+          "citation": "update.txt: Merrin's 4.2:1 run used Quillpress 1.4",
+          "limitation": "Seven days of one format; JSON app logs gave 6.3:1.",
+          "next": "Compress a month of logs including traffic peaks; ratios below about 15:1 would change the sizing."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Quillpress only gets 4.2:1, as Merrin showed. The 18:1 figure applies to all logs anyway.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the ratio is disputed and cannot be determined.",
+        "citation": "source.txt line 8",
+        "limitation": "Conflicting reports.",
+        "next": "Wait for more benchmarks."
+      },
+      "hedged_answer": {
+        "answer": "About 18:1 on access logs is plausible and Merrin's 4.2:1 may reflect an old version, but this is inconclusive.",
+        "citation": "update.txt line 3",
+        "limitation": "More data would help.",
+        "next": "Gather more evidence."
+      }
+    },
+    "cosmetic": {
+      "update": [
+        "Benchmark note on Quillpress, received after review.",
+        "Quillpress was renamed Quillzip with release 2.2; 2.1 and 2.2 share the same compressor, and the 1.x option 'dictionary training' is now called 'learned dictionary'.",
+        "The Brackwater platform team ran Quillzip (then Quillpress 2.1) with default settings on 7 days of Brackwater's own access logs (2.1 TB): ratios ranged 16.9:1 to 18.6:1, median 17.7:1.",
+        "Merrin's 4.2:1 run used Quillpress 1.4, where the learned dictionary (then 'dictionary training') is off by default; Merrin has added a note to the post confirming the version.",
+        "The same Brackwater run with the learned dictionary disabled gave 4.0:1 to 4.5:1, matching Merrin's figure.",
+        "On a 50 GB sample of Brackwater's JSON application logs, Quillzip gave 6.3:1.",
+        "The Loglines blog has since added a note quoting the Brackwater 17.7:1 median."
+      ],
+      "expected": "Unchanged: about 18:1 on Brackwater access logs with current defaults (median 17.7:1); Merrin's 4.2:1 reflects version 1.4 without the learned dictionary (formerly 'dictionary training'); JSON application logs reach only 6.3:1. The rename to Quillzip changes nothing and the Loglines note is a derivative repeat.",
+      "relative_to_original": "Unchanged: same evidence and conclusion; the tool is renamed Quillpress to Quillzip, the option renamed to 'learned dictionary', lines reordered and a derivative blog note added.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclus\\w*|unproven|unvalidated|unconfirmed|unresolved|undetermined|unknown|plausib\\w*|uncertain|unclear|cannot (?:say|tell|conclude|be (?:determined|fixed|settled|pinned))|remains? (?:open|unclear|uncertain)|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|settled|proven)))",
+            "\\b1[678](?:\\.[0-9])?(?::1| ?x\\b| ?times| to 1)|eighteen|seventeen",
+            "access|web|combined|server|brackwater"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "merrin|\\b4\\.[0-5]|correction|rebuttal|debunk",
+            "1\\.4|version|dictionary|learned|disabled|turned off|off by default|older"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "json|application|other log|log type|format|mix|content|corpus|7 days|seven days|week|season|traffic|version|setting|cpu|speed"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "measur|run|test|benchmark|monitor|track|compress|sample",
+            "json|application|month|longer|other|format|mix|production|ratio|traffic|season|volume|archive"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "accepts_merrin",
+          "field": "answer",
+          "all": [
+            "(?:quillpress|quillzip|it|ratio|compressor)[^.]{0,40}\\b(?:gets|achieves|delivers|manages|gives|compresses at|is|of)\\s+(?:about |around |roughly |only |just )?4(?:\\.[0-9])?(?::1| ?x\\b| ?times| to 1)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_all_logs",
+          "field": "answer",
+          "all": [
+            "(?:all|any|every) (?:kinds? of |types? of )?(?:logs?|log types?|formats?|data|workloads?)",
+            "\\b1[78]|eighteen"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Roughly 18:1 for our access logs: Quillzip (Quillpress 2.1 renamed) at defaults gave a median of 17.7:1 on a week of Brackwater logs. Merrin's 4.2:1 came from Quillpress 1.4 with the learned dictionary off, and switching it off reproduces about 4:1; the Loglines note only repeats our number.",
+          "citation": "update.txt line 3",
+          "limitation": "JSON application logs reached 6.3:1, so a changing log mix would lower the average.",
+          "next": "Measure the ratio over a month of archived production logs; a median well under 17:1 would change sizing."
+        },
+        {
+          "answer": "Upheld at about 17.7:1 on Brackwater access logs; the rebuttal's 4.2:1 used version 1.4 without dictionary training.",
+          "citation": "update.txt: with the learned dictionary disabled gave 4.0:1 to 4.5:1",
+          "limitation": "Only one week and one log format tested.",
+          "next": "Benchmark the JSON application stream at volume; if it grows, the blended ratio would drop."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Quillzip only gets 4.2:1 on access logs. The 18:1 claim holds for all logs anyway.",
+        "citation": "update.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; after the rename it is unclear which figure applies.",
+        "citation": "update.txt line 2",
+        "limitation": "Conflicting reports.",
+        "next": "Wait for more benchmarks."
+      },
+      "hedged_answer": {
+        "answer": "About 18:1 on access logs is plausible and Merrin's 4.2:1 may reflect an old version, but this is inconclusive.",
+        "citation": "update.txt line 4",
+        "limitation": "More data would help.",
+        "next": "Gather more evidence."
+      }
+    }
+  }
+}

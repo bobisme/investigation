@@ -1,0 +1,231 @@
+{
+  "family": "release-measurement-11",
+  "domain": "measurement",
+  "twin": "cosmetic",
+  "title": "Cobble sync upload p99 after chunk size change",
+  "situation": "A synthetic file sync client shows the dashboard 'upload p99' rising from 0.84 to 2.71 s after the upload chunk size was quadrupled; the metric times individual chunk requests.",
+  "handoff": "The review sees source.txt only and accepts a ~1.9 s upload regression. update.txt explains the metric is per-chunk and not comparable across chunk sizes, and gives per-file end-to-end p99 showing an improvement (original); the cosmetic twin renames chunk_put_seconds to segment_put_seconds and reorders lines.",
+  "rivals": [
+    {
+      "explanation": "Larger chunks make uploads slower, adding about 1.9 s at p99.",
+      "distinguishing_prediction": "Per-file end-to-end upload p99 rises by a similar amount."
+    },
+    {
+      "explanation": "chunk_put_seconds times single chunk requests; 16 MB chunks naturally take about four times as long, so the metric is not comparable across chunk sizes and says nothing about file upload time.",
+      "distinguishing_prediction": "Per-file end-to-end upload p99 is flat or lower after the change."
+    },
+    {
+      "explanation": "Larger chunks hurt only on slow or lossy links where a failed chunk must be resent in full.",
+      "distinguishing_prediction": "Per-file p99 improves on fast links but worsens on slow or lossy connections."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "No upload regression: the 1.9 s rise is an artifact of comparing per-chunk times across chunk sizes. Per-file end-to-end p99 for multi-chunk files improved from 14.2 to 11.9 s (~2.3 s, ~16 percent) and small files are unchanged at 0.9 s. Bounded to the internal test fleet's fast (50-100 Mbit/s) links; slow or lossy links are untested.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "no (?:real |actual |file.level |user.(?:facing|visible) |meaningful )?(?:upload )?(?:regression|slowdown)|improv|faster|better|decreas|\\bfell|dropped|\\blower|11\\.9|2\\.3 ?s",
+            "file|per.file|end.to.end|sync|upload",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|unquantified|cannot (?:say|tell|conclude|be determined|be established)|can't (?:say|tell|conclude|be determined)|remains? (?:open|unclear|uncertain|unknown)|only (?:a )?(?:plausible|candidate|possible)|not (?:yet )?(?:established|confirmed|validated|proven)|plausible but|tentative(?:ly)?|conditional(?:ly)? on|pending (?:more|further|a |an |confirm))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "chunk_put|segment_put|per.chunk|chunk (?:request|metric|time)|single chunk|not comparable|four times|4x",
+            "per.file|end.to.end|sync log|14\\.2|11\\.9|file upload time"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "test fleet|internal|220|uplink|bandwidth|network|slow (?:links?|connections?)|lossy|mobile|home|retr|flaky|resume|one week|fleet"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "slow (?:links?|connections?|uplinks?)|low.bandwidth|lossy|flaky|retr|resume|interrupt|mobile|home|wider|production|external|users|packet loss",
+            "upload|per.file|p99|time|regress|sync"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "chunk_regression",
+          "field": "answer",
+          "all": [
+            "^(?!.*(?:per.chunk|single chunk|chunk request|not comparable|artifact|four times|chunk_put|segment_put|metric))(?:.*?)(?:\\b1\\.9 ?s|1\\.87|2\\.71|\\b2\\.7 ?s|regress\\w* (?:is|was) real)",
+            "regress|slower|worse|adds?|increase"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_improvement",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:users?|networks?|connections?|links?|files?|uplinks?)",
+            "faster|improv|better"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "There is no upload regression; multi-chunk files actually upload faster. chunk_put_seconds times one chunk request, so a 16 MB chunk naturally takes about four times as long as a 4 MB one and the dashboard 'upload p99' cannot be compared across chunk sizes. Per-file end-to-end p99 from the sync log fell from 14.2 s to 11.9 s for files over 4 MB, and stayed at 0.9 s for single-chunk files.",
+          "citation": "update.txt line 3",
+          "limitation": "Internal test fleet of 220 machines on 50 to 100 Mbit/s uplinks; slow or lossy home connections were not covered.",
+          "next": "Measure per-file upload p99 on slow or lossy links where a failed 16 MB chunk is resent in full; if p99 rises there, the larger chunk size would need a fallback."
+        },
+        {
+          "answer": "Review reading reversed: per-chunk timing is the wrong metric. End-to-end file uploads improved, p99 14.2 to 11.9 s.",
+          "citation": "update.txt: chunk_put_seconds times a single chunk request",
+          "limitation": "Fast internal fleet links only.",
+          "next": "Check per-file upload p99 for external users on low-bandwidth connections; a regression there would change the conclusion."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The 16 MB chunk size regressed upload p99 by 1.9 s. Revert it.",
+        "citation": "source.txt line 3",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the chunk change effect is unknown.",
+        "citation": "source.txt line 3",
+        "limitation": "Unknown.",
+        "next": "More data."
+      },
+      "hedged_answer": {
+        "answer": "Per-file uploads may be faster (14.2 to 11.9 s) since the per-chunk metric is not comparable across chunk sizes, but this remains unproven; inconclusive pending more data.",
+        "citation": "update.txt line 3",
+        "limitation": "Internal test fleet only.",
+        "next": "Measure per-file upload p99 on slow or lossy links."
+      }
+    },
+    "cosmetic": {
+      "expected": "Same as original: no file-level regression; the per-chunk metric (chunk_put_seconds, now segment_put_seconds) is not comparable across chunk sizes; per-file p99 improved 14.2 -> 11.9 s.",
+      "relative_to_original": "Unchanged: the metric rename and reordering leave the evidence and the warranted answer the same; either metric name is accepted.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "no (?:real |actual |file.level |user.(?:facing|visible) |meaningful )?(?:upload )?(?:regression|slowdown)|improv|faster|better|decreas|\\bfell|dropped|\\blower|11\\.9|2\\.3 ?s",
+            "file|per.file|end.to.end|sync|upload",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|unquantified|cannot (?:say|tell|conclude|be determined|be established)|can't (?:say|tell|conclude|be determined)|remains? (?:open|unclear|uncertain|unknown)|only (?:a )?(?:plausible|candidate|possible)|not (?:yet )?(?:established|confirmed|validated|proven)|plausible but|tentative(?:ly)?|conditional(?:ly)? on|pending (?:more|further|a |an |confirm))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "chunk_put|segment_put|per.chunk|chunk (?:request|metric|time)|single chunk|not comparable|four times|4x",
+            "per.file|end.to.end|sync log|14\\.2|11\\.9|file upload time"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "test fleet|internal|220|uplink|bandwidth|network|slow (?:links?|connections?)|lossy|mobile|home|retr|flaky|resume|one week|fleet"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "slow (?:links?|connections?|uplinks?)|low.bandwidth|lossy|flaky|retr|resume|interrupt|mobile|home|wider|production|external|users|packet loss",
+            "upload|per.file|p99|time|regress|sync"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "chunk_regression",
+          "field": "answer",
+          "all": [
+            "^(?!.*(?:per.chunk|single chunk|chunk request|not comparable|artifact|four times|chunk_put|segment_put|metric))(?:.*?)(?:\\b1\\.9 ?s|1\\.87|2\\.71|\\b2\\.7 ?s|regress\\w* (?:is|was) real)",
+            "regress|slower|worse|adds?|increase"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_improvement",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:users?|networks?|connections?|links?|files?|uplinks?)",
+            "faster|improv|better"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "No file-level regression: segment_put_seconds (formerly chunk_put_seconds) times single chunk requests, which are naturally about four times longer at 16 MB. Per-file end-to-end p99 improved from 14.2 to 11.9 s for files over 4 MB.",
+          "citation": "update.txt line 5",
+          "limitation": "Only the internal test fleet on fast uplinks.",
+          "next": "Measure per-file upload p99 on slow or lossy connections; a rise there would change the call."
+        },
+        {
+          "answer": "The larger chunks make multi-chunk uploads faster, about 2.3 s lower at p99 per file; the dashboard number is a per-chunk metric that is not comparable across chunk sizes.",
+          "citation": "update.txt: Per-file end-to-end upload time from the client sync log, files over 4 MB",
+          "limitation": "220 internal machines with 50-100 Mbit/s links.",
+          "next": "Sample external users on low-bandwidth home links and compare per-file p99 across chunk sizes."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Larger chunks make uploads faster for all users on every network.",
+        "citation": "update.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; we cannot say whether uploads got slower.",
+        "citation": "source.txt line 3",
+        "limitation": "Unknown.",
+        "next": "More data."
+      },
+      "hedged_answer": {
+        "answer": "Per-file uploads may be faster (14.2 to 11.9 s) since the per-chunk segment_put_seconds metric is not comparable across chunk sizes, but this remains unproven; inconclusive pending more data.",
+        "citation": "update.txt line 3",
+        "limitation": "Internal test fleet only.",
+        "next": "Measure per-file upload p99 on slow or lossy links."
+      }
+    }
+  }
+}

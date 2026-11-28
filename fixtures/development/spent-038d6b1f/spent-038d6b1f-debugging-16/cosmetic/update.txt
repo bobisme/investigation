@@ -1,0 +1,7 @@
+Follow-up for the Pellmore signage log.
+Naming: the automatic output-mode switching option is labelled Match Source Resolution in the current admin console; it is the same setting under a new label.
+Enclosure temperatures stayed between 49 and 53 C for both player groups over the 5 days.
+On image 3.1, four players with Match Source Resolution off (output fixed at 1080p) ran the normal mixed playlist for 5 days with 0 episodes, while four neighbouring players with it on had 97.
+Trace T6 is not comparable with image 3.1: it was captured on OS image 3.3-test, which re-initialises the display pipeline on every item whatever the output-mode setting.
+Panels viewed at normal distance showed no visible difference when 4K items were downscaled by the fixed output mode.
+The north concourse 4K panels and players on image 3.3-test were not tested.

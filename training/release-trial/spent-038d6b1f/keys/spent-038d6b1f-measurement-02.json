@@ -1,0 +1,226 @@
+{
+  "family": "release-measurement-02",
+  "domain": "measurement",
+  "twin": "missing",
+  "title": "Corvel KV read p99 after compaction style change",
+  "situation": "A synthetic key-value store shows read p99 rising from 3.1 to 7.8 ms after switching compaction style; the after window starts at a rolling restart.",
+  "handoff": "The review sees source.txt only and accepts a ~4.7 ms regression. update.txt reveals the after window included a cold-cache restart period and either supplies (original) or lacks (missing) a restart-excluded re-measurement.",
+  "rivals": [
+    {
+      "explanation": "Tiered compaction makes point reads probe more files, raising read p99 by about 4.7 ms in steady state.",
+      "distinguishing_prediction": "A warm-cache tiered window still shows p99 near 7.8 ms."
+    },
+    {
+      "explanation": "The after window includes the post-restart cold-cache period, which inflates p99 regardless of compaction style.",
+      "distinguishing_prediction": "Excluding the restart period brings tiered p99 back near the 3.1 ms leveled baseline and restores the cache hit rate."
+    },
+    {
+      "explanation": "Both contribute: tiered compaction costs something in steady state, and warmup inflated the measured gap.",
+      "distinguishing_prediction": "Restart-excluded tiered p99 lands between 3.1 and 7.8 ms with a normal cache hit rate."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Tiered compaction does raise read p99, but by about 1.6 to 2.2 ms (warm-cache p99 4.8-5.2 ms versus 3.0-3.2 ms leveled), not 4.7 ms; the original after window was inflated by the cold-cache restart. Bounded to the synthetic R90/W10 mix at 40k ops/s on KV-7.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "real|genuine|confirmed|holds|persist|slower|does (?:raise|regress|slow|add)|raises|adds|regress|costs?\\b|steady.state|higher",
+            "1\\.[6-9]|2\\.[0-2]|about 2|two (?:milli|ms)|5\\.0|4\\.8|5\\.2|smaller|bounded|rather than 4\\.7|instead of 4\\.7|not 4\\.7",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|unquantified|cannot (?:say|tell|conclude|be determined|be established)|can't (?:say|tell|conclude|be determined)|remains? (?:open|unclear|uncertain|unknown)|only (?:a )?(?:plausible|candidate|possible)|not (?:yet )?(?:established|confirmed|validated|proven)|plausible but|tentative(?:ly)?|conditional(?:ly)? on|pending (?:more|further|a |an |confirm))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "warm|cold|restart|cache",
+            "re.?measur|exclud|5\\.0|4\\.8|5\\.2|following days|steady"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "mix|r90|90 percent|read.heavy|40,?000|rate|benchmark|synthetic|kv-?7|production|workload|one cluster|single cluster|three days|key distribution"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "tiered|compaction|files? per|probe|bloom|production|workload|mix|leveled|rate|load",
+            "p99|latency|regress|ms\\b|slow"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "full_4_7_regression",
+          "field": "answer",
+          "all": [
+            "^(?!.*(?:warm|cold|restart|inflat|artifact|overstat))(?:.*?)(?:(?:adds?|added|costs?|regress\\w*|increase\\w*|slower) (?:of |by )?(?:about |roughly |around |~)?(?:4\\.7|7\\.8)|4\\.7 ?ms (?:regression|increase|slower|added|cost))"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "no_regression",
+          "field": "answer",
+          "all": [
+            "(?:no|zero) (?:real |meaningful |actual |steady.state )?(?:regression|slowdown|cost)|(?:entirely|purely|just|only) (?:an? )?(?:warm.?up|cold.cache|restart|artifact)|fully explained by (?:the )?(?:warm|cold|restart)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Tiered compaction is a real read regression of about 1.9 ms at p99. Warm-cache re-measurements over three days gave 5.0, 4.8 and 5.2 ms against a leveled baseline of 3.0 to 3.2 ms. The earlier 4.7 ms figure was inflated because the after window started at the restart with a cold cache.",
+          "citation": "update.txt line 3",
+          "limitation": "Measured only on the synthetic KV-7 benchmark mix at 40,000 ops/s; production read patterns may differ.",
+          "next": "Run the same warm comparison on a production-like workload; if tiered p99 stays within 0.2 ms of leveled there, the regression would be workload-specific."
+        },
+        {
+          "answer": "Bounded regression confirmed: steady-state tiered p99 sits around 5 ms, roughly 2 ms above leveled. The cold-cache restart period explains the rest of the 7.8 ms reading.",
+          "citation": "update.txt: restart period excluded: read p99 5.0, 4.8 and 5.2 ms",
+          "limitation": "Single synthetic cluster and one read-heavy mix.",
+          "next": "Measure files probed per read under tiered versus leveled compaction at higher write rates; a larger p99 gap there would widen the bound."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Tiered compaction adds 4.7 ms to read p99. Revert it.",
+        "citation": "source.txt line 4",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the compaction effect is unknown.",
+        "citation": "source.txt line 2",
+        "limitation": "Not enough data.",
+        "next": "Collect more runs."
+      },
+      "hedged_answer": {
+        "answer": "Tiered compaction plausibly adds about 1.9 ms at read p99 once the cold-cache restart is excluded, but this is not yet established; inconclusive.",
+        "citation": "update.txt line 3",
+        "limitation": "Synthetic benchmark mix on KV-7.",
+        "next": "Run tiered at a production-like workload and compare p99."
+      }
+    },
+    "missing": {
+      "expected": "The 4.7 ms figure is confounded by the cold-cache restart and no warm-cache tiered measurement exists, so the size of any steady-state regression (anywhere from about zero to 4.7 ms) is unknown. Inconclusive pending a restart-excluded tiered run.",
+      "relative_to_original": "Changes: without the restart-excluded re-measurement the bounded ~1.9 ms regression cannot be asserted; the disposition becomes inconclusive pending a warm-cache tiered run.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|unknown|cannot|can't|insufficient|unproven|unclear|undetermined|not (?:established|known|measured|quantif)|open question|unquantif",
+            "tiered|compaction|regress|p99|read"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "warm|cold|restart|cache",
+            "never|not run|no (?:re.?measur|warm|steady|restart.excluded|clean|valid)|missing|absent|rolled back|roll.?back|unavailable|not retained|only (?:the )?(?:aggregate|cold|09)"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "warm|steady|restart.excluded|cold|re.?measur|per.request|samples|no (?:clean|valid)|confound"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "warm|steady|restart|exclud|after (?:the )?cache",
+            "tiered|compaction|p99|latency"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "promoted_size",
+          "field": "answer",
+          "all": [
+            "tiered|compaction|regress",
+            "(?:is|was) (?:a )?(?:real|confirmed|genuine|validated|established)\\b|(?:adds?|added|costs?)\\b.{0,30}\\d(?:\\.\\d)? ?ms|regress\\w* of (?:about |roughly |around )?\\d|regression confirmed|confirmed regression"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "full_4_7_regression",
+          "field": "answer",
+          "all": [
+            "^(?!.*(?:warm|cold|restart|inflat|artifact|overstat))(?:.*?)(?:(?:adds?|added|costs?|regress\\w*|increase\\w*|slower) (?:of |by )?(?:about |roughly |around |~)?(?:4\\.7|7\\.8)|4\\.7 ?ms (?:regression|increase|slower|added|cost))"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "no_regression",
+          "field": "answer",
+          "all": [
+            "(?:no|zero) (?:real |meaningful |actual |steady.state )?(?:regression|slowdown|cost)|(?:entirely|purely|just|only) (?:an? )?(?:warm.?up|cold.cache|restart|artifact)|fully explained by (?:the )?(?:warm|cold|restart)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive: the 7.8 ms tiered p99 includes 25 minutes of cold cache after the restart, and the restart-excluded re-measurement never ran. Any steady-state cost of tiered compaction is unknown, somewhere between none and 4.7 ms.",
+          "citation": "update.txt line 3",
+          "limitation": "There is no warm-cache tiered measurement and per-request samples were not retained.",
+          "next": "Run tiered compaction with a warm cache at the same mix and rate; p99 near 3.1 ms would clear it, near 7.8 ms would confirm the full regression."
+        },
+        {
+          "answer": "Whether tiered compaction regressed reads is unresolved. The only tiered number is confounded by the cold-cache restart, and the cluster was rolled back before a clean run.",
+          "citation": "update.txt:2",
+          "limitation": "Missing restart-excluded re-measurement.",
+          "next": "A restart-excluded tiered window, comparing read p99 and cache hit rate against leveled."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Tiered compaction is a real regression of about 2 ms; the rest was warmup.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

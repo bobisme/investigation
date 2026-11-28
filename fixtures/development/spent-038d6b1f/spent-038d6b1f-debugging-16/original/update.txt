@@ -1,0 +1,6 @@
+Follow-up for the Pellmore signage log.
+Trace T6 came from a player on OS image 3.3-test, which re-initialises the display pipeline on every item whatever the output-mode setting, so it is not comparable with image 3.1.
+On image 3.1, four players ran the normal mixed playlist with automatic mode switching off (output fixed at 1080p) for 5 days with 0 episodes, while four neighbouring players with automatic switching on had 97.
+Enclosure temperatures stayed between 49 and 53 C for both groups of players over those 5 days.
+With the output fixed at 1080p, 4K items are downscaled; panel checks at normal viewing distance found no visible difference.
+The 4K panels in the north concourse and players on image 3.3-test were not tested.

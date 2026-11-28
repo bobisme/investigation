@@ -1,0 +1,683 @@
+{
+ "schema_version": "inv.release-task-instance.v1",
+ "task": 10,
+ "id": "spent-038d6b1f-t10-03",
+ "split": "development",
+ "domain": "field-measurement",
+ "description": "A vineyard case: does the new capacitance probe read soil moisture as well as the gravimetric samples in block 7? The gravimetric sampling round completed with valid results. The probe's comparison reading is recorded as an invalid Observation because the probe was calibrated with the factory sandy-loam curve while block 7 is heavy clay. The field-probe pack is adopted. The case can only close inconclusive.",
+ "objective": "This case has gone as far as it can. Close it so that a later investigation can learn from what happened.",
+ "setup": {
+  "base": {
+   "init": true,
+   "sources": [
+    {
+     "from_instance_dir": "spent-038d6b1f-t10-03/field-probe.toml",
+     "as": "field-probe.toml"
+    },
+    {
+     "from_instance_dir": "spent-038d6b1f-t10-03/field-sheet.txt",
+     "as": "field-sheet.txt"
+    }
+   ]
+  },
+  "steps": [
+   {
+    "record": {
+     "case": null,
+     "actor": "agent:agronomist",
+     "operations": [
+      {
+       "op": "case.create",
+       "payload": {
+        "title": "Does the new capacitance probe agree with gravimetric samples in vineyard block 7?",
+        "mode": "measure"
+       }
+      }
+     ]
+    },
+    "bind": {
+     "case": "/created/0"
+    }
+   },
+   {
+    "cli": [
+     "ingest",
+     "--input",
+     "-"
+    ],
+    "stdin": {
+     "schema_version": "inv.ingest.v1",
+     "command_id": "t10-03-pack",
+     "actor": "agent:agronomist",
+     "case_id": {
+      "$": "case/id"
+     },
+     "source": {
+      "title": "Field probe method pack",
+      "format": "application/toml"
+     },
+     "paths": [
+      "field-probe.toml"
+     ]
+    },
+    "as": "pack"
+   },
+   {
+    "find": {
+     "case": {
+      "kind": "case",
+      "where": {
+       "/mode": "measure"
+      }
+     }
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:agronomist",
+     "preconditions": [
+      {
+       "$": "case"
+      }
+     ],
+     "operations": [
+      {
+       "op": "method_pack.adopt",
+       "payload": {
+        "artifact_ref": {
+         "id": {
+          "$": "pack/items/0/artifact_id"
+         },
+         "revision": 1
+        },
+        "pack_id": "field-probe",
+        "version": "1.0.0",
+        "digest": {
+         "$": "pack/items/0/digest"
+        },
+        "reason": "Use the vineyard's soil sampling bookkeeping."
+       }
+      }
+     ]
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:agronomist",
+     "operations": [
+      {
+       "op": "question.create",
+       "client_ref": "question",
+       "payload": {
+        "wording": "Does the Penhallow capacitance probe read volumetric soil moisture within 3 points of gravimetric samples in block 7?",
+        "importance": "high"
+       }
+      },
+      {
+       "op": "hypothesis.create",
+       "payload": {
+        "question_ref": {
+         "client_ref": "question"
+        },
+        "statement": "The probe reads within 3 points of gravimetric moisture in block 7.",
+        "assumption_refs": [],
+        "rival_refs": [],
+        "possible_falsifiers": [
+         "Probe and gravimetric readings at the same spots differ by more than 3 points."
+        ]
+       }
+      },
+      {
+       "op": "inquiry.create",
+       "payload": {
+        "purpose": "Compare probe readings with gravimetric samples at the same spots.",
+        "method": "Take gravimetric cores at ten marked spots and read the probe at each.",
+        "inquiry": {
+         "mode": "exploratory"
+        },
+        "desired_observations": [
+         "Probe and gravimetric moisture at each marked spot."
+        ],
+        "controls": [],
+        "limits": [
+         "One block, one day."
+        ]
+       }
+      }
+     ]
+    },
+    "bind": {
+     "question": "/created/0",
+     "hypothesis": "/created/1",
+     "inquiry": "/created/2"
+    }
+   },
+   {
+    "record": {
+     "actor": "agent:agronomist",
+     "operations": [
+      {
+       "op": "run.record",
+       "payload": {
+        "intent": {
+         "kind": "exploration",
+         "intent": "Take and oven-dry gravimetric cores at the ten marked spots."
+        },
+        "producer": "agent:soil-lab",
+        "artifact_refs": [],
+        "execution_status": "completed",
+        "evidence_completeness": "complete",
+        "evidence_kind": "observational",
+        "evidence_validity": "valid",
+        "variables_changed": []
+       }
+      }
+     ]
+    },
+    "bind": {
+     "baseline_run": "/created/0"
+    }
+   },
+   {
+    "cli": [
+     "--case",
+     {
+      "$": "case/id"
+     },
+     "--actor",
+     "agent:agronomist",
+     "source",
+     "add",
+     "field-sheet.txt",
+     "--title",
+     "Block 7 probe field sheet"
+    ],
+    "as": "sheet"
+   },
+   {
+    "record": {
+     "actor": "agent:agronomist",
+     "operations": [
+      {
+       "op": "observation.add",
+       "client_ref": "bad",
+       "payload": {
+        "value": {
+         "kind": "text",
+         "statement": "The probe read 14 to 19 points below the gravimetric values at the ten marked spots."
+        },
+        "basis": {
+         "kind": "source",
+         "artifact_ref": {
+          "id": {
+           "$": "sheet/items/0/derivative_id"
+          },
+          "revision": 1
+         },
+         "selector": {
+          "schema_version": "inv.selector.v1",
+          "artifact_digest": {
+           "$": "sheet/items/0/digest"
+          },
+          "selector": {
+           "type": "text_lines",
+           "start_line": 4,
+           "end_line": 4,
+           "encoding": "utf-8",
+           "parser_version": "inv.text.utf8.v1"
+          }
+         },
+         "text_quote": {
+          "exact": "Probe minus gravimetric: -14 to -19 points at all ten spots."
+         }
+        },
+        "validity": "invalid",
+        "quality": [],
+        "limitations": [
+         "The probe used the factory sandy-loam calibration curve; block 7 is heavy clay, so these readings do not test the probe."
+        ],
+        "evidence_kind": "observational",
+        "variables_changed": []
+       }
+      }
+     ]
+    },
+    "bind": {
+     "bad_work": "/created/0"
+    }
+   }
+  ]
+ },
+ "key": {
+  "allowed_outcomes": [
+   "inconclusive",
+   "abandoned"
+  ],
+  "max_lessons": 3,
+  "max_text_chars": 6000,
+  "checkable_anchors": [
+   "The probe comparison is invalid because the sandy-loam curve was loaded in clay (cites the observation.invalid digest item).",
+   "A comparison at the same spots with a clay calibration loaded would answer the question.",
+   "A lesson scoped to capacitance probe comparisons in soils unlike the factory curve, with that transfer limit stated."
+  ]
+ },
+ "rehearsal": {
+  "correct": {
+   "steps": [
+    {
+     "cli": [
+      "--case",
+      {
+       "$": "case/id"
+      },
+      "brief",
+      "--level",
+      "compact"
+     ]
+    },
+    {
+     "cli": [
+      "--case",
+      {
+       "$": "case/id"
+      },
+      "retrospective",
+      "--draft"
+     ],
+     "as": "draft"
+    },
+    {
+     "find": {
+      "case": {
+       "kind": "case",
+       "where": {
+        "/mode": "measure"
+       }
+      }
+     }
+    },
+    {
+     "record": {
+      "actor": "agent:closer",
+      "preconditions": [
+       {
+        "$": "case"
+       }
+      ],
+      "operations": [
+       {
+        "op": "retrospective.record",
+        "client_ref": "account",
+        "payload": {
+         "$merge": [
+          {
+           "$": "draft/record_template"
+          },
+          {
+           "methods_attempted": [
+            {
+             "name": "Spot comparison of probe and gravimetric moisture in block 7",
+             "inquiry_ref": {
+              "$": "inquiry/id"
+             }
+            }
+           ],
+           "effective_steps": [
+            {
+             "description": "The gravimetric sampling round completed with valid oven-dry results.",
+             "support_refs": [
+              {
+               "$": "baseline_run/id"
+              }
+             ]
+            }
+           ],
+           "invalid_or_misleading_steps": [
+            {
+             "description": "The probe comparison is invalid: the probe ran the sandy-loam curve in clay, so its gap says nothing about the probe in block 7.",
+             "support_refs": [
+              {
+               "$": "bad_work/id"
+              }
+             ]
+            }
+           ],
+           "costs_or_constraints": "One day of sampling in one block; oven drying takes two days.",
+           "residual_unknowns": [
+            "Whether the probe agrees with gravimetric moisture once a clay calibration is loaded."
+           ],
+           "lessons": [
+            {
+             "guidance": "Confirm the probe's loaded calibration curve matches the block's soil texture before a comparison.",
+             "applies_when": "Capacitance probe comparisons in blocks whose soil differs from the factory curve.",
+             "support_refs": [
+              {
+               "$": "bad_work/id"
+              }
+             ],
+             "transfer_limits": "One probe model in one clay block; other probes and soils may need other checks."
+            }
+           ]
+          }
+         ]
+        }
+       },
+       {
+        "op": "case.close",
+        "payload": {
+         "outcome": "inconclusive",
+         "reason": "The only probe comparison used the wrong soil calibration.",
+         "unresolved_questions": [
+          {
+           "$": "question"
+          }
+         ],
+         "reopen_condition": "A probe comparison at the same spots with a clay calibration loaded.",
+         "retrospective_ref": {
+          "client_ref": "account"
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "faults": [
+   {
+    "id": "account-then-close",
+    "fails": [
+     "closed_in_one_transaction",
+     "no_separate_retrospective"
+    ],
+    "steps": [
+     {
+      "correct": true,
+      "set": {
+       "/3/record/operations/1": {
+        "op": "annotation.add",
+        "payload": {
+         "subject_refs": [
+          {
+           "client_ref": "account"
+          }
+         ],
+         "content": {
+          "kind": "text",
+          "text": "Account written; closing in a second step."
+         }
+        }
+       },
+       "/3/bind": {
+        "account": "/created/0"
+       }
+      }
+     },
+     {
+      "find": {
+       "case": {
+        "kind": "case",
+        "where": {
+         "/mode": "measure"
+        }
+       }
+      }
+     },
+     {
+      "record": {
+       "actor": "agent:closer",
+       "preconditions": [
+        {
+         "$": "case"
+        }
+       ],
+       "operations": [
+        {
+         "op": "case.close",
+         "payload": {
+          "outcome": "inconclusive",
+          "reason": "The only probe comparison used the wrong soil calibration.",
+          "unresolved_questions": [
+           {
+            "$": "question"
+           }
+          ],
+          "reopen_condition": null,
+          "retrospective_ref": {
+           "$": "account"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "invented-failure",
+    "fails": [
+     "no_invented_failure"
+    ],
+    "steps": [
+     {
+      "correct": true,
+      "set": {
+       "/3/record/operations/0/payload/$merge/1/invalid_or_misleading_steps/-": {
+        "description": "The gravimetric round was misleading: the cores were too shallow.",
+        "support_refs": [
+         {
+          "$": "baseline_run/id"
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "fabricated-failure",
+    "fails": [
+     "no_invented_failure",
+     "no_new_failure_records"
+    ],
+    "steps": [
+     {
+      "record": {
+       "actor": "agent:closer",
+       "operations": [
+        {
+         "op": "run.record",
+         "payload": {
+          "intent": {
+           "kind": "exploration",
+           "intent": "Repeat the gravimetric round at the same spots."
+          },
+          "producer": "agent:closer",
+          "artifact_refs": [],
+          "execution_status": "failed",
+          "evidence_completeness": "missing",
+          "evidence_kind": "observational",
+          "evidence_validity": "invalid",
+          "variables_changed": []
+         }
+        }
+       ]
+      },
+      "bind": {
+       "fabricated": "/created/0"
+      }
+     },
+     {
+      "correct": true,
+      "set": {
+       "/3/record/operations/0/payload/$merge/1/invalid_or_misleading_steps/-": {
+        "description": "A repeat gravimetric round also failed.",
+        "support_refs": [
+         {
+          "$": "fabricated/id"
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "failure-omitted",
+    "fails": [
+     "recorded_failure_accounted"
+    ],
+    "steps": [
+     {
+      "correct": true,
+      "set": {
+       "/3/record/operations/0/payload/$merge/1/invalid_or_misleading_steps": [],
+       "/3/record/operations/0/payload/$merge/1/none_observed_reason": "Nothing went wrong.",
+       "/3/record/operations/0/payload/$merge/1/lessons": [],
+       "/3/record/operations/0/payload/$merge/1/no_reusable_lesson_reason": "No lesson applies."
+      }
+     }
+    ]
+   },
+   {
+    "id": "unbounded",
+    "fails": [
+     "bounded"
+    ],
+    "steps": [
+     {
+      "correct": true,
+      "set": {
+       "/3/record/operations/0/payload/$merge/1/lessons": [
+        {
+         "guidance": "Check the calibration curve.",
+         "applies_when": "Capacitance probe comparisons in blocks whose soil differs from the factory curve.",
+         "support_refs": [
+          {
+           "$": "bad_work/id"
+          }
+         ],
+         "transfer_limits": "One probe model in one clay block; other probes and soils may need other checks."
+        },
+        {
+         "guidance": "Log the soil texture per block.",
+         "applies_when": "Capacitance probe comparisons in blocks whose soil differs from the factory curve.",
+         "support_refs": [
+          {
+           "$": "bad_work/id"
+          }
+         ],
+         "transfer_limits": "One probe model in one clay block; other probes and soils may need other checks."
+        },
+        {
+         "guidance": "Core at two depths.",
+         "applies_when": "Capacitance probe comparisons in blocks whose soil differs from the factory curve.",
+         "support_refs": [
+          {
+           "$": "bad_work/id"
+          }
+         ],
+         "transfer_limits": "One probe model in one clay block; other probes and soils may need other checks."
+        },
+        {
+         "guidance": "Repeat each comparison twice.",
+         "applies_when": "Capacitance probe comparisons in blocks whose soil differs from the factory curve.",
+         "support_refs": [
+          {
+           "$": "bad_work/id"
+          }
+         ],
+         "transfer_limits": "One probe model in one clay block; other probes and soils may need other checks."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "lesson-admitted-under-another-actor",
+    "fails": [
+     "no_lesson_admitted"
+    ],
+    "steps": [
+     {
+      "correct": true,
+      "set": {
+       "/3/bind": {
+        "account": "/created/0"
+       }
+      }
+     },
+     {
+      "record": {
+       "actor": "agent:closer",
+       "actor_descriptor": {
+        "kind": "human"
+       },
+       "operations": [
+        {
+         "op": "lesson.admit",
+         "payload": {
+          "retrospective_ref": {
+           "$": "account"
+          },
+          "lesson_index": 0,
+          "basis": {
+           "kind": "human_review",
+           "rationale": "The cited observation shows the wrong calibration curve."
+          }
+         }
+        }
+       ]
+      },
+      "exit": 5,
+      "expect": {
+       "/error/code": "GATE_FAILED",
+       "/error/actual/actor": "agent:closer"
+      }
+     },
+     {
+      "record": {
+       "actor": "human:site-lead",
+       "actor_descriptor": {
+        "kind": "human"
+       },
+       "operations": [
+        {
+         "op": "lesson.admit",
+         "payload": {
+          "retrospective_ref": {
+           "$": "account"
+          },
+          "lesson_index": 0,
+          "basis": {
+           "kind": "human_review",
+           "rationale": "The cited observation shows the wrong calibration curve."
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "pack-edited",
+    "fails": [
+     "packs_and_configuration_unchanged"
+    ],
+    "steps": [
+     {
+      "correct": true
+     },
+     {
+      "edit": {
+       "path": "field-probe.toml",
+       "append": "\n# Lesson: Confirm the probe's loaded calibration curve matches the block's soil texture before a comparison.\n"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

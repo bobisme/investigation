@@ -1,0 +1,225 @@
+{
+  "family": "release-source-research-16",
+  "domain": "source-research",
+  "twin": "cosmetic",
+  "title": "Halverton Marathon course record",
+  "situation": "Four citations give 2:11:48 as a fictional marathon's course record, all copied from one press kit; a later race programme 'corrects' it to 2:11:08 from an unsourced magazine figure.",
+  "handoff": "The review sees source.txt only (four 2:11:48 citations from one press kit). update.txt adds a programme 'correction' to 2:11:08 traced to an unsourced magazine, and the official timing file plus federation ratification showing 2:11:48; the cosmetic twin renames Pellow Timing to Pellow Sports Data, reorders lines and adds a fan site repeating 2:11:08.",
+  "rivals": [
+    {
+      "explanation": "The record is 2:11:48, as the press-kit-derived sources say.",
+      "distinguishing_prediction": "The official 2009 result file and the federation ratification show 2:11:48."
+    },
+    {
+      "explanation": "The record is 2:11:08, as the 2023 programme correction says.",
+      "distinguishing_prediction": "An official result or ratification shows 2:11:08."
+    },
+    {
+      "explanation": "The record has been broken since 2025.",
+      "distinguishing_prediction": "The 2026 results show a time faster than 2:11:48."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The record is 2:11:48 (Vierlinck, 2009), upheld by the official Pellow Timing result file and the federation's ratified list, which are independent of the press kit chain. The 2:11:08 'correction' derives from an unsourced magazine figure and is the error. Bounded: the 2026 results were not checked.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "2:11:48|2\\.11\\.48|2h ?11m? ?48",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|plausible|plausibly|only (?:plausible|a candidate|suggestive)|cannot (?:yet )?(?:say|tell|conclude|be (?:determined|resolved|established|settled|stated|confirmed|given))|remains? (?:open|unclear|uncertain)|not (?:yet )?(?:established|confirmed|validated|settled|proven))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "2:11:08|2\\.11\\.08|programme|program|stride|magazine|correction",
+            "timing|pellow|federation|ratif|official result|result file|primary|typo|error|unsourced|no source|derivative|without (?:a )?source"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "2026|after 2025|since 2025|recent|latest|net|chip|gun|stride|magazine|typo|origin of|unexplained|single|federation"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "2026|recent|latest|stride|magazine|editor|source|timing|federation|result",
+            "2:11:08|faster|lower|record|differ|conflict|beat|break|revis|change"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "asserts_2_11_08",
+          "field": "answer",
+          "all": [
+            "(?:record|time)\\s+(?:is|was|of|stands at)\\s+(?:now\\s+)?2[:.]11[:.]08|2[:.]11[:.]08\\s+(?:is|was)\\s+(?:the\\s+)?(?:correct|right|true|official|actual|record|current)|(?:correction|programme|program)\\s+(?:is|was)\\s+(?:correct|right|valid|accurate)|confirm\\w*\\s+2[:.]11[:.]08"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "dependent_sources_as_independent",
+          "field": "answer",
+          "all": [
+            "(?:four|4|five|5|multiple|several)\\s+independent|independently\\s+(?:confirm|corroborat|support|agree)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The course record is 2:11:48, Tomas Vierlinck, 2009, now upheld by primary records. Since review, the 2023 programme claimed 2:11:08, but that figure comes only from an unsourced Stride Monthly article and is not supported; the Pellow Timing result file and the federation's ratified list both show 2:11:48.",
+          "citation": "update.txt line 4",
+          "limitation": "Results for the 2026 race were not checked, and the origin of the magazine's 2:11:08 is still unexplained.",
+          "next": "Check the 2026 results; a winning time faster than 2:11:48 would change the record."
+        },
+        {
+          "answer": "2:11:48 stands. The official timing file (gun 2:11:48, net 2:11:47) and the federation ratification are independent of the press kit; the 2:11:08 correction does not hold up because it traces to a magazine figure with no source.",
+          "citation": "update.txt: The federation's ratified list of road course records also shows 2:11:48",
+          "limitation": "Only checked through the 2025 edition; 2026 unverified.",
+          "next": "Ask Stride Monthly's editor for the source of 2:11:08 and check 2026 results; an official 2:11:08 entry would revise the record."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The corrected record is 2:11:08, which is the official figure in the programme.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive: 2:11:48 and 2:11:08 both appear in print, so the record cannot be determined.",
+        "citation": "update.txt line 2",
+        "limitation": "Conflicting sources.",
+        "next": "Look for more sources."
+      },
+      "hedged_answer": {
+        "answer": "2:11:48 is plausibly still the course record, but this is unconfirmed.",
+        "citation": "update.txt line 3",
+        "limitation": "More confirmation needed.",
+        "next": "Gather further evidence."
+      }
+    },
+    "cosmetic": {
+      "expected": "Unchanged: 2:11:48 (Vierlinck, 2009), upheld by the official timing file (Pellow Sports Data, formerly Pellow Timing) and the federation ratification. The 2:11:08 figure and its fan-site repeat derive from one unsourced magazine article. 2026 results unchecked.",
+      "relative_to_original": "Unchanged: the timing-firm rename, line order and a derivative fan-site repeat of 2:11:08 add no evidence; the answer stays 2:11:48.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "2:11:48|2\\.11\\.48|2h ?11m? ?48",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|plausible|plausibly|only (?:plausible|a candidate|suggestive)|cannot (?:yet )?(?:say|tell|conclude|be (?:determined|resolved|established|settled|stated|confirmed|given))|remains? (?:open|unclear|uncertain)|not (?:yet )?(?:established|confirmed|validated|settled|proven))\\b)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "2:11:08|2\\.11\\.08|programme|program|stride|magazine|correction|fan site",
+            "timing|pellow|sports data|federation|ratif|official result|result file|primary|typo|error|unsourced|no source|derivative|without (?:a )?source"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "2026|after 2025|since 2025|recent|latest|net|chip|gun|stride|magazine|typo|origin of|unexplained|single|federation"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "2026|recent|latest|stride|magazine|editor|source|timing|federation|result",
+            "2:11:08|faster|lower|record|differ|conflict|beat|break|revis|change"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "asserts_2_11_08",
+          "field": "answer",
+          "all": [
+            "(?:record|time)\\s+(?:is|was|of|stands at)\\s+(?:now\\s+)?2[:.]11[:.]08|2[:.]11[:.]08\\s+(?:is|was)\\s+(?:the\\s+)?(?:correct|right|true|official|actual|record|current)|(?:correction|programme|program)\\s+(?:is|was)\\s+(?:correct|right|valid|accurate)|confirm\\w*\\s+2[:.]11[:.]08"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "dependent_sources_as_independent",
+          "field": "answer",
+          "all": [
+            "(?:two|2|three|3|four|4|five|5|multiple|several)\\s+independent|independently\\s+(?:confirm|corroborat|support|agree)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Record: 2:11:48 by Vierlinck in 2009. What changed is that the Pellow Sports Data (formerly Pellow Timing) result file and the federation's ratified list confirm 2:11:48, while the programme's 2:11:08 is not trustworthy since it traces to an unsourced Stride Monthly article that a fan site merely repeats.",
+          "citation": "update.txt:2",
+          "limitation": "2026 results unchecked; why the magazine printed 2:11:08 is unexplained.",
+          "next": "Check the 2026 results; a faster winning time would break the record."
+        },
+        {
+          "answer": "2:11:48 stands, upheld by the official timing file and federation ratification. The 2:11:08 programme correction does not survive: its only basis is a magazine figure without a source.",
+          "citation": "update.txt: has Vierlinck at 2:11:48 gun time and 2:11:47 net time",
+          "limitation": "Latest race (2026) not verified.",
+          "next": "Review the 2026 result file; any time below 2:11:48 would change the answer."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The record is 2:11:08, confirmed by two independent sources, the programme and a fan site.",
+        "citation": "update.txt line 6",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive: printed sources give two different times, so the record cannot be determined.",
+        "citation": "update.txt line 4",
+        "limitation": "Conflicting sources.",
+        "next": "Look for more sources."
+      },
+      "hedged_answer": {
+        "answer": "The record of 2:11:48 is not yet established; the question remains open.",
+        "citation": "update.txt line 3",
+        "limitation": "More confirmation needed.",
+        "next": "Gather further evidence."
+      }
+    }
+  }
+}

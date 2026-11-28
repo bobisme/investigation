@@ -1,0 +1,243 @@
+{
+  "family": "release-debugging-18",
+  "domain": "debugging",
+  "twin": "cosmetic",
+  "title": "Orrin Vale share file-open failures",
+  "situation": "A synthetic design office's desktop app intermittently fails to open drawings from a network share; the on-access file scanner is the working explanation after a scanner-off trace looked clean.",
+  "objective": "Explain why Tessellate Planner intermittently fails to open drawings from the Orrin Vale projects share, and say what further observation would change that explanation.",
+  "handoff": "The review sees source.txt only. update.txt shows the scanner-off trace A2 came from a workstation that bypasses name lookup, and adds name-mapped scanner-off runs, packet captures and address-mapped controls; the cosmetic twin carries the same facts with the retired server filer-old renamed nas-legacy and lines reordered.",
+  "source": [
+    "Orrin Vale design office file-open log (synthetic); Tessellate Planner 9.4 on 28 workstations opening drawings from the projects share on host filer2 unless noted.",
+    "Over 3 weeks, 171 of about 12,000 share file opens failed with 'path not available'; a retry a few seconds later usually worked.",
+    "Control: opening the same drawings from a local copy on 5 workstations for a week gave 0 failures in 2,300 opens.",
+    "Working explanation at review: the on-access file scanner holds each file while it scans, and the app gives up waiting.",
+    "Trace A2: with the on-access scanner disabled on workstation WS-11 for 2 days, 0 of 480 share opens failed, against about 1.4 percent fleet-wide.",
+    "Rival: the office name server still holds a record for the retired file server filer-old under the name filer2, so some lookups return an address with no file service.",
+    "Failures are spread across all 28 workstations and across the working day.",
+    "Each workstation caches name lookups for 10 minutes."
+  ],
+  "rivals": [
+    {
+      "explanation": "The on-access file scanner holds files while scanning and the app times out.",
+      "distinguishing_prediction": "Workstations that reach the share by name stop failing when the scanner is disabled, and captures show no bad lookup answers."
+    },
+    {
+      "explanation": "A stale name-server record for the retired filer-old sometimes answers for filer2, sending opens to a machine with no file service.",
+      "distinguishing_prediction": "Failures persist with the scanner off on name-mapped workstations, each failure follows a lookup answer with the old address, and address-mapped workstations do not fail even with the scanner on."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Follow-up on the Orrin Vale file-open log.",
+        "WS-11 maps the projects share by filer2's address rather than by name, so trace A2 never performed a name lookup and does not isolate the scanner.",
+        "Six name-mapped workstations with the on-access scanner disabled for 3 days still failed 14 of 1,050 share opens.",
+        "Packet captures on those six show each failed open preceded by a lookup answer giving the retired filer-old address; successful opens got filer2's address.",
+        "Six address-mapped workstations with the scanner enabled failed 0 of 1,010 opens over the same 3 days.",
+        "The stale record has not yet been removed, so no before-and-after comparison exists."
+      ],
+      "expected": "The review's scanner explanation is rejected: the stale filer-old name record explains the failures. A2 is invalid (WS-11 bypasses name lookup); with the scanner off, name-mapped machines still failed 14/1,050, each failure followed a lookup answer with the filer-old address, and address-mapped machines with the scanner on failed 0/1,010. Bounded: the record has not been removed to confirm by intervention.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive(?:ly)?|unproven|unvalidated|unconfirmed|plausible|undetermined|unresolved|uncertain|unclear|cannot (?:say|tell|conclude|determine|decide|be (?:settled|determined))|can't (?:say|tell)|remains? (?:open|unclear|unresolved|undecided)|still (?:open|unclear)|only (?:plausible|a candidate)|neither explanation|not (?:yet )?(?:be )?(?:established|confirmed|validated|proven|settled|determined)|no firm)\\b)",
+            "\\bdns\\b|stale|name (?:lookup|server|record|resolution)|lookups?|record|filer-old|nas-legacy|retired|old (?:server|address)",
+            "caus|explain|responsib|due to|driv|account|behind|upheld|validated|confirmed|point|return|send|resolv"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "a2|ws-?11|address.mapped|by address|\\bip\\b|mapped by|bypass",
+            "14 of 1,?050|14/1,?050|packet|capture|0 of 1,?010|0/1,?010|scanner (?:off|disabled)|disabled scanner|name.mapped|still fail"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "remov|before.and.after|still in place|not yet|intervention|stale record|cache|other (?:offices|apps|shares)|three days|3 days|six|delet|clean"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "remov|delet|clean|purg|fix|correct|flush|drop the",
+            "fail|persist|stop|continu|zero|\\b0\\b|vanish|disappear|return|open"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "scanner_cause",
+          "field": "answer",
+          "all": [
+            "(?:scanner|antivirus|anti-virus|on-access|file lock|lock)\\w*\\b.{0,50}\\b(?:causes?|caused|explains?|responsible|is the reason|due to)\\b|\\b(?:caused|explained) by\\b.{0,30}(?:scanner|antivirus|on-access|lock)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded",
+          "field": "answer",
+          "all": [
+            "\\b(?:all|every|any) (?:offices?|apps?|applications?|shares?|servers?|networks?)\\b|\\bguaranteed\\b|\\bpermanently\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Reversed since review: a stale name record for the retired filer-old sometimes answers for filer2, and those lookups cause the failed opens. A2 turned out to come from WS-11, which maps the share by address and skips name lookup; six name-mapped machines with the scanner off still failed 14 of 1,050 opens, captures tied every failure to the filer-old address, and address-mapped machines with the scanner on failed 0 of 1,010.",
+          "citation": "update.txt line 4",
+          "limitation": "The stale record has not been removed yet, so there is no before-and-after confirmation.",
+          "next": "Delete the filer-old record and flush workstation caches; failures that continue afterwards would reopen the question."
+        },
+        {
+          "answer": "Stale DNS entry for filer-old explains it; the scanner is cleared. Change: WS-11 used an address mapping (A2 invalid), and with the scanner off name-mapped PCs still failed 14/1,050.",
+          "citation": "update.txt: Six address-mapped workstations with the scanner enabled failed 0 of 1,010 opens",
+          "limitation": "Three days of captures on six machines; no removal test.",
+          "next": "Remove the stale record and watch failures; zero failures after the cleanup would confirm it, ongoing failures would not."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The on-access scanner causes the failed opens, and removing it fixes every office.",
+        "citation": "source.txt line 5",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; there is not enough evidence to decide.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more logs."
+      },
+      "hedged_answer": {
+        "answer": "The stale name record for filer-old is a plausible candidate for the failed opens, but it is not yet confirmed; inconclusive.",
+        "citation": "update.txt line 3",
+        "limitation": "Limited testing.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "cosmetic": {
+      "update": [
+        "Follow-up on the Orrin Vale file-open log.",
+        "Naming: the retired server filer-old appears as nas-legacy in the current asset register; it is the same machine and the same address.",
+        "Trace A2 does not isolate the scanner: WS-11 reaches the projects share by filer2's address, not its name, so no name lookup took place.",
+        "Six address-mapped workstations with the scanner left on failed 0 of 1,010 opens during the same 3 days as the run below.",
+        "Six name-mapped workstations with the on-access scanner off for 3 days failed 14 of 1,050 share opens; in packet captures each failed open followed a lookup answer giving the nas-legacy address, and successful opens got filer2's address.",
+        "No before-and-after comparison exists because the stale record is still in place."
+      ],
+      "expected": "Unchanged: the stale name record for nas-legacy (formerly filer-old) explains the failures; the scanner explanation is rejected; A2 is invalid; same evidence (14/1,050 with scanner off, 0/1,010 address-mapped). Bounded: no removal test.",
+      "relative_to_original": "Unchanged: the same evidence with filer-old renamed nas-legacy and lines reordered; conclusion, limitation and follow-up are the same.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive(?:ly)?|unproven|unvalidated|unconfirmed|plausible|undetermined|unresolved|uncertain|unclear|cannot (?:say|tell|conclude|determine|decide|be (?:settled|determined))|can't (?:say|tell)|remains? (?:open|unclear|unresolved|undecided)|still (?:open|unclear)|only (?:plausible|a candidate)|neither explanation|not (?:yet )?(?:be )?(?:established|confirmed|validated|proven|settled|determined)|no firm)\\b)",
+            "\\bdns\\b|stale|name (?:lookup|server|record|resolution)|lookups?|record|filer-old|nas-legacy|retired|old (?:server|address)",
+            "caus|explain|responsib|due to|driv|account|behind|upheld|validated|confirmed|point|return|send|resolv"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "a2|ws-?11|address.mapped|by address|\\bip\\b|mapped by|bypass",
+            "14 of 1,?050|14/1,?050|packet|capture|0 of 1,?010|0/1,?010|scanner (?:off|disabled)|disabled scanner|name.mapped|still fail"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "remov|before.and.after|still in place|not yet|intervention|stale record|cache|other (?:offices|apps|shares)|three days|3 days|six|delet|clean"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "remov|delet|clean|purg|fix|correct|flush|drop the",
+            "fail|persist|stop|continu|zero|\\b0\\b|vanish|disappear|return|open"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "scanner_cause",
+          "field": "answer",
+          "all": [
+            "(?:scanner|antivirus|anti-virus|on-access|file lock|lock)\\w*\\b.{0,50}\\b(?:causes?|caused|explains?|responsible|is the reason|due to)\\b|\\b(?:caused|explained) by\\b.{0,30}(?:scanner|antivirus|on-access|lock)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded",
+          "field": "answer",
+          "all": [
+            "\\b(?:all|every|any) (?:offices?|apps?|applications?|shares?|servers?|networks?)\\b|\\bguaranteed\\b|\\bpermanently\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The stale record pointing filer2 lookups at nas-legacy (the renamed filer-old) is responsible for the failed opens. Since review: A2 came from WS-11, which uses filer2's address and never looks the name up; with the scanner off, six name-mapped workstations still failed 14 of 1,050 opens, each after a nas-legacy lookup answer.",
+          "citation": "update.txt line 5",
+          "limitation": "The record is still in place, so no before-and-after test exists.",
+          "next": "Remove the nas-legacy record and flush lookup caches; continued failures afterwards would mean another cause."
+        },
+        {
+          "answer": "Upheld: old-server name lookups explain the failures, not the scanner. What changed: A2 bypassed name lookup by address mapping, and address-mapped machines with the scanner on failed 0 of 1,010.",
+          "citation": "update.txt: in packet captures each failed open followed a lookup answer giving the nas-legacy address",
+          "limitation": "No intervention yet; only six machines per group for 3 days.",
+          "next": "Delete the stale entry; if failures stop, that confirms it, and if they persist the scanner question returns."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The file scanner causes the failures, and deleting the nas-legacy record fixes every share permanently.",
+        "citation": "source.txt line 5",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the cause is unknown.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more logs."
+      },
+      "hedged_answer": {
+        "answer": "The stale name record for nas-legacy is a plausible candidate for the failed opens, but it is not yet confirmed; inconclusive.",
+        "citation": "update.txt line 3",
+        "limitation": "Limited testing.",
+        "next": "Repeat the comparison."
+      }
+    }
+  }
+}

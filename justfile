@@ -2,9 +2,9 @@
 # this to pick its version; anywhere else the variable has no effect.
 export MISE_CARGO_DENY_VERSION := "0.20.2"
 
-check: format lint test boundaries neutrality hygiene audit
+check: format lint test boundaries neutrality hygiene devsets audit
 
-check-offline: format lint test boundaries neutrality hygiene (audit "--offline")
+check-offline: format lint test boundaries neutrality hygiene devsets (audit "--offline")
 
 format:
     cargo fmt --all --check
@@ -40,6 +40,12 @@ neutrality:
 # file that is read-only in this worktree, which breaks a later checkout.
 hygiene:
     python3 scripts/check-worktree.py
+
+# The spent-038d6b1f development set (bn-c6f2), loaded with the release-trial harness's case set
+# and graded with its grader: every reference answer scores fully, every overclaim is flagged, the
+# reserve is left out by default, and the task 5-10 instances load and rehearse. Under a second.
+devsets:
+    python3 scripts/check-spent-families.py
 
 audit *options:
     cargo-deny --locked --all-features {{options}} check advisories licenses sources

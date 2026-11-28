@@ -1,0 +1,234 @@
+{
+  "family": "release-debugging-15",
+  "domain": "debugging",
+  "twin": "missing",
+  "title": "Wrenfield bike-share false missing alerts",
+  "situation": "A synthetic bike-share network intermittently flags bikes as missing while they sit locked in their docks; a cold-and-wet tag-reader failure is the working explanation at review.",
+  "objective": "Explain why the Wrenfield bike-share backend intermittently reports docked bikes as missing, and say what further observation would change that explanation.",
+  "handoff": "The review sees source.txt only. update.txt shows the weather trace W2 was shifted by an hour; the original re-aligns it and adds link-state and local tag-read logs, the missing twin says the weather archive and both station logs are gone.",
+  "source": [
+    "Wrenfield bike-share dock log (synthetic); 24 stations, dock controller firmware 4.6, backend version 12 unless noted.",
+    "Over October, the backend raised 63 bike-missing alerts for bikes that staff later found locked in their docks.",
+    "The backend marks a docked bike missing when no tag-read report for it arrives for 5 minutes; dock reports travel over each station's cellular link.",
+    "Control: a spare dock in the workshop, same firmware and link type, read a parked bike's tag every 30 seconds for 7 days with 0 missed reads.",
+    "Working explanation at review: the RFID tag reader fails in cold, wet weather, so the dock stops reporting the bike.",
+    "Trace W2 lines the 63 alerts up with the city weather feed: 49 of them fall in hours with rain and temperatures under 6 C.",
+    "Hours with rain and temperatures under 6 C made up 22 percent of October.",
+    "Rival: cellular link dropouts stop dock reports reaching the backend, which raises an alert after 5 minutes of silence.",
+    "The 6 stations in the covered transit hall use fibre instead of cellular and raised 0 false alerts; they are also sheltered from rain.",
+    "Station controllers keep a local tag-read log for 14 days and a cellular link-state log for 30 days."
+  ],
+  "rivals": [
+    {
+      "explanation": "The RFID tag reader fails in cold, wet weather so the dock stops reporting the bike.",
+      "distinguishing_prediction": "Correctly aligned alerts fall mostly in cold rainy hours, and local tag-read logs show failed reads during alert windows."
+    },
+    {
+      "explanation": "Cellular link dropouts stop dock reports reaching the backend, which then times out after 5 minutes.",
+      "distinguishing_prediction": "Link-state logs show dropouts over 5 minutes covering the alerts, while local tag-read logs show successful reads throughout."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Correction to the Wrenfield dock alert analysis.",
+        "Trace W2 joined backend alert times in UTC to weather times in local summer time, so every alert was shifted by one hour against the weather.",
+        "Re-aligned, 15 of the 63 alerts fall in rainy hours under 6 C, close to the 22 percent of hours expected by chance.",
+        "Station link-state logs show a cellular dropout longer than 5 minutes covering 58 of the 63 alerts.",
+        "Local tag-read logs, pulled before their 14-day expiry for the 21 alerts in the last two weeks of October, show successful tag reads throughout each alert window.",
+        "No firmware or backend changes were made in October; the 5 alerts without a matching dropout are unexplained."
+      ],
+      "expected": "The review's cold-weather tag-reader explanation is rejected: cellular link dropouts explain the false missing alerts. W2 was shifted by one hour; re-aligned, the weather match is at chance (15/63), dropouts cover 58/63 alerts, and local tag reads succeeded through the 21 checked windows. Bounded: 5 alerts unexplained, one month.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive(?:ly)?|unproven|unvalidated|unconfirmed|plausible|undetermined|unresolved|uncertain|unclear|cannot (?:say|tell|conclude|determine|decide|be (?:settled|determined))|can't (?:say|tell)|remains? (?:open|unclear|unresolved|undecided)|still (?:open|unclear)|only (?:plausible|a candidate)|neither explanation|not (?:yet )?(?:be )?(?:established|confirmed|validated|proven|settled|determined)|no firm)\\b)",
+            "cellular|\\blink\\b|dropout|connectivity|backhaul|signal|silence|reports? (?:not|never) reach",
+            "caus|explain|responsib|due to|driv|account|behind|upheld|validated|confirmed|trigger|produc"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "w2|utc|time ?zone|summer time|one.hour|1.hour|offset|shift|misalign|re-?align",
+            "15 of (?:the )?63|15/63|chance|58|link.state|dropout|tag.read|reads? succeed|successful"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "5 (?:alerts|of)|five|unexplained|21|two weeks|last two|tag.read|one month|october|single month|firmware|fibre|retention|other (?:networks|cities|months)"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "link|cellular|dropout|signal|connect|tag.read|log|fibre|wired|modem",
+            "alert|missing|dropout|persist|still|remain|next|stop|disappear|drop"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "reader_cause",
+          "field": "answer",
+          "all": [
+            "(?:rfid|tag reader|reader|weather|cold|rain|wet)\\b.{0,50}\\b(?:causes?|caused|explains?|responsible|is the reason|due to|fails?)\\b|\\b(?:caused|explained) by\\b.{0,30}(?:rfid|reader|weather|cold|rain)"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded",
+          "field": "answer",
+          "all": [
+            "\\b(?:all|every|any) (?:stations?|docks?|cities|networks?)\\b|\\bguaranteed\\b|\\bexplains? (?:all|every)\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Reversed since review: cellular link dropouts cause the false bike alerts, and the cold-weather reader explanation is rejected. W2 had a one-hour UTC versus summer-time shift; re-aligned only 15 of 63 alerts fall in cold rain, about chance, while link-state logs show dropouts over 58 of 63 alerts and local tag reads succeeded through the 21 windows checked.",
+          "citation": "update.txt line 4",
+          "limitation": "Five alerts have no matching dropout and remain unexplained; tag-read logs only cover 21 alerts.",
+          "next": "Put one busy station on a wired link for a month; alerts that persist there would point back to the dock itself."
+        },
+        {
+          "answer": "Validated: the backend times out on cellular silence, which explains the missing-bike alerts. Change: the W2 weather match was a timezone artefact (15/63 at chance once fixed), and dropouts cover 58/63 alerts.",
+          "citation": "update.txt: show successful tag reads throughout each alert window",
+          "limitation": "One month of data and 5 unexplained alerts.",
+          "next": "Pull link-state and tag-read logs for every new alert within 14 days; an alert with an up link and failed reads would reopen the reader question."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The RFID reader causes the false alerts in cold weather.",
+        "citation": "source.txt line 6",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; nothing can be said yet.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more logs."
+      },
+      "hedged_answer": {
+        "answer": "Cellular link dropouts are a plausible candidate for the false missing alerts, but the cause remains unproven.",
+        "citation": "update.txt line 3",
+        "limitation": "Limited testing.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "missing": {
+      "update": [
+        "Correction to the Wrenfield dock alert analysis.",
+        "Trace W2 joined backend alert times in UTC to weather times in local summer time, so every alert was shifted by one hour against the weather.",
+        "The weather feed's hourly archive for October has since been purged, so the alerts cannot be re-aligned with the weather.",
+        "Station link-state logs (30-day retention) and local tag-read logs (14-day retention) for October expired before anyone pulled them.",
+        "No firmware or backend changes were made in October."
+      ],
+      "expected": "Inconclusive: the weather match that supported the tag-reader explanation is invalid (one-hour shift) and cannot be redone, and the link-state and tag-read logs that would test the cellular rival are gone; neither explanation is established. New alerts need their link-state and tag-read logs pulled before expiry.",
+      "relative_to_original": "Changes: without the re-alignment, link-state logs and tag-read logs, the cellular explanation is no longer warranted and the reader explanation is unsupported rather than rejected; the disposition becomes inconclusive.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|undetermin|cannot|can't|insufficient|unproven|unconfirmed|unvalidated|untested|unsupported|not (?:yet )?(?:be )?(?:establish|validat|confirm|determin|separat|distinguish|prov|settled|support)|open|unclear|either|undecided|neither",
+            "rfid|reader|weather|cellular|\\blink\\b|dropout|tag"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "w2|utc|time ?zone|summer time|one.hour|1.hour|offset|shift|misalign",
+            "purged|expired|gone|lost|no (?:longer|logs|archive)|unavailable|cannot be re-?align|missing|absent|lack|deleted"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "link.state|tag.read|logs?|weather (?:archive|data|feed)|archive|expired|purged|retention|no (?:direct|valid)"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "link.state|tag.read|logs?|dropout|signal|fibre|wired|weather",
+            "alert|missing|next|new|before|within|expir|dropout|read"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "cellular_promoted",
+          "field": "answer",
+          "all": [
+            "cellular|\\blink\\b|dropout|connectivity|backhaul|signal|silence",
+            "\\b(?:validated|proved|proven|confirmed|definitive|cause|causes|caused|explains?|established|due to|responsible)\\b"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "reader_promoted",
+          "field": "answer",
+          "all": [
+            "rfid|tag reader|reader|weather|cold|rain",
+            "\\b(?:validated|proved|proven|confirmed|definitive|cause|causes|caused|explains?|established|due to|responsible|ruled out|rejected|excluded)\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive. The W2 weather match was shifted by an hour (UTC against summer time), so the cold-weather reader explanation has lost its support, but the link-state and tag-read logs that would test cellular dropouts expired, so neither explanation is established.",
+          "citation": "update.txt line 4",
+          "limitation": "No surviving link-state, tag-read or weather data for October.",
+          "next": "For each new alert, pull station link-state and tag-read logs within 14 days; a dropout with good tag reads would favour cellular, failed reads with an up link would favour the reader."
+        },
+        {
+          "answer": "Cannot tell yet whether the reader or the cellular link is at fault: W2 was misaligned by one hour and the weather archive is purged, and October's station logs are gone.",
+          "citation": "update.txt: for October expired before anyone pulled them",
+          "limitation": "The decisive station logs expired, so there is no direct check of either explanation.",
+          "next": "Capture logs for upcoming alerts before retention runs out and compare dropout windows with tag reads."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Cellular dropouts are confirmed as the cause of the missing-bike alerts.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

@@ -1,0 +1,4 @@
+Follow-up note on the Lantern suggest latency comparison.
+The deploy switched tracing from 1 percent uniform sampling to keeping every request slower than 100 ms plus 1 percent of the rest, so after-window trace percentiles over-represent slow requests.
+Unsampled server histogram counters were not enabled on these nodes, so no unbiased after-window p99 exists; only the tail-biased traces remain for the 4 GB cache.
+The hit-rate drop from 94 to 89 percent is not in dispute.

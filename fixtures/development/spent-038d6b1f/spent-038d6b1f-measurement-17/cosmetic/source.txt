@@ -1,0 +1,8 @@
+Almanac calendar API, latency review for the ORM upgrade (Tessel 4 to Tessel 5), synthetic production notes.
+The latency dashboard shows p99 as the mean of per-host p99 values across 12 API hosts, computed per minute and averaged over the day.
+Before the upgrade (Tessel 4), 7 days: dashboard p99 120 ms over 9,800,000 requests.
+After the upgrade (Tessel 5), 7 days: dashboard p99 190 ms over 9,650,000 requests.
+Two of the 12 hosts are low-traffic canaries that each served about 0.4 percent of requests and run the same build as the others.
+Tessel 5 changes eager-loading defaults: related attendee rows are now fetched with one query per event instead of a join.
+Database CPU rose from 38 to 47 percent after the upgrade.
+An engineer argued the jump is an artifact of averaging per-host percentiles, which weights the two canaries equally with the busy hosts.

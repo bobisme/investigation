@@ -1,0 +1,6 @@
+Change to the cluster requirements, received after review and before acceptance.
+As a condition of the grant, the lab's main funder now wants a monthly report of GPU-hours per funded project that can be rebuilt job by job from scheduler records (new hard criterion).
+Note: the maintainers of the Cobble fair-share scheduler have renamed it Wren Scheduler; it is the same software and version evaluated in source.txt.
+Wren (formerly Cobble) writes one accounting row per job with user, project tag, start, end and GPU count; a test export of the 2-week trial reproduced the per-group totals within 0.3 percent.
+Brindle keeps no per-job history: its queue file is rewritten as jobs finish, and its log records only start events, without the project tag or end time.
+Adding accounting to Brindle with a wrapper script was considered; the admin estimated 2 days of work and nobody would own its maintenance.

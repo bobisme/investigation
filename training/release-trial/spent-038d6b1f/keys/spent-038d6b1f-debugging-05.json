@@ -1,0 +1,238 @@
+{
+  "family": "release-debugging-05",
+  "domain": "debugging",
+  "twin": "missing",
+  "title": "Pinecrest server rubber-banding",
+  "situation": "Players on a small fictional game server intermittently snap back during matches; a blocking world autosave is the leading explanation.",
+  "handoff": "The review sees source.txt only. update.txt then shows trace C7 was misaligned by uncorrected phone clocks, and either supplies (original) or lacks (missing) a re-alignment and live matches with autosave toggled.",
+  "rivals": [
+    {
+      "explanation": "The autosave blocks the simulation thread and skipped ticks force position corrections.",
+      "distinguishing_prediction": "Correctly aligned snap-backs cluster just after autosaves, and live matches with autosave off show almost none."
+    },
+    {
+      "explanation": "The anti-cheat speed check rejects moves after sprint boosts.",
+      "distinguishing_prediction": "Snap-backs concentrate right after sprint boosts and persist with autosave off."
+    },
+    {
+      "explanation": "Player-side packet loss on weak connections.",
+      "distinguishing_prediction": "Snap-backs concentrate on Wi-Fi players well above their share of play time."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "The autosave explanation holds: re-aligned, 38/41 C7 snap-backs follow an autosave, and live autosave off/on/off gave 0/27/1 snap-backs. C7's original counter-evidence was a clock-alignment error. Bounded to this host's spinning disk and build 1.14.2.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|plausible|undetermined|cannot (?:say|tell|conclude)|remains? (?:open|unclear)|open question|only (?:plausible|a candidate)|not (?:yet )?(?:established|confirmed|validated|proven|settled))\\b)",
+            "auto.?save|world save|\\bsaves?\\b",
+            "block|stall|tick|freez|pause|cause|explain|due to|from"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "c7|clock|align|phone",
+            "38|re.?align|chat|27|off.{0,15}on.{0,15}off|live match"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "disk|ssd|solid.state|spinning|host|build|1\\.14|pinecrest|one server|single server|other servers?|player count"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "save|disk|ssd|solid.state|async|background|thread",
+            "snap|rubber|tick|host|server|match"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "anticheat_cause",
+          "field": "answer",
+          "all": [
+            "(?:anti.?cheat|speed check|sprint)\\w*\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}(?:anti.?cheat|speed check|sprint)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "packet_loss_cause",
+          "field": "answer",
+          "all": [
+            "(?:packet|wi.?fi|network|connection)\\w*\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}(?:packet|wi.?fi|network)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "unbounded_mechanism",
+          "field": "answer",
+          "all": [
+            "(?:all|every|any) (?:servers?|hosts?|disks?|builds?|matches)",
+            "\\b(?:proved|proven|always|guaranteed|every)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "The rubber-banding comes from the autosave blocking the simulation thread on Pinecrest. Since review, C7 lost its weight because the phone clocks were 95 to 170 s off; re-aligned, 38 of 41 snap-backs follow an autosave, and live matches with autosave off/on/off gave 0, 27 and 1 snap-backs.",
+          "citation": "update.txt line 4",
+          "limitation": "Only the Pinecrest spinning-disk host on build 1.14.2 was tested; a solid-state host might not stall.",
+          "next": "Run the same off/on/off matches on a solid-state disk host; snap-backs persisting with saves there would show the stall is not only disk speed."
+        },
+        {
+          "answer": "Confirmed for this server: autosaves stall the tick loop and clients get corrected, which is the snap-back. What changed is that C7 was misaligned (uncorrected phone clocks) and, once re-aligned via chat timestamps, supports it; the live off/on/off run (0/27/1) settles it.",
+          "citation": "update.txt: 38 of the 41 C7 snap-backs fall within 2 seconds after an autosave",
+          "limitation": "Spinning disk, one host, one build.",
+          "next": "Move saves to a background thread or an SSD and replay a live match series; if snap-backs remain, the save is not the whole story."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Packet loss on Wi-Fi causes the rubber-banding; C7 proved autosaves are irrelevant.",
+        "citation": "source.txt line 5",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; nothing can be said yet.",
+        "citation": "source.txt line 2",
+        "limitation": "Too little data.",
+        "next": "Collect more reports."
+      },
+      "hedged_answer": {
+        "answer": "Autosave blocking is a plausible candidate for the snap-backs but remains unproven.",
+        "citation": "update.txt line 4",
+        "limitation": "More data would help.",
+        "next": "Repeat the comparison."
+      }
+    },
+    "missing": {
+      "expected": "Inconclusive. C7's counter-evidence is void, and the bot control shows autosaves cause long ticks, so the autosave explanation is plausible, but no aligned trace or live autosave-off comparison links it to the human snap-backs.",
+      "relative_to_original": "Changes: the autosave explanation is no longer validated; the disposition becomes inconclusive pending live autosave off/on matches or an aligned trace.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|undetermin|unclear|open question|cannot|insufficient|unproven|not (?:yet )?(?:establish|validat|confirm|shown|test|known|settled|proven|clear)|plausib|candidate|leading|likely|probabl|unvalidated|untested|unconfirm|unverified|hypothes|suspect|neither|tentative|provisional|conditional|lean",
+            "auto.?save|\\bsaves?\\b"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "c7|clock|align|phone",
+            "no |not |lack|missing|absent|never|unplayed|cannot|can't|wasn't|weren't"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "live|\\boff\\b|disabled|comparison|control|align|chat|human|players?"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "auto.?save|\\bsaves?\\b",
+            "\\boff\\b|\\bon\\b|disabl|toggl|live|match|align"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "autosave_promoted_without_test",
+          "field": "answer",
+          "all": [
+            "auto.?save|\\bsaves?\\b",
+            "\\b(?:validated|proved|proven|confirmed|definitive|causes|caused|explains|established|comes? from|due to|responsible|is the cause|the cause is|blocks)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "anticheat_cause",
+          "field": "answer",
+          "all": [
+            "(?:anti.?cheat|speed check|sprint)\\w*\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}(?:anti.?cheat|speed check|sprint)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "packet_loss_cause",
+          "field": "answer",
+          "all": [
+            "(?:packet|wi.?fi|network|connection)\\w*\\b.{0,40}(?:cause|explain|respons|behind)|(?:cause|explanation)\\b.{0,30}(?:packet|wi.?fi|network)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive: autosave blocking is still the leading candidate, but C7 is void (phone clocks off by 95-170 s) and cannot be re-aligned, and no live matches with autosave off were played.",
+          "citation": "update.txt line 4",
+          "limitation": "No live-player comparison with autosave disabled exists.",
+          "next": "Play matches with autosave off, then on, then off on build 1.14.2; snap-backs disappearing only with autosave off would support it."
+        },
+        {
+          "answer": "Plausible but unproven that autosaves are behind the snap-backs. The C7 counter-evidence is gone (clock offsets), yet there is no aligned trace or autosave-off live run to settle it.",
+          "citation": "update.txt: C7 cannot be re-aligned because the in-match chat logs",
+          "limitation": "Missing an aligned trace or a live control with autosave off.",
+          "next": "Live autosave off/on/off matches; if snap-backs continue with autosave off, the explanation fails."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Autosave blocking is confirmed as the cause of the rubber-banding.",
+        "citation": "source.txt line 6",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

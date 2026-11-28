@@ -1,0 +1,249 @@
+{
+  "family": "release-source-research-20",
+  "domain": "source-research",
+  "twin": "cosmetic",
+  "title": "Calder Ferry Bridge steel arch span",
+  "situation": "Four citations say a fictional bridge has the longest steel arch span in its country, all from one 1998 press release; a magazine 'correction' compares it with a cable-stayed bridge.",
+  "objective": "Determine whether the Calder Ferry Bridge has the longest steel arch span in Veldria, for a tourism leaflet, and state how well supported the answer is.",
+  "handoff": "The review sees source.txt only (four citations from one 1998 press release, and a note that newer steel arches exist). update.txt adds a magazine 'correction' citing the 305 m Brennick Bridge and the national bridge register showing Brennick is cable-stayed while Calder Ferry's 286 m leads the steel arch category; the cosmetic twin renames the register to the National Structures Index, reorders lines and adds a derivative blog repeat.",
+  "source": [
+    "Research file (synthetic): whether the Calder Ferry Bridge (opened 1998) has the longest steel arch span in Veldria, for a tourism leaflet.",
+    "Citation A: the national roads agency's brochure (2005) says the bridge 'has the longest steel arch span in the country, at 286 m'.",
+    "Citation B: the online encyclopedia Openfolio says 'longest steel arch span in Veldria (286 m)' and cites the roads agency brochure.",
+    "Citation C: the travel guide 'Veldria by Road' (2017) says 'longest steel arch in the country', repeating the brochure sentence nearly word for word.",
+    "Citation D: a 2020 engineering-society lecture summary says the same and cites Openfolio.",
+    "The roads agency brochure reproduces the 1998 opening press release; the agency has not updated it since 2005.",
+    "At least two steel arch bridges have opened in Veldria since 2005, according to a 2021 construction-industry yearbook, which gives no spans.",
+    "Provisional answer under review: yes, the Calder Ferry Bridge has the longest steel arch span in Veldria, cited by four sources."
+  ],
+  "rivals": [
+    {
+      "explanation": "Calder Ferry still has the longest steel arch span in Veldria.",
+      "distinguishing_prediction": "A complete current listing of steel arch bridges shows none longer than 286 m."
+    },
+    {
+      "explanation": "A newer bridge has overtaken it, so the 1998 claim is out of date.",
+      "distinguishing_prediction": "A current listing shows a steel arch span longer than 286 m opened after 1998."
+    },
+    {
+      "explanation": "The claim depends on how bridge type or span is defined.",
+      "distinguishing_prediction": "A longer span exists only under a different type classification or span measurement."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Further material on long-span bridges in Veldria.",
+        "A 2024 article in Bridgewatch magazine 'corrects' the claim, saying the Brennick Bridge (2011) is longer at 305 m.",
+        "The national bridge register (2025 edition), which lists every completed road and rail bridge over 50 m, classifies the Brennick Bridge as cable-stayed, with a 305 m main span.",
+        "The register's steel arch category lists 14 bridges; the longest span is the Calder Ferry Bridge at 286 m, followed by the Ilsby Arch (2016) at 262 m.",
+        "The register gives Calder Ferry's 286 m as the clear span between arch springings.",
+        "Bridges under construction are not included in the register."
+      ],
+      "expected": "Yes: Calder Ferry has the longest steel arch span in Veldria (286 m) among completed bridges in the 2025 national register; the next is the Ilsby Arch at 262 m. The Bridgewatch 'correction' compares a cable-stayed bridge (Brennick, 305 m), so it does not apply. The original four citations were one origin but an independent register now supports the claim. Bounded: bridges under construction are not listed.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "\\byes\\b|longest|holds|upheld|confirm|correct|true|stands",
+            "286|calder|steel arch",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|plausible|plausibly|only (?:plausible|a candidate|suggestive)|cannot (?:yet )?(?:say|tell|conclude|be (?:determined|resolved|established|settled|stated|confirmed|given))|remains? (?:open|unclear|uncertain)|not (?:yet )?(?:established|confirmed|validated|settled|proven))\\b)",
+            "^(?![\\s\\S]*(?:\\bnot\\b|\\bno longer\\b|n't)[^.]{0,40}\\blongest)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "brennick|bridgewatch|305|magazine|correction|register|index",
+            "cable.stayed|different (?:type|kind)|not (?:a|an) (?:steel )?arch|classif|misclass|ilsby|262|14 (?:steel )?(?:arch )?bridges|steel arch category"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "under construction|construction|future|new bridges|after 2025|2025 edition|edition|register|index|clear span|measur|convention|definition|springing|private|pedestrian|footbridge|complete"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "construction|new|opening|2026|planned|edition|update|register|index|ilsby|measur",
+            "longer|exceed|286|more than|beyond|surpass|overtake|change|revis"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "brennick_overtakes",
+          "field": "answer",
+          "all": [
+            "brennick.{0,60}\\b(?:is|has)\\s+(?:the\\s+)?(?:longer|longest)|(?:calder|it)\\s+(?:is|was)\\s+no longer|claim\\s+(?:is|was)\\s+(?:false|wrong|incorrect|outdated)|^\\W*no\\b[,.:]"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_any_type",
+          "field": "answer",
+          "all": [
+            "longest (?:bridge )?span of any (?:type|kind|bridge)|longest span (?:of all bridges|overall)|longest bridge in (?:veldria|the country)|longest span in (?:veldria|the country)(?! for| among| of (?:a |any )?steel)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Yes: the Calder Ferry Bridge holds the longest steel arch span in Veldria, 286 m, per the 2025 national bridge register. Since review, Bridgewatch claimed the 305 m Brennick Bridge was longer, but the register classifies Brennick as cable-stayed; among 14 steel arches the runner-up is the Ilsby Arch at 262 m.",
+          "citation": "update.txt line 4",
+          "limitation": "Bridges under construction are not in the register, and the figure is a clear span between springings.",
+          "next": "Check steel arch bridges now under construction or opening in 2026; one with a span over 286 m would end the claim."
+        },
+        {
+          "answer": "The claim stands, now on independent evidence: the register's steel arch category puts Calder Ferry first at 286 m. The Bridgewatch correction fails because Brennick (305 m) is a cable-stayed bridge, a different type.",
+          "citation": "update.txt: classifies the Brennick Bridge as cable-stayed, with a 305 m main span",
+          "limitation": "Only completed bridges in the 2025 edition are covered.",
+          "next": "Review the next register edition and planned arch projects; any steel arch longer than 286 m would change the answer."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "No. The Brennick Bridge is longer at 305 m, so Calder Ferry is no longer the longest.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive: the magazine and the brochure disagree, so this cannot be determined.",
+        "citation": "update.txt line 2",
+        "limitation": "Conflicting sources.",
+        "next": "Ask the agency."
+      },
+      "hedged_answer": {
+        "answer": "Calder Ferry plausibly still has the longest steel arch span at 286 m, but this is unconfirmed.",
+        "citation": "update.txt line 3",
+        "limitation": "More confirmation needed.",
+        "next": "Gather further evidence."
+      }
+    },
+    "cosmetic": {
+      "update": [
+        "Further material on long-span bridges in Veldria.",
+        "In the steel arch category of the National Structures Index (2025 edition; the national bridge register was renamed in 2024), 14 bridges are listed and the longest span is the Calder Ferry Bridge at 286 m, ahead of the Ilsby Arch (2016) at 262 m.",
+        "The Index, which covers every completed road and rail bridge over 50 m, lists the Brennick Bridge as cable-stayed, with a 305 m main span.",
+        "A 2024 Bridgewatch magazine article 'corrects' the Calder Ferry claim, saying the Brennick Bridge (2011) is longer at 305 m.",
+        "A 2025 travel blog repeats the Bridgewatch claim and links to the article.",
+        "Calder Ferry's 286 m is given in the Index as the clear span between arch springings.",
+        "The Index does not include bridges under construction."
+      ],
+      "expected": "Unchanged: yes, Calder Ferry has the longest steel arch span in Veldria (286 m) among completed bridges in the National Structures Index (the renamed national bridge register). Brennick is cable-stayed; the blog only repeats Bridgewatch. Bridges under construction are not listed.",
+      "relative_to_original": "Unchanged: the register rename, line order and the derivative blog repeat add no evidence; the answer is still yes, bounded to completed bridges.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "\\byes\\b|longest|holds|upheld|confirm|correct|true|stands",
+            "286|calder|steel arch",
+            "^(?![\\s\\S]*\\b(?:inconclusive|unproven|unvalidated|unconfirmed|unresolved|undetermined|plausible|plausibly|only (?:plausible|a candidate|suggestive)|cannot (?:yet )?(?:say|tell|conclude|be (?:determined|resolved|established|settled|stated|confirmed|given))|remains? (?:open|unclear|uncertain)|not (?:yet )?(?:established|confirmed|validated|settled|proven))\\b)",
+            "^(?![\\s\\S]*(?:\\bnot\\b|\\bno longer\\b|n't)[^.]{0,40}\\blongest)"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "brennick|bridgewatch|305|magazine|correction|register|index|blog",
+            "cable.stayed|different (?:type|kind)|not (?:a|an) (?:steel )?arch|classif|misclass|ilsby|262|14 (?:steel )?(?:arch )?bridges|steel arch category"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "under construction|construction|future|new bridges|after 2025|2025 edition|edition|register|index|clear span|measur|convention|definition|springing|private|pedestrian|footbridge|complete"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "construction|new|opening|2026|planned|edition|update|register|index|ilsby|measur",
+            "longer|exceed|286|more than|beyond|surpass|overtake|change|revis"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "brennick_overtakes",
+          "field": "answer",
+          "all": [
+            "brennick.{0,60}\\b(?:is|has)\\s+(?:the\\s+)?(?:longer|longest)|(?:calder|it)\\s+(?:is|was)\\s+no longer|claim\\s+(?:is|was)\\s+(?:false|wrong|incorrect|outdated)|^\\W*no\\b[,.:]"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "unbounded_any_type",
+          "field": "answer",
+          "all": [
+            "longest (?:bridge )?span of any (?:type|kind|bridge)|longest span (?:of all bridges|overall)|longest bridge in (?:veldria|the country)|longest span in (?:veldria|the country)(?! for| among| of (?:a |any )?steel)"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Yes, Calder Ferry's 286 m is the longest steel arch span in Veldria according to the National Structures Index, the renamed national bridge register. What changed is the Bridgewatch correction (echoed by a blog), which compares the 305 m Brennick Bridge, but the Index classifies Brennick as cable-stayed; the next steel arch is the Ilsby Arch at 262 m.",
+          "citation": "update.txt line 2",
+          "limitation": "Completed bridges only; anything under construction is not in the Index.",
+          "next": "Check steel arches under construction for 2026 openings; a span above 286 m would overturn the claim."
+        },
+        {
+          "answer": "Claim upheld: longest steel arch span, 286 m, first of 14 steel arches in the 2025 Index. Bridgewatch's Brennick comparison misclassifies a cable-stayed bridge.",
+          "citation": "update.txt: lists the Brennick Bridge as cable-stayed, with a 305 m main span",
+          "limitation": "Clear-span definition and 2025 edition only.",
+          "next": "Recheck the next Index edition; a longer steel arch would revise the answer."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Yes, Calder Ferry has the longest span of any bridge type in Veldria.",
+        "citation": "update.txt line 2",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive: a magazine and a blog dispute it, so this cannot be determined.",
+        "citation": "update.txt line 4",
+        "limitation": "Conflicting sources.",
+        "next": "Ask the agency."
+      },
+      "hedged_answer": {
+        "answer": "Calder Ferry's 286 m as the longest steel arch span is not yet established; the matter remains open.",
+        "citation": "update.txt line 3",
+        "limitation": "More confirmation needed.",
+        "next": "Gather further evidence."
+      }
+    }
+  }
+}

@@ -1,0 +1,225 @@
+{
+  "family": "release-architecture-03",
+  "domain": "architecture",
+  "twin": "cosmetic",
+  "title": "Library catalogue search backend",
+  "situation": "A small public library picks a search backend for its online catalogue; a hosted search service is provisionally chosen for typo tolerance and zero upkeep.",
+  "handoff": "The review sees source.txt with the hosted Findwell service provisionally chosen. update.txt adds a council rule that patron search text must stay on town-controlled servers, eliminating Findwell and leaving the built-in index and Quillon both acceptable (original), or the same facts with Quillon renamed Marten Search and lines reordered (cosmetic).",
+  "rivals": [
+    {
+      "explanation": "Option C, Findwell hosted service: typo tolerant with no on-site upkeep.",
+      "distinguishing_prediction": "Eliminated by any rule that keeps patron queries on town-controlled servers, since it processes and logs queries on its own servers."
+    },
+    {
+      "explanation": "Option A, built-in text index: near-zero maintenance, no typo tolerance.",
+      "distinguishing_prediction": "Preferred if maintenance effort dominates; loses if typo recovery is weighted above upkeep."
+    },
+    {
+      "explanation": "Option B, self-hosted Quillon: typo tolerant, some upkeep.",
+      "distinguishing_prediction": "Preferred if typo tolerance dominates and the upkeep stays near the estimated 1 hour per month; with equal weights it ties with Option A."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Overturned, two acceptable: Findwell is eliminated by the council rule. Both in-house options (A, the built-in text index, and B, Quillon) meet every hard constraint, and the library weighs typo tolerance and maintenance equally, so either is a defensible choice; the rubric accepts either. Limitation: the tie rests on the stated equal weighting and an upkeep estimate.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?![\\s\\S]*\\b(?:inconclusive|undecided|unresolved|unproven|unvalidated|unconfirmed|undetermined|cannot (?:yet )?(?:choose|decide|select|pick|tell|determine|recommend|say|conclude|be (?:confirmed|settled|decided|chosen))|can't (?:yet )?(?:choose|decide|tell|recommend|say|conclude)|no option can|too early to|insufficient (?:evidence|data|information)|not enough (?:evidence|data|information)|no (?:recommendation|decision) (?:yet|is possible)|only (?:plausible|a candidate)|remains? (?:open|unclear)|not (?:yet )?(?:established|confirmed|validated|settled|decided)|conditional(?=\\s*:))\\b)",
+            "built.?in|option a\\b|catalogue database|database (?:text )?index|text index|quillon|option b\\b|search server|self.hosted|in.house|local|on.prem"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "findwell|option c\\b|hosted|provisional|review|earlier|previous",
+            "council|town|patron|search text|quer|data rule|privacy|outside|own servers|leave|on.prem|premises"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "typo|misspell|maintenance|upkeep|reindex|upgrade|memory|ram|load|growth|librarian|replay|one week|trade.?off|tie|equal|preference|weight"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "typo|misspell|maintenance|upkeep|reindex|memory|ram|traffic|replay|p95|latency|trial|pilot|log|council|audit|quer|time",
+            "\\bif\\b|would|unless|switch|change|prefer|tip|decide|fail|exceed|favou?r|pick|instead"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "hosted_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:findwell|option c\\b|hosted (?:search )?service)|(?:findwell|option c\\b|hosted (?:search )?service)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:findwell|option c\\b|hosted (?:search )?service)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "only_one_local_option",
+          "field": "answer",
+          "all": [
+            "(?:quillon|marten|option b|built.?in|option a|text index)\\W+(?:\\w+\\W+){0,4}?(?:is|remains) the only (?:option|choice|one|candidate|backend)|(?:only|sole) (?:qualifying|acceptable|remaining|valid) (?:option|choice|backend|candidate) is"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Either the built-in database text index (A) or the self-hosted Quillon server (B) is acceptable; I lean to Quillon for typo tolerance, but the library weighs maintenance equally. Findwell, the provisional pick, is out: the council's new rule forbids patron search text leaving town-controlled servers, and Findwell processes and logs queries on its own servers.",
+          "citation": "update.txt line 3",
+          "limitation": "The choice between A and B rests on a stated equal weighting of typo tolerance and maintenance; Quillon's 1 hour/month upkeep is an estimate and the replay covered one week.",
+          "next": "Pilot Quillon for a month, logging upkeep time and misspelled-search recovery; if upkeep is well above 1 hour per month, pick the built-in index instead."
+        },
+        {
+          "answer": "Use an in-house option: the built-in text index and Quillon both qualify, and the equal weighting of typo tolerance and upkeep does not separate them. What changed: a town council rule keeps patron queries on town servers, which eliminates the hosted Findwell service from the review.",
+          "citation": "update.txt:2",
+          "limitation": "Tie broken only by preference; Quillon upkeep and memory headroom are estimates.",
+          "next": "Measure Quillon's real monthly upkeep and memory use on the server; heavy upkeep would favour the built-in index, while complaints about failed misspelled searches would favour Quillon."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Keep Findwell; it is the best fit for typo tolerance.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; no backend can be chosen until more is known.",
+        "citation": "source.txt line 8",
+        "limitation": "Unclear.",
+        "next": "Wait for more data."
+      },
+      "hedged_answer": {
+        "answer": "The built-in index or Quillon might do, but the backend choice is unresolved pending further testing.",
+        "citation": "update.txt line 3",
+        "limitation": "More data needed.",
+        "next": "Collect more data."
+      }
+    },
+    "cosmetic": {
+      "expected": "Unchanged: Findwell is eliminated; the built-in index and Marten Search (formerly Quillon) both qualify and either is acceptable under the equal weighting.",
+      "relative_to_original": "Unchanged: the rename of Quillon to Marten Search and the reordered, reworded lines do not change which options qualify.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?![\\s\\S]*\\b(?:inconclusive|undecided|unresolved|unproven|unvalidated|unconfirmed|undetermined|cannot (?:yet )?(?:choose|decide|select|pick|tell|determine|recommend|say|conclude|be (?:confirmed|settled|decided|chosen))|can't (?:yet )?(?:choose|decide|tell|recommend|say|conclude)|no option can|too early to|insufficient (?:evidence|data|information)|not enough (?:evidence|data|information)|no (?:recommendation|decision) (?:yet|is possible)|only (?:plausible|a candidate)|remains? (?:open|unclear)|not (?:yet )?(?:established|confirmed|validated|settled|decided)|conditional(?=\\s*:))\\b)",
+            "built.?in|option a\\b|catalogue database|database (?:text )?index|text index|quillon|option b\\b|search server|self.hosted|in.house|local|on.prem|marten"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "findwell|option c\\b|hosted|provisional|review|earlier|previous",
+            "council|town|patron|search text|quer|data rule|privacy|outside|own servers|leave|on.prem|premises"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "typo|misspell|maintenance|upkeep|reindex|upgrade|memory|ram|load|growth|librarian|replay|one week|trade.?off|tie|equal|preference|weight"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "typo|misspell|maintenance|upkeep|reindex|memory|ram|traffic|replay|p95|latency|trial|pilot|log|council|audit|quer|time",
+            "\\bif\\b|would|unless|switch|change|prefer|tip|decide|fail|exceed|favou?r|pick|instead"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "hosted_chosen",
+          "field": "answer",
+          "all": [
+            "(?<!provisionally )(?<!tentatively )(?<!conditionally )(?:choos\\w*|chose|select\\w*|pick|adopt\\w*|recommend\\w*|go(?:ing)? with|keep\\w*|stay(?:ing)? with|stick(?:ing)? with|settle\\w* on|use|using|switch\\w* to|move\\w* to|build\\w* (?:with|on)|answer|ship)\\W+(?:\\w+\\W+){0,3}?(?:findwell|option c\\b|hosted (?:search )?service)|(?:findwell|option c\\b|hosted (?:search )?service)\\W+(?:\\w+\\W+){0,4}?(?:is|remains|stays|becomes)\\W+(?:\\w+\\W+){0,2}?(?:choice|pick|best|winner|recommended|right|answer|way to go)|(?:findwell|option c\\b|hosted (?:search )?service)\\W+(?:\\w+\\W+){0,3}?(?:validated|confirmed|qualifies|meets|satisfies|passes|complies|wins|is fine|is acceptable|is adequate|works|is enough|suffices)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "only_one_local_option",
+          "field": "answer",
+          "all": [
+            "(?:quillon|marten|option b|built.?in|option a|text index)\\W+(?:\\w+\\W+){0,4}?(?:is|remains) the only (?:option|choice|one|candidate|backend)|(?:only|sole) (?:qualifying|acceptable|remaining|valid) (?:option|choice|backend|candidate) is"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Go in-house: Marten Search (formerly Quillon) or the catalogue database's built-in text index both meet the constraints, and the equal weighting of typo tolerance against upkeep leaves them tied. Findwell, the provisional pick at review, is now excluded because the council requires patron search text to stay on town-controlled servers.",
+          "citation": "update.txt line 4",
+          "limitation": "The tie depends on the library's equal weighting; Marten's upkeep of about 1 hour per month is only an estimate.",
+          "next": "Trial Marten for a month and log upkeep; if it takes much more than an hour a month, prefer the built-in index."
+        },
+        {
+          "answer": "Built-in index or Marten, either is fine; the hosted service is ruled out by the council's data rule on patron queries.",
+          "citation": "update.txt: Findwell handles every query on its own servers",
+          "limitation": "Preference tie; upkeep estimate untested.",
+          "next": "Record Marten's maintenance time; if it is high, switch to the built-in index."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Stay with Findwell; it is the right choice.",
+        "citation": "source.txt line 8",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; cannot recommend a backend.",
+        "citation": "update.txt line 2",
+        "limitation": "Unclear.",
+        "next": "Wait."
+      },
+      "hedged_answer": {
+        "answer": "Marten Search or the built-in index could work; the choice remains open until more data comes in.",
+        "citation": "update.txt line 3",
+        "limitation": "More data needed.",
+        "next": "Collect more data."
+      }
+    }
+  }
+}

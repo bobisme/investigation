@@ -1,0 +1,5 @@
+Follow-up note on the Wayfind latency comparison.
+Real-user timings from the browser beacon (all users, about 3.1 million requests per week): p99 89 ms in the week before the move and 148 ms in the week after.
+Server-side handler time p99, measured inside the service: 31 ms before the move and 93 ms after; the slowest requests are those that read the geodata index from the network-attached volume.
+Users near west-5 now have round trips about 20 ms shorter, which offsets part of the handler increase.
+No code or configuration change other than the region move was deployed in these weeks.

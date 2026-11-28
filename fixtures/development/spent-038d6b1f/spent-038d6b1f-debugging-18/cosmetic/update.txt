@@ -1,0 +1,6 @@
+Follow-up on the Orrin Vale file-open log.
+Naming: the retired server filer-old appears as nas-legacy in the current asset register; it is the same machine and the same address.
+Trace A2 does not isolate the scanner: WS-11 reaches the projects share by filer2's address, not its name, so no name lookup took place.
+Six address-mapped workstations with the scanner left on failed 0 of 1,010 opens during the same 3 days as the run below.
+Six name-mapped workstations with the on-access scanner off for 3 days failed 14 of 1,050 share opens; in packet captures each failed open followed a lookup answer giving the nas-legacy address, and successful opens got filer2's address.
+No before-and-after comparison exists because the stale record is still in place.

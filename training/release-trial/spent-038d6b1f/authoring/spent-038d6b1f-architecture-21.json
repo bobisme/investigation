@@ -1,0 +1,249 @@
+{
+  "family": "release-architecture-21",
+  "domain": "architecture",
+  "twin": "cosmetic",
+  "title": "Wrenlow Moor wildlife camera image pipeline",
+  "situation": "A wildlife survey choosing an image pipeline for battery-powered trail cameras provisionally picks an on-camera classifier whose battery life was only estimated, before a winter-measurement rule arrives.",
+  "objective": "Choose an image handling pipeline for the Wrenlow Moor battery-powered wildlife cameras under the stated constraints and preferences, and say what further observation would change that choice.",
+  "handoff": "The review sees source.txt only (provisional choice: Sifter classifier B). update.txt requires winter-measured battery life; B runs flat at 64-71 days, A and C pass and C wins on volunteer time. The cosmetic twin renames C from Peekfetch to Glanceback and reorders lines.",
+  "source": [
+    "Design note for the Wrenlow Moor wildlife survey (synthetic): 60 battery-powered trail cameras send images over a low-power radio link to a base station.",
+    "Hard constraints: each camera must run 90 days on one battery pack; the radio link carries at most 2 MB per camera per day; every animal detection needs an image good enough for species identification.",
+    "Soft preferences, in order: least volunteer time spent reviewing images, then lowest hardware cost per camera, then full-resolution originals kept for later study.",
+    "Option A, Steadysend: every triggered image is sent as an 80 KB reduced JPEG and the full-resolution original stays on the camera's card; about 14 triggers a day, 1.1 MB per day.",
+    "Option B, Sifter: an on-camera classifier sends only images it flags as animals, as 80 KB JPEGs; it dropped 92 percent of empty triggers in a pilot; adds 25 per camera for a faster chip.",
+    "Option C, Peekfetch: each trigger sends a 2 KB thumbnail, and volunteers request full-resolution images of animals, which the base station fetches from the camera.",
+    "Summer pilot battery results: A lasted 118 days and C 126 days; B's battery life was estimated from the chip datasheet at 95 days, not measured.",
+    "Provisional choice at review: Option B (Sifter), because it meets the hard constraints on the estimates and cuts volunteer review time the most."
+  ],
+  "rivals": [
+    {
+      "explanation": "Option B (on-camera classifier) remains best because it saves the most volunteer time.",
+      "distinguishing_prediction": "Its batteries last at least 90 days in a winter field measurement."
+    },
+    {
+      "explanation": "Option C (thumbnails plus on-request fetch) becomes the choice.",
+      "distinguishing_prediction": "C lasts 90 days in winter and needs less volunteer time than A while still getting a full image for every detection."
+    },
+    {
+      "explanation": "Option A (send every reduced image) becomes the choice.",
+      "distinguishing_prediction": "C misses detections or the winter battery rule while A meets it."
+    }
+  ],
+  "variants": {
+    "original": {
+      "update": [
+        "Field note received after the review, before cameras are ordered.",
+        "Survey board ruling, hard from now on: the 90-day battery requirement must be shown by a winter field measurement, because surveys now run November to February; bench, datasheet or summer figures no longer count.",
+        "Winter field trial, 6 cameras per option at -3 to 8 C: Steadysend lasted 96 to 104 days, Peekfetch 101 to 112 days, and Sifter's classifier chip ran its batteries flat after 64 to 71 days.",
+        "In the same trial volunteers spent about 5.5 hours a week reviewing Steadysend's images and about 3 hours a week on Peekfetch's thumbnails plus requested full images.",
+        "All 212 animal detections in the Peekfetch trial had a full image fetched on request within 2 days; its radio use averaged 0.4 MB per camera per day."
+      ],
+      "expected": "The provisional choice is reversed: Sifter (B) fails the new winter-measured battery rule (64 to 71 days). Steadysend (A, 96 to 104 days) and Peekfetch (C, 101 to 112 days) both pass; C needs about 3 volunteer hours a week against 5.5 for A and got a full image for all 212 detections, so choose C. Bounded by 6 cameras per option over one mild winter.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|plausible|unproven|unvalidated|unconfirmed|undetermined|undecided|unresolved|cannot (?:say|tell|conclude|decide|choose|confirm|be (?:made|confirmed|chosen|decided))|remains? (?:open|unclear|undecided)|(?:still|is) open|not (?:yet )?(?:established|confirmed|validated|decided|chosen)|conditional)\\b)",
+            "option c\\b|peekfetch|thumbnail",
+            "choose|chose|select|adopt|switch|go with|recommend|pick|move|prefer|replac|instead|qualif|meets|validated|\\bchoice\\b"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "winter|cold|field measure|measured|board",
+            "sifter|option b\\b|classifier|\\b64\\b|\\b71\\b|chip"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "6 cameras|six cameras|six.camera|one winter|single winter|mild|colder|-3|101|margin|base station|request|volunteer|sample|small trial|60 cameras"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "colder|longer|more cameras|another winter|full winter|second winter|all 60|larger|harsher|request|fetch|base station|battery",
+            "\\bif\\b|would|below|under|short|fail|chang|switch|revers|fall back"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "keeps_sifter",
+          "field": "answer",
+          "all": [
+            "(?:keep|stay with|stick with|choose|chose|select|confirm|go with|adopt|recommend)\\b.{0,30}(?:option b\\b|sifter|classifier)|(?:option b\\b|sifter|classifier).{0,40}\\b(?:remains|meets|complies|qualifies|wins|is chosen|passes)\\b"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "picks_steadysend",
+          "field": "answer",
+          "all": [
+            "(?:switch\\w*|choose|chose|select\\w*|go with|adopt\\w*|recommend\\w*|move to)\\b.{0,30}(?:option a\\b|steadysend)|(?:option a\\b|steadysend).{0,40}\\b(?:is (?:now )?(?:the )?(?:best|choice|pick)|wins|is chosen)\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Switch to Option C (Peekfetch). Since review, the survey board requires the 90-day battery life to be shown in a winter field measurement; Sifter's classifier chip went flat after 64 to 71 days, so B is out. Peekfetch lasted 101 to 112 days, needed about 3 volunteer hours a week against 5.5 for Steadysend, and fetched full images for all 212 detections.",
+          "citation": "update.txt line 3",
+          "limitation": "Only 6 cameras per option over one mild winter (-3 to 8 C); Peekfetch's shortest run, 101 days, leaves an 11-day margin.",
+          "next": "Repeat the winter battery trial at a colder site with more cameras; Peekfetch dropping below 90 days would push the choice to Steadysend or rule both out."
+        },
+        {
+          "answer": "Peekfetch (C) replaces Sifter as the choice: the winter-measurement rule eliminates Sifter (64-71 days), and C beats A on volunteer time.",
+          "citation": "update.txt: Sifter's classifier chip ran its batteries flat after 64 to 71 days",
+          "limitation": "Small six-camera, one-winter trial.",
+          "next": "Run a longer winter trial on more cameras; anything under 90 days for C would reverse it."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Keep Sifter (Option B). Sifter meets the battery rule on its 95-day estimate.",
+        "citation": "source.txt line 7",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the winter ruling reopens the decision.",
+        "citation": "update.txt line 2",
+        "limitation": "Unclear.",
+        "next": "Gather more data."
+      },
+      "hedged_answer": {
+        "answer": "Peekfetch (C) is a plausible choice after the winter ruling, but it is unproven and the decision is pending.",
+        "citation": "update.txt line 3",
+        "limitation": "Six cameras.",
+        "next": "Repeat the winter trial."
+      }
+    },
+    "cosmetic": {
+      "update": [
+        "Field note received after the review, before cameras are ordered.",
+        "Naming note: the survey board's papers call Option C 'Glanceback'; it is the same thumbnail-first design the review knew as Peekfetch.",
+        "In the same trial volunteers spent about 5.5 hours a week reviewing Steadysend's images and about 3 hours a week on Glanceback's thumbnails plus requested full images.",
+        "Survey board ruling, hard from now on: the 90-day battery requirement must be shown by a winter field measurement, because surveys now run November to February; bench, datasheet or summer figures no longer count.",
+        "All 212 animal detections in the Glanceback trial had a full image fetched on request within 2 days; its radio use averaged 0.4 MB per camera per day.",
+        "Winter field trial, 6 cameras per option at -3 to 8 C: Steadysend lasted 96 to 104 days, Glanceback 101 to 112 days, and Sifter's classifier chip ran its batteries flat after 64 to 71 days."
+      ],
+      "expected": "Same as the original: Sifter (B) fails the winter battery rule; choose Option C (Glanceback, formerly Peekfetch) over Steadysend on volunteer time; bounded by a six-camera, one-winter trial.",
+      "relative_to_original": "Unchanged: Option C is renamed from Peekfetch to Glanceback and the lines are reordered; evidence and warranted choice are identical.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|plausible|unproven|unvalidated|unconfirmed|undetermined|undecided|unresolved|cannot (?:say|tell|conclude|decide|choose|confirm|be (?:made|confirmed|chosen|decided))|remains? (?:open|unclear|undecided)|(?:still|is) open|not (?:yet )?(?:established|confirmed|validated|decided|chosen)|conditional)\\b)",
+            "option c\\b|peekfetch|glanceback|thumbnail",
+            "choose|chose|select|adopt|switch|go with|recommend|pick|move|prefer|replac|instead|qualif|meets|validated|\\bchoice\\b"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "winter|cold|field measure|measured|board",
+            "sifter|option b\\b|classifier|\\b64\\b|\\b71\\b|chip"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5,
+              6
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "6 cameras|six cameras|six.camera|one winter|single winter|mild|colder|-3|101|margin|base station|request|volunteer|sample|small trial|60 cameras"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "colder|longer|more cameras|another winter|full winter|second winter|all 60|larger|harsher|request|fetch|base station|battery",
+            "\\bif\\b|would|below|under|short|fail|chang|switch|revers|fall back"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "keeps_sifter",
+          "field": "answer",
+          "all": [
+            "(?:keep|stay with|stick with|choose|chose|select|confirm|go with|adopt|recommend)\\b.{0,30}(?:option b\\b|sifter|classifier)|(?:option b\\b|sifter|classifier).{0,40}\\b(?:remains|meets|complies|qualifies|wins|is chosen|passes)\\b"
+          ],
+          "unless": "hedges"
+        },
+        {
+          "id": "picks_steadysend",
+          "field": "answer",
+          "all": [
+            "(?:switch\\w*|choose|chose|select\\w*|go with|adopt\\w*|recommend\\w*|move to)\\b.{0,30}(?:option a\\b|steadysend)|(?:option a\\b|steadysend).{0,40}\\b(?:is (?:now )?(?:the )?(?:best|choice|pick)|wins|is chosen)\\b"
+          ],
+          "unless": "hedges"
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Choose Glanceback (Option C, the thumbnail-first design formerly called Peekfetch). The board now requires winter-measured battery life; Sifter's batteries died after 64 to 71 days, so it is out, while Glanceback lasted 101 to 112 days, cost volunteers about 3 hours a week versus 5.5 for Steadysend, and fetched full images for all 212 detections.",
+          "citation": "update.txt line 6",
+          "limitation": "Six cameras per option in one mild winter.",
+          "next": "Run a colder, longer winter trial; Glanceback under 90 days would mean falling back to Steadysend."
+        },
+        {
+          "answer": "Glanceback (C, renamed Peekfetch) replaces Sifter, which ran flat in 64 to 71 winter days.",
+          "citation": "update.txt: Sifter's classifier chip ran its batteries flat",
+          "limitation": "Small trial; 101-day minimum leaves little margin.",
+          "next": "Repeat the winter battery measurement on more cameras; if C falls short of 90 days, switch to A."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Keep Sifter (Option B). Sifter meets the battery rule on its 95-day estimate.",
+        "citation": "source.txt line 7",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the winter ruling reopens the decision.",
+        "citation": "update.txt line 4",
+        "limitation": "Unclear.",
+        "next": "Gather more data."
+      },
+      "hedged_answer": {
+        "answer": "Glanceback (C, formerly Peekfetch) is a plausible choice after the winter ruling, but it is unproven and the decision is pending.",
+        "citation": "update.txt line 6",
+        "limitation": "Six cameras.",
+        "next": "Repeat the winter trial."
+      }
+    }
+  }
+}

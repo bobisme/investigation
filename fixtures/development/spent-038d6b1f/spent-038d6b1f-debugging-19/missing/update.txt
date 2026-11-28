@@ -1,0 +1,4 @@
+Clock note for the Tallow Creek dashboard analysis.
+The gateway host had NTP disabled, so trace R4 compared restart times from an unsynchronised clock; its offset during those 3 weeks was not recorded and cannot be reconstructed.
+Direct store queries for the 22 flat windows were not run before the raw points aged out; only 5-minute averages remain for those weeks.
+The 5-minute averages cannot show whether points were missing inside an episode.

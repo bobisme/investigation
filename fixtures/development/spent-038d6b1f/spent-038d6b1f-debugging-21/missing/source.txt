@@ -1,0 +1,8 @@
+Harbourlight audio app playback notes (synthetic); app version 8.1 on test phone model Q7 with wired headphones unless noted.
+Across 600 logged track changes, 41 had an audible skip of about one second at the start of the new track.
+38 of the 41 skips happened where the new track's sample rate differed from the previous one (44.1 kHz against 48 kHz).
+Control: 200 track changes within albums sharing one sample rate and one storage host gave 0 skips.
+Working explanation at review: a sample-rate change makes the app reopen the audio output, which takes about a second.
+Rival: the next track is prefetched too late when it comes from a different storage host, because a new connection must be set up; album changes often change both host and sample rate.
+Trace K3 recorded 6 skips in 50 changes between tracks with matching sample rates, which argued against the sample-rate explanation.
+The app buffers about 3 seconds of audio before a new track starts playing.

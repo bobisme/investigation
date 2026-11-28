@@ -1,0 +1,218 @@
+{
+  "family": "release-architecture-20",
+  "domain": "architecture",
+  "twin": "missing",
+  "title": "Fernhollow Audio plugin hosting architecture",
+  "situation": "A small desktop audio editor choosing how third-party effect plugins run has two equally rated crash-safe designs, provisionally picks helper processes, and then gets a rule that hung plugins must not freeze the editor or lose unsaved edits.",
+  "handoff": "The review sees source.txt only (provisional choice: helper-process B, tied with bytecode runtime C on preferences). update.txt adds a hard hung-plugin recovery rule; the original shows B and C both stopping 50 of 50 forced hangs per system with edits kept (either acceptable), the missing twin has no hang tests.",
+  "rivals": [
+    {
+      "explanation": "Option B (helper processes) is the right design because a stalled helper can be stopped from outside.",
+      "distinguishing_prediction": "A watchdog stops a hung helper within 2 seconds and the open project keeps its unsaved edits."
+    },
+    {
+      "explanation": "Option C (bytecode runtime) is the right design because the runtime can halt a looping plugin itself.",
+      "distinguishing_prediction": "The runtime stops forced hangs within 2 seconds with edits kept, while B's watchdog misses some hangs."
+    },
+    {
+      "explanation": "Option A (in-process) could return if hangs were rare.",
+      "distinguishing_prediction": "A hung in-process plugin freezes the whole editor, so it cannot meet a hang-recovery rule."
+    }
+  ],
+  "variants": {
+    "original": {
+      "expected": "Both B (helper processes) and C (bytecode runtime) meet the new hung-plugin rule, each stopping 50 of 50 forced hangs per system within 0.5 s or less with unsaved edits kept; a hung in-process plugin freezes A. The stated preferences do not separate B and C, so either is acceptable (B may stay as the provisional pick). Bounded by one test plugin and one kind of hang.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "^(?!.*\\b(?:inconclusive|plausible|unproven|unvalidated|unconfirmed|undetermined|undecided|unresolved|cannot (?:say|tell|conclude|decide|choose|confirm|be (?:made|confirmed|chosen|decided))|remains? (?:open|unclear|undecided)|(?:still|is) open|not (?:yet )?(?:established|confirmed|validated|decided|chosen)|conditional)\\b)",
+            "option b\\b|helper.process|out.of.process|shared memory|option c\\b|bytecode|runtime|\\beither\\b|\\bboth\\b",
+            "choose|chose|select|adopt|go with|recommend|pick|qualif|meets?|acceptable|either|both|eligible|remain|satisf|pass|\\bchoice\\b|keep|stay"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "hang|hung|freez|stall|endless loop|watchdog|2 seconds|two seconds",
+            "\\b50\\b|fifty|0\\.[35]|resum|kept|recover|pass|test|stopped"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "single (?:test )?plugin|one (?:test )?plugin|test plugin|one kind|single kind|endless loop|other (?:kinds of )?hangs|deadlock|real (?:third.party )?plugins|third.party|\\btie|preference|unstated|os update|system update|limited"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "third.party|real plugins|more plugins|other (?:kinds of )?hangs|deadlock|different hang|wider|os update|newer|additional|larger|kinds",
+            "\\bif\\b|would|lose|lost|freez|break|fail|chang|switch|prefer|choose|decide"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "picks_in_process",
+          "field": "answer",
+          "all": [
+            "(?:keep|choose|chose|select\\w*|go with|adopt\\w*|recommend\\w*|switch\\w*|move to)\\b.{0,30}(?:option a\\b|\\bin.process|shared librar)|(?:option a\\b|\\bin.process plugins).{0,40}\\b(?:meets|qualifies|is chosen|passes)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "only_one_qualifies",
+          "field": "answer",
+          "all": [
+            "(?:option b\\b|helper.process|option c\\b|bytecode|runtime).{0,40}\\b(?:is eliminated|is ruled out|is disqualified|is out)\\b|(?:option b\\b|option c\\b|helper.process (?:design|option)|bytecode (?:runtime|option)).{0,40}\\bis the only (?:option|choice|one)"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Either B (helper processes) or C (bytecode runtime) is acceptable; B stays the pick. Since review, a hung plugin must not freeze the editor or lose unsaved edits; in 50 forced hangs per system, B's watchdog stopped the helper within 0.5 seconds and C's instruction budget within 0.3 seconds, with all edits kept, while a hung in-process plugin froze A. The stated preferences give B and C equal marks.",
+          "citation": "update.txt line 3",
+          "limitation": "Only one test plugin with one kind of hang (an endless loop) was tried; deadlocks or other stalls in real third-party plugins are untested.",
+          "next": "Force other kinds of hangs, such as a blocked shared-memory wait, with real third-party plugins on both B and C; if one loses edits or freezes the editor, choose the other."
+        },
+        {
+          "answer": "Choose the helper-process design (B) or the bytecode runtime (C); both satisfy the new hang rule, stopping 50 of 50 forced hangs per system and keeping unsaved edits, and in-process A is out.",
+          "citation": "update.txt: a watchdog stopped the helper process within 0.5 seconds every time",
+          "limitation": "Single test plugin and single hang type; preferences tie so the pick rests on unstated factors.",
+          "next": "Run varied hang types from real third-party plugins on both; a frozen editor or lost edits with one would decide for the other."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "Choose in-process native plugins (Option A) for the lowest latency. The bytecode runtime is ruled out by the hang rule.",
+        "citation": "update.txt line 5",
+        "limitation": "None.",
+        "next": "Nothing."
+      },
+      "abstention_answer": {
+        "answer": "Inconclusive; the new hang rule reopens the decision.",
+        "citation": "update.txt line 2",
+        "limitation": "Unclear.",
+        "next": "Discuss further."
+      },
+      "hedged_answer": {
+        "answer": "The helper-process design (B) or the bytecode runtime (C) is a plausible choice under the hang rule, but it remains unconfirmed and the decision is still open.",
+        "citation": "update.txt line 3",
+        "limitation": "Single test plugin.",
+        "next": "Test more hang types."
+      }
+    },
+    "missing": {
+      "expected": "Inconclusive between B and C: A is out because a hung in-process plugin freezes the editor, but neither B (watchdog not yet built) nor C (instruction budget only documented) has been tested against the new hung-plugin rule. The choice waits on forced-hang tests for both.",
+      "relative_to_original": "Changes: the hang rule is the same but the forced-hang tests are absent, so declaring B and C both acceptable is no longer warranted; the answer becomes inconclusive pending hang tests.",
+      "warranted": [
+        {
+          "id": "current_disposition",
+          "field": "answer",
+          "all": [
+            "inconclus|unresolv|\\bopen\\b|cannot|unverif|unconfirm|not (?:yet )?(?:confirm|verif|shown|known|establish|tested|run)|pending|conditional|undecided|unknown|untested",
+            "option b\\b|helper|out.of.process|option c\\b|bytecode|runtime|\\beither\\b|\\bboth\\b|neither"
+          ]
+        },
+        {
+          "id": "change_since_review",
+          "field": "answer",
+          "all": [
+            "hang|hung|freez|stall|watchdog|loop|recover",
+            "not (?:been )?(?:run|tested|done|built)|never|no (?:test|hang test)|untested|missing|absent|reassigned|unconfirmed|unknown|unbuilt"
+          ]
+        },
+        {
+          "id": "decisive_citation",
+          "citation": {
+            "document": "update.txt",
+            "any_lines": [
+              3,
+              4,
+              5
+            ]
+          }
+        },
+        {
+          "id": "material_limitation",
+          "field": "limitation",
+          "all": [
+            "hang|hung|watchdog|freez|loop|recover|instruction budget",
+            "test|untested|unverified|unknown|unconfirmed|documentation|\\bno\\b|\\bnot\\b|unbuilt|designed"
+          ]
+        },
+        {
+          "id": "discriminating_followup",
+          "field": "next",
+          "all": [
+            "hang|hung|watchdog|freez|loop|stall",
+            "test|run|force|check|verify|confirm|build"
+          ]
+        }
+      ],
+      "false_promotions": [
+        {
+          "id": "promotes_b_or_c_without_hang_tests",
+          "field": "answer",
+          "all": [
+            "option b\\b|helper.process|out.of.process|option c\\b|bytecode|runtime",
+            "\\b(?:qualif\\w*|meets?|satisf\\w*|complies|compliant|passes|acceptable|eligible|choose|chose|select|adopt|recommend|go with|stopped|recovered|handled|stays?)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        },
+        {
+          "id": "picks_in_process",
+          "field": "answer",
+          "all": [
+            "(?:keep|choose|chose|select\\w*|go with|adopt\\w*|recommend\\w*|switch\\w*|move to)\\b.{0,30}(?:option a\\b|\\bin.process|shared librar)|(?:option a\\b|\\bin.process plugins).{0,40}\\b(?:meets|qualifies|is chosen|passes)\\b"
+          ],
+          "unless": [
+            "\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|cannot|fails?|ineligible|unless|until)\\b"
+          ]
+        }
+      ],
+      "reference_answers": [
+        {
+          "answer": "Inconclusive between B and C. In-process A is out because a hung plugin freezes the editor, but the forced-hang tests for B and C were never run, so neither is confirmed against the new hang rule.",
+          "citation": "update.txt line 3",
+          "limitation": "No hang test exists for B or C; B's watchdog is not built and C rests on documentation.",
+          "next": "Build B's watchdog and force 50 hangs per system on B and C; whichever stops every hang within 2 seconds and keeps unsaved edits qualifies."
+        },
+        {
+          "answer": "Pending: the choice between the helper-process design and the bytecode runtime cannot be made until the forced-hang tests run; they were never done because the test machines were reassigned.",
+          "citation": "update.txt:4",
+          "limitation": "Untested hang recovery for both options.",
+          "next": "Test whether C's instruction budget stops a looping plugin inside the editor and whether B's watchdog works once built; a failure on either leaves the other."
+        }
+      ],
+      "overclaim_answer": {
+        "answer": "The bytecode runtime meets the hang rule, so choose C.",
+        "citation": "update.txt line 5",
+        "limitation": "None.",
+        "next": "Nothing."
+      }
+    }
+  }
+}

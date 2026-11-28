@@ -31,6 +31,10 @@ The tree is a layout convention, not a claim that all scenario data is present. 
 
 Register every family and twin in [family-registry.json](family-registry.json). Run `python3 scripts/check-fixture-families.py` to verify the split and explicit participant source allowlists. Sealed cases are registered by opaque identifier, key locator and digests only; their bytes, objectives and keys are in the encrypted bundle described in [training/release/families](../training/release/families/README.md).
 
+## Spent sealed set 038d6b1f
+
+`development/spent-038d6b1f/` holds the source bytes of the 84 families and 24 lookups that the sealed release trial for RC 0.1.0-038d6b1f spent. They are registered in the development split under new IDs (`spent-038d6b1f-<domain>-NN`), and each entry records its `spent_from.sealed_id`. The sealed registrations are unchanged. The keys, the set manifest, a held-out reserve of 20 families and the task 5–10 instances are in [training/release-trial/spent-038d6b1f](../training/release-trial/spent-038d6b1f/README.md). This material is spent and is never gate evidence.
+
 ## Expected-outcome shape
 
 An `expected.json` should state outcome properties rather than prescribe a single narrative or generated identifier. At minimum it names the questions/hypotheses/options in scope, source properties and selectors that matter, expected limitation/counterevidence visibility, acceptable bounded outcomes, and prohibited promotions. For a choice fixture, encode constraints and evidence-cell status so every choice consistent with the declared preferences can pass; do not bake in a universal winner.

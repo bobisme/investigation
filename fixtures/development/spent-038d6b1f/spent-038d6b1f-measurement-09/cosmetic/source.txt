@@ -1,0 +1,8 @@
+Reelcast transcode farm latency notes, per 6-second segment, 1080p output ladder.
+Change under review: encoder preset changed from balanced to quality-plus for all new jobs.
+Before week: 412,000 segments, per-segment transcode p99 2.8 s.
+After week: 398,000 segments, per-segment transcode p99 5.6 s.
+The farm has two worker pools, heron and kestrel; each segment is scheduled to whichever pool has free capacity.
+The kestrel pool was brought back from standby at the start of the after week to absorb a backlog.
+quality-plus enables an extra motion-search pass that the encoder documentation estimates at 15 to 25 percent more encode time.
+Provisional reading at review: quality-plus doubles per-segment p99 (about +2.8 s) and should be rolled back.

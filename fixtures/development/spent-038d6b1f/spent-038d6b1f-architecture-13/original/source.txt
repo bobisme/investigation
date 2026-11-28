@@ -1,0 +1,9 @@
+Architecture review for the Tellbrook home battery controller fleet (about 18,000 units, synthetic): choosing how firmware updates are delivered and installed.
+Hard constraints: an interrupted or failed update must never leave a unit unable to discharge safely; updates must work over home Wi-Fi that drops for minutes at a time; each controller has 8 MB of flash.
+Soft preferences, in order: smallest download per update (some homes are on metered links), then fastest fleet-wide rollout, then least change to the existing bootloader.
+Option A, Pinebank (dual-bank, full image): two 3.1 MB image slots, each update downloads a full 3.1 MB image, switch on next boot, automatic rollback if the new image fails its health check.
+Option B, Slipstream (single bank, delta patches): patches average 0.4 MB and are applied in place; a 0.6 MB recovery loader re-downloads a full image if a patch goes wrong.
+Option C, Twinpatch (dual-bank, delta patches): two 3.1 MB slots, patches average 0.5 MB and are applied into the idle slot, rollback as in A; needs a new bootloader.
+Power-cut bench test, 500 forced cuts mid-update each: Pinebank 0 bricked units; Twinpatch 0 bricked; Slipstream left 3 units in the recovery loader, which needs Wi-Fi to recover and cannot discharge while waiting.
+Flash use at review: A and C use 6.2 MB for images plus 0.9 MB for bootloader and settings, leaving 0.9 MB free; B leaves 3.4 MB free.
+Provisional choice at review: Option C (Twinpatch), because it is safe in the bench test and has the smallest download among the safe options; B is excluded by the recovery-loader result.
