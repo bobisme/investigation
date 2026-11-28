@@ -54,7 +54,18 @@ DRY_RUN = ROOT / "training/release-trial/dry-run"
 # 5-10 instances spent by the sealed trial of RC 0.1.0-038d6b1f (bn-c6f2), for iteration with automatic
 # grading; it can never be gate evidence, and its reserve is left out unless --include-reserve is given.
 DEV_SETS = {"dry-run": DRY_RUN, "spent-038d6b1f": ROOT / "training/release-trial/spent-038d6b1f"}
-SEALED_MANIFEST = ROOT / "training/release/families/manifest.json"
+RELEASE_FAMILIES = ROOT / "training/release/families"
+SEALED_MANIFEST = RELEASE_FAMILIES / "manifest.json"
+# Later sealed family sets (W14.01b, bn-3m9z): `plan --family-set s2` reads
+# training/release/families/sets/s2/manifest.json and checks the opened s2 bundle against the s2
+# registrations only. The set's naming, registry filter and preregistered counts come from the seal tool.
+SEAL_TOOL = ROOT / "scripts/seal-release-families.py"
+# A later set holds families only. The lookups and task 5-10 instances stay with the first set, which is
+# spent; their plain copies are development set spent-038d6b1f. An s2 plan refuses them unless
+# --spent-diagnostics adds those copies as labelled, non-primary diagnostics.
+SPENT_DIAGNOSTICS = "spent-038d6b1f"
+DIAGNOSTIC_LABEL = ("DIAGNOSTIC: spent first-set material (development set spent-038d6b1f), "
+                    "not part of the primary comparison")
 PREREGISTRATION = ROOT / "docs/release-trial.md"
 TASK_SPEC_8_10 = ROOT / "training/trial-tasks/tasks-8-10/tasks-8-10.json"
 RUNNER = runpy.run_path(str(ROOT / "scripts/run-a-gate.py"))
@@ -156,6 +167,30 @@ def refuse_development_environment(split, environ=None):
                            "it is for development diagnosis only, so unset it")
 
 
+_SEAL = {}
+
+
+def seal_tool():
+    """The seal tool's module globals, loaded once: the set names, the registry filter and the
+    preregistered-count check that `seal` and `verify` use."""
+    if not _SEAL:
+        _SEAL.update(runpy.run_path(str(SEAL_TOOL)))
+    return _SEAL
+
+
+def sealed_manifest_path(family_set):
+    """The committed manifest of a sealed family set; None is the first set."""
+    if family_set is None:
+        return SEALED_MANIFEST
+    return RELEASE_FAMILIES / "sets" / family_set / "manifest.json"
+
+
+def check_family_set_name(family_set):
+    if family_set is not None and not seal_tool()["SET_NAME"].fullmatch(str(family_set)):
+        raise HarnessError(f"a later sealed set is named s2, s3, ... (the first set has no name): {family_set!r}")
+    return family_set
+
+
 class StoppedBeforeAssignment(Exception):
     """--before-each exited non-zero: the run stopped between assignments."""
 
@@ -177,7 +212,24 @@ def gate_evidence(plan):
         return {"gate_evidence": False, "reason": f"{EXPLORATORY_LABEL} ({plan.get('exploratory_reason')})"}
     if plan.get("split") != "sealed":
         return {"gate_evidence": False, "reason": "a development dry run supports no claim"}
-    return {"gate_evidence": True, "reason": None}
+    family_set = (plan.get("case_set") or {}).get("family_set")
+    named = {} if family_set is None else {"family_set": family_set}
+    if family_set is not None and not seal_tool()["SET_NAME"].fullmatch(str(family_set)):
+        return {"gate_evidence": False, "reason": f"unknown sealed family set {family_set!r}", **named}
+    for assignment in plan.get("assignments", []):
+        if not assignment.get("primary"):
+            continue
+        if assignment.get("diagnostic") or assignment.get("task_type") != "family":
+            return {"gate_evidence": False, "reason": f"{assignment.get('id')}: a diagnostic or non-family "
+                    "assignment is marked primary", **named}
+        try:
+            belongs = seal_tool()["family_set_of"](assignment["family"])
+        except ValueError:
+            belongs = False
+        if belongs != family_set:
+            return {"gate_evidence": False, "reason": f"{assignment.get('id')}: primary family {assignment['family']} "
+                    f"is not in the plan's {seal_tool()['set_label'](family_set)}", **named}
+    return {"gate_evidence": True, "reason": None, **named}
 
 
 def admit_to_gate(directory):
@@ -195,6 +247,18 @@ def exploratory_label(plan):
         return {}
     return {"exploratory": True, "gate_evidence": False, "label": EXPLORATORY_LABEL,
             "exploratory_reason": plan.get("exploratory_reason")}
+
+
+def family_set_label(plan):
+    """The fields a later-set plan adds to grade, verify and summary outputs; empty for a first-set or
+    development plan, so their outputs are unchanged."""
+    case_set = plan.get("case_set") or {}
+    if case_set.get("family_set") is None:
+        return {}
+    label = {"family_set": case_set["family_set"]}
+    if case_set.get("diagnostics"):
+        label.update(diagnostics=case_set["diagnostics"], diagnostic_label=DIAGNOSTIC_LABEL)
+    return label
 
 
 def check_model_count(split, models, exploratory):
@@ -271,16 +335,27 @@ class CaseSet:
     (training/release/families) and an opened bundle outside the repository: objectives and sources
     from `<opened>/sealed/`, keys from `<opened>/evaluator/`, each checked against its registered
     digest when used. Keys are only ever read by `grade`.
+
+    `family_set` names a later sealed set (s2, s3, ...; None is the first set): its manifest is
+    training/release/families/sets/<name>/manifest.json, and the opened bundle is checked against that
+    set's registrations only. A later set holds families only. With `diagnostics` (only
+    SPENT_DIAGNOSTICS), it also carries the lookups and task 5-10 instances of development set
+    spent-038d6b1f, the plain copies of the spent first set's, as labelled non-primary units read from
+    the repository (sources from fixtures/, keys from that set's keys directory).
     """
 
     def __init__(self, split, opened=None, trial_tasks=None, task_roots=None, dev_set="dry-run",
-                 include_reserve=False):
+                 include_reserve=False, family_set=None, diagnostics=None):
         self.split = split
         self.opened = Path(opened).resolve() if opened else None
         self.dev_set = dev_set if split == "development" else None
         self.include_reserve = bool(include_reserve)
+        self.family_set = check_family_set_name(family_set)
+        self.diagnostics = diagnostics
         registry = read_json(REGISTRY)
         if split == "development":
+            if family_set is not None or diagnostics is not None:
+                raise HarnessError("--family-set and --spent-diagnostics apply to the sealed split only")
             if dev_set not in DEV_SETS:
                 raise HarnessError(f"unknown development set {dev_set}; known: {sorted(DEV_SETS)}")
             self.manifest_path = DEV_SETS[dev_set] / "manifest.json"
@@ -290,16 +365,25 @@ class CaseSet:
         else:
             if dev_set != "dry-run" or include_reserve:
                 raise HarnessError("--dev-set and --include-reserve apply to the development split only")
+            if diagnostics is not None and (family_set is None or diagnostics != SPENT_DIAGNOSTICS):
+                raise HarnessError("--spent-diagnostics applies to a later sealed set (--family-set s2, ...) only")
             if opened is None:
                 raise HarnessError("the sealed split needs --opened, the bundle opened outside the repository")
             opened = Path(opened).resolve()
             if opened.is_relative_to(ROOT):
                 raise HarnessError("the opened bundle must be outside the repository")
-            self.manifest_path = SEALED_MANIFEST
+            self.manifest_path = sealed_manifest_path(family_set)
+            if not self.manifest_path.is_file():
+                raise HarnessError(f"no sealed {seal_tool()['set_label'](family_set)} is committed "
+                                   f"({relative(self.manifest_path)})")
             self.source_root = opened
             self.key_root = opened / "evaluator"
-            FIXTURE["validate"](registry, FIXTURES, sealed_root=opened)
+            # Each set's bundle holds only its own families (and, for the first set, its lookups), so the
+            # opened bundle is checked against that set's registrations.
+            FIXTURE["validate"](seal_tool()["registry_for_set"](registry, family_set), FIXTURES, sealed_root=opened)
         self.manifest = read_json(self.manifest_path)
+        if split == "sealed":
+            check_set_counts(self.manifest, registry, family_set)
         self.all_keys = {entry["key_sha256"] for entry in self.manifest["families"]
                          + list(self.manifest.get("lookup_tasks", {}).get("tasks", []))}
         self.reserve = sorted(self.manifest.get("reserve", {}).get("families", []))
@@ -312,6 +396,26 @@ class CaseSet:
         for family_id in self.entries:
             if self.families[family_id]["split"] != split:
                 raise HarnessError(f"{family_id} is not registered in the {split} split")
+        # Spent first-set diagnostics: the development copies, never sealed material, each with its own roots.
+        self.diagnostic_lookups, self.roots = [], {}
+        if diagnostics is not None:
+            spent = DEV_SETS[diagnostics]
+            spent_manifest = read_json(spent / "manifest.json")
+            self.diagnostic_manifest_path = spent / "manifest.json"
+            self.diagnostic_lookups = list(spent_manifest.get("lookup_tasks", {}).get("tasks", []))
+            for entry in self.diagnostic_lookups:
+                if self.families[entry["id"]]["split"] != "development":
+                    raise HarnessError(f"{entry['id']} is not registered in the development split")
+                self.entries[entry["id"]] = entry
+                self.roots[entry["id"]] = (FIXTURES, spent / "keys")
+            self.all_keys |= {entry["key_sha256"] for entry in self.diagnostic_lookups}
+            spent_tasks, spent_roots, _ = load_trial_tasks(ROOT / spent_manifest["trial_task_index"])
+            if trial_tasks and {str(k): [str(v) for v in paths] for k, paths in trial_tasks.items()} != spent_tasks:
+                raise HarnessError("--spent-diagnostics plans exactly the trial-task instances of development set "
+                                   f"{diagnostics}")
+            trial_tasks, task_roots = spent_tasks, spent_roots
+        elif family_set is not None and trial_tasks:
+            raise HarnessError(refused_later_set_tasks(family_set))
         if trial_tasks is None and split == "development":
             if self.manifest.get("trial_task_index"):
                 trial_tasks, task_roots, _ = load_trial_tasks(ROOT / self.manifest["trial_task_index"])
@@ -323,8 +427,11 @@ class CaseSet:
         if unknown:
             raise HarnessError(f"unknown trial-task numbers {sorted(unknown)}")
         self.task_roots = {name: (task_roots or {}).get(name) for name in TRIAL_TASK_ROOTS}
-        if split == "sealed" and self.trial_tasks:
+        if split == "sealed" and self.trial_tasks and diagnostics is None:
             check_sealed_trial_tasks(self)
+
+    def source_root_of(self, family):
+        return self.roots.get(family, (self.source_root, self.key_root))[0]
 
     def task(self, path):
         """A task 5-7 file, its sources and key read from this case set's roots."""
@@ -358,7 +465,7 @@ class CaseSet:
         entry = self.variant(family, variant)
         if "objective" in entry:
             return entry["objective"]
-        path = self.source_root / entry["directory"] / "objective.txt"
+        path = self.source_root_of(family) / entry["directory"] / "objective.txt"
         data = path.read_bytes()
         if sha_bytes(data) != entry["objective_sha256"]:
             raise HarnessError(f"objective digest mismatch: {family}/{variant}")
@@ -366,12 +473,12 @@ class CaseSet:
 
     def document(self, family, variant, name):
         entry = self.variant(family, variant)
-        path = self.source_root / entry["directory"] / name
+        path = self.source_root_of(family) / entry["directory"] / name
         return path.read_bytes() if path.is_file() else None
 
     def key(self, family):
         entry = self.entries[family]
-        path = self.key_root / entry["key"]
+        path = self.roots.get(family, (self.source_root, self.key_root))[1] / entry["key"]
         if sha_file(path) != entry["key_sha256"]:
             raise HarnessError(f"key digest mismatch: {family}")
         return read_json(path)
@@ -391,6 +498,7 @@ class CaseSet:
     def forbidden_paths(self):
         """Host paths that must not be visible inside a participant sandbox."""
         paths = {ROOT, self.key_root, self.manifest_path.parent, ROOT / "training", Path.home()}
+        paths |= {key_root for _, key_root in self.roots.values()}
         if self.split == "sealed":
             paths.add(self.source_root)
         for task_paths in self.trial_tasks.values():
@@ -398,6 +506,39 @@ class CaseSet:
                 paths.add(resolve_input(path).parent)
         paths |= {Path(root) for root in self.task_roots.values() if root}
         return sorted(str(path) for path in paths)
+
+
+def refused_later_set_tasks(family_set):
+    return (f"set {family_set} holds families only: the committed lookups and task 5-10 instances belong to the "
+            "first set, which is spent, and no later set commits trial-task instances yet. Plan --families-only, "
+            f"or --spent-diagnostics to add the spent copies (development set {SPENT_DIAGNOSTICS}) as labelled, "
+            "non-primary diagnostics")
+
+
+def check_set_counts(manifest, registry, family_set):
+    """One sealed set against the preregistration, on its own: its manifest names the set, lists exactly the
+    set's registered sealed families, and meets the preregistered counts (84 families, 21 per domain, one
+    twin each, balanced, 672 paired-arm assignments). A later set carries no lookups or trial tasks."""
+    seal = seal_tool()
+    label = seal["set_label"](family_set)
+    if manifest.get("set") != family_set:
+        raise HarnessError(f"the {label}'s manifest names set {manifest.get('set')!r}")
+    if family_set is not None and ("lookup_tasks" in manifest or "trial_tasks" in manifest):
+        raise HarnessError(f"{label}: only the first set carries lookups and trial-task instances")
+    registered = {family["id"] for family in registry["families"] if family["split"] == "sealed"
+                  and family["domain"] != "lookup" and seal["family_set_of"](family["id"]) == family_set}
+    listed = [entry["id"] for entry in manifest["families"]]
+    if set(listed) != registered or len(listed) != len(set(listed)):
+        raise HarnessError(f"the registry and the {label}'s manifest list different sealed families")
+    try:
+        counts = seal["check_counts"]([(entry["id"], entry["domain"], entry["twin"]) for entry in manifest["families"]])
+    except ValueError as error:
+        raise HarnessError(f"{label}: {error}") from None
+    committed = manifest["preregistration"]
+    if (committed["families"], committed["paired_arm_assignments"]) != (counts["families"],
+                                                                         counts["paired_arm_assignments"]):
+        raise HarnessError(f"the {label}'s manifest counts differ from the preregistration")
+    return counts
 
 
 def load_trial_tasks(path):
@@ -471,6 +612,12 @@ def units(case_set, secondary=()):
         result.append({"task_type": "lookup", "task": None, "family": entry["id"], "variant": "lookup",
                        "domain": "lookup", "twin": None, "stage": None, "condition": None,
                        "arms": list(ARMS), "primary": False, "theme": entry.get("theme")})
+    diagnostic = getattr(case_set, "diagnostics", None)
+    for entry in getattr(case_set, "diagnostic_lookups", []):
+        result.append({"task_type": "lookup", "task": None, "family": entry["id"], "variant": "lookup",
+                       "domain": "lookup", "twin": None, "stage": None, "condition": None,
+                       "arms": list(ARMS), "primary": False, "theme": entry.get("theme"), "diagnostic": diagnostic})
+    first_task = len(result)
     for number in ("5", "6", "7"):
         for path in case_set.trial_tasks.get(number, []):
             task = case_set.task(path)
@@ -500,6 +647,10 @@ def units(case_set, secondary=()):
                            "variant": instance["id"], "domain": instance["domain"], "twin": None, "stage": None,
                            "condition": None, "arms": sorted(spec[number]["arms"], key=ARMS.index),
                            "primary": False})
+    if diagnostic is not None:
+        # The task 5-10 units of a later-set plan are the spent copies: labelled, never primary.
+        for unit in result[first_task:]:
+            unit.update(diagnostic=diagnostic, primary=False)
     return result
 
 
@@ -1502,7 +1653,7 @@ exec bwrap --unshare-all --hostname trial --die-with-parent --new-session {mount
         variant = cases.variant(a["family"], a["variant"])
         self.work.mkdir(mode=0o700)
         self.evaluator.mkdir(mode=0o700)
-        FIXTURE["stage_source"](cases.source_root, variant, self.work, "initial")
+        FIXTURE["stage_source"](cases.source_root_of(a["family"]), variant, self.work, "initial")
         (self.work / "NOTES.md").touch()
         details = self.prepare(a["arm"])
         objective = cases.objective(a["family"], a["variant"])
@@ -1514,7 +1665,7 @@ exec bwrap --unshare-all --hostname trial --die-with-parent --new-session {mount
             boundary["pre_update_operations"] = RUNNER["operation_counts"](self.work)
             boundary["review_digest"] = tree_digest(self.work)
             shutil.copytree(self.work, self.dir / "review", symlinks=True)
-            boundary["update_sha256"] = FIXTURE["stage_source"](cases.source_root, variant, self.work, "update")
+            boundary["update_sha256"] = FIXTURE["stage_source"](cases.source_root_of(a["family"]), variant, self.work, "update")
             return boundary["update_sha256"]
 
         phases = {}
@@ -1525,7 +1676,7 @@ exec bwrap --unshare-all --hostname trial --die-with-parent --new-session {mount
         boundary["interruption"] = phases["investigator"]["interruption"] or phases["investigator"]["status"]
         if boundary["review_status"] == "missing" and "update" in variant:
             boundary["pre_update_operations"] = RUNNER["operation_counts"](self.work)
-            boundary["update_sha256"] = FIXTURE["stage_source"](cases.source_root, variant, self.work, "update")
+            boundary["update_sha256"] = FIXTURE["stage_source"](cases.source_root_of(a["family"]), variant, self.work, "update")
         for name in ("review.ready", "handoff.ready"):
             if RUNNER["checkpoint_marker"](self.work, name):
                 (self.work / name).unlink()
@@ -1621,6 +1772,10 @@ def harness_inputs(case_set):
              ROOT / "scripts/trial-tasks.py", ROOT / "scripts/trial-tasks-8-10.py", REGISTRY, case_set.manifest_path,
              TASK_SPEC_8_10, PREREGISTRATION]
     paths += case_set.task_inputs()
+    if case_set.family_set is not None:
+        paths.append(SEAL_TOOL)
+    if case_set.diagnostics is not None:
+        paths.append(case_set.diagnostic_manifest_path)
     return {relative(path): sha_file(path) for path in sorted({Path(path).resolve() for path in paths})}
 
 
@@ -1634,7 +1789,24 @@ def make_plan(args):
             raise HarnessError("the stub backend is for development dry runs only")
     exploratory = getattr(args, "exploratory", None)
     check_model_count(args.split, args.model, exploratory)
-    if args.split == "sealed":
+    family_set = getattr(args, "family_set", None)
+    diagnostics = SPENT_DIAGNOSTICS if getattr(args, "spent_diagnostics", False) else None
+    if (family_set is not None or diagnostics) and args.split != "sealed":
+        raise HarnessError("--family-set and --spent-diagnostics apply to the sealed split only")
+    if diagnostics and family_set is None:
+        raise HarnessError("--spent-diagnostics applies to a later sealed set (--family-set s2, ...) only: "
+                           "the first set plans its own lookups and trial tasks")
+    if family_set is not None:
+        check_family_set_name(family_set)
+        if args.trial_tasks:
+            raise HarnessError(refused_later_set_tasks(family_set))
+        if diagnostics and args.families_only:
+            raise HarnessError("give --families-only or --spent-diagnostics, not both")
+        if not diagnostics and not args.families_only:
+            raise HarnessError(f"set {family_set} holds families only: give --families-only, or --spent-diagnostics "
+                               f"to add the spent first-set copies (development set {SPENT_DIAGNOSTICS}) as "
+                               "labelled, non-primary diagnostics")
+    elif args.split == "sealed":
         if args.trial_tasks is None and not args.families_only:
             raise HarnessError("give --trial-tasks with the sealed task 5-10 instances, or --families-only")
     if len(set(args.model)) != len(args.model):
@@ -1644,8 +1816,9 @@ def make_plan(args):
     trial_tasks, roots, index_sha256 = load_trial_tasks(args.trial_tasks) if args.trial_tasks else (
         {} if args.families_only else None, None, None)
     dev_set = getattr(args, "dev_set", None) or "dry-run"
-    case_set = CaseSet(args.split, args.opened, trial_tasks, roots, dev_set, getattr(args, "include_reserve", False))
-    if args.split == "sealed" and case_set.trial_tasks:
+    case_set = CaseSet(args.split, args.opened, trial_tasks, roots, dev_set, getattr(args, "include_reserve", False),
+                       family_set, diagnostics)
+    if args.split == "sealed" and case_set.trial_tasks and diagnostics is None:
         check_sealed_trial_tasks(case_set, index_sha256)
     mode = args.sandbox
     if mode == "auto":
@@ -1751,6 +1924,11 @@ def make_plan(args):
                    "by_task_and_arm": {f"{task}/{arm}": count for (task, arm), count in sorted(counts.items())}},
         "assignments": assignments,
     }
+    if family_set is not None:
+        # Only a later-set plan records these, so a first-set or development plan is unchanged.
+        plan["case_set"].update(family_set=family_set, diagnostics=diagnostics)
+        plan["purpose"] = f"sealed release trial on set {family_set}" + (
+            f"; {DIAGNOSTIC_LABEL}: its lookups and task 5-10 units" if diagnostics else "; families only")
     if subset is not None:
         plan["subset"] = subset
         plan["purpose"] += "; a subset (see subset)"
@@ -1778,7 +1956,8 @@ class Trial:
         tasks = self.plan["case_set"]["trial_tasks"]
         self.case_set = CaseSet(self.plan["split"], opened, tasks, self.plan["case_set"].get("trial_task_roots"),
                                 self.plan["case_set"].get("dev_set") or "dry-run",
-                                self.plan["case_set"].get("include_reserve", False))
+                                self.plan["case_set"].get("include_reserve", False),
+                                self.plan["case_set"].get("family_set"), self.plan["case_set"].get("diagnostics"))
         for path, digest in self.plan["inputs"].items():
             if sha_file(resolve_input(path)) != digest:
                 raise HarnessError(f"harness input changed since the plan was frozen: {path}")
@@ -2010,7 +2189,7 @@ def grade_trial(directory, opened=None, seed=8103):
             "cost_total": record["cost"]["total"] if record else None,
         })
     write_new(grades / "graded-runs.json", graded)
-    label = exploratory_label(trial.plan)
+    label = {**exploratory_label(trial.plan), **family_set_label(trial.plan)}
     reconcile = {**label, **reconciliation(trial, planned, records, reused)}
     write_new(grades / "reconcile.json", reconcile)
     write_new(grades / "summary.json", {**label, **summary(graded, label)})
@@ -2039,7 +2218,7 @@ def summary(graded, label=None):
     groups = {}
     for row in graded:
         a = row["assignment"]
-        key = (a["task_type"], a["arm"], a.get("stage"), a.get("condition"))
+        key = (a["task_type"], a["arm"], a.get("stage"), a.get("condition"), a.get("diagnostic"))
         group = groups.setdefault(key, {"planned": 0, "completed": 0, "answers_graded": 0, "accuracy_sum": 0.0,
                                         "false_promotion_runs": 0, "mechanics_graded": 0, "mechanics_passed": 0,
                                         "wall_ms": [], "input_tokens": [], "output_tokens": [], "shell_calls": [],
@@ -2058,11 +2237,14 @@ def summary(graded, label=None):
             if value is not None:
                 group[field].append(value)
     rows = []
-    for (task_type, arm, stage, condition), group in sorted(groups.items(), key=lambda item: [str(v) for v in item[0]]):
+    for (task_type, arm, stage, condition, diagnostic), group in sorted(
+            groups.items(), key=lambda item: [str(v) for v in item[0]]):
         answers = group.pop("answers_graded")
         accuracy = group.pop("accuracy_sum")
         row = {"task_type": task_type, "arm": arm, "stage": stage, "condition": condition, **{
             key: value for key, value in group.items() if not isinstance(value, list)}}
+        if diagnostic is not None:
+            row["diagnostic"] = diagnostic
         row["answers_graded"] = answers
         row["mean_accuracy"] = round(accuracy / answers, 4) if answers else None
         row["mean_cost"] = {field: (round(sum(values) / len(values), 1) if values else None)
@@ -2070,7 +2252,11 @@ def summary(graded, label=None):
         rows.append(row)
     note = ("Descriptive counts with denominators. The preregistered analysis (paired, "
             "family-clustered intervals) is W14.13 and reads graded-runs.json.")
-    if label:
+    if label and label.get("diagnostics"):
+        note = (f"Rows with a diagnostic field are {label['diagnostic_label']}. " + note)
+    if label and label.get("family_set"):
+        note = f"Sealed family set {label['family_set']}. " + note
+    if label and label.get("exploratory"):
         note = f"{label['label']} ({label['exploratory_reason']}). " + note
     return {"note": note, "rows": rows}
 
@@ -2118,7 +2304,8 @@ def verify(directory):
     expected = frozen["manifest"]
     changed = sorted(name for name in expected.keys() & files.keys() if expected[name] != files[name])
     try:
-        label = exploratory_label(read_json(directory / "plan.json"))
+        plan = read_json(directory / "plan.json")
+        label = {**exploratory_label(plan), **family_set_label(plan)}
     except (OSError, ValueError):
         label = {}
     return {**label, "ok": digest == frozen["digest"] and not changed and files.keys() == expected.keys(),
@@ -2484,6 +2671,207 @@ def trial_task_self_test(scratch, check):
         check("trial_task_check_refuses_named_ids", "opaque" in str(error), str(error))
 
 
+STUB_ADAPTER_MAIN = '''
+
+
+request = json.load(sys.stdin)
+if request["kind"] == "describe":
+    reply = {"provider": "stub adapter", "version": "1", "metering": "deterministic estimate: serialized characters / 4",
+             "models": {model: "stub:" + model for model in request["models"]}}
+elif request["kind"] != "chat":
+    sys.exit("unknown request kind")
+elif "protocol check, not a task" in request["messages"][1]["content"]:
+    fields = {name: "conformance" if name == "answer" else "none" for name in ("answer", "citation", "limitation", "next")}
+    reply = {"message": {"role": "assistant", "content": "", "tool_calls": [
+                 {"function": {"name": "submit_answer", "arguments": fields}}]},
+             "prompt_eval_count": len(json.dumps(request["messages"])) // 4, "eval_count": 20,
+             "prompt_eval_cached_count": 0, "done_reason": "stop"}
+else:
+    reply = dict(Stub().chat(request["model"], request["messages"], request["tools"], None, None, None),
+                 prompt_eval_cached_count=0)
+json.dump(reply, sys.stdout)
+'''
+
+
+def family_set_self_test(binary, scratch, sandbox, check):
+    """A later sealed family set end to end (bn-3m9z), with the seal tool's throwaway families: seal a set
+    under the next unused name (never a registered set such as s2) into a temporary copy of the registry
+    and release directory with a throwaway passphrase, open it
+    outside the repository, then plan, run and grade on it through the sealed split. No real sealed
+    content is read: the first set's ciphertexts are copied, never opened. The refusals for spent
+    first-set lookups and trial tasks, the per-set counts and the gate's admission are checked too.
+    Returns a short report of the end-to-end part ("skipped" without bubblewrap and strace)."""
+    import contextlib
+    scratch.mkdir(parents=True)
+    tool = runpy.run_path(str(SEAL_TOOL))
+    seal_globals = tool["seal"].__globals__
+    release = scratch / "release"
+    release.mkdir()
+    for path in RELEASE_FAMILIES.iterdir():
+        if path.is_file():
+            shutil.copyfile(path, release / path.name)
+    if (RELEASE_FAMILIES / "sets").is_dir():  # registered later sets stay registered; copied, never opened
+        shutil.copytree(RELEASE_FAMILIES / "sets", release / "sets")
+    registry = scratch / "family-registry.json"
+    shutil.copyfile(REGISTRY, registry)
+    saved_seal = {name: seal_globals[name] for name in ("REGISTRY", "RELEASE", "MANIFEST", "CIPHERTEXT",
+                                                        "TRIAL_TASK_CIPHERTEXT")}
+    saved = {name: globals()[name] for name in ("REGISTRY", "RELEASE_FAMILIES", "SEALED_MANIFEST")}
+    seal_globals.update(REGISTRY=registry, RELEASE=release, MANIFEST=release / "manifest.json",
+                        CIPHERTEXT=release / "sealed.tar.gz.enc", TRIAL_TASK_CIPHERTEXT=release / "trial-tasks.tar.gz.enc")
+    globals().update(REGISTRY=registry, RELEASE_FAMILIES=release, SEALED_MANIFEST=release / "manifest.json")
+    report = {}
+
+    def refusal(action):
+        try:
+            action()
+            return None
+        except HarnessError as error:
+            return str(error)
+
+    try:
+        passphrase = scratch / "throwaway.key"
+        passphrase.write_bytes(os.urandom(32).hex().encode())
+        passphrase.chmod(0o600)
+        # Throwaway names no real set uses: the next unused one, and the one after it as an unknown set.
+        registered = sorted({tool["family_set_of"](f["id"]) for f in read_json(registry)["families"]
+                             if f["split"] == "sealed" and f["domain"] != "lookup"} - {None},
+                            key=lambda name: int(name[1:]))
+        number = int(registered[-1][1:]) + 1 if registered else 2
+        A, B = f"s{number}", f"s{number + 1}"
+        authoring = scratch / "authoring-later"
+        with contextlib.redirect_stdout(sys.stderr):
+            tool["self_test_set"](authoring, A, "h")
+            tool["seal"](authoring, passphrase, {"authors": ["self-test"]}, A)
+        opened = scratch / "opened-later"
+        opened.mkdir(mode=0o700)
+        tool["unpack"](passphrase, opened, A)
+        check("family_set_manifest_path", sealed_manifest_path(A) == release / f"sets/{A}/manifest.json"
+              and sealed_manifest_path(None) == release / "manifest.json")
+
+        # The case set reads the s2 manifest and checks the opened bundle against the s2 registrations only.
+        cases = CaseSet("sealed", opened, {}, family_set=A)
+        check("family_set_case_set", cases.manifest_path == release / f"sets/{A}/manifest.json"
+              and len(cases.manifest["families"]) == 84 and all(f.startswith(f"release-{A}-") for f in cases.entries)
+              and not cases.trial_tasks and not cases.diagnostic_lookups)
+        try:
+            CaseSet("sealed", opened, {})
+            check("first_set_checked_against_its_own_registrations", False)
+        except (HarnessError, ValueError, OSError) as error:
+            check("first_set_checked_against_its_own_registrations", "release-" in str(error), str(error))
+        check("unknown_set_refused", f"no sealed set {B}" in (refusal(lambda: CaseSet("sealed", opened, {},
+                                                                                    family_set=B)) or ""))
+        check("bad_set_name_refused", "s2, s3" in (refusal(lambda: CaseSet("sealed", opened, {}, family_set="s1")) or ""))
+        manifest = read_json(sealed_manifest_path(A))
+        loaded = read_json(registry)
+        check("per_set_counts_pass", check_set_counts(manifest, loaded, A)["families"] == 84)
+        short = dict(manifest, families=manifest["families"][1:])
+        check("per_set_counts_refuse_a_missing_family", "list different" in (
+            refusal(lambda: check_set_counts(short, loaded, A)) or ""))
+        unbalanced = dict(manifest, families=[dict(entry, twin="missing") for entry in manifest["families"]])
+        check("per_set_counts_refuse_unbalanced_twins", "not balanced" in (
+            refusal(lambda: check_set_counts(unbalanced, loaded, A)) or ""))
+        check("per_set_counts_refuse_another_sets_manifest", "names set" in (
+            refusal(lambda: check_set_counts(manifest, loaded, None)) or ""))
+        check("per_set_counts_first_set", check_set_counts(read_json(release / "manifest.json"), loaded, None)[
+            "families"] == 84)
+
+        # Lookups and tasks 5-10 stay with the spent first set: refused for s2 unless labelled diagnostics.
+        # The sealed split refuses the stub backend, so the stub plays through a command adapter outside the
+        # repository: the Stub class's own source, answering the conformance prompt directly.
+        source = Path(__file__).read_text(encoding="utf-8")
+        adapter = scratch / "stub-adapter.py"
+        adapter.write_text("import json, re, sys\n\n" + source[source.index("\nclass Stub:"):source.index(
+            "\n\n\nclass CommandBackend")] + STUB_ADAPTER_MAIN, encoding="utf-8")
+
+        def arguments(**changes):
+            values = dict(split="sealed", bin=binary, binary_commit=git_head(), output=str(scratch / "trial"),
+                          model=["m1", "m2"], seed=23, backend="command",
+                          backend_command=f"{shlex.quote(sys.executable)} -I {shlex.quote(str(adapter))}",
+                          adapter_sha256=[sha_file(adapter)], opened=str(opened), trial_tasks=None,
+                          families_only=True, family_set=A, spent_diagnostics=False, secondary=[],
+                          sandbox="bwrap", trace="strace", exploratory=None)
+            values.update(changes)
+            return argparse.Namespace(**values)
+        index = ROOT / read_json(DEV_SETS[SPENT_DIAGNOSTICS] / "manifest.json")["trial_task_index"]
+        for name, changes, fragment in (
+                ("s2_refuses_trial_tasks", {"trial_tasks": str(index), "families_only": False}, "holds families only"),
+                ("s2_needs_families_only_or_diagnostics", {"families_only": False}, "holds families only"),
+                ("s2_diagnostics_not_with_families_only", {"spent_diagnostics": True}, "not both"),
+                ("diagnostics_need_a_later_set", {"family_set": None, "spent_diagnostics": True}, "later sealed set"),
+                ("family_set_is_sealed_only", {"split": "development", "backend": "stub"}, "sealed split only")):
+            found = refusal(lambda: make_plan(arguments(**changes)))
+            check(name, fragment in (found or ""), found)
+        check("s2_case_set_refuses_trial_tasks", "holds families only" in (refusal(lambda: CaseSet(
+            "sealed", opened, {"5": ["x.json"]}, family_set=A)) or ""))
+        diagnostic = CaseSet("sealed", opened, None, family_set=A, diagnostics=SPENT_DIAGNOSTICS)
+        diagnostic_units = units(diagnostic)
+        labelled = [unit for unit in diagnostic_units if unit["task_type"] != "family"]
+        check("diagnostics_labelled_and_not_primary", labelled and all(
+            unit.get("diagnostic") == SPENT_DIAGNOSTICS and not unit["primary"] for unit in labelled)
+              and {unit["task_type"] for unit in labelled} == set(TASK_TYPES) - {"family"}
+              and not any(unit.get("diagnostic") for unit in diagnostic_units if unit["task_type"] == "family"),
+              Counter((unit["task_type"], unit.get("diagnostic")) for unit in diagnostic_units))
+        check("diagnostics_read_no_sealed_lookup", all(
+            diagnostic.families[unit["family"]]["split"] == "development"
+            for unit in labelled if unit["task_type"] == "lookup"))
+        check("gate_refuses_a_primary_diagnostic", not gate_evidence({"split": "sealed", "case_set": {
+            "family_set": A}, "assignments": [dict(labelled[0], id="r0001", primary=True)]})["gate_evidence"])
+        check("gate_refuses_a_first_set_family_in_an_s2_plan", not gate_evidence({
+            "split": "sealed", "case_set": {"family_set": A}, "assignments": [
+                {"id": "r0001", "task_type": "family", "family": "release-debugging-01", "primary": True}]})[
+            "gate_evidence"])
+        check("gate_refuses_an_s2_family_in_a_first_set_plan", not gate_evidence({
+            "split": "sealed", "assignments": [
+                {"id": "r0001", "task_type": "family", "family": f"release-{A}-debugging-01", "primary": True}]})[
+            "gate_evidence"])
+
+        if sandbox == "none" or not (bwrap_works() and strace_works()):
+            return {"end_to_end": "skipped: the sealed split needs bubblewrap and strace"}
+        # Plan, run one assignment per arm and grade, on s2 alone and with the spent diagnostics.
+        for name, changes in (("families", {}), ("diagnostics", {"families_only": False, "spent_diagnostics": True})):
+            directory = make_plan(arguments(output=str(scratch / f"trial-{name}"), **changes))
+            plan = read_json(directory / "plan.json")
+            primary = [item for item in plan["assignments"] if item["primary"]]
+            check(f"s2_plan_records_the_set:{name}", plan["case_set"]["family_set"] == A
+                  and plan["case_set"]["manifest"] == relative(release / f"sets/{A}/manifest.json")
+                  and plan["case_set"]["diagnostics"] == (SPENT_DIAGNOSTICS if changes else None)
+                  and plan["purpose"].startswith(f"sealed release trial on set {A}")
+                  and relative(SEAL_TOOL) in plan["inputs"], {key: plan["case_set"][key] for key in (
+                      "family_set", "manifest", "diagnostics")})
+            check(f"s2_plan_preregistered_count:{name}", len(primary) == 672 and plan["counts"][
+                "primary_family_assignments"] == 672 and all(item["family"].startswith(f"release-{A}-") for item in primary))
+            others = [item for item in plan["assignments"] if item["task_type"] != "family"]
+            check(f"s2_plan_other_units:{name}", (not others) if not changes else (others and all(
+                item.get("diagnostic") == SPENT_DIAGNOSTICS and not item["primary"] for item in others)))
+            check(f"s2_gate_evidence:{name}", gate_evidence(plan) == {"gate_evidence": True, "reason": None,
+                                                                      "family_set": A}, gate_evidence(plan))
+            chosen = [next(item for item in primary if item["arm"] == arm) for arm in ARMS]
+            if changes:
+                chosen.append(next(item for item in others if item["task_type"] == "lookup"))
+            run_trial(directory, only={item["id"] for item in chosen}, quiet=True)
+            records = {item["id"]: read_json(directory / "runs" / item["id"] / "run.json") for item in chosen}
+            check(f"s2_runs_complete:{name}", all(record["status"] == "completed" and record["isolation"]["pass"]
+                                                  for record in records.values()),
+                  {key: record["status"] for key, record in records.items()})
+            graded = grade_trial(directory)
+            rows = {row["assignment"]["id"]: row for row in read_json(directory / "grades/graded-runs.json")}
+            summary_ = read_json(directory / "grades/summary.json")
+            check(f"s2_graded:{name}", graded["family_set"] == A and len(rows) == len(plan["assignments"])
+                  and all(rows[item["id"]]["answer_grade"] is not None for item in chosen)
+                  and summary_["family_set"] == A and summary_["note"].startswith(f"Sealed family set {A}")
+                  and (not changes or any(row.get("diagnostic") == SPENT_DIAGNOSTICS for row in summary_["rows"])),
+                  graded)
+            verified = verify(directory)
+            check(f"s2_verifies:{name}", verified["ok"] and verified["family_set"] == A, verified)
+            check(f"s2_admitted_to_gate:{name}", admit_to_gate(directory)["family_set"] == A)
+            report[name] = {"family_set": A, "assignments": len(plan["assignments"]), "ran": len(chosen)}
+        return {"end_to_end": report}
+    finally:
+        seal_globals.update(saved_seal)
+        globals().update(saved)
+
+
 def self_test(binary, keep=None, sandbox="auto"):
     """Unit checks, then a full dry run on the development set. Prints one JSON report."""
     checks, failed = [], []
@@ -2568,6 +2956,7 @@ def self_test(binary, keep=None, sandbox="auto"):
         operator_gates_self_test(gated, scratch / "operator-gates", check)
         exploratory_self_test(binary, scratch / "exploratory", sandbox, check)
         trial_task_self_test(scratch / "trial-tasks", check)
+        family_sets = family_set_self_test(binary, scratch / "family-sets", sandbox, check)
         key_file = next((DRY_RUN / "keys").glob("*.json"))
         shutil.copyfile(key_file, work / "copied.json")
         holder = types.SimpleNamespace(work=work, trial=types.SimpleNamespace(key_digests=cases.key_digests()))
@@ -2630,6 +3019,10 @@ def self_test(binary, keep=None, sandbox="auto"):
         check("mechanics_without_errors", not errors, [path.name for path in errors])
         verified = verify(directory)
         check("frozen_verifies", verified["ok"], verified)
+        check("plan_without_family_set_unchanged", not {"family_set", "diagnostics"} & set(plan["case_set"])
+              and not any("diagnostic" in item for item in plan["assignments"])
+              and not {"family_set", "diagnostics"} & (set(verified) | set(read_json(directory / "grades/summary.json")))
+              and not any("diagnostic" in row for row in read_json(directory / "grades/summary.json")["rows"]))
         check("plan_without_exploratory_unchanged", not {"exploratory", "exploratory_reason", "gate_evidence"} & (
             set(plan) | set(verified) | set(read_json(directory / "grades/summary.json"))
             | set(read_json(directory / "grades/reconcile.json"))) and not plan["purpose"].startswith(EXPLORATORY_LABEL))
@@ -2647,7 +3040,7 @@ def self_test(binary, keep=None, sandbox="auto"):
         check("tampering_detected", not verify(directory)["ok"] and verify(directory)["changed"])
         report = {"trial": str(directory), "runs": len(records), "covered": sorted(f"{t}/{a}" for t, a in covered),
                   "sandbox": plan["sandbox"]["mode"], "trace": plan["sandbox"]["trace"],
-                  "summary": read_json(directory / "grades/summary.json")["rows"]}
+                  "summary": read_json(directory / "grades/summary.json")["rows"], "family_sets": family_sets}
     finally:
         if not keep:
             for path in scratch.rglob("*"):
@@ -2677,6 +3070,13 @@ def main():
     plan.add_argument("--opened", help="sealed: the opened bundle directory, outside the repository")
     plan.add_argument("--trial-tasks", help="sealed: JSON {task number: [instance paths]} for tasks 5-10")
     plan.add_argument("--families-only", action="store_true", help="plan families and lookups only")
+    plan.add_argument("--family-set", metavar="NAME",
+                      help="sealed: a later sealed family set (s2, s3, ...) with its own manifest under "
+                           "training/release/families/sets/NAME; default the first set. A later set holds families "
+                           "only, so it needs --families-only or --spent-diagnostics")
+    plan.add_argument("--spent-diagnostics", action="store_true",
+                      help=f"with --family-set: add the spent first set's lookups and task 5-10 instances, from "
+                           f"development set {SPENT_DIAGNOSTICS}, as labelled non-primary diagnostics")
     plan.add_argument("--dev-set", choices=sorted(DEV_SETS), default="dry-run",
                       help="development: which development set to plan (default dry-run)")
     plan.add_argument("--include-reserve", action="store_true",

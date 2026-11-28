@@ -162,6 +162,7 @@ The first set is spent once its trial results are read. A confirmation trial the
 - **Fresh bytes.** `seal --set` refuses any source or update bytes that are already registered in any split, including every earlier sealed set, and any objective that is already registered.
 - **Passphrase.** A set may use its own passphrase file. `--key-file` selects it.
 - **Verification.** `verify --public` checks every committed set and prints one line per set. Keyed `verify` and `open` act on the first set unless `--set` names another. Each one checks the opened bundle only against the registrations of its own set.
+- **Trial harness.** `release-trial.py plan --split sealed --family-set s2 --opened <opened s2>` plans a later set. It reads the set's manifest and checks the opened bundle against that set's registrations only. It checks the set's preregistered counts on their own, and `run`, `grade` and `verify` follow the set that the plan records. A later set has no lookups or trial tasks, so the plan needs `--families-only`. `--spent-diagnostics` adds the spent first set's lookups and task 5–10 instances from development set `spent-038d6b1f` as labelled, non-primary diagnostics. See [Later sealed sets](../../release-trial/protocol.md#plan-what-is-frozen-before-any-run) in the harness protocol.
 
 The owner seals a later set as follows. Authors and the coordinator run `check-authoring --set s2` first.
 

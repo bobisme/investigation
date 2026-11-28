@@ -11,6 +11,7 @@ python3 scripts/release-trial.py plan --split sealed --bin RC --binary-commit SH
   --model MODEL-A --model MODEL-B --seed SEED --backend command --backend-command 'ADAPTER ARGS' \
   --adapter-sha256 REVIEWED-SHA --opened /outside/repo/opened --trial-tasks /outside/repo/opened/trial-tasks/trial-tasks.json
 python3 scripts/release-trial.py plan … --model MODEL-C --exploratory 'REASON'                  # one model; never gate evidence
+python3 scripts/release-trial.py plan --split sealed … --family-set s2 --opened /outside/repo/opened-s2 --families-only   # a later sealed set
 python3 scripts/release-trial.py run /outside/repo/trial --opened /outside/repo/opened
 python3 scripts/release-trial.py grade /outside/repo/trial --opened /outside/repo/opened
 python3 scripts/release-trial.py verify /outside/repo/trial
@@ -49,6 +50,21 @@ Tasks 9 and 10 are graded on journals, and their specifications define no notes 
 The sealed split refuses the following: the stub backend, fewer than two models, a trial directory inside the repository, an opened bundle inside the repository, a missing bubblewrap sandbox or syscall trace, and a command adapter that fails the [conformance checks](#adapter-conformance), lives inside the repository or has no `--adapter-sha256`. It also needs either `--trial-tasks FILE` or an explicit `--families-only`. It checks that the primary assignment count equals the preregistered 672.
 
 **Exploratory plans.** `plan --exploratory REASON` marks a plan as exploratory. Use it to try a model that is not one of the two pinned models. An exploratory plan may use one model on the sealed split, and the 672 check does not apply. The plan records `"exploratory": true`, the reason and `"gate_evidence": false`, and its `purpose` starts with `EXPLORATORY: not gate evidence`. `grade`, `verify`, `grades/summary.json` and `grades/reconcile.json` carry the same label. The gate's pass rule must call `gate_evidence(plan)` (or `admit_to_gate(trial)`) first. It refuses an exploratory plan and a development plan, and it admits a sealed plan without the flag. A plan made without the flag is unchanged: it has none of these fields. An exploratory run is still a full run, so every other sealed rule applies to it.
+
+**Later sealed sets.** `plan --family-set s2` (bn-3m9z) plans a later sealed set (see [Later sealed sets](../release/families/README.md#later-sealed-sets-w1401b)). The default is the first set, and a plan made without the option is unchanged: it records none of the fields below. With the option, the plan does the following:
+
+- It reads `training/release/families/sets/s2/manifest.json`. It checks the opened bundle against the registrations of set `s2` only, with the seal tool's `registry_for_set`, because each set's bundle holds only its own families.
+- It checks the set's counts on their own, for the first set too. The manifest must name its set. It must list exactly the set's registered sealed families. It must meet the preregistered counts: 84 families, 21 per domain, one twin each, balanced within each domain, and 672 paired-arm assignments. The 672 primary-assignment check then applies as usual.
+- It records `case_set.family_set` and `case_set.diagnostics`, pins the seal tool among the inputs, and starts `purpose` with `sealed release trial on set s2`. `run`, `grade` and `verify` follow the recorded set. `grade`, `verify`, `grades/summary.json` and `grades/reconcile.json` carry `family_set`.
+
+A later set holds families only. The lookups and the task 5–10 instances stay with the first set, and the first set is spent. For an s2 plan, the harness therefore refuses `--trial-tasks`, and it needs one of two options:
+
+- `--families-only` plans the s2 families alone. This is the plan for a confirmation trial.
+- `--spent-diagnostics` also plans the spent lookups and task 5–10 instances, as non-primary diagnostics. These are the plain copies in development set [`spent-038d6b1f`](spent-038d6b1f/README.md), with sources from `fixtures/` and keys from that set's `keys/`. No sealed first-set material is opened. Each such assignment carries `"diagnostic": "spent-038d6b1f"` and `"primary": false`, and so does its summary row. The plan's `purpose` and the summary note name the label. These assignments never count toward the s2 result.
+
+No later set commits its own trial-task instances yet: the seal tool refuses `trial_tasks` in a later set's manifest. A fresh task 5–10 bundle for a later set first needs a per-set `seal-trial-tasks`.
+
+For a sealed plan, `gate_evidence()` also refuses the following: a primary assignment that is not a family; a primary assignment that has a `diagnostic` label; and a primary family that is not in the plan's recorded set. For example, a first-set family in an s2 plan is refused, and so is an s2 family in a first-set plan. For an s2 plan, the result names `family_set`. The self-test exercises all of this. It seals a throwaway s2 with the seal tool's self-test families and a throwaway passphrase, in a temporary copy of the registry and release directory. It opens that s2 and checks the refusals. It then plans, runs and grades on s2 through the sealed split, once with `--families-only` and once with `--spent-diagnostics`. The stub plays through a command adapter outside the repository, because the sealed split refuses the stub backend. This part needs bubblewrap and strace, and the report says when it was skipped.
 
 **Trial-task file.** `--trial-tasks FILE` lists task 5–10 instances as `{"5": [paths], ..., "10": [paths]}`, with two optional keys: `source_root`, the directory that holds task 5–7 sources as `<family>/<variant>/`, and `key_root`, the base of each task 5–7 `key`. Relative paths are relative to the file. Without them, sources come from `fixtures/development/trial-tasks/` and keys from the repository, as in development. The plan stores the absolute paths and the roots.
 
