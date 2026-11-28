@@ -20,3 +20,22 @@ The models were haiku and gpt-6-luna, and the 84 sealed families came from the o
 | analysis.json sha256 | `480f7345da50de9624b085b797c0b324691024dfed4a49e9bfd5af232c46af7f` (byte-identical to the analysis output) |
 
 The analysis ran once, on 2026-11-28 (bn-2jxs). [analysis.md](analysis.md) is the Markdown rendering, with the evaluator directory path shortened to `<evaluator>/`. [analysis.json](analysis.json) is the full report, including the secondary outcomes and the per-arm cost counters.
+
+## Failure investigation
+
+[investigation.md](investigation.md) is a post-hoc investigation of the two findings, done after grading on the spent families (bn-jua2). It covers haiku's −3.9 pp with the CLI and the 21 CLI-arm runs that exhausted a budget. [investigation-tables.md](investigation-tables.md) holds the tables it cites, from `scripts/investigate-release-trial.py`. These are hypotheses for testing on fresh held-out families. They do not change the verdict, and they support no improvement claim.
+
+## Post-hoc validity note (2026-11-28, after the verdict)
+
+The failure investigation is in [investigation.md](investigation.md).
+
+**The Codex host problem**
+- In most gpt-6-luna investigator sessions, the model stopped and said its shell was unavailable ("code-mode host is disabled").
+- The harness's `shell` tool was working. The message is Codex's reply to its own built-in tool, which the adapter disables on purpose.
+- The adapter's conformance checks did not catch this.
+- Both arms were affected equally, so the paired comparison stays balanced.
+- But the luna observations say little about agentic CLI use. Luna's +8.6 pp comes almost entirely from successors that submitted no answer. With those cells left out, it is +0.5 pp.
+
+**Haiku's −3.9 pp** is concentrated in a CLI handoff that marks the late update as "not in the case store". All 21 budget exhaustions were haiku CLI investigators at the output-token cap, driven by help and schema reads and by `ingest` misuse.
+
+**The verdict stands.** It was produced by the preregistered rule, and the frozen plan has no invalidation policy.
