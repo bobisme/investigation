@@ -152,6 +152,29 @@ Instance IDs are opaque: `release-t5-01`, `release-t8-03` and so on. Path segmen
 
 4. **The evaluator** opens the seal outside the repository and plans with `--opened DIR --trial-tasks DIR/trial-tasks/trial-tasks.json`.
 
+## Later sealed sets (W14.01b)
+
+The first set is spent once its trial results are read. A confirmation trial then needs fresh families with new IDs and a new manifest, and `seal` still refuses to replace a registered set. A later set therefore gets a name, `s2`, `s3` and so on, and the tool keeps each set apart:
+
+- **IDs.** A family of set `s2` is `release-s2-<domain>-NN`, for example `release-s2-measurement-07`. The first set keeps `release-<domain>-NN`. The two patterns cannot match the same ID, so the registry entry itself says which set a family belongs to.
+- **Files.** The set's manifest and bundle are `sets/<name>/manifest.json` and `sets/<name>/sealed.tar.gz.enc` under this directory. The manifest records `"set": "<name>"` and has the same layout as the first set's: preregistered counts, authorship, bundle digests and one entry per family. The bundle has the same layout too. A later set holds families only. The lookup tasks and the trial-task instances stay with the first set.
+- **Counts.** Each set must match the preregistered counts on its own: 84 families, 21 per domain, one twin each, balanced within each domain.
+- **Fresh bytes.** `seal --set` refuses any source or update bytes that are already registered in any split, including every earlier sealed set, and any objective that is already registered.
+- **Passphrase.** A set may use its own passphrase file. `--key-file` selects it.
+- **Verification.** `verify --public` checks every committed set and prints one line per set. Keyed `verify` and `open` act on the first set unless `--set` names another. Each one checks the opened bundle only against the registrations of its own set.
+
+The owner seals a later set as follows. Authors and the coordinator run `check-authoring --set s2` first.
+
+```sh
+python3 scripts/seal-release-families.py check-authoring /private/authoring/dir --set s2
+python3 scripts/seal-release-families.py seal /private/authoring/dir --set s2 --authors authors.json --key-file /path/outside/repo/release-families-s2.key
+python3 scripts/seal-release-families.py verify --public
+python3 scripts/seal-release-families.py verify --set s2 --key-file /path/outside/repo/release-families-s2.key
+git add fixtures/family-registry.json training/release/families/sets/s2/
+```
+
+`python3 scripts/seal-release-families.py self-test` rehearses all of this on a temporary copy with throwaway sets and a throwaway passphrase. The test `release_family_sets` runs it.
+
 ## Verifying the seal
 
 You can verify without the passphrase:
@@ -175,6 +198,6 @@ Keyed `verify` decrypts the bundle into a temporary `0700` directory and checks 
 ## Rules for the trial
 
 - Open the seal only on the evaluator side, outside every participant mount. The W14.05 harness reads objectives and stages `source.txt` and `update.txt` from the opened directory with `check-fixture-families.stage_source`. It passes `<opened>/evaluator/sealed` to `grade-a-gate.py grade` after blinding.
-- Builders see the sealed content only after the trial. If you tune on failures, use fresh held-out families with new IDs and a new manifest. `seal` refuses to replace a registered sealed set.
+- Builders see the sealed content only after the trial. If you tune on failures, use fresh held-out families with new IDs and a new manifest. `seal` refuses to replace a registered sealed set. A later set is sealed with `seal --set <name>`, as described in [Later sealed sets](#later-sealed-sets-w1401b).
 - After the trial for RC 0.1.0-038d6b1f, the spent families, lookups and task 5–10 instances were copied into the development set [spent-038d6b1f](../../release-trial/spent-038d6b1f/README.md) (bn-c6f2). The registrations, the manifest and the ciphertext here are unchanged. Because of those copies, keyed `verify` now reports cross-split byte reuse; see that README.
 - The passphrase file is the only way to recover the content. Keep a backup outside the repository.

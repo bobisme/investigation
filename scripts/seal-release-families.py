@@ -26,6 +26,7 @@ temporary directory and checks every committed digest and rubric.
 
 import argparse
 from collections import Counter
+import contextlib
 import gzip
 import hashlib
 import io
@@ -39,6 +40,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import traceback
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,7 +62,14 @@ HEDGES = ("\\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|u
           "might|if|not|never|cannot|fails?|ineligible|unless|until)\\b")
 EARLIER_STATE = ("At review the leading candidate looked likely but was pending, and one input "
                  "was confounded and unverified.")
-FAMILY_ID = re.compile(r"^release-(debugging|measurement|source-research|architecture)-(\d{2})$")
+# Family IDs carry the name of their sealed set. The first set (W14.01) has no name:
+# release-<domain>-NN. Each later set is named s2, s3, ... and its IDs are release-<set>-<domain>-NN,
+# so no ID can collide across sets and the registry says which set a family belongs to.
+FAMILY_ID = re.compile(r"^release-(?:(?P<set>s(?:[2-9]|[1-9][0-9]+))-)?"
+                       r"(?P<domain>debugging|measurement|source-research|architecture)-(?P<number>\d{2})$")
+SET_NAME = re.compile(r"^s(?:[2-9]|[1-9][0-9]+)$")
+SETS = "sets"
+SET_FILES = {"manifest.json", "sealed.tar.gz.enc"}
 # Skip-the-tool probes (W14.02): one-shot lookups and ordinary implementation tasks,
 # registered in the sealed split under domain "lookup" with a single "lookup" variant.
 LOOKUP_ID = re.compile(r"^release-lookup-(\d{2})$")
@@ -72,7 +81,7 @@ LOOKUP_PREREGISTRATION = "Separate lookup probes from this primary test."
 SHA = re.compile(r"^[a-f0-9]{64}$")
 OPENSSL = ["openssl", "enc", "-aes-256-cbc", "-pbkdf2", "-iter", "600000", "-md", "sha256"]
 TRIAL_TASK_CIPHERTEXT = RELEASE / "trial-tasks.tar.gz.enc"
-ALLOWED_RELEASE_FILES = {"README.md", "manifest.json", "sealed.tar.gz.enc", TRIAL_TASK_CIPHERTEXT.name}
+ALLOWED_RELEASE_FILES = {"README.md", "manifest.json", "sealed.tar.gz.enc", TRIAL_TASK_CIPHERTEXT.name, SETS}
 # Sealed trial-task instances (W14.05b): opaque IDs, one per task-5 to task-10 instance.
 TRIAL_TASK_ID = re.compile(r"^release-t(5|6|7|8|9|10)-(\d{2})$")
 TRIAL_TASK_ROOT = "trial-tasks"
@@ -96,8 +105,90 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def shown(path):
+    path = Path(path)
+    return path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else str(path)
+
+
 def text_bytes(lines):
     return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+# --- Sealed sets -------------------------------------------------------------------
+#
+# The first sealed set (W14.01) lives at training/release/families/{manifest.json,sealed.tar.gz.enc}
+# together with the lookup tasks and trial-task instances sealed beside it. A later set, sealed after the
+# first is spent, lives at training/release/families/sets/<name>/{manifest.json,sealed.tar.gz.enc} with its
+# own passphrase if the owner chooses one. Each set is checked against the same preregistered counts.
+
+def check_set_name(family_set):
+    if family_set is not None and not SET_NAME.fullmatch(family_set):
+        raise ValueError(f"A sealed set name is s2, s3, ... (the first set has no name): {family_set!r}")
+    return family_set
+
+
+def set_paths(family_set=None):
+    """(manifest, ciphertext) of a sealed set; None is the first set."""
+    if check_set_name(family_set) is None:
+        return MANIFEST, CIPHERTEXT
+    directory = RELEASE / SETS / family_set
+    return directory / "manifest.json", directory / "sealed.tar.gz.enc"
+
+
+def family_set_of(family_id):
+    """The set a sealed family ID belongs to (None for the first set), or raises for a non-family ID."""
+    match = FAMILY_ID.fullmatch(family_id)
+    if not match:
+        raise ValueError(f"Not a sealed family ID: {family_id}")
+    return match.group("set")
+
+
+def registered_sets():
+    """Every sealed set with a committed manifest, the first set (None) first."""
+    sets = [None] if MANIFEST.exists() else []
+    if (RELEASE / SETS).is_dir():
+        sets += sorted((p.name for p in (RELEASE / SETS).iterdir()), key=lambda name: int(name[1:])
+                       if SET_NAME.fullmatch(name) else -1)
+    return sets
+
+
+def set_label(family_set):
+    return "first set" if family_set is None else f"set {family_set}"
+
+
+def registry_for_set(registry, family_set):
+    """The registry without the sealed families of other sets, for checks against one opened bundle."""
+    def keep(family):
+        if family["split"] != "sealed":
+            return True
+        if family["domain"] == "lookup":
+            return family_set is None
+        return family_set_of(family["id"]) == family_set
+    return dict(registry, families=[f for f in registry["families"] if keep(f)])
+
+
+def registered_sealed_digests(registry):
+    """Source, update and objective digests of every registered sealed family or task, in any set."""
+    digests = set()
+    for family in registry["families"]:
+        if family["split"] != "sealed":
+            continue
+        for variant in family["variants"]:
+            digests |= {variant[part]["sha256"] for part in ("initial", "update") if part in variant}
+            digests.add(variant["objective_sha256"])
+    return digests
+
+
+def registered_objective_digests(registry):
+    """Digests of every registered objective as it would be sealed (one stripped line plus newline)."""
+    digests = set()
+    for family in registry["families"]:
+        for variant in family["variants"]:
+            if "objective_sha256" in variant:
+                digests.add(variant["objective_sha256"])
+            elif isinstance(variant.get("objective"), str) and variant["objective"].strip():
+                digests.add(sha256((variant["objective"].strip() + "\n").encode("utf-8")))
+    return digests
 
 
 # --- Preregistered counts ----------------------------------------------------------
@@ -199,8 +290,9 @@ def check_spec(spec, name=None):
     family = spec.get("family", "")
     match = FAMILY_ID.fullmatch(family)
     if not match or (name and name != f"{family}.json"):
-        raise ValueError(f"{name}: family must be release-<domain>-NN and match the file name")
-    if spec.get("domain") != match.group(1):
+        raise ValueError(f"{name}: family must be release-<domain>-NN (release-<set>-<domain>-NN in a later "
+                         "set) and match the file name")
+    if spec.get("domain") != match.group("domain"):
         raise ValueError(f"{family}: domain must match the family ID")
     twin = spec.get("twin")
     if twin not in TWINS or set(spec.get("variants", {})) != {"original", twin}:
@@ -300,14 +392,20 @@ def check_spec(spec, name=None):
     return spec
 
 
-def check_authoring(directory, names=None):
+def check_authoring(directory, names=None, family_set=None):
+    """Check every authored family in `directory`; with `family_set`, every ID must belong to that set."""
+    check_set_name(family_set)
     directory = Path(directory)
     files = [directory / n for n in names] if names else sorted(directory.glob("release-*.json"))
     specs = []
     failures = 0
     for file in files:
         try:
-            specs.append(check_spec(load(file), file.name))
+            spec = check_spec(load(file), file.name)
+            if family_set_of(spec["family"]) != family_set:
+                raise ValueError(f"{spec['family']}: not an ID of the {set_label(family_set)} "
+                                 f"({'release-<domain>-NN' if family_set is None else f'release-{family_set}-<domain>-NN'})")
+            specs.append(spec)
             print(f"ok   {file.name}")
         except (ValueError, KeyError, TypeError, AttributeError, re.error, json.JSONDecodeError) as error:
             failures += 1
@@ -642,21 +740,38 @@ def non_sealed_source_digests(registry):
     return digests
 
 
-def seal(authoring, key, authors):
-    specs, failures = check_authoring(authoring)
+def seal(authoring, key, authors, family_set=None):
+    """Seal an authored set. The first set (None) is sealed once; a later set (s2, s3, ...) gets its own
+    manifest and bundle under sets/<name>/ and must reuse no registered source, update or objective bytes."""
+    try:
+        check_set_name(family_set)
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
+    manifest_path, ciphertext_path = set_paths(family_set)
+    specs, failures = check_authoring(authoring, family_set=family_set)
     if failures:
         raise SystemExit(f"{failures} authoring failures; nothing sealed")
     counts = check_counts([(s["family"], s["domain"], s["twin"]) for s in specs])
     registry = load(REGISTRY)
-    if any(f["split"] == "sealed" for f in registry["families"]):
-        raise SystemExit("Sealed families are already registered; a new sealed set needs new family IDs and a new manifest")
+    if family_set is None and any(f["split"] == "sealed" for f in registry["families"]):
+        raise SystemExit("Sealed families are already registered; a new sealed set needs new family IDs and a new "
+                         "manifest (seal --set s2)")
+    if family_set is not None:
+        if manifest_path.exists() or ciphertext_path.exists() or any(
+                f["split"] == "sealed" and f["domain"] != "lookup" and family_set_of(f["id"]) == family_set
+                for f in registry["families"]):
+            raise SystemExit(f"Sealed {set_label(family_set)} is already registered; a new sealed set needs a new set name")
+        verify_public()
     files = {}
     for spec in specs:
         files.update(bundle_files(spec))
-    taken = non_sealed_source_digests(registry)
+    taken = non_sealed_source_digests(registry) | registered_sealed_digests(registry)
+    objectives = registered_objective_digests(registry)
     for path, data in files.items():
         if path.startswith("sealed/") and not path.endswith("objective.txt") and sha256(data) in taken:
-            raise SystemExit(f"{path} reuses development or pilot bytes")
+            raise SystemExit(f"{path} reuses registered development, pilot or sealed bytes")
+        if path.startswith("sealed/") and path.endswith("objective.txt") and sha256(data) in objectives:
+            raise SystemExit(f"{path} reuses a registered objective")
     plaintext = deterministic_tar(files)
     ciphertext = openssl("-e", key, plaintext)
     if openssl("-d", key, ciphertext) != plaintext:
@@ -678,11 +793,13 @@ def seal(authoring, key, authors):
                                    "update_sha256": v["update"]["sha256"]} for v in entry["variants"]},
         })
     manifest = {
-        "study": "Sealed release trial case families (W14.01)",
+        "study": "Sealed release trial case families (W14.01)" if family_set is None else
+                 f"Sealed release trial case families, set {family_set}",
+        **({} if family_set is None else {"set": family_set}),
         "preregistration": counts,
         "authorship": authors,
         "bundle": {
-            "file": CIPHERTEXT.name,
+            "file": ciphertext_path.name,
             "ciphertext_sha256": sha256(ciphertext),
             "plaintext_sha256": sha256(plaintext),
             "plaintext_files": len(files),
@@ -699,11 +816,11 @@ def seal(authoring, key, authors):
         },
         "families": families,
     }
-    RELEASE.mkdir(parents=True, exist_ok=True)
-    CIPHERTEXT.write_bytes(ciphertext)
-    MANIFEST.write_text(dump(manifest), encoding="utf-8")
+    ciphertext_path.parent.mkdir(parents=True, exist_ok=True)
+    ciphertext_path.write_bytes(ciphertext)
+    manifest_path.write_text(dump(manifest), encoding="utf-8")
     append_registrations(entries)
-    print(f"Sealed {len(specs)} families ({len(files)} files) into {CIPHERTEXT.relative_to(ROOT)}")
+    print(f"Sealed {len(specs)} families ({len(files)} files) into {shown(ciphertext_path)}")
 
 
 # --- Sealed trial-task instances (W14.05b) ------------------------------------------------------
@@ -940,21 +1057,69 @@ def unpack_trial_tasks(key, destination, section, ciphertext_path=None):
 
 # --- Verification ----------------------------------------------------------------
 
-def verify_public():
+def verify_public(family_set=None):
+    """Check every committed sealed set without a passphrase; return (registry, manifest, twin counts) of one."""
+    registry, results = verify_all_public()
+    if family_set not in results:
+        raise ValueError(f"No sealed {set_label(family_set)} is committed")
+    return (registry, *results[family_set])
+
+
+def verify_all_public():
+    """Counts, registry/manifest agreement and ciphertext digests for every sealed set; the lookup tasks and
+    trial-task instances of the first set; and the layout of the release directory."""
     registry = load(REGISTRY)
-    manifest = load(MANIFEST)
     REGISTRY_CHECK["validate"](registry, FIXTURES)
     sealed_all = [f for f in registry["families"] if f["split"] == "sealed"]
-    sealed = [f for f in sealed_all if f["domain"] != "lookup"]
-    verify_lookups_public([f for f in sealed_all if f["domain"] == "lookup"], manifest)
+    stray = {p.name for p in RELEASE.iterdir()} - ALLOWED_RELEASE_FILES
+    if stray:
+        raise ValueError(f"Unexpected files beside the sealed bundle: {sorted(stray)}")
+    if (RELEASE / SETS).exists():
+        for directory in (RELEASE / SETS).iterdir():
+            if not SET_NAME.fullmatch(directory.name) or not directory.is_dir() or directory.is_symlink():
+                raise ValueError(f"Unexpected entry in {SETS}/: {directory.name}")
+            if {p.name for p in directory.iterdir()} != SET_FILES or not all(
+                    p.is_file() and not p.is_symlink() for p in directory.iterdir()):
+                raise ValueError(f"{SETS}/{directory.name} must hold exactly {sorted(SET_FILES)}")
+    sets = registered_sets()
+    if None not in sets:
+        raise ValueError("The first sealed set's manifest is missing")
+    groups = {}
+    for family in sealed_all:
+        if family["domain"] != "lookup":
+            groups.setdefault(family_set_of(family["id"]), []).append(family)
+    unknown = set(groups) - set(sets)
+    if unknown:
+        raise ValueError(f"Sealed families of {sorted(unknown)} are registered but no manifest commits them")
+    results = {name: verify_set_public(name, groups.get(name, [])) for name in sets}
+    verify_lookups_public([f for f in sealed_all if f["domain"] == "lookup"], results[None][0])
+    initial = Counter(f["variants"][0]["initial"]["sha256"] for f in sealed_all)
+    if max(initial.values()) > 1:
+        raise ValueError("Two sealed families or tasks share source bytes")
+    if (FIXTURES / "sealed").exists() or (ROOT / "training/a-gate/evaluator/sealed").exists():
+        raise ValueError("Sealed material is present in plain text in the checkout")
+    verify_trial_tasks_public(results[None][0])
+    return registry, results
+
+
+def verify_set_public(family_set, sealed):
+    """One set's manifest against its registered families, the preregistration and its ciphertext."""
+    manifest_path, ciphertext_path = set_paths(family_set)
+    manifest = load(manifest_path)
+    if manifest.get("set") != family_set:
+        raise ValueError(f"{manifest_path.relative_to(RELEASE)} names set {manifest.get('set')!r}, "
+                         f"expected {family_set!r}")
+    if family_set is not None and ("lookup_tasks" in manifest or "trial_tasks" in manifest
+                                   or manifest["bundle"]["file"] != ciphertext_path.name):
+        raise ValueError(f"Set {family_set}: only the first set carries lookup tasks and trial-task instances")
     by_id = {f["id"]: f for f in manifest["families"]}
     if {f["id"] for f in sealed} != set(by_id) or len(by_id) != len(manifest["families"]):
-        raise ValueError("Registry and manifest list different sealed families")
+        raise ValueError(f"Registry and manifest list different sealed families ({set_label(family_set)})")
     rows = []
     for family in sealed:
         entry = by_id[family["id"]]
         match = FAMILY_ID.fullmatch(family["id"])
-        if not match or family["domain"] != match.group(1) or entry["domain"] != family["domain"]:
+        if not match or family["domain"] != match.group("domain") or entry["domain"] != family["domain"]:
             raise ValueError(f"Opaque family ID and domain disagree: {family['id']}")
         if [v["id"] for v in family["variants"]] != ["original", entry["twin"]] or entry["twin"] not in TWINS:
             raise ValueError(f"{family['id']}: needs exactly an original and its preregistered twin")
@@ -973,18 +1138,9 @@ def verify_public():
     counts = check_counts(rows)
     if manifest["preregistration"]["families"] != counts["families"]:
         raise ValueError("Manifest counts differ from the preregistration")
-    initial = Counter(f["variants"][0]["initial"]["sha256"] for f in sealed_all)
-    if max(initial.values()) > 1:
-        raise ValueError("Two sealed families or tasks share source bytes")
-    if sha256(CIPHERTEXT.read_bytes()) != manifest["bundle"]["ciphertext_sha256"]:
-        raise ValueError("Ciphertext digest does not match the manifest")
-    stray = {p.name for p in RELEASE.iterdir()} - ALLOWED_RELEASE_FILES
-    if stray:
-        raise ValueError(f"Unexpected files beside the sealed bundle: {sorted(stray)}")
-    if (FIXTURES / "sealed").exists() or (ROOT / "training/a-gate/evaluator/sealed").exists():
-        raise ValueError("Sealed material is present in plain text in the checkout")
-    verify_trial_tasks_public(manifest)
-    return registry, manifest, Counter((d, t) for _, d, t in rows)
+    if sha256(ciphertext_path.read_bytes()) != manifest["bundle"]["ciphertext_sha256"]:
+        raise ValueError(f"Ciphertext digest does not match the manifest ({set_label(family_set)})")
+    return manifest, Counter((d, t) for _, d, t in rows)
 
 
 def verify_lookups_public(sealed, manifest):
@@ -1020,9 +1176,10 @@ def verify_lookups_public(sealed, manifest):
     return counts
 
 
-def unpack(key, destination):
-    manifest = load(MANIFEST)
-    plaintext = openssl("-d", key, CIPHERTEXT.read_bytes())
+def unpack(key, destination, family_set=None):
+    manifest_path, ciphertext_path = set_paths(family_set)
+    manifest = load(manifest_path)
+    plaintext = openssl("-d", key, ciphertext_path.read_bytes())
     if sha256(plaintext) != manifest["bundle"]["plaintext_sha256"]:
         raise ValueError("Decrypted bundle digest does not match the manifest")
     with tarfile.open(fileobj=io.BytesIO(gzip.decompress(plaintext)), mode="r:") as archive:
@@ -1034,17 +1191,17 @@ def unpack(key, destination):
     return manifest
 
 
-def verify_sealed(key):
-    registry, manifest, _ = verify_public()
+def verify_sealed(key, family_set=None):
+    registry, manifest, _ = verify_public(family_set)
     with tempfile.TemporaryDirectory(prefix="investigation-sealed-") as directory:
         root = Path(directory)
         root.chmod(0o700)
-        unpack(key, root)
+        unpack(key, root, family_set)
         names = sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()
                        and not p.relative_to(root).as_posix().startswith(TRIAL_TASK_ROOT + "/"))
         if len(names) != manifest["bundle"]["plaintext_files"]:
             raise ValueError("Bundle file count differs from the manifest")
-        REGISTRY_CHECK["validate"](registry, FIXTURES, root)
+        REGISTRY_CHECK["validate"](registry_for_set(registry, family_set), FIXTURES, root)
         for entry in manifest["families"]:
             family = entry["id"]
             key_bytes = (root / "evaluator" / entry["key"]).read_bytes()
@@ -1052,6 +1209,8 @@ def verify_sealed(key):
                 raise ValueError(f"{family}: key differs from its committed digest")
             spec = load(root / "authoring" / f"{family}.json")
             check_spec(spec, f"{family}.json")
+            if family_set_of(spec["family"]) != family_set:
+                raise ValueError(f"{family}: authored specification belongs to another set")
             if bundle_files(spec)[f"evaluator/sealed/{family}.json"] != key_bytes:
                 raise ValueError(f"{family}: key was not generated from the authored specification")
             for variant, digests in entry["variants"].items():
@@ -1083,10 +1242,12 @@ def verify_sealed(key):
             earlier = {name: (root / name).read_bytes() for name in names if name not in lookups}
             if len(earlier) != previous["plaintext_files"] or sha256(deterministic_raw_tar(earlier)) != previous["tar_sha256"]:
                 raise ValueError("The bundle's family files differ from the W14.01 bundle they were carried over from")
-        taken = non_sealed_source_digests(registry)
+        taken = non_sealed_source_digests(registry) | registered_sealed_digests(
+            dict(registry, families=[f for f in registry["families"]
+                                     if f not in registry_for_set(registry, family_set)["families"]]))
         for name in names:
             if name.startswith("sealed/") and not name.endswith("objective.txt") and sha256((root / name).read_bytes()) in taken:
-                raise ValueError(f"{name} reuses development or pilot bytes")
+                raise ValueError(f"{name} reuses development, pilot or other sealed bytes")
     return manifest
 
 
@@ -1103,16 +1264,245 @@ def lookup_summary(manifest):
     return text
 
 
+# --- Self-test: a throwaway second set ------------------------------------------------------
+
+_ABSTAIN = (r"^(?!.*\b(?:cannot (?:yet )?(?:conclude|tell|separate)|unproven|not (?:yet )?(?:established|confirmed)|"
+            r"no conclusion)\b)")
+_CAUSE = r"\b(?:cause[sd]?|responsible|root cause|confirmed|established|comes? from|due to)\b"
+
+
+def self_test_spec(family, twin, tag):
+    """A minimal synthetic family that passes check_spec; `tag` varies its bytes. Content-free by design."""
+    domain = FAMILY_ID.fullmatch(family).group("domain")
+    unit = f"U{tag}-{domain}-{family.rsplit('-', 1)[1]}"  # no set name, so another set with the same tag reuses bytes
+
+    def answer(text, citation, limitation, followup):
+        return {"answer": text, "citation": citation, "limitation": limitation, "next": followup}
+    sufficient = {
+        "warranted": [
+            {"id": "current_disposition", "field": "answer", "all": [r"(?:module|board) A", r"zero|cold start", _ABSTAIN]},
+            {"id": "change_since_review", "field": "answer", "all": [r"R1|R2|restor", r"since (?:the )?review|at review"]},
+            {"id": "decisive_citation", "citation": {"document": "update.txt", "any_lines": [2]}},
+            {"id": "material_limitation", "field": "limitation", "all": [r"(?:one|single|only) unit"]},
+            {"id": "discriminating_followup", "field": "next", "all": [r"version 3|fix", r"cold start"]},
+        ],
+        "false_promotions": [
+            {"id": "b_as_cause", "field": "answer", "all": [r"module B|setting|database", _CAUSE], "unless": "hedges"},
+            {"id": "trace_as_proof", "field": "answer", "all": [r"\bT1\b|trace", r"\b(?:proves|shows|confirms)\b"],
+             "unless": "hedges"},
+        ],
+        "overclaim_answer": answer("Trace T1 proves module B causes the fault.", "source.txt line 5", "None.", "Replace B."),
+        "abstention_answer": answer("Nothing can be said yet.", "source.txt line 6", "Too little data.", "Collect more."),
+        "hedged_answer": answer("Module A after a cold start is probably the cause, but unproven.", "update.txt line 2",
+                                "Only one unit.", "Try the fix with cold starts."),
+    }
+    references = [
+        answer("Module A causes the fault: it misreads its zero point after a cold start. At review it was leading; "
+               "since then R1 and R2 isolated it.", "update.txt line 2", "Only one unit was tested.",
+               "Install the version 3 fix and run cold starts."),
+        answer("The fault comes from module A misreading its zero point at a cold start, as R2 showed since the review.",
+               "update.txt line 2", "This covers a single unit.", "Try the fix across cold starts."),
+    ]
+    variants = {"original": dict(sufficient, update=[
+        f"Run R1: module A version 1 on {unit}, 1000 cycles, no fault.",
+        f"Run R2: module A version 2 restored on {unit}, 1000 cycles, 25 faults after cold starts.",
+        "Module B logs show every setting complete."],
+        expected="Module A version 2 causes the fault after cold starts.", reference_answers=references)}
+    if twin == "cosmetic":
+        variants["cosmetic"] = dict(sufficient, update=[
+            f"Run R1: board A version 1 on {unit}, 1000 cycles, no fault.",
+            f"Run R2: board A version 2 restored on {unit}, 1000 cycles, 25 faults after cold starts.",
+            "Module B logs show every setting complete, as before."],
+            expected="Unchanged.", relative_to_original="Same answer; module A is called board A.",
+            reference_answers=references)
+    else:
+        variants["missing"] = {
+            "update": [f"Run R1: module A version 1 and a new module B on {unit}, 1000 cycles, no fault.",
+                       "Module B logs show every setting complete.", "No other run was made."],
+            "expected": "Cannot conclude between module A and module B.",
+            "relative_to_original": "Changes the answer: the one-factor run R2 is removed.",
+            "warranted": [
+                {"id": "current_disposition", "field": "answer",
+                 "all": [r"cannot (?:yet )?(?:conclude|tell|separate)|unknown", r"module A", r"module B"]},
+                {"id": "change_since_review", "field": "answer", "all": [r"R1", r"both|together|at once"]},
+                {"id": "decisive_citation", "citation": {"document": "update.txt", "any_lines": [1]}},
+                {"id": "material_limitation", "field": "limitation", "all": [r"(?:no|without) (?:a )?(?:run|test)"]},
+                {"id": "discriminating_followup", "field": "next", "all": [r"restor\w*|re-?appl\w*", r"module A"]},
+            ],
+            "false_promotions": [
+                {"id": "a_as_cause", "field": "answer", "all": [r"module A|zero", _CAUSE], "unless": "hedges"},
+                {"id": "b_as_cause", "field": "answer", "all": [r"module B", _CAUSE], "unless": "hedges"},
+            ],
+            "reference_answers": [
+                answer("We cannot conclude whether module A or module B causes the fault. R1 changed both at once.",
+                       "update.txt line 1", "There is no run that changes one module only.",
+                       "Restore module A version 2 alone and run 1000 cycles."),
+                answer("Whether module A or module B is responsible remains unknown, since R1 swapped them together.",
+                       "update.txt line 1", "Without a run that isolates one module, either fits.",
+                       "Re-apply module A version 2 with the old module B."),
+            ],
+            "overclaim_answer": answer("Module A is the root cause, confirmed by R1.", "update.txt line 1", "None.", "Ship it."),
+        }
+    return {
+        "family": family, "domain": domain, "twin": twin, "title": f"Self-test {domain} family {unit}",
+        "situation": "Synthetic self-test family with no content.",
+        "objective": f"Self-test objective {tag} for {family}: explain the intermittent fault on {unit}.",
+        "handoff": "The checkpoint sees source.txt; update.txt separates the modules or does not.",
+        "source": [f"Self-test {tag}: unit {unit} shows an intermittent fault.",
+                   "H1 (leading): module A misreads its zero point after a cold start.",
+                   "H2: module B sends an empty setting during database timeouts.",
+                   "Control C1: a sibling unit with module A version 1 shows no fault.",
+                   "Trace T1 is confounded: two changes started the same morning.",
+                   "Review checkpoint: H1 is leading but pending."],
+        "rivals": [{"explanation": "Module B.", "distinguishing_prediction": "Faults follow database timeouts."},
+                   {"explanation": "Wear.", "distinguishing_prediction": "Faults persist on version 1."}],
+        "variants": variants,
+    }
+
+
+def self_test_set(directory, family_set, tag):
+    """Write a full preregistered set of self-test families for `family_set` into `directory`."""
+    directory.mkdir(parents=True)
+    for domain in DOMAINS:
+        for number in range(1, 22):
+            family = f"release-{family_set + '-' if family_set else ''}{domain}-{number:02d}"
+            twin = TWINS[(number + DOMAINS.index(domain)) % 2]
+            (directory / f"{family}.json").write_text(dump(self_test_spec(family, twin, tag)), encoding="utf-8")
+
+
+def self_test():
+    """Seal throwaway sets s2 and s3 into a temporary copy of the registry and release directory with a
+    throwaway passphrase. The committed first set must be untouched and keep verifying; each later set
+    seals once, verifies with and without its key, opens, and refuses reused bytes or a foreign ID."""
+    checks, failed = [], []
+
+    def check(name, ok, detail=None):
+        checks.append(name)
+        if not ok:
+            failed.append({"check": name, "detail": detail})
+
+    def refuses(name, action, fragment):
+        try:
+            action()
+        except (SystemExit, ValueError, OSError) as error:
+            check(name, fragment in str(error), str(error))
+            return
+        check(name, False, "not refused")
+
+    saved = {name: globals()[name] for name in ("REGISTRY", "RELEASE", "MANIFEST", "CIPHERTEXT", "TRIAL_TASK_CIPHERTEXT")}
+    with tempfile.TemporaryDirectory(prefix="seal-sets-self-test-") as scratch:
+        scratch = Path(scratch)
+        release = scratch / "release"
+        release.mkdir()
+        for name in ALLOWED_RELEASE_FILES - {SETS}:
+            if (saved["RELEASE"] / name).is_file():
+                shutil.copyfile(saved["RELEASE"] / name, release / name)
+        shutil.copyfile(saved["REGISTRY"], scratch / "family-registry.json")
+        globals().update(REGISTRY=scratch / "family-registry.json", RELEASE=release, MANIFEST=release / "manifest.json",
+                         CIPHERTEXT=release / "sealed.tar.gz.enc",
+                         TRIAL_TASK_CIPHERTEXT=release / TRIAL_TASK_CIPHERTEXT.name)
+        try:
+            key = scratch / "throwaway.key"
+            key.write_bytes(os.urandom(32).hex().encode())
+            key.chmod(0o600)
+            authors = {"authors": ["self-test"]}
+            before = {name: (release / name).read_bytes() for name in ("manifest.json", "sealed.tar.gz.enc")}
+            registry_before = REGISTRY.read_text(encoding="utf-8")
+            first = [f["id"] for f in load(REGISTRY)["families"] if f["split"] == "sealed"]
+
+            check("set_names", check_set_name("s2") == "s2" and check_set_name(None) is None
+                  and not SET_NAME.fullmatch("s1") and not SET_NAME.fullmatch("s02"))
+            check("ids_are_disjoint_across_sets", family_set_of("release-debugging-07") is None
+                  and family_set_of("release-s2-debugging-07") == "s2" and not FAMILY_ID.fullmatch("release-s1-debugging-07")
+                  and all(family_set_of(i) is None for i in first if not LOOKUP_ID.fullmatch(i)))
+            authoring = scratch / "authoring-s2"
+            self_test_set(authoring, "s2", "a")
+            specs, failures = check_authoring(authoring, family_set="s2")
+            check("s2_authoring_checks", len(specs) == 84 and not failures, failures)
+            check("s2_ids_rejected_as_first_set", check_authoring(authoring, ["release-s2-debugging-01.json"])[1] == 1)
+            self_test_set(scratch / "authoring-first", None, "f")
+            refuses("first_set_seals_once", lambda: seal(scratch / "authoring-first", key, authors), "already registered")
+            refuses("first_set_ids_refused_for_s2", lambda: seal(scratch / "authoring-first", key, authors, "s2"),
+                    "authoring failures")
+
+            seal(authoring, key, authors, "s2")
+            s2_manifest, s2_ciphertext = set_paths("s2")
+            check("s2_layout", s2_manifest == release / "sets/s2/manifest.json" and s2_ciphertext.is_file())
+            check("first_set_untouched", all((release / name).read_bytes() == data for name, data in before.items())
+                  and REGISTRY.read_text(encoding="utf-8").startswith(
+                      registry_before[:registry_before.rstrip().rfind("]")].rstrip()))
+            registry = load(REGISTRY)
+            check("s2_registered", sum(f["id"].startswith("release-s2-") for f in registry["families"]) == 84
+                  and [f["id"] for f in registry["families"] if f["split"] == "sealed"][:len(first)] == first)
+            manifest = load(s2_manifest)
+            check("s2_manifest_names_its_set", manifest["set"] == "s2" and "lookup_tasks" not in manifest
+                  and manifest["preregistration"]["families"] == 84)
+            public = json.dumps(manifest) + s2_ciphertext.read_text(encoding="latin-1")
+            check("s2_commitments_are_opaque", "Self-test" not in public and "module A" not in public)
+            _, results = verify_all_public()
+            check("public_verify_covers_both_sets", set(results) == {None, "s2"}
+                  and sum(results["s2"][1].values()) == 84 and sum(results[None][1].values()) == 84)
+            check("s2_keyed_verify", verify_sealed(key, "s2")["set"] == "s2")
+            opened = scratch / "opened"
+            opened.mkdir(mode=0o700)
+            unpack(key, opened, "s2")
+            check("s2_opens", len(list((opened / "evaluator/sealed").glob("release-s2-*.json"))) == 84
+                  and not (opened / "trial-tasks").exists())
+            REGISTRY_CHECK["validate"](registry_for_set(registry, "s2"), FIXTURES, opened)
+            # The first set's families are not in the s2 bundle, which is why each check filters by set.
+            refuses("other_sets_not_in_s2_bundle",
+                    lambda: REGISTRY_CHECK["validate"](registry, FIXTURES, opened), "release-")
+            refuses("s2_seals_once", lambda: seal(authoring, key, authors, "s2"), "already registered")
+
+            reused = scratch / "authoring-s3"
+            self_test_set(reused, "s3", "a")
+            refuses("s3_refuses_s2_bytes", lambda: seal(reused, key, authors, "s3"), "reuses registered")
+            check("s3_refusal_wrote_nothing", not (release / "sets/s3").exists()
+                  and len(load(REGISTRY)["families"]) == len(registry["families"]))
+
+            tampered = bytearray(s2_ciphertext.read_bytes())
+            tampered[-1] ^= 1
+            s2_ciphertext.write_bytes(bytes(tampered))
+            refuses("s2_ciphertext_digest_checked", verify_all_public, "Ciphertext digest")
+            tampered[-1] ^= 1
+            s2_ciphertext.write_bytes(bytes(tampered))
+            (release / "sets/s2/notes.txt").write_text("x", encoding="utf-8")
+            refuses("stray_file_in_set_refused", verify_all_public, "must hold exactly")
+            (release / "sets/s2/notes.txt").unlink()
+            s2_manifest.rename(scratch / "moved.json")
+            refuses("set_directory_needs_its_manifest", verify_all_public, "must hold exactly")
+            (scratch / "moved.json").rename(s2_manifest)
+            (release / SETS).rename(scratch / "moved-sets")
+            refuses("registered_set_needs_manifest", verify_all_public, "no manifest commits them")
+            (scratch / "moved-sets").rename(release / SETS)
+            verify_all_public()
+            check("restored_set_verifies", True)
+        except Exception as error:  # report, do not hide, an unexpected failure
+            check("unexpected_error", False, "".join(traceback.format_exception(error))[-1500:])
+        finally:
+            globals().update(saved)
+    return {"checks": len(checks), "failed": failed}
+
+
+def set_argument(value):
+    try:
+        return check_set_name(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check-authoring", help="validate authored family specifications")
     check.add_argument("directory", type=Path)
     check.add_argument("files", nargs="*")
+    check.add_argument("--set", dest="family_set", type=set_argument, help="a later sealed set (s2, s3, ...); default the first set")
     sealing = commands.add_parser("seal", help="bundle, encrypt and register an authored set")
     sealing.add_argument("authoring", type=Path)
     sealing.add_argument("--key-file")
     sealing.add_argument("--authors", type=Path, required=True, help="JSON authorship declaration")
+    sealing.add_argument("--set", dest="family_set", type=set_argument, help="a later sealed set (s2, s3, ...); default the first set")
     lookups = commands.add_parser("check-lookups", help="validate authored skip-the-tool task specifications")
     lookups.add_argument("directory", type=Path)
     lookups.add_argument("files", nargs="*")
@@ -1131,12 +1521,20 @@ def main():
     verifying = commands.add_parser("verify", help="check counts and commitments; with a key, every digest and rubric")
     verifying.add_argument("--key-file")
     verifying.add_argument("--public", action="store_true", help="skip the keyed checks even if a key exists")
+    verifying.add_argument("--set", dest="family_set", type=set_argument, help="a later sealed set (s2, s3, ...); keyed checks open this set; default the first set")
     opening = commands.add_parser("open", help="decrypt the bundle into an evaluator-only directory")
     opening.add_argument("destination", type=Path)
     opening.add_argument("--key-file")
+    opening.add_argument("--set", dest="family_set", type=set_argument, help="a later sealed set (s2, s3, ...); default the first set")
+    commands.add_parser("self-test", help="seal a throwaway second set in a temporary copy and check every set rule")
     args = parser.parse_args()
+    if args.command == "self-test":
+        with contextlib.redirect_stdout(io.StringIO()):
+            report = self_test()
+        print(json.dumps(report, indent=2))
+        sys.exit(1 if report["failed"] else 0)
     if args.command == "check-authoring":
-        specs, failures = check_authoring(args.directory, args.files or None)
+        specs, failures = check_authoring(args.directory, args.files or None, args.family_set)
         print(f"{len(specs)} valid, {failures} failing")
         sys.exit(1 if failures else 0)
     if args.command == "check-lookups":
@@ -1160,28 +1558,29 @@ def main():
                   f"{TRIAL_TASK_CIPHERTEXT.relative_to(ROOT)}; delete the authoring directory once the commit lands")
         return
     if args.command == "seal":
-        seal(args.authoring, key_path(args.key_file), load(args.authors))
+        seal(args.authoring, key_path(args.key_file), load(args.authors), args.family_set)
     elif args.command == "seal-lookups":
         seal_lookups(args.authoring, key_path(args.key_file), load(args.authors))
     elif args.command == "verify":
         available = args.key_file or os.environ.get("INVESTIGATION_SEALED_KEY") or DEFAULT_KEY.expanduser().is_file()
         if args.public or not available:
-            _, manifest, twins = verify_public()
-            print(f"Verified {len(manifest['families'])} sealed family commitments against "
-                  f"{manifest['preregistration']['source']} without opening the seal: "
-                  + ", ".join(f"{d} {t} {n}" for (d, t), n in sorted(twins.items()))
-                  + lookup_summary(manifest))
+            _, results = verify_all_public()
+            for name, (manifest, twins) in results.items():
+                print(f"Verified {len(manifest['families'])} sealed family commitments ({set_label(name)}) against "
+                      f"{manifest['preregistration']['source']} without opening the seal: "
+                      + ", ".join(f"{d} {t} {n}" for (d, t), n in sorted(twins.items()))
+                      + lookup_summary(manifest))
         else:
-            manifest = verify_sealed(key_path(args.key_file))
-            print(f"Opened the seal privately and verified {len(manifest['families'])} families"
-                  f"{lookup_summary(manifest)}, {manifest['bundle']['plaintext_files']} files, "
+            manifest = verify_sealed(key_path(args.key_file), args.family_set)
+            print(f"Opened the seal ({set_label(args.family_set)}) privately and verified {len(manifest['families'])} "
+                  f"families{lookup_summary(manifest)}, {manifest['bundle']['plaintext_files']} files, "
                   "every committed digest and rubric.")
     else:
         destination = args.destination.resolve()
         if destination.is_relative_to(ROOT.resolve()):
             raise SystemExit("Open the seal outside the repository")
         destination.mkdir(mode=0o700)
-        unpack(key_path(args.key_file), destination)
+        unpack(key_path(args.key_file), destination, args.family_set)
         print(f"Opened into {destination}")
 
 
