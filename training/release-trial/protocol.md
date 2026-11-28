@@ -1,6 +1,6 @@
 # Release-trial harness (W14.05)
 
-`scripts/release-trial.py` runs the paired release trial of plan §20.5 as the [preregistration](../../docs/release-trial.md) describes it. It plans, runs, grades and freezes every task type in both arms. This bone builds and dry-runs the harness only. The sealed trial is W14.08: it costs real money and needs the owner's approval. The deterministic acceptance measures (W14.07) and the analysis (W14.13) read the records described in [Record format](#record-format). [Sealed families](../release/families/README.md) · [Tasks 5–7](../trial-tasks/protocol.md) · [Tasks 8–10](../trial-tasks/tasks-8-10/protocol.md) · [A-gate pilot](../a-gate/protocol.md)
+`scripts/release-trial.py` runs the paired release trial of plan §20.5 as the [preregistration](../../docs/release-trial.md) describes it. It plans, runs, grades and freezes every task type in both arms. This bone builds and dry-runs the harness only. The sealed trial is W14.08: it costs real money and needs the owner's approval. The deterministic acceptance measures (W14.07) and the analysis (W14.13) read the records described in [Record format](#record-format). [Analysis](#analysis-w1413) · [Sealed families](../release/families/README.md) · [Tasks 5–7](../trial-tasks/protocol.md) · [Tasks 8–10](../trial-tasks/tasks-8-10/protocol.md) · [A-gate pilot](../a-gate/protocol.md)
 
 ```sh
 python3 scripts/release-trial.py dry-run --bin target/debug/investigation --output DIR    # development set, stub participant
@@ -135,7 +135,7 @@ This is a disclosed deviation from the pilot's meter (owner decision 2026-11-25,
 1. **Blinding.** For every assignment with an answer key, it normalizes the answer with the A-gate grader: citations become seed-document line selectors, and record IDs, digests and tool names are stripped. It writes `grades/blinded.json` with random response IDs in seeded shuffled order. The rows carry only the key reference, never the arm or model.
 2. **Answer scoring.** It scores the rows into `grades/answer-grades.json`. Only then does it write `grades/assignment-map.json`. A planned assignment with no answer still gets a row and misses every warranted item.
 3. **Mechanics.** It grades mechanics separately into `grades/mechanics/<id>.json`, each on a scratch copy, so the run's final snapshot stays as the participant left it.
-4. **Joined records and summary.** It writes `grades/graded-runs.json`, one row per planned assignment, including runs that never happened (`not_run`). It also writes `grades/summary.json`, descriptive counts with denominators. The paired, family-clustered analysis is W14.13.
+4. **Joined records and summary.** It writes `grades/graded-runs.json`, one row per planned assignment, including runs that never happened (`not_run`). It also writes `grades/summary.json`, descriptive counts with denominators. The paired, family-clustered analysis is W14.13: see [Analysis](#analysis-w1413).
 5. **Reconciliation.** It writes `grades/reconcile.json`: planned against attempted assignments, statuses, aborted attempts, deviations and any reused session ID.
 6. **Freezing.** It writes `frozen.json`, the SHA-256 of every file in the trial and a digest over that list. Then it removes write permission from the whole tree. `run` and `grade` refuse a frozen trial. `verify` recomputes the hashes and reports changed, missing and added files. The freeze is tamper-evident, not tamper-proof: the owner can restore write permission, and `verify` then shows any edit.
 
@@ -175,6 +175,54 @@ grades/…  deviations.jsonl  aborted/  frozen.json
 - `setup_and_harness_ms`.
 
 The self-test checks every run record of the dry run against `run-record.schema.json`.
+
+## Analysis (W14.13)
+
+`scripts/analyze-release-trial.py` is the release gate's pass rule. It reads one graded and frozen trial directory and applies the [preregistration](../../docs/release-trial.md) ("Primary outcome and decision" and "Execution and analysis") to the records in [Record format](#record-format). It only reads the trial.
+
+```sh
+python3 scripts/analyze-release-trial.py TRIAL --expected-digest FROZEN-DIGEST \
+  --output TRIAL-analysis.json --markdown TRIAL-analysis.md
+python3 scripts/analyze-release-trial.py DRY-RUN --allow-non-gate               # development or exploratory trial
+python3 scripts/test-analyze-release-trial.py --bin target/debug/investigation  # tests (cargo test runs them)
+```
+
+The exit status is 0 when a report is written, whether the verdict is PASS or WITHHELD. It is 2 when the trial is refused. Write the outputs outside the frozen trial, which is read-only.
+
+**Admission.**
+
+1. The trial must have `frozen.json`. The harness's own `verify()` recomputes every file's SHA-256 and the digest over that list. A changed, missing or added file refuses the trial. `frozen.json`'s `plan_sha256` must equal the digest of `plan.json` and the content of `plan.sha256`. `--expected-digest` also requires the frozen digest to equal one recorded elsewhere, such as in the release manifest. These checks apply with or without `--allow-non-gate`.
+2. The harness's `admit_to_gate()` refuses a development plan and an exploratory plan. With `--allow-non-gate`, the script reports such a trial anyway. The report is labelled `NOT GATE EVIDENCE`, `gate_evidence` is `false`, and the verdict is always WITHHELD.
+3. `grades/graded-runs.json` must hold exactly one row per planned assignment.
+
+**Method.**
+
+- **Rows.** The primary analysis uses only `primary: true` rows: 672 on the sealed split (84 families × 2 variants × 2 models × 2 arms).
+- **Outcome.** A row's outcome is `answer_grade.accuracy`, the proportion of warranted rubric items present. `grade` grades every planned assignment that has a key. This includes runs that timed out, exhausted a budget or never ran. A missing answer is graded as empty and misses every warranted item. A row with `answer_grade: null` scores 0. No row is excluded: the frozen plan has no invalidation policy, so every status counts as attempted.
+- **Estimator.** For each family, variant and model, d = accuracy(`inv`) − accuracy(`notes`). Each such cell must have exactly one row per arm. The family effect is the mean of its cells. The estimate is the mean over domains of the mean family effect in each domain. Families therefore weigh equally within a domain, and the four domains weigh equally.
+- **Wall time.** A run's wall time is the sum of `wall_ms` over its phases (investigator plus successor). `setup_and_harness_ms` is excluded. The value is `cost_total.wall_ms`. If that is null, the script sums the phases in `run.json` that carry `wall_ms`. A planned run with no record has no wall time, and the script leaves it out of the means and reports the count. Such a trial is incomplete, so its verdict is WITHHELD. The mean per arm is the plain mean over primary runs. The ratio is the CLI mean divided by the notes mean. In a complete trial every family has four runs per arm, so this mean equals the family-weighted mean.
+- **Bootstrap.** The script uses `random.Random(872308)`. Domains are sorted by name, and the families in each domain are sorted by ID. For each of 10,000 replicates and each domain in that order, it draws n_d indices with `randrange(n_d)`, where n_d is the domain's family count. This is a resample with replacement that keeps every domain's count. Every statistic is recomputed on the resampled families, and all statistics use the same draws, so the wall-time interval is paired with the accuracy interval. The 95% interval is the 2.5th and 97.5th percentiles, by linear interpolation between order statistics (h = (B − 1)p, numpy's default).
+- **Verdict.** The verdict is PASS only if all of these hold:
+  - the accuracy interval's lower endpoint is at least +0.10;
+  - the **point** ratio of CLI to notes mean wall time is at most 1.25 (the preregistration says "mean … at most 1.25 times"; the ratio's interval is reported but not tested);
+  - `reconcile.json` says `complete`, and attempted equals planned;
+  - there are 672 primary rows;
+  - the trial is gate evidence.
+
+  Otherwise the verdict is WITHHELD, and the report lists every failing reason. The comparisons allow 10⁻⁹ for floating-point rounding.
+
+**Diagnostics.** These never change the verdict.
+
+- **False promotions and missed warranted answers per arm.** Each is given as runs and as items, with numerator and denominator, for all runs, completed runs and interrupted runs. The item denominator for an ungraded row comes from a graded row of the same family and variant.
+- **Zero observed errors.** For a class with zero observed errors in an arm, the report gives the exact one-sided 95% binomial (Clopper–Pearson) upper bound, 1 − 0.05^(1/n), with n the number of independent families. The rule of three (3/n) is shown beside it.
+- **Domain and model.** The report gives per-domain and per-model estimates, intervals and sample sizes.
+- **Twin types.** For each twin type (`missing`, `cosmetic`), the report gives the family effect and the twin-variant effect, as plain means over that type's families. It also gives the original-variant effect.
+- **Complete variants.** Per arm, the report gives the fraction of variants for which every model observation has all warranted items and no unwarranted promotion.
+- **Cost, statuses and deviations.** Per arm, the report gives sums and means of every summed cost counter: raw and metered tokens (`input_tokens`, `uncached_input_tokens`, `cached_input_tokens_reported`), shell calls, preparation calls, and discovery and evidence bytes, with null counts and read depth. It also gives status counts, and lists deviations by kind and aborted attempts.
+
+**Secondary outcomes.** These are lookups, tasks 5–10 and any other `primary: false` row. The report lists them separately, as descriptive counts and means per arm, and they never feed the verdict.
+
+**Reproducing.** The report records the frozen digest, the plan SHA-256, the SHA-256 of the analysis script and of the harness, the seed, the number of resamples and the resampling rule. Rerun the same script on the same frozen trial and the report is the same, byte for byte.
 
 ## What the dry run shows
 
