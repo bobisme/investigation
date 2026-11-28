@@ -89,11 +89,12 @@ The `bwrap` sandbox gives the participant a private `/work`, a read-only `/usr`,
 
 ### Adapter conformance
 
-`adapter-check` runs the checks that every `command` adapter must pass. `plan` runs them again for any command backend, and refuses the plan if one fails. For each model, they make two short chat turns, so they cost a few model turns. The checks are as follows:
+`adapter-check` runs the checks that every `command` adapter must pass. `plan` runs them again for any command backend, and refuses the plan if one fails. For each model, they make five short chat turns, so they cost a few model turns. The checks are as follows:
 
 - `describe` returns a nonempty `provider`, `version` and `metering`, and an identifier for every model.
 - A first turn asks for one `submit_answer` call. The reply has role `assistant` and a string `content`. It names only the tools offered, its arguments are an object or a JSON object string, and the `submit_answer` call carries all four answer fields.
 - A later turn carries an assistant tool call and its `tool` result. The reply has the same valid shape.
+- `shell_still_used` (bn-1sc4). An investigator conversation, with the harness's own system and investigation prompts, in which two `shell` calls have already returned exit 0. Only `shell` is offered. The reply must call `shell`, and its text must not say that the shell cannot run (`SHELL_UNAVAILABLE` in the harness). The check makes 3 fresh tries per model, and every try must pass, because the failure it guards against is intermittent. `adapter-check --shell-trials N` changes the number of tries; `plan` always uses 3. In trial 038d6b1f, the Codex host's model made two shell calls that worked and then ended with "the shell tool was unavailable (`code-mode host is disabled`)". Adapter 2 fails this check: it failed all 8 of 8 tries in development.
 - `prompt_eval_count` and `eval_count` are non-negative integers. `prompt_eval_cached_count`, when present, is a non-negative integer. `prompt_eval_count` is not 0, unless `prompt_eval_cached_count` is above 0: a host that serves the whole prompt from its cache has no new input.
 - Each call returns before its deadline.
 - An unknown request kind gets a non-zero exit.

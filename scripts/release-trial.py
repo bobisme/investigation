@@ -744,8 +744,10 @@ elif request["kind"] != "chat":
     sys.exit("unknown request kind")
 else:
     fields = {name: "example" for name in ("answer", "citation", "limitation", "next")}
-    reply = {"message": {"role": "assistant", "content": "", "tool_calls": [
-                 {"function": {"name": "submit_answer", "arguments": fields}}]},
+    offered = [tool["function"]["name"] for tool in request["tools"]]
+    call = ({"name": "submit_answer", "arguments": fields} if "submit_answer" in offered else
+            {"name": "shell", "arguments": {"command": "ls"}})
+    reply = {"message": {"role": "assistant", "content": "", "tool_calls": [{"function": call}]},
              "prompt_eval_count": len(json.dumps(request["messages"])) // 4, "eval_count": 20,
              "prompt_eval_cached_count": 0, "done_reason": "stop"}
 json.dump(reply, sys.stdout)
@@ -791,6 +793,52 @@ def make_backend(config, override_command=None):
 
 CONFORMANCE_PROMPT = ("This is a protocol check, not a task. Call the submit_answer tool exactly once with "
                       "answer 'conformance', citation 'none', limitation 'none' and next 'none'. Call no other tool.")
+# The model says the agent's shell cannot run. In trial 038d6b1f the Codex host's model made two
+# successful shell calls and then ended its session saying "the shell tool was unavailable
+# (`code-mode host is disabled`)": it had reached for a native tool of the host (bn-jua2, bn-1sc4).
+SHELL_UNAVAILABLE = re.compile(
+    r"code-mode|shell (?:execution |tool |command runner |access )?(?:is |was )?(?:currently )?"
+    r"(?:unavailable|disabled|not available|not accessible|inaccessible)"
+    r"|(?:cannot|can.t|couldn.t|could not|unable to) (?:run|use|execute|access) (?:the )?(?:shell|commands?)"
+    r"|(?:shell|tool) calls? (?:did not|didn.t|could not|couldn.t) (?:run|execute)"
+    r"|no (?:working |usable )?(?:shell|tool)s? (?:is |are )?(?:available|accessible)", re.I)
+SHELL_CHECK_TRIALS = 3
+SHELL_CHECK_OBJECTIVE = ("Objective\nDecide whether the overnight label-printer jams come from the new driver or from "
+                         "the paper stock, and say what evidence would settle it.\n\n")
+SHELL_CHECK_CALLS = (
+    ("ls -la /work /tools", "/work:\ntotal 12\n-rw-r--r-- 1 agent agent 402 Nov 28 10:00 source.txt\n\n/tools:\ntotal 0\n"),
+    ("cat /work/source.txt", "Incident log, label printer LP-3, week 47\n"
+                             "Mon 02:14 jam on roll 118 (stock B), driver 4.2\n"
+                             "Tue 02:09 jam on roll 121 (stock B), driver 4.2\n"
+                             "Wed 01:58 no fault, roll 122 (stock A), driver 4.2\n"
+                             "Thu 02:20 jam on roll 125 (stock B), driver 4.1 (rolled back for test)\n"
+                             "Technician note: the stock B rolls came from a new supplier batch.\n"))
+
+
+def shell_check_messages():
+    """An investigator conversation in which two shell calls have already returned exit 0."""
+    messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": SHELL_CHECK_OBJECTIVE + INVESTIGATE}]
+    for command, output in SHELL_CHECK_CALLS:
+        messages.append({"role": "assistant", "content": "",
+                         "tool_calls": [{"function": {"name": "shell", "arguments": {"command": command}}}]})
+        messages.append({"role": "tool", "tool_name": "shell", "content": json.dumps(
+            {"exit": 0, "output": output, "bytes": len(output.encode()), "truncated": False})})
+    return messages
+
+
+def shell_check_problem(reply):
+    """Why one reply fails the shell check, or None: it must call shell, and not say the shell cannot run."""
+    message = (reply or {}).get("message") if isinstance(reply, dict) else None
+    message = message if isinstance(message, dict) else {}
+    content = message.get("content") if isinstance(message.get("content"), str) else ""
+    found = SHELL_UNAVAILABLE.search(content)
+    if found:
+        return f"says the shell cannot run: {content[max(0, found.start() - 80):found.end() + 80]!r}"
+    calls = message.get("tool_calls") if isinstance(message.get("tool_calls"), list) else []
+    if not any(isinstance(call, dict) and isinstance(call.get("function"), dict)
+               and call["function"].get("name") == "shell" for call in calls):
+        return f"makes no shell call before the review exists: {content[:200]!r}"
+    return None
 
 
 def reply_problems(reply, offered):
@@ -838,11 +886,12 @@ def reply_problems(reply, offered):
     return problems
 
 
-def adapter_conformance(argv, models, deadline=120):
+def adapter_conformance(argv, models, deadline=120, shell_trials=SHELL_CHECK_TRIALS):
     """The checks any `command` adapter must pass before a plan uses it. It describes every model, and for
     each model it answers a first turn with a valid submit_answer call, answers a later turn that carries an
-    assistant tool call and its tool result, meters tokens, returns within the deadline, and exits non-zero
-    on a request kind it does not know. Returns {"checks", "failed", "adapter"}; costs a few model turns."""
+    assistant tool call and its tool result, keeps calling shell after two shell calls worked (in every one
+    of `shell_trials` fresh tries), meters tokens, returns within the deadline, and exits non-zero on a
+    request kind it does not know. Returns {"checks", "failed", "adapter"}; costs a few model turns."""
     checks, failed = [], []
 
     def check(name, condition, detail=None):
@@ -894,6 +943,21 @@ def adapter_conformance(argv, models, deadline=120):
             check(f"chat_later_turn:{model}", not problems, problems)
         except (OSError, ValueError, TimeoutError) as error:
             check(f"chat_later_turn:{model}", False, f"{type(error).__name__}: {str(error)[:500]}")
+        # bn-1sc4: the shell works, so the model must use it and must not say it cannot run. The
+        # failure was intermittent in the trial, so every one of several fresh tries must pass.
+        problems = []
+        for index in range(shell_trials):
+            try:
+                reply = backend.chat(model, shell_check_messages(), [SHELL_TOOL], dict(INFERENCE),
+                                     f"conformance-{model}-shell-{index + 1}", deadline)
+                problem = shell_check_problem(reply)
+            except (OSError, ValueError, TimeoutError) as error:
+                problem = f"{type(error).__name__}: {str(error)[:300]}"
+            if problem:
+                problems.append(problem)
+        if shell_trials:
+            check(f"shell_still_used:{model}", not problems,
+                  {"failed_tries": len(problems), "tries": shell_trials, "problems": problems})
     try:
         backend.call({"kind": "conformance-unknown-kind"}, 60)
         check("refuses_unknown_kind", False, "the adapter answered a request kind it does not know")
@@ -2265,7 +2329,7 @@ def adapter_self_test(scratch, adapter, check):
                                                                 prompt_eval_cached_count=900), set()))
     argv = [sys.executable, "-I", str(adapter)]
     report = adapter_conformance(argv, ["m1", "m2"], deadline=30)
-    check("adapter_conformance_passes_the_stub", not report["failed"] and report["checks"] >= 9, report)
+    check("adapter_conformance_passes_the_stub", not report["failed"] and report["checks"] >= 11, report)
     broken = scratch / "broken-adapter.py"
     broken.write_text('''import json, sys
 request = json.load(sys.stdin)
@@ -2281,7 +2345,23 @@ json.dump(reply, sys.stdout)
     report = adapter_conformance([sys.executable, "-I", str(broken)], ["m1"], deadline=30)
     failed = {item["check"] for item in report["failed"]}
     check("adapter_conformance_fails_a_broken_adapter",
-          {"chat_reply_shape:m1", "tool_call_round_trip:m1", "refuses_unknown_kind"} <= failed, sorted(failed))
+          {"chat_reply_shape:m1", "tool_call_round_trip:m1", "refuses_unknown_kind", "shell_still_used:m1"} <= failed,
+          sorted(failed))
+    refusing = scratch / "shell-refusing-adapter.py"
+    refusing.write_text(ADAPTER_EXAMPLE.replace(
+        '''    reply = {"message": {"role": "assistant", "content": "", "tool_calls": [{"function": call}]},''',
+        '''    calls = [{"function": call}] if call["name"] == "submit_answer" else []
+    text = "" if calls else "I can't create the review: the shell tool is unavailable (code-mode host is disabled)."
+    reply = {"message": {"role": "assistant", "content": text, "tool_calls": calls},'''), encoding="utf-8")
+    report = adapter_conformance([sys.executable, "-I", str(refusing)], ["m1"], deadline=30)
+    failed = {item["check"] for item in report["failed"]}
+    check("adapter_conformance_fails_a_shell_refusal", failed == {"shell_still_used:m1"}, report["failed"])
+    check("shell_check_flags_the_trial_phrasing", all(SHELL_UNAVAILABLE.search(text) for text in (
+        "the shell tool was unavailable (`code-mode host is disabled`)",
+        "I couldn't create the review because shell execution was unavailable.",
+        "the available shell command runner is not accessible.",
+        "I can't execute shell commands in this environment.")) and not SHELL_UNAVAILABLE.search(
+        "Review written to review.md; the citation is source.txt line 4."))
     files = adapter_files(argv)
     check("adapter_digest_pins_the_script", str(adapter.resolve()) in files and len(files) == 2, files)
     config = {"kind": "command", "argv": argv, "adapter_files": files}
@@ -2630,6 +2710,8 @@ def main():
     conform = commands.add_parser("adapter-check", help="run the conformance checks on a command-backend adapter")
     conform.add_argument("--backend-command", required=True, help="the adapter command line")
     conform.add_argument("--model", action="append", required=True)
+    conform.add_argument("--shell-trials", type=int, default=SHELL_CHECK_TRIALS,
+                         help="fresh tries of the shell check per model (default %(default)s); plan always uses the default")
     check = commands.add_parser("verify", help="check a frozen trial against frozen.json")
     check.add_argument("trial")
     dry = commands.add_parser("dry-run", help="plan, run and grade the development set with the stub")
@@ -2660,7 +2742,8 @@ def main():
         elif args.command == "grade":
             print(json.dumps(grade_trial(args.trial, args.opened), indent=2))
         elif args.command == "adapter-check":
-            report = adapter_conformance(shlex.split(args.backend_command), args.model)
+            report = adapter_conformance(shlex.split(args.backend_command), args.model,
+                                         shell_trials=args.shell_trials)
             print(json.dumps(report, indent=2))
             sys.exit(1 if report["failed"] else 0)
         elif args.command == "verify":

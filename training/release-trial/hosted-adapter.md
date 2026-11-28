@@ -180,10 +180,57 @@ The fifth dry run used `89b22d63…` and the same 14 assignments, serially, from
 - **Cache.** 218 of the 222 calls after a session's first were served from the cache (98.2%). The median call counted 918 new input tokens (875 for calls after a session's first), and the largest 37,505. Three of the 4 misses were the last call of a session at the shell-call cap. There the harness stops offering `shell`, so the tool list in the system prompt changes and the engine evaluates the whole prompt again. The fourth miss was the call after a mid-session format retry (see **Format retry**).
 - **Host.** 240 host calls, with a median of 2.1 s (90th percentile 3.5 s, maximum 8.4 s). 7 calls missed the reply format. In 4 turns, 1 recovered on retry. In each of the 3 turns at the shell-call cap, both attempts missed. The one stored sample is a call to `shell`, which was no longer offered.
 
+## Adapter 4: the Codex host without native tools (bn-1sc4)
+
+Adapter 4 is adapter 2 with a changed Codex path. It serves `haiku` and `gpt-6-luna`. It does not carry adapter 3's `inkling-2-mini`. The Claude path is unchanged: a fixture check (`check_claude_identical.py`, next to the adapter) runs both adapters' `chat` with a recorded host. It found the same bwrap command line, the same prompt, the same piped files and the same reply for five requests.
+
+**The defect.** Codex 0.172.0's bundled model catalog gives `gpt-6-luna` `tool_mode = "code_mode_only"` and `multi_agent_version = "v2"`. With adapter 2's `--disable` list, a request to a local mock endpoint still offered the model these tools:
+- Codex's JavaScript tool `exec`, with the shell and patch tools nested inside it;
+- `wait`, `request_user_input` and `request_user_input_async`;
+- six collaboration tools (`spawn_agent` and others).
+
+The request also held a skills list, a collaboration-mode message and the multi-agent role text, about 5,000 tokens on every call. The code-mode host is disabled, so `exec` fails closed with "Code Mode is unavailable because code-mode host is disabled". A model that called it then reported that its shell was unavailable, although the agent's `shell` function worked. That is the refusal in trial 038d6b1f (`r0523`, and H4 in the [investigation](results-038d6b1f/investigation.md)).
+
+**The changes, all for Codex only.**
+1. **No native tools.** The adapter pipes a model catalog (`model_catalog_json`) into the sandbox's tmpfs. The catalog holds one entry: the bundled `gpt-6-luna` entry with `tool_mode`, `multi_agent_version` and `apply_patch_tool_type` null, no experimental tools, and model messages cut to a placeholder template. The instructions file replaces that template. The entry also sets `use_responses_lite = false`, so the instructions are sent once, not twice. The config adds `skills.include_instructions = false`, `skills.bundled.enabled = false` and `tools.experimental_request_user_input.enabled = false`. The mock request then held no tool, the instructions and the prompt only. A live call reported 156 input tokens, against 5,230 with adapter 2, and no "Code Mode is unavailable" event.
+2. **Arguments as objects.** When every offered tool's parameter schema is strict-ready, as `shell` and `submit_answer` are, the reply schema takes each call's `arguments` as an object under that tool's own schema. It no longer takes `arguments_json`, a JSON string inside JSON. With the string form, luna often escaped a heredoc only once. The raw newlines then failed the parse twice, and the turn ended as text with no call. The adapter also accepts raw control characters in an `arguments_json` string.
+3. **One retry of a false shell claim.** A Codex reply that makes no call, while `shell` is offered, and says that the shell cannot run (`SHELL_UNAVAILABLE`) is asked once more, with a note that the shell works. The discarded call goes into `host_overhead` with the reason `shell_claim_retry`, and is not metered.
+4. **An empty reply is a format miss.** A reply with no text and no call is retried. In the runs below, 2 of 84 sessions with build 4b ended this way on their first turn.
+5. **Flagged prompts are asked again.** The service sometimes rejects an ordinary prompt as "flagged as potentially violating our usage policy". The adapter asks again, up to 2 times. The rejected call reports no usage. It is recorded in `host_overhead` with the reason `policy_flag_retry`. In the runs below, it rejected 7 of 435 calls with builds 4a and 4b, and each of those sessions crashed. Replays of the same requests succeeded 8 times out of 9.
+6. **Stall diagnostic.** For a stopped Codex call, the adapter log records the event types it had received, never the content. Every stall so far showed `thread.started turn.started` and nothing more.
+
+`check_retries.py` checks changes 2 to 5 with fixtures and no model call: 18 assertions.
+
+### Development runs (2026-11-28)
+
+The runs used `gpt-6-luna` only, the development split and the command backend, with 2 lanes per trial. Round 1 is the dry-run set's 18 family and lookup assignments (seed 41001). Round 2 is 24 family assignments from `spent-038d6b1f`: 12 families, 3 per domain, both arms (seed 41002). The rounds used the same assignments for each adapter. The builds were 4a (change 1 only), 4b (changes 1, 2, 3 and 6), 4c (4b plus change 5) and 4d (4c plus change 4, the final build). "Says unavailable" uses the widened `SHELL_UNAVAILABLE` pattern on every model message.
+
+| Investigators | Sessions | Say shell unavailable | No shell call | Shell calls per session | `review.ready` | Handoff marker | Crashed or timed out |
+|---|---|---|---|---|---|---|---|
+| adapter 2, rounds 1 and 2 | 42 | 32 (76%) | 9 | 1.5 | 1 | 0 | 0 |
+| 4a, round 1 | 18 | 1 | 1 | 2.5 | 5 | 3 | 7 |
+| 4b, rounds 1 and 2 | 42 | 0 | 2 | 3.7 | 36 | 31 | 4 |
+| 4c, round 1 | 18 | 0 | 0 | 3.8 | 16 | 14 | 0 |
+| 4d, round 2 | 24 | 0 | 0 | 3.9 | 24 | 16 | 0 |
+
+| Successors | Sessions | Say shell unavailable | `submit_answer` used |
+|---|---|---|---|
+| adapter 2 | 42 | 2 | 39 |
+| 4b, 4c and 4d | 84 | 0 | 83 |
+
+- **Host.** With adapter 2, the median Codex call took 9.5 to 10.3 s, and 3 of 234 calls stalled. With 4b to 4d, the median call took 4.3 to 4.5 s, the maximum 20.3 s, and 11 of 607 calls stalled. 4a stalled on 20 of 138 calls, mostly on turns that wrote the review as a doubly escaped string. Mean uncached input per investigator was about 6,000 to 7,000 tokens, against 13,000 to 19,000 with adapter 2. Codex reported almost no cached input with adapter 4: the prompts are short, and each call has a new cache key.
+- **Retries.** The shell-claim retry never fired in these runs: no session made the claim. The flag retry fired once in 4d, and the retried call succeeded.
+- **What is left.** With 4d, 8 of 24 investigators wrote `review.ready` and `handoff.ready` in the same command. The harness removed the early `handoff.ready`, and the model then ended its turn. 7 of the 8 records show `premature_handoff`. This is how the model reads the task, not a host defect. The adapter does not change it.
+- **Conformance.** The harness check `shell_still_used` fails adapter 2 for `gpt-6-luna`: 3 of 3 tries failed, and 8 of 8 failed in a separate run of the same check. It passes adapter 4 (5 of 5 tries for 4d) and `haiku` on adapter 2 and on build 4b. A later `haiku` check of 4d stopped on an expiring Claude login, before any model call. See [Adapter conformance](protocol.md#adapter-conformance).
+
 ## Digests
 
 | File | SHA-256 |
 |---|---|
+| `adapter.py` (adapter 4, build 4d, bn-1sc4; pending review) | `b9e8be1989ecdae58febcf11927a3c26082fc817e2525768ae5a53191b9f6dfc` |
+| `adapter.py` (adapter 4, build 4c, development only) | `273f9c1547b780751279eebc4b92f8e34bb71f593465fbbd16aaaeaf0d880ce2` |
+| `adapter.py` (adapter 4, build 4b, development only) | `df511a55b4befaa56b0fa624f2c3ac8faca706f48bff65afe9624fbc5252b3dc` |
+| `adapter.py` (adapter 4, build 4a, development only) | `6ef57f3d2d3a8797f57850d7bc73a4b1bfdaec27e7ad1645a121a99babe8682d` |
 | `adapter.py` (adapter 3 with native tool calls and the turn-preserving retry for inkling, bn-18e3; pending review) | `89b22d634eaedf31da65a219ee7007baefbd88463fae04e012c06bd9966d8bf2` |
 | `adapter.py` (adapter 3 with turns for inkling, bn-18e3) | `ec97f215ea917fe4f82b746524215aec890620c59a176efa8c56a76d5cdd0f06` |
 | `adapter.py` (adapter 3 with the weights pin, bn-1web) | `f262baa22333917dde26f6b8c89f484b7aedbfd841c7b45df6655689443f086e` |
