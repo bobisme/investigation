@@ -1371,7 +1371,7 @@ def self_test_set(directory, family_set, tag):
 
 
 def self_test():
-    """Seal throwaway sets s2 and s3 into a temporary copy of the registry and release directory with a
+    """Seal two throwaway later sets (the next two unused names, e.g. s3 and s4 once s2 is registered) into a temporary copy of the registry and release directory with a
     throwaway passphrase. The committed first set must be untouched and keep verifying; each later set
     seals once, verifies with and without its key, opens, and refuses reused bytes or a foreign ID."""
     checks, failed = [], []
@@ -1397,6 +1397,8 @@ def self_test():
         for name in ALLOWED_RELEASE_FILES - {SETS}:
             if (saved["RELEASE"] / name).is_file():
                 shutil.copyfile(saved["RELEASE"] / name, release / name)
+        if (saved["RELEASE"] / SETS).is_dir():  # registered later sets stay registered and must keep verifying
+            shutil.copytree(saved["RELEASE"] / SETS, release / SETS)
         shutil.copyfile(saved["REGISTRY"], scratch / "family-registry.json")
         globals().update(REGISTRY=scratch / "family-registry.json", RELEASE=release, MANIFEST=release / "manifest.json",
                          CIPHERTEXT=release / "sealed.tar.gz.enc",
@@ -1409,55 +1411,59 @@ def self_test():
             before = {name: (release / name).read_bytes() for name in ("manifest.json", "sealed.tar.gz.enc")}
             registry_before = REGISTRY.read_text(encoding="utf-8")
             first = [f["id"] for f in load(REGISTRY)["families"] if f["split"] == "sealed"]
+            registered = sorted({family_set_of(i) for i in first if not LOOKUP_ID.fullmatch(i)} - {None},
+                                key=lambda name: int(name[1:]))
+            nxt = int(registered[-1][1:]) + 1 if registered else 2
+            A, B = f"s{nxt}", f"s{nxt + 1}"  # throwaway names no real set uses
 
             check("set_names", check_set_name("s2") == "s2" and check_set_name(None) is None
                   and not SET_NAME.fullmatch("s1") and not SET_NAME.fullmatch("s02"))
             check("ids_are_disjoint_across_sets", family_set_of("release-debugging-07") is None
                   and family_set_of("release-s2-debugging-07") == "s2" and not FAMILY_ID.fullmatch("release-s1-debugging-07")
-                  and all(family_set_of(i) is None for i in first if not LOOKUP_ID.fullmatch(i)))
-            authoring = scratch / "authoring-s2"
-            self_test_set(authoring, "s2", "a")
-            specs, failures = check_authoring(authoring, family_set="s2")
+                  and all(family_set_of(i) in {None, *registered} for i in first if not LOOKUP_ID.fullmatch(i)))
+            authoring = scratch / f"authoring-{A}"
+            self_test_set(authoring, A, "a")
+            specs, failures = check_authoring(authoring, family_set=A)
             check("s2_authoring_checks", len(specs) == 84 and not failures, failures)
-            check("s2_ids_rejected_as_first_set", check_authoring(authoring, ["release-s2-debugging-01.json"])[1] == 1)
+            check("s2_ids_rejected_as_first_set", check_authoring(authoring, [f"release-{A}-debugging-01.json"])[1] == 1)
             self_test_set(scratch / "authoring-first", None, "f")
             refuses("first_set_seals_once", lambda: seal(scratch / "authoring-first", key, authors), "already registered")
-            refuses("first_set_ids_refused_for_s2", lambda: seal(scratch / "authoring-first", key, authors, "s2"),
+            refuses("first_set_ids_refused_for_s2", lambda: seal(scratch / "authoring-first", key, authors, A),
                     "authoring failures")
 
-            seal(authoring, key, authors, "s2")
-            s2_manifest, s2_ciphertext = set_paths("s2")
-            check("s2_layout", s2_manifest == release / "sets/s2/manifest.json" and s2_ciphertext.is_file())
+            seal(authoring, key, authors, A)
+            s2_manifest, s2_ciphertext = set_paths(A)
+            check("s2_layout", s2_manifest == release / f"sets/{A}/manifest.json" and s2_ciphertext.is_file())
             check("first_set_untouched", all((release / name).read_bytes() == data for name, data in before.items())
                   and REGISTRY.read_text(encoding="utf-8").startswith(
                       registry_before[:registry_before.rstrip().rfind("]")].rstrip()))
             registry = load(REGISTRY)
-            check("s2_registered", sum(f["id"].startswith("release-s2-") for f in registry["families"]) == 84
+            check("s2_registered", sum(f["id"].startswith(f"release-{A}-") for f in registry["families"]) == 84
                   and [f["id"] for f in registry["families"] if f["split"] == "sealed"][:len(first)] == first)
             manifest = load(s2_manifest)
-            check("s2_manifest_names_its_set", manifest["set"] == "s2" and "lookup_tasks" not in manifest
+            check("s2_manifest_names_its_set", manifest["set"] == A and "lookup_tasks" not in manifest
                   and manifest["preregistration"]["families"] == 84)
             public = json.dumps(manifest) + s2_ciphertext.read_text(encoding="latin-1")
             check("s2_commitments_are_opaque", "Self-test" not in public and "module A" not in public)
             _, results = verify_all_public()
-            check("public_verify_covers_both_sets", set(results) == {None, "s2"}
-                  and sum(results["s2"][1].values()) == 84 and sum(results[None][1].values()) == 84)
-            check("s2_keyed_verify", verify_sealed(key, "s2")["set"] == "s2")
+            check("public_verify_covers_both_sets", set(results) == {None, *registered, A}
+                  and sum(results[A][1].values()) == 84 and sum(results[None][1].values()) == 84)
+            check("s2_keyed_verify", verify_sealed(key, A)["set"] == A)
             opened = scratch / "opened"
             opened.mkdir(mode=0o700)
-            unpack(key, opened, "s2")
-            check("s2_opens", len(list((opened / "evaluator/sealed").glob("release-s2-*.json"))) == 84
+            unpack(key, opened, A)
+            check("s2_opens", len(list((opened / "evaluator/sealed").glob(f"release-{A}-*.json"))) == 84
                   and not (opened / "trial-tasks").exists())
-            REGISTRY_CHECK["validate"](registry_for_set(registry, "s2"), FIXTURES, opened)
+            REGISTRY_CHECK["validate"](registry_for_set(registry, A), FIXTURES, opened)
             # The first set's families are not in the s2 bundle, which is why each check filters by set.
             refuses("other_sets_not_in_s2_bundle",
                     lambda: REGISTRY_CHECK["validate"](registry, FIXTURES, opened), "release-")
-            refuses("s2_seals_once", lambda: seal(authoring, key, authors, "s2"), "already registered")
+            refuses("s2_seals_once", lambda: seal(authoring, key, authors, A), "already registered")
 
-            reused = scratch / "authoring-s3"
-            self_test_set(reused, "s3", "a")
-            refuses("s3_refuses_s2_bytes", lambda: seal(reused, key, authors, "s3"), "reuses registered")
-            check("s3_refusal_wrote_nothing", not (release / "sets/s3").exists()
+            reused = scratch / f"authoring-{B}"
+            self_test_set(reused, B, "a")
+            refuses("s3_refuses_s2_bytes", lambda: seal(reused, key, authors, B), "reuses registered")
+            check("s3_refusal_wrote_nothing", not (release / f"sets/{B}").exists()
                   and len(load(REGISTRY)["families"]) == len(registry["families"]))
 
             tampered = bytearray(s2_ciphertext.read_bytes())
@@ -1466,9 +1472,9 @@ def self_test():
             refuses("s2_ciphertext_digest_checked", verify_all_public, "Ciphertext digest")
             tampered[-1] ^= 1
             s2_ciphertext.write_bytes(bytes(tampered))
-            (release / "sets/s2/notes.txt").write_text("x", encoding="utf-8")
+            (release / f"sets/{A}/notes.txt").write_text("x", encoding="utf-8")
             refuses("stray_file_in_set_refused", verify_all_public, "must hold exactly")
-            (release / "sets/s2/notes.txt").unlink()
+            (release / f"sets/{A}/notes.txt").unlink()
             s2_manifest.rename(scratch / "moved.json")
             refuses("set_directory_needs_its_manifest", verify_all_public, "must hold exactly")
             (scratch / "moved.json").rename(s2_manifest)
