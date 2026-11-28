@@ -1,0 +1,114 @@
+# Development loop: `scripts/iterate.py` (bn-32dc)
+
+`scripts/iterate.py` gives an agent a fast loop for improving the CLI against the spent development set [`spent-038d6b1f`](spent-038d6b1f/README.md). Nobody has to be in the loop. One command does five things:
+
+1. It builds the binary from a workspace, or takes `--bin`.
+2. It plans a paired development trial on a subset of families.
+3. It runs the trial over parallel lanes on the hosted command backend.
+4. It grades the trial against the development keys.
+5. It compares the result with a stored baseline.
+
+**A result here is never gate evidence and supports no release claim.** The set is spent. `gate_evidence()` refuses every development plan, and every report says NOT GATE EVIDENCE. To make a held-out claim, you need fresh families and a new sealed manifest.
+
+## Usage
+
+```sh
+# Main's binary, 8 families, haiku, both arms, 2 lanes; keep the result as a baseline
+python3 scripts/iterate.py run --workspace /path/to/main-checkout --models haiku --families 8 \
+  --lanes 2 --save-baseline main-67179c7d
+
+# A change in a maw workspace, on the same cells, compared with that baseline
+python3 scripts/iterate.py run --workspace .maw/workspaces/bn-xxxx --models haiku --families 8 \
+  --lanes 2 --baseline main-67179c7d
+
+python3 scripts/iterate.py resume NAME      # continue an interrupted run, then grade and report
+python3 scripts/iterate.py report NAME --baseline B [--save-baseline B2]
+python3 scripts/iterate.py baselines        # list saved baselines
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--workspace PATH` / `--bin BIN` | the current directory | With `--workspace`, the script runs `cargo build --release --locked -p investigation-cli` in that workspace. It records the commit, the changed paths and a digest of `git diff HEAD`; the plan's binary commit is `<commit>+dirty` when the tree is dirty. `--bin` takes a built binary, and `--binary-commit` records where the binary came from. |
+| `--dev-set` | `spent-038d6b1f` | Any development set that `release-trial.py` knows. The script always plans `--split development`. |
+| `--families N` / `--family-ids IDS` | all 64 | `--families N` picks N families, stratified by domain, with `--subset-seed` (default `20261128`). Quotas differ by at most one. Subsets are nested: the 8 families of `--families 8` are among the 16 of `--families 16`. `--family-ids` accepts IDs with or without the set prefix, for example `debugging-07`. |
+| `--include-reserve` | off | Adds the 20 reserve families. Use it only now and then, as an overfitting check. |
+| `--models` | `haiku,gpt-6-luna` | `haiku` runs on the Claude host and `gpt-6-luna` on the Codex host. For another model, pass `--host MODEL=claude` or `--host MODEL=codex`. |
+| `--arms` | `inv,notes` | Paired by default. A single arm gets per-arm metrics and per-arm change intervals, but no paired difference. |
+| `--variants` | `original,twin` | Selects which family variants to plan. |
+| `--tasks` | none | Any of `lookup`, `task-5` … `task-10`, plus `tasks` (all of 5–10) or `all`. Lookups and tasks 5–10 are off by default. They are reported as secondary rows. |
+| `--lanes N` | 2 | The number of parallel `release-trial.py run` processes. |
+| `--adapter PATH`, `--adapter-args ARGS` | the installed adapter 2 | The backend command line is `/usr/bin/python3 -I ADAPTER ARGS`. The default `ARGS` are the host binaries and the Codex manifest beside the adapter, as in [hosted-adapter.md](hosted-adapter.md#checking-and-pinning). `--backend-command` replaces the whole line. The development split pins no adapter digest. The plan records the adapter's file digests and runs the conformance checks. |
+| `--root` | `~/.cache/investigation-iterate` | Where trials and baselines are kept (`$INVESTIGATION_ITERATE_ROOT`). It must be outside the repository. |
+| `--save-baseline NAME`, `--baseline NAME` | | Saves this run's summary and per-run rows, or compares this run with a saved baseline. A baseline is written once; `--replace-baseline` overwrites it. |
+
+The harness is the `release-trial.py` of the checkout that runs `iterate.py`. The workspace provides only the binary. Each plan freezes a copy of the binary and pins the harness's inputs, as any development plan does.
+
+## Lanes and logins
+
+The plan's blocks each hold one unit for one model, with both arms. The script deals whole blocks to lanes. A lane holds the blocks of one host only. Every host gets at least one lane, and the remaining lanes go to the host with the most blocks per lane. Within a host, blocks are dealt round-robin in plan order. Each lane runs `release-trial.py run TRIAL --only …` with a `--before-each` login check: `iterate.py login-check HOST MINUTES -- ADAPTER…`. That command runs the adapter's `--check-login` and judges only that host. It exits 3 when the host has less than `--login-minutes` left (default 25). A low Claude login therefore does not stop the Codex lanes, and the reverse holds too.
+
+The harness stops between assignments and exits 3. The lane then waits `--login-wait` seconds (default 60) and runs again. The harness skips every assignment that already has a record. While it waits, a Claude lane makes one tiny ordinary Claude Code call (`claude -p ok --model haiku --no-session-persistence --tools ""`). Claude Code then refreshes the owner's login in the normal way once the login is near expiry. `--no-login-nudge` turns the call off. After `--login-max-wait` seconds (default 4 h), the lane gives up. The script reads no credential at any step. Only the adapter reads the login files.
+
+If a lane ends with any other error, the run is not graded, so the trial stays resumable. Each lane's harness output is in `trials/NAME/lanes/`.
+
+## Report
+
+The script prints a short Markdown summary to stdout. It writes JSON beside the trial, under `trials/NAME/`:
+
+| File | Content |
+|---|---|
+| `iterate.json` | The binary and its workspace state, the subset, the backend line, the lanes and their results, and the time of each phase |
+| `report.json`, `report.md` | The summary, and the comparison when a baseline was given |
+| `analysis.json` | `analyze-release-trial.py` with `--allow-non-gate` on the frozen trial (paired runs only) |
+| `diagnostics.json` | The tables of `investigate-release-trial.py` |
+
+The summary gives these values per model and arm:
+- accuracy;
+- false-promotion runs and missed warranted items, counted as in the analyzer;
+- statuses, including `budget_exhausted`;
+- output tokens as a share of each phase's cap: p50, p90, and the runs at or above 80% in any phase;
+- CLI calls, CLI errors (the error codes and usage errors that `investigate-release-trial.py` finds in CLI output) and help/schema bytes, per run;
+- mean wall time;
+- the runs in which the model said its shell was unavailable.
+
+The paired inv−notes difference and its 95% family-bootstrap interval come from the analyzer's own `analyze_rows`. It is the gate's estimator: domain-weighted family means with seed 872308.
+
+A comparison uses only the runs that both trials have, keyed by task type, family, variant, model and arm. It reports how many runs are only in one trial. For each model and arm, it gives the baseline value, the current value and their difference. The change in inv accuracy, in notes accuracy and in the paired difference each get a family-bootstrap interval. That interval comes from the same estimator, applied to cells whose two "arms" are the current value and the baseline value. The notes arm does not use the CLI, so its change shows the run-to-run noise of the host.
+
+## Refusals
+
+- The script never plans the sealed split.
+- It refuses a root, workspace, binary or adapter under `~/.local/share/investigation-evaluator/trial-*` or `opened-*`.
+- It refuses a root inside the repository.
+
+The `--subset-*` plan options that the script passes to `release-trial.py` are additive and work on the development split only. A sealed plan refuses them. A plan without them is the same as before.
+
+## Tests
+
+`scripts/test-iterate.py` runs in `just check` through `crates/investigation-cli/tests/release_trial_iterate.rs`. It covers:
+- subset selection: stratification, the seed, nesting, short IDs and the reserve;
+- block dealing;
+- the baseline comparison on synthetic rows with known changes;
+- the refusals;
+- the harness filters.
+
+It also runs the loop end to end on the stub backend. In that run, a fake login check stops each host once, and the lanes resume by themselves. The run then grades the trial, saves a baseline and compares a second run with it.
+
+## First baseline (2026-11-28)
+
+Baseline `main-67179c7d` is main's binary at 67179c7d. It ran 8 families (2 per domain, `--families 8`) with haiku, both arms and both variants, on adapter 2 with 2 lanes. That is 32 runs, and the whole command took 17 min 37 s.
+
+| arm | accuracy | false-promotion runs | missed items | exhausted | investigator output p50/p90 | CLI calls/run | CLI errors/run | wall s |
+|---|---|---|---|---|---|---|---|---|
+| inv | 82.5% | 2/16 | 14/80 | 1 | 43.6%/85.1% | 10.0 | 0.7 | 71 |
+| notes | 88.8% | 2/16 | 9/80 | 0 | 39.0%/58.3% | 0 | 0 | 50 |
+
+The paired inv−notes difference was −6.2 pp [−11.3, −1.2], and the wall ratio was 1.41. Eight families support no claim. These numbers are a reference point for later runs on the same cells.
+
+## Known limits
+
+- Wall times include contention between lanes and between the hosts' own queues. Compare them only between runs with the same lane count.
+- With a small subset, the intervals are wide. 8 families give 2 per domain, so a change of a few points cannot be told apart from host noise. The notes arm's change shows that noise.
+- The output-token share uses the cap of each phase from the plan. A host that does not report output tokens leaves the share empty.
+- Shell-unavailable claims are found by matching the model's prose with a regular expression, as in `investigate-release-trial.py`.
+- A comparison across different adapters or host versions also measures the host. The report records the adapter line of each run.

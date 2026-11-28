@@ -503,6 +503,55 @@ def units(case_set, secondary=()):
     return result
 
 
+# Development subsets (bn-32dc, scripts/iterate.py): plan only some families, variants, task types or
+# arms of a development set. The sealed split refuses every subset option, and a plan without them is
+# unchanged. The filter applies to the units before scheduling, so blocks stay whole.
+SUBSET_VARIANTS = ("original", "twin")
+
+
+def development_subset(args, case_set):
+    """The subset options of `plan`, checked, or None when none was given."""
+    subset = {"families": sorted(set(getattr(args, "subset_family", None) or [])),
+              "variants": sorted(set(getattr(args, "subset_variant", None) or [])),
+              "task_types": sorted(set(getattr(args, "subset_task_type", None) or [])),
+              "arms": sorted(set(getattr(args, "subset_arm", None) or []))}
+    if not any(subset.values()):
+        return None
+    if case_set.split != "development":
+        raise HarnessError("--subset-* options apply to the development split only")
+    known = {entry["id"] for entry in case_set.manifest["families"]}
+    unknown = [family for family in subset["families"] if family not in known]
+    if unknown:
+        held = [family for family in unknown if family in case_set.reserve]
+        raise HarnessError(f"--subset-family {unknown[0]} is not a planned family of this set"
+                           + (" (it is in the reserve; add --include-reserve)" if held else ""))
+    for name, allowed in (("variants", SUBSET_VARIANTS), ("task_types", TASK_TYPES), ("arms", ARMS)):
+        bad = sorted(set(subset[name]) - set(allowed))
+        if bad:
+            raise HarnessError(f"unknown subset {name} {bad}; known: {list(allowed)}")
+    return subset
+
+
+def apply_subset(unit_list, subset):
+    """Keep the units a subset selects; a unit keeps only the selected arms."""
+    kept = []
+    for unit in unit_list:
+        if subset["task_types"] and unit["task_type"] not in subset["task_types"]:
+            continue
+        if unit["task_type"] == "family":
+            if subset["families"] and unit["family"] not in subset["families"]:
+                continue
+            kind = "original" if unit["variant"] == "original" else "twin"
+            if subset["variants"] and kind not in subset["variants"]:
+                continue
+        arms = [arm for arm in unit["arms"] if not subset["arms"] or arm in subset["arms"]]
+        if arms:
+            kept.append(dict(unit, arms=arms))
+    if not kept:
+        raise HarnessError("the subset selects no assignments")
+    return kept
+
+
 def schedule(unit_list, models, seed):
     """Seeded blocks: one per unit and model, with a counterbalanced arm order.
 
@@ -1588,7 +1637,10 @@ def make_plan(args):
         page = subprocess.run([str(binary), "docs", "agents"], capture_output=True, text=True, check=True,
                               env={"PATH": "/usr/bin", "LC_ALL": "C.UTF-8"}).stdout
         secondary[name] = {"description": SECONDARY[name], "page": page, "page_sha256": sha_bytes(page.encode())}
+    subset = development_subset(args, case_set)
     unit_list = units(case_set, list(secondary))
+    if subset is not None:
+        unit_list = apply_subset(unit_list, subset)
     assignments = schedule(unit_list, args.model, args.seed)
     counts = Counter((item["task_type"], item["arm"]) for item in assignments)
     family_assignments = sum(item["task_type"] == "family" and item["primary"] for item in assignments)
@@ -1635,6 +1687,9 @@ def make_plan(args):
                    "by_task_and_arm": {f"{task}/{arm}": count for (task, arm), count in sorted(counts.items())}},
         "assignments": assignments,
     }
+    if subset is not None:
+        plan["subset"] = subset
+        plan["purpose"] += "; a subset (see subset)"
     if exploratory is not None:
         plan["purpose"] = f"{EXPLORATORY_LABEL}; {plan['purpose']}"
         plan["exploratory"] = True
@@ -2547,6 +2602,14 @@ def main():
     plan.add_argument("--include-reserve", action="store_true",
                       help="development: also plan the set's held-out reserve (occasional overfitting checks only)")
     plan.add_argument("--secondary", action="append", default=[], choices=sorted(SECONDARY))
+    plan.add_argument("--subset-family", action="append", default=[], metavar="ID",
+                      help="development: plan only these families (repeat); lookups and tasks are unaffected")
+    plan.add_argument("--subset-variant", action="append", default=[], choices=SUBSET_VARIANTS,
+                      help="development: plan only these family variants (repeat)")
+    plan.add_argument("--subset-task-type", action="append", default=[], choices=TASK_TYPES,
+                      help="development: plan only these task types (repeat)")
+    plan.add_argument("--subset-arm", action="append", default=[], choices=ARMS,
+                      help="development: plan only these arms (repeat)")
     plan.add_argument("--sandbox", choices=("auto", "bwrap", "none"), default="auto")
     plan.add_argument("--trace", choices=("auto", "strace", "none"), default="auto")
     plan.add_argument("--exploratory", metavar="REASON",

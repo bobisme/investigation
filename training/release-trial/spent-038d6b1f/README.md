@@ -59,6 +59,7 @@ python3 scripts/release-trial.py run /tmp/spent-run [--only r0001 ...]
 python3 scripts/release-trial.py grade /tmp/spent-run
 ```
 
+- `scripts/iterate.py` wraps plan, run and grade for a family subset over parallel lanes, and compares the result with a saved baseline. See [iterate.md](../iterate.md).
 - `--families-only` plans the families and lookups without the trial tasks.
 - `--include-reserve` adds the reserve.
 - The plan records `dev_set`, `include_reserve` and the reserve list. Its `purpose` names the set.

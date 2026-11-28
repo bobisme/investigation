@@ -260,6 +260,10 @@ The stub's placeholder answers score 0, apart from an incidental citation hit on
 
 [`dry-run/manifest.json`](dry-run/manifest.json) lists four synthetic families, one per domain, and one lookup. They are registered in `fixtures/family-registry.json` under the `development` split, with sources in `fixtures/development/release-dry-run/`. The set also lists one development instance for each of tasks 5–10. The keys in [`dry-run/keys/`](dry-run/keys/) use the A-gate rubric format and carry `reference_answers` and an `overclaim_answer`. The self-test checks that each reference answer scores every warranted item and that each overclaim answer is flagged. The set exists to exercise the harness. A builder wrote it, so its results support no claim.
 
+## Development loop
+
+`scripts/iterate.py` plans, runs, grades and compares development trials on a spent set, with no owner steps. It passes development-only subset options to `plan`: `--subset-family`, `--subset-variant`, `--subset-task-type` and `--subset-arm`. These filter the units before scheduling, so blocks stay whole, and the plan records them under `subset`. A sealed plan refuses them. See [iterate.md](iterate.md).
+
 ## Known limits and seams
 
 - **Sealed tasks 5–10 are not authored yet.** W14.03 and W14.04 built development instances only. The seal, the commitments, the opened layout and the plan's checks exist (W14.05b). The instances themselves must come from authors who did not build the product (see [Trial-task instances](../release/families/README.md#trial-task-instances-w1405b)), and the owner seals them with the passphrase. Until then, the sealed plan takes only `--families-only`.
