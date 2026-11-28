@@ -753,9 +753,12 @@ def reply_problems(reply, offered):
         value = reply.get(name)
         if not isinstance(value, int) or isinstance(value, bool) or value < 0:
             problems.append(f"{name} must be a metered non-negative integer")
-    if reply.get("prompt_eval_count") == 0:
-        problems.append("prompt_eval_count is 0: input tokens are not metered")
     cached = reply.get("prompt_eval_cached_count")
+    # A turn whose whole prompt the host served from its cache has no new input; the cached count then
+    # shows that input is metered (bn-1web: the inkling engine on a repeated conformance prompt).
+    if reply.get("prompt_eval_count") == 0 and not (isinstance(cached, int) and not isinstance(cached, bool)
+                                                    and cached > 0):
+        problems.append("prompt_eval_count is 0: input tokens are not metered")
     if cached is not None and (not isinstance(cached, int) or isinstance(cached, bool) or cached < 0):
         problems.append("prompt_eval_cached_count must be a non-negative integer when present")
     if reply.get("done_reason") is not None and not isinstance(reply.get("done_reason"), str):
@@ -2167,6 +2170,13 @@ def exploratory_self_test(binary, scratch, sandbox, check):
 def adapter_self_test(scratch, adapter, check):
     """The conformance checks pass a conforming stub adapter (written to a temporary directory, never to
     the repository) and fail a broken one; the plan pins the script, not only its interpreter."""
+    shape = {"message": {"role": "assistant", "content": ""}, "eval_count": 5}
+    check("zero_input_refused_without_cached", "prompt_eval_count is 0: input tokens are not metered" in
+          reply_problems(dict(shape, prompt_eval_count=0), set()))
+    check("zero_input_refused_with_zero_cached", "prompt_eval_count is 0: input tokens are not metered" in
+          reply_problems(dict(shape, prompt_eval_count=0, prompt_eval_cached_count=0), set()))
+    check("fully_cached_turn_accepted", not reply_problems(dict(shape, prompt_eval_count=0,
+                                                                prompt_eval_cached_count=900), set()))
     argv = [sys.executable, "-I", str(adapter)]
     report = adapter_conformance(argv, ["m1", "m2"], deadline=30)
     check("adapter_conformance_passes_the_stub", not report["failed"] and report["checks"] >= 9, report)

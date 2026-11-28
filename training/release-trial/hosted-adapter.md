@@ -93,7 +93,7 @@ The pause falls between assignments only, never inside one. `--before-each` refu
 
 Adapter 3 adds one model, `inkling-2-mini`. It serves `haiku` and `gpt-6-luna` exactly as adapter 2 does. A plan that uses `inkling-2-mini` must be `--exploratory` (see [Exploratory plans](protocol.md#plan-what-is-frozen-before-any-run)), so its runs are never gate evidence.
 
-**Host.** `inkling-2-mini` is the owner's RunPod deployment. pi reaches it as provider `ingine`, model `inkling`, through the owner's SSH tunnel at `http://127.0.0.1:8003/v1`. The server is OpenAI-compatible. Its `/models` answers without a key and lists `inkling-2-mini-abliterated`, with no revision. The weights are therefore not hash-pinned. `describe` says so and records what `/models` reports. Every reply must name `inkling-2-mini-abliterated` as its `responseModel`, or the adapter refuses it.
+**Host.** `inkling-2-mini` is the owner's RunPod deployment. pi reaches it as provider `ingine`, model `inkling`, through the owner's SSH tunnel at `http://127.0.0.1:8003/v1`. The server is OpenAI-compatible. Its `/models` answers without a key and lists `inkling-2-mini-abliterated`, with no revision. `describe` records what `/models` reports. Every reply must name `inkling-2-mini-abliterated` as its `responseModel`, or the adapter refuses it.
 
 **pi as a completion host.** The adapter runs pi 1.7.0 with its pinned bun, in the same bubblewrap sandbox as the other hosts. The flags are `--print --mode json --no-session --no-tools --no-extensions --no-mcp --no-skills --no-prompt-templates --no-themes --no-context-files --no-approve --offline`. A settings file in the tmpfs home turns off pi's retries and compaction. The system prompt (`--system-prompt`) holds the adapter's protocol, the agent's system instructions, the tool list and the reply format. The prompt holds the conversation, one JSON message per line, and a closing line, as in the Codex layout. pi could resume a session file, but its sessions store their own system messages, so one prompt keeps the request exactly what the adapter writes.
 
@@ -103,7 +103,19 @@ Adapter 3 adds one model, `inkling-2-mini`. It serves `haiku` and `gpt-6-luna` e
 
 **Pinning.** The command line adds `--pi $A/hosts/pi-1.7.0/dist/bundle/cli.js --pi-manifest $A/hosts/pi-1.7.0.json`. Without them, the adapter serves only `haiku` and `gpt-6-luna`. The plan pins `cli.js` and the manifest. The adapter checks the pi tree against the manifest: size, mode and write permission on every call, and SHA-256 at `describe`. The tree holds the files a traced call loaded (`package.json` and the bundle), plus bun.
 
-**Metering.** pi reports the server's usage. `prompt_eval_count` is `usage.input` plus `usage.cacheWrite`, `prompt_eval_cached_count` is `usage.cacheRead`, and `eval_count` is `usage.output`, reasoning included. pi's `input` is the prompt tokens less the cached tokens. The server reported no cached tokens in the checks, so all input counts against the budget. A pi call that runs past 60 s is stopped and tried once more, as for Codex. Each reply lists `served_models`, one per call.
+**Weights.** The owner states the weights, and `describe` records the statement. The adapter cannot check it, because the weights live on the pod.
+
+| Item | Value |
+|---|---|
+| Hugging Face repository | `satellitedown/Inkling-2-Mini-abliterated-ingine` |
+| Revision | `cea73d67cd0e424c14c8b5cd276a9a2c2a5d7cbd` |
+| Engine | ingine `226aa2e` plus the cached-tokens patch |
+| `model-00001-of-00001.safetensors` (SHA-256 as the pod reports it) | `65e60f51aa1284d4fb022584908c315270334d991828bb774af60584523539d1` |
+| `inkling-2-mini-abliterated.safetensors` | `45686f11454c98c9e393aac4129695d0c2b86e90327e7f61421eff470bc0dcb9` |
+| `mtp.safetensors` | `7c3b651317f01f73bcf4e1dceba66ef8b7e1a1eac6bc171e882e690a4b10a1d2` |
+| `model.safetensors.index.json` | `c1631065b7b00787993522dddc66a68b3abee869192977fb3dcb796e63bc5838` |
+
+**Metering.** pi reports the server's usage. `prompt_eval_count` is `usage.input` plus `usage.cacheWrite`, `prompt_eval_cached_count` is `usage.cacheRead`, and `eval_count` is `usage.output`, reasoning included. pi's `input` is the prompt tokens less the cached tokens. Since the cached-tokens patch, the engine reports its prefix cache in `cached_tokens`. Its cache holds one active conversation. Other conversations are parked, and an evicted one is evaluated again and reports no cached input. Inkling runs must therefore be serial. A prompt that is served from the cache entirely has no new input, so the conformance checks accept a `prompt_eval_count` of 0 when `prompt_eval_cached_count` is above 0. A pi call that runs past 60 s is stopped and tried once more, as for Codex. Each reply lists `served_models`, one per call.
 
 **Login check.** The `ingine` key does not expire. With `--pi`, `--check-login` reports pi as not applicable and checks only the Claude and Codex logins.
 
@@ -116,11 +128,20 @@ The dry run was an exploratory plan on the development split with `inkling-2-min
 - **Format.** 23 calls (14%) did not match the reply format. The retry recovered 19 of them. 4 turns ended as text with no tool call.
 - **Budgets bind on input.** Every exhausted session reached its input budget, after 8 to 17 turns. The server reports no cached input, so each turn's whole prompt counts. The median call sent 4,200 input tokens, and the largest 40,000. Output and time stayed far inside their budgets: at most 5,900 output tokens and 53 s per session. Under these budgets, inkling's CLI-arm sessions run out of input much as `haiku`'s did with adapter 1.
 
+### Development dry run with the cached-tokens engine (2026-11-27, bn-1web)
+
+The third dry run used adapter 3 with the weights pin (`f262baa2…`), the patched engine and the same 14 assignments, serially. All 14 ran to a recorded end, with no harness errors: 8 completed and 6 exhausted their input budget. None timed out. In the notes arm, 5 of 6 completed. In the CLI arm, 3 of 8 completed. `grade`, `verify` and `verify_clean.py --pi` passed.
+
+- **Host.** 154 host calls, with no stall, no refusal and no host error. The median call took 2.7 s (maximum 7.0 s). 19 calls (12%) missed the reply format, and the retry recovered 13 of them.
+- **Cache.** The cache served almost nothing. Every one of the 136 calls after a session's first reported no cached input. Only 3 first calls, whose prompts repeated an earlier prompt exactly, were served from the cache. A probe showed why: the engine serves a prompt only when it repeats a cached one exactly. A prompt with one changed line or one added paragraph reported no cached input, not even for the shared system prompt. The adapter's one-prompt layout changes the end of each prompt, so it never matches. Proper turns, through a pi session file, might match if the engine also serves an exact extension of the cached conversation. That is not tested.
+- **Input.** The median call counted 4,800 new input tokens, and the largest 33,600. Every exhausted session reached its input budget.
+
 ## Digests
 
 | File | SHA-256 |
 |---|---|
-| `adapter.py` (adapter 3, bn-1web; pending review) | `f9ad2474cf1239638342e259911b15d007e9c5f5d4289e064651779130c14cc4` |
+| `adapter.py` (adapter 3 with the weights pin, bn-1web; pending review) | `f262baa22333917dde26f6b8c89f484b7aedbfd841c7b45df6655689443f086e` |
+| `adapter.py` (adapter 3 as first approved, without the weights pin) | `f9ad2474cf1239638342e259911b15d007e9c5f5d4289e064651779130c14cc4` |
 | `hosts/pi-1.7.0/dist/bundle/cli.js` (adapter 3) | `e79626f2dd6f94aa45d30f3fa63cd84319a6eefcd150b353cfaf274366926774` |
 | `hosts/pi-1.7.0/bin/bun` (bun 1.4.0, adapter 3; inside the manifest) | `33d56b070be6a9e3da0ab013038b43d1645d0534ca811ecdba4472599117eb4b` |
 | `hosts/pi-1.7.0.json` (adapter 3) | `5360bd399215a4f32b25996d9b01a7ea88bab5a28e2c232057747cc0ea11c838` |

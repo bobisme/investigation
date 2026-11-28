@@ -94,7 +94,7 @@ The `bwrap` sandbox gives the participant a private `/work`, a read-only `/usr`,
 - `describe` returns a nonempty `provider`, `version` and `metering`, and an identifier for every model.
 - A first turn asks for one `submit_answer` call. The reply has role `assistant` and a string `content`. It names only the tools offered, its arguments are an object or a JSON object string, and the `submit_answer` call carries all four answer fields.
 - A later turn carries an assistant tool call and its `tool` result. The reply has the same valid shape.
-- `prompt_eval_count` and `eval_count` are non-negative integers, and `prompt_eval_count` is not 0. `prompt_eval_cached_count`, when present, is a non-negative integer.
+- `prompt_eval_count` and `eval_count` are non-negative integers. `prompt_eval_cached_count`, when present, is a non-negative integer. `prompt_eval_count` is not 0, unless `prompt_eval_cached_count` is above 0: a host that serves the whole prompt from its cache has no new input.
 - Each call returns before its deadline.
 - An unknown request kind gets a non-zero exit.
 
