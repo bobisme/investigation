@@ -25,6 +25,10 @@ The analysis ran once, on 2026-11-28 (bn-2jxs). [analysis.md](analysis.md) is th
 
 [investigation.md](investigation.md) is a post-hoc investigation of the two findings, done after grading on the spent families (bn-jua2). It covers haiku's −3.9 pp with the CLI and the 21 CLI-arm runs that exhausted a budget. [investigation-tables.md](investigation-tables.md) holds the tables it cites, from `scripts/investigate-release-trial.py`. These are hypotheses for testing on fresh held-out families. They do not change the verdict, and they support no improvement claim.
 
+## Correction: task-5/6/7 rows (2026-11-29)
+
+The secondary task-5, task-6 and task-7 rows in analysis.json were graded against the wrong keys: all instances of a task type were scored with one family's key (bn-2lm8). The corrected rows are in [task-rows-corrected.md](task-rows-corrected.md). The verdict uses the family rows only and does not change.
+
 ## Post-hoc validity note (2026-11-28, after the verdict)
 
 The failure investigation is in [investigation.md](investigation.md).
