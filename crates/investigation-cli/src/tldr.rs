@@ -1,0 +1,117 @@
+//! `investigation tldr`: a short command reference by task, also printed at
+//! the end of the root `--help` under QUICK REFERENCE (bn-5giq).
+//!
+//! Each task names one or two commands of the common path. The lines parse
+//! against the live tree (`help_lint`), and the start lines run as written
+//! (`tests/help_examples.rs`). Depth lives in `schema` and `docs agents`.
+
+use serde_json::json;
+
+use crate::Output;
+
+/// One task and the commands that do it.
+struct Task {
+    heading: &'static str,
+    commands: &'static [&'static str],
+}
+
+const TASKS: &[Task] = &[
+    Task {
+        heading: "Open a workspace beside your files, then a case on one file",
+        commands: &[
+            "investigation init ./casework --actor agent:investigator --no-vault --import-root .",
+            "investigation --workspace ./casework start 'QUESTION' --attach ./FILE",
+        ],
+    },
+    Task {
+        heading: "Retain one more file in the case",
+        commands: &["investigation --workspace ./casework source add ./FILE"],
+    },
+    Task {
+        heading: "Read a retained source",
+        commands: &["investigation --workspace ./casework evidence read <ARTIFACT_ID> --whole"],
+    },
+    Task {
+        heading: "Record what a source shows, with its exact words",
+        commands: &[
+            "investigation --workspace ./casework observe 'STATEMENT' --source <SOURCE_ID> --quote 'EXACT TEXT'",
+        ],
+    },
+    Task {
+        heading: "Add a note to a record",
+        commands: &["investigation --workspace ./casework note 'TEXT' --on <RECORD_ID>"],
+    },
+    Task {
+        heading: "Resume: read the case, then its next gaps",
+        commands: &[
+            "investigation --workspace ./casework brief",
+            "investigation --workspace ./casework next",
+        ],
+    },
+    Task {
+        heading: "Read one record in full",
+        commands: &["investigation --workspace ./casework show <ID> --depth full"],
+    },
+    Task {
+        heading: "Hand off: a successor runs brief; to pass files instead, export",
+        commands: &[
+            "investigation --workspace ./casework export --kind handoff --audience internal",
+        ],
+    },
+    Task {
+        heading: "Write any other record in one transaction",
+        commands: &[
+            "investigation schema --list",
+            "investigation --workspace ./casework record --input FILE",
+        ],
+    },
+    Task {
+        heading: "Learn the model and the main loop",
+        commands: &["investigation docs agents"],
+    },
+];
+
+/// The reference as text: a QUICK REFERENCE heading, then each task with its
+/// commands indented under it, in the layout of `bn tldr`.
+pub(crate) fn text() -> String {
+    let mut text = String::from("QUICK REFERENCE\n");
+    for task in TASKS {
+        text.push_str(&format!("\n  {}\n\n", task.heading));
+        for command in task.commands {
+            text.push_str(&format!("      {command}\n"));
+        }
+    }
+    text.pop();
+    text
+}
+
+pub(crate) fn run() -> Output {
+    let tasks: Vec<_> = TASKS
+        .iter()
+        .map(|task| json!({"task": task.heading, "commands": task.commands}))
+        .collect();
+    Output::success("tldr", json!({ "tasks": tasks }), text())
+}
+
+/// Help for `tldr` itself.
+pub(crate) const AFTER_HELP: &str = "\
+Prints the quick reference that ends the top-level --help, by task.
+Example: investigation tldr
+Next: investigation init ./casework --actor agent:investigator --no-vault --import-root .";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_task_has_one_or_two_commands_and_no_format_flag() {
+        for task in TASKS {
+            assert!((1..=2).contains(&task.commands.len()), "{}", task.heading);
+            for command in task.commands {
+                assert!(!command.contains("--format"), "{command}");
+            }
+        }
+        assert!(text().starts_with("QUICK REFERENCE\n\n  "));
+        assert!(!text().ends_with('\n'));
+    }
+}

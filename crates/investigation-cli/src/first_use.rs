@@ -635,9 +635,9 @@ pub(crate) fn parse_repair(
         .map(|arg| arg.to_str().map(str::to_owned))
         .collect::<Option<_>>()?;
     match error.kind() {
-        clap::error::ErrorKind::UnknownArgument => {
-            command_as_flag(error, root, &words).or_else(|| workspace_as_argument(root, &words))
-        }
+        clap::error::ErrorKind::UnknownArgument => command_as_flag(error, root, &words)
+            .or_else(|| ingest_with_path(error, &words))
+            .or_else(|| workspace_as_argument(root, &words)),
         clap::error::ErrorKind::InvalidSubcommand => source_without_subcommand(error, &words),
         clap::error::ErrorKind::InvalidValue => depth_name(error, &words),
         _ => None,
@@ -861,13 +861,63 @@ fn source_without_subcommand(error: &clap::Error, words: &[String]) -> Option<Fa
     Some(Failure::new(ErrorCode::InvalidInput, message).with_argv(repair))
 }
 
+/// `investigation ingest ./FILE`: ingest reads a manifest from `--input`;
+/// one local file is retained with `source add FILE` (bn-2da7: 58 positional
+/// `ingest` calls in the 038d6b1f trial, each followed by a schema dig).
+fn ingest_with_path(error: &clap::Error, words: &[String]) -> Option<Failure> {
+    let clap::error::ContextValue::String(word) =
+        error.get(clap::error::ContextKind::InvalidArg)?
+    else {
+        return None;
+    };
+    if !words.iter().any(|each| each == "ingest") || !Path::new(word).is_file() {
+        return None;
+    }
+    let repair = ingest_as_source_add(words, word)?;
+    let message = format!(
+        "ingest takes no file argument: it reads a JSON manifest from --input. To retain the \
+         one file {word} in the case, run source add {word}; it extracts the text that \
+         observations quote."
+    );
+    Some(Failure::new(ErrorCode::InvalidInput, message).with_argv(repair))
+}
+
+/// `words` (an invocation without the program name) with `ingest`, its
+/// `--input` value and `file` replaced by `source add FILE`. The global
+/// options, such as `--workspace`, `--case`, `--actor` and `--format`, stay.
+/// `None` when `ingest` is not the command or stdin was the input.
+pub(crate) fn ingest_as_source_add(words: &[String], file: &str) -> Option<Vec<String>> {
+    let at = words.iter().position(|word| word == "ingest")?;
+    let mut repair = vec![PROGRAM_NAME.to_owned()];
+    repair.extend(words[..at].iter().cloned());
+    repair.extend(["source".to_owned(), "add".to_owned(), file.to_owned()]);
+    let mut rest = words[at + 1..].iter();
+    while let Some(word) = rest.next() {
+        if word == "--input" {
+            if rest.next().is_some_and(|value| value == "-") {
+                return None;
+            }
+        } else if word == "-" || word.starts_with("--input=-") {
+            return None;
+        } else if word != file && !word.starts_with("--input=") {
+            repair.push(word.clone());
+        }
+    }
+    Some(repair)
+}
+
+/// The invocation's words after the program name, when all are UTF-8.
+pub(crate) fn invocation_words() -> Option<Vec<String>> {
+    env::args_os()
+        .skip(1)
+        .map(|arg| arg.into_string().ok())
+        .collect()
+}
+
 /// For `source add FILE` in a workspace with no case: the `start` command
 /// that opens a case and retains the same file.
 pub(crate) fn start_for_source_add(workspace_argv: Vec<String>) -> Option<Vec<String>> {
-    let words: Vec<String> = env::args_os()
-        .skip(1)
-        .map(|arg| arg.into_string().ok())
-        .collect::<Option<_>>()?;
+    let words = invocation_words()?;
     let at = words
         .windows(2)
         .position(|pair| pair == ["source", "add"])?;

@@ -61,8 +61,14 @@ fn example(help: &[String], prefix: &str) -> String {
         .to_owned()
 }
 
+/// Run a help line, adding `--format json` when the line has no format, as
+/// the top-level help's examples do not (bn-5giq).
 fn ok(cwd: &Path, line: &str) -> Value {
-    let (code, stdout) = run(cwd, &args(line));
+    let mut argv = args(line);
+    if !argv.iter().any(|word| word == "--format") {
+        argv.extend(["--format".to_owned(), "json".to_owned()]);
+    }
+    let (code, stdout) = run(cwd, &argv);
     assert_eq!(code, 0, "`{line}` failed: {stdout}");
     serde_json::from_str(&stdout).unwrap_or(Value::Null)
 }
@@ -77,30 +83,15 @@ fn the_core_examples_in_help_run_in_a_fixture_workspace() {
     let cwd = directory.path();
     fs::write(cwd.join("results.log"), "request waited 28 seconds\n").unwrap();
 
-    // The "Start here" lines above the command list, with only their two
-    // placeholders filled, in a directory of their own.
-    let first = tempfile::tempdir().unwrap();
-    fs::write(first.path().join("notes.txt"), "one line\n").unwrap();
-    ok(first.path(), &example(&root_help(), "init"));
-    let start = example(
-        &root_help(),
-        "--workspace ./casework --actor agent:investigator start 'QUESTION'",
-    );
-    ok(
-        first.path(),
-        &start
-            .replace("'QUESTION'", "'What happened?'")
-            .replace("./FILE", "./notes.txt"),
-    );
-
-    // init, then start, exactly as the top-level help's examples show them.
+    // init, then start, as the top-level help's quick reference shows them,
+    // with only the two placeholders of start filled.
     ok(cwd, &example(&root_help(), "init"));
+    let start = example(&root_help(), "--workspace ./casework start 'QUESTION'");
     let started = ok(
         cwd,
-        &example(
-            &root_help(),
-            "--workspace ./casework --actor agent:investigator start 'Why",
-        ),
+        &start
+            .replace("'QUESTION'", "'Why did requests time out?'")
+            .replace("./FILE", "./results.log"),
     );
     let case = started["created"]
         .as_array()
@@ -126,7 +117,8 @@ fn the_core_examples_in_help_run_in_a_fixture_workspace() {
     let mut transaction = schema["transaction_example"]["input"].clone();
     transaction["actor"] = "agent:investigator".into();
     fs::write(cwd.join("case.json"), transaction.to_string()).unwrap();
-    let record = example(&root_help(), "--workspace ./casework record");
+    let record = example(&root_help(), "--workspace ./casework record")
+        .replace("--input FILE", "--input case.json");
     let (code, stdout) = run(cwd, &args(&record));
     // A second case makes later reads ambiguous, so record runs last.
     assert_eq!(code, 0, "`{record}` failed: {stdout}");

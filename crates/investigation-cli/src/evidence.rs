@@ -98,13 +98,21 @@ fn parse_lines(value: &str) -> Result<LineRange, String> {
 
 pub(crate) fn ingest(store: &mut Store, global: &Global, path: &Path) -> Result<Output, Failure> {
     let bytes = read_input(path)?;
+    if path != Path::new("-") && !looks_like_json(&bytes) {
+        return Err(not_a_manifest(path));
+    }
     if crate::bundle_import::is_bundle(&bytes) {
         return crate::bundle_import::ingest(store, global, path);
     }
     if probe_envelope(&bytes) != EnvelopeProbe::NotAnEnvelope {
         return producer_run(store, global, &bytes);
     }
-    let (manifest, _) = ingest::parse_manifest(&bytes)?;
+    let (manifest, _) = ingest::parse_manifest(&bytes).map_err(|mut failure| {
+        let message = &mut failure.error.message;
+        message.truncate(message.trim_end_matches('.').len());
+        message.push_str(". To retain one local file instead, source add FILE needs no manifest.");
+        failure
+    })?;
     select_actor(
         store.workspace(),
         global.actor.as_ref(),
@@ -123,6 +131,37 @@ pub(crate) fn ingest(store: &mut Store, global: &Global, path: &Path) -> Result<
         return submit(store, &bytes, Some(&mut io::stdin().lock()));
     }
     submit(store, &bytes, None)
+}
+
+/// Whether `bytes` begin, after whitespace, as a JSON object or array: a
+/// manifest, envelope or bundle, well formed or not.
+fn looks_like_json(bytes: &[u8]) -> bool {
+    bytes
+        .iter()
+        .find(|byte| !byte.is_ascii_whitespace())
+        .is_some_and(|byte| matches!(byte, b'{' | b'['))
+}
+
+/// `ingest --input FILE` where FILE is a source, not a manifest: the repair is
+/// `source add FILE` with the invocation's other options (bn-2da7).
+fn not_a_manifest(path: &Path) -> Failure {
+    let file = path.to_string_lossy();
+    let mut failure = Failure::new(
+        ErrorCode::InvalidInput,
+        format!(
+            "{file} is not a JSON manifest. To retain this one file in the case, run source add \
+             {file}; it extracts the text that observations quote. ingest --input takes a \
+             manifest that lists files, a producer-run envelope or a producer bundle."
+        ),
+    )
+    .at("--input");
+    match crate::first_use::invocation_words()
+        .and_then(|words| crate::first_use::ingest_as_source_add(&words, &file))
+    {
+        Some(argv) => failure = failure.with_argv(argv),
+        None => failure = failure.with_schema("ingest"),
+    }
+    failure
 }
 
 /// Ingest an `inv.producer-run.v1` envelope. The envelope names no actor,

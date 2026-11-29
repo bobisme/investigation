@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v5 -->
+<!-- inv.agent-instructions.v6 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -43,8 +43,12 @@ Core model:
 
 Main loop (not a mandatory sequence):
 1. Frame an answerable question. Keep raw observations even when unsure.
-2. Attach sources and provenance. Never invent a digest, author, timestamp,
-   measurement validity or missing artifact.
+2. Attach sources and provenance; retain each later file with
+   `investigation source add FILE`. Never invent a digest, author, timestamp,
+   measurement validity or missing artifact. Retention preserves bytes and
+   where they came from; it is not a judgement of the source. A file that is
+   not retained yet is still evidence: weigh it on its content, and call it
+   "not retained", not unverified.
 3. For causal or empirical work, keep plausible rival explanations and plan
    discriminating inquiries with a baseline, controls and applicability.
 4. For decisions, list options and criteria, separate hard constraints from
@@ -99,6 +103,7 @@ releases a live one.
 If stuck: `investigation guide stalled` and `investigation frontier`. If
 auditing: `investigation blindspots`, then `investigation guide blindspot`.
 If taking over: `investigation brief`, then `investigation next`; cite from
-brief's cite lines. Summaries
+brief's cite lines. Also read the files beside the workspace that the case
+has not retained; a file added after the last record may change the answer. Summaries
 and retrospectives can contain opinions; only linked evidence and accepted
 assessments justify claims. No lesson silently changes a method pack.

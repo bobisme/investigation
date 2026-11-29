@@ -108,8 +108,23 @@ pub(crate) fn describe(args: Args, global: &Global) -> Result<Output, Failure> {
                 }
                 _ => "Inspect the shape of an error and its repair guidance.",
             };
-            let mut text = format!("{name}  {purpose}\n{}", pretty(&schema));
-            let mut value = json!({"name": name, "purpose": purpose, "schema": schema});
+            let mut value = json!({"name": name, "purpose": purpose});
+            let mut text = format!("{name}  {purpose}\n");
+            if name == "ingest" {
+                // bn-2da7: agents retaining one file read this 16.7 KB schema
+                // several times to build a manifest. Lead with the one-file
+                // command and a minimal manifest, then the schema.
+                let (one_file, example) = ingest_example();
+                text.push_str(&format!(
+                    "One local file needs no manifest: {}\nMinimal manifest (paths resolve beneath configured import roots)\n{}\nSchema\n",
+                    one_file.join(" "),
+                    pretty(&example)
+                ));
+                value["one_file"] = json!(one_file);
+                value["example"] = example;
+            }
+            text.push_str(&pretty(&schema));
+            value["schema"] = schema;
             if name == "producer-run" {
                 let (example, behavior) = producer_run_example();
                 text.push_str(&format!(
@@ -317,6 +332,36 @@ fn list(catalog: &Catalog, include_deferred: bool) -> Output {
 
 /// The plan's schematic envelope. It is relative to an existing fixture
 /// directory: put the directory in `import_roots` and `ingest` resolves the path.
+/// The one-file command, and a minimal manifest that retains two files with
+/// their decoded text.
+fn ingest_example() -> (Vec<String>, Value) {
+    (
+        [
+            PROGRAM_NAME,
+            "--workspace",
+            "./casework",
+            "source",
+            "add",
+            "./FILE",
+            "--case",
+            "<CASE_ID>",
+            "--format",
+            "json",
+        ]
+        .map(str::to_owned)
+        .to_vec(),
+        json!({
+            "schema_version": "inv.ingest.v1",
+            "command_id": "ingest-logs-1",
+            "actor": "agent:investigator",
+            "case_id": "<CASE_ID>",
+            "source": {"title": "Request logs"},
+            "paths": ["results.log", "retry.log"],
+            "extract_text": true
+        }),
+    )
+}
+
 fn producer_run_example() -> (Value, [&'static str; 6]) {
     (
         json!({

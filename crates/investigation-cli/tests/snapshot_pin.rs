@@ -426,7 +426,13 @@ fn a_pinned_brief_or_explain_differs_from_the_head_only_by_its_label_current_use
         }
         current_uses += uses.len();
         // With room for everything, nothing else differs.
-        let strip = ["historical", "historical_read", "current_evidentiary_use"];
+        // The head also lists files beside the case it has not retained.
+        let strip = [
+            "historical",
+            "historical_read",
+            "current_evidentiary_use",
+            "unretained",
+        ];
         assert_eq!(
             without(&pinned_ample, &strip),
             without(head_ample, &strip),

@@ -5,7 +5,8 @@
 //!
 //! 1. a one-line description (first line, non-empty, one line),
 //! 2. a `Usage:` line,
-//! 3. an `Example:` or `Examples:` label followed by at least one
+//! 3. an `Example:` or `Examples:` label, or a `QUICK REFERENCE` block
+//!    (the root help, bn-5giq), followed by at least one
 //!    `investigation ...` line,
 //! 4. a `Next:` line naming the next `investigation ...` command to run,
 //! 5. every argument has help text,
@@ -45,8 +46,26 @@ fn command_lines(help: &str) -> Vec<(String, String)> {
     let start = format!("{PROGRAM_NAME} ");
     let mut label = String::new();
     let mut found = Vec::new();
+    // Inside QUICK REFERENCE, blank lines separate tasks; an unindented line
+    // ends the block.
+    let mut quick = false;
     for line in help.lines() {
         let trimmed = line.trim();
+        if trimmed == "QUICK REFERENCE" {
+            quick = true;
+            "Examples:".clone_into(&mut label);
+            continue;
+        }
+        if quick {
+            if trimmed.is_empty() || line.starts_with(char::is_whitespace) {
+                if trimmed.starts_with(&start) {
+                    found.push((label.clone(), trimmed.to_owned()));
+                }
+                continue;
+            }
+            quick = false;
+            label.clear();
+        }
         if let Some(rest) = trimmed
             .strip_prefix("Example:")
             .or_else(|| trimmed.strip_prefix("Next:"))

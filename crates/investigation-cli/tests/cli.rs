@@ -613,7 +613,7 @@ fn json_discovery_and_usage_are_single_objects() {
         response["help"]
             .as_str()
             .unwrap()
-            .contains("investigation schema case.create")
+            .contains("investigation schema --list")
     );
     assert!(!response["help"].as_str().unwrap().contains("--json"));
     let response = run(cwd, &["schema", "--list", "--format", "json"], None, 0);

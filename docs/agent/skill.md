@@ -2,7 +2,7 @@
 name: investigation
 description: Record evidence, rival explanations, options and decisions with the local investigation CLI. Use when a question needs several observations, the explanation of a failure, controlled measurements, a comparison of sources or options, or a handoff to another agent. Skip it for one-shot lookups and ordinary coding tasks.
 ---
-<!-- inv.agent-instructions.v5 -->
+<!-- inv.agent-instructions.v6 -->
 # Investigation
 
 The full instructions are in the binary and work offline:
@@ -11,7 +11,9 @@ The full instructions are in the binary and work offline:
 1. Orient: `investigation onboard --format json` prints the state and the next
    valid command. Resume with `investigation brief --format json`, not the
    event files under `state/`.
-2. Preserve each source, then record narrow, attributed observations. Keep
+2. Preserve each source (`investigation source add FILE` for a later file),
+   then record narrow, attributed observations. Retention is not a judgement
+   of the source: a file not retained yet is still evidence. Keep
    hypotheses (possible explanations) apart from options (possible choices).
    Read a source with `investigation evidence read ARTIFACT --whole --format json`,
    or in line ranges with `--lines START:END` when it is over 32 KiB.

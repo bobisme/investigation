@@ -710,3 +710,277 @@ fn first_use_slips_of_the_help_only_runs_repair_to_the_working_command() {
     );
     assert_eq!(started.status.code(), Some(0), "{started:?}");
 }
+
+/// bn-2da7: in the 038d6b1f trial, agents retaining one late file ran
+/// `ingest ./FILE` or `ingest --input FILE` on the file itself, then dug
+/// through the ingest schema. Both refusals now repair to `source add FILE`
+/// with the invocation's other options, and the repair commits; a manifest
+/// that does not match the schema keeps its schema repair and names
+/// `source add` as the one-file route.
+#[test]
+fn ingest_given_a_source_file_repairs_to_source_add() {
+    let temporary = tempfile::tempdir().unwrap();
+    let cwd = temporary.path().canonicalize().unwrap();
+    let cwd = cwd.as_path();
+    std::fs::write(cwd.join("source.txt"), "one line\n").unwrap();
+    std::fs::write(cwd.join("later.txt"), "a later line\n").unwrap();
+    let init = invoke(
+        cwd,
+        &["init", "ws", "--no-vault", "--import-root", "."],
+        &[],
+        b"",
+    );
+    assert_eq!(init.status.code(), Some(0), "{init:?}");
+    let started = json(
+        cwd,
+        &[
+            "--workspace",
+            "ws",
+            "--actor",
+            ACTOR,
+            "start",
+            "Q",
+            "--attach",
+            "./source.txt",
+            "--command-id",
+            "start-1",
+        ],
+        0,
+    );
+    let case = started["created"][0]["id"].as_str().unwrap().to_owned();
+
+    let positional = json(
+        cwd,
+        &[
+            "--workspace",
+            "ws",
+            "--actor",
+            ACTOR,
+            "ingest",
+            "./later.txt",
+        ],
+        2,
+    );
+    let repair: Vec<String> =
+        serde_json::from_value(positional["error"]["repair"]["argv"].clone()).unwrap();
+    assert_eq!(
+        repair,
+        [
+            "investigation",
+            "--format",
+            "json",
+            "--workspace",
+            "ws",
+            "--actor",
+            ACTOR,
+            "source",
+            "add",
+            "./later.txt"
+        ]
+    );
+    assert!(
+        positional["error"]["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("ingest takes no file argument"),
+        "{positional}"
+    );
+
+    let input = json(
+        cwd,
+        &[
+            "--workspace",
+            "ws",
+            "--case",
+            &case,
+            "ingest",
+            "--input",
+            "later.txt",
+            "--actor",
+            ACTOR,
+        ],
+        2,
+    );
+    assert_eq!(input["error"]["path"], json!("--input"), "{input}");
+    let repair: Vec<String> =
+        serde_json::from_value(input["error"]["repair"]["argv"].clone()).unwrap();
+    assert_eq!(
+        repair,
+        [
+            "investigation",
+            "--format",
+            "json",
+            "--workspace",
+            "ws",
+            "--case",
+            &case,
+            "source",
+            "add",
+            "later.txt",
+            "--actor",
+            ACTOR
+        ]
+    );
+    let added = invoke(
+        cwd,
+        &repair[1..].iter().map(String::as_str).collect::<Vec<_>>(),
+        &[],
+        b"",
+    );
+    assert_eq!(added.status.code(), Some(0), "{added:?}");
+
+    std::fs::write(cwd.join("manifest.json"), r#"{"paths":["later.txt"]}"#).unwrap();
+    let manifest = json(
+        cwd,
+        &["--workspace", "ws", "ingest", "--input", "manifest.json"],
+        2,
+    );
+    assert_eq!(manifest["error"]["repair"]["schema"], json!("ingest"));
+    assert!(
+        manifest["error"]["message"]
+            .as_str()
+            .unwrap()
+            .ends_with("source add FILE needs no manifest."),
+        "{manifest}"
+    );
+}
+
+/// bn-2da7: `schema ingest` leads with the one-file command and a minimal
+/// manifest; with a real case ID, that manifest commits and retains its files
+/// with decoded text.
+#[test]
+fn schema_ingest_example_commits_once_the_case_is_filled_in() {
+    let temporary = tempfile::tempdir().unwrap();
+    let cwd = temporary.path().canonicalize().unwrap();
+    let cwd = cwd.as_path();
+    for name in ["source.txt", "results.log", "retry.log"] {
+        std::fs::write(cwd.join(name), "one line\n").unwrap();
+    }
+    let init = invoke(
+        cwd,
+        &["init", "ws", "--no-vault", "--import-root", "."],
+        &[],
+        b"",
+    );
+    assert_eq!(init.status.code(), Some(0), "{init:?}");
+    let started = json(
+        cwd,
+        &[
+            "--workspace",
+            "ws",
+            "--actor",
+            ACTOR,
+            "start",
+            "Q",
+            "--attach",
+            "./source.txt",
+            "--command-id",
+            "start-1",
+        ],
+        0,
+    );
+    let case = started["created"][0]["id"].as_str().unwrap();
+    let schema = json(cwd, &["schema", "ingest"], 0);
+    assert_eq!(
+        [&schema["one_file"][3], &schema["one_file"][4]],
+        [&json!("source"), &json!("add")]
+    );
+    let mut example = schema["example"].clone();
+    example["case_id"] = json!(case);
+    example["actor"] = json!(ACTOR);
+    std::fs::write(cwd.join("manifest.json"), example.to_string()).unwrap();
+    let receipt = json(
+        cwd,
+        &["--workspace", "ws", "ingest", "--input", "manifest.json"],
+        0,
+    );
+    assert_eq!(receipt["result"], "committed", "{receipt}");
+    let items = receipt["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2, "{receipt}");
+    assert!(items.iter().all(|item| item["text_status"] == "decoded"));
+}
+
+/// bn-2da7: a current brief names files in the import roots whose bytes the
+/// case holds no copy of, says that this is not a judgement of the file, and
+/// drops a file once `source add` retains it. The workspace itself, hidden
+/// and empty files are never listed, and a pinned historical brief has no
+/// such section.
+#[test]
+fn brief_names_files_beside_the_case_that_it_has_not_retained() {
+    let temporary = tempfile::tempdir().unwrap();
+    let cwd = temporary.path().canonicalize().unwrap();
+    let cwd = cwd.as_path();
+    std::fs::write(cwd.join("source.txt"), "one line\n").unwrap();
+    let init = invoke(
+        cwd,
+        &["init", "ws", "--no-vault", "--import-root", "."],
+        &[],
+        b"",
+    );
+    assert_eq!(init.status.code(), Some(0), "{init:?}");
+    json(
+        cwd,
+        &[
+            "--workspace",
+            "ws",
+            "--actor",
+            ACTOR,
+            "start",
+            "Q",
+            "--attach",
+            "./source.txt",
+            "--command-id",
+            "start-1",
+        ],
+        0,
+    );
+    let brief = json(cwd, &["--workspace", "ws", "brief"], 0);
+    assert!(brief.get("unretained").is_none(), "{brief}");
+
+    std::fs::write(cwd.join("later.txt"), "a later line\n").unwrap();
+    std::fs::write(cwd.join(".hidden"), "x\n").unwrap();
+    std::fs::write(cwd.join("empty.ready"), "").unwrap();
+    let brief = json(cwd, &["--workspace", "ws", "brief"], 0);
+    assert_eq!(
+        brief["unretained"]["files"],
+        json!([{"path": "later.txt", "size_bytes": 13}]),
+        "{brief}"
+    );
+    let shown = invoke(cwd, &["--workspace", "ws", "brief"], &[], b"");
+    let shown = text(&shown);
+    assert!(
+        shown.contains(
+            "not retained  1 file in the import roots, not in this case: later.txt (13 bytes)"
+        ),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("it is not a judgement of the file"),
+        "{shown}"
+    );
+
+    let added = invoke(
+        cwd,
+        &[
+            "--workspace",
+            "ws",
+            "--actor",
+            ACTOR,
+            "source",
+            "add",
+            "later.txt",
+            "--command-id",
+            "add-1",
+        ],
+        &[],
+        b"",
+    );
+    assert_eq!(added.status.code(), Some(0), "{added:?}");
+    let brief = json(cwd, &["--workspace", "ws", "brief"], 0);
+    assert!(brief.get("unretained").is_none(), "{brief}");
+    // A historical read shows the record as it was, with no listing.
+    std::fs::write(cwd.join("third.txt"), "another\n").unwrap();
+    let pinned = json(cwd, &["--workspace", "ws", "brief", "--snapshot", "1"], 0);
+    assert_eq!(pinned["historical"], json!(true), "{pinned}");
+    assert!(pinned.get("unretained").is_none(), "{pinned}");
+}

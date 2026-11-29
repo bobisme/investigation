@@ -57,6 +57,7 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
     ("schema", Effect::Read),
     ("onboard", Effect::Read),
     ("docs", Effect::Read),
+    ("tldr", Effect::Read),
     ("next", Effect::Read),
     ("frontier", Effect::Read),
     ("blindspots", Effect::Read),

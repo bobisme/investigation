@@ -888,7 +888,7 @@ fn resolve_text_artifact(
             .collect::<Vec<_>>();
         return unique_text_artifact(
             derivatives,
-            "The Source has no decoded UTF-8 text Artifact. Use a Source with a retained text derivative or pass a specific decoded-text Artifact ID.",
+            "The Source has no decoded UTF-8 text Artifact. Use a Source with a retained text derivative or pass a specific decoded-text Artifact ID. To retain a text file with its text, run source add FILE, or ingest a manifest with \"extract_text\": true.",
         );
     }
 

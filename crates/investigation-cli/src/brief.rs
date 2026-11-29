@@ -48,6 +48,11 @@ prints it; never merge lines into a range or a list. Only quote_state
 verified was found in the retained source bytes; any other state is shown as
 recorded.
 
+A current brief (no --snapshot) also lists, under not retained, files directly
+in the workspace's import roots whose bytes the case holds no copy of: regular,
+non-empty, non-hidden files up to 1 MiB. Not retained is a storage fact, not a
+judgement of the file; retain evidence with source add FILE.
+
 --level sets depth, not size. compact is an index of outcomes and evidence with
 their status, freshness, caveat and contradiction. standard adds bounded
 synopses, unresolved questions and inquiries. deep adds the full outcome records.

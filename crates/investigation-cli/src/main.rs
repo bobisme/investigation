@@ -47,6 +47,8 @@ mod shortcuts;
 mod snapshot;
 mod source_text;
 mod synopsis;
+mod tldr;
+mod unretained;
 mod vault;
 mod vault_clean;
 mod vault_copy_map;
@@ -93,60 +95,54 @@ use selection::{
 };
 use views::ViewDepth;
 
-/// The two first commands, printed right under the one-line description and
-/// before the command list. In the W17.03 help-only runs, agents that read
-/// `--help | head -50` never reached the examples after the option list.
-const START_HERE: &str = "\
-Start here: two commands open a case on a file in the working directory.
-  investigation init ./casework --actor agent:investigator --no-vault --import-root . --format json
-  investigation --workspace ./casework --actor agent:investigator start 'QUESTION' --attach ./FILE --format json
-init takes the new workspace's path; every later command names it with --workspace.";
+/// Why and when to use the program, right under the one-line description
+/// (bn-5giq), then the two first commands. Agents read `--help | head -40`
+/// to `head -60`, and the command list fills those lines: with the start
+/// commands only in the quick reference at the end, 13 of 48 haiku
+/// investigators opened a case, against 31 of 48 before (bn-2da7).
+const WHEN_TO_USE: &str = "\
+Use investigation when a question needs several observations, the explanation of a failure,
+a comparison of sources or options, or a handoff to another agent. It keeps the exact bytes
+of each source beside attributed records of what was observed and concluded, so a successor
+can resume from committed facts; every write returns a durable receipt.
 
-/// The root help: description, [`START_HERE`], then clap's usual sections.
+Start a case on a file in the working directory:
+  investigation init ./casework --actor agent:investigator --no-vault --import-root .
+  investigation --workspace ./casework start 'QUESTION' --attach ./FILE
+Quick reference by task: investigation tldr, also at the end of this help.";
+
+/// The root help: description, [`WHEN_TO_USE`], then clap's usual sections.
 const ROOT_TEMPLATE: &str =
     "{about-with-newline}\n{before-help}{usage-heading} {usage}\n\n{all-args}{after-help}";
 
-const FIRST_STEPS: &str = "\
-Use investigation when a question needs multiple observations, a comparison, or a handoff.
-The workspace preserves evidence and attributed revisions. Writes return a durable receipt.
+const INGEST_HELP: &str = "\
+To retain one local file in a case, use source add; it needs no manifest and extracts the text
+that observations quote:
+  investigation --workspace ./casework source add ./FILE --case <ID> --format json
+ingest reads a manifest that lists files, a producer-run envelope or a producer bundle.
+Run investigation schema ingest for the manifest.";
 
-Examples:
-Start a case from a local file in the working directory:
-  investigation init ./casework --actor agent:investigator --no-vault --import-root . --format json
-  investigation --workspace ./casework --actor agent:investigator start 'Why did requests time out?' --attach ./results.log --format json
-On this machine, later writes that omit --actor are attributed to the actor init --actor recorded.
-
-Continue, record and hand off:
-  investigation onboard --format json
-  investigation docs agents
-  investigation --workspace ./casework brief --format json
-  investigation --workspace ./casework next --format json
-  investigation --workspace ./casework case new 'Request latency' --format json
-  investigation --workspace ./casework source add ./results.log --case <ID> --format json
-  investigation schema case.create --format json
-  investigation --workspace ./casework observe 'The log reports 28 seconds' --source <ARTIFACT_ID> --quote 'waited 28 seconds' --format json
-  investigation --workspace ./casework note 'Check the clock source' --on <RECORD_ID> --format json
-  investigation --workspace ./casework record --input case.json --format json
-  investigation --workspace ./casework receipt KEY --actor ACTOR --format json
-
-To learn on a worked tutorial case with real IDs instead (writes only the new directory):
-  investigation demo ./demo-case --scenario choice
-
-Use schema record for the transaction envelope and schema --list for operations.
-Generated shortcut command IDs appear on stderr before writes; reconcile with receipt KEY.
-Use --print-envelope to inspect a shortcut request without writing.
+/// The end of the root help: the quick reference, then exit codes.
+fn root_after_help() -> String {
+    format!(
+        "{}\n\n{}",
+        tldr::text(),
+        "\
 Exit codes: 0 success, 2 invalid input, 3 missing workspace, case or reference, 4 conflict,
-5 gate refused, 6 integrity failure, 7 busy, IO or unknown durability. With --format json
-the failure names its cause in error.code and its retry in error.repair.";
+5 gate refused, 6 integrity failure, 7 busy, IO or unknown durability. A failure names its
+cause and the retry that repairs it. Writes print a generated command ID on stderr; reconcile
+a lost response with receipt KEY."
+    )
+}
 
 #[derive(Parser)]
 #[command(
     name = PROGRAM_NAME,
     version,
     about = "Preserve evidence, test explanations, and evaluate options.",
-    before_help = START_HERE,
+    before_help = WHEN_TO_USE,
     help_template = ROOT_TEMPLATE,
-    after_help = FIRST_STEPS,
+    after_help = root_after_help(),
     color = ColorChoice::Never,
     arg_required_else_help = true
 )]
@@ -255,7 +251,8 @@ enum Commands {
         #[arg(long, help = dry_run::HELP)]
         dry_run: bool,
     },
-    /// Preserve original local bytes and return their acquisition IDs.
+    /// Preserve original local bytes from a JSON manifest; for one file, use source add FILE.
+    #[command(after_help = INGEST_HELP)]
     Ingest {
         /// Read the JSON manifest, producer-run envelope or producer-bundle.json from FILE, or - for stdin.
         #[arg(long, value_name = "FILE|-")]
@@ -396,6 +393,9 @@ enum Commands {
     /// Preview or apply a few named native viewer settings in a vault you name.
     #[command(subcommand, after_help = obsidian_setup::AFTER_HELP)]
     Obsidian(obsidian_setup::ObsidianCommand),
+    /// Show a quick command reference by task.
+    #[command(after_help = tldr::AFTER_HELP)]
+    Tldr,
     /// Print the program version; the same as --version.
     // Hidden: agents guess `version` before `--version`, so accept it quietly.
     #[command(hide = true)]
@@ -540,6 +540,7 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
         Commands::Demo(args) => demo::run(args),
         Commands::Onboard => onboard::run(&global),
         Commands::Docs(args) => docs::run(args),
+        Commands::Tldr => Ok(tldr::run()),
         Commands::Guide(args) => guide::show(args, &global),
         Commands::Method(command) => guide::method(command, &global),
         Commands::Doctor(args) => doctor::run(args, &global),
@@ -615,6 +616,7 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
                 | Commands::Demo(_)
                 | Commands::Onboard
                 | Commands::Docs(_)
+                | Commands::Tldr
                 | Commands::Guide(_)
                 | Commands::Method(_)
                 | Commands::Doctor(_)
@@ -879,7 +881,17 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
         },
         ..BriefInputs::default()
     };
-    let budget = args.max_bytes.saturating_sub(1);
+    // A current read also names files in the import roots that the case
+    // holds no copy of (bn-2da7); the section's bytes come off the budget.
+    let unretained = pinned
+        .label()
+        .is_none()
+        .then(|| unretained::section(store.workspace(), &replay.state))
+        .flatten();
+    let reserved = unretained.as_ref().map_or(0, |section| {
+        brief::encoded_len(&json!({"unretained": section}))
+    });
+    let budget = args.max_bytes.saturating_sub(1 + reserved);
     let view = match &args.since {
         Some(since) => {
             let since = brief_delta::resolve_since(replay, since, &prefix)?;
@@ -890,7 +902,7 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
     .map_err(|error| {
         let mut failure =
             Failure::new(ErrorCode::BudgetTooSmall, error.to_string()).at("/max_bytes");
-        let minimum = error.minimum_bytes + 1;
+        let minimum = error.minimum_bytes + 1 + reserved;
         failure.error.expected = Some(json!({"minimum_bytes":minimum}));
         failure.error.actual = Some(json!({"requested_bytes":args.max_bytes}));
         let minimum = minimum.to_string();
@@ -908,7 +920,17 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
         tail.extend(pin.iter().map(String::as_str));
         failure.with_argv(brief::follow_up(&prefix, &tail))
     })?;
-    let text = view_text::brief(&view);
+    let mut view = view;
+    let mut text = view_text::brief(&view);
+    if let Some(section) = unretained {
+        let at = ["\nLimit: ", "\nNext: "]
+            .iter()
+            .filter_map(|marker| text.find(marker))
+            .min()
+            .unwrap_or(text.len());
+        text.insert_str(at, &format!("\n{}", unretained::text(&section)));
+        view["unretained"] = section;
+    }
     Ok(Output::new(view, text))
 }
 
