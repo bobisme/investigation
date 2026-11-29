@@ -156,6 +156,18 @@ def check_trial_tasks(cases):
                                                Path(p).is_relative_to(RT["ROOT"]) for p in inputs))
     kinds = Counter(u["task_type"] for u in RT["units"](cases) if u["task_type"].startswith("task-"))
     expect("trial_task_units", set(kinds) == {f"task-{n}" for n in RT["TRIAL_TASK_NUMBERS"]}, dict(kinds))
+    # grade keeps one rubric per key ID, so each task instance needs its own ID (bn-2lm8).
+    trial = types.SimpleNamespace(case_set=cases)
+    rubrics = {}
+    for unit in RT["units"](cases):
+        if unit["task_type"] in ("task-5", "task-6", "task-7"):
+            key_id, rubric, _ = RT["answer_key"](trial, unit)
+            expect(f"answer_key_id_unique:{key_id}", rubrics.setdefault(key_id, rubric) is rubric
+                   or rubrics[key_id] == rubric, key_id)
+            rubrics[key_id] = rubric
+    expect("answer_key_ids_per_instance", len(rubrics) == len({(u["family"], u["variant"]) for u in RT["units"](cases)
+                                                                if u["task_type"] in ("task-5", "task-6", "task-7")}),
+           sorted(rubrics))
     for number in ("5", "6", "7"):
         for path in cases.trial_tasks[number]:
             task = cases.task(path)

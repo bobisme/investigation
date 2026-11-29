@@ -2061,7 +2061,10 @@ def answer_key(trial, assignment):
         spec = task["arms"].get("inv", {})
         directory = TT["source_dir"](task, spec)
         documents = {name: (directory / name).read_bytes() for name in DOCUMENTS if (directory / name).is_file()}
-        return f"{task['id']}/{assignment['variant']}", key["variants"][assignment["variant"]], documents
+        # The task ID (stale-resume, lost-response-conflict, ...) is shared by every instance of
+        # a task type, so the family keeps each instance's key apart (bn-2lm8).
+        return (f"{assignment['family']}/{task['id']}/{assignment['variant']}",
+                key["variants"][assignment["variant"]], documents)
     if task_type == "task-8":
         instance = read_json(resolve_input(assignment["task"]))
         documents = {}
