@@ -162,6 +162,8 @@ fn a_cold_reader_can_run_every_command_of_the_agent_instructions_in_order() {
             argv[index] = match (previous, word.as_str()) {
                 (_, "QUESTION") => "Why did requests time out?".to_owned(),
                 (Some("--source"), "ID") => source.clone(),
+                (_, "SOURCE_ID") => source.clone(),
+                (_, "EXACT TEXT") => "waited 28 seconds".to_owned(),
                 (_, "ARTIFACT") => artifact.clone(),
                 (_, "ID") => case.clone(),
                 (_, "OP") => "observation.add".to_owned(),
@@ -195,8 +197,13 @@ fn a_cold_reader_can_run_every_command_of_the_agent_instructions_in_order() {
         ran.push(shown);
     }
     assert!(ran.len() >= 15, "{ran:#?}");
-    assert_eq!(skipped.len(), 2, "{skipped:#?}");
-    assert!(ran.iter().any(|c| c.contains(" observe ")), "{ran:#?}");
+    // `source read --selector-file` and `record --input`, twice: once for
+    // any write and once for several writes in one call (v8).
+    assert_eq!(skipped.len(), 3, "{skipped:#?}");
+    assert!(
+        ran.iter().any(|c| c.contains(" observation add ")),
+        "{ran:#?}"
+    );
     assert!(ran.iter().any(|c| c.contains(" receipt KEY")), "{ran:#?}");
 }
 

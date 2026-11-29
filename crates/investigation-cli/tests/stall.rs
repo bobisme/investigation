@@ -233,7 +233,8 @@ fn repeated_blocked_runs_surface_a_stall_with_the_stalled_card_and_a_justified_s
         &[
             "--case",
             &fixture.case,
-            "frontier",
+            "gaps",
+            "list",
             "--explain",
             &gap_id,
             "--json",

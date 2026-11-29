@@ -225,7 +225,7 @@ fn scoped_read(store: &Store, case: Id, record: &Record, range: Vec<String>) -> 
         PROGRAM_NAME.to_owned(),
         "--case".to_owned(),
         case.to_string(),
-        "evidence".to_owned(),
+        "source".to_owned(),
         "read".to_owned(),
         record.header.id.to_string(),
     ];

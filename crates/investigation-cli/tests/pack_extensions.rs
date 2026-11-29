@@ -134,7 +134,7 @@ fn adopt(case: &Case<'_>) -> String {
     });
     let retained = run(
         case.root,
-        &["ingest", "--input", "-", "--json"],
+        &["source", "ingest", "--input", "-", "--json"],
         Some(&manifest),
         0,
     );
@@ -169,7 +169,8 @@ fn a_third_party_pack_adds_a_card_and_typed_fields_that_survive_its_removal() {
         &[
             "--case",
             &case.id,
-            "guide",
+            "method",
+            "show",
             "warm-up",
             "--pack",
             "bench-notes",
@@ -242,8 +243,13 @@ fn a_third_party_pack_adds_a_card_and_typed_fields_that_survive_its_removal() {
     // Remove the pack file from disk and rebuild the index from the journal:
     // the journal verifies and the record replays with its fields.
     fs::remove_file(case.root.join("bench-notes.toml")).unwrap();
-    run(case.root, &["check", "--json"], None, 0);
-    run(case.root, &["repair", "index", "--json"], None, 0);
+    run(case.root, &["workspace", "check", "--json"], None, 0);
+    run(
+        case.root,
+        &["workspace", "repair", "index", "--json"],
+        None,
+        0,
+    );
     let shown = case.show(&observation);
     assert_eq!(shown["record"]["header"]["extensions"], extensions());
     assert_eq!(shown["pack_fields"]["fields"][1]["value"], 5);

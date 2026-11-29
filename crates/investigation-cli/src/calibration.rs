@@ -16,8 +16,8 @@ Scores each resolved likelihood with (probability - outcome)^2 and groups the
 scores by the forecaster's self-reported model family and version. A mean is
 shown only from the stated minimum of scored forecasts; smaller groups show
 their count alone. Groups are listed by key, never ranked. Writes nothing.
-Example: investigation --case <ID> calibration --format json
-         investigation calibration --all-cases --format json";
+Example: investigation --case <ID> review calibration
+         investigation review calibration --all-cases";
 
 #[derive(clap::Args)]
 pub(crate) struct Args {

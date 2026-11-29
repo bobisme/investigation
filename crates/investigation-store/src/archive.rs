@@ -340,6 +340,7 @@ impl<F: DurableFs> Store<F> {
         }));
         Err(failure.with_argv(vec![
             investigation_core::PROGRAM_NAME.to_owned(),
+            "workspace".to_owned(),
             "check".to_owned(),
             "--format".to_owned(),
             "json".to_owned(),

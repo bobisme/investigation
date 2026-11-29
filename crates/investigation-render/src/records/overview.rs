@@ -1715,7 +1715,7 @@ fn resume(notes: &NoteContext<'_>, out: &mut String) -> Result<(), RenderError> 
          vault; each reads one verified snapshot, and `brief` also verifies retained bytes:\n\n",
         head.sequence
     );
-    for command in ["brief", "frontier", "next"] {
+    for command in ["brief", "gaps list", "next"] {
         let _ = writeln!(
             out,
             "- {}",

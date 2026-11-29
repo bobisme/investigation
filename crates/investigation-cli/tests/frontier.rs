@@ -125,7 +125,7 @@ impl Fixture {
     }
 
     fn frontier(&self, extra: &[&str], exit: i32) -> Value {
-        let mut args = vec!["--case", self.case.as_str(), "frontier"];
+        let mut args = vec!["--case", self.case.as_str(), "gaps", "list"];
         args.extend(extra);
         args.push("--json");
         run(&self.root, &args, None, exit)
@@ -397,7 +397,7 @@ fn text_output_is_deterministic_and_unknown_filters_are_rejected() {
             .current_dir(&fixture.root)
             .env_remove("AGENT")
             .env_remove("FORMAT")
-            .args(["--case", &fixture.case, "frontier"])
+            .args(["--case", &fixture.case, "gaps", "list"])
             .args(args)
             .output()
             .unwrap();

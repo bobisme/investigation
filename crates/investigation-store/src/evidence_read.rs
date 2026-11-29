@@ -363,7 +363,7 @@ impl<F: DurableFs> Store<F> {
                 let mut failure = integrity(
                     "This promotion requires retained evidence that is missing or corrupt.",
                 )
-                .with_argv(read_argv("check"));
+                .with_argv(read_argv("workspace check"));
                 failure.error.actual = Some(json!({"unavailable_artifacts":missing}));
                 return Err(failure);
             }
@@ -733,7 +733,8 @@ impl<F: DurableFs> Store<F> {
             .read(&path)
             .and_then(|reader| reader.take(size + 1).read_to_end(&mut bytes))
             .map_err(|_| {
-                integrity("The retained blob could not be opened.").with_argv(read_argv("check"))
+                integrity("The retained blob could not be opened.")
+                    .with_argv(read_argv("workspace check"))
             })?;
         let intact = bytes.len() as u64 == size && hash_bytes(&bytes) == *digest;
         if let Some(before) = &before {
@@ -743,7 +744,7 @@ impl<F: DurableFs> Store<F> {
             return Err(integrity(
                 "The retained blob does not match its recorded size and digest.",
             )
-            .with_argv(read_argv("check")));
+            .with_argv(read_argv("workspace check")));
         }
         Ok(bytes)
     }

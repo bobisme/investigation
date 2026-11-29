@@ -110,6 +110,7 @@ impl Casework {
                 "--actor",
                 "agent:vault-test",
                 "note",
+                "add",
                 "Check the clock source",
                 "--on",
                 on,

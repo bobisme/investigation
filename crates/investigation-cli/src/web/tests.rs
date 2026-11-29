@@ -172,7 +172,7 @@ fn explanatory_case_reads_as_a_conclusion_with_tests_grouped_by_result() {
         let excerpt = &record["excerpt"];
         assert_eq!(excerpt["check"], "verified", "{route}");
         assert!(
-            excerpt["cmd"].as_str().unwrap().contains("evidence read"),
+            excerpt["cmd"].as_str().unwrap().contains("source read"),
             "{route}"
         );
         assert_eq!(record["blocks"][0]["t"], "excerpt", "{route}");

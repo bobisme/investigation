@@ -127,7 +127,7 @@ No inquiry is recorded yet.
 This note reflects sequence 52. Run these in the workspace that holds this vault; each reads one verified snapshot, and `brief` also verifies retained bytes:
 
 - `investigation --case case-dyt brief --format json`
-- `investigation --case case-dyt frontier --format json`
+- `investigation --case case-dyt gaps list --format json`
 - `investigation --case case-dyt next --format json`
 
 ## Views

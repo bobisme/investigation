@@ -72,7 +72,7 @@ class Cli:
         }
         request = self.root / "manifest.json"
         request.write_text(json.dumps(manifest), encoding="utf-8")
-        item = self.call("ingest", "--input", str(request))["items"][0]
+        item = self.call("source", "ingest", "--input", str(request))["items"][0]
         data = source.read_bytes()
         assert item["digest"] == "sha256:" + hashlib.sha256(data).hexdigest()
         return item, json.loads(data)
@@ -159,7 +159,7 @@ def challenge(cli, case, claim_ref, refused):
 
     The review dispositions every reported gap, records one gap no check names as a
     Question, and changes neither conclusion."""
-    audit = cli.call("--case", case, "blindspots")
+    audit = cli.call("--case", case, "gaps", "audit")
     assert audit["schema_version"] == "inv.audit.v1" and audit["outcome"] == "gaps_identified_in_recorded_structure"
     assert not any(phrase in audit["statement"].lower() for phrase in COMPLETENESS), audit["statement"]
     assert "not proof of completeness" in audit["limits"], audit["limits"]
@@ -204,7 +204,7 @@ def challenge(cli, case, claim_ref, refused):
     assert {record: cli.show(case, record)["record"] for record in before} == before
     # A later audit keeps every earlier finding. The challenge is a second review of the
     # conclusion from the same undeclared actor family, which the audit now reports.
-    again = {check["gap_id"] for check in cli.call("--case", case, "blindspots")["checks"]}
+    again = {check["gap_id"] for check in cli.call("--case", case, "gaps", "audit")["checks"]}
     assert again - {check["gap_id"] for check in audit["checks"]} == {
         f"blindspot:review.promoted_single_dependence_group:{claim_ref['id']}"}, again
     return reviewed, scheduler
@@ -275,7 +275,7 @@ def proof(binary, handoff, workspace=None):
         assert cli.show(case, wrong_claim)["snapshot"] == before
         assert cli.show(case, wrong_claim)["effective_status"]["state"] == "candidate"
         # The read-only audit reports the incompatible-build trial as a comparability gap.
-        audit = cli.call("--case", case, "blindspots")
+        audit = cli.call("--case", case, "gaps", "audit")
         assert audit["snapshot"] == before, audit["snapshot"]
         gap = next(item for item in audit["checks"]
                    if item["check_id"] == "comparability.environment_differs"
@@ -311,7 +311,7 @@ def proof(binary, handoff, workspace=None):
         failure = cli.record(case, op("case.close", dict(closing, retrospective_waived="Attempted waiver")),
                              preconditions=[ref(case)], exit_code=5)
         assert failure["error"]["code"] == "RETROSPECTIVE_REQUIRED"
-        digest = cli.call("--case", case, "retrospective", "--draft")
+        digest = cli.call("--case", case, "review", "retrospective", "--draft")
         assert digest["snapshot"] == point and "recorded work only" in digest["coverage"]
         listed = {item["id"]: item for item in digest["items"]}
         assert listed[f"run.invalid/{unusable}"]["cite"] == unusable, listed
@@ -327,7 +327,7 @@ def proof(binary, handoff, workspace=None):
                                  "support_refs": [], "transfer_limits": "None stated"}])
         rejected = cli.record(case, op("retrospective.record", uncited), exit_code=5)
         assert rejected["error"]["path"].endswith("/lessons/0/support_refs"), rejected
-        assert rejected["error"]["repair"]["argv"][-4:] == ["retrospective", "--draft", "--format", "json"]
+        assert rejected["error"]["repair"]["argv"][-5:] == ["review", "retrospective", "--draft", "--format", "json"]
         # The account starts from the digest's template: the case and snapshot it covers.
         retrospective = dict(digest["record_template"], **{
             "methods_attempted": [{"name": "Compare a slow/control pair and a bounded toggle/reversal"}],
@@ -362,7 +362,7 @@ def proof(binary, handoff, workspace=None):
 
         selected = root / "selector.json"
         selected.write_text(json.dumps(selector(slow, type="json_pointer", pointer="/events/3/text")))
-        evidence = cli.call("--case", case, "evidence", "read", slow["artifact_id"], "--selector-file", str(selected))
+        evidence = cli.call("--case", case, "source", "read", slow["artifact_id"], "--selector-file", str(selected))
         assert evidence["excerpt"]["value"] == "callback returned after 28 seconds"
         assert evidence["content_trust"] == "untrusted_evidence"
         small = cli.create(None, "case.create", {"title": "Was a matched production sample available?"})
@@ -373,7 +373,7 @@ def proof(binary, handoff, workspace=None):
         }), preconditions=[ref(small)])
         waiver = cli.show(small, small)["record"]["body"]["closure"]
         assert waiver["retrospective_waived"] and waiver["retrospective_ref"] is None
-        assert cli.call("check")["structurally_valid"]
+        assert cli.call("workspace", "check")["structurally_valid"]
         return {"case": case, "validated": claim_ref, "blindspot_review": blindspot_review,
                 "handoff": str(handoff), "successor": successor}
 

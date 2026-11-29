@@ -114,8 +114,8 @@ fn synthetic(name: &str, target: &Path) -> PathBuf {
             ] {
                 fs::write(target.join(folder).join("note.md"), text).unwrap();
             }
-            for args in [["vault", "render"], ["repair", "index"]] {
-                let (exit, value) = run(cwd, target, &args);
+            for args in [&["vault", "render"][..], &["workspace", "repair", "index"]] {
+                let (exit, value) = run(cwd, target, args);
                 assert_eq!(exit, 0, "{name} {args:?}: {value}");
             }
         }
@@ -280,7 +280,7 @@ fn warm(cwd: &Path, workspace: &Path) {
         let (exit, brief) = run(cwd, workspace, &["--case", &case, "brief"]);
         assert_eq!(exit, 0, "{brief}");
     }
-    let (_, check) = run(cwd, workspace, &["check"]);
+    let (_, check) = run(cwd, workspace, &["workspace", "check"]);
     assert_eq!(check["structurally_valid"], true, "{check}");
 }
 
@@ -334,6 +334,7 @@ fn note(cwd: &Path, workspace: &Path, case: &str, key: &str) -> (i32, Value) {
             "--case",
             case,
             "note",
+            "add",
             "Checked the clock source",
             "--on",
             case,
@@ -363,7 +364,7 @@ fn every_synthetic_workspace_opens_replays_checks_and_renders_under_this_build()
         let before = canonical(&workspace);
         let notes = human(&workspace);
 
-        let (exit, check) = run(cwd, &workspace, &["check"]);
+        let (exit, check) = run(cwd, &workspace, &["workspace", "check"]);
         assert_eq!(exit, 0, "{name}: {check}");
         assert_eq!(check["structurally_valid"], true, "{name}");
         assert_eq!(
@@ -423,9 +424,9 @@ fn every_synthetic_workspace_opens_replays_checks_and_renders_under_this_build()
 
         // Derived state is rebuilt, never migrated by hand: an index of
         // any earlier version is replaced.
-        let (exit, repaired) = run(cwd, &workspace, &["repair", "index"]);
+        let (exit, repaired) = run(cwd, &workspace, &["workspace", "repair", "index"]);
         assert_eq!(exit, 0, "{name}: {repaired}");
-        let (exit, check) = run(cwd, &workspace, &["check"]);
+        let (exit, check) = run(cwd, &workspace, &["workspace", "check"]);
         assert_eq!(exit, 0, "{name}: {check}");
         assert_eq!(check["index"], "current", "{name}");
 
@@ -439,7 +440,7 @@ fn every_synthetic_workspace_opens_replays_checks_and_renders_under_this_build()
             let (exit, status) = run(cwd, &workspace, &["vault", "status"]);
             assert_eq!(exit, 0, "{name}: {status}");
         }
-        let (exit, plan) = run(cwd, &workspace, &["migrate"]);
+        let (exit, plan) = run(cwd, &workspace, &["workspace", "migrate"]);
         assert_eq!(exit, 0, "{name}: {plan}");
         assert_eq!(plan["status"], "current", "{name}");
         assert_eq!(plan["plan_id"], json!(null));
@@ -481,7 +482,11 @@ fn brief_and_every_read_on_a_workspace_change_no_file() {
                 assert_eq!(exit, 0, "{name} {args:?}: {value}");
             }
         }
-        let mut workspace_reads = vec![vec!["check"], vec!["migrate"], vec!["doctor"]];
+        let mut workspace_reads = vec![
+            vec!["workspace", "check"],
+            vec!["workspace", "migrate"],
+            vec!["workspace", "doctor"],
+        ];
         if workspace.join("vault").is_dir() {
             workspace_reads.push(vec!["vault", "status"]);
         }
@@ -519,14 +524,14 @@ fn a_newer_required_write_format_blocks_every_write_and_says_why_while_reads_wor
 
         let (exit, brief) = run(cwd, &workspace, &["--case", &case, "brief"]);
         assert_eq!(exit, 0, "{name}: {brief}");
-        let (exit, check) = run(cwd, &workspace, &["check"]);
+        let (exit, check) = run(cwd, &workspace, &["workspace", "check"]);
         assert_eq!(exit, 0, "{name}: {check}");
         assert!(issue_codes(&check).contains(&"WORKSPACE_FORMAT_NEWER".to_owned()));
         assert_eq!(check["format"]["write_requires"], 2);
 
         let refusals = [
             note(cwd, &workspace, &case, "blocked-note"),
-            run(cwd, &workspace, &["repair", "index"]),
+            run(cwd, &workspace, &["workspace", "repair", "index"]),
             run(cwd, &workspace, &["vault", "render"]),
             run(
                 cwd,
@@ -575,7 +580,10 @@ fn a_newer_required_write_format_blocks_every_write_and_says_why_while_reads_wor
             None,
         );
         let before = tree(&workspace);
-        for args in [vec!["--case", case.as_str(), "brief"], vec!["check"]] {
+        for args in [
+            vec!["--case", case.as_str(), "brief"],
+            vec!["workspace", "check"],
+        ] {
             let (exit, refused) = run(cwd, &workspace, &args);
             assert_ne!(exit, 0, "{name}: {refused}");
             let message = refused["error"]["message"].as_str().unwrap();
@@ -586,7 +594,7 @@ fn a_newer_required_write_format_blocks_every_write_and_says_why_while_reads_wor
                 "{message}"
             );
         }
-        let (_, doctor) = run(cwd, &workspace, &["doctor"]);
+        let (_, doctor) = run(cwd, &workspace, &["workspace", "doctor"]);
         assert!(
             doctor.to_string().contains("WORKSPACE_FORMAT_NEWER"),
             "{doctor}"
@@ -745,7 +753,7 @@ fn a_migration_runs_its_dry_run_plan_after_a_verified_backup_and_reverses_exactl
         assert!(workspace.join("cache/format-probe").is_file());
         assert!(workspace.join("local/format-probe").is_file());
         assert_eq!(human(&workspace).len(), notes.len());
-        let (exit, check) = run(cwd, &workspace, &["check"]);
+        let (exit, check) = run(cwd, &workspace, &["workspace", "check"]);
         assert_eq!(exit, 0, "{name}: {check}");
         assert_eq!(check["heads"], json!(applied.check.heads));
 
@@ -777,7 +785,7 @@ fn a_migration_runs_its_dry_run_plan_after_a_verified_backup_and_reverses_exactl
         );
         assert_ne!(marker, original["state/workspace.json"]);
         assert_eq!(human(&reversed), notes, "{name}: human notes");
-        let (exit, check) = run(cwd, &reversed, &["check"]);
+        let (exit, check) = run(cwd, &reversed, &["workspace", "check"]);
         assert_eq!(exit, 0, "{check}");
         assert_eq!(check["heads"], json!(applied.check.heads));
         let (exit, noted) = note(cwd, &reversed, &case, "after-reverse");
@@ -817,7 +825,7 @@ fn a_migration_stopped_at_any_step_is_accepted_or_refused_by_check_and_a_retry_f
             Err(Stopped::Interrupted(at)) => assert_eq!(at, step),
             other => panic!("{step:?}: {other:?}"),
         }
-        let (exit, check) = run(cwd, &workspace, &["check"]);
+        let (exit, check) = run(cwd, &workspace, &["workspace", "check"]);
         if marked {
             // Refused clearly, with the command that finishes it, and every
             // write refused meanwhile.
@@ -836,7 +844,7 @@ fn a_migration_stopped_at_any_step_is_accepted_or_refused_by_check_and_a_retry_f
                 refused.to_string().contains("MIGRATION_INCOMPLETE"),
                 "{refused}"
             );
-            let (exit, plan) = run(cwd, &workspace, &["migrate"]);
+            let (exit, plan) = run(cwd, &workspace, &["workspace", "migrate"]);
             assert_eq!(exit, 0, "{plan}");
             assert_eq!(plan["status"], "migration_incomplete");
             let (exit, brief) = run(cwd, &workspace, &["--case", &case, "brief"]);
@@ -854,7 +862,7 @@ fn a_migration_stopped_at_any_step_is_accepted_or_refused_by_check_and_a_retry_f
             assert!(applied.backup_reused, "{step:?}");
         }
         assert_eq!(marker_format(&workspace), finished, "{step:?}");
-        let (exit, check) = run(cwd, &workspace, &["check"]);
+        let (exit, check) = run(cwd, &workspace, &["workspace", "check"]);
         assert_eq!(exit, 0, "{step:?}: {check}");
         let mut now = canonical(&workspace);
         now.remove("state/workspace.json");
@@ -888,7 +896,7 @@ fn a_migration_that_fails_part_way_is_refused_clearly_and_a_retry_finishes() {
     );
     assert!(workspace.join("cache/format-probe").is_file());
     assert!(!workspace.join("local/format-probe").exists());
-    let (exit, check) = run(cwd, &workspace, &["check"]);
+    let (exit, check) = run(cwd, &workspace, &["workspace", "check"]);
     assert_eq!(exit, 6, "{check}");
     assert!(issue_codes(&check).contains(&"MIGRATION_INCOMPLETE".to_owned()));
     let (exit, _) = note(cwd, &workspace, &case, "during-failure");
@@ -897,7 +905,7 @@ fn a_migration_that_fails_part_way_is_refused_clearly_and_a_retry_finishes() {
     let applied = apply_until(&workspace, &registry, &plan_id, None).unwrap();
     assert!(applied.backup_reused);
     assert!(workspace.join("local/format-probe").is_file());
-    let (exit, check) = run(cwd, &workspace, &["check"]);
+    let (exit, check) = run(cwd, &workspace, &["workspace", "check"]);
     assert_eq!(exit, 0, "{check}");
 }
 
@@ -988,7 +996,7 @@ fn a_migration_this_program_does_not_know_is_refused_clearly() {
     );
     warm(cwd, &workspace);
     let before = tree(&workspace);
-    let (exit, plan) = run(cwd, &workspace, &["migrate"]);
+    let (exit, plan) = run(cwd, &workspace, &["workspace", "migrate"]);
     assert_eq!(exit, 0, "{plan}");
     assert_eq!(plan["status"], "migration_incomplete");
     assert!(
@@ -999,10 +1007,10 @@ fn a_migration_this_program_does_not_know_is_refused_clearly() {
     let (exit, applied) = run(
         cwd,
         &workspace,
-        &["migrate", "--apply", "--plan", "mig_elsewhere"],
+        &["workspace", "migrate", "--apply", "--plan", "mig_elsewhere"],
     );
     assert_eq!(exit, 2, "{applied}");
-    let (exit, check) = run(cwd, &workspace, &["check"]);
+    let (exit, check) = run(cwd, &workspace, &["workspace", "check"]);
     assert_eq!(exit, 6, "{check}");
     assert!(issue_codes(&check).contains(&"MIGRATION_INCOMPLETE".to_owned()));
     assert_unchanged(&before, &tree(&workspace), "unchanged");

@@ -285,7 +285,12 @@ fn matches_are_labelled_and_only_recorded_evidence_counts_as_a_source_hit() {
     assert_eq!(workspace.search(&["pool"], 0), found);
     set_index_user_version(&index, 3);
     assert_eq!(workspace.search(&["pool"], 0), found);
-    run(&workspace.root, &["repair", "index", "--json"], None, 0);
+    run(
+        &workspace.root,
+        &["workspace", "repair", "index", "--json"],
+        None,
+        0,
+    );
     assert_eq!(workspace.search(&["pool"], 0), found);
 }
 

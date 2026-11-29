@@ -79,7 +79,15 @@ pub fn archive(cwd: &Path, workspace: &Path, out: &Path) -> Value {
 }
 
 pub fn check(cwd: &Path, workspace: &Path) -> (i32, Value) {
-    run(cwd, &["--workspace", workspace.to_str().unwrap(), "check"])
+    run(
+        cwd,
+        &[
+            "--workspace",
+            workspace.to_str().unwrap(),
+            "workspace",
+            "check",
+        ],
+    )
 }
 
 /// Every file below `root` by relative path, with its bytes; `skip` names

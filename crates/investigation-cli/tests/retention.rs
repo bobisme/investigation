@@ -140,7 +140,7 @@ fn blob(root: &Path, digest: &str) -> std::path::PathBuf {
 }
 
 fn preview(root: &Path, case: &str, artifacts: &[&str]) -> Value {
-    let mut args = vec!["--case", case, "retention", "preview"];
+    let mut args = vec!["--case", case, "workspace", "retention", "preview"];
     args.extend(artifacts);
     let previewed = run(root, &args, None, 0);
     assert_eq!(previewed["result"], "retention_previewed");
@@ -230,7 +230,7 @@ fn identical_bytes_in_two_cases_stay_readable_only_through_the_reference_that_ke
             &[
                 "--case",
                 case,
-                "evidence",
+                "source",
                 "read",
                 artifact,
                 "--selector-file",
@@ -375,7 +375,7 @@ fn identical_bytes_in_two_cases_stay_readable_only_through_the_reference_that_ke
     );
     assert_eq!(first["record"]["body"]["availability"], "retained");
     assert_eq!(fs::read(blob(root, &digest)).unwrap(), stored);
-    let check = run(root, &["check"], None, 0);
+    let check = run(root, &["workspace", "check"], None, 0);
     assert_eq!(check["issues"], json!([]), "{check}");
 
     // A second withdrawal is refused, and the preview says it is already done.
@@ -437,7 +437,7 @@ fn unique_bytes_are_reclaimable_only_when_every_reference_is_withdrawn() {
             "{shown}"
         );
     }
-    let check = run(root, &["check"], None, 0);
+    let check = run(root, &["workspace", "check"], None, 0);
     assert_eq!(check["issues"], json!([]), "{check}");
 }
 
@@ -451,7 +451,7 @@ fn an_adopted_method_packs_bytes_cannot_be_withdrawn() {
     fs::write(root.join("pack.toml"), PACK).unwrap();
     let retained = run(
         root,
-        &["ingest", "--input", "-"],
+        &["source", "ingest", "--input", "-"],
         Some(&json!({
             "schema_version": "inv.ingest.v1", "command_id": "retain-pack", "actor": ACTOR,
             "case_id": case, "source": {"title": "pack", "format": "application/toml"},
@@ -521,6 +521,7 @@ fn an_export_pinned_before_the_withdrawal_copies_no_bytes_through_it() {
         &[
             "--case",
             &case,
+            "source",
             "ingest",
             "--input",
             "envelope.json",
@@ -605,7 +606,7 @@ fn same_digest(root: &Path, case: &str, original: &str) -> Vec<Value> {
 }
 
 fn reclaim(root: &Path, case: &str, artifacts: &[&str], exit: i32) -> Value {
-    let mut args = vec!["--case", case, "retention", "reclaim"];
+    let mut args = vec!["--case", case, "workspace", "retention", "reclaim"];
     args.extend(artifacts);
     run(root, &args, None, exit)
 }
@@ -667,7 +668,7 @@ fn reclamation_removes_shared_bytes_only_after_the_last_reference_is_withdrawn()
         &[
             "--case",
             &case_b,
-            "evidence",
+            "source",
             "read",
             &art_b,
             "--selector-file",
@@ -683,14 +684,14 @@ fn reclamation_removes_shared_bytes_only_after_the_last_reference_is_withdrawn()
     let done = reclaim(root, &case_b, &b_args, 0);
     assert_eq!(digests(&done["reclaimed"]), [digest.as_str()]);
     assert_eq!(done["reclaimed"]["bytes"], SHARED.len());
-    assert_eq!(done["next"][0]["argv"][1], "check");
+    assert_eq!(done["next"][0]["argv"][2], "check");
     assert!(!blob(root, &digest).exists());
     // A retry, from either case, finds the bytes already removed.
     let again = reclaim(root, &case_a, &a_args, 0);
     assert_eq!(digests(&again["already_absent"]), [digest.as_str()]);
     assert_eq!(again["reclaimed"]["digests"], json!([]));
 
-    let check = run(root, &["check"], None, 0);
+    let check = run(root, &["workspace", "check"], None, 0);
     assert_eq!(check["issues"], json!([]), "{check}");
     assert!(check["reclaimed_blobs"].as_u64().unwrap() >= 1);
     // The records keep their digest and size; reads stay refused.
@@ -707,7 +708,7 @@ fn reclamation_removes_shared_bytes_only_after_the_last_reference_is_withdrawn()
         &[
             "--case",
             &case_b,
-            "evidence",
+            "source",
             "read",
             &art_b,
             "--selector-file",
@@ -727,6 +728,7 @@ fn reclamation_removes_shared_bytes_only_after_the_last_reference_is_withdrawn()
             "--read-only",
             "--case",
             &case_b,
+            "workspace",
             "retention",
             "reclaim",
             b_args[0],
@@ -821,15 +823,15 @@ fn finalized_capture_staging_holds_withdrawn_bytes_until_it_is_retired() {
         .unwrap();
     assert_eq!(staged.len(), 1);
     assert!(staged[0].as_str().unwrap().starts_with("state/staging/"));
-    assert_eq!(waiting["next"][0]["argv"][1], "repair");
-    assert_eq!(waiting["next"][1]["argv"][3], "retention");
+    assert_eq!(waiting["next"][0]["argv"][2], "repair");
+    assert_eq!(waiting["next"][1]["argv"][4], "retention");
     assert!(blob(root, &digest).is_file());
 
-    run(root, &["repair", "staging"], None, 0);
+    run(root, &["workspace", "repair", "staging"], None, 0);
     let done = reclaim(root, &case, &[&artifact], 0);
     assert_eq!(digests(&done["reclaimed"]), [digest.as_str()]);
     assert!(!blob(root, &digest).exists());
-    let check = run(root, &["check"], None, 0);
+    let check = run(root, &["workspace", "check"], None, 0);
     assert_eq!(check["issues"], json!([]), "{check}");
 }
 
@@ -881,7 +883,7 @@ fn a_workspace_sweep_is_a_dry_run_until_applied_and_names_no_record() {
 
     // Each refusal changes nothing.
     let sweep = |extra: &[&str], exit: i32| {
-        let mut args = vec!["retention", "reclaim"];
+        let mut args = vec!["workspace", "retention", "reclaim"];
         args.extend(extra);
         run(root, &args, None, exit)
     };
@@ -954,6 +956,7 @@ fn a_workspace_sweep_is_a_dry_run_until_applied_and_names_no_record() {
         planned["next"][0]["argv"],
         json!([
             "investigation",
+            "workspace",
             "retention",
             "reclaim",
             "--all",
@@ -973,7 +976,7 @@ fn a_workspace_sweep_is_a_dry_run_until_applied_and_names_no_record() {
 
     let done = sweep(&["--all", "--apply"], 0);
     assert_eq!(digests(&done["reclaimed"]), [digest.as_str()]);
-    assert_eq!(done["next"][0]["argv"][1], "check");
+    assert_eq!(done["next"][0]["argv"][2], "check");
     assert!(!blob(root, &digest).exists());
     // Bytes no withdrawn reference records are never considered.
     assert!(blob(root, &kept).is_file());
@@ -983,6 +986,6 @@ fn a_workspace_sweep_is_a_dry_run_until_applied_and_names_no_record() {
     let again = sweep(&["--all", "--apply"], 0);
     assert_eq!(digests(&again["already_absent"]), [digest.as_str()]);
     assert_eq!(again["reclaimed"]["digests"], json!([]));
-    let check = run(root, &["check"], None, 0);
+    let check = run(root, &["workspace", "check"], None, 0);
     assert_eq!(check["issues"], json!([]), "{check}");
 }

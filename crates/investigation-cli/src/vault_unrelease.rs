@@ -34,9 +34,9 @@ it. Links in your own notes to the relocated path stop resolving. Releasing
 the path again with release-path undoes this. vault status lists the released
 paths. --dry-run checks the request and writes nothing.
 Examples:
-  investigation --workspace ./casework vault status --format json
-  investigation --workspace ./casework vault unrelease Cases/<case-id>/Questions/<id>.md --dry-run --format json
-Next: investigation --workspace ./casework vault status --format json";
+  investigation --workspace ./casework vault status
+  investigation --workspace ./casework vault unrelease Cases/<case-id>/Questions/<id>.md --dry-run
+Next: investigation --workspace ./casework vault status";
 
 #[derive(clap::Args)]
 pub(crate) struct UnreleaseArgs {

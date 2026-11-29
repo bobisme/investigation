@@ -71,7 +71,7 @@ These merged after the audited binary (`8093f95f`):
 
 ### Gaps, challenge reviews and retrospectives
 
-- **`investigation frontier` is the complete, unranked gap inventory behind `investigation next`.** `investigation blindspots` finds seeded structural gaps and never claims completeness. Evidence: `frontier.rs::frontier_is_the_complete_unranked_inventory_behind_next`; `blindspots.rs::audits_are_bounded_deterministic_pinned_and_schema_valid`; `just acceptance` (blindspot calibration: 26 of 26 seeded gaps detected, 0 completeness claims, [report](2026-11-24-gap-audit/acceptance-report.json)). Rows [Y20]-[Y25], [C10], [B6].
+- **`investigation gaps list` is the complete, unranked gap inventory behind `investigation next`.** `investigation gaps audit` finds seeded structural gaps and never claims completeness. Evidence: `frontier.rs::frontier_is_the_complete_unranked_inventory_behind_next`; `blindspots.rs::audits_are_bounded_deterministic_pinned_and_schema_valid`; `just acceptance` (blindspot calibration: 26 of 26 seeded gaps detected, 0 completeness claims, [report](2026-11-24-gap-audit/acceptance-report.json)). Rows [Y20]-[Y25], [C10], [B6].
 - **A material case cannot close without a Retrospective; the refusal carries its repair.** Lessons never change method packs, prompts or policy on their own. Restricted lessons are not revealed across cases or in public exports. Evidence: `drill_closure.rs::a_material_close_is_refused_with_a_repair_that_leads_to_one_idempotent_batch`; `drill_lesson_transfer.rs`; `lessons.rs`. Rows [Y26]-[Y28].
 
 ### Recording external work
@@ -88,7 +88,7 @@ These merged after the audited binary (`8093f95f`):
   - `just acceptance` (lost and duplicate writes, 33 tests).
 
   Rows [P2]-[P4], [P7], [P10], [C6], [I5], [B16]. For [P3], the after-rebuild case is shown for `start` only.
-- **Journal damage is diagnosed in place, not repaired silently.** Missing or corrupt events, duplicate sequences, hash mismatches and non-canonical bytes are all reported. `investigation repair journal` restores bytes only where a witness proves them (ADR 0016). Rebuilding the index keeps state and receipts. Evidence: `production.rs::replay_reports_duplicate_sequences_and_unknown_versions_in_place`; `canonical_journal.rs`; `journal_repair.rs`; `cli.rs::check_and_index_repair_preserve_receipts`. Rows [P12], [P13], [B10]. [P13] is checked piece by piece, with no single whole-state comparison.
+- **Journal damage is diagnosed in place, not repaired silently.** Missing or corrupt events, duplicate sequences, hash mismatches and non-canonical bytes are all reported. `investigation workspace repair journal` restores bytes only where a witness proves them (ADR 0016). Rebuilding the index keeps state and receipts. Evidence: `production.rs::replay_reports_duplicate_sequences_and_unknown_versions_in_place`; `canonical_journal.rs`; `journal_repair.rs`; `cli.rs::check_and_index_repair_preserve_receipts`. Rows [P12], [P13], [B10]. [P13] is checked piece by piece, with no single whole-state comparison.
 - **Missing bytes stay missing.** A changed external file fails re-verification. Ingest streams large files in bounded memory and keeps their exact bytes. Paths cannot leave the import root. Evidence:
   - `reference_only.rs::a_reference_only_source_reports_source_unavailable_everywhere_it_is_read`;
   - `read_path_hash_tests.rs::an_overwrite_in_place_is_caught_on_the_next_read`;
@@ -160,7 +160,7 @@ Each of these works within the stated limit and no further.
   - Nobody has judged the vault useful with plugins disabled, or read a review copy offline or on a phone.
 
   Rows [V1], [V4], [V11], [V14], [B15]; bn-3d9f, bn-3ijp.
-- **`investigation obsidian setup` previews or applies two named native settings.** It has no uninstall or revert, and applying into a custom configuration folder is untested (preview only) [V15]. No companion exists [V10].
+- **`investigation vault obsidian-setup` previews or applies two named native settings.** It has no uninstall or revert, and applying into a custom configuration folder is untested (preview only) [V15]. No companion exists [V10].
 - **Export audience policy: audit row [V13] is open.**
   - The leak tests pass.
   - The derived-title leak the audit names (bn-31an) is closed, with `export_policy.rs::a_withheld_option_title_never_reaches_a_report_through_a_decision_title`.

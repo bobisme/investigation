@@ -15,7 +15,7 @@ repair.
 
 The same binary, operation catalog, storage and viewer handle all four; only
 optional method cards change. Each walkthrough names the built-in cards that
-apply (read one with `investigation guide NAME`) and the optional example pack
+apply (read one with `investigation method show NAME`) and the optional example pack
 in [`methods/`](../../methods/README.md) that specializes them. Payloads are
 described by `investigation schema OPERATION` and by the published schemas in
 [`schemas/v1/`](../../schemas/v1/).

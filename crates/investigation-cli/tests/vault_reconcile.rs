@@ -1115,6 +1115,12 @@ fn help_teaches_clean_conflicts_and_unrelease_with_examples_and_the_next_step() 
         for needle in needles {
             assert!(help.contains(needle), "{args:?}: {needle}\n{help}");
         }
-        assert!(!help.to_lowercase().contains("obsidian"), "{help}");
+        // The one viewer-specific entry is `vault obsidian-setup` (bn-3dri),
+        // which configures Obsidian; nothing else names a viewer.
+        let neutral: String = help
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("obsidian-setup"))
+            .collect();
+        assert!(!neutral.to_lowercase().contains("obsidian"), "{help}");
     }
 }

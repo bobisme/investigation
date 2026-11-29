@@ -223,7 +223,7 @@ impl Fixture {
             &[
                 "--case",
                 case,
-                "evidence",
+                "source",
                 "read",
                 artifact,
                 "--selector-file",
@@ -712,7 +712,7 @@ fn every_record_type_has_stable_layered_views_and_evidence_stays_opt_in() {
     let corrupt = fixture.evidence_read(&fixture.case, &fixture.text, &fixture.digest, 3);
     assert_eq!(corrupt["ok"], false, "{corrupt}");
     assert!(!corrupt.to_string().contains(PROBE), "{corrupt}");
-    let checked = run(&root, &["check", "--json"], -1);
+    let checked = run(&root, &["workspace", "check", "--json"], -1);
     assert_eq!(checked["ok"], false, "{checked}");
     let refused = fixture.evidence_read(
         &fixture.secret_case,
@@ -757,7 +757,7 @@ fn no_depth_reads_a_restricted_blob() {
         .collect();
     assert!(changed.is_empty(), "{changed:#?}");
 
-    let checked = run(fixture.root(), &["check", "--json"], -1);
+    let checked = run(fixture.root(), &["workspace", "check", "--json"], -1);
     assert_eq!(checked["ok"], false, "{checked}");
     let checked_views = views(&fixture);
     let mut reported = BTreeSet::new();

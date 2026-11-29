@@ -71,10 +71,10 @@ Nothing is inferred from the edited Markdown, and no observed bytes are lost:
 List paths explicitly; there is no \"all\". --dry-run prints the plan and
 writes nothing. Works with the viewer closed.
 Examples:
-  investigation vault conflicts --format json
-  investigation vault reconcile Cases/<case-id>/Questions/<id>.md --disposition preserve-as-note --dry-run --format json
-  investigation vault reconcile Cases/<case-id>/Overview.md --disposition propose-change --field title --value 'Why do lookups stall?' --format json
-Next: investigation vault status --format json";
+  investigation vault conflicts
+  investigation vault reconcile Cases/<case-id>/Questions/<id>.md --disposition preserve-as-note --dry-run
+  investigation vault reconcile Cases/<case-id>/Overview.md --disposition propose-change --field title --value 'Why do lookups stall?'
+Next: investigation vault status";
 
 /// Fields `propose-change` can submit: the case fields `case.amend` changes
 /// one at a time, on the case's Overview note.

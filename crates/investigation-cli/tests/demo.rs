@@ -152,7 +152,7 @@ fn reproduces(scenario: &str) {
     // The disposable index, compared by the replayed state it serves.
     for args in [
         &["brief", "--format", "json"][..],
-        &["check", "--format", "json"][..],
+        &["workspace", "check", "--format", "json"][..],
     ] {
         assert_eq!(
             read(&one, &a, args),
@@ -192,7 +192,10 @@ fn plan_tutorial_path_runs_as_written_and_ends_with_a_decision_record() {
         .nth(1)
         .and_then(|rest| rest.split("\n### ").next())
         .unwrap();
-    let steps = tutorial::parse(section, "notes/plan.md §17.5", "inv");
+    // The plan is a historical record: `check` moved under `workspace`
+    // (bn-3dri).
+    let section = section.replace(" check --format", " workspace check --format");
+    let steps = tutorial::parse(&section, "notes/plan.md §17.5", "inv");
     assert_eq!(steps.len(), 1, "{section}");
     let commands: Vec<Vec<String>> = steps[0]
         .actions

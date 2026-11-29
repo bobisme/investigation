@@ -272,7 +272,7 @@ impl<'a> Inclusion<'a> {
             })
     }
 
-    /// Whether `evidence read` prints the content of Artifact `id` today.
+    /// Whether `source read` prints the content of Artifact `id` today.
     /// It reads for the default (internal) audience and has no override, so
     /// a restricted export can show a record whose bytes no read prints.
     pub fn evidence_read_prints(&self, id: Id) -> bool {

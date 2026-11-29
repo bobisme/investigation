@@ -78,10 +78,10 @@ brief can keep fewer items than the head's brief of the same snapshot; omitted
 counts each one and complete_read_argv reads them all.
 
 Examples:
-  investigation brief --case <ID> --format json
-  investigation brief --case <ID> --level compact --max-bytes 8000 --format json
-  investigation brief --case <ID> --since <TRANSACTION_ID> --format json
-  investigation brief --case <ID> --snapshot 12 --head-hash <DIGEST> --format json";
+  investigation brief --case <ID>
+  investigation brief --case <ID> --level compact --max-bytes 8000
+  investigation brief --case <ID> --since <TRANSACTION_ID>
+  investigation brief --case <ID> --snapshot 12 --head-hash <DIGEST>";
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
@@ -346,7 +346,11 @@ pub fn brief(
         .unwrap_or_else(|| json!({"state":"unknown"}));
     caps.cap("contradiction", &mut contradiction, primary_read);
     let mut gaps = json!(inputs.effective.gaps);
-    caps.cap("gaps", &mut gaps, Some(follow_up(prefix, &["frontier"])));
+    caps.cap(
+        "gaps",
+        &mut gaps,
+        Some(follow_up(prefix, &["gaps", "list"])),
+    );
 
     let output = json!({
         "schema_version":"inv.brief.v0-alpha",

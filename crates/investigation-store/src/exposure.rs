@@ -126,7 +126,7 @@ impl Area {
                 "Canonical retained bytes, shared by every Artifact with this digest in any case. Deleting or rewriting the file makes those Artifacts fail check; withdrawal and classification change use and display, not the bytes."
             }
             Self::Staging => {
-                "Capture staging is recovery material, not cache. repair staging retires it only after its Run is finalized and its bytes are canonical."
+                "Capture staging is recovery material, not cache. workspace repair staging retires it only after its Run is finalized and its bytes are canonical."
             }
             Self::Temporary => {
                 "Leftover of an interrupted write under state/tmp. It is not canonical; remove it only while no command runs."
@@ -138,7 +138,7 @@ impl Area {
                 "Canonical workspace identity or configuration state; it cannot change without failing check."
             }
             Self::Index => {
-                "Disposable projection of the journal, including search text. repair index rebuilds it from the journal and so puts back any text the journal still holds. SQLite can keep removed rows in free pages and its write-ahead log until the file is replaced."
+                "Disposable projection of the journal, including search text. workspace repair index rebuilds it from the journal and so puts back any text the journal still holds. SQLite can keep removed rows in free pages and its write-ahead log until the file is replaced."
             }
             Self::BlobVerdict => {
                 "Disposable cache entry named by a blob digest; it holds the digest and file identity, not the bytes. Deleting it only costs a hash."

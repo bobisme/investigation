@@ -61,4 +61,4 @@ One case.
     - [[Cases/case-1bg/Retrospectives/retro-aek|Retrospective at sequence 75]]: freshness `current`
   - Resume:
     - `investigation --case case-1bg brief --format json`
-    - `investigation --case case-1bg frontier --format json`
+    - `investigation --case case-1bg gaps list --format json`

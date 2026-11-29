@@ -723,7 +723,7 @@ fn head(workspace: &Path, case: &str) -> u64 {
 /// A note committed by another process, and how long the commit took.
 fn note(workspace: &Path, text: &str) -> Duration {
     let at = Instant::now();
-    investigation(workspace, &["note", text]);
+    investigation(workspace, &["note", "add", text]);
     at.elapsed()
 }
 

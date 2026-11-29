@@ -311,10 +311,11 @@ const UNKNOWN_OBSERVATION: &str = "obs-000000000000";
 
 /// The write commands the fuzz sends, by `read_only::EFFECTS` path.
 const FUZZED: &[&str] = &[
-    "observe",
-    "note",
+    "observation add",
+    "note add",
+    "hypothesis add",
     "record",
-    "ingest",
+    "source ingest",
     "source add",
     "start",
     "case new",
@@ -342,15 +343,15 @@ const NOT_CASE_TARGETED: &[(&str, &str)] = &[
         "publishes a verified archive as a new workspace",
     ),
     (
-        "repair index",
+        "workspace repair index",
         "rebuilds the disposable index and records nothing; the fuzz runs it and checks every journal is unchanged",
     ),
     (
-        "repair staging",
+        "workspace repair staging",
         "retires finalized capture staging and records nothing",
     ),
     (
-        "repair journal",
+        "workspace repair journal",
         "restores the witnessed bytes of reformatted journal files across every case and records nothing; it takes no case and changes no content (canonical_journal.rs)",
     ),
     (
@@ -378,11 +379,11 @@ const NOT_CASE_TARGETED: &[(&str, &str)] = &[
         "--apply deletes set-aside edits under local/conflicts/, machine-local bookkeeping; records nothing",
     ),
     (
-        "config set",
+        "workspace config set",
         "rewrites vault_policy.viewer_release in investigation.toml; records nothing",
     ),
     (
-        "config unset",
+        "workspace config unset",
         "removes vault_policy.viewer_release from investigation.toml; records nothing",
     ),
     (
@@ -390,7 +391,7 @@ const NOT_CASE_TARGETED: &[(&str, &str)] = &[
         "writes files outside canonical state and records nothing",
     ),
     (
-        "migrate",
+        "workspace migrate",
         "--apply changes the workspace format; case journals, blobs and IDs are never changed",
     ),
     (
@@ -402,13 +403,40 @@ const NOT_CASE_TARGETED: &[(&str, &str)] = &[
         "changes one file the user names outside any workspace",
     ),
     (
-        "obsidian setup",
+        "vault obsidian-setup",
         "--apply changes the viewer configuration folder and records nothing",
     ),
     (
-        "retrospective",
+        "review retrospective",
         "--consult records a consultation of another case's admitted lesson in --case; lessons::lessons_cross_cases_only_by_admission_and_explicit_consultation covers it",
     ),
+];
+
+/// Noun commands (bn-3dri) the fuzz does not send itself: each selects its
+/// case and resolves its record arguments in `shortcuts::build_operation_payload`,
+/// the path of `observation add`, `note add --on` and `hypothesis add`, which
+/// the fuzz sends.
+const SAME_PATH_AS_FUZZED: &[&str] = &[
+    "observation correct",
+    "observation retract",
+    "hypothesis amend",
+    "hypothesis dispose",
+    "option add",
+    "option amend",
+    "option dispose",
+    "option criterion",
+    "option compare",
+    "assessment add",
+    "assessment retract",
+    "conclusion add",
+    "conclusion request-review",
+    "conclusion validate",
+    "decision propose",
+    "decision accept",
+    "case close",
+    "case pause",
+    "case reopen",
+    "source withdraw",
 ];
 
 /// Commands `read_only::EFFECTS` declares able to write.
@@ -509,7 +537,8 @@ impl Targeting {
                 &[
                     "--case",
                     &case,
-                    "observe",
+                    "observation",
+                    "add",
                     "shared line",
                     "--source",
                     &source,
@@ -622,14 +651,15 @@ impl Targeting {
         };
         let key = self.key();
         match family {
-            "observe" => {
+            "observation add" => {
                 let (source, case) = if variant == 0 {
                     (self.sources[named].clone(), named.to_owned())
                 } else {
                     (self.sources[other].clone(), other.to_owned())
                 };
                 probe.args = strings(&[
-                    "observe",
+                    "observation",
+                    "add",
                     "shared line",
                     "--source",
                     &source,
@@ -638,11 +668,12 @@ impl Targeting {
                 ]);
                 probe.object_case = Some(Some(case));
             }
-            "note --on" => {
+            "note add --on" => {
                 let choice = OBJECTS[variant];
                 let (id, case) = self.object(choice, named, other);
                 probe.args = strings(&[
                     "note",
+                    "add",
                     &format!("Probe {key}"),
                     "--on",
                     &id,
@@ -651,8 +682,20 @@ impl Targeting {
                 ]);
                 probe.object_case = Some(case);
             }
-            "note" => {
-                probe.args = strings(&["note", &format!("Probe {key}"), "--command-id", &key]);
+            "note add" => {
+                probe.args =
+                    strings(&["note", "add", &format!("Probe {key}"), "--command-id", &key]);
+            }
+            "hypothesis add" => {
+                // Records the case question first when the case has none
+                // open, in the same transaction and the same case.
+                probe.args = strings(&[
+                    "hypothesis",
+                    "add",
+                    &format!("Probe {key}"),
+                    "--command-id",
+                    &key,
+                ]);
             }
             "record question.create" => {
                 let case = [named, other][variant];
@@ -680,7 +723,7 @@ impl Targeting {
                 probe.request_case = Some(named.to_owned());
                 probe.object_case = Some(case);
             }
-            "ingest" => {
+            "source ingest" => {
                 let case = [named, other][variant];
                 let file = self.casework.source_file(&key);
                 let manifest = json!({
@@ -688,7 +731,7 @@ impl Targeting {
                     "case_id": case, "source": {"title": format!("Probe {key}")},
                     "paths": [file.display().to_string()],
                 });
-                probe.args = strings(&["ingest", "--input", "-"]);
+                probe.args = strings(&["source", "ingest", "--input", "-"]);
                 probe.stdin = Some(serde_json::to_vec(&manifest).unwrap());
                 probe.request_case = Some(case.to_owned());
             }
@@ -928,6 +971,7 @@ fn every_write_command_is_fuzzed_for_targeting_or_names_no_case() {
         .copied()
         .chain(NOT_CASE_TARGETED.iter().map(|(name, _)| *name))
         .chain(TARGETED_WITHOUT_A_JOURNAL.iter().map(|(name, _)| *name))
+        .chain(SAME_PATH_AS_FUZZED.iter().copied())
         .map(str::to_owned)
         .collect();
     assert_eq!(
@@ -953,9 +997,10 @@ fn every_write_command_is_fuzzed_for_targeting_or_names_no_case() {
 /// parallel, each in its own workspace.
 const SHARDS: [&[(&str, usize)]; 3] = [
     &[
-        ("observe", 2),
-        ("note --on", OBJECTS.len()),
-        ("note", 1),
+        ("observation add", 2),
+        ("note add --on", OBJECTS.len()),
+        ("note add", 1),
+        ("hypothesis add", 1),
         ("source add", 1),
         ("start", 1),
         ("capture append", 1),
@@ -963,7 +1008,7 @@ const SHARDS: [&[(&str, usize)]; 3] = [
     &[
         ("record question.create", 2),
         ("record annotation.add", OBJECTS.len()),
-        ("ingest", 2),
+        ("source ingest", 2),
         ("case new", 1),
     ],
     &[
@@ -1049,7 +1094,7 @@ fn finalize_phase(fuzz: &mut Targeting) {
 /// `repair index` and `vault render`, which name no case, leave every
 /// journal alone.
 fn reconcile_phase(fuzz: &mut Targeting) {
-    fuzz.journal_neutral(&["repair", "index"]);
+    fuzz.journal_neutral(&["workspace", "repair", "index"]);
     let mut selectors = SELECTORS.to_vec();
     fuzz.rng.shuffle(&mut selectors);
     for (index, selector) in selectors.into_iter().enumerate() {
@@ -1151,7 +1196,7 @@ fn targeting_fuzz_shard_2_lands_every_write_in_its_named_case_or_refuses_it() {
 /// names no record; retention::a_workspace_sweep_is_a_dry_run_until_applied_and_names_no_record
 /// covers it.
 const TARGETED_WITHOUT_A_JOURNAL: &[(&str, &str)] = &[(
-    "retention reclaim",
+    "workspace retention reclaim",
     "retention_reclaim_removes_only_bytes_of_the_case_it_names",
 )];
 
@@ -1187,7 +1232,17 @@ fn retention_reclaim_removes_only_bytes_of_the_case_it_names() {
     let [(case_a, art_a, digest_a), (case_b, art_b, digest_b)] =
         <[_; 2]>::try_from(started).unwrap();
     // Withdraw every reference of case A to its bytes, as retention.rs does.
-    let previewed = work.ok(&["--case", &case_a, "retention", "preview", &art_a], None);
+    let previewed = work.ok(
+        &[
+            "--case",
+            &case_a,
+            "workspace",
+            "retention",
+            "preview",
+            &art_a,
+        ],
+        None,
+    );
     let mut references = vec![previewed["references"][0]["artifact_ref"].clone()];
     for held in previewed["held_for_others"]["digests"].as_array().unwrap() {
         references.extend(held["references"].as_array().unwrap().iter().cloned());
@@ -1217,33 +1272,70 @@ fn retention_reclaim_removes_only_bytes_of_the_case_it_names() {
     let mut probes: Vec<(String, Vec<String>)> = vec![
         (
             "no --case among two cases".into(),
-            strings(&["retention", "reclaim", &art_a]),
+            strings(&["workspace", "retention", "reclaim", &art_a]),
         ),
         (
             "the other case".into(),
-            strings(&["--case", &case_b, "retention", "reclaim", &art_a]),
+            strings(&[
+                "--case",
+                &case_b,
+                "workspace",
+                "retention",
+                "reclaim",
+                &art_a,
+            ]),
         ),
         (
             "an unknown case".into(),
-            strings(&["--case", UNKNOWN_CASE, "retention", "reclaim", &art_a]),
+            strings(&[
+                "--case",
+                UNKNOWN_CASE,
+                "workspace",
+                "retention",
+                "reclaim",
+                &art_a,
+            ]),
         ),
         (
             "a malformed case".into(),
-            strings(&["--case", "obs_12345", "retention", "reclaim", &art_a]),
+            strings(&[
+                "--case",
+                "obs_12345",
+                "workspace",
+                "retention",
+                "reclaim",
+                &art_a,
+            ]),
         ),
         (
             "the other case's Artifact".into(),
-            strings(&["--case", &case_a, "retention", "reclaim", &art_b]),
+            strings(&[
+                "--case",
+                &case_a,
+                "workspace",
+                "retention",
+                "reclaim",
+                &art_b,
+            ]),
         ),
         (
             "one Artifact of each case".into(),
-            strings(&["--case", &case_a, "retention", "reclaim", &art_a, &art_b]),
+            strings(&[
+                "--case",
+                &case_a,
+                "workspace",
+                "retention",
+                "reclaim",
+                &art_a,
+                &art_b,
+            ]),
         ),
         (
             "a workspace sweep given a case".into(),
             strings(&[
                 "--case",
                 &case_a,
+                "workspace",
                 "retention",
                 "reclaim",
                 "--all",
@@ -1254,7 +1346,14 @@ fn retention_reclaim_removes_only_bytes_of_the_case_it_names() {
     if shared.len() > "case-".len() {
         probes.push((
             "an ambiguous prefix".into(),
-            strings(&["--case", &shared, "retention", "reclaim", &art_a]),
+            strings(&[
+                "--case",
+                &shared,
+                "workspace",
+                "retention",
+                "reclaim",
+                &art_a,
+            ]),
         ));
     }
     let mut refusals_that_wrote = Vec::new();
@@ -1268,7 +1367,17 @@ fn retention_reclaim_removes_only_bytes_of_the_case_it_names() {
     }
     let journals = work.journals();
     let before = work.files_snapshot();
-    let reclaimed = work.ok(&["--case", &case_a, "retention", "reclaim", &art_a], None);
+    let reclaimed = work.ok(
+        &[
+            "--case",
+            &case_a,
+            "workspace",
+            "retention",
+            "reclaim",
+            &art_a,
+        ],
+        None,
+    );
     assert_eq!(reclaimed["result"], "retention_reclaimed");
     let after = work.files_snapshot();
     let changed: Vec<&PathBuf> = before
@@ -1371,7 +1480,8 @@ fn every_write_command_retried_after_a_lost_response_is_recorded_exactly_once() 
         &[
             "--case",
             &case,
-            "observe",
+            "observation",
+            "add",
             "shared line",
             "--source",
             &source,
@@ -1443,19 +1553,20 @@ fn every_write_command_retried_after_a_lost_response_is_recorded_exactly_once() 
             staged_on: None,
         },
         Retried {
-            command: "ingest",
+            command: "source ingest",
             key: "retry-ingest".into(),
-            args: strings(&["ingest", "--input", "-"]),
+            args: strings(&["source", "ingest", "--input", "-"]),
             stdin: Some(manifest("Retried source")),
-            changed_args: strings(&["ingest", "--input", "-"]),
+            changed_args: strings(&["source", "ingest", "--input", "-"]),
             changed_stdin: Some(manifest("Changed source")),
             staged_on: None,
         },
         Retried {
-            command: "observe",
+            command: "observation add",
             key: "retry-observe".into(),
             args: with_case(&[
-                "observe",
+                "observation",
+                "add",
                 "shared line",
                 "--source",
                 &source,
@@ -1464,7 +1575,8 @@ fn every_write_command_retried_after_a_lost_response_is_recorded_exactly_once() 
             ]),
             stdin: None,
             changed_args: with_case(&[
-                "observe",
+                "observation",
+                "add",
                 "First question",
                 "--source",
                 &source,
@@ -1475,10 +1587,11 @@ fn every_write_command_retried_after_a_lost_response_is_recorded_exactly_once() 
             staged_on: None,
         },
         Retried {
-            command: "note",
+            command: "note add",
             key: "retry-note".into(),
             args: with_case(&[
                 "note",
+                "add",
                 "Check the clock",
                 "--on",
                 &observation,
@@ -1488,6 +1601,7 @@ fn every_write_command_retried_after_a_lost_response_is_recorded_exactly_once() 
             stdin: None,
             changed_args: with_case(&[
                 "note",
+                "add",
                 "Check the setpoint",
                 "--on",
                 &observation,
@@ -1886,7 +2000,8 @@ fn each_ordinary_error_is_resolved_by_following_the_repair_it_returns() {
             &[
                 "--case",
                 &case,
-                "observe",
+                "observation",
+                "add",
                 "shared line",
                 "--source",
                 &source,
@@ -2058,7 +2173,7 @@ fn each_ordinary_error_is_resolved_by_following_the_repair_it_returns() {
         if let Some(selector) = selector {
             args.extend(["--case", selector]);
         }
-        args.extend(["note", "Resume with the controlled build."]);
+        args.extend(["note", "add", "Resume with the controlled build."]);
         workspace_args(&casework, &args)
     };
     let rejected = Rejection::expect(&casework, &root, &note(None), None, "CASE_REQUIRED");
@@ -2343,18 +2458,18 @@ fn architecture_and_research_walkthroughs_need_no_security_abstraction_or_test_r
         // What a successor reads first.
         let mut read = Vec::new();
         for case in &cases {
-            for command in ["brief", "next", "blindspots"] {
-                let args = strings(&[
-                    "--workspace",
-                    &root.display().to_string(),
-                    "--case",
-                    case,
-                    command,
-                    "--format",
-                    "json",
-                ]);
+            for command in [&["brief"][..], &["next"], &["gaps", "audit"]] {
+                let root_text = root.display().to_string();
+                let args = strings(
+                    &[
+                        &["--workspace", root_text.as_str(), "--case", case][..],
+                        command,
+                        &["--format", "json"],
+                    ]
+                    .concat(),
+                );
                 let call = invoke(&root, &args, None);
-                assert!(call.accepted(), "{scenario} {command}: {}", call.body);
+                assert!(call.accepted(), "{scenario} {command:?}: {}", call.body);
                 texts(&call.body, &mut read);
             }
         }

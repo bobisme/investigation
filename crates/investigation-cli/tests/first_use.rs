@@ -91,7 +91,8 @@ fn onboarding_reaches_a_source_and_case_receipt_in_two_further_calls() {
             workspace.to_str().unwrap(),
             "--actor",
             "agent:investigator",
-            "observe",
+            "observation",
+            "add",
             "Driver 4.2 was installed at 09:12",
             "--source",
             source,
@@ -242,7 +243,7 @@ fn an_existing_workspace_gains_an_import_root_through_the_repair() {
     let step = &receipt["next_write"];
     assert_eq!(step["kind"], "record_observation");
     let template = strings(&step["argv"]);
-    assert!(template.contains(&"observe".to_owned()));
+    assert!(template.contains(&"observation".to_owned()) && template.contains(&"add".to_owned()));
     for placeholder in ["STATEMENT", "EXACT TEXT"] {
         assert!(template.contains(&placeholder.to_owned()), "{template:?}");
     }

@@ -1531,7 +1531,7 @@ impl<'n, 'a> Views<'n, 'a> {
                 text,
                 "\nShowing {MAX_ROWS} of {} unresolved gaps. {} lists every gap.",
                 gaps.len(),
-                command("frontier")
+                command("gaps list")
             );
         }
         if resolved > 0 {

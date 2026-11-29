@@ -35,7 +35,7 @@ use crate::{
 const GAP_RECORD_KINDS: &[Kind] = &[Kind::Question, Kind::Assumption, Kind::Objection];
 
 /// The structural audit a blindspot review read. Copy the fields from the
-/// `investigation blindspots` response; its snapshot is the review's
+/// `investigation gaps audit` response; its snapshot is the review's
 /// `audited_snapshot`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -336,7 +336,7 @@ fn reviewed_audit(
     if reviewed.check_version != CHECK_VERSION || reviewed.check_set_digest != digest {
         let mut failure = gate(
             "/audit/check_set_digest",
-            "The audit ran under a different check set. Run investigation blindspots again and review its response.",
+            "The audit ran under a different check set. Run investigation gaps audit again and review its response.",
         );
         failure.error.expected =
             Some(json!({"check_version": CHECK_VERSION, "check_set_digest": digest}));

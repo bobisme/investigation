@@ -32,11 +32,11 @@ head hash is refused. Disclosure follows today's audience state, and lesson
 consultations recorded in other cases are read at their current heads.
 
 Examples:
-  investigation --case <ID> retrospective --format json
-  investigation --case <ID> retrospective --draft --format json
-  investigation --case <ID> retrospective --snapshot 12 --head-hash <DIGEST> --format json
-  investigation --case <ID> retrospective --lessons --format json
-  investigation --case <ID> retrospective --lessons --consult <LESSON> --format json";
+  investigation --case <ID> review retrospective
+  investigation --case <ID> review retrospective --draft
+  investigation --case <ID> review retrospective --snapshot 12 --head-hash <DIGEST>
+  investigation --case <ID> review retrospective --lessons
+  investigation --case <ID> review retrospective --lessons --consult <LESSON>";
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
@@ -88,7 +88,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     let case = select_case(store, global.case.as_deref())?;
     let mut retry = workspace_argv(store.workspace());
     retry.extend(["--case".into(), case.to_string()]);
-    retry.extend(["retrospective", "--draft", "--format", "json"].map(str::to_owned));
+    retry.extend(["review", "retrospective", "--draft", "--format", "json"].map(str::to_owned));
     let pinned = snapshot::resolve(store.case(case)?, &args.snapshot, retry)?;
     let replay = pinned.read();
     let digest = process_digest_disclosed(

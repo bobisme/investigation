@@ -65,9 +65,9 @@ The page follows the case live. While it is open, the server looks at the case's
 Examples:
   investigation web
   investigation web --case case-4fq --no-open
-  investigation web --port 8765 --format json
+  investigation web --port 8765
 
-Next: investigation brief --format json";
+Next: investigation brief";
 
 /// The longest request head the server reads.
 const MAX_HEAD: usize = 16 * 1024;
@@ -799,8 +799,8 @@ pub(crate) fn gather(root: &std::path::Path, case: Id) -> Result<Reads, Failure>
         head_hash.clone(),
     ];
     let next = read(root, case, &["next"], &pin)?;
-    let blindspots = read(root, case, &["blindspots"], &pin)?;
-    let retrospective = read(root, case, &["retrospective"], &pin)?;
+    let blindspots = read(root, case, &["gaps", "audit"], &pin)?;
+    let retrospective = read(root, case, &["review", "retrospective"], &pin)?;
     let mut gaps = Vec::new();
     let mut cursor: Option<String> = None;
     let limits = loop {
@@ -809,10 +809,15 @@ pub(crate) fn gather(root: &std::path::Path, case: Id) -> Result<Reads, Failure>
             Some(cursor) => read(
                 root,
                 case,
-                &["frontier", "--limit", FRONTIER_PAGE, "--cursor", cursor],
+                &["gaps", "list", "--limit", FRONTIER_PAGE, "--cursor", cursor],
                 &[],
             )?,
-            None => read(root, case, &["frontier", "--limit", FRONTIER_PAGE], &pin)?,
+            None => read(
+                root,
+                case,
+                &["gaps", "list", "--limit", FRONTIER_PAGE],
+                &pin,
+            )?,
         };
         gaps.extend(page["gaps"].as_array().cloned().unwrap_or_default());
         match page["next_cursor"].as_str() {
@@ -913,9 +918,9 @@ pub(crate) fn gather(root: &std::path::Path, case: Id) -> Result<Reads, Failure>
     let mut commands: Vec<Value> = [
         vec!["brief", "--level", "deep"],
         vec!["next"],
-        vec!["frontier", "--limit", FRONTIER_PAGE],
-        vec!["blindspots"],
-        vec!["retrospective"],
+        vec!["gaps", "list", "--limit", FRONTIER_PAGE],
+        vec!["gaps", "audit"],
+        vec!["review", "retrospective"],
         vec!["show", "ID", "--depth", "full"],
     ]
     .into_iter()
@@ -934,7 +939,7 @@ pub(crate) fn gather(root: &std::path::Path, case: Id) -> Result<Reads, Failure>
         json!({"argv": argv})
     })
     .collect();
-    commands.push(json!({"argv": ["--workspace", root, "--read-only", "evidence", "read", "ARTIFACT", "--selector-file", "SELECTOR.json"]}));
+    commands.push(json!({"argv": ["--workspace", root, "--read-only", "source", "read", "ARTIFACT", "--selector-file", "SELECTOR.json"]}));
     Ok(Reads {
         meta: json!({
             "workspace": root,

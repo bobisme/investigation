@@ -1274,7 +1274,8 @@
       {
        "$": "case/id"
       },
-      "frontier",
+      "gaps",
+      "list",
       "--rule",
       {
        "$": "compact/gaps/0/recommendations/0/rule_id"
@@ -1317,7 +1318,7 @@
       {
        "$": "case/id"
       },
-      "evidence",
+      "source",
       "read",
       {
        "$": "after/items/0/derivative_id"
@@ -1399,7 +1400,7 @@
        {
         "$": "case/id"
        },
-       "evidence",
+       "source",
        "read",
        {
         "$": "week/items/0/derivative_id"
@@ -1427,7 +1428,7 @@
        {
         "$": "case/id"
        },
-       "evidence",
+       "source",
        "read",
        {
         "$": "week/items/0/derivative_id"
@@ -1455,7 +1456,7 @@
        {
         "$": "case/id"
        },
-       "evidence",
+       "source",
        "read",
        {
         "$": "after/items/0/derivative_id"

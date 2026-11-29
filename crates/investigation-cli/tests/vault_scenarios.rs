@@ -162,7 +162,7 @@ fn assert_overview_agrees(note: &str, brief: &Value, state: &investigation_core:
     // Exact commands to resume from the same store.
     let resume = vault::section(note, "Resume").unwrap();
     let case = brief["case"]["id"].as_str().unwrap();
-    for command in ["brief", "frontier"] {
+    for command in ["brief", "gaps list"] {
         assert!(
             resume.contains(&format!(
                 "`investigation --case {case} {command} --format json`"

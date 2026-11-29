@@ -42,11 +42,11 @@ fn wire_names() -> Vec<&'static str> {
 }
 
 #[derive(clap::Args)]
-#[command(group(ArgGroup::new("selection").required(true).args(["operation", "list"])))]
+#[command(group(ArgGroup::new("selection").args(["operation", "list"])))]
 pub(crate) struct Args {
     /// Operation or wire schema name. Use --list to see the available names.
     operation: Option<String>,
-    /// List available operations by workflow stage.
+    /// List available operations by workflow stage; also what schema with no argument prints.
     #[arg(long)]
     list: bool,
     /// Include reserved operation and wire names along with the active catalog.
@@ -59,13 +59,11 @@ pub(crate) struct Args {
 
 pub(crate) fn describe(args: Args, global: &Global) -> Result<Output, Failure> {
     let catalog = standard_catalog();
-    if args.list {
+    // `schema` alone lists the operations (bn-3dri: agents ran it bare,
+    // usually piped to head, and got a usage error).
+    let Some(name) = args.operation.as_deref().filter(|_| !args.list) else {
         return Ok(list(&catalog, args.include_deferred));
-    }
-    let name = args
-        .operation
-        .as_deref()
-        .expect("clap requires an operation or --list");
+    };
     if let Some(schema) = crate::capture_schema::schema(name) {
         return Ok(if args.schema_only {
             raw(schema)
@@ -80,25 +78,27 @@ pub(crate) fn describe(args: Args, global: &Global) -> Result<Output, Failure> {
             let purpose = match name {
                 "record" => "Submit a transaction with investigation record --input FILE.",
                 "receipt" => "Inspect the result of an accepted transaction.",
-                "ingest" => "Retain original source bytes with investigation ingest --input FILE.",
+                "ingest" => {
+                    "Retain original source bytes with investigation source ingest --input FILE."
+                }
                 "ingest-receipt" => "Inspect the receipt and retained items from ingest or start.",
                 "evidence-selector" => {
-                    "Choose a digest-bound selection for investigation evidence read."
+                    "Choose a digest-bound selection for investigation source read."
                 }
                 "producer-run" => {
-                    "Record one completed producer run with investigation ingest --input ENVELOPE."
+                    "Record one completed producer run with investigation source ingest --input ENVELOPE."
                 }
                 "producer-run-receipt" => {
                     "Inspect the Run, retained items and outcomes from a producer-run ingest."
                 }
                 "audit" => {
-                    "Read the response of investigation blindspots, a read-only structural audit."
+                    "Read the response of investigation gaps audit, a read-only structural audit."
                 }
                 "export-manifest" => {
                     "Read export-manifest.json, written last into every directory investigation export creates."
                 }
                 "producer-bundle" => {
-                    "Read producer-bundle.json from investigation export --kind producer-bundle, or re-import it with investigation ingest --input."
+                    "Read producer-bundle.json from investigation export --kind producer-bundle, or re-import it with investigation source ingest --input."
                 }
                 "dry-run" => {
                     "Read the would-be receipt that a write given --dry-run returns without committing."
@@ -307,7 +307,7 @@ fn list(catalog: &Catalog, include_deferred: bool) -> Output {
         .collect();
     let wire_schemas = wire_names();
     text.push(format!("wire  {}", wire_schemas.join(", ")));
-    text.push("Inspect: investigation schema OPERATION --format json".into());
+    text.push("Inspect: investigation schema OPERATION".into());
     let stages: Vec<_> = groups
         .into_iter()
         .map(|(stage, operations)| json!({"stage": stage, "operations": operations}))

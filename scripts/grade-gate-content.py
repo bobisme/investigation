@@ -439,7 +439,7 @@ class Builder:
             "reversal_conditions": [{"option_ref": o, "condition": c, "assumption_ref": assumption} for o, c in zip(options, conditions)]}}])
 
     def retrospective(self, lessons, reason=None):
-        draft = self.cli.json(["--case", self.case, "retrospective", "--draft"], actor="agent:rehearsal")
+        draft = self.cli.json(["--case", self.case, "review", "retrospective", "--draft"], actor="agent:rehearsal")
         cite = self.question["id"]
         full = [dict(lesson, support_refs=[cite] if lesson.get("support_refs") is None else lesson["support_refs"],
                      transfer_limits=lesson.get("transfer_limits", "One synthetic case.")) for lesson in lessons]

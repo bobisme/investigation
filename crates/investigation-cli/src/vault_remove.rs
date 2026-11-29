@@ -31,9 +31,9 @@ outside the managed prefix is touched, and the prefix folder is removed only
 when it is left empty. The workspace journal is unchanged; vault render
 projects the casebook again. --dry-run lists what would happen.
 Examples:
-  investigation vault remove --dry-run --format json
-  investigation vault remove --format json
-Next: investigation vault status --format json";
+  investigation vault remove --dry-run
+  investigation vault remove
+Next: investigation vault status";
 
 #[derive(clap::Args)]
 pub(crate) struct RemoveArgs {

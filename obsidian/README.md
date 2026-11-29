@@ -58,10 +58,10 @@ each result:
 
 | Check | What passes |
 |---|---|
-| `cli.version`, `profile.resolution` | `version` names a release, and `investigation doctor --viewer-release RELEASE` resolves it to the optional features |
+| `cli.version`, `profile.resolution` | `version` names a release, and `investigation workspace doctor --viewer-release RELEASE` resolves it to the optional features |
 | `vault.target`, `vault.unchanged` | `vault=investigation-ui-check vault info=path` is exactly the prepared folder, whose files still hold their prepared bytes |
 | `plugins.community_disabled` | `plugins:enabled filter=community` is empty (Restricted Mode is only read, never toggled) |
-| `setup.*` | `investigation obsidian setup` previews the two keys and writes nothing; `--apply` changes only those keys of `app.json` and no other file of `.obsidian` (except the viewer's own `workspace.json`); after `reload` the viewer keeps both and creates a new link as a vault-root wikilink; a second apply changes nothing |
+| `setup.*` | `investigation vault obsidian-setup` previews the two keys and writes nothing; `--apply` changes only those keys of `app.json` and no other file of `.obsidian` (except the viewer's own `workspace.json`); after `reload` the viewer keeps both and creates a new link as a vault-root wikilink; a second apply changes nothing |
 | `viewer.files`, `notes.open`, `notes.aliases` | the viewer lists every prepared file; one note of each generated type opens as Markdown; each title alias is reported |
 | `links.anchors` | every excerpt anchor a link names is in the viewer's block cache |
 | `bases.rows` | `base:query path=... view=... format=paths` of each Base returns exactly the rows of its static table |
@@ -114,14 +114,14 @@ When the gate has passed on a release, record that release in `compatibility-pro
 The renderer can plan one native Base beside each static table view, at
 `Cases/<case-id>/Views/<view>.base`. The comparison matrix is the exception: it
 stays a static table in v1 (plan §12.5). Bases are optional, and they are off
-by default. To turn them on, state the viewer release with `config set`,
+by default. To turn them on, state the viewer release with `workspace config set`,
 which refuses a release outside the profile's supported range and writes
-nothing then; `config unset` turns them off again. The next render adds or
+nothing then; `workspace config unset` turns them off again. The next render adds or
 removes the files:
 
 ```sh
-investigation --workspace ./casework config set vault_policy.viewer_release 1.15.1 --format json
-investigation --workspace ./casework vault render --format json
+investigation --workspace ./casework workspace config set vault_policy.viewer_release 1.15.1
+investigation --workspace ./casework vault render
 ```
 
 The command writes this key of the workspace's `investigation.toml`:
@@ -197,7 +197,7 @@ casebook into a vault you already have, name that vault and one folder in it
 when you create the workspace, or run the same command on an existing one:
 
 ```sh
-investigation init ./casework --existing-vault ~/Notes --managed-prefix Investigation --format json
+investigation init ./casework --existing-vault ~/Notes --managed-prefix Investigation
 ```
 
 `--managed-prefix` defaults to `Investigation`. The command checks the
@@ -280,10 +280,10 @@ Changing the managed prefix renames and moves nothing. Remove the projection
 under the current setting, write the new one, then render:
 
 ```sh
-investigation --workspace ./casework vault remove --dry-run --format json
-investigation --workspace ./casework vault remove --format json
-investigation init ./casework --existing-vault ~/Notes --managed-prefix Projects/Investigation --format json
-investigation --workspace ./casework vault render --format json
+investigation --workspace ./casework vault remove --dry-run
+investigation --workspace ./casework vault remove
+investigation init ./casework --existing-vault ~/Notes --managed-prefix Projects/Investigation
+investigation --workspace ./casework vault render
 ```
 
 Generated files you edited survive the removal and stay owned, so the init
@@ -315,7 +315,7 @@ Generated notes also carry the viewer's own `aliases` and `tags` lists.
 
 ## Setup preview
 
-`investigation obsidian setup --vault PATH` shows, and only with `--apply`
+`investigation vault obsidian-setup --vault PATH` shows, and only with `--apply`
 writes, a few native viewer settings in the vault's configuration folder. It
 is for the native baseline only: it never installs, enables or disables a
 plugin, never changes Restricted Mode, and never opens `community-plugins.json`,

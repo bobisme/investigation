@@ -97,7 +97,7 @@ fn ingest_by_absolute_path_records_no_local_path_anywhere() {
     let absolute = root.join("spec.txt");
     let receipt = run(
         &root,
-        &["ingest", "--input", "-", "--json"],
+        &["source", "ingest", "--input", "-", "--json"],
         Some(&json!({
             "schema_version":"inv.ingest.v1","command_id":"abs","actor":ACTOR,"case_id":case,
             "source":{"title":"spec","format":"text/plain"},"paths":[absolute],
@@ -111,7 +111,7 @@ fn ingest_by_absolute_path_records_no_local_path_anywhere() {
     // the absolute path verbatim. It is not rewritten, only never shown.
     let legacy = run(
         &root,
-        &["ingest", "--input", "-", "--json"],
+        &["source", "ingest", "--input", "-", "--json"],
         Some(&json!({
             "schema_version":"inv.ingest.v1","command_id":"old","actor":ACTOR,"case_id":case,
             "source":{"title":"legacy","format":"text/plain",

@@ -521,7 +521,7 @@ fn reference_body(
         .map_err(|_| integrity("Invalid canonical Artifact record."))?;
     if body.availability != ArtifactAvailability::External || body.external.is_none() {
         return Err(invalid(
-            "Only a reference-only Artifact (availability external) can be reverified. Retained bytes are verified by investigation check.",
+            "Only a reference-only Artifact (availability external) can be reverified. Retained bytes are verified by investigation workspace check.",
             "/reverify/artifact_ref",
         )
         .with_argv(show_argv(reference.id, case_id)));

@@ -34,13 +34,13 @@ release-path) or goes, the node shows as missing: re-point or delete it, or
 copy the current map to a new name.
 In existing-vault mode, Boards/ is the one inside the managed prefix, and
 the copy's file nodes carry the prefix.
-The map needs a stated viewer release (investigation config set
+The map needs a stated viewer release (investigation workspace config set
 vault_policy.viewer_release RELEASE; config list shows the supported range)
 and a vault rendered at the current snapshot.
 Examples:
-  investigation vault copy-map --to Boards/my-map.canvas --format json
+  investigation vault copy-map --to Boards/my-map.canvas
   investigation vault copy-map --case CASE_ID --to Boards/rival-map.canvas
-Next: investigation vault status --format json";
+Next: investigation vault status";
 
 #[derive(clap::Args)]
 pub(crate) struct CopyMapArgs {
@@ -78,7 +78,13 @@ fn failure(store: &Store, error: CopyMapError) -> Failure {
             ))
             .with_argv(argv(
                 workspace,
-                &["config", "set", "vault_policy.viewer_release", release],
+                &[
+                    "workspace",
+                    "config",
+                    "set",
+                    "vault_policy.viewer_release",
+                    release,
+                ],
             ))
         }
         CopyMapError::NothingToPlace => invalid(

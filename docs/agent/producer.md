@@ -1,4 +1,4 @@
-<!-- inv.producer-onboarding.v2 -->
+<!-- inv.producer-onboarding.v3 -->
 # Record a program run (producer onboarding)
 
 Read this if you write a program that runs something and want its run recorded. You need no investigation method, case or hypothesis. You send JSON to the `investigation` command and read JSON back. The protocol is `inv.capture.v1`. Any language works; use an argument array, never a shell string. The complete contract is in the repository file `docs/recording.md`. This page is enough to build a working producer.
@@ -109,12 +109,12 @@ The response holds `handles`, one entry per handle (without `--handle`, every un
 
 ## 4. Late items and failures of the recorder
 
-- After the seal, `append` and `attach` return `REVISION_CONFLICT` at `/handle`. Do not retry them. Late bytes are linked later with `run.reconcile` after an `ingest` of the late file into the case; they never enter the sealed manifest.
+- After the seal, `append` and `attach` return `REVISION_CONFLICT` at `/handle`. Do not retry them. Late bytes are linked later with `run.reconcile` after a `source add` or `source ingest` of the late file into the case; they never enter the sealed manifest.
 - If your policy requires durable recording and `begin` fails, start no new effectful unit. If the recorder fails midrun, keep a bounded local spool of unsent requests and replay them with the same keys when it returns. Investigation does not enforce this; it is your obligation.
 - After finalization, `investigation receipt KEY --actor ACTOR` looks up the original receipt.
 
 ## 5. Check your producer
 
-Implement the `inv.producer-adapter.v1` interface (`describe`, `run`, `resume`) and run `python3 scripts/run-conformance.py --bin BIN --producer COMMAND` from the repository. The Python example `examples/python-producer/producer.py` and the Rust example `examples/rust-producer` pass it. If you already hold a finished run in the `inv.producer-run.v1` envelope, `investigation ingest --input FILE` records it in one step.
+Implement the `inv.producer-adapter.v1` interface (`describe`, `run`, `resume`) and run `python3 scripts/run-conformance.py --bin BIN --producer COMMAND` from the repository. The Python example `examples/python-producer/producer.py` and the Rust example `examples/rust-producer` pass it. If you already hold a finished run in the `inv.producer-run.v1` envelope, `investigation source ingest --input FILE` records it in one step.
 
 To move an existing journal onto this recorder, read `investigation docs migration`.

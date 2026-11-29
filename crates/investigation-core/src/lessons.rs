@@ -292,6 +292,7 @@ fn source_argv(case: Id) -> Vec<String> {
         PROGRAM_NAME,
         "--case",
         &case.to_string(),
+        "review",
         "retrospective",
         "--format",
         "json",

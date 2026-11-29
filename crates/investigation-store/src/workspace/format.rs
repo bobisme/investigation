@@ -213,6 +213,7 @@ impl WorkspaceFormat {
         let migrate = |apply: bool| {
             let mut argv = vec![
                 investigation_core::PROGRAM_NAME.to_owned(),
+                "workspace".to_owned(),
                 "migrate".to_owned(),
             ];
             if apply {

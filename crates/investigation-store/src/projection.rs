@@ -909,7 +909,7 @@ fn remove_companions(path: &Path) -> Result<(), Failure> {
 
 /// Keep only the newest revision's text for a record. The index is a
 /// downstream copy of journal text: retention or purge of canonical text must
-/// be followed by `repair index`, which rebuilds it from what remains.
+/// be followed by `workspace repair index`, which rebuilds it from what remains.
 fn replace_search_text(
     tx: &Connection,
     case_id: &str,
@@ -1013,10 +1013,17 @@ fn index_failure(reason: &'static str) -> Failure {
 }
 
 fn repair_argv() -> Vec<String> {
-    ["investigation", "repair", "index", "--format", "json"]
-        .into_iter()
-        .map(str::to_owned)
-        .collect()
+    [
+        "investigation",
+        "workspace",
+        "repair",
+        "index",
+        "--format",
+        "json",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect()
 }
 
 #[cfg(test)]

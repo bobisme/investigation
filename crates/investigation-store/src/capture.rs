@@ -668,7 +668,7 @@ pub(crate) fn staging_is_own(binding: &CaptureBinding, run_id: Id) -> Result<(),
         return Ok(());
     }
     Err(integrity(format!(
-        "The capture binding of {run_id} names a staging directory other than its own, so no staging path was opened. Run {PROGRAM_NAME} check."
+        "The capture binding of {run_id} names a staging directory other than its own, so no staging path was opened. Run {PROGRAM_NAME} workspace check."
     )))
 }
 

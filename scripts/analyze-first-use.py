@@ -27,8 +27,12 @@ GLOBAL_FLAG = {"--read-only", "--no-color", "--no-pager", "--json", "-v", "-vv",
 COMMANDS = {"init", "record", "ingest", "start", "evidence", "capture", "schema", "onboard", "docs", "next",
             "frontier", "blindspots", "guide", "method", "receipt", "show", "brief", "explain", "review-packet",
             "retrospective", "calibration", "search", "exposure", "check", "repair", "vault", "export", "config",
-            "doctor", "integration", "observe", "note", "case", "source", "help", "version", "--help"}
-GROUPS = {"evidence", "capture", "method", "repair", "vault", "integration", "case", "source", "config", "doctor"}
+            "doctor", "integration", "observe", "note", "case", "source", "help", "version", "--help",
+            # bn-3dri groups; the old names above stay for earlier transcripts.
+            "gaps", "review", "workspace", "observation", "hypothesis", "option", "assessment", "conclusion",
+            "decision"}
+GROUPS = {"evidence", "capture", "method", "repair", "vault", "integration", "case", "source", "config", "doctor",
+          "gaps", "review", "workspace", "observation", "hypothesis", "option", "assessment", "conclusion", "decision"}
 SHELL_OPERATORS = {"|", "||", "&&", ";", "&", ">", ">>", "2>&1", "2>/dev/null", "<"}
 REPAIR = re.compile(r"^(?:Retry or inspect with|See) (investigation .+)$", re.M)
 REASON = re.compile(r"\b([A-Z][A-Z0-9]*(?:_[A-Z0-9]+){2,})\b")

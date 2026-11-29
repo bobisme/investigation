@@ -267,9 +267,25 @@ fn scenario_archives_verify_offline_and_restore_to_the_same_state_and_receipts()
         // check passes there and an old command finds its receipt.
         let restored = root.join(format!("{scenario}-restored"));
         restore_into(&out, &manifest, &index, &restored, true).unwrap();
-        let (exit, checked) = run(root, &["--workspace", restored.to_str().unwrap(), "check"]);
+        let (exit, checked) = run(
+            root,
+            &[
+                "--workspace",
+                restored.to_str().unwrap(),
+                "workspace",
+                "check",
+            ],
+        );
         assert_eq!(exit, 0, "{checked}");
-        let (_, original) = run(root, &["--workspace", workspace.to_str().unwrap(), "check"]);
+        let (_, original) = run(
+            root,
+            &[
+                "--workspace",
+                workspace.to_str().unwrap(),
+                "workspace",
+                "check",
+            ],
+        );
         assert_eq!(checked["heads"], original["heads"]);
         assert_eq!(replayed(&restored), replayed(&workspace));
         assert_eq!(

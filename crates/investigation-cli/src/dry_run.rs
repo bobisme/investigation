@@ -24,7 +24,7 @@ use crate::{Output, display_argv};
 
 /// Help for every `--dry-run` flag.
 pub(crate) const HELP: &str =
-    "Validate against the current snapshot and print the would-be receipt; commit nothing.";
+    "Validate against the current snapshot and print the would-be receipt; commit nothing";
 
 /// The first warning of a dry-run response, by the commit's result.
 const PLANNED: &str = "Dry run: nothing was committed. The transaction ID, record IDs and snapshot are a plan's; the commit assigns its own.";
@@ -168,8 +168,8 @@ mod tests {
         );
         // After `--` an argument is an operand, even one spelled like the flag.
         assert_eq!(
-            commit_argv(os(&["x", "note", "--dry-run", "--", "--dry-run"])),
-            ["investigation", "note", "--", "--dry-run"]
+            commit_argv(os(&["x", "note", "add", "--dry-run", "--", "--dry-run"])),
+            ["investigation", "note", "add", "--", "--dry-run"]
         );
     }
 }

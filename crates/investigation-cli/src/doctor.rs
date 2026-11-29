@@ -65,15 +65,15 @@ a workspace it cannot use is reported as a finding with exit status 0.
 --viewer-release RELEASE adds how the bundled viewer compatibility profile
 resolves a release you state (doctor never probes a viewer to find it).
 Examples:
-  investigation doctor --format json
-  investigation doctor --viewer-release 1.15.1 --format json
-  investigation doctor bundle --preview --format json";
+  investigation workspace doctor
+  investigation workspace doctor --viewer-release 1.15.1
+  investigation workspace doctor bundle --preview";
 
 const BUNDLE_HELP: &str = "\
 Lists exactly what a redacted troubleshooting archive would hold. Evidence
 content, credentials and local paths are excluded. This build writes no archive
 and uploads nothing; --preview is required.
-Example: investigation doctor bundle --preview --format json";
+Example: investigation workspace doctor bundle --preview";
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
@@ -536,7 +536,11 @@ fn workspace_health(
                     check_step(&issue.code, issue.repair.is_some()),
                 );
                 finding.objects = issue.objects;
-                finding.repair.argv = Some(issue.repair.unwrap_or_else(|| argv(&["check"])));
+                finding.repair.argv = Some(
+                    issue
+                        .repair
+                        .unwrap_or_else(|| argv(&["workspace", "check"])),
+                );
                 findings.push(finding);
             }
             if report.structurally_valid {
@@ -553,7 +557,7 @@ fn workspace_health(
                     failure.error.message,
                     "Another process holds the commit lock. Wait for it to finish and run doctor again.",
                 )
-                .argv(argv(&["doctor"])),
+                .argv(argv(&["workspace", "doctor"])),
             );
         }
         Err(failure) => {
@@ -562,9 +566,9 @@ fn workspace_health(
                     Severity::Error,
                     "CHECK_FAILED",
                     failure.error.message,
-                    "Run investigation check for the integrity details; doctor changes nothing.",
+                    "Run investigation workspace check for the integrity details; doctor changes nothing.",
                 )
-                .argv(argv(&["check"])),
+                .argv(argv(&["workspace", "check"])),
             );
         }
     }
@@ -590,10 +594,10 @@ fn check_step(code: &str, has_argv: bool) -> &'static str {
             "Retry any uncertain command with the same actor and command ID; check verified the current heads."
         }
         "MIGRATION_INCOMPLETE" => {
-            "Run investigation migrate to see the plan, then finish it with migrate --apply and the same plan ID, or restore the backup it names with archive restore."
+            "Run investigation workspace migrate to see the plan, then finish it with workspace migrate --apply and the same plan ID, or restore the backup it names with archive restore."
         }
         "MIGRATION_AVAILABLE" => {
-            "Nothing migrates on its own. Run investigation migrate for the dry run before you decide."
+            "Nothing migrates on its own. Run investigation workspace migrate for the dry run before you decide."
         }
         "WORKSPACE_FORMAT_NEWER" => {
             "A newer program wrote this workspace; this one reads it and refuses writes. Use the newer program to write here."
@@ -1127,7 +1131,7 @@ mod tests {
     #[test]
     fn redaction_replaces_private_locations_and_elides_other_local_paths() {
         let mut value = json!({
-            "argv": ["investigation", "--workspace", "/srv/cases/w", "check"],
+            "argv": ["investigation", "--workspace", "/srv/cases/w", "workspace", "check"],
             "reason": "cannot read /home/someone/notes.txt or /srv/cases/w/state",
         });
         redact(

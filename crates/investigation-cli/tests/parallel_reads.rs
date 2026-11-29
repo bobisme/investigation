@@ -61,7 +61,7 @@ fn parallel_reads_answer_while_another_read_holds_the_lock_past_the_wait() {
         vec!["show", &case, "--depth", "full"],
         vec!["brief"],
         vec!["next"],
-        vec!["frontier"],
+        vec!["gaps", "list"],
         vec!["receipt", &key, "--actor", "agent:t"],
     ]
     .into_iter()

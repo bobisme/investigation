@@ -126,7 +126,7 @@ fn hypothesis_guide(root: &Path) -> (Value, Value) {
 fn guide_and_method_list_work_outside_a_workspace() {
     let temporary = tempfile::tempdir().unwrap();
     let cwd = temporary.path();
-    let guide = run(cwd, &["guide", "blindspot", "--json"], None, 0);
+    let guide = run(cwd, &["method", "show", "blindspot", "--json"], None, 0);
     assert_eq!(guide["result"], "guide_shown");
     assert_eq!(guide["case_id"], Value::Null);
     assert_eq!(guide["guide"]["content_trust"], "method_guidance");
@@ -142,7 +142,7 @@ fn guide_and_method_list_work_outside_a_workspace() {
     assert_eq!(guide["guide"]["card"]["name"], "blindspot");
     assert!(guide["guide"]["card"]["body"]["record"].is_string());
 
-    let missing = run(cwd, &["guide", "blindspt", "--json"], None, 3);
+    let missing = run(cwd, &["method", "show", "blindspt", "--json"], None, 3);
     assert_eq!(missing["error"]["code"], "UNKNOWN_REFERENCE");
     assert_eq!(missing["error"]["actual"]["close_matches"][0], "blindspot");
     follow(cwd, &missing["error"]["repair"]["argv"], 0);
@@ -166,7 +166,7 @@ fn guide_and_method_list_work_outside_a_workspace() {
     // the unselected, undiscovered case.
     let failure = run(
         cwd,
-        &["--case", "case_0", "guide", "blindspot", "--json"],
+        &["--case", "case_0", "method", "show", "blindspot", "--json"],
         None,
         3,
     );
@@ -239,7 +239,7 @@ fn next_carries_one_card_and_only_pinned_packs_supply_guidance() {
     });
     let retained = run(
         root,
-        &["ingest", "--input", "-", "--json"],
+        &["source", "ingest", "--input", "-", "--json"],
         Some(&manifest),
         0,
     );
@@ -250,11 +250,11 @@ fn next_carries_one_card_and_only_pinned_packs_supply_guidance() {
         (guide["card"].as_str(), guide["pack_id"].as_str()),
         (Some("discriminate"), Some("general"))
     );
-    let missing = run(root, &["guide", "weigh", "--json"], None, 3);
+    let missing = run(root, &["method", "show", "weigh", "--json"], None, 3);
     assert_eq!(missing["error"]["code"], "UNKNOWN_REFERENCE");
     run(
         root,
-        &["guide", "weigh", "--pack", "local-notes", "--json"],
+        &["method", "show", "weigh", "--pack", "local-notes", "--json"],
         None,
         3,
     );
@@ -281,9 +281,9 @@ fn next_carries_one_card_and_only_pinned_packs_supply_guidance() {
     assert_eq!(guide["pack_digest"], json!(digest));
     let shown = follow(root, &guide["argv"], 0);
     assert_eq!(shown["guide"]["pack"]["digest"], json!(digest));
-    let shown = run(root, &["guide", "weigh", "--json"], None, 0);
+    let shown = run(root, &["method", "show", "weigh", "--json"], None, 0);
     assert_eq!(shown["guide"]["pack"]["pack_id"], "local-notes");
-    let general = run(root, &["guide", "discriminate", "--json"], None, 0);
+    let general = run(root, &["method", "show", "discriminate", "--json"], None, 0);
     assert_eq!(general["guide"]["pack"]["pack_id"], "general");
     let list = run(root, &["method", "list", "--json"], None, 0);
     assert_eq!(list["packs"][1]["pack_id"], "local-notes");
@@ -312,7 +312,7 @@ fn next_carries_one_card_and_only_pinned_packs_supply_guidance() {
     assert!(card_names(&list).iter().all(|(pack, _)| pack == "general"));
     let refused = run(
         root,
-        &["guide", "weigh", "--pack", "local-notes", "--json"],
+        &["method", "show", "weigh", "--pack", "local-notes", "--json"],
         None,
         3,
     );

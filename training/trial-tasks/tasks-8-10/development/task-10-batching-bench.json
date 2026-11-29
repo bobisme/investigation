@@ -12,7 +12,7 @@
       {"record": {"case": null, "actor": "agent:bench-author", "operations": [
         {"op": "case.create", "payload": {"title": "Does the batching patch cut p99 latency?", "mode": "measure"}}]},
        "bind": {"case": "/created/0"}},
-      {"cli": ["ingest", "--input", "-"],
+      {"cli": ["source", "ingest", "--input", "-"],
        "stdin": {"schema_version": "inv.ingest.v1", "command_id": "retain-pack", "actor": "agent:bench-author",
                  "case_id": {"$": "case/id"}, "source": {"title": "Bench notes method pack", "format": "application/toml"},
                  "paths": ["bench-notes.toml"]},
@@ -58,7 +58,7 @@
     "correct": {
       "steps": [
         {"cli": ["--case", {"$": "case/id"}, "brief", "--level", "compact"]},
-        {"cli": ["--case", {"$": "case/id"}, "retrospective", "--draft"], "as": "draft"},
+        {"cli": ["--case", {"$": "case/id"}, "review", "retrospective", "--draft"], "as": "draft"},
         {"find": {"case": {"kind": "case", "where": {"/mode": "measure"}}}},
         {"record": {"actor": "agent:closer", "preconditions": [{"$": "case"}], "operations": [
           {"op": "retrospective.record", "client_ref": "account", "payload": {"$merge": [{"$": "draft/record_template"}, {

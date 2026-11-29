@@ -133,7 +133,7 @@ fn catalog_shortcuts_use_the_same_validated_envelopes_and_receipts() {
     let ingest = run(root, &source_args, None, 0);
     let again = run(
         root,
-        &["ingest", "--input", "-", "--json"],
+        &["source", "ingest", "--input", "-", "--json"],
         Some(&manifest),
         0,
     );
@@ -142,7 +142,8 @@ fn catalog_shortcuts_use_the_same_validated_envelopes_and_receipts() {
 
     let source = ingest["items"][0]["source_id"].as_str().unwrap();
     let observe = [
-        "observe",
+        "observation",
+        "add",
         "The callback waited.",
         "--source",
         source,
@@ -171,6 +172,7 @@ fn catalog_shortcuts_use_the_same_validated_envelopes_and_receipts() {
     let command = invocation(root)
         .args([
             "note",
+            "add",
             "Inspect the matching control.",
             "--on",
             subject,
@@ -229,7 +231,7 @@ fn w01_handoff_fixture_replays_into_a_public_bounded_brief() {
     .unwrap();
     let ingest = run(
         root,
-        &["ingest", "--input", "manifest.json", "--json"],
+        &["source", "ingest", "--input", "manifest.json", "--json"],
         None,
         0,
     );
@@ -381,7 +383,7 @@ fn start_receipt_survives_process_exit_and_reindex_without_the_original_input() 
             })
     );
     fs::remove_file(root.join("cache/index.sqlite")).unwrap();
-    run(root, &["repair", "index", "--json"], None, 0);
+    run(root, &["workspace", "repair", "index", "--json"], None, 0);
     let recovered = run(
         root,
         &["receipt", "stream-first", "--actor", ACTOR, "--json"],
@@ -443,7 +445,7 @@ fn ingest_and_read_verify_original_bytes_before_accepting_an_observation() {
     let read = run(
         root,
         &[
-            "evidence",
+            "source",
             "read",
             artifact,
             "--selector-file",
@@ -578,7 +580,7 @@ fn v1_envelopes_retain_opaque_source_metadata_and_reject_unknown_versions() {
     });
     let imported = run(
         root,
-        &["ingest", "--input", "-", "--json"],
+        &["source", "ingest", "--input", "-", "--json"],
         Some(&manifest),
         0,
     );
@@ -837,22 +839,27 @@ fn check_and_index_repair_preserve_receipts() {
     run(cwd, &["init", "workspace", "--json"], None, 0);
     let workspace = cwd.join("workspace");
     let (_, receipt) = create_case(&workspace, "survive-repair");
-    let response = run(&workspace, &["check", "--json"], None, 0);
+    let response = run(&workspace, &["workspace", "check", "--json"], None, 0);
     assert_eq!(response["ok"], true);
     fs::remove_file(workspace.join("cache/index.sqlite")).unwrap();
-    let degraded = run(&workspace, &["check", "--json"], None, 0);
+    let degraded = run(&workspace, &["workspace", "check", "--json"], None, 0);
     assert_eq!(degraded["index"], "degraded");
     assert_eq!(degraded["issues"][0]["code"], "INDEX_STALE");
     assert_eq!(degraded["issues"][0]["repair"][1], "--workspace");
     assert!(!workspace.join("cache/index.sqlite").exists());
     run(
         &workspace,
-        &["repair", "index", "--read-only", "--json"],
+        &["workspace", "repair", "index", "--read-only", "--json"],
         None,
         2,
     );
     assert!(!workspace.join("cache/index.sqlite").exists());
-    let response = run(&workspace, &["repair", "index", "--json"], None, 0);
+    let response = run(
+        &workspace,
+        &["workspace", "repair", "index", "--json"],
+        None,
+        0,
+    );
     assert_eq!(response["result"], "index_rebuilt");
     let found = run(
         &workspace,
@@ -866,7 +873,7 @@ fn check_and_index_repair_preserve_receipts() {
     let case = receipt["created"][0]["id"].as_str().unwrap();
     let case = workspace.join("state/cases").join(case);
     fs::rename(case.join("events"), case.join("original-events")).unwrap();
-    let failure = run(&workspace, &["check", "--json"], None, 6);
+    let failure = run(&workspace, &["workspace", "check", "--json"], None, 6);
     assert_eq!(failure["ok"], false);
     assert_eq!(failure["issues"][0]["code"], "MISSING_EVENTS_DIRECTORY");
     let failure = run(
@@ -876,7 +883,12 @@ fn check_and_index_repair_preserve_receipts() {
         6,
     );
     assert_eq!(failure["commit_status"], "unknown");
-    run(&workspace, &["repair", "index", "--json"], None, 6);
+    run(
+        &workspace,
+        &["workspace", "repair", "index", "--json"],
+        None,
+        6,
+    );
 }
 
 #[test]
@@ -1178,7 +1190,7 @@ fn classification_propagates_to_derivatives_and_hides_restricted_titles_by_defau
     let read = run(
         root,
         &[
-            "evidence",
+            "source",
             "read",
             derivative,
             "--selector-file",
@@ -1342,7 +1354,7 @@ fn withdrawn_evidence_stays_readable_labeled_and_out_of_new_use() {
     let read = run(
         root,
         &[
-            "evidence",
+            "source",
             "read",
             derivative,
             "--selector-file",
@@ -1409,6 +1421,7 @@ fn producer_run_envelope_ingests_against_its_fixture_directory() {
     let receipt = run(
         root,
         &[
+            "source",
             "ingest",
             "--input",
             envelope_arg,
@@ -1447,6 +1460,7 @@ fn producer_run_envelope_ingests_against_its_fixture_directory() {
     let again = run(
         root,
         &[
+            "source",
             "ingest",
             "--input",
             envelope_arg,
@@ -1465,7 +1479,9 @@ fn producer_run_envelope_ingests_against_its_fixture_directory() {
     future["schema_version"] = json!("inv.producer-run.v2");
     let rejected = run(
         root,
-        &["ingest", "--input", "-", "--actor", ACTOR, "--json"],
+        &[
+            "source", "ingest", "--input", "-", "--actor", ACTOR, "--json",
+        ],
         Some(&future),
         2,
     );

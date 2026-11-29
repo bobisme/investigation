@@ -280,7 +280,7 @@ fn a_record_keeps_the_cited_bytes_after_the_note_is_edited() {
     fs::remove_file(casework.projection.join("Notes/plan.md")).unwrap();
     assert_eq!(casework.listing()["counts"]["missing"], 1);
     assert_eq!(casework.head(), head);
-    assert_eq!(casework.run(&["check"], 0)["ok"], true);
+    assert_eq!(casework.run(&["workspace", "check"], 0)["ok"], true);
 }
 
 /// The working vault's note of `annotation`, below the projection root.
@@ -494,7 +494,7 @@ fn withdrawn_or_reclaimed_snapshot_bytes_are_never_copied() {
 
     // Withdraw every reference to the captured bytes.
     let artifact = snapshot["artifact"]["id"].as_str().unwrap();
-    let previewed = casework.run(&["retention", "preview", artifact], 0);
+    let previewed = casework.run(&["workspace", "retention", "preview", artifact], 0);
     let mut references = vec![previewed["references"][0]["artifact_ref"].clone()];
     for held in previewed["held_for_others"]["digests"].as_array().unwrap() {
         references.extend(held["references"].as_array().unwrap().iter().cloned());
@@ -525,7 +525,7 @@ fn withdrawn_or_reclaimed_snapshot_bytes_are_never_copied() {
         .collect();
     for stage in ["withdrawn", "reclaimed"] {
         if stage == "reclaimed" {
-            let mut args = vec!["retention", "reclaim"];
+            let mut args = vec!["workspace", "retention", "reclaim"];
             args.extend(ids.iter().map(String::as_str));
             casework.run(&args, 0);
             assert!(!blob.exists(), "the bytes were reclaimed");

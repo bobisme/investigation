@@ -197,7 +197,14 @@ fn an_admitted_lesson_is_read_and_recorded_but_never_rewrites_a_pack_or_pin() {
     // Its useful retrospective and the close are one transaction.
     let draft = run(
         root,
-        &["--case", bench_arg, "retrospective", "--draft", "--json"],
+        &[
+            "--case",
+            bench_arg,
+            "review",
+            "retrospective",
+            "--draft",
+            "--json",
+        ],
         None,
         0,
     );
@@ -253,7 +260,7 @@ fn an_admitted_lesson_is_read_and_recorded_but_never_rewrites_a_pack_or_pin() {
     fs::write(root.join("queue-review.toml"), PACK).unwrap();
     let retained = run(
         root,
-        &["ingest", "--input", "-", "--json"],
+        &["source", "ingest", "--input", "-", "--json"],
         Some(&json!({
             "schema_version":"inv.ingest.v1","command_id":"retain-pack","actor":READER,
             "case_id":choice,"source":{"title":"Queue review pack","format":"application/toml"},
@@ -298,7 +305,14 @@ fn an_admitted_lesson_is_read_and_recorded_but_never_rewrites_a_pack_or_pin() {
     assert_eq!(
         run(
             root,
-            &["--case", choice_arg, "retrospective", "--lessons", "--json"],
+            &[
+                "--case",
+                choice_arg,
+                "review",
+                "retrospective",
+                "--lessons",
+                "--json"
+            ],
             None,
             0
         )["lessons"],
@@ -322,7 +336,14 @@ fn an_admitted_lesson_is_read_and_recorded_but_never_rewrites_a_pack_or_pin() {
     // The unadmitted lesson stays invisible from the choice, by every route.
     let listed = run_raw(
         root,
-        &["--case", choice_arg, "retrospective", "--lessons", "--json"],
+        &[
+            "--case",
+            choice_arg,
+            "review",
+            "retrospective",
+            "--lessons",
+            "--json",
+        ],
         None,
         0,
     );
@@ -350,6 +371,7 @@ fn an_admitted_lesson_is_read_and_recorded_but_never_rewrites_a_pack_or_pin() {
             choice_arg,
             "--actor",
             READER,
+            "review",
             "retrospective",
             "--lessons",
             "--consult",
@@ -371,6 +393,7 @@ fn an_admitted_lesson_is_read_and_recorded_but_never_rewrites_a_pack_or_pin() {
             choice_arg,
             "--actor",
             READER,
+            "review",
             "retrospective",
             "--lessons",
             "--consult",
@@ -403,7 +426,7 @@ fn an_admitted_lesson_is_read_and_recorded_but_never_rewrites_a_pack_or_pin() {
     );
     let source = run(
         root,
-        &["--case", bench_arg, "retrospective", "--json"],
+        &["--case", bench_arg, "review", "retrospective", "--json"],
         None,
         0,
     );
@@ -434,7 +457,14 @@ fn an_admitted_lesson_is_read_and_recorded_but_never_rewrites_a_pack_or_pin() {
     assert_eq!(
         run(
             root,
-            &["--case", choice_arg, "retrospective", "--lessons", "--json"],
+            &[
+                "--case",
+                choice_arg,
+                "review",
+                "retrospective",
+                "--lessons",
+                "--json"
+            ],
             None,
             0
         )["lessons"],

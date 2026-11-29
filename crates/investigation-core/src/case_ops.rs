@@ -30,13 +30,13 @@ pub const REOPEN_CONDITION_MISSING: &str = "case.reopen_condition_missing: the c
 pub const ANSWER_NOT_CURRENT: &str = "case.answer_not_current: the case closes answered, but none of its live Conclusions is effective current, so the analysis report will show the answer as needs_review or disputed. To close on a current answer: run `investigation show` on each Conclusion to read its freshness reasons, assess the changed records again, review and validate the Conclusion again (conclusion.request_review, review.submit, conclusion.validate), then record the account and close.";
 
 /// The repair order for an answered close that leaves open questions.
-const OPEN_QUESTIONS: &str = "An answered close leaves these Questions open. For each one: resolve it with question.resolve (answered, inconclusive, deferred or superseded), or list it in unresolved_questions. Then take the draft (`investigation retrospective --draft`), record the account and close; question.resolve, retrospective.record and case.close may share one batch, in that order.";
+const OPEN_QUESTIONS: &str = "An answered close leaves these Questions open. For each one: resolve it with question.resolve (answered, inconclusive, deferred or superseded), or list it in unresolved_questions. Then take the draft (`investigation review retrospective --draft`), record the account and close; question.resolve, retrospective.record and case.close may share one batch, in that order.";
 
 pub(crate) fn operations() -> [OperationDescriptor; 5] {
     [
         OperationDescriptor::active(
             OperationInfo {
-                when_to_use: "Close a case with an attributed outcome. Order: resolve each Question with question.resolve, take the draft (retrospective --draft), record the account, then close; question.resolve, retrospective.record and case.close may share one transaction in that order, the close citing the account as \"retrospective_ref\": {\"client_ref\": ALIAS}.",
+                when_to_use: "Close a case with an attributed outcome. Order: resolve each Question with question.resolve, take the draft (review retrospective --draft), record the account, then close; question.resolve, retrospective.record and case.close may share one transaction in that order, the close citing the account as \"retrospective_ref\": {\"client_ref\": ALIAS}.",
                 related: &["question.resolve", "retrospective.record", "case.reopen"],
                 ..info(
                     "case.close",

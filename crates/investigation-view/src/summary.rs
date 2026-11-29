@@ -334,7 +334,7 @@ impl Model<'_> {
                     {"h": "Synopses", "rows": self.rows(&syn)},
                     {"h": "Notes", "rows": self.rows(&notes),
                      "empty": "No notes were found at this snapshot. To add one, run the command below, then reload this page.",
-                     "cmd": c.cmd(&["note", "YOUR NOTE", "--on", "RECORD_ID"])},
+                     "cmd": c.cmd(&["note", "add", "YOUR NOTE", "--on", "RECORD_ID"])},
                 ],
             },
             "reviews": {

@@ -178,6 +178,7 @@ fn migrate_argv(root: &Path, extra: &[&str]) -> Vec<String> {
         PROGRAM_NAME.to_owned(),
         "--workspace".to_owned(),
         root.to_string_lossy().into_owned(),
+        "workspace".to_owned(),
         "migrate".to_owned(),
     ];
     argv.extend(extra.iter().map(|part| (*part).to_owned()));

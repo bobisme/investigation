@@ -72,8 +72,8 @@ too (root existing_vault, paths relative to the vault); your files outside the
 prefix are never opened.
 
 Examples:
-  investigation exposure obs-a7x --format json
-  investigation exposure --text-file ./exposed.txt --format json
+  investigation workspace exposure obs-a7x
+  investigation workspace exposure --text-file ./exposed.txt
 Next: investigation docs exposure";
 
 const NOTICE: &str = "Diagnosis only: nothing was removed or changed. The journal is append-only and hash-chained, so withdrawal, retraction, redaction and classification events add history and leave the old bytes in place. Rotate the exposed secret first, then follow the manual remediation in investigation docs exposure. Copies outside this workspace cannot be recalled automatically.";
@@ -658,7 +658,7 @@ pub(crate) fn run(store: &mut Store, _global: &Global, args: Args) -> Result<Out
         if journal.is_none() {
             return Err(Failure::new(
                 ErrorCode::IntegrityFailure,
-                "The journal did not verify, so the ID cannot be traced. Run investigation check; give --text-file alone to search the files.",
+                "The journal did not verify, so the ID cannot be traced. Run investigation workspace check; give --text-file alone to search the files.",
             )
             .at("ID"));
         }

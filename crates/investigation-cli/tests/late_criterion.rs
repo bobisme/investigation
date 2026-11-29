@@ -22,7 +22,7 @@ use serde_json::{Value, json};
 /// The Decision's standing, which a rebuilt index must give unchanged.
 fn standing_agrees(choice: &Choice, step: &str) -> (Value, Value) {
     let incremental = choice.standing();
-    let (exit, rebuilt) = run(&choice.ws, &["repair", "index"], None);
+    let (exit, rebuilt) = run(&choice.ws, &["workspace", "repair", "index"], None);
     assert_eq!(exit, 0, "{step}: {rebuilt:#}");
     assert_eq!(choice.standing(), incremental, "{step}");
     incremental

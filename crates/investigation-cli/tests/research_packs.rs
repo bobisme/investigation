@@ -97,7 +97,7 @@ impl Case<'_> {
         fs::write(self.root.join(&file), text).unwrap();
         let retained = run(
             self.root,
-            &["ingest", "--input", "-", "--json"],
+            &["source", "ingest", "--input", "-", "--json"],
             Some(&json!({
                 "schema_version": "inv.ingest.v1", "command_id": format!("retain-{pack_id}"),
                 "actor": ACTOR, "case_id": self.id,
@@ -250,7 +250,14 @@ fn an_unpinned_case_shows_no_example_pack_content() {
     fs::write(case.root.join("security-research.toml"), SECURITY_RESEARCH).unwrap();
     output(
         case.root,
-        &["--case", &case.id, "guide", "claim-scope", "--json"],
+        &[
+            "--case",
+            &case.id,
+            "method",
+            "show",
+            "claim-scope",
+            "--json",
+        ],
         None,
         3,
     );
@@ -267,7 +274,8 @@ fn source_research_pins_and_checks_its_search_record() {
             &[
                 "--case",
                 &case.id,
-                "guide",
+                "method",
+                "show",
                 card,
                 "--pack",
                 "source-research",
@@ -302,7 +310,8 @@ fn decision_analysis_requires_a_reopen_trigger_and_disclosed_preferences_at_acce
             &[
                 "--case",
                 &case.id,
-                "guide",
+                "method",
+                "show",
                 card,
                 "--pack",
                 "decision-analysis",
@@ -477,7 +486,8 @@ fn the_security_pack_pins_as_guidance_and_grants_nothing() {
         &[
             "--case",
             &case.id,
-            "guide",
+            "method",
+            "show",
             "claim-scope",
             "--pack",
             "security-research",

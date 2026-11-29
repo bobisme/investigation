@@ -205,6 +205,7 @@ fn x11_claimed_source_times_are_kept_as_claims_and_never_order_or_attest() {
     let ingest = |name: &str, case: Option<&str>| {
         let path = inputs.join(format!("{name}.json"));
         let mut args = vec![
+            "source",
             "ingest",
             "--input",
             path.to_str().unwrap(),
@@ -520,7 +521,7 @@ fn x14_a_failed_or_blocked_run_is_not_negative_evidence_through_the_cli() {
         assert_eq!(shown["body"]["status"], "candidate", "{shown}");
 
         // The structural audit says the same from typed fields.
-        let audit = run(&workspace.root, &["blindspots"], None, 0);
+        let audit = run(&workspace.root, &["gaps", "audit"], None, 0);
         let reported = audit["checks"]
             .as_array()
             .unwrap()

@@ -62,7 +62,8 @@ fn workspace(cwd: &Path, source: &str) -> String {
         &[
             "--actor",
             ACTOR,
-            "observe",
+            "observation",
+            "add",
             "x",
             "--source",
             source,
@@ -82,7 +83,7 @@ fn whole_and_lines_print_the_source_without_a_selector_file() {
     let cwd = temporary.path();
     let artifact = workspace(cwd, SOURCE);
 
-    let whole = json(cwd, &["evidence", "read", &artifact, "--whole"], 0);
+    let whole = json(cwd, &["source", "read", &artifact, "--whole"], 0);
     assert_eq!(whole["result"], "evidence_read");
     assert_eq!(whole["excerpt"]["text"], SOURCE);
     assert_eq!(whole["selector"]["selector"]["type"], "whole");
@@ -94,7 +95,7 @@ fn whole_and_lines_print_the_source_without_a_selector_file() {
             "--workspace",
             "casework",
             "--read-only",
-            "evidence",
+            "source",
             "read",
             &artifact,
             "--whole",
@@ -109,7 +110,7 @@ fn whole_and_lines_print_the_source_without_a_selector_file() {
         "{text}"
     );
 
-    let lines = json(cwd, &["evidence", "read", &artifact, "--lines", "2:3"], 0);
+    let lines = json(cwd, &["source", "read", &artifact, "--lines", "2:3"], 0);
     assert_eq!(
         lines["excerpt"]["text"],
         "  1998 gauge installed at north pier\n  2022 gauge relocated to the weir footbridge\n"
@@ -125,7 +126,7 @@ fn whole_and_lines_print_the_source_without_a_selector_file() {
             ACTOR,
             "--session",
             "s1",
-            "evidence",
+            "source",
             "read",
             &artifact,
             "--whole",
@@ -142,7 +143,7 @@ fn a_bad_range_or_selection_choice_is_refused_at_the_flag() {
     let artifact = workspace(cwd, SOURCE);
 
     // An end past the last line reads to the last line, and says so.
-    let clamped = json(cwd, &["evidence", "read", &artifact, "--lines", "2:9"], 0);
+    let clamped = json(cwd, &["source", "read", &artifact, "--lines", "2:9"], 0);
     assert_eq!(clamped["lines"]["read"], "2:3", "{clamped}");
     assert_eq!(clamped["lines"]["line_count"], 3);
     assert_eq!(clamped["lines"]["clamped"], true);
@@ -152,7 +153,7 @@ fn a_bad_range_or_selection_choice_is_refused_at_the_flag() {
         "  1998 gauge installed at north pier\n  2022 gauge relocated to the weir footbridge\n"
     );
     // A start past it is refused with the line count and an exact retry.
-    let beyond = json(cwd, &["evidence", "read", &artifact, "--lines", "5:9"], 2);
+    let beyond = json(cwd, &["source", "read", &artifact, "--lines", "5:9"], 2);
     assert_eq!(beyond["error"]["path"], "--lines");
     assert_eq!(beyond["error"]["actual"]["line_count"], 3, "{beyond}");
     assert_eq!(beyond["error"]["expected"]["lines"], "1:3", "{beyond}");
@@ -166,7 +167,7 @@ fn a_bad_range_or_selection_choice_is_refused_at_the_flag() {
     ] {
         let refused = json(
             cwd,
-            &[&["evidence", "read", artifact.as_str()][..], &args].concat(),
+            &[&["source", "read", artifact.as_str()][..], &args].concat(),
             2,
         );
         assert_eq!(
@@ -186,7 +187,7 @@ fn whole_over_one_read_repairs_to_the_first_line_range() {
     assert!(source.len() > 32 * 1024);
     let artifact = workspace(cwd, &source);
 
-    let refused = json(cwd, &["evidence", "read", &artifact, "--whole"], 2);
+    let refused = json(cwd, &["source", "read", &artifact, "--whole"], 2);
     assert_eq!(refused["error"]["path"], "--whole");
     assert_eq!(refused["error"]["actual"]["size_bytes"], source.len());
     assert_eq!(refused["error"]["expected"]["max_excerpt_bytes"], 32_768);

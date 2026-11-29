@@ -237,7 +237,7 @@ pub fn canonical_member(path: &str) -> String {
 /// The areas an archive leaves out on purpose.
 pub fn excluded() -> Vec<Excluded> {
     [
-        ("cache/", "Disposable: the index, recorded blob verdicts and kept journal heads are rebuilt from the journal (repair index) or recomputed."),
+        ("cache/", "Disposable: the index, recorded blob verdicts and kept journal heads are rebuilt from the journal (workspace repair index) or recomputed."),
         ("local/", "Machine-local and not canonical: session read records, the render record, render conflicts and the stopped-writes marker belong to this machine."),
         ("state/tmp/", "Publication temporaries of interrupted writes; never canonical."),
         ("state/staging/", "Capture staging: an archive is refused while any holds evidence the journal does not reference; settled staging is already copied as canonical blobs."),

@@ -299,7 +299,7 @@ fn hint(
         SourceText::Unreadable => return failure,
         SourceText::TooLarge { size } => {
             failure.error.message.push_str(&format!(
-                " The source holds {size} bytes, more than the {MAX_HINT_SOURCE_BYTES} this hint searches, so no nearest line is named. Read it in line ranges with investigation evidence read {} --lines START:END and copy a passage as it stands.",
+                " The source holds {size} bytes, more than the {MAX_HINT_SOURCE_BYTES} this hint searches, so no nearest line is named. Read it in line ranges with investigation source read {} --lines START:END and copy a passage as it stands.",
                 cited.record.header.id
             ));
             if let Some(argv) = read_argv() {
@@ -364,7 +364,7 @@ fn hint(
                 .collect();
             let range = range.join(" ");
             failure.error.message.push_str(&format!(
-                " Read the source with investigation evidence read {} {range} and copy a passage as it stands.",
+                " Read the source with investigation source read {} {range} and copy a passage as it stands.",
                 cited.record.header.id
             ));
             failure = failure.with_argv(argv);
@@ -621,13 +621,24 @@ mod tests {
         let args = |list: &[&str]| list.iter().map(OsString::from).collect::<Vec<_>>();
         assert_eq!(
             with_quote(
-                args(&["bin", "observe", "x", "--quote", "old", "--format", "json"]).into_iter(),
+                args(&[
+                    "bin",
+                    "observation",
+                    "add",
+                    "x",
+                    "--quote",
+                    "old",
+                    "--format",
+                    "json"
+                ])
+                .into_iter(),
                 "new"
             ),
             Some(
                 [
                     "investigation",
-                    "observe",
+                    "observation",
+                    "add",
                     "x",
                     "--quote",
                     "new",
@@ -639,26 +650,29 @@ mod tests {
             )
         );
         assert_eq!(
-            with_quote(args(&["bin", "observe", "x"]).into_iter(), "new"),
+            with_quote(args(&["bin", "observation", "add", "x"]).into_iter(), "new"),
             Some(
-                ["investigation", "observe", "x", "--quote", "new"]
+                ["investigation", "observation", "add", "x", "--quote", "new"]
                     .map(String::from)
                     .to_vec()
             )
         );
         assert_eq!(
             with_quote(
-                args(&["bin", "observe", "--quote=old", "x"]).into_iter(),
+                args(&["bin", "observation", "add", "--quote=old", "x"]).into_iter(),
                 "new"
             ),
             Some(
-                ["investigation", "observe", "--quote=new", "x"]
+                ["investigation", "observation", "add", "--quote=new", "x"]
                     .map(String::from)
                     .to_vec()
             )
         );
         assert_eq!(
-            with_quote(args(&["bin", "observe", "--", "x"]).into_iter(), "new"),
+            with_quote(
+                args(&["bin", "observation", "add", "--", "x"]).into_iter(),
+                "new"
+            ),
             None
         );
     }

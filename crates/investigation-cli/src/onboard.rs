@@ -51,7 +51,7 @@ pub(crate) fn run(global: &Global) -> Result<Output, Failure> {
                     "state":"no_workspace", "mental_model":MODEL,
                     "when_to_use":"Use for questions needing multiple observations, a meaningful comparison, or a handoff; use a shell or notebook for one-shot facts and ordinary implementation work.",
                     "next":[first_use::init_step(), first_use::start_step("./casework", None)],
-                    "supported_flows":["init","schema","start","ingest","record","receipt","check"],
+                    "supported_flows":["init","schema","start","source ingest","record","receipt","workspace check"],
                     "agent_instructions":docs::onboard_pointer()
                 }),
                 format!(

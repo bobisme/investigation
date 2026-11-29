@@ -93,7 +93,7 @@ def read(d, case, *args):
 
 def blindspots(d, case):
     """The read-only inv.audit.v1 response."""
-    audit = read(d, case, "blindspots")
+    audit = read(d, case, "gaps", "audit")
     assert audit["schema_version"] == "inv.audit.v1", audit
     return audit
 
@@ -229,14 +229,14 @@ def main():
             "paths": ["recovery-tests.json"], "extract_text": True}
         manifest_path = workspace / "ingest.json"
         manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-        ingested = d.call("ingest", "--input", manifest_path)
+        ingested = d.call("source", "ingest", "--input", manifest_path)
         artifact = ingested["items"][0]["artifact_id"]
         digest = ingested["items"][0]["digest"]
         selector = {"schema_version": "inv.selector.v1", "artifact_digest": digest,
                     "selector": {"type": "json_pointer", "pointer": "/results/database_queue/recovery_p95/value", "parser": None}}
         selector_path = workspace / "selector.json"
         selector_path.write_text(json.dumps(selector), encoding="utf-8")
-        excerpt = d.call("--case", case, "evidence", "read", artifact, "--selector-file", selector_path)
+        excerpt = d.call("--case", case, "source", "read", artifact, "--selector-file", selector_path)
         assert excerpt["excerpt"]["availability"] == "json_value" and excerpt["excerpt"]["value"] == 110, excerpt
         assert "untrusted_evidence" in json.dumps(excerpt)
         observation = created(d.record(case, "observation.add", {"value": {"kind": "measurement", "value": "110", "unit": "seconds"},
@@ -278,7 +278,7 @@ def main():
             "identity": "benchmark-samples.json", "format": "application/json", "verification_limits": ["Only twelve samples per option"]},
             "paths": ["benchmark-samples.json"], "extract_text": True}
         manifest_path.write_text(json.dumps(benchmark_manifest), encoding="utf-8")
-        bench = d.call("ingest", "--input", manifest_path)["items"][0]
+        bench = d.call("source", "ingest", "--input", manifest_path)["items"][0]
         latency_comparisons = []
         for option, key, value in zip(options, ["database_queue", "managed_queue", "dedicated_broker"], ["42", "35", "31"]):
             bench_selector = {"schema_version": "inv.selector.v1", "artifact_digest": bench["digest"],
@@ -395,7 +395,7 @@ def main():
         assert after["effective_status"]["state"] == "needs_review", after
         comparison_after = d.show(case, comparison)
         assert comparison_after["effective_status"]["state"] == "needs_review", comparison_after
-        again = d.call("--case", case, "evidence", "read", artifact, "--selector-file", selector_path)
+        again = d.call("--case", case, "source", "read", artifact, "--selector-file", selector_path)
         assert again["excerpt"]["value"] == 110, again
         replacement = dict(decision_payload)
         replacement["comparison_refs"] = [ref(x) for x in [unknown, soft_unknown, *other_comparisons, *latency_comparisons]]
@@ -411,7 +411,7 @@ def main():
         case_revision = d.show(case, case)["record"]["header"]["revision"]
         # The account starts from the process digest: its template names the case
         # revision and snapshot, and its items list what went stale on the way.
-        digest = read(d, case, "retrospective", "--draft")
+        digest = read(d, case, "review", "retrospective", "--draft")
         assert "recorded work only" in digest["coverage"], digest
         assert digest["record_template"] == {"case_ref": ref(case, case_revision), "snapshot": closure_snapshot}, digest
         stale = {item["id"] for item in digest["items"] if item["category"] == "review.stale"}
@@ -434,7 +434,7 @@ def main():
         closed_case = d.show(case, case)["record"]["body"]
         assert closed_case["lifecycle"] == "closed" and closed_case["closure_outcome"] == "inconclusive", closed_case
         assert not any(identifier.startswith(("hyp-", "inq-", "concl-")) for identifier in d.created_ids), d.created_ids
-        assert d.call("check")["ok"] is True
+        assert d.call("workspace", "check")["ok"] is True
         print(json.dumps({"ok": True, "scenario": "C", "case_id": case, "decision_id": decision, "workspace": str(workspace) if args.workspace else None,
                           "handoff": "saved" if args.handoff else "checked", "after_threshold": "needs_review",
                           "case_outcome": "inconclusive", "retrospective": "recorded",

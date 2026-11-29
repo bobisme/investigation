@@ -47,25 +47,25 @@ snapshot-note captures a human note or board a record relies on, by hash;
 note-snapshots reports when the live file differs from the captured bytes.
 Nothing here opens a viewer.
 Examples:
-  investigation vault render --format json
-  investigation vault status --format json
-  investigation vault conflicts --format json
-  investigation vault reconcile PATH --disposition preserve-as-note --dry-run --format json
-  investigation vault copy-map --to Boards/my-map.canvas --format json
-  investigation vault snapshot-note Notes/plan.md --on RECORD_ID --format json
-  investigation vault note-snapshots --format json";
+  investigation vault render
+  investigation vault status
+  investigation vault conflicts
+  investigation vault reconcile PATH --disposition preserve-as-note --dry-run
+  investigation vault copy-map --to Boards/my-map.canvas
+  investigation vault snapshot-note Notes/plan.md --on RECORD_ID
+  investigation vault note-snapshots";
 
 #[derive(clap::Subcommand)]
 pub(crate) enum VaultCommand {
     /// Publish the vault from the current verified snapshot; drift is reported, not fatal.
-    #[command(after_help = "Example: investigation vault render --format json")]
+    #[command(after_help = "Example: investigation vault render")]
     Render,
     /// Compare the vault's last complete render with the current snapshot.
-    #[command(after_help = "Example: investigation vault status --format json")]
+    #[command(after_help = "Example: investigation vault status")]
     Status,
     /// List drifted generated files and where each withheld version is kept.
     #[command(
-        after_help = "Example: investigation vault conflicts --format json\nNext: investigation vault reconcile PATH --disposition preserve-as-note --dry-run --format json"
+        after_help = "Example: investigation vault conflicts\nNext: investigation vault reconcile PATH --disposition preserve-as-note --dry-run"
     )]
     Conflicts,
     /// Resolve listed drifted files: preserve-as-note, propose-change, discard or release-path.

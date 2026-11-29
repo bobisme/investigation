@@ -96,7 +96,7 @@ fn an_adopted_pack_is_shown_with_the_case_and_never_blocks_reads() {
     });
     let retained = run(
         root,
-        &["ingest", "--input", "-", "--json"],
+        &["source", "ingest", "--input", "-", "--json"],
         Some(&manifest),
         0,
     );

@@ -17,7 +17,7 @@
 //! `summary` and `full` reads and the `evidence` chain, pinned to this
 //! snapshot, are the same for every record, so they are printed once,
 //! runnable as written on the first record listed; so is the one
-//! `evidence read --whole` of an Artifact whose bytes fit it. Each record
+//! `source read --whole` of an Artifact whose bytes fit it. Each record
 //! then has one line: its ID, kind, current revision at the snapshot (the
 //! revision a write must cite) and title, with any read that differs per
 //! record (an Artifact's cited line ranges) under it. A reader climbs from
@@ -98,10 +98,10 @@ use crate::{
 /// the export's snapshot like every other case read, and no longer say they
 /// read the current head.
 /// v4 (bn-3fbv): escalation gives each named Artifact and Observation the
-/// runnable `evidence read` of its bytes, `--whole` or the cited `--lines`,
+/// runnable `source read` of its bytes, `--whole` or the cited `--lines`,
 /// instead of a selector file the reader had to write.
 /// v5 (bn-3382): a restricted Artifact gets a sentence instead of an
-/// `evidence read`, which never prints restricted content.
+/// `source read`, which never prints restricted content.
 /// v6 (bn-3qc3, DF.05): a "Sources without observations" section near the
 /// top lists retained evidence no shown Observation cites; the question and
 /// objective are marked authored, unverified text; escalation prints the four
@@ -383,7 +383,7 @@ impl<'i, 'a> Story<'i, 'a> {
         ))
     }
 
-    /// An included Artifact revision whose retained bytes `evidence read`
+    /// An included Artifact revision whose retained bytes `source read`
     /// can print in this workspace, with its recorded body.
     fn readable(&self, reference: RevisionRef) -> Option<(&'a Record, ArtifactBody)> {
         let record = self.state.revision(reference)?;
@@ -394,7 +394,7 @@ impl<'i, 'a> Story<'i, 'a> {
         .then_some((record, body))
     }
 
-    /// Whether `body`'s bytes fit one `evidence read --whole`.
+    /// Whether `body`'s bytes fit one `source read --whole`.
     fn fits_one_read(body: &ArtifactBody) -> bool {
         body.size_bytes
             .is_some_and(|size| size <= MAX_EXCERPT_BYTES as u64)
@@ -482,7 +482,7 @@ impl<'i, 'a> Story<'i, 'a> {
     }
 
     /// What escalation prints under a named Artifact to read its bytes:
-    /// labels with an `evidence read` tail, or a sentence when no read can
+    /// labels with an `source read` tail, or a sentence when no read can
     /// run as written. Empty for every other kind.
     fn evidence_reads(&self, id: Id) -> Vec<Read> {
         let Some(record) = self.state.current(id) else {
@@ -496,11 +496,11 @@ impl<'i, 'a> Story<'i, 'a> {
                         None,
                     )];
                 };
-                // `evidence read` never prints restricted content, and nothing
+                // `source read` never prints restricted content, and nothing
                 // here works around that gate.
                 if !self.input.inclusion.evidence_read_prints(id) {
                     return vec![(
-                        "original bytes: restricted; evidence read does not print restricted \
+                        "original bytes: restricted; source read does not print restricted \
                          content"
                             .to_owned(),
                         None,
@@ -509,7 +509,7 @@ impl<'i, 'a> Story<'i, 'a> {
                 if Self::fits_one_read(&body) {
                     return vec![(
                         "original bytes".to_owned(),
-                        Some(format!("evidence read {id} --whole")),
+                        Some(format!("source read {id} --whole")),
                     )];
                 }
                 let ranges: BTreeSet<(u64, u64)> = self
@@ -537,7 +537,7 @@ impl<'i, 'a> Story<'i, 'a> {
                     .map(|(start, end)| {
                         (
                             cited_lines(*start, *end),
-                            Some(format!("evidence read {id} --lines {start}:{end}")),
+                            Some(format!("source read {id} --lines {start}:{end}")),
                         )
                     })
                     .collect();
@@ -1462,7 +1462,7 @@ impl<'s, 'i, 'a> Writer<'s, 'i, 'a> {
         }
         self.line(&format!(
             "Every gap at this snapshot: {}",
-            story.command(&format!("frontier {} --format json", story.pin()))
+            story.command(&format!("gaps list {} --format json", story.pin()))
         ));
     }
 
@@ -1510,7 +1510,7 @@ impl<'s, 'i, 'a> Writer<'s, 'i, 'a> {
         self.line(blindspot::LIMITS);
         self.line(&format!(
             "Audit this snapshot again: {}",
-            story.command(&format!("blindspots {} --format json", story.pin()))
+            story.command(&format!("gaps audit {} --format json", story.pin()))
         ));
     }
 
@@ -1607,7 +1607,10 @@ impl<'s, 'i, 'a> Writer<'s, 'i, 'a> {
         }
         self.line(&format!(
             "Lessons and the process digest at this snapshot: {}",
-            story.command(&format!("retrospective {} --format json", story.pin()))
+            story.command(&format!(
+                "review retrospective {} --format json",
+                story.pin()
+            ))
         ));
     }
 
@@ -1763,7 +1766,10 @@ impl<'s, 'i, 'a> Writer<'s, 'i, 'a> {
                 "schema --list",
             ),
             ("Submit one transaction", "record --input -"),
-            ("Versions, capabilities and limits of this build", "doctor"),
+            (
+                "Versions, capabilities and limits of this build",
+                "workspace doctor",
+            ),
         ] {
             self.line(&format!(
                 "{what}: {}",
@@ -1783,8 +1789,8 @@ impl<'s, 'i, 'a> Writer<'s, 'i, 'a> {
         let pin = story.pin();
         for (what, tail) in [
             ("Bounded brief", format!("brief {pin}")),
-            ("Structural checks", format!("blindspots {pin}")),
-            ("Every gap", format!("frontier {pin}")),
+            ("Structural checks", format!("gaps audit {pin}")),
+            ("Every gap", format!("gaps list {pin}")),
             ("Ranked next steps", format!("next {pin}")),
         ] {
             self.line(&format!("{what}: {}", story.command(&tail)));
@@ -1971,7 +1977,7 @@ impl<'s, 'i, 'a> Writer<'s, 'i, 'a> {
             self.line(&format!(
                 "bytes of an Artifact marked {WHOLE}, as retained today, here {}'s: {}",
                 inline_code(&artifact.to_string()),
-                story.command(&format!("evidence read {artifact} --whole"))
+                story.command(&format!("source read {artifact} --whole"))
             ));
         }
         self.out.push_str(
@@ -1986,7 +1992,7 @@ impl<'s, 'i, 'a> Writer<'s, 'i, 'a> {
             };
             let line = self.indexed(record);
             self.line(&line);
-            // Bytes are read as retained today; `evidence read` takes no pin.
+            // Bytes are read as retained today; `source read` takes no pin.
             for (label, tail) in reads {
                 if is_whole(tail.as_deref()) {
                     let _ = writeln!(self.out, "  - bytes: {WHOLE}");
@@ -2022,13 +2028,13 @@ fn evidence_named(value: &Value, into: &mut BTreeSet<Id>) {
     }
 }
 
-/// What escalation marks an Artifact whose bytes fit one `evidence read
+/// What escalation marks an Artifact whose bytes fit one `source read
 /// --whole`, printed once for the first such Artifact.
 const WHOLE: &str = "read whole";
 
 /// Whether an escalation read is the one `--whole` read of an Artifact.
 fn is_whole(tail: Option<&str>) -> bool {
-    tail.is_some_and(|tail| tail.starts_with("evidence read ") && tail.ends_with(" --whole"))
+    tail.is_some_and(|tail| tail.starts_with("source read ") && tail.ends_with(" --whole"))
 }
 
 /// "cited line N" or "cited lines N-M".

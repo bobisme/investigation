@@ -157,18 +157,18 @@ Kinds:
     text.push_str(
         "
 Examples:
-  investigation export --kind case-report --audience internal --case <ID> --format json
-  investigation export --kind case-report --audience public --case <ID> --snapshot 12 --out ./report-12 --format json
-  investigation export --kind case-report --audience internal --remap-ids --case <ID> --format json
-  investigation export --kind case-report --audience public --case <ID> --out ./report --id-map ./report-ids.json --format json
-  investigation export --kind review-vault --audience internal --case <ID> --out ./review --format json
-  investigation export --kind workspace-archive --audience restricted --out ./backup --format json
-  investigation export --kind producer-bundle --audience internal --case <ID> --out ./runs --format json
+  investigation export --kind case-report --audience internal --case <ID>
+  investigation export --kind case-report --audience public --case <ID> --snapshot 12 --out ./report-12
+  investigation export --kind case-report --audience internal --remap-ids --case <ID>
+  investigation export --kind case-report --audience public --case <ID> --out ./report --id-map ./report-ids.json
+  investigation export --kind review-vault --audience internal --case <ID> --out ./review
+  investigation export --kind workspace-archive --audience restricted --out ./backup
+  investigation export --kind producer-bundle --audience internal --case <ID> --out ./runs
 
 Read DIR/export-manifest.json for completeness, versions and file digests, then
 share DIR yourself; the export never leaves this machine on its own.
 
-Next: investigation brief --case <ID> --format json",
+Next: investigation brief --case <ID>",
     );
     text
 }

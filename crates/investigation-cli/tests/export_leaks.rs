@@ -591,6 +591,7 @@ impl Layer<'_> {
             &[
                 "--case",
                 &self.case.clone(),
+                "source",
                 "ingest",
                 "--input",
                 path.to_str().unwrap(),
@@ -711,6 +712,7 @@ impl Layer<'_> {
                 ACTOR,
                 "--case",
                 &case,
+                "source",
                 "ingest",
                 "--input",
                 path.to_str().unwrap(),

@@ -587,7 +587,7 @@ def run(args):
 
 
 def doctor(binary, release):
-    code, value, result = run_binary(binary, ["doctor", "--viewer-release", release])
+    code, value, result = run_binary(binary, ["workspace", "doctor", "--viewer-release", release])
     if code != 0 or not value or "viewer" not in value:
         raise Blocked(f"doctor --viewer-release failed: {result.stdout}{result.stderr}")
     return value["viewer"]
@@ -727,7 +727,7 @@ def check_setup(cli, report, binary, vault, prefixes, expected, no_eval, settle_
         _, before_link = cli.eval_json(JS_LINK % (json.dumps(target), json.dumps(source)))
     before = snapshot(config)
     before_app = load_json(config / "app.json") or {}
-    code, preview, result = run_binary(binary, ["obsidian", "setup", "--vault", str(vault)])
+    code, preview, result = run_binary(binary, ["vault", "obsidian-setup", "--vault", str(vault)])
     after_preview = snapshot(config)
     proposed = {row["key"]: row["proposed"] for row in (preview or {}).get("settings", [])}
     report.check("setup.preview",
@@ -736,7 +736,7 @@ def check_setup(cli, report, binary, vault, prefixes, expected, no_eval, settle_
                  "the preview proposes exactly useMarkdownLinks=false and newLinkFormat=absolute "
                  "and writes nothing", proposed=proposed, exit=code,
                  output=None if code == 0 else result.stdout[-1500:])
-    code, applied, result = run_binary(binary, ["obsidian", "setup", "--vault", str(vault),
+    code, applied, result = run_binary(binary, ["vault", "obsidian-setup", "--vault", str(vault),
                                                 "--apply"])
     after = snapshot(config)
     other = sorted(path for path in set(before) | set(after)
@@ -770,7 +770,7 @@ def check_setup(cli, report, binary, vault, prefixes, expected, no_eval, settle_
                      "a new link from Start Here to a record note is a vault-root wikilink",
                      wanted=wanted, generated=link, before_setup=before_link,
                      discriminating=before_link != wanted)
-    code, again, _ = run_binary(binary, ["obsidian", "setup", "--vault", str(vault), "--apply"])
+    code, again, _ = run_binary(binary, ["vault", "obsidian-setup", "--vault", str(vault), "--apply"])
     report.check("setup.idempotent", code == 0 and (again or {}).get("changed") is False,
                  "a second --apply changes nothing")
 

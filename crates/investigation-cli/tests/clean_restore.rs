@@ -125,7 +125,7 @@ fn ingest(workspace: &Path, inputs: &Path, key: &str, name: &str, bytes: &[u8]) 
     let path = inputs.join(name);
     let receipt = ok(
         inputs,
-        &at(workspace, &["ingest", "--input", "-"]),
+        &at(workspace, &["source", "ingest", "--input", "-"]),
         Some(&json!({
             "schema_version": "inv.ingest.v1", "command_id": key, "actor": ACTOR,
             "new_case": {"title": format!("What does {name} show?")},
@@ -223,7 +223,14 @@ fn extras(workspace: &Path, inputs: &Path) -> Extras {
         inputs,
         &at(
             workspace,
-            &["--case", case, "retention", "reclaim", artifact],
+            &[
+                "--case",
+                case,
+                "workspace",
+                "retention",
+                "reclaim",
+                artifact,
+            ],
         ),
         None,
     );
@@ -246,7 +253,7 @@ fn extras(workspace: &Path, inputs: &Path) -> Extras {
     });
     let external_receipt = ok(
         inputs,
-        &at(workspace, &["ingest", "--input", "-"]),
+        &at(workspace, &["source", "ingest", "--input", "-"]),
         Some(&external_request),
     );
     assert_eq!(
@@ -617,7 +624,7 @@ fn a_full_archive_restored_in_a_clean_root_has_the_same_state_digests_and_vault(
                 &origin,
                 &at(
                     &workspace,
-                    &["--case", case, "evidence", "read", artifact, "--whole"],
+                    &["--case", case, "source", "read", artifact, "--whole"],
                 ),
             );
             assert_eq!(exit, 5, "{refused}");
@@ -664,7 +671,7 @@ fn a_full_archive_restored_in_a_clean_root_has_the_same_state_digests_and_vault(
     assert_eq!(published["mode"], "exact");
     assert_eq!(published["check"]["ok"], true, "{published}");
     assert_eq!(published["check"]["heads"], archived["cases"]);
-    let (exit, restored_check) = clean.run(&within(&restored, &["check"]), None);
+    let (exit, restored_check) = clean.run(&within(&restored, &["workspace", "check"]), None);
     assert_eq!(exit, 0, "{restored_check}");
     assert_eq!(restored_check["issues"], json!([]), "{restored_check}");
     assert_eq!(
@@ -672,14 +679,14 @@ fn a_full_archive_restored_in_a_clean_root_has_the_same_state_digests_and_vault(
         expected_check(&source_check),
         "{restored_check}"
     );
-    let (exit, repaired) = clean.run(&within(&restored, &["repair", "index"]), None);
+    let (exit, repaired) = clean.run(&within(&restored, &["workspace", "repair", "index"]), None);
     assert_eq!(exit, 0, "{repaired}");
     let (exit, rendered) = clean.run(&within(&restored, &["vault", "render"]), None);
     assert_eq!(exit, 0, "{rendered}");
 
     // An old command retried returns its original receipt: ingest and record.
     let (exit, retried) = clean.run(
-        &within(&restored, &["ingest", "--input", "-"]),
+        &within(&restored, &["source", "ingest", "--input", "-"]),
         Some(&extras.external_request),
     );
     assert_eq!(exit, 0, "{retried}");
@@ -711,7 +718,7 @@ fn a_full_archive_restored_in_a_clean_root_has_the_same_state_digests_and_vault(
         let (exit, refused) = clean.run(
             &within(
                 &restored,
-                &["--case", case, "evidence", "read", artifact, "--whole"],
+                &["--case", case, "source", "read", artifact, "--whole"],
             ),
             None,
         );
@@ -732,7 +739,7 @@ fn a_full_archive_restored_in_a_clean_root_has_the_same_state_digests_and_vault(
         shown["retention"][0]["locator"],
         "archive://vendor/errata/4"
     );
-    let (exit, finally) = clean.run(&within(&restored, &["check"]), None);
+    let (exit, finally) = clean.run(&within(&restored, &["workspace", "check"]), None);
     assert_eq!(exit, 0, "{finally}");
     assert_eq!(checked(&finally), checked(&restored_check));
     assert!(

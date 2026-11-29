@@ -27,7 +27,7 @@ revisions and the schema or method card that helps resolve it. checks_run lists
 every check that ran, so a clean audit reads \"no structural gap identified under
 checks X\". That is not proof of completeness: the checks cannot see unrecorded
 evidence or explanations nobody has proposed. Record a semantic challenge with
-review.submit (kind blindspot); see investigation guide blindspot.
+review.submit (kind blindspot); see investigation method show blindspot.
 
 --subject narrows the findings to one conclusion, comparison or decision and the
 records it cites. --snapshot SEQUENCE [--head-hash DIGEST] re-reads an earlier
@@ -36,9 +36,9 @@ gives the same audit and gap IDs; a wrong head hash is refused. Which records a
 finding withholds follows today's audience state.
 
 Examples:
-  investigation blindspots --case <ID> --format json
-  investigation blindspots --case <ID> --subject <CONCLUSION_ID> --format json
-  investigation blindspots --case <ID> --snapshot 12 --head-hash <DIGEST> --format json";
+  investigation gaps audit --case <ID>
+  investigation gaps audit --case <ID> --subject <CONCLUSION_ID>
+  investigation gaps audit --case <ID> --snapshot 12 --head-hash <DIGEST>";
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
@@ -53,7 +53,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     let case_id = select_case(store, global.case.as_deref())?;
     let mut prefix = workspace_argv(store.workspace());
     prefix.extend(["--case".into(), case_id.to_string()]);
-    let retry = json_argv(&prefix, &["blindspots"]);
+    let retry = json_argv(&prefix, &["gaps", "audit"]);
     let pinned = snapshot::resolve(store.case(case_id)?, &args.snapshot, retry)?;
     let replay = pinned.read();
     let subject = args
@@ -145,9 +145,9 @@ fn decorate(prefix: &[String], response: &mut AuditResponse) {
         finding.guide_argv = finding
             .guide
             .as_deref()
-            .map(|card| json_argv(prefix, &["guide", card]));
+            .map(|card| json_argv(prefix, &["method", "show", card]));
     }
-    response.follow_up_argvs = vec![json_argv(prefix, &["guide", "blindspot"])];
+    response.follow_up_argvs = vec![json_argv(prefix, &["method", "show", "blindspot"])];
     response
         .follow_up_argvs
         .extend(schema_argv(&catalog, prefix, "review.submit"));

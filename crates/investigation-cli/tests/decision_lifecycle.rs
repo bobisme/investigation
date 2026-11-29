@@ -302,7 +302,7 @@ fn the_read_set_refusal_names_the_cited_records_it_lacks_and_no_closure_member()
     );
     assert!(refusal["error"]["actual"].is_null(), "{refusal:#}");
     let argv = refusal["error"]["repair"]["argv"].to_string();
-    assert!(argv.contains("review-packet"), "{refusal:#}");
+    assert!(argv.contains(r#""review","packet""#), "{refusal:#}");
 }
 
 /// The decision record leads with the accepted Decision, whatever its age,
@@ -378,7 +378,7 @@ fn the_decision_record_leads_with_the_accepted_decision() {
 fn packet_help_and_the_review_schema_state_what_a_reviewer_must_cite() {
     let root = tempfile::tempdir().unwrap();
     let ws = choice::workspace(root.path(), "help");
-    let help = choice::command(&ws, &["review-packet", "--help"])
+    let help = choice::command(&ws, &["review", "packet", "--help"])
         .output()
         .unwrap();
     let help = String::from_utf8(help.stdout).unwrap();

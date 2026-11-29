@@ -26,23 +26,16 @@ use serde_json::{Map, Value, json};
 
 use crate::{Output, display_argv, integration::unified_diff};
 
-pub(crate) const AFTER_HELP: &str = "\
-Preview or apply a few named native viewer settings in a vault you name.
-Only setup exists; it never installs, enables or disables a plugin, and it
-leaves Restricted Mode, plugin lists, themes, snippets and hotkeys alone.
-Example: investigation obsidian setup --vault /home/me/Notes
-Next: investigation obsidian setup --vault /home/me/Notes --format json";
-
-const SETUP_HELP: &str = "\
+pub(crate) const SETUP_HELP: &str = "\
 Show the exact diff of the named settings against the vault's app.json, and
 write nothing. --apply writes only the selected keys of that one file, leaves
 every other byte of it as it was, creates no folder, and never follows a link.
 The configuration folder is .obsidian unless one hidden folder of the vault
 holds an app.json, or --config-dir names it. --setting limits the keys.
 Examples:
-  investigation obsidian setup --vault /home/me/Notes
-  investigation obsidian setup --vault /home/me/Notes --setting useMarkdownLinks --apply
-Next: investigation obsidian setup --vault /home/me/Notes --apply";
+  investigation vault obsidian-setup --vault /home/me/Notes
+  investigation vault obsidian-setup --vault /home/me/Notes --setting useMarkdownLinks --apply
+Next: investigation vault obsidian-setup --vault /home/me/Notes --apply";
 
 /// The one file whose keys setup may change.
 pub(crate) const SETTINGS_FILE: &str = "app.json";
@@ -583,8 +576,8 @@ fn setup(args: &SetupArgs) -> Result<Output, Failure> {
     let vault = args.vault.display().to_string();
     let mut apply_argv = vec![
         PROGRAM_NAME.to_owned(),
-        "obsidian".into(),
-        "setup".into(),
+        "vault".into(),
+        "obsidian-setup".into(),
         "--vault".into(),
         vault.clone(),
     ];

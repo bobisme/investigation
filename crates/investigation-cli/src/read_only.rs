@@ -46,9 +46,9 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
     // --dry-run validates against the current snapshot and writes nothing:
     // no journal, blob, staging, cache entry or index.
     ("record", Effect::WriteUnlessFlag(&["dry_run"])),
-    ("ingest", Effect::WriteUnlessFlag(&["dry_run"])),
+    ("source ingest", Effect::WriteUnlessFlag(&["dry_run"])),
     ("start", Effect::WriteUnlessFlag(&["dry_run"])),
-    ("evidence read", Effect::Read),
+    ("source read", Effect::Read),
     ("capture begin", Effect::Write),
     ("capture append", Effect::Write),
     ("capture attach", Effect::Write),
@@ -57,11 +57,10 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
     ("schema", Effect::Read),
     ("onboard", Effect::Read),
     ("docs", Effect::Read),
-    ("tldr", Effect::Read),
     ("next", Effect::Read),
-    ("frontier", Effect::Read),
-    ("blindspots", Effect::Read),
-    ("guide", Effect::Read),
+    ("gaps list", Effect::Read),
+    ("gaps audit", Effect::Read),
+    ("method show", Effect::Read),
     ("method list", Effect::Read),
     ("receipt", Effect::Read),
     ("show", Effect::Read),
@@ -69,35 +68,122 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
     // Serves reads on 127.0.0.1; it has no route that writes.
     ("web", Effect::Read),
     ("explain", Effect::Read),
-    ("review-packet", Effect::Read),
-    ("retrospective", Effect::ReadUnlessFlag(&["consult"])),
-    ("calibration", Effect::Read),
+    ("review packet", Effect::Read),
+    ("review retrospective", Effect::ReadUnlessFlag(&["consult"])),
+    ("review calibration", Effect::Read),
     ("search", Effect::Read),
-    ("check", Effect::Read),
+    ("workspace check", Effect::Read),
     // Reads every workspace file; writes nothing, not even cache entries.
-    ("exposure", Effect::Read),
+    ("workspace exposure", Effect::Read),
     // Runs artifact.expire against an in-memory copy of the state and reads
     // obligations under the commit lock; writes nothing.
-    ("retention preview", Effect::Read),
+    ("workspace retention preview", Effect::Read),
     // Removes stored blobs nothing holds; records and journals are unchanged.
     // --all without --apply is a dry run that writes nothing, but the named
     // form writes without any flag, so the leaf stays a write: read-only
     // mode refuses the dry run too (fail closed).
-    ("retention reclaim", Effect::Write),
-    ("repair index", Effect::Write),
+    ("workspace retention reclaim", Effect::Write),
+    ("workspace repair index", Effect::Write),
     // A dry run by default; --apply writes a backup archive under exports/
     // (or --backup), the marker's format section and derived state.
-    ("migrate", Effect::ReadUnlessFlag(&["apply"])),
-    ("repair staging", Effect::Write),
+    ("workspace migrate", Effect::ReadUnlessFlag(&["apply"])),
+    ("workspace repair staging", Effect::Write),
     // Restores the written bytes of reformatted journal files; --dry-run
     // reports them and writes nothing.
-    ("repair journal", Effect::WriteUnlessFlag(&["dry_run"])),
     (
-        "observe",
+        "workspace repair journal",
+        Effect::WriteUnlessFlag(&["dry_run"]),
+    ),
+    (
+        "observation add",
         Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
     ),
     (
-        "note",
+        "observation correct",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "observation retract",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "note add",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "hypothesis add",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "hypothesis amend",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "hypothesis dispose",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "option add",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "option amend",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "option dispose",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "option criterion",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "option compare",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "assessment add",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "assessment retract",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "conclusion add",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "conclusion request-review",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "conclusion validate",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "decision propose",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "decision accept",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "case close",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "case pause",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "case reopen",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "source withdraw",
         Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
     ),
     (
@@ -108,6 +194,14 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
         "source add",
         Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
     ),
+    ("source list", Effect::Read),
+    ("case list", Effect::Read),
+    ("observation list", Effect::Read),
+    ("hypothesis list", Effect::Read),
+    ("assessment list", Effect::Read),
+    ("conclusion list", Effect::Read),
+    ("option list", Effect::Read),
+    ("decision list", Effect::Read),
     // Writes the vault, its manifest and the conflicts area under local/.
     ("vault render", Effect::Write),
     ("vault status", Effect::Read),
@@ -146,19 +240,19 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
     ("vault unrelease", Effect::WriteUnlessFlag(&["dry_run"])),
     // `doctor bundle` requires --preview and writes no archive.
     // Reads investigation.toml and local/actor.toml; never writes or prints a secret.
-    ("config list", Effect::Read),
-    ("config get", Effect::Read),
-    ("config path", Effect::Read),
+    ("workspace config list", Effect::Read),
+    ("workspace config get", Effect::Read),
+    ("workspace config path", Effect::Read),
     // Rewrite investigation.toml for the one settable key.
-    ("config set", Effect::Write),
-    ("config unset", Effect::Write),
-    ("doctor", Effect::Read),
-    ("doctor bundle", Effect::Read),
+    ("workspace config set", Effect::Write),
+    ("workspace config unset", Effect::Write),
+    ("workspace doctor", Effect::Read),
+    ("workspace doctor bundle", Effect::Read),
     // Apply and remove change one file the user names outside any workspace,
     // like an export; --dry-run prints the diff and writes nothing.
     // Preview by default; --apply changes named keys of one file in the
     // vault's configuration folder, outside the workspace.
-    ("obsidian setup", Effect::ReadUnlessFlag(&["apply"])),
+    ("vault obsidian-setup", Effect::ReadUnlessFlag(&["apply"])),
     ("integration show", Effect::Read),
     ("integration inspect", Effect::Read),
     ("integration apply", Effect::WriteUnlessFlag(&["dry_run"])),

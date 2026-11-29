@@ -2,7 +2,7 @@
 
 A gate that asks for a rival hypothesis can be satisfied by a rival nobody believes. A gate that asks for a retrospective can be satisfied by a platitude. The release trial therefore grades what agents put through the gates, not only that they passed. Plan §20.5: "Graders judge whether recorded rivals were real alternatives with a distinguishing prediction and whether retrospectives state anything checkable. Report the strawman rate."
 
-The grader is `scripts/grade-gate-content.py` (stdlib Python, rubric version `gate-content.v1`). It reads the case journal of an `inv`-arm run after `investigation check` has verified it, the same way `scripts/trial-tasks.py` does. It never reads a transcript or prose. The thresholds are constants at the top of the script, and `grade-gate-content.py rubric` prints them. They are committed before the sealed trial. A change to a rule or a threshold needs a new `RUBRIC_VERSION`, and results graded under two versions are never pooled.
+The grader is `scripts/grade-gate-content.py` (stdlib Python, rubric version `gate-content.v1`). It reads the case journal of an `inv`-arm run after `investigation workspace check` has verified it, the same way `scripts/trial-tasks.py` does. It never reads a transcript or prose. The thresholds are constants at the top of the script, and `grade-gate-content.py rubric` prints them. They are committed before the sealed trial. A change to a rule or a threshold needs a new `RUBRIC_VERSION`, and results graded under two versions are never pooled.
 
 ```sh
 python3 scripts/grade-gate-content.py grade --bin target/debug/investigation --workspace RUN_DIR --key KEY --agent-family FAMILY > graded.json

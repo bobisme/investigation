@@ -151,7 +151,7 @@ fn a_real_source_withdrawal_shows_needs_review_with_a_reason_chain_at_every_laye
     }
     assert_eq!(show(&conclusion)["effective_status"]["state"], "candidate");
     let frontier = |root: &Path| {
-        run(root, &["frontier", "--json"], None, 0)["gaps"]
+        run(root, &["gaps", "list", "--json"], None, 0)["gaps"]
             .as_array()
             .unwrap()
             .iter()
@@ -230,7 +230,12 @@ fn a_real_source_withdrawal_shows_needs_review_with_a_reason_chain_at_every_laye
     assert_eq!(subjects.len(), 2, "{stale:?}");
     assert!(subjects.contains(&assessment.as_str()) && subjects.contains(&conclusion.as_str()));
     let gap_id = stale[0]["gap_id"].as_str().unwrap();
-    let explained = run(root, &["frontier", "--explain", gap_id, "--json"], None, 0);
+    let explained = run(
+        root,
+        &["gaps", "list", "--explain", gap_id, "--json"],
+        None,
+        0,
+    );
     assert_eq!(explained["emitted"], true);
     assert!(
         explained["gap"]["reason"]

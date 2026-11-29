@@ -116,7 +116,7 @@ impl Case<'_> {
         fs::write(self.root.join(&file), bytes).unwrap();
         let retained = run(
             self.root,
-            &["ingest", "--input", "-", "--json"],
+            &["source", "ingest", "--input", "-", "--json"],
             Some(&json!({
                 "schema_version": "inv.ingest.v1", "command_id": format!("retain-{id}"),
                 "actor": ACTOR, "case_id": self.id,
@@ -159,7 +159,9 @@ impl Case<'_> {
     fn guide(&self, card: &str, pack: &str) -> Value {
         run(
             self.root,
-            &["--case", &self.id, "guide", card, "--pack", pack, "--json"],
+            &[
+                "--case", &self.id, "method", "show", card, "--pack", pack, "--json",
+            ],
             None,
             0,
         )
@@ -274,7 +276,7 @@ fn start<'a>(root: &'a Path, mode: &str, question: &str) -> Case<'a> {
     let id = created["created"][0]["id"].as_str().unwrap().to_owned();
     let retained = run(
         root,
-        &["ingest", "--input", "-", "--json"],
+        &["source", "ingest", "--input", "-", "--json"],
         Some(&json!({
             "schema_version": "inv.ingest.v1", "command_id": "retain-reading", "actor": ACTOR,
             "case_id": id, "source": {"title": "Reading", "format": "text/plain"},
@@ -529,13 +531,13 @@ fn neither_pack_is_built_in_or_pinned_by_default() {
     assert!(card_names(&list, "performance").is_empty());
     run(
         case.root,
-        &["guide", "bisect-bookkeeping", "--json"],
+        &["method", "show", "bisect-bookkeeping", "--json"],
         None,
         3,
     );
     run(
         case.root,
-        &["guide", "measure-with-workload", "--json"],
+        &["method", "show", "measure-with-workload", "--json"],
         None,
         3,
     );

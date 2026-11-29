@@ -9,6 +9,7 @@
     {
       "action": "cli",
       "argv": [
+        "source",
         "ingest",
         "--input",
         "${output_dir}/envelope.json"

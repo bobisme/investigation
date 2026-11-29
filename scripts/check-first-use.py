@@ -89,7 +89,8 @@ def check_friction():
     assert verbs("investigation --workspace ./w --actor a start 'Q' --attach f.txt") == ["start"]
     assert verbs("cd w && /tools/investigation case new 'T' | head; investigation --help") == ["case new", "--help"]
     assert verbs("investigation --format=json evidence read ART --selector-file s") == ["evidence read"]
-    assert verbs("investigation hypothesis add 'x'") == ["(unknown)"]
+    assert verbs("investigation hypothesis add 'x'") == ["hypothesis add"]  # a bn-3dri command
+    assert verbs("investigation frobnicate add 'x'") == ["(unknown)"]
     assert verbs("investigation case case_01a2 observe x") == ["case (unknown)"]
     cause, hint = ANALYSIS["refusal_cause"], ANALYSIS["repair_hint"]
     text = ("error: the following required arguments were not provided:\n  --on <RECORD_ID>\n\n"

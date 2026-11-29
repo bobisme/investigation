@@ -47,11 +47,11 @@ holds the ID. A prefix that matches records in several cases is refused with
 CASE_REQUIRED, which names the cases and gives the retry with --case.
 
 Examples:
-  investigation --workspace ./casework evidence read <ARTIFACT_ID> --whole --format json
-  investigation --workspace ./casework evidence read <ARTIFACT_ID> --lines 40:80 --format json
-  investigation --workspace ./casework evidence read <ARTIFACT_ID> --selector-file selector.json --format json
+  investigation --workspace ./casework source read <ARTIFACT_ID> --whole
+  investigation --workspace ./casework source read <ARTIFACT_ID> --lines 40:80
+  investigation --workspace ./casework source read <ARTIFACT_ID> --selector-file selector.json
 
-Next: investigation --workspace ./casework observe 'The log reports 28 seconds' --source <ARTIFACT_ID> --quote 'waited 28 seconds' --format json";
+Next: investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <ARTIFACT_ID> --quote 'waited 28 seconds'";
 
 #[derive(Subcommand)]
 pub(crate) enum EvidenceCommand {
@@ -61,7 +61,9 @@ pub(crate) enum EvidenceCommand {
         group(ArgGroup::new("selection").required(true).args(["selector_file", "whole", "lines"])),
     )]
     Read {
-        /// Artifact ID from a source or ingest receipt; a unique typed prefix works.
+        /// Source ID (src-…) or Artifact ID (art-…) from a receipt; a unique typed prefix works.
+        /// A Source reads as its one decoded text derivative.
+        #[arg(value_name = "ID")]
         artifact: String,
         /// Read the selector (byte, line or text range) from FILE, or - for stdin.
         #[arg(long, value_name = "FILE|-")]
@@ -284,9 +286,19 @@ pub(crate) fn start(
             .flatten()
             .filter_map(|part| part.as_str().map(str::to_owned))
             .collect();
+        // The root help says start prints the case and source IDs; name
+        // them, since the created list above shows them unlabelled
+        // (bn-3dri). The text step leaves out `--format json`: text is the
+        // default, and agents copied the flag into every later call.
+        let shown: Vec<String> = argv
+            .iter()
+            .enumerate()
+            .filter(|(at, part)| !(*part == "--format" || (*at > 0 && argv[at - 1] == "--format")))
+            .map(|(_, part)| part.clone())
+            .collect();
         out.text.push_str(&format!(
-            "\nRecord what the source shows, quoting it exactly: {}",
-            crate::display_argv(&argv)
+            "\ncase  {case}\nsource  {source}  (the SOURCE_ID for observation add --source)\nRecord what the source shows, quoting it exactly: {}",
+            crate::display_argv(&shown)
         ));
         out.value["next_write"] = step;
     }
@@ -315,6 +327,66 @@ pub(crate) fn submit_shortcut_manifest(store: &mut Store, bytes: &[u8]) -> Resul
     submit(store, bytes, None)
 }
 
+pub(crate) const LIST_HELP: &str = "\
+Each line: the source ID, its title, the text Artifact that source read and
+observation add --source use, its size, and withdrawn when it was withdrawn.
+Examples:
+  investigation --workspace ./casework source list
+Next: investigation --workspace ./casework source read <SOURCE_ID> --whole";
+
+/// `source list`: the case's sources and the decoded text each one reads as.
+pub(crate) fn list(store: &mut Store, global: &Global) -> Result<Output, Failure> {
+    let case = select_case(store, global.case.as_deref())?;
+    let replay = store.case(case)?;
+    let mut rows = Vec::new();
+    let mut lines = Vec::new();
+    let sources: Vec<&Record> = replay
+        .state
+        .records()
+        .filter(|record| record.header.id.kind() == Kind::Source)
+        .collect();
+    for source in sources {
+        let id = source.header.id;
+        let title = source
+            .body
+            .get("title")
+            .or_else(|| source.body.get("identity"))
+            .and_then(|value| value.as_str())
+            .map(|title| investigation_core::authored_text::display_title(title, 80));
+        let withdrawn =
+            source.body.get("status").and_then(|value| value.as_str()) == Some("withdrawn");
+        let text = crate::shortcuts::resolve_text_artifact(&id.to_string(), &replay.state).ok();
+        let size = text
+            .and_then(|artifact| replay.state.current(artifact))
+            .and_then(|record| record.body.get("size_bytes"))
+            .and_then(serde_json::Value::as_u64);
+        lines.push(format!(
+            "{id}  title [authored_data]: {:?}  text {}  {}{}",
+            title.as_deref().unwrap_or(""),
+            text.map_or_else(|| "none".to_owned(), |artifact| artifact.to_string()),
+            size.map_or_else(|| "size unknown".to_owned(), |size| format!("{size} bytes")),
+            if withdrawn { "  withdrawn" } else { "" }
+        ));
+        rows.push(
+            json!({"id": id, "title": title, "text_artifact": text, "size_bytes": size,
+            "withdrawn": withdrawn}),
+        );
+    }
+    let text = if lines.is_empty() {
+        format!(
+            "{case}  no sources. Retain one with: {} source add ./FILE",
+            investigation_core::PROGRAM_NAME
+        )
+    } else {
+        lines.join("\n")
+    };
+    Ok(Output::success(
+        "source_list",
+        json!({"case": case, "sources": rows}),
+        text,
+    ))
+}
+
 pub(crate) fn read(
     store: &mut Store,
     global: &Global,
@@ -328,6 +400,18 @@ pub(crate) fn read(
     } = command;
     let case = crate::selection::select_case_for(store, global.case.as_deref(), &artifact)?;
     let replay = store.case(case)?;
+    // A Source ID reads as the source's one decoded text derivative, the
+    // Artifact that `observation add --source` quotes (bn-3dri).
+    let artifact = if artifact.starts_with("src-") {
+        crate::shortcuts::resolve_text_artifact(&artifact, &replay.state)
+            .map_err(|mut failure| {
+                failure.error.path = Some("/artifact".to_owned());
+                failure
+            })?
+            .to_string()
+    } else {
+        artifact
+    };
     let id = resolve_prefix(
         &artifact,
         replay

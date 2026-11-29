@@ -129,7 +129,7 @@ fn files(root: &Path) -> BTreeMap<String, Vec<u8>> {
 }
 
 fn heads(cwd: &Path, workspace: &Path) -> Value {
-    let check = ok(cwd, workspace, &["check"]);
+    let check = ok(cwd, workspace, &["workspace", "check"]);
     assert_eq!(check["ok"], true, "{check}");
     check["heads"].clone()
 }
@@ -183,6 +183,7 @@ fn add_producer_runs(cwd: &Path, workspace: &Path, case: &str) {
         &[
             "--case",
             case,
+            "source",
             "ingest",
             "--input",
             envelope.to_str().unwrap(),
@@ -199,6 +200,7 @@ fn add_producer_runs(cwd: &Path, workspace: &Path, case: &str) {
         &[
             "--case",
             case,
+            "source",
             "ingest",
             "--input",
             envelope.to_str().unwrap(),
@@ -473,6 +475,7 @@ fn scenario_bundles_validate_and_round_trip_into_a_fresh_workspace() {
             cwd,
             &fresh,
             &[
+                "source",
                 "ingest",
                 "--input",
                 bundle.join("producer-bundle.json").to_str().unwrap(),
@@ -512,6 +515,7 @@ fn scenario_bundles_validate_and_round_trip_into_a_fresh_workspace() {
             cwd,
             &fresh,
             &[
+                "source",
                 "ingest",
                 "--input",
                 bundle.join("producer-bundle.json").to_str().unwrap(),
@@ -528,6 +532,7 @@ fn scenario_bundles_validate_and_round_trip_into_a_fresh_workspace() {
             cwd,
             &workspace,
             &[
+                "source",
                 "ingest",
                 "--input",
                 bundle.join("producer-bundle.json").to_str().unwrap(),
@@ -624,7 +629,7 @@ fn every_byte_of_each_audience_bundle_is_free_of_withheld_material() {
         if let Some(case) = &case_owned {
             args.extend(["--case", case.as_str()]);
         }
-        args.extend(["ingest", "--input", path.to_str().unwrap()]);
+        args.extend(["source", "ingest", "--input", path.to_str().unwrap()]);
         let receipt = ok(cwd, &workspace, &args);
         case.get_or_insert(receipt["case_id"].as_str().unwrap().to_owned());
         receipt
@@ -830,6 +835,7 @@ fn a_bundle_outside_every_import_root_or_altered_is_refused() {
             fresh.to_str().unwrap(),
             "--actor",
             ACTOR,
+            "source",
             "ingest",
             "--input",
             index_path.to_str().unwrap(),
@@ -853,6 +859,7 @@ fn a_bundle_outside_every_import_root_or_altered_is_refused() {
             fresh.to_str().unwrap(),
             "--actor",
             ACTOR,
+            "source",
             "ingest",
             "--input",
             moved.join("producer-bundle.json").to_str().unwrap(),
@@ -901,7 +908,7 @@ fn a_remapped_bundle_that_withholds_nothing_still_reads_incomplete() {
     let receipt = ok(
         cwd,
         &workspace,
-        &["ingest", "--input", path.to_str().unwrap()],
+        &["source", "ingest", "--input", path.to_str().unwrap()],
     );
     let case = receipt["case_id"].as_str().unwrap().to_owned();
 
@@ -1032,7 +1039,7 @@ fn a_remapped_bundle_copies_only_bytes_the_remap_leaves_unchanged() {
     let receipt = ok(
         cwd,
         &workspace,
-        &["ingest", "--input", path.to_str().unwrap()],
+        &["source", "ingest", "--input", path.to_str().unwrap()],
     );
     let case = receipt["case_id"].as_str().unwrap().to_owned();
 

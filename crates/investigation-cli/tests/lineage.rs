@@ -87,7 +87,7 @@ fn show_traces_derivatives_to_their_origin_and_reports_lost_inspectability() {
         fs::write(root.join(format!("{key}.txt")), output).unwrap();
         run(
             root,
-            &["ingest", "--input", "-", "--json"],
+            &["source", "ingest", "--input", "-", "--json"],
             Some(&json!({
                 "schema_version":"inv.ingest.v1","command_id":key,"actor":ACTOR,"case_id":case,
                 "source":{"title":key,"format":"text/plain"},"paths":[format!("{key}.txt")],

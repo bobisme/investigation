@@ -39,7 +39,7 @@ def walk_evidence(binary, workspace, case, subject, field, expected):
             continue
         artifact = basis["artifact_ref"]
         selector = {key: basis["selector"][key] for key in ("schema_version", "artifact_digest", "selector")}
-        evidence = call("evidence", "read", artifact["id"], "--selector-file", "-", request=selector)
+        evidence = call("source", "read", artifact["id"], "--selector-file", "-", request=selector)
         excerpt = evidence["excerpt"]
         if expected not in (excerpt.get("text"), excerpt.get("value")):
             continue

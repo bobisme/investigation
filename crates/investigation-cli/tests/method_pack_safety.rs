@@ -150,7 +150,11 @@ impl Env {
             "case_id": case, "source": {"title": name, "format": "application/toml"},
             "paths": [name]
         });
-        let retained = self.run(&["ingest", "--input", "-", "--json"], Some(&manifest), 0);
+        let retained = self.run(
+            &["source", "ingest", "--input", "-", "--json"],
+            Some(&manifest),
+            0,
+        );
         let item = &retained["items"][0];
         (
             item["artifact_id"].clone(),
@@ -378,14 +382,20 @@ fn instruction_like_card_text_is_attributed_data_and_never_run() {
     env.question(&case, "q");
     let before = outside_state(&env.root);
 
-    let shown = env.run(&["guide", "inject", "--pack", "hostile", "--json"], None, 0);
+    let shown = env.run(
+        &["method", "show", "inject", "--pack", "hostile", "--json"],
+        None,
+        0,
+    );
     let guide = &shown["guide"];
     assert_eq!(guide["content_trust"], "method_guidance");
     assert_eq!(guide["pack"]["pack_id"], "hostile");
     assert_eq!(guide["pack"]["origin"], "pinned");
     assert_eq!(guide["pack"]["digest"], json!(digest));
     assert_eq!(guide["card"]["body"]["record"], INJECTED);
-    let text = env.text(&["guide", "inject", "--pack", "hostile", "--format", "text"]);
+    let text = env.text(&[
+        "method", "show", "inject", "--pack", "hostile", "--format", "text",
+    ]);
     assert!(
         text.contains(&format!("pack hostile 1.0.0  {digest}")),
         "{text}"
@@ -425,7 +435,7 @@ fn instruction_like_card_text_is_attributed_data_and_never_run() {
         case_after["record"]["header"]["revision"],
         env.revision(&case)
     );
-    env.run(&["check", "--format", "json"], None, 0);
+    env.run(&["workspace", "check", "--format", "json"], None, 0);
 }
 
 #[test]
@@ -541,9 +551,9 @@ fn an_unknown_or_missing_pack_never_blocks_generic_recording_inspection_or_guida
     env.run(&["brief", "--json"], None, 0);
     let list = env.run(&["method", "list", "--json"], None, 0);
     assert_eq!(list["unavailable_packs"][0]["pack_id"], "gone");
-    env.run(&["guide", "blindspot", "--json"], None, 0);
+    env.run(&["method", "show", "blindspot", "--json"], None, 0);
     // The integrity check reports the lost blob honestly; it is not hidden by the pack.
-    let check = env.run(&["check", "--format", "json"], None, 6);
+    let check = env.run(&["workspace", "check", "--format", "json"], None, 6);
     assert_eq!(check["issues"][0]["code"], "BLOB_MISSING");
     // A fresh workspace with only the built-in pack behaves the same.
     let (_other, fresh, fresh_case) = setup(None);

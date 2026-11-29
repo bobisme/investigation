@@ -40,10 +40,10 @@ them) is listed as kept and never touched. Removed bytes cannot be recovered.
 The vault and the journal are unchanged; the render manifest forgets the
 withheld versions removed.
 Examples:
-  investigation --workspace ./casework vault clean-conflicts --format json
-  investigation --workspace ./casework vault clean-conflicts --area discarded --apply --format json
-  investigation --workspace ./casework vault clean-conflicts --area withheld --format json
-Next: investigation --workspace ./casework vault clean-conflicts --apply --format json";
+  investigation --workspace ./casework vault clean-conflicts
+  investigation --workspace ./casework vault clean-conflicts --area discarded --apply
+  investigation --workspace ./casework vault clean-conflicts --area withheld
+Next: investigation --workspace ./casework vault clean-conflicts --apply";
 
 #[derive(clap::Args)]
 pub(crate) struct CleanArgs {

@@ -138,7 +138,8 @@ impl FirstUse {
     /// `observe` with an exact quote; returns the Observation ID.
     fn observe(&self, statement: &str, quote: &str) -> String {
         let args = self.args(&[
-            "observe",
+            "observation",
+            "add",
             statement,
             "--source",
             &self.source,

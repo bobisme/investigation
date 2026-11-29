@@ -92,7 +92,7 @@ No open question is recorded.
 This note reflects sequence 2. Run these in the workspace that holds this vault; each reads one verified snapshot, and `brief` also verifies retained bytes:
 
 - `investigation --case case-1i7 brief --format json`
-- `investigation --case case-1i7 frontier --format json`
+- `investigation --case case-1i7 gaps list --format json`
 - `investigation --case case-1i7 next --format json`
 
 ## Views

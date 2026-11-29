@@ -53,12 +53,12 @@ pins release removes the records an archive left behind when it ended
 without releasing its pin.
 
 Examples:
-  investigation archive verify ./backup --format json
-  investigation archive restore ./backup ./recovered --format json
-  investigation archive fork ./backup ./alternative --format json
-  investigation archive pins release --stale --format json
+  investigation archive verify ./backup
+  investigation archive restore ./backup ./recovered
+  investigation archive fork ./backup ./alternative
+  investigation archive pins release --stale
 
-Next: investigation export --kind workspace-archive --audience restricted --out ./backup --format json";
+Next: investigation export --kind workspace-archive --audience restricted --out ./backup";
 
 #[derive(Subcommand)]
 pub(crate) enum ArchiveCommand {
@@ -103,9 +103,9 @@ nothing. doctor lists every pin, live or stale, with its heads, blob count,
 age and what it holds back from reclamation.
 
 Examples:
-  investigation archive pins release --stale --format json
+  investigation archive pins release --stale
 
-Next: investigation doctor --format json";
+Next: investigation workspace doctor";
 
 pub(crate) const RELEASE_HELP: &str = "\
 Removes the records of stale archive pins: pins no process holds, left by an
@@ -121,10 +121,10 @@ reported as already absent, so a repeated request succeeds. Nothing is swept
 when a workspace is opened: reads write nothing.
 
 Examples:
-  investigation archive pins release --stale --format json
-  investigation archive pins release archive-0193c8d2a6f47c3e9b1d5a7e2f804c61 --format json
+  investigation archive pins release --stale
+  investigation archive pins release archive-0193c8d2a6f47c3e9b1d5a7e2f804c61
 
-Next: investigation doctor --format json";
+Next: investigation workspace doctor";
 
 #[derive(clap::Args)]
 pub(crate) struct PublishArgs {
@@ -163,11 +163,11 @@ in place of the original, never beside it; to work beside the original, use
 archive fork.
 
 Examples:
-  investigation archive restore ./backup ./recovered --format json
+  investigation archive restore ./backup ./recovered
   investigation archive restore ./backup ./recovered --format text
-  investigation archive restore ./backup ./recovered --resume --format json
+  investigation archive restore ./backup ./recovered --resume
 
-Next: investigation --workspace ./recovered check --format json";
+Next: investigation --workspace ./recovered workspace check";
 
 pub(crate) const FORK_HELP: &str = "\
 Restores the archive exactly as archive restore does, then gives the copy a
@@ -181,11 +181,11 @@ check report and its own workspace archives, so the fork never passes for its
 origin and two forks never pass for one writer.
 
 Examples:
-  investigation archive fork ./backup ./alternative --format json
+  investigation archive fork ./backup ./alternative
   investigation archive fork ./backup ./alternative --format text
-  investigation archive fork ./backup ./alternative --resume --format json
+  investigation archive fork ./backup ./alternative --resume
 
-Next: investigation --workspace ./alternative check --format json";
+Next: investigation --workspace ./alternative workspace check";
 
 #[derive(clap::Args)]
 pub(crate) struct VerifyArgs {
@@ -209,10 +209,10 @@ afterwards; DIR is never written. Exit 0 means verified; exit 6 lists the
 problems.
 
 Examples:
-  investigation archive verify ./backup --format json
-  investigation archive verify ./backup --scratch ./verify-scratch --format json
+  investigation archive verify ./backup
+  investigation archive verify ./backup --scratch ./verify-scratch
 
-Next: investigation check --format json";
+Next: investigation workspace check";
 
 pub(crate) fn run(command: ArchiveCommand, global: &Global) -> Result<Output, Failure> {
     match command {
@@ -249,7 +249,7 @@ fn release_pins(store: &mut Store, args: &ReleaseArgs) -> Result<Output, Failure
     let absent = named(PinRelease::AlreadyAbsent);
     let pins =
         |live: bool| -> Vec<&PinInfo> { remaining.iter().filter(|pin| pin.live == live).collect() };
-    let doctor = [PROGRAM_NAME, "doctor", "--format", "json"];
+    let doctor = [PROGRAM_NAME, "workspace", "doctor", "--format", "json"];
     let value = json!({
         "released": released,
         "already_absent": absent,
@@ -458,6 +458,7 @@ fn completed_output(completed: &Completed, shown: &str) -> Output {
         PROGRAM_NAME,
         "--workspace",
         root.as_str(),
+        "workspace",
         "check",
         "--format",
         "json",
@@ -493,6 +494,7 @@ fn publish_output(restored: &Restored, shown: &str, vault: Value) -> Output {
         PROGRAM_NAME,
         "--workspace",
         root.as_str(),
+        "workspace",
         "check",
         "--format",
         "json",

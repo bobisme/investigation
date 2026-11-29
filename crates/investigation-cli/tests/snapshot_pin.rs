@@ -206,12 +206,12 @@ fn a_pinned_read_after_later_commits_returns_the_old_view() {
     let pin = head_pin(&workspace, &case);
     let pin: Vec<&str> = pin.iter().map(String::as_str).collect();
     let reads: [&[&str]; 6] = [
-        &["frontier"],
+        &["gaps", "list"],
         &["next"],
-        &["retrospective"],
-        &["retrospective", "--draft"],
-        &["blindspots"],
-        &["blindspots", "--subject", CONCLUSION],
+        &["review", "retrospective"],
+        &["review", "retrospective", "--draft"],
+        &["gaps", "audit"],
+        &["gaps", "audit", "--subject", CONCLUSION],
     ];
     let read = |tail: &[&str], pinned: bool| {
         let mut args = vec!["--case", case.as_str()];
@@ -223,7 +223,7 @@ fn a_pinned_read_after_later_commits_returns_the_old_view() {
     };
     let before: Vec<Value> = reads.iter().map(|tail| read(tail, false)).collect();
     let gap = before[0]["gaps"][0]["gap_id"].as_str().unwrap().to_owned();
-    let explain_before = read(&["frontier", "--explain", &gap], false);
+    let explain_before = read(&["gaps", "list", "--explain", &gap], false);
     for view in before.iter().chain([&explain_before]) {
         // `blindspots` keeps its `inv.audit.v1` bytes at the head: no label.
         let head = if view["schema_version"] == "inv.audit.v1" {
@@ -246,7 +246,7 @@ fn a_pinned_read_after_later_commits_returns_the_old_view() {
         let pinned = read(tail, true);
         assert_historical(&name, &pinned, &head_pin_of(before));
         let (mut old, mut new) = (unlabelled(before), unlabelled(&pinned));
-        if name == "retrospective" {
+        if name == "review retrospective" {
             // The draft it offers stays on the pinned snapshot.
             let draft = new["next"][0]["argv"].as_array().unwrap().clone();
             let draft: Vec<&str> = draft.iter().map(|arg| arg.as_str().unwrap()).collect();
@@ -262,10 +262,10 @@ fn a_pinned_read_after_later_commits_returns_the_old_view() {
     }
     // The later Run adds a gap the head lists and the pinned inventory does not.
     let gaps = |view: &Value| view["inventory_total"].as_u64().unwrap();
-    assert!(gaps(&read(&["frontier"], false)) > gaps(&before[0]));
-    assert_eq!(gaps(&read(&["frontier"], true)), gaps(&before[0]));
+    assert!(gaps(&read(&["gaps", "list"], false)) > gaps(&before[0]));
+    assert_eq!(gaps(&read(&["gaps", "list"], true)), gaps(&before[0]));
     // A pinned page continues at its snapshot; the restart reads the head.
-    let page = read(&["frontier", "--limit", "1"], true);
+    let page = read(&["gaps", "list", "--limit", "1"], true);
     let next_page: Vec<String> = serde_json::from_value(page["next_page_argv"].clone()).unwrap();
     let next_page: Vec<&str> = next_page.iter().map(String::as_str).collect();
     let second = json(&workspace, &next_page[1..], 0);
@@ -278,7 +278,7 @@ fn a_pinned_read_after_later_commits_returns_the_old_view() {
         before[0]["snapshot"]
     );
     // --explain explains the gap as it stood at the snapshot.
-    let explained = read(&["frontier", "--explain", &gap], true);
+    let explained = read(&["gaps", "list", "--explain", &gap], true);
     assert_historical("frontier --explain", &explained, &head_pin_of(&before[0]));
     assert_eq!(unlabelled(&explained), unlabelled(&explain_before));
     // The text form carries the same label.
@@ -313,12 +313,12 @@ fn a_wrong_head_hash_is_refused() {
     commit_later_run(&workspace, &case, "snapshot-pin-refusal");
     let wrong = format!("sha256:{}", "a".repeat(64));
     for tail in [
-        &["frontier"][..],
-        &["frontier", "--explain", "gap:none"],
+        &["gaps", "list"][..],
+        &["gaps", "list", "--explain", "gap:none"],
         &["next"],
-        &["retrospective"],
-        &["retrospective", "--draft"],
-        &["blindspots"],
+        &["review", "retrospective"],
+        &["review", "retrospective", "--draft"],
+        &["gaps", "audit"],
     ] {
         let name = tail.join(" ");
         let mut args = vec!["--case", case.as_str()];
@@ -359,14 +359,14 @@ fn a_wrong_head_hash_is_refused() {
         // The right hash after later commits reads the snapshot.
         let mut right = args.clone();
         right.extend(pin.iter().map(String::as_str));
-        if name != "frontier --explain gap:none" {
+        if name != "gaps list --explain gap:none" {
             assert_eq!(json(&workspace, &right, 0)["historical"], true, "{name}");
         }
     }
     // A pin conflicts with the reads it cannot bind.
     for tail in [
-        &["frontier", "--cursor", "gpc1.x"][..],
-        &["retrospective", "--lessons"],
+        &["gaps", "list", "--cursor", "gpc1.x"][..],
+        &["review", "retrospective", "--lessons"],
     ] {
         let mut args = vec!["--case", case.as_str()];
         args.extend(tail);
@@ -510,9 +510,9 @@ fn every_command_a_handoff_prints_runs_as_written_and_gives_the_pinned_view() {
         printed.sort();
         printed.dedup();
         for (name, tail) in [
-            ("frontier", "frontier"),
+            ("gaps list", "gaps list"),
             ("next", "next"),
-            ("retrospective", "retrospective"),
+            ("review retrospective", "review retrospective"),
         ] {
             let pinned = format!("investigation --case {case} {tail} {pin_text}");
             assert!(
@@ -535,7 +535,7 @@ fn every_command_a_handoff_prints_runs_as_written_and_gives_the_pinned_view() {
         // Scenario A's sources each fit one read.
         let reads: Vec<&String> = printed
             .iter()
-            .filter(|command| command.contains(" evidence read art-"))
+            .filter(|command| command.contains(" source read art-"))
             .collect();
         assert!(!reads.is_empty(), "{audience}: no evidence read");
         assert!(
@@ -566,7 +566,7 @@ fn every_command_a_handoff_prints_runs_as_written_and_gives_the_pinned_view() {
             // As written: the text form, or JSON where it says so.
             let (code, stdout) = invoke(&workspace, args, None);
             assert_eq!(code, 0, "{name}\n{stdout}");
-            if args.get(2) == Some(&"evidence") {
+            if args.get(2) == Some(&"source") {
                 // Bytes are read as retained today: the same bytes as before.
                 let after = json(&workspace, args, 0);
                 for field in ["artifact", "selector", "excerpt"] {
@@ -583,7 +583,7 @@ fn every_command_a_handoff_prints_runs_as_written_and_gives_the_pinned_view() {
             let (mut old, mut new) = (unlabelled(before), unlabelled(&view));
             match args[2] {
                 // Only the draft a pinned retrospective offers carries the pin.
-                "retrospective" => {
+                "review" => {
                     old.as_object_mut().unwrap().remove("next");
                     new.as_object_mut().unwrap().remove("next");
                 }
@@ -679,7 +679,8 @@ fn a_handoff_reads_a_large_source_by_its_cited_lines() {
                 "agent:snapshot-pin",
                 "--case",
                 &case,
-                "observe",
+                "observation",
+                "add",
                 &format!("The log reports that a request {quote}"),
                 "--source",
                 source,
@@ -695,7 +696,7 @@ fn a_handoff_reads_a_large_source_by_its_cited_lines() {
     printed.dedup();
     let reads: Vec<&String> = printed
         .iter()
-        .filter(|command| command.contains(" evidence read art-"))
+        .filter(|command| command.contains(" source read art-"))
         .collect();
     // The quote in the large source, at line 1500, read through the text the
     // source was decoded to; the small source whole.
@@ -755,7 +756,7 @@ fn a_handoff_reads_a_large_source_by_its_cited_lines() {
     assert!(whole_big.is_empty(), "{whole_big:#?}");
     // A remapped handoff names no workspace read.
     for text in export(&workspace, &case, &root.join("remapped"), "internal", true) {
-        assert!(!text.contains("evidence read art-"), "{text}");
+        assert!(!text.contains("source read art-"), "{text}");
         assert!(!text.contains("--lines"), "{text}");
     }
 }
@@ -763,7 +764,7 @@ fn a_handoff_reads_a_large_source_by_its_cited_lines() {
 /// The sentence a restricted handoff prints for a restricted Artifact
 /// instead of a read (bn-3382).
 const RESTRICTED_BYTES: &str =
-    "original bytes: restricted; evidence read does not print restricted content";
+    "original bytes: restricted; source read does not print restricted content";
 
 #[test]
 fn a_restricted_handoff_prints_only_reads_that_run_and_no_read_of_restricted_bytes() {
@@ -830,7 +831,8 @@ fn a_restricted_handoff_prints_only_reads_that_run_and_no_read_of_restricted_byt
                 actor,
                 "--case",
                 &case,
-                "observe",
+                "observation",
+                "add",
                 &format!("The log reports that a request {quote}"),
                 "--source",
                 source,
@@ -857,7 +859,7 @@ fn a_restricted_handoff_prints_only_reads_that_run_and_no_read_of_restricted_byt
     for id in &secret {
         let (code, refused) = invoke(
             &workspace,
-            &["evidence", "read", id, "--whole", "--format", "json"],
+            &["source", "read", id, "--whole", "--format", "json"],
             None,
         );
         assert_ne!(code, 0, "{refused}");
@@ -870,7 +872,7 @@ fn a_restricted_handoff_prints_only_reads_that_run_and_no_read_of_restricted_byt
         printed.dedup();
         let reads: Vec<&String> = printed
             .iter()
-            .filter(|command| command.contains(" evidence read art-"))
+            .filter(|command| command.contains(" source read art-"))
             .collect();
         // The open source is read whole; no read names restricted bytes.
         assert!(

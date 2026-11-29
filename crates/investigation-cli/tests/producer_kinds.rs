@@ -106,6 +106,7 @@ fn four_producer_kinds_record_through_one_envelope_and_differ_only_in_data() {
             let receipt = run(
                 root.join("ws").as_path(),
                 &[
+                    "source",
                     "ingest",
                     "--input",
                     fixtures()
@@ -369,7 +370,7 @@ fn the_same_capture_lifecycle_records_all_four_kinds_and_names_what_is_missing()
         assert_eq!(keys(receipt), first);
     }
     // The workspace stays consistent after eight different runs.
-    let check = run(root.join("ws").as_path(), &["check"], None, 0);
+    let check = run(root.join("ws").as_path(), &["workspace", "check"], None, 0);
     assert_eq!(check["ok"], true);
 }
 

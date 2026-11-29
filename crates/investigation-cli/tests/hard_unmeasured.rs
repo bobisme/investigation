@@ -88,7 +88,7 @@ fn cells(records: &[(Value, Value)], criterion: &Value) -> Vec<Value> {
 }
 
 fn hard_unmeasured(root: &Path, case: &str, criterion: &Value) -> Value {
-    let audit = run(root, &["--case", case, "blindspots"], None);
+    let audit = run(root, &["--case", case, "gaps", "audit"], None);
     let found: Vec<&Value> = audit["checks"]
         .as_array()
         .unwrap()
@@ -138,7 +138,7 @@ fn scenario_c_reports_the_hard_criterion_whose_cells_cite_its_superseded_thresho
     assert_eq!(fact(&finding, "hard_cell:unknown"), Value::Null);
     // Frontier reports each of those cells as a stale Comparison, and the
     // finding names each of those gaps.
-    let frontier = run(&root, &["--case", &case, "frontier"], None);
+    let frontier = run(&root, &["--case", &case, "gaps", "list"], None);
     for cell in &recovery_cells {
         let gap = frontier["gaps"]
             .as_array()

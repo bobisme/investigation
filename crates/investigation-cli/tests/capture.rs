@@ -150,7 +150,14 @@ fn capture_begin_declares_a_run_and_a_retry_returns_the_same_receipt() {
 
     let check = json_run(
         root,
-        &["--workspace", "ws", "check", "--format", "json"],
+        &[
+            "--workspace",
+            "ws",
+            "workspace",
+            "check",
+            "--format",
+            "json",
+        ],
         None,
         0,
     );
@@ -399,7 +406,14 @@ fn capture_append_stages_facts_in_order_and_replays_receipts() {
     // Appends are staged: the journal holds only the declaration.
     let check = json_run(
         root,
-        &["--workspace", "ws", "check", "--format", "json"],
+        &[
+            "--workspace",
+            "ws",
+            "workspace",
+            "check",
+            "--format",
+            "json",
+        ],
         None,
         0,
     );
@@ -551,7 +565,14 @@ fn capture_attach_retains_verified_bytes_and_refuses_mismatches_without_staging(
     // Attachments are staged: the journal holds only the declaration.
     let check = json_run(
         root,
-        &["--workspace", "ws", "check", "--format", "json"],
+        &[
+            "--workspace",
+            "ws",
+            "workspace",
+            "check",
+            "--format",
+            "json",
+        ],
         None,
         0,
     );
@@ -701,7 +722,14 @@ fn capture_finalize_seals_the_handle_and_commits_the_manifest_once() {
     // The finalization is a verified journal transaction with its blobs.
     let check = json_run(
         root,
-        &["--workspace", "ws", "check", "--format", "json"],
+        &[
+            "--workspace",
+            "ws",
+            "workspace",
+            "check",
+            "--format",
+            "json",
+        ],
         None,
         0,
     );
@@ -880,7 +908,15 @@ fn strict_finalize_rejects_inventory_atomically_and_replays_the_corrected_reques
 
     let retired = json_run(
         root,
-        &["--workspace", "ws", "repair", "staging", "--format", "json"],
+        &[
+            "--workspace",
+            "ws",
+            "workspace",
+            "repair",
+            "staging",
+            "--format",
+            "json",
+        ],
         None,
         0,
     );
@@ -1253,7 +1289,7 @@ fn evidence_read_returns_exact_bytes_from_a_finalized_capture() {
             &[
                 "--workspace",
                 "ws",
-                "evidence",
+                "source",
                 "read",
                 id,
                 "--selector-file",
@@ -1383,7 +1419,15 @@ fn repair_staging_retires_only_finalized_staging_and_check_names_it() {
         Some(&serde_json::to_vec(&fact).unwrap()),
         0,
     );
-    let retire = ["--workspace", "ws", "repair", "staging", "--format", "json"];
+    let retire = [
+        "--workspace",
+        "ws",
+        "workspace",
+        "repair",
+        "staging",
+        "--format",
+        "json",
+    ];
 
     // An open handle is kept, with its reason.
     let open = json_run(root, &retire, None, 0);
@@ -1394,7 +1438,14 @@ fn repair_staging_retires_only_finalized_staging_and_check_names_it() {
     assert!(staging.join("handle.json").exists());
     let check = json_run(
         root,
-        &["--workspace", "ws", "check", "--format", "json"],
+        &[
+            "--workspace",
+            "ws",
+            "workspace",
+            "check",
+            "--format",
+            "json",
+        ],
         None,
         0,
     );
@@ -1426,7 +1477,14 @@ fn repair_staging_retires_only_finalized_staging_and_check_names_it() {
     );
     let check = json_run(
         root,
-        &["--workspace", "ws", "check", "--format", "json"],
+        &[
+            "--workspace",
+            "ws",
+            "workspace",
+            "check",
+            "--format",
+            "json",
+        ],
         None,
         0,
     );
@@ -1447,7 +1505,10 @@ fn repair_staging_retires_only_finalized_staging_and_check_names_it() {
         .map(|part| part.as_str().unwrap())
         .collect();
     assert_eq!(repair[1], "--workspace");
-    assert_eq!(repair[3..], ["repair", "staging", "--format", "json"]);
+    assert_eq!(
+        repair[3..],
+        ["workspace", "repair", "staging", "--format", "json"]
+    );
 
     let read_only = json_run(
         root,
@@ -1455,6 +1516,7 @@ fn repair_staging_retires_only_finalized_staging_and_check_names_it() {
             "--workspace",
             "ws",
             "--read-only",
+            "workspace",
             "repair",
             "staging",
             "--format",
@@ -1475,6 +1537,7 @@ fn repair_staging_retires_only_finalized_staging_and_check_names_it() {
         &[
             "--workspace",
             "ws",
+            "workspace",
             "repair",
             "staging",
             "--handle",
@@ -1487,14 +1550,25 @@ fn repair_staging_retires_only_finalized_staging_and_check_names_it() {
     );
     assert_eq!(again["handles"][0]["result"], "already_retired");
 
-    let output = invoke(root, &["--workspace", "ws", "repair", "staging"], None);
+    let output = invoke(
+        root,
+        &["--workspace", "ws", "workspace", "repair", "staging"],
+        None,
+    );
     assert_eq!(output.status.code(), Some(0));
     let text = String::from_utf8(output.stdout).unwrap();
     assert!(text.contains("No capture staging to retire."), "{text}");
 
     let check = json_run(
         root,
-        &["--workspace", "ws", "check", "--format", "json"],
+        &[
+            "--workspace",
+            "ws",
+            "workspace",
+            "check",
+            "--format",
+            "json",
+        ],
         None,
         0,
     );
@@ -1523,6 +1597,7 @@ fn repair_staging_retires_only_finalized_staging_and_check_names_it() {
         &[
             "--workspace",
             "ws",
+            "workspace",
             "repair",
             "staging",
             "--handle",

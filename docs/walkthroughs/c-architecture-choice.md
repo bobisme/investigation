@@ -213,7 +213,7 @@ revision.
 ## Step 5: audit, challenge, retrospective
 
 ```sh
-investigation --workspace ./demo-case blindspots
+investigation --workspace ./demo-case gaps audit
 ```
 
 ```text
@@ -236,7 +236,7 @@ The process digest lists what went stale on the way: the reviews of the old
 threshold and the superseded decision.
 
 ```sh
-investigation --workspace ./demo-case retrospective --draft
+investigation --workspace ./demo-case review retrospective --draft
 ```
 
 ```text

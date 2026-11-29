@@ -435,7 +435,12 @@ impl Drill {
     }
 
     fn audit(&mut self, step: &Value) {
-        let mut args = vec!["--case".to_owned(), self.case_id(), "blindspots".to_owned()];
+        let mut args = vec![
+            "--case".to_owned(),
+            self.case_id(),
+            "gaps".to_owned(),
+            "audit".to_owned(),
+        ];
         if let Some(subject) = step["audit"].get("subject") {
             args.push("--subject".to_owned());
             args.push(self.resolve(subject).as_str().unwrap().to_owned());
@@ -584,7 +589,8 @@ impl Drill {
             let mut replay = vec![
                 "--case".to_owned(),
                 self.case_id(),
-                "blindspots".to_owned(),
+                "gaps".to_owned(),
+                "audit".to_owned(),
                 "--snapshot".to_owned(),
                 snapshot["sequence"].to_string(),
                 "--head-hash".to_owned(),
@@ -625,7 +631,13 @@ impl Drill {
             "frontier" => "gaps",
             other => panic!("unknown surface {other}"),
         };
-        let args = vec!["--case".to_owned(), self.case_id(), command.to_owned()];
+        // The fixtures name the surface by its old word; `frontier` is
+        // `gaps list` since bn-3dri.
+        let mut args = vec!["--case".to_owned(), self.case_id()];
+        args.extend(match command {
+            "frontier" => vec!["gaps".to_owned(), "list".to_owned()],
+            other => vec![other.to_owned()],
+        });
         let (response, raw) = self.json(&args, None, 0);
         assert_guidance_bounded(&raw);
         let (code, text) = self.output(&args, None);

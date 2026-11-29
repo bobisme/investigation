@@ -147,7 +147,14 @@ fn lessons_cross_cases_only_by_admission_and_explicit_consultation() {
         .clone();
     let draft = run(
         root,
-        &["--case", source_arg, "retrospective", "--draft", "--json"],
+        &[
+            "--case",
+            source_arg,
+            "review",
+            "retrospective",
+            "--draft",
+            "--json",
+        ],
         None,
         0,
     );
@@ -190,7 +197,7 @@ fn lessons_cross_cases_only_by_admission_and_explicit_consultation() {
     // The source case reads its own proposed lessons, unreviewed.
     let own = run(
         root,
-        &["--case", source_arg, "retrospective", "--json"],
+        &["--case", source_arg, "review", "retrospective", "--json"],
         None,
         0,
     );
@@ -227,7 +234,14 @@ fn lessons_cross_cases_only_by_admission_and_explicit_consultation() {
     }
     let listed = run_raw(
         root,
-        &["--case", reader_arg, "retrospective", "--lessons", "--json"],
+        &[
+            "--case",
+            reader_arg,
+            "review",
+            "retrospective",
+            "--lessons",
+            "--json",
+        ],
         None,
         0,
     );
@@ -238,6 +252,7 @@ fn lessons_cross_cases_only_by_admission_and_explicit_consultation() {
         &[
             "--case",
             reader_arg,
+            "review",
             "retrospective",
             "--lessons",
             "--consult",
@@ -338,7 +353,14 @@ fn lessons_cross_cases_only_by_admission_and_explicit_consultation() {
 
     let listed = run_raw(
         root,
-        &["--case", reader_arg, "retrospective", "--lessons", "--json"],
+        &[
+            "--case",
+            reader_arg,
+            "review",
+            "retrospective",
+            "--lessons",
+            "--json",
+        ],
         None,
         0,
     );
@@ -375,6 +397,7 @@ fn lessons_cross_cases_only_by_admission_and_explicit_consultation() {
             "--case",
             reader_arg,
             "--read-only",
+            "review",
             "retrospective",
             "--lessons",
             "--consult",
@@ -389,6 +412,7 @@ fn lessons_cross_cases_only_by_admission_and_explicit_consultation() {
         &[
             "--case",
             reader_arg,
+            "review",
             "retrospective",
             "--lessons",
             "--consult",
@@ -405,6 +429,7 @@ fn lessons_cross_cases_only_by_admission_and_explicit_consultation() {
         reader_arg,
         "--actor",
         READER,
+        "review",
         "retrospective",
         "--lessons",
         "--consult",
@@ -447,7 +472,7 @@ fn lessons_cross_cases_only_by_admission_and_explicit_consultation() {
 
     let own = run(
         root,
-        &["--case", source_arg, "retrospective", "--json"],
+        &["--case", source_arg, "review", "retrospective", "--json"],
         None,
         0,
     );
@@ -495,7 +520,7 @@ fn lessons_cross_cases_only_by_admission_and_explicit_consultation() {
     );
     let audit = run(
         root,
-        &["--case", reader_arg, "blindspots", "--json"],
+        &["--case", reader_arg, "gaps", "audit", "--json"],
         None,
         0,
     );
@@ -520,7 +545,7 @@ fn lessons_cross_cases_only_by_admission_and_explicit_consultation() {
     assert_eq!(outcome["updated"][0]["revision"], 2);
     let own = run(
         root,
-        &["--case", source_arg, "retrospective", "--json"],
+        &["--case", source_arg, "review", "retrospective", "--json"],
         None,
         0,
     );
@@ -530,7 +555,7 @@ fn lessons_cross_cases_only_by_admission_and_explicit_consultation() {
     );
     let audit = run(
         root,
-        &["--case", reader_arg, "blindspots", "--json"],
+        &["--case", reader_arg, "gaps", "audit", "--json"],
         None,
         0,
     );
@@ -564,7 +589,14 @@ fn lessons_cross_cases_only_by_admission_and_explicit_consultation() {
     );
     let internal = run(
         root,
-        &["--case", reader_arg, "retrospective", "--lessons", "--json"],
+        &[
+            "--case",
+            reader_arg,
+            "review",
+            "retrospective",
+            "--lessons",
+            "--json",
+        ],
         None,
         0,
     );
@@ -574,6 +606,7 @@ fn lessons_cross_cases_only_by_admission_and_explicit_consultation() {
         &[
             "--case",
             reader_arg,
+            "review",
             "retrospective",
             "--lessons",
             "--include-restricted",
@@ -626,6 +659,7 @@ fn marked_retrospective(
         &[
             "--case",
             case.as_str().unwrap(),
+            "review",
             "retrospective",
             "--draft",
             "--json",
@@ -739,6 +773,7 @@ fn a_restricted_lesson_is_not_revealed_to_another_case() {
                 reader_arg,
                 "--actor",
                 READER,
+                "review",
                 "retrospective",
                 "--lessons",
                 "--consult",
@@ -778,7 +813,14 @@ fn a_restricted_lesson_is_not_revealed_to_another_case() {
     };
     let listed = run_raw(
         root,
-        &["--case", reader_arg, "retrospective", "--lessons", "--json"],
+        &[
+            "--case",
+            reader_arg,
+            "review",
+            "retrospective",
+            "--lessons",
+            "--json",
+        ],
         None,
         0,
     );
@@ -794,6 +836,7 @@ fn a_restricted_lesson_is_not_revealed_to_another_case() {
         &[
             "--case",
             reader_arg,
+            "review",
             "retrospective",
             "--lessons",
             "--format",
@@ -815,6 +858,7 @@ fn a_restricted_lesson_is_not_revealed_to_another_case() {
             &[
                 "--case",
                 reader_arg,
+                "review",
                 "retrospective",
                 "--lessons",
                 "--consult",
@@ -867,9 +911,14 @@ fn a_restricted_lesson_is_not_revealed_to_another_case() {
 
     // The reading case's brief and audit do not name it either. (Its own
     // consultation record, written before the raise, keeps the pointer.)
-    for command in ["brief", "blindspots"] {
-        let out = run_raw(root, &["--case", reader_arg, command, "--json"], None, 0);
-        hidden(&out, command);
+    for command in [&["brief"][..], &["gaps", "audit"]] {
+        let out = run_raw(
+            root,
+            &[&["--case", reader_arg][..], command, &["--json"]].concat(),
+            None,
+            0,
+        );
+        hidden(&out, &command.join(" "));
     }
 
     // Not vacuous: a reader cleared for restricted material sees both.
@@ -878,6 +927,7 @@ fn a_restricted_lesson_is_not_revealed_to_another_case() {
         &[
             "--case",
             reader_arg,
+            "review",
             "retrospective",
             "--lessons",
             "--include-restricted",
@@ -926,6 +976,7 @@ fn a_consultation_verifies_the_lesson_case_and_no_other() {
         &[
             "--case",
             reader.as_str().unwrap(),
+            "review",
             "retrospective",
             "--lessons",
             "--json",
@@ -981,6 +1032,6 @@ fn a_consultation_verifies_the_lesson_case_and_no_other() {
     tamper(&bystander);
     let receipt = consult("consult", 0);
     assert_eq!(receipt["created"][0]["id"].as_str().unwrap()[..4], *"ann-");
-    let check = run(root, &["check", "--json"], None, 6);
+    let check = run(root, &["workspace", "check", "--json"], None, 6);
     assert_eq!(check["issues"][0]["code"], "EVENT_REQUEST_HASH_MISMATCH");
 }

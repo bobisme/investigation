@@ -58,9 +58,9 @@ of internal and the --on records' levels. A restricted note never appears in
 an internal or public export. The annotation is authored text with no
 evidentiary standing.
 Examples:
-  investigation vault snapshot-note Notes/plan.md --on con_019acd16 --format json
+  investigation vault snapshot-note Notes/plan.md --on con_019acd16
   investigation vault snapshot-note Boards/map.canvas --on dec-5rn --classification restricted --command-id board-1
-Next: investigation vault note-snapshots --format json";
+Next: investigation vault note-snapshots";
 
 pub(crate) const LIST_AFTER_HELP: &str = "\
 List the human-file snapshots of a case and compare each with the live file:
@@ -69,9 +69,9 @@ example a symbolic link now). Nothing is written and no record changes; to
 rely on the edited version, take a new snapshot. A snapshot whose record the
 working audience may not see is listed as restricted, without its path.
 Examples:
-  investigation vault note-snapshots --format json
+  investigation vault note-snapshots
   investigation --case CASE_ID vault note-snapshots
-Next: investigation vault snapshot-note Notes/plan.md --on RECORD_ID --format json";
+Next: investigation vault snapshot-note Notes/plan.md --on RECORD_ID";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
 pub(crate) enum LevelArg {

@@ -149,7 +149,10 @@ fn render_and_remove_touch_only_the_managed_prefix() {
     assert!(!casework.root.join("vault").exists());
     let before = casework.files();
 
-    let setting = casework.run(&["config", "get", "vault_policy.managed_prefix"], 0);
+    let setting = casework.run(
+        &["workspace", "config", "get", "vault_policy.managed_prefix"],
+        0,
+    );
     assert!(
         setting.to_string().contains("\"Investigation\""),
         "{setting}"

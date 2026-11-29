@@ -19,7 +19,7 @@ thread_local! {
 
 /// Writing commands the format gate lets through: an export only reads the
 /// workspace, and migrate applies the format rules itself.
-const FORMAT_EXEMPT: [&str; 2] = ["export", "migrate"];
+const FORMAT_EXEMPT: [&str; 2] = ["export", "workspace migrate"];
 
 /// Record which command this invocation runs, when it writes.
 pub(crate) fn note_write_intent(command: Option<String>) {
@@ -501,6 +501,62 @@ fn in_creation_order(store: &mut Store, cases: &mut [Id]) {
         (None, Some(_)) => std::cmp::Ordering::Greater,
         (None, None) => a.cmp(b),
     });
+}
+
+/// `case list`: every case in the workspace, oldest first, with its state,
+/// head sequence and title (a title above the default audience is withheld).
+pub(crate) fn case_list(store: &mut Store) -> Result<crate::Output, Failure> {
+    let heads = store.list_cases()?;
+    let mut ids: Vec<Id> = heads.iter().map(|head| head.case_id).collect();
+    in_creation_order(store, &mut ids);
+    let policy = AudiencePolicy::default();
+    let mut rows = Vec::new();
+    let mut lines = Vec::new();
+    for case in ids {
+        let head = heads
+            .iter()
+            .find(|head| head.case_id == case)
+            .map(|head| head.snapshot.sequence);
+        let (state, title) = match store.case(case) {
+            Ok(replay) => match replay.state.current(case) {
+                Some(record) => {
+                    let state = record
+                        .body
+                        .get("lifecycle")
+                        .and_then(|value| value.as_str())
+                        .unwrap_or("unknown")
+                        .to_owned();
+                    let title = Classifier::new(&replay.state)
+                        .may_show(record, Field::Title, &policy)
+                        .then(|| record.body.get("title").and_then(|value| value.as_str()))
+                        .flatten()
+                        .map(str::to_owned);
+                    (state, title)
+                }
+                None => ("unreadable".to_owned(), None),
+            },
+            Err(_) => ("unreadable".to_owned(), None),
+        };
+        lines.push(format!(
+            "{case}  {state}  head {}  {}",
+            head.map_or_else(|| "?".to_owned(), |sequence| sequence.to_string()),
+            title.as_deref().map_or_else(
+                || "(title withheld)".to_owned(),
+                |title| format!("title [authored_data]: {title:?}")
+            )
+        ));
+        rows.push(json!({"id": case, "state": state, "head": head, "title": title}));
+    }
+    let text = if lines.is_empty() {
+        format!("No cases yet. Open one with: {PROGRAM_NAME} start 'QUESTION' --attach ./FILE")
+    } else {
+        lines.join("\n")
+    };
+    Ok(crate::Output::success(
+        "case_list",
+        json!({ "cases": rows }),
+        text,
+    ))
 }
 
 fn listed_cases(store: &mut Store, cases: &[Id]) -> String {

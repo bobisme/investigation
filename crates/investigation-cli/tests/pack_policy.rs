@@ -259,7 +259,7 @@ fn adopt(case: &Case<'_>) -> String {
     fs::write(case.root.join("challenge-gates.toml"), PACK).unwrap();
     let retained = run(
         case.root,
-        &["ingest", "--input", "-", "--json"],
+        &["source", "ingest", "--input", "-", "--json"],
         Some(&json!({
             "schema_version": "inv.ingest.v1", "command_id": format!("retain-pack-{}", case.id),
             "actor": ACTOR, "case_id": case.id,
@@ -476,7 +476,7 @@ fn pack_policy_gates_conclusion_promotion_and_closure_but_never_recording() {
     fs::write(root.join("second.txt"), "Reading 12.6 units\n").unwrap();
     run(
         root,
-        &["ingest", "--input", "-", "--json"],
+        &["source", "ingest", "--input", "-", "--json"],
         Some(&json!({
             "schema_version": "inv.ingest.v1", "command_id": "second-reading", "actor": ACTOR,
             "case_id": case.id, "source": {"title": "Second reading", "format": "text/plain"},

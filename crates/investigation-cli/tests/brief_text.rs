@@ -473,7 +473,7 @@ fn hostile_authored_text_stays_one_quoted_line_and_a_restricted_record_shows_onl
     let receipt: Value = serde_json::from_str(&stdout(
         &root,
         &[
-            "--actor", ACTOR, "--case", &case, "note", note, "--on", &case, "--json",
+            "--actor", ACTOR, "--case", &case, "note", "add", note, "--on", &case, "--json",
         ],
         None,
     ))

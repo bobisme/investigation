@@ -259,7 +259,7 @@ impl Drill {
         let mut bytes = 0;
         let mut cursor: Option<String> = None;
         loop {
-            let mut argv = vec!["frontier"];
+            let mut argv = vec!["gaps", "list"];
             argv.extend(extra);
             if let Some(cursor) = &cursor {
                 argv.extend(["--cursor", cursor]);

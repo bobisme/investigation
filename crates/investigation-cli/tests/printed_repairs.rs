@@ -205,7 +205,8 @@ impl Fixture {
                 ACTOR,
                 "--case",
                 &self.case,
-                "observe",
+                "observation",
+                "add",
                 "The gauge reading is recorded",
                 "--source",
                 &self.source_id,
@@ -254,7 +255,7 @@ fn lines_of_an_original_read_its_text_derivative_and_say_so() {
     let f = fixture(cwd);
     let (code, read) = json(
         cwd,
-        &["evidence", "read", &f.original, "--lines", "2:3"],
+        &["source", "read", &f.original, "--lines", "2:3"],
         None,
     );
     assert_eq!(code, 0, "{read}");
@@ -264,7 +265,7 @@ fn lines_of_an_original_read_its_text_derivative_and_say_so() {
     // The derivative read as itself names no derivative.
     let (code, own) = json(
         cwd,
-        &["evidence", "read", &f.derivative, "--lines", "2:3"],
+        &["source", "read", &f.derivative, "--lines", "2:3"],
         None,
     );
     assert_eq!(code, 0, "{own}");
@@ -275,7 +276,7 @@ fn lines_of_an_original_read_its_text_derivative_and_say_so() {
         &[
             "--workspace",
             "casework",
-            "evidence",
+            "source",
             "read",
             &f.original,
             "--lines",
@@ -305,7 +306,7 @@ fn every_printed_read_repair_for_an_original_runs_as_printed() {
     ] {
         let (code, refused) = json(
             cwd,
-            &[&["evidence", "read", f.original.as_str()][..], &args].concat(),
+            &[&["source", "read", f.original.as_str()][..], &args].concat(),
             None,
         );
         assert_eq!(code, 2, "{args:?}: {refused}");
@@ -319,7 +320,7 @@ fn every_printed_read_repair_for_an_original_runs_as_printed() {
     // An end past the last line reads to the last line and says so.
     let (code, clamped) = json(
         cwd,
-        &["evidence", "read", &f.original, "--lines", "995:1200"],
+        &["source", "read", &f.original, "--lines", "995:1200"],
         None,
     );
     assert_eq!(code, 0, "{clamped}");

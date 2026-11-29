@@ -42,8 +42,8 @@ verdict cites every open objection on the subject (see
 investigation schema review.submit).
 
 Examples:
-  investigation --case <ID> review-packet <CONCLUSION_ID> --format json
-  investigation --case <ID> review-packet <ID> --snapshot 12 --head-hash <DIGEST> --format json";
+  investigation --case <ID> review packet <CONCLUSION_ID>
+  investigation --case <ID> review packet <ID> --snapshot 12 --head-hash <DIGEST>";
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
@@ -59,7 +59,8 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     retry.extend([
         "--case".into(),
         case.to_string(),
-        "review-packet".into(),
+        "review".into(),
+        "packet".into(),
         args.id.clone(),
         "--format".into(),
         "json".into(),

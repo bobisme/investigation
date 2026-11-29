@@ -131,7 +131,7 @@
     },
     {
      "cli": [
-      "evidence",
+      "source",
       "read",
       {
        "$": "bundle/artifact_id"
@@ -485,6 +485,7 @@
     },
     {
      "cli": [
+      "source",
       "ingest",
       "--input",
       "-"

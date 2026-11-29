@@ -132,7 +132,7 @@ impl Casework<'_> {
             args.extend(["--session", session]);
         }
         args.extend([
-            "evidence",
+            "source",
             "read",
             artifact,
             "--selector-file",
@@ -304,7 +304,7 @@ fn authored_text_inherits_the_lowest_declared_or_read_level_and_states_its_limit
             &case,
             "--actor",
             ACTOR,
-            "evidence",
+            "source",
             "read",
             &artifact,
             "--selector-file",

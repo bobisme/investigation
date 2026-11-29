@@ -217,7 +217,7 @@ fn describe(binary: &Path, fixture: &Fixture) -> Result<Value, String> {
     let (_, output) = time(
         binary,
         &fixture.root,
-        &Invocation::new(&["check", "--format", "json"]),
+        &Invocation::new(&["workspace", "check", "--format", "json"]),
     )?;
     let check: Value = serde_json::from_slice(&output).map_err(|error| error.to_string())?;
     let errors = check["issues"]
@@ -416,7 +416,7 @@ fn measure_fixture(
         ),
         read(
             "frontier_first_page",
-            &["--case", &case, "frontier", "--format", "json"],
+            &["--case", &case, "gaps", "list", "--format", "json"],
         ),
     ];
     // The retention holder scan: every Artifact revision and journal event
@@ -432,6 +432,7 @@ fn measure_fixture(
             &[
                 "--case",
                 &case,
+                "workspace",
                 "retention",
                 "preview",
                 artifact,
@@ -447,7 +448,8 @@ fn measure_fixture(
             &[
                 "--case",
                 &case,
-                "frontier",
+                "gaps",
+                "list",
                 "--rule",
                 SOFT_CELL_MISSING,
                 "--reads",
@@ -507,7 +509,7 @@ fn measure_fixture(
 
     let mut rebuild = Measured::new(
         "index_rebuild",
-        Invocation::new(&["repair", "index", "--format", "json"]),
+        Invocation::new(&["workspace", "repair", "index", "--format", "json"]),
         None,
     )
     .plan(config.slow_samples, 1);

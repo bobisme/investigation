@@ -373,7 +373,7 @@ pub struct ExportInput<'a> {
     /// The snapshot the export names and whether IDs are remapped.
     pub identity: &'a ExportIdentity,
     /// The lines each Observation cites in an Artifact too large for one
-    /// `evidence read`; see [`ExportSnapshot::long_citations`].
+    /// `source read`; see [`ExportSnapshot::long_citations`].
     pub long_citations: &'a std::collections::BTreeMap<Id, (u64, u64)>,
     /// What the kind reported leaving out; see [`Self::omit`].
     pub(crate) omissions: &'a Omissions,
@@ -735,7 +735,7 @@ impl fmt::Display for ExportError {
             Self::MissingRetained { digest } => write!(
                 formatter,
                 "The retained bytes of {digest} were not read before planning. Run \
-                 investigation check."
+                 investigation workspace check."
             ),
             Self::RemapResumable { kind } => write!(
                 formatter,

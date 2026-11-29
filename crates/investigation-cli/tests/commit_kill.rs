@@ -187,7 +187,7 @@ fn events(workspace: &Path) -> Vec<Value> {
 /// `check` passes, with no issue but at most a stale index when `stale` is
 /// allowed.
 fn assert_checked(workspace: &Path, point: &str, stale: bool) {
-    let (exit, report) = inv(workspace, &["check"]);
+    let (exit, report) = inv(workspace, &["workspace", "check"]);
     assert_eq!(exit, 0, "{point}: {report:#}");
     assert_eq!(report["structurally_valid"], true, "{point}: {report:#}");
     for issue in report["issues"].as_array().unwrap() {

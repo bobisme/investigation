@@ -366,7 +366,7 @@ fn a_blindspot_review_of_an_earlier_snapshot_is_shown_as_recorded_before_the_oth
     let dir = tempfile::tempdir().unwrap();
     let case = start(dir.path());
     let ready = ready_conclusion(&case);
-    let audited = case.read(&["blindspots"])["snapshot"].clone();
+    let audited = case.read(&["gaps", "audit"])["snapshot"].clone();
     let basis = case.show(&ready, "full")["review_basis"].clone();
     let validation_review = reference(&case.submit(
         "validate",
@@ -423,7 +423,7 @@ fn a_blinded_packet_has_no_conclusion_or_confidence_and_lists_its_omissions() {
         json!([]),
     ));
 
-    let packet = case.read(&["review-packet", ready["id"].as_str().unwrap()]);
+    let packet = case.read(&["review", "packet", ready["id"].as_str().unwrap()]);
     assert_eq!(packet["result"], "review_packet");
     assert_eq!(packet["blinded"], true);
     let bytes = packet.to_string();
@@ -492,7 +492,7 @@ fn a_blinded_packet_has_no_conclusion_or_confidence_and_lists_its_omissions() {
     );
 
     // Deterministic, and pinned to a snapshot like other reads.
-    let again = case.read(&["review-packet", ready["id"].as_str().unwrap()]);
+    let again = case.read(&["review", "packet", ready["id"].as_str().unwrap()]);
     assert_eq!(again["packet_digest"], packet["packet_digest"]);
     let sequence = packet["snapshot"]["sequence"].as_u64().unwrap();
     case.one(
@@ -501,14 +501,15 @@ fn a_blinded_packet_has_no_conclusion_or_confidence_and_lists_its_omissions() {
         json!({"importance":"normal","wording":"Was the room heated?"}),
     );
     let pinned = case.read(&[
-        "review-packet",
+        "review",
+        "packet",
         ready["id"].as_str().unwrap(),
         "--snapshot",
         &sequence.to_string(),
     ]);
     assert_eq!(pinned["historical"], true);
     assert_eq!(pinned["packet_digest"], packet["packet_digest"]);
-    let head = case.read(&["review-packet", ready["id"].as_str().unwrap()]);
+    let head = case.read(&["review", "packet", ready["id"].as_str().unwrap()]);
     assert_ne!(head["packet_digest"], packet["packet_digest"]);
 
     // A blinded review cites the packet's basis directly.
@@ -540,7 +541,7 @@ fn a_blinded_packet_has_no_conclusion_or_confidence_and_lists_its_omissions() {
     // Only validation subjects can be packed.
     let refused = run(
         dir.path(),
-        &["--case", &case.id, "review-packet", &case.id, "--json"],
+        &["--case", &case.id, "review", "packet", &case.id, "--json"],
         None,
         2,
     );
@@ -569,7 +570,7 @@ fn a_pinned_pack_can_require_a_review_with_no_low_independence_flag() {
     fs::write(root.join("gate.toml"), PACK).unwrap();
     let retained = run(
         root,
-        &["ingest", "--input", "-", "--json"],
+        &["source", "ingest", "--input", "-", "--json"],
         Some(&json!({
             "schema_version":"inv.ingest.v1","command_id":"retain-pack","actor":AUTHOR,"case_id":case.id,
             "source":{"title":"Isolated review gate pack","format":"application/toml"},"paths":["gate.toml"]

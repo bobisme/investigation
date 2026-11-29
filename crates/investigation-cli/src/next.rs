@@ -26,8 +26,8 @@ labels the output historical; a wrong head hash is refused. Method pack
 availability follows today's workspace.
 
 Examples:
-  investigation --workspace ./casework next --format json
-  investigation --workspace ./casework --case <ID> next --snapshot 12 --head-hash <DIGEST> --format json";
+  investigation --workspace ./casework next
+  investigation --workspace ./casework --case <ID> next --snapshot 12 --head-hash <DIGEST>";
 
 pub(crate) fn run(
     store: &mut Store,
@@ -169,7 +169,8 @@ pub(crate) fn run(
             guide_argv.extend([
                 "--case".into(),
                 case_id.to_string(),
-                "guide".into(),
+                "method".into(),
+                "show".into(),
                 card.card.clone(),
                 "--pack".into(),
                 card.pack_id.clone(),

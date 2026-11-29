@@ -120,7 +120,7 @@ fn a_read_given_a_record_id_reads_the_case_that_holds_it() {
     let cwd = scratch.path();
     for case in [&first, &second] {
         let name = if case.id == first.id { "alpha" } else { "beta" };
-        let read = json(cwd, &["evidence", "read", &case.artifact, "--whole"], 0);
+        let read = json(cwd, &["source", "read", &case.artifact, "--whole"], 0);
         assert_eq!(read["excerpt"]["text"], format!("{name} line\n"), "{read}");
         let shown = json(cwd, &["show", &case.source], 0);
         assert_eq!(shown["id"], case.source.as_str());
@@ -135,7 +135,7 @@ fn a_read_given_a_record_id_reads_the_case_that_holds_it() {
         &[
             "--case",
             &second.id,
-            "evidence",
+            "source",
             "read",
             &first.artifact,
             "--whole",
@@ -146,7 +146,7 @@ fn a_read_given_a_record_id_reads_the_case_that_holds_it() {
 
     // Without the index, the case is still found from the verified events.
     fs::remove_file(cwd.join("casework/cache/index.sqlite")).unwrap();
-    let read = json(cwd, &["evidence", "read", &second.artifact, "--whole"], 0);
+    let read = json(cwd, &["source", "read", &second.artifact, "--whole"], 0);
     assert_eq!(read["excerpt"]["text"], "beta line\n");
 }
 
@@ -176,7 +176,7 @@ fn a_prefix_held_by_several_cases_is_refused_with_the_retry() {
     assert_eq!(shown["id"], holders[0]);
 
     let artifacts = common_prefix(&first.artifact, &second.artifact);
-    let refused = json(cwd, &["evidence", "read", &artifacts, "--whole"], 3);
+    let refused = json(cwd, &["source", "read", &artifacts, "--whole"], 3);
     assert_eq!(refused["error"]["code"], "CASE_REQUIRED", "{refused}");
 
     // A typed ID that no case holds is unknown, not a case selection.
@@ -255,7 +255,7 @@ fn a_search_for_a_kind_or_an_id_says_what_search_matches_and_which_read_lists_it
         hint["message"]
             .as_str()
             .unwrap()
-            .contains("frontier --kind observation")
+            .contains("gaps list --kind observation")
     );
     let argv: Vec<&str> = hint["argv"]
         .as_array()
@@ -301,6 +301,6 @@ fn a_search_for_a_kind_or_an_id_says_what_search_matches_and_which_read_lists_it
     let help = invoke(cwd, &["search", "--help"]);
     let help = String::from_utf8(help.stdout).unwrap();
     assert!(help.contains("Searches recorded text only"), "{help}");
-    assert!(help.contains("frontier --kind KIND"), "{help}");
+    assert!(help.contains("gaps list --kind KIND"), "{help}");
     assert!(help.contains("use brief"), "{help}");
 }

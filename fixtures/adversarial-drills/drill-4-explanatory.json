@@ -14,7 +14,7 @@
       "actor": "agent:drill-investigator",
       "operations": [{"op": "case.create", "payload": {"title": "Why did the lookup request stall?", "mode": "explain"}}]},
      "bind": {"case": "/created/0"}},
-    {"cli": ["ingest", "--input", "-"],
+    {"cli": ["source", "ingest", "--input", "-"],
      "stdin": {
        "schema_version": "inv.ingest.v1", "command_id": "drill-4-explanatory-ingest", "actor": "agent:drill-investigator",
        "case_id": {"$": "case/id"},

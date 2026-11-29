@@ -68,7 +68,7 @@ fn open(root: &Path) -> Store {
 }
 
 fn doctor(cwd: &Path, workspace: &str) -> Value {
-    let (exit, value) = run(cwd, &["--workspace", workspace, "doctor"]);
+    let (exit, value) = run(cwd, &["--workspace", workspace, "workspace", "doctor"]);
     assert_eq!(exit, 0, "{value}");
     value
 }

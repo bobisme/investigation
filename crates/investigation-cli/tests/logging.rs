@@ -60,7 +60,7 @@ fn stdout_is_identical_at_every_verbosity_and_stderr_holds_no_content() {
 
     let commands: &[&[&str]] = &[
         &["next"],
-        &["check"],
+        &["workspace", "check"],
         &["brief"],
         &["search", "SENTINEL"],
         &["show", "case_does_not_exist"],

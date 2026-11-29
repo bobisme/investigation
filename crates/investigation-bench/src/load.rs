@@ -610,14 +610,14 @@ fn measure_variant(
     // 7. Index rebuild, for the resident-memory and time of the journal replay.
     let mut rebuild = Series::new(
         "index_rebuild",
-        &["repair", "index", "--format", "json"],
+        &["workspace", "repair", "index", "--format", "json"],
         None,
         "journal replay into the derived index",
     );
     rebuild.push(&run(
         binary,
         &root,
-        &["repair", "index", "--format", "json"],
+        &["workspace", "repair", "index", "--format", "json"],
         None,
     )?);
     load(rebuild, Value::Null);
@@ -671,7 +671,7 @@ pub fn run_load(config: &LoadConfig) -> Result<Value, String> {
     let check = run(
         &binary,
         &generated.root,
-        &["check", "--format", "json"],
+        &["workspace", "check", "--format", "json"],
         None,
     )?;
     let check = json_of(&check)?;

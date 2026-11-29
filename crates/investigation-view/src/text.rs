@@ -365,7 +365,10 @@ mod tests {
         assert_eq!(shell_quote("a/b-c.d"), "a/b-c.d");
         assert_eq!(shell_quote("it's"), "'it'\"'\"'s'");
         assert_eq!(shell_quote(""), "''");
-        assert_eq!(shell_join(&["note", "YOUR NOTE"]), "note 'YOUR NOTE'");
+        assert_eq!(
+            shell_join(&["note", "add", "YOUR NOTE"]),
+            "note add 'YOUR NOTE'"
+        );
     }
 
     #[test]

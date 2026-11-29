@@ -8,9 +8,9 @@
 //! from a recorded field carries a "derived" note with its wording.
 //!
 //! The input, [`Reads`], is the JSON the read commands print for one case at
-//! one snapshot: `brief --level deep`, `next`, `frontier`, `blindspots`,
+//! one snapshot: `brief --level deep`, `next`, `gaps list`, `gaps audit`,
 //! `retrospective`, `show --depth full` of every record, `show --at` of the
-//! revisions a stale synopsis described, and `evidence read` of every
+//! revisions a stale synopsis described, and `source read` of every
 //! observation's selector. The CLI gathers it in-process through the same
 //! functions those commands run. This crate has no HTTP, HTML or GUI
 //! dependency, so a native frontend can reuse it unchanged.
@@ -65,11 +65,11 @@ pub struct Reads {
     /// revision a stale synopsis was written about.
     #[serde(default)]
     pub history: BTreeMap<String, Value>,
-    /// `evidence read ARTIFACT --selector-file -` of each observation's
+    /// `source read ARTIFACT --selector-file -` of each observation's
     /// selector, by observation ID.
     #[serde(default)]
     pub excerpts: BTreeMap<String, Value>,
-    /// `evidence read ARTIFACT --lines 1:10` of each CSV source cited.
+    /// `source read ARTIFACT --lines 1:10` of each CSV source cited.
     #[serde(default)]
     pub csv_headers: BTreeMap<String, Value>,
 }

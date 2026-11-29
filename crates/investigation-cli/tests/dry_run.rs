@@ -182,6 +182,7 @@ impl Fixture {
             &self.root,
             &self.args(&[
                 "note",
+                "add",
                 "Check the clock source",
                 "--on",
                 &self.case,
@@ -357,28 +358,29 @@ fn every_dry_run_validates_reports_and_writes_nothing() {
             "committed",
         ),
         (
-            fixture.args(&["ingest", "--input", &manifest, "--dry-run"]),
+            fixture.args(&["source", "ingest", "--input", &manifest, "--dry-run"]),
             None,
             "committed",
         ),
         (
-            fixture.args(&["ingest", "--input", &stdin_manifest, "--dry-run"]),
+            fixture.args(&["source", "ingest", "--input", &stdin_manifest, "--dry-run"]),
             Some(b"streamed source bytes\n"),
             "committed",
         ),
         (
-            fixture.args(&["ingest", "--input", envelope, "--dry-run"]),
+            fixture.args(&["source", "ingest", "--input", envelope, "--dry-run"]),
             None,
             "committed",
         ),
         (
-            fixture.args(&["note", "A note", "--on", &case, "--dry-run"]),
+            fixture.args(&["note", "add", "A note", "--on", &case, "--dry-run"]),
             None,
             "committed",
         ),
         (
             fixture.args(&[
-                "observe",
+                "observation",
+                "add",
                 "The log reports 28 seconds",
                 "--source",
                 &source,
@@ -433,7 +435,7 @@ fn every_dry_run_validates_reports_and_writes_nothing() {
     // The producer run's receipt fields come from the planned state.
     let (_, value) = run(
         &fixture.root,
-        &fixture.args(&["ingest", "--input", envelope, "--dry-run"]),
+        &fixture.args(&["source", "ingest", "--input", envelope, "--dry-run"]),
         None,
     );
     assert_eq!(value["run_outcome"], "imported", "{value}");
@@ -531,7 +533,7 @@ fn an_invalid_dry_run_fails_with_the_commits_code_path_and_exit() {
 
     // A shortcut refuses the same way, and so does start with a bad file.
     for args in [
-        fixture.args(&["note", "x", "--on", "case_zzz"]),
+        fixture.args(&["note", "add", "x", "--on", "case_zzz"]),
         vec![
             "--workspace",
             "./ws",
@@ -575,7 +577,7 @@ fn help_shows_a_dry_run_example_and_the_response_is_published() {
     let (_, help) = run(directory.path(), &["record", "--help"], None);
     let text = help["help"].as_str().unwrap();
     assert!(
-        text.contains("investigation record --input transaction.json --dry-run --format json"),
+        text.contains("investigation record --input transaction.json --dry-run"),
         "{text}"
     );
     assert!(text.contains("--dry-run"));
@@ -597,6 +599,7 @@ fn dry_run_and_print_envelope_are_exclusive() {
         &fixture.root,
         &fixture.args(&[
             "note",
+            "add",
             "x",
             "--on",
             &fixture.case,

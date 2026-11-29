@@ -121,7 +121,8 @@ pub(crate) struct Args {
 
 /// The tutorial path for `scenario` in the workspace `path`: `demo` itself,
 /// then the read-only and owned-output commands that explore it. For
-/// `--scenario choice` in `./demo-case` this is plan §17.5 word for word.
+/// `--scenario choice` in `./demo-case` this is plan §17.5, with the
+/// bn-3dri command names and without `--format json`.
 pub(crate) fn tutorial(path: &str, scenario: &Scenario) -> Vec<Vec<String>> {
     let at = |rest: &[&str]| {
         let mut argv = vec![PROGRAM_NAME.to_owned(), "--workspace".into(), path.into()];
@@ -136,12 +137,12 @@ pub(crate) fn tutorial(path: &str, scenario: &Scenario) -> Vec<Vec<String>> {
             "--scenario".into(),
             scenario.name.into(),
         ],
-        at(&["onboard", "--format", "json"]),
-        at(&["brief", "--format", "json"]),
-        at(&["schema", scenario.operation, "--format", "json"]),
-        at(&["next", "--format", "json"]),
-        at(&["check", "--format", "json"]),
-        at(&["vault", "render", "--format", "json"]),
+        at(&["onboard"]),
+        at(&["brief"]),
+        at(&["schema", scenario.operation]),
+        at(&["next"]),
+        at(&["workspace", "check"]),
+        at(&["vault", "render"]),
         at(&[
             "export",
             "--kind",
@@ -303,11 +304,14 @@ mod tests {
             .lines()
             .filter_map(|line| line.strip_prefix("inv "))
             // A trailing shell comment (an erratum note) is not part of the command.
+            // bn-3dri: check moved under workspace, and text is the default.
             .map(|line| {
                 format!(
                     "{PROGRAM_NAME} {}",
                     line.split(" #").next().unwrap_or(line).trim_end()
                 )
+                .replace(" check", " workspace check")
+                .replace(" --format json", "")
             })
             .collect();
         let shipped: Vec<String> = tutorial("./demo-case", scenario("choice"))

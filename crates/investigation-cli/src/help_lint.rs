@@ -12,7 +12,16 @@
 //! 5. every argument has help text,
 //! 6. every `investigation ...` line parses against the live tree, and
 //! 7. no example depends on an environment variable assignment, `export` or
-//!    `cd`; examples pass flags such as `--workspace` instead.
+//!    `cd`; examples pass flags such as `--workspace` instead,
+//! 8. the description ends without a period, like every clap derive one, and
+//! 9. no example or `Next:` line passes `--format json`: text is the
+//!    default, and agents copied the flag into every call (bn-3dri).
+//!
+//! `-h` printing the same help as `--help` is checked on the binary in
+//! `tests/noun_commands.rs`.
+//!
+//! The root help also lists every visible command in exactly one group of
+//! `GROUPS`.
 //!
 //! The built-in `help` command is exempt. The core examples also run in a
 //! fixture workspace in `tests/help_examples.rs`.
@@ -125,6 +134,9 @@ fn lint(root: &clap::Command, path: &[String]) -> Vec<String> {
             first.len()
         ));
     }
+    if first.ends_with('.') {
+        problems.push("description ends with a period".to_owned());
+    }
     if !rendered.contains("Usage:") {
         problems.push("no Usage: line".to_owned());
     }
@@ -169,6 +181,11 @@ fn lint(root: &clap::Command, path: &[String]) -> Vec<String> {
         }
     }
     for (_, line) in &lines {
+        if line.contains("--format json") {
+            problems.push(format!(
+                "`{line}` passes --format json; text is the default"
+            ));
+        }
         let argv = crate::docs::words(&placeholders(line));
         if let Err(error) = root.clone().try_get_matches_from(&argv) {
             let reason = error.to_string();
@@ -204,6 +221,30 @@ fn every_command_help_teaches_its_own_use() {
         failures.len(),
         failures.join("\n")
     );
+}
+
+#[test]
+fn every_root_command_is_in_one_group() {
+    let root = crate::help_teach::command_tree();
+    let grouped: Vec<&str> = crate::GROUPS
+        .iter()
+        .flat_map(|(_, names)| names.iter().copied())
+        .collect();
+    for command in root.get_subcommands() {
+        let name = command.get_name();
+        if command.is_hide_set() || name == "help" {
+            continue;
+        }
+        let count = grouped.iter().filter(|each| **each == name).count();
+        assert_eq!(count, 1, "{name} is in {count} root help groups");
+    }
+    for name in grouped {
+        assert!(
+            root.find_subcommand(name)
+                .is_some_and(|command| !command.is_hide_set()),
+            "group names {name}, which is not a visible command"
+        );
+    }
 }
 
 #[test]

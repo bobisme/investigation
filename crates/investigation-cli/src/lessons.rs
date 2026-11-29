@@ -179,7 +179,12 @@ pub(crate) fn read_case(
         .ok_or_else(|| Failure::new(ErrorCode::UnknownReference, "The case does not exist."))?;
     investigation_store::store::free_later(cases);
     let mut retry = workspace_argv(store.workspace());
-    retry.extend(["--case".into(), case.to_string(), "retrospective".into()]);
+    retry.extend([
+        "--case".into(),
+        case.to_string(),
+        "review".into(),
+        "retrospective".into(),
+    ]);
     if args.include_restricted {
         retry.push("--include-restricted".into());
     }
@@ -304,7 +309,16 @@ pub(crate) fn read_case(
         .map(|record| record.header.id)
         .collect();
     let mut draft = workspace_argv(store.workspace());
-    draft.extend(["--case", &case.to_string(), "retrospective", "--draft"].map(str::to_owned));
+    draft.extend(
+        [
+            "--case",
+            &case.to_string(),
+            "review",
+            "retrospective",
+            "--draft",
+        ]
+        .map(str::to_owned),
+    );
     if pinned.label().is_some() {
         draft.extend(crate::snapshot::pin_argv(&replay.snapshot));
     }
@@ -339,7 +353,7 @@ fn render_case(value: &Value) -> String {
         .map_or(&[][..], Vec::as_slice);
     if retrospectives.is_empty() {
         text.push_str(
-            "No Retrospective is recorded. Run retrospective --draft for the process digest.\n",
+            "No Retrospective is recorded. Run review retrospective --draft for the process digest.\n",
         );
     }
     for retrospective in retrospectives {
@@ -435,6 +449,7 @@ fn consult_argv(store: &Store, reading: Id, key: LessonKey) -> Vec<String> {
         [
             "--case",
             &reading.to_string(),
+            "review",
             "retrospective",
             "--lessons",
             "--consult",
@@ -590,6 +605,7 @@ fn consult(
                 [
                     "--case",
                     &reading.to_string(),
+                    "review",
                     "retrospective",
                     "--lessons",
                     "--format",

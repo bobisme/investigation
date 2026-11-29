@@ -66,6 +66,20 @@ BUDGET_KEYS = {"uncached_input_tokens": "input_tokens", "output_tokens": "output
 # Global options of the CLI that take a value; the subcommand is the first other bare word.
 GLOBAL_WITH_VALUE = {"--workspace", "--actor", "--case", "--format", "--config", "--profile"}
 HELP_SUBCOMMANDS = {"help", "schema", "docs", "onboard", "guide", "explain"}
+# The bn-3dri command tree, as the pre-bn-3dri name each path is counted as, so that a trial of the
+# old tree and one of the new tree are counted alike. A path not listed keeps its first word.
+LEGACY_PATHS = {
+    ("source", "read"): "evidence", ("source", "ingest"): "ingest", ("source", "add"): "source",
+    ("source", "list"): "source-list", ("source", "withdraw"): "source-withdraw",
+    ("observation", "add"): "observe", ("observation", "correct"): "observation-correct",
+    ("observation", "retract"): "observation-retract", ("note", "add"): "note",
+    ("case", "list"): "case-list", ("gaps", "list"): "frontier", ("gaps", "audit"): "blindspots",
+    ("review", "packet"): "review-packet", ("review", "retrospective"): "retrospective",
+    ("review", "calibration"): "calibration", ("method", "show"): "guide", ("docs", "tldr"): "tldr",
+    ("vault", "obsidian-setup"): "obsidian",
+}
+# `workspace X` was the top-level `X`.
+WORKSPACE_VERBS = {"check", "repair", "migrate", "config", "doctor", "retention", "exposure"}
 ERROR_MESSAGE = re.compile(r'"error"\s*:\s*\{"code"\s*:\s*"([A-Z_]+)"\s*,\s*"message"\s*:\s*"((?:[^"\\]|\\.){0,90})')
 STORE_TALK = re.compile(r"\bingest|case store|in the case\b|not (?:yet )?(?:retained|recorded|preserved)|in the record\b", re.I)
 # The model says its shell cannot run (a host-side refusal: the Codex host runs with its own tools off).
@@ -132,8 +146,38 @@ def subcommand(argv):
     return None
 
 
+def command_words(argv):
+    """The bare words from the subcommand on: global options and their values removed."""
+    words, index = argv[1:], 0
+    while index < len(words):
+        word = words[index]
+        if word in GLOBAL_WITH_VALUE:
+            index += 2
+            continue
+        if word in ("--help", "-h"):
+            return []
+        if word.startswith("-"):
+            index += 1
+            continue
+        return [word for word in words[index:] if not word.startswith("-")]
+    return []
+
+
+def legacy_subcommand(argv):
+    """`subcommand(argv)`, with a bn-3dri path counted as the old top-level name it replaced."""
+    first = subcommand(argv)
+    words = command_words(argv)
+    if len(words) >= 2:
+        if words[0] == "workspace" and words[1] in WORKSPACE_VERBS:
+            return words[1]
+        if (words[0], words[1]) in LEGACY_PATHS:
+            return LEGACY_PATHS[(words[0], words[1])]
+    return first
+
+
 def is_help(argv):
-    return "--help" in argv or "-h" in argv[1:] or subcommand(argv) in HELP_SUBCOMMANDS
+    # `docs tldr` counts as the old `tldr` did: a read, not help, so earlier trials keep their counts.
+    return "--help" in argv or "-h" in argv[1:] or legacy_subcommand(argv) in HELP_SUBCOMMANDS
 
 
 def limit_reached(counters, budget):
@@ -155,11 +199,17 @@ def limit_reached(counters, budget):
 def turn_class(command):
     """A coarse class for one shell command, by what it spends the turn on (first match wins)."""
     if "/tools/investigation" in command:
-        if re.search(r"--help\b|\s-h\b|\b(schema|docs|onboard|guide|explain)\b|\binvestigation help\b", command):
+        if re.search(r"\bdocs tldr\b", command) and not re.search(r"--help\b|\s-h\b", command):
+            return "cli read"  # as the old `tldr` was counted
+        if re.search(r"--help\b|\s-h\b|\b(schema|docs|onboard|guide|explain|method show)\b"
+                     r"|\binvestigation help\b", command):
             return "cli help/schema/docs"
         if re.search(r"\b(ingest|source add)\b", command):
             return "cli retain source"
-        if re.search(r"\b(observe|note|record|start|init|case new|assess|decide|claim)\b", command):
+        if re.search(r"\b(observe|note|record|start|init|case new|assess|decide|claim|observation (?:add|correct|retract)"
+                     r"|hypothesis (?:add|amend|dispose)|option (?:add|amend|dispose|criterion|compare)|assessment (?:add|retract)"
+                     r"|conclusion (?:add|request-review|validate)|decision (?:propose|accept)|case (?:close|pause|reopen)"
+                     r"|source withdraw)\b", command):
             return "cli write"
         return "cli read"
     if "<<" in command or re.search(r"(^|[^2])>>?\s*\S", command) or "touch " in command:
@@ -179,7 +229,7 @@ def phase_features(events, calls, phase, budget):
     help_calls = [call for call in cli if is_help(call["argv"])]
     per_shell = defaultdict(list)
     for call in cli:
-        per_shell[call.get("shell_call")].append(subcommand(call["argv"]))
+        per_shell[call.get("shell_call")].append(legacy_subcommand(call["argv"]))
     codes, error_shells, usage_errors, tmp_loss, messages = Counter(), [], 0, 0, Counter()
     for number, shell in enumerate(shells, start=1):
         output = shell.get("output") or ""
@@ -248,8 +298,9 @@ def phase_features(events, calls, phase, budget):
         classes[name]["turns"] += 1
         classes[name]["output_tokens"] += response.get("eval_count") or 0
         thinking += sum((usage.get("thinking_tokens") or 0) for usage in response.get("host_usage") or [])
-    retain = [call for call in cli if subcommand(call["argv"]) in ("ingest", "source") and not is_help(call["argv"])]
-    ingest_positional = sum(1 for call in retain if subcommand(call["argv"]) == "ingest" and "--input" not in call["argv"])
+    retain = [call for call in cli if legacy_subcommand(call["argv"]) in ("ingest", "source") and not is_help(call["argv"])]
+    ingest_positional = sum(1 for call in retain
+                            if legacy_subcommand(call["argv"]) == "ingest" and "--input" not in call["argv"])
     last = (models[-1].get("response") or {}).get("message") or {} if models else {}
     prose_answer = (not any(event.get("event") == "submitted" for event in events) and not last.get("tool_calls")
                     and len(last.get("content") or "") >= 200)
@@ -291,9 +342,9 @@ def phase_features(events, calls, phase, budget):
         "turns_after_update": after_update_turns,
         "submitted": any(event.get("event") == "submitted" for event in events),
         "retain_calls": len(retain),
-        "ingest_calls": sum(1 for call in retain if subcommand(call["argv"]) == "ingest"),
+        "ingest_calls": sum(1 for call in retain if legacy_subcommand(call["argv"]) == "ingest"),
         "ingest_positional": ingest_positional,
-        "source_add_calls": sum(1 for call in retain if subcommand(call["argv"]) == "source"),
+        "source_add_calls": sum(1 for call in retain if legacy_subcommand(call["argv"]) == "source"),
         "prose_answer_without_submit": prose_answer,
     }
 

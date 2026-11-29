@@ -133,7 +133,7 @@ impl Case<'_> {
     }
 
     fn audit(&self, extra: &[&str]) -> Value {
-        let mut args = vec!["--case", &self.id, "blindspots"];
+        let mut args = vec!["--case", &self.id, "gaps", "audit"];
         args.extend_from_slice(extra);
         args.push("--json");
         let response = run(self.root, &args, None, 0);
@@ -143,7 +143,7 @@ impl Case<'_> {
     }
 
     fn audit_text(&self, extra: &[&str]) -> String {
-        let mut args = vec!["--case", &self.id, "blindspots"];
+        let mut args = vec!["--case", &self.id, "gaps", "audit"];
         args.extend_from_slice(extra);
         let text = output(self.root, &args, None, 0);
         assert_bounded(&text);
@@ -313,7 +313,12 @@ fn audits_are_bounded_deterministic_pinned_and_schema_valid() {
     let advisory = finding(&flagged, "measurement.advisory_flags");
     assert_eq!(advisory["rule_id"], "measurement.sequential_trial_order");
     assert_eq!(advisory["severity"], "advisory");
-    let frontier = run(root, &["--case", &case.id, "frontier", "--json"], None, 0);
+    let frontier = run(
+        root,
+        &["--case", &case.id, "gaps", "list", "--json"],
+        None,
+        0,
+    );
     assert!(
         frontier["gaps"]
             .as_array()
@@ -373,8 +378,18 @@ fn audits_are_bounded_deterministic_pinned_and_schema_valid() {
     );
 
     // Identical snapshots give identical audits, byte for byte.
-    let again = output(root, &["--case", &case.id, "blindspots", "--json"], None, 0);
-    let first = output(root, &["--case", &case.id, "blindspots", "--json"], None, 0);
+    let again = output(
+        root,
+        &["--case", &case.id, "gaps", "audit", "--json"],
+        None,
+        0,
+    );
+    let first = output(
+        root,
+        &["--case", &case.id, "gaps", "audit", "--json"],
+        None,
+        0,
+    );
     assert_eq!(first, again);
     let pinned_at = contested["snapshot"]["sequence"]
         .as_u64()
@@ -409,7 +424,8 @@ fn audits_are_bounded_deterministic_pinned_and_schema_valid() {
         &[
             "--case",
             &case.id,
-            "blindspots",
+            "gaps",
+            "audit",
             "--snapshot",
             &pinned_at,
             "--head-hash",
@@ -437,7 +453,8 @@ fn audits_are_bounded_deterministic_pinned_and_schema_valid() {
         &[
             "--case",
             &case.id,
-            "blindspots",
+            "gaps",
+            "audit",
             "--snapshot",
             "9999",
             "--json",
@@ -459,7 +476,8 @@ fn audits_are_bounded_deterministic_pinned_and_schema_valid() {
         &[
             "--case",
             &case.id,
-            "blindspots",
+            "gaps",
+            "audit",
             "--subject",
             observation["id"].as_str().unwrap(),
             "--json",
@@ -490,6 +508,11 @@ fn audits_are_bounded_deterministic_pinned_and_schema_valid() {
     assert!(!case.audit_text(&[]).contains("secret critical concern"));
 
     // The audit wrote nothing.
-    let head = run(root, &["--case", &case.id, "blindspots", "--json"], None, 0);
+    let head = run(
+        root,
+        &["--case", &case.id, "gaps", "audit", "--json"],
+        None,
+        0,
+    );
     assert_eq!(head["snapshot"], restricted["snapshot"]);
 }

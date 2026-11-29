@@ -132,7 +132,7 @@ class Run:
 def ingest(cli, case, run):
     """Ingest the producer envelope; its declared artifact resolves under the workspace."""
     shutil.copyfile(run.output_path, cli.root / "output.json")
-    receipt = cli.call("--case", case, "--actor", ACTOR, "ingest", "--input", run.envelope_path)
+    receipt = cli.call("--case", case, "--actor", ACTOR, "source", "ingest", "--input", run.envelope_path)
     assert receipt["ok"] is True and receipt["case_id"] == case, receipt
     assert receipt["run_outcome"] == "imported", receipt
     # Process exit is not measurement validity: exit 0 and `completed` leave validity unknown.
@@ -161,7 +161,7 @@ def retained_output(cli, case, run):
         for start in range(0, size, chunk):
             path.write_text(json.dumps({"schema_version": "inv.selector.v1", "artifact_digest": run.digest,
                 "selector": {"type": "byte_range", "start": start, "end": min(size, start + chunk)}}), encoding="utf-8")
-            excerpt = cli.call("--case", case, "evidence", "read", run.artifact, "--selector-file", path)
+            excerpt = cli.call("--case", case, "source", "read", run.artifact, "--selector-file", path)
             assert excerpt["content_trust"] == "untrusted_evidence", excerpt
             assert excerpt["excerpt"]["availability"] == "text", excerpt
             text += excerpt["excerpt"]["text"]
@@ -255,7 +255,7 @@ def current_limits(view):
 
 
 def audit(cli, case):
-    result = cli.call("--case", case, "blindspots")
+    result = cli.call("--case", case, "gaps", "audit")
     assert result["schema_version"] == "inv.audit.v1", result
     return result
 
@@ -1055,7 +1055,7 @@ def proof(binary, workspace):
     assert not findings(after_review, "comparability.environment_differs", naive), "a superseded comparison is no longer audited"
 
     # ---- Retrospective from the digest, then closure with a precise reopen condition.
-    digest = cli.call("--case", case, "retrospective", "--draft")
+    digest = cli.call("--case", case, "review", "retrospective", "--draft")
     assert "recorded work only" in digest["coverage"], digest
     point = digest["snapshot"]
     wasted = {
@@ -1133,7 +1133,7 @@ def proof(binary, workspace):
     assert len(evaluated) == sum(len(expected[variant]["properties"]) for variant in VARIANTS)
     trials_preserved(context)
     numbers = no_invented_numbers(cli)
-    assert cli.call("check")["structurally_valid"]
+    assert cli.call("workspace", "check")["structurally_valid"]
     return {"ok": True, "scenario": "B", "case": case, "properties": evaluated, "decimals_checked": numbers,
             "case_outcome": closed_case["closure_outcome"], "retrospective": retro, "blindspot_review": blindspot_review}
 

@@ -734,10 +734,17 @@ fn owned_child(directory: &str, name: &str) -> bool {
 
 /// The command that retires finalized staging.
 pub fn retire_argv() -> Vec<String> {
-    [PROGRAM_NAME, "repair", "staging", "--format", "json"]
-        .into_iter()
-        .map(str::to_owned)
-        .collect()
+    [
+        PROGRAM_NAME,
+        "workspace",
+        "repair",
+        "staging",
+        "--format",
+        "json",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect()
 }
 
 #[cfg(test)]

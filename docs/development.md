@@ -138,11 +138,11 @@ harness (`crates/investigation-bench`). It generates a 10,000-object /
 50,000-relation workspace, the sparse 1,000 × 200 choice fixture and an
 exhaustive small choice fixture through the store API, checks that grouped
 `next` output is complete against the generator's ground truth, and times
-warm `brief`, `next`, frontier pages, `retention preview` of one Artifact, a
-single-operation `record`, `repair index` and `vault render` against the
+warm `brief`, `next`, `gaps list` pages, `workspace retention preview` of one Artifact, a
+single-operation `record`, `workspace repair index` and `vault render` against the
 targets. The large fixture's profile also times the retention holder scan in
 process (`holder_scan`: `record_holders` and `Store::retention_obligations`),
-the work `retention preview` and `retention reclaim` do under the
+the work `workspace retention preview` and `workspace retention reclaim` do under the
 coordination lock. It writes a JSON report to
 `target/bench/report.json` with the machine, build profile, load average,
 sample counts, warmup, trial order and nearest-rank percentiles with their

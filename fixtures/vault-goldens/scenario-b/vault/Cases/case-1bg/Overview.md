@@ -130,7 +130,7 @@ No unassessed or challenged assumption is recorded.
 This note reflects sequence 76. Run these in the workspace that holds this vault; each reads one verified snapshot, and `brief` also verifies retained bytes:
 
 - `investigation --case case-1bg brief --format json`
-- `investigation --case case-1bg frontier --format json`
+- `investigation --case case-1bg gaps list --format json`
 - `investigation --case case-1bg next --format json`
 
 ## Views

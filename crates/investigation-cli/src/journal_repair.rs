@@ -74,7 +74,12 @@ pub(crate) fn run(store: &mut Store, args: &Args) -> Result<Output, Failure> {
         ));
     }
     let mut check = workspace_argv(store.workspace());
-    check.extend(["check".into(), "--format".into(), "json".into()]);
+    check.extend([
+        "workspace".into(),
+        "check".into(),
+        "--format".into(),
+        "json".into(),
+    ]);
     text.push_str(&format!("Next: {}", display_argv(&check)));
     Ok(Output::success(
         if repair.dry_run {

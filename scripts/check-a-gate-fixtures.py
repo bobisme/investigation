@@ -87,7 +87,7 @@ def verify_binary(binary, paths):
                 "schema_version": "inv.selector.v1", "artifact_digest": digest,
                 "selector": {"type": "whole"},
             }
-            read = call("--case", case, "evidence", "read", item["derivative_id"], "--selector-file", "-",
+            read = call("--case", case, "source", "read", item["derivative_id"], "--selector-file", "-",
                         data=json.dumps(selector).encode())
             assert read["excerpt"]["text"].encode("utf-8") == original, path
             assert read["content_trust"] == "untrusted_evidence", path

@@ -129,7 +129,7 @@ impl Case<'_> {
     }
 
     fn frontier(&self, args: &[&str]) -> Value {
-        let mut argv = vec!["--case", &self.id, "frontier", "--json"];
+        let mut argv = vec!["--case", &self.id, "gaps", "list", "--json"];
         argv.extend(args);
         run(self.root, &argv, None, 0)
     }
@@ -247,7 +247,7 @@ fn deferral_leaves_next_but_not_frontier_and_a_material_change_brings_it_back() 
     assert_eq!(only_deferred["gaps"][0]["gap_id"], gap_id);
     let text = output(
         dir.path(),
-        &["--case", &case.id, "frontier", "--status", "deferred"],
+        &["--case", &case.id, "gaps", "list", "--status", "deferred"],
         None,
         0,
     );

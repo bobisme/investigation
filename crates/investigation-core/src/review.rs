@@ -332,7 +332,7 @@ pub enum ReviewSubmit {
     Validation {
         /// The Conclusion, Decision or Comparison reviewed, at its current revision.
         subject_ref: Reference,
-        /// The `basis_digest` of the subject's `review_basis`, from `review-packet ID` or, for a
+        /// The `basis_digest` of the subject's `review_basis`, from `review packet ID` or, for a
         /// Conclusion or Decision, `show ID --depth full`.
         basis_digest: Digest,
         /// Exact current revisions the reviewer read: every record in the subject's

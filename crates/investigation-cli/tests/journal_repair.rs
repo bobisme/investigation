@@ -124,12 +124,12 @@ fn an_archive_of_this_workspace_is_the_only_witness_of_a_reformatted_head() {
     let (head, written) = reformat_head(&workspace, &case);
     let changed = fs::read(&head).unwrap();
 
-    let (exit, check) = run(root, &at(&workspace, &["check"]));
+    let (exit, check) = run(root, &at(&workspace, &["workspace", "check"]));
     assert_eq!(exit, 6, "{check}");
     assert_eq!(codes(&check), ["NON_CANONICAL_JOURNAL_FILE"]);
 
     // Without the archive nothing records the written bytes.
-    let (exit, refused) = run(root, &at(&workspace, &["repair", "journal"]));
+    let (exit, refused) = run(root, &at(&workspace, &["workspace", "repair", "journal"]));
     assert_eq!(exit, 6, "{refused}");
     let message = refused["error"]["message"].as_str().unwrap();
     assert!(
@@ -143,7 +143,14 @@ fn an_archive_of_this_workspace_is_the_only_witness_of_a_reformatted_head() {
         root,
         &at(
             &workspace,
-            &["repair", "journal", "--archive", dir, "--dry-run"],
+            &[
+                "workspace",
+                "repair",
+                "journal",
+                "--archive",
+                dir,
+                "--dry-run",
+            ],
         ),
     );
     assert_eq!(exit, 0, "{planned}");
@@ -156,12 +163,15 @@ fn an_archive_of_this_workspace_is_the_only_witness_of_a_reformatted_head() {
 
     let (exit, repaired) = run(
         root,
-        &at(&workspace, &["repair", "journal", "--archive", dir]),
+        &at(
+            &workspace,
+            &["workspace", "repair", "journal", "--archive", dir],
+        ),
     );
     assert_eq!(exit, 0, "{repaired}");
     assert_eq!(witnesses(&repaired), ["archive"]);
     assert_eq!(fs::read(&head).unwrap(), written);
-    let (exit, check) = run(root, &at(&workspace, &["check"]));
+    let (exit, check) = run(root, &at(&workspace, &["workspace", "check"]));
     assert_eq!(exit, 0, "{check}");
     assert!(codes(&check).is_empty());
 }
@@ -210,7 +220,13 @@ fn an_archive_that_cannot_witness_is_refused_and_nothing_is_written() {
             root,
             &at(
                 &workspace,
-                &["repair", "journal", "--archive", dir.to_str().unwrap()],
+                &[
+                    "workspace",
+                    "repair",
+                    "journal",
+                    "--archive",
+                    dir.to_str().unwrap(),
+                ],
             ),
         );
         assert_eq!(exit, 2, "{label}: {refused}");
@@ -223,7 +239,7 @@ fn an_archive_that_cannot_witness_is_refused_and_nothing_is_written() {
 
     // An archive older than the head records an earlier head: no witness.
     fs::write(&head, &changed[..changed.len() - 1]).unwrap();
-    let (exit, value) = run(root, &at(&workspace, &["repair", "index"]));
+    let (exit, value) = run(root, &at(&workspace, &["workspace", "repair", "index"]));
     assert_eq!(exit, 0, "{value}");
     let (exit, value) = run(
         root,
@@ -235,6 +251,7 @@ fn an_archive_that_cannot_witness_is_refused_and_nothing_is_written() {
                 "--actor",
                 ACTOR,
                 "note",
+                "add",
                 "A later note.",
                 "--command-id",
                 "later",
@@ -248,7 +265,13 @@ fn an_archive_that_cannot_witness_is_refused_and_nothing_is_written() {
         root,
         &at(
             &workspace,
-            &["repair", "journal", "--archive", out.to_str().unwrap()],
+            &[
+                "workspace",
+                "repair",
+                "journal",
+                "--archive",
+                out.to_str().unwrap(),
+            ],
         ),
     );
     assert_eq!(exit, 6, "{refused}");
@@ -281,15 +304,15 @@ fn a_forks_inherited_head_is_the_only_witness_of_its_reformatted_head() {
     let (head, written) = reformat_head(&fork, &case);
 
     // Named as reformatted, not as a fork that differs from its origin.
-    let (exit, check) = run(root, &at(&fork, &["check"]));
+    let (exit, check) = run(root, &at(&fork, &["workspace", "check"]));
     assert_eq!(exit, 6, "{check}");
     assert_eq!(codes(&check), ["NON_CANONICAL_JOURNAL_FILE"]);
 
-    let (exit, repaired) = run(root, &at(&fork, &["repair", "journal"]));
+    let (exit, repaired) = run(root, &at(&fork, &["workspace", "repair", "journal"]));
     assert_eq!(exit, 0, "{repaired}");
     assert_eq!(witnesses(&repaired), ["inherited_head"]);
     assert_eq!(fs::read(&head).unwrap(), written);
-    let (exit, check) = run(root, &at(&fork, &["check"]));
+    let (exit, check) = run(root, &at(&fork, &["workspace", "check"]));
     assert_eq!(exit, 0, "{check}");
     assert!(codes(&check).is_empty());
 }

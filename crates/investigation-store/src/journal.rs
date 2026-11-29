@@ -553,7 +553,7 @@ fn non_canonical(path: &Path) -> JournalError {
         path,
         "Another program rewrote this file: its bytes are not the bytes this program writes for \
          its content (whitespace, key order, escapes or a line ending differ), and no later \
-         journal file records them. Run investigation repair journal: it restores the written \
+         journal file records them. Run investigation workspace repair journal: it restores the written \
          bytes when the next journal file, or the index for a case head, records their hash, \
          which shows the content is unchanged. Otherwise restore the workspace from an archive.",
     )

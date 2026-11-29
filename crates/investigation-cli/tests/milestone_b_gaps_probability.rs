@@ -244,7 +244,7 @@ fn overlapping_hypotheses_are_accepted_and_no_probability_is_required_or_emitted
         views.push(("show hypothesis", work.show(hypothesis)));
     }
     views.push(("brief", work.read(&["brief"])));
-    views.push(("frontier", work.read(&["frontier"])));
+    views.push(("frontier", work.read(&["gaps", "list"])));
     views.push(("next", work.read(&["next"])));
     for (label, view) in &views {
         assert_no_probability(label, view);
@@ -319,7 +319,11 @@ fn a_sensitivity_result_names_the_weight_range_that_reverses_the_order_without_a
         .unwrap(),
     )
     .unwrap();
-    let ingested = run(&work.root, &["ingest", "--input", "ingest.json"], None);
+    let ingested = run(
+        &work.root,
+        &["source", "ingest", "--input", "ingest.json"],
+        None,
+    );
     let artifact = ingested["items"][0]["artifact_id"].clone();
     let digest = ingested["items"][0]["digest"].clone();
 
@@ -332,7 +336,7 @@ fn a_sensitivity_result_names_the_weight_range_that_reverses_the_order_without_a
             &[
                 "--case",
                 &work.case.clone(),
-                "evidence",
+                "source",
                 "read",
                 artifact.as_str().unwrap(),
                 "--selector-file",
@@ -407,7 +411,7 @@ fn a_sensitivity_result_names_the_weight_range_that_reverses_the_order_without_a
     // Differences and totals are weighted sums of stated values, not odds.
     assert_no_probability("weighted analysis", analysis);
     assert_no_probability("brief", &work.read(&["brief"]));
-    assert_no_probability("frontier", &work.read(&["frontier"]));
+    assert_no_probability("frontier", &work.read(&["gaps", "list"]));
 }
 
 #[test]
@@ -462,7 +466,7 @@ fn scenario_c_reversal_conditions_name_the_assumption_and_no_probability_appears
     );
 
     assert_no_probability("brief", &read(&["brief"]));
-    assert_no_probability("frontier", &read(&["frontier"]));
+    assert_no_probability("frontier", &read(&["gaps", "list"]));
 
     // The rendered decision note lists the condition and links the assumption
     // it names; no note states a probability or likelihood of its own.

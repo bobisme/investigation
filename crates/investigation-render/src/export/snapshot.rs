@@ -134,7 +134,7 @@ impl ExportSnapshot {
     }
 
     /// The one-based, inclusive lines each Observation cites in an Artifact
-    /// too large for one `evidence read`, keyed by Observation ID: where
+    /// too large for one `source read`, keyed by Observation ID: where
     /// `brief` locates its citation. Citations of smaller Artifacts, and
     /// those that cannot be located, are absent.
     pub const fn long_citations(&self) -> &BTreeMap<Id, (u64, u64)> {
@@ -143,7 +143,7 @@ impl ExportSnapshot {
 }
 
 /// Locate the citations of every Observation in `state` whose cited Artifact
-/// holds more bytes than one `evidence read` prints, the only ones a reader
+/// holds more bytes than one `source read` prints, the only ones a reader
 /// must read in line ranges. Disclosure follows `today` when the state is
 /// pinned before it, as in `brief`; restricted bytes are never opened.
 fn long_citations<F: DurableFs>(

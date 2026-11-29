@@ -18,7 +18,7 @@
     {
       "action": "cli",
       "argv": [
-        "repair",
+        "workspace", "repair",
         "staging"
       ],
       "expect": {

@@ -86,7 +86,7 @@ impl Case {
         call(
             &self.root,
             &[
-                "evidence",
+                "source",
                 "read",
                 artifact,
                 "--selector-file",
@@ -149,7 +149,7 @@ fn setup() -> (Case, Vec<(String, String)>) {
     });
     let receipt = call(
         &root,
-        &["ingest", "--input", "-", "--json"],
+        &["source", "ingest", "--input", "-", "--json"],
         Some(&manifest),
         0,
     );
@@ -450,8 +450,13 @@ fn a_blank_descriptor_accepted_before_the_refusal_still_replays_and_reads() {
     fs::remove_file(&tail).unwrap();
     fs::write(&tail, event.to_bytes().unwrap()).unwrap();
 
-    call(&case.root, &["repair", "index", "--json"], None, 0);
-    let check = call(&case.root, &["check", "--json"], None, 0);
+    call(
+        &case.root,
+        &["workspace", "repair", "index", "--json"],
+        None,
+        0,
+    );
+    let check = call(&case.root, &["workspace", "check", "--json"], None, 0);
     assert_eq!(check["ok"], true, "{check}");
     let shown = case.show(&observation);
     let stored = &shown["record"]["body"]["basis"]["selector"];

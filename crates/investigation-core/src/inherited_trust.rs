@@ -8,7 +8,7 @@
 //!   objects anywhere and bare IDs in `*_ref` / `*_refs` fields, each read at
 //!   its own inherited level, so a conclusion that cites an assessment of an
 //!   observation inherits the observation's level;
-//! - the `evidence read` calls that the recording actor made through this tool
+//! - the `source read` calls that the recording actor made through this tool
 //!   under the session its command declared, which the store stamps on the
 //!   journal event when it commits ([`SessionReads`]).
 //!
@@ -88,7 +88,7 @@ pub const fn is_authored(kind: Kind) -> bool {
         )
 }
 
-/// The level of a recorded Artifact read through `evidence read`. Every
+/// The level of a recorded Artifact read through `source read`. Every
 /// Artifact is recorded source content; no attributed raise exists yet.
 pub const fn artifact_level() -> TrustLevel {
     TrustLevel::UntrustedExternal
@@ -163,7 +163,7 @@ impl<'de> Deserialize<'de> for Session {
     }
 }
 
-/// One Artifact revision read through `evidence read`.
+/// One Artifact revision read through `source read`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SessionRead {

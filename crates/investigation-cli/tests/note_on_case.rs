@@ -88,6 +88,7 @@ fn the_first_note_on_a_one_case_workspace_is_on_that_case() {
         cwd,
         &[
             "note",
+            "add",
             "Initial analysis of Monday overbaking evidence",
             "--command-id",
             "note-1",
@@ -113,6 +114,7 @@ fn the_first_note_on_a_one_case_workspace_is_on_that_case() {
             "--actor",
             ACTOR,
             "note",
+            "add",
             "Initial analysis of Monday overbaking evidence",
             "--command-id",
             "note-1",
@@ -129,12 +131,17 @@ fn an_explicit_on_still_names_the_subject_and_says_nothing_about_the_case() {
     let temporary = tempfile::tempdir().unwrap();
     let cwd = temporary.path();
     let case = one_case(cwd);
-    let first = json(cwd, &["note", "Case-level note", "--command-id", "n1"], 0);
+    let first = json(
+        cwd,
+        &["note", "add", "Case-level note", "--command-id", "n1"],
+        0,
+    );
     let earlier = first["created"][0]["id"].as_str().unwrap();
     let receipt = json(
         cwd,
         &[
             "note",
+            "add",
             "A note on the note",
             "--on",
             earlier,
@@ -154,6 +161,7 @@ fn an_explicit_on_still_names_the_subject_and_says_nothing_about_the_case() {
         cwd,
         &[
             "note",
+            "add",
             "Same as the default",
             "--on",
             &case,
@@ -178,7 +186,11 @@ fn with_several_cases_case_selects_the_subject() {
     let second = second["created"][0]["id"].as_str().unwrap().to_owned();
 
     // Without --case the case is not guessed; the refusal says how.
-    let refused = json(cwd, &["note", "Which case?", "--command-id", "n1"], 3);
+    let refused = json(
+        cwd,
+        &["note", "add", "Which case?", "--command-id", "n1"],
+        3,
+    );
     assert_eq!(refused["error"]["code"], "CASE_REQUIRED");
     assert_eq!(
         refused["error"]["message"],
@@ -195,6 +207,7 @@ fn with_several_cases_case_selects_the_subject() {
             "--case",
             &second,
             "note",
+            "add",
             "On the second case",
             "--command-id",
             "n2",
@@ -219,7 +232,7 @@ fn a_lone_unknown_option_is_refused_rather_than_noted() {
     one_case(cwd);
     // With --on optional, `note --typo` would otherwise be a note reading
     // "--typo". Prose that starts with a hyphen is still text.
-    let refused = json(cwd, &["note", "--typo"], 2);
+    let refused = json(cwd, &["note", "add", "--typo"], 2);
     assert_eq!(refused["error"]["code"], "INVALID_INPUT");
     assert!(
         refused["error"]["message"]
@@ -228,6 +241,10 @@ fn a_lone_unknown_option_is_refused_rather_than_noted() {
             .contains("unexpected argument --typo"),
         "{refused}"
     );
-    let bullet = json(cwd, &["note", "- check the clock", "--command-id", "b"], 0);
+    let bullet = json(
+        cwd,
+        &["note", "add", "- check the clock", "--command-id", "b"],
+        0,
+    );
     assert_eq!(bullet["result"], "committed");
 }

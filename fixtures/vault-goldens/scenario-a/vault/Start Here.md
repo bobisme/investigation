@@ -57,7 +57,7 @@ Run the commands listed under each case in a terminal, in the workspace folder (
     - [[Cases/case-1bf/Retrospectives/retro-jm6|Retrospective at sequence 29]]: freshness `current`
   - Resume:
     - `investigation --case case-1bf brief --format json`
-    - `investigation --case case-1bf frontier --format json`
+    - `investigation --case case-1bf gaps list --format json`
 
 - [[Cases/case-1i7/Overview|Was a matched production sample available?]]
   - Case ID: `case-1i7`
@@ -71,4 +71,4 @@ Run the commands listed under each case in a terminal, in the workspace folder (
   - Retrospectives: none identified
   - Resume:
     - `investigation --case case-1i7 brief --format json`
-    - `investigation --case case-1i7 frontier --format json`
+    - `investigation --case case-1i7 gaps list --format json`

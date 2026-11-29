@@ -47,21 +47,22 @@ fn snapshot(root: &Path) -> Vec<(PathBuf, u64)> {
 const WRITES: &[&[&str]] = &[
     &["init", "fresh"],
     &["record", "--input", "missing.json"],
-    &["ingest", "--input", "missing.json"],
+    &["source", "ingest", "--input", "missing.json"],
     &["start", "Why?", "--attach", "missing.log"],
     &["capture", "begin", "--input", "missing.json"],
     &["capture", "append", "--input", "missing.json"],
     &["capture", "attach", "--input", "missing.json"],
     &["capture", "finalize", "--input", "missing.json"],
-    &["repair", "index"],
-    &["observe", "--source", "src_x", "text"],
-    &["note", "--on", "obs_x", "text"],
+    &["workspace", "repair", "index"],
+    &["observation", "add", "--source", "src_x", "text"],
+    &["note", "add", "--on", "obs_x", "text"],
     &["case", "new", "title"],
     &["source", "add", "missing.log"],
     &["export", "--kind", "case-report", "--audience", "internal"],
     &[
         "--case",
         "case_x",
+        "review",
         "retrospective",
         "--lessons",
         "--consult",
@@ -107,7 +108,7 @@ fn print_envelope_and_reads_behave_the_same_under_the_mode() {
     let root = directory.path();
     assert_eq!(run(root, &[], &["init", ".", "--no-vault"]).0, 0);
     for args in [
-        &["check"][..],
+        &["workspace", "check"][..],
         &["onboard"],
         &["schema", "--list"],
         &["method", "list"],
@@ -116,6 +117,7 @@ fn print_envelope_and_reads_behave_the_same_under_the_mode() {
             "--actor",
             "agent:t",
             "note",
+            "add",
             "--on",
             "obs_x",
             "text",
@@ -136,7 +138,7 @@ fn print_envelope_and_reads_behave_the_same_under_the_mode() {
     let (exit, _) = run(
         root,
         &[("INVESTIGATION_READ_ONLY", "0")],
-        &["repair", "index"],
+        &["workspace", "repair", "index"],
     );
     assert_eq!(exit, 0);
 }

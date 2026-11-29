@@ -915,7 +915,7 @@ impl<F: DurableFs> Store<F> {
             receipt.projection.index = ProjectionStatus::Pending;
         } else if self.refresh_index(replay).is_err() {
             receipt.projection.index = ProjectionStatus::Degraded;
-            receipt.warnings.push("The canonical transaction is committed. Run investigation repair index to rebuild the disposable index.".to_owned());
+            receipt.warnings.push("The canonical transaction is committed. Run investigation workspace repair index to rebuild the disposable index.".to_owned());
         } else {
             receipt.projection.index = ProjectionStatus::Current;
         }
@@ -1243,8 +1243,9 @@ fn receipt_argv(actor: &Actor, command_id: &str) -> Vec<String> {
 }
 
 fn read_argv(command: &str) -> Vec<String> {
-    [PROGRAM_NAME, command, "--format", "json"]
-        .into_iter()
+    std::iter::once(PROGRAM_NAME)
+        .chain(command.split(' '))
+        .chain(["--format", "json"])
         .map(str::to_owned)
         .collect()
 }
@@ -1256,7 +1257,7 @@ fn missing_case(id: Id) -> Failure {
 }
 
 fn integrity(message: impl Into<String>) -> Failure {
-    Failure::new(ErrorCode::IntegrityFailure, message).with_argv(read_argv("check"))
+    Failure::new(ErrorCode::IntegrityFailure, message).with_argv(read_argv("workspace check"))
 }
 
 fn io_failure(error: io::Error) -> Failure {
@@ -1267,7 +1268,7 @@ fn io_failure(error: io::Error) -> Failure {
             error.kind()
         ),
     )
-    .with_argv(read_argv("check"))
+    .with_argv(read_argv("workspace check"))
 }
 
 fn lock_failure(error: LockError) -> Failure {
@@ -1289,7 +1290,7 @@ fn durability_failure(error: DurableError) -> Failure {
         DurableError::SyncUnknown(_) | DurableError::Stopped => Failure::new(
             ErrorCode::DurabilityUnknown,
             "A filesystem sync failed earlier in this process. Verify the journal in a fresh process and retry with the same actor and command ID.",
-        ).with_argv(read_argv("check")),
+        ).with_argv(read_argv("workspace check")),
     }
 }
 

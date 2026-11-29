@@ -162,7 +162,7 @@ fn flag_ids(view: &Value) -> Vec<&str> {
 
 /// Measurement rule IDs the frontier reports, with the record each is about.
 fn frontier_rules(workspace: &Workspace) -> Vec<(String, String)> {
-    let frontier = workspace.read(&["frontier"]);
+    let frontier = workspace.read(&["gaps", "list"]);
     frontier["gaps"]
         .as_array()
         .unwrap()
@@ -200,7 +200,7 @@ fn capture(workspace: &Workspace, name: &str, data: &Value) -> Value {
     std::fs::write(workspace.path().join("manifest.json"), manifest.to_string()).unwrap();
     let report = run(
         workspace.path(),
-        &["ingest", "--input", "manifest.json", "--json"],
+        &["source", "ingest", "--input", "manifest.json", "--json"],
         None,
         0,
     );
@@ -370,7 +370,7 @@ fn x18_k_of_n_before_and_after_a_change_is_preserved_shown_and_observational_sup
     assert_eq!(shown["snapshot"], snapshot);
     assert_eq!(shown["effective_status"]["state"], "candidate");
 
-    let audit = workspace.read(&["blindspots"]);
+    let audit = workspace.read(&["gaps", "audit"]);
     let only_observational: Vec<&Value> = audit["checks"]
         .as_array()
         .unwrap()

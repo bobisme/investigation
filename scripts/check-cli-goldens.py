@@ -13,12 +13,19 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 GOLDEN = ROOT / "fixtures/development/cli-goldens.json"
 SCOPES = (
-    ("init",), ("demo",), ("schema",), ("record",), ("ingest",), ("start",), ("receipt",), ("show",),
-    ("brief",), ("explain",), ("review-packet",), ("next",), ("frontier",), ("blindspots",), ("retrospective",), ("search",), ("guide",), ("method", "list"), ("onboard",), ("docs",), ("check",), ("exposure",), ("retention", "preview"), ("retention", "reclaim"), ("repair", "index"), ("migrate",), ("repair", "staging"), ("repair", "journal"), ("evidence", "read"),
-    ("case", "new"), ("source", "add"), ("observe",), ("note",), ("capture", "begin"),
+    ("init",), ("demo",), ("schema",), ("record",), ("source", "ingest"), ("start",), ("receipt",), ("show",),
+    ("brief",), ("explain",), ("review", "packet"), ("next",), ("gaps", "list"), ("gaps", "audit"), ("review", "retrospective"), ("review", "calibration"), ("search",), ("method", "show"), ("method", "list"), ("onboard",), ("docs",), ("workspace", "check"), ("workspace", "exposure"), ("workspace", "retention", "preview"), ("workspace", "retention", "reclaim"), ("workspace", "repair", "index"), ("workspace", "migrate"), ("workspace", "repair", "staging"), ("workspace", "repair", "journal"), ("source", "read"), ("source", "list"),
+    ("case", "new"), ("case", "list"), ("case", "close"), ("case", "pause"), ("case", "reopen"), ("source", "add"), ("source", "withdraw"),
+    ("observation", "add"), ("observation", "correct"), ("observation", "retract"), ("note", "add"),
+    ("hypothesis", "add"), ("hypothesis", "amend"), ("hypothesis", "dispose"),
+    ("option", "add"), ("option", "amend"), ("option", "dispose"), ("option", "criterion"), ("option", "compare"),
+    ("assessment", "add"), ("assessment", "retract"), ("conclusion", "add"), ("conclusion", "request-review"), ("conclusion", "validate"),
+    ("decision", "propose"), ("decision", "accept"),
+    ("observation", "list"), ("hypothesis", "list"), ("assessment", "list"), ("conclusion", "list"),
+    ("option", "list"), ("decision", "list"), ("capture", "begin"),
     ("capture", "append"), ("capture", "attach"), ("vault", "render"), ("vault", "status"),
-    ("vault", "conflicts"), ("vault", "reconcile"), ("vault", "copy-map"), ("vault", "remove"), ("vault", "unrelease"), ("vault", "clean-conflicts"), ("vault", "snapshot-note"), ("vault", "note-snapshots"), ("export",), ("archive", "verify"), ("archive", "restore"), ("archive", "fork"), ("archive", "pins", "release"), ("config", "list"), ("config", "get"), ("config", "path"), ("config", "set"), ("config", "unset"), ("doctor",), ("doctor", "bundle"),
-    ("integration", "show"), ("integration", "apply"), ("integration", "remove"), ("integration", "inspect"), ("obsidian", "setup"), ("web",),
+    ("vault", "conflicts"), ("vault", "reconcile"), ("vault", "copy-map"), ("vault", "remove"), ("vault", "unrelease"), ("vault", "clean-conflicts"), ("vault", "snapshot-note"), ("vault", "note-snapshots"), ("export",), ("archive", "verify"), ("archive", "restore"), ("archive", "fork"), ("archive", "pins", "release"), ("workspace", "config", "list"), ("workspace", "config", "get"), ("workspace", "config", "path"), ("workspace", "config", "set"), ("workspace", "config", "unset"), ("workspace", "doctor"), ("workspace", "doctor", "bundle"),
+    ("integration", "show"), ("integration", "apply"), ("integration", "remove"), ("integration", "inspect"), ("vault", "obsidian-setup"), ("web",),
 )
 
 
@@ -48,7 +55,7 @@ def capture(binary, cwd):
         "schema_list": invoke(binary, cwd, ["schema", "--list"], 0),
         "evidence_selector": invoke(binary, cwd, ["schema", "evidence-selector", "--schema-only"], 0),
     }
-    assert "observe" in goldens["help"]["help"], "shortcut commands must appear in help"
+    assert "observation" in goldens["help"]["help"], "shortcut commands must appear in help"
     for scope in SCOPES:
         failure = invoke(binary, cwd, [*scope, "--invalid-contract-test-argument"], 2)
         assert failure["commit_status"] == "not_committed", (scope, failure)

@@ -41,6 +41,7 @@
    },
    {
     "cli": [
+     "source",
      "ingest",
      "--input",
      "-"
@@ -281,6 +282,7 @@
       {
        "$": "case/id"
       },
+      "review",
       "retrospective",
       "--draft"
      ],

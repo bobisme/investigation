@@ -41,33 +41,33 @@ vault_policy.viewer_release, the viewer release the vault is read with, which
 chooses the optional view files a render writes. Change import roots, the actor
 and the existing vault with investigation init, not by editing files.
 Examples:
-  investigation --workspace ./casework config list --format json
-  investigation --workspace ./casework config get actor
-  investigation --workspace ./casework config path
-  investigation --workspace ./casework config set vault_policy.viewer_release 1.15.1 --format json
-  investigation --workspace ./casework config unset vault_policy.viewer_release --format json
-Next: investigation --workspace ./casework config list --format json";
+  investigation --workspace ./casework workspace config list
+  investigation --workspace ./casework workspace config get actor
+  investigation --workspace ./casework workspace config path
+  investigation --workspace ./casework workspace config set vault_policy.viewer_release 1.15.1
+  investigation --workspace ./casework workspace config unset vault_policy.viewer_release
+Next: investigation --workspace ./casework workspace config list";
 
 const SET_AFTER_HELP: &str = "\
 Only vault_policy.viewer_release can be set: the viewer release the vault is
 read with. It is accepted only inside the supported range of the compatibility
-profile built into this binary (doctor --viewer-release RELEASE shows how a
+profile built into this binary (workspace doctor --viewer-release RELEASE shows how a
 release resolves); a release outside it would render plain Markdown anyway, so
 it is refused, and nothing is written. The next vault render adds or removes
 the optional view files. investigation.toml is rewritten whole and keeps every
 setting, but not hand-written comments. Setting the value already stated
 changes nothing.
 Examples:
-  investigation --workspace ./casework config set vault_policy.viewer_release 1.15.1 --format json
-  investigation --workspace ./casework doctor --viewer-release 1.15.1 --format json
-Next: investigation --workspace ./casework vault render --format json";
+  investigation --workspace ./casework workspace config set vault_policy.viewer_release 1.15.1
+  investigation --workspace ./casework workspace doctor --viewer-release 1.15.1
+Next: investigation --workspace ./casework vault render";
 
 const UNSET_AFTER_HELP: &str = "\
 Remove vault_policy.viewer_release from investigation.toml, so the vault is
 plain Markdown and tables only; the next vault render removes the optional view
 files it wrote. Unsetting a key that is not stated changes nothing.
-Example: investigation --workspace ./casework config unset vault_policy.viewer_release --format json
-Next: investigation --workspace ./casework vault render --format json";
+Example: investigation --workspace ./casework workspace config unset vault_policy.viewer_release
+Next: investigation --workspace ./casework vault render";
 
 /// Keys `config set` and `config unset` change, with what each one does.
 /// Only keys with no evidentiary meaning belong here.
@@ -80,12 +80,12 @@ const SETTABLE: &[(&str, &str)] = &[(
 pub(crate) enum ConfigCommand {
     /// List every effective setting with the source each value comes from.
     #[command(
-        after_help = "Example: investigation --workspace ./casework config list --format json\nNext: investigation --workspace ./casework config get actor --format json"
+        after_help = "Example: investigation --workspace ./casework workspace config list\nNext: investigation --workspace ./casework workspace config get actor"
     )]
     List,
     /// Show one setting, its source and every other place that states it.
     #[command(
-        after_help = "Example: investigation --workspace ./casework config get vault_policy.viewer_release --format json\nNext: investigation --workspace ./casework config path --format json"
+        after_help = "Example: investigation --workspace ./casework workspace config get vault_policy.viewer_release\nNext: investigation --workspace ./casework workspace config path"
     )]
     Get {
         /// Setting name, for example actor or vault_policy.viewer_release; config list names them all.
@@ -94,7 +94,7 @@ pub(crate) enum ConfigCommand {
     },
     /// Print the path of the investigation.toml that holds the settings.
     #[command(
-        after_help = "Example: investigation --workspace ./casework config path --format json\nNext: investigation --workspace ./casework config list --format json"
+        after_help = "Example: investigation --workspace ./casework workspace config path\nNext: investigation --workspace ./casework workspace config list"
     )]
     Path,
     /// State vault_policy.viewer_release, checked against the bundled compatibility profile.
@@ -335,7 +335,7 @@ pub(crate) fn run(global: &Global, command: ConfigCommand) -> Result<Output, Fai
                 failure.error.expected = Some(json!(known));
                 failure.error.actual = Some(json!(key));
                 let mut argv = workspace_argv(&workspace);
-                argv.extend(["config", "list", "--format", "json"].map(str::to_owned));
+                argv.extend(["workspace", "config", "list", "--format", "json"].map(str::to_owned));
                 return Err(failure.with_argv(argv));
             };
             let mut text = entry.line();
@@ -366,7 +366,7 @@ pub(crate) fn run(global: &Global, command: ConfigCommand) -> Result<Output, Fai
 
 fn config_argv(workspace: &Workspace, tail: &[&str]) -> Vec<String> {
     let mut argv = workspace_argv(workspace);
-    argv.push("config".to_owned());
+    argv.extend(["workspace".to_owned(), "config".to_owned()]);
     argv.extend(tail.iter().map(|arg| (*arg).to_owned()));
     argv.extend(["--format", "json"].map(str::to_owned));
     argv

@@ -437,7 +437,8 @@ fn critical_objections_block_validation_and_material_ones_stay_visible() {
             &[
                 "--case",
                 &case.id,
-                "frontier",
+                "gaps",
+                "list",
                 "--rule",
                 "conclusion.disputed",
                 "--json",
@@ -692,7 +693,7 @@ fn review_refusals_name_a_runnable_read_and_no_values() {
         assert!(error.get("expected").is_none(), "{refused:#}");
         let argv = &error["repair"]["argv"];
         assert!(
-            argv.as_array().unwrap().contains(&json!("review-packet")),
+            argv.as_array().unwrap().contains(&json!("packet")),
             "{argv}"
         );
         let basis = follow(root, argv)["review_basis"].clone();

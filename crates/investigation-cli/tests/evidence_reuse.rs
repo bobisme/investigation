@@ -159,7 +159,7 @@ fn show_reports_reuse_deviations_and_chronology_as_separate_axes() {
     fs::write(root.join("renamed.json"), r#"{"stage":"three","ms":18.7} "#).unwrap();
     let renamed = run(
         root,
-        &["ingest", "--input", "-", "--json"],
+        &["source", "ingest", "--input", "-", "--json"],
         Some(&json!({
             "schema_version":"inv.ingest.v1","command_id":"rename","actor":ACTOR,"case_id":case,
             "source":{"title":"renamed trace","format":"application/json"},"paths":["renamed.json"],

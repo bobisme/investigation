@@ -154,7 +154,7 @@ No review names the case itself.
 This note reflects sequence 46. Run these in the workspace that holds this vault; each reads one verified snapshot, and `brief` also verifies retained bytes:
 
 - `investigation --case case-19v brief --format json`
-- `investigation --case case-19v frontier --format json`
+- `investigation --case case-19v gaps list --format json`
 - `investigation --case case-19v next --format json`
 
 ## Views

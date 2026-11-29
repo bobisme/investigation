@@ -156,7 +156,7 @@ class Workspace:
     def read_bytes(self, artifact_id, digest, case_id):
         selector = {"schema_version": "inv.selector.v1", "artifact_digest": digest, "selector": {"type": "whole"}}
         read = self.cli(
-            ["evidence", "read", artifact_id, "--case", case_id, "--selector-file", "-"], json.dumps(selector)
+            ["source", "read", artifact_id, "--case", case_id, "--selector-file", "-"], json.dumps(selector)
         )
         if read.get("ok") is not True or read["excerpt"].get("availability") != "text":
             raise Failure(f"evidence read {artifact_id} failed: {json.dumps(read)[:300]}")
@@ -169,7 +169,7 @@ class Workspace:
         return shown["record"]
 
     def workspace_state(self):
-        check = self.cli(["check"])
+        check = self.cli(["workspace", "check"])
         return {
             "ok": check.get("ok"),
             "cases": len(check.get("heads", [])),
@@ -371,7 +371,7 @@ class CaseRun:
         """
         workspace = self.workspace
         before = workspace.workspace_state()
-        heads = workspace.cli(["check"]).get("heads", [])
+        heads = workspace.cli(["workspace", "check"]).get("heads", [])
         out_root = workspace.output_dir(next(iter(workspace.attempts)))
         fresh = workspace.root / "round-trip"
         init = workspace.cli(["init", str(fresh), "--no-vault", "--import-root", str(out_root)], workspace=False)
@@ -397,7 +397,7 @@ class CaseRun:
                     self.fail("round-trip", f"finalized run {run['folder']} is not re-importable: {run['not_reingestible']}")
                 if run["origin"] == "capture" and not finalized and run["reingest"] is not None:
                     self.fail("round-trip", f"unfinalized run {run['folder']} has an envelope")
-            argv = ["--actor", BUNDLE_ACTOR, "ingest", "--input", str(bundle / "producer-bundle.json")]
+            argv = ["--actor", BUNDLE_ACTOR, "source", "ingest", "--input", str(bundle / "producer-bundle.json")]
             imported = fresh_cli.cli(argv)
             if imported.get("ok") is not True:
                 self.fail("round-trip", f"ingest into a fresh workspace: {json.dumps(imported)[:400]}")
@@ -424,7 +424,7 @@ class CaseRun:
         if after["sequences"] != before["sequences"]:
             self.fail("round-trip", f"the source journal moved: {before['sequences']} -> {after['sequences']}")
         if heads:
-            check = fresh_cli.cli(["check"])
+            check = fresh_cli.cli(["workspace", "check"])
             if check.get("ok") is not True:
                 self.fail("round-trip", f"check in the fresh workspace: {json.dumps(check)[:300]}")
 

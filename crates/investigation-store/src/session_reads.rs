@@ -1,7 +1,7 @@
 //! Evidence reads per actor and declared session, for the inherited trust of
 //! authored text (§16.1).
 //!
-//! `evidence read` under a declared session leaves one small file per distinct
+//! `source read` under a declared session leaves one small file per distinct
 //! Artifact revision in `local/session-reads/`, which holds machine-specific,
 //! noncanonical bookkeeping. When a command declares the same session, commit
 //! stamps every read recorded so far for that actor and session on the
@@ -48,7 +48,7 @@ fn session_directory(actor: &Actor, session: &Session) -> PathBuf {
 }
 
 impl<F: DurableFs> Store<F> {
-    /// Record that `actor` read `artifact` through `evidence read` under
+    /// Record that `actor` read `artifact` through `source read` under
     /// `session`. Recording the same read again changes nothing.
     pub fn record_session_read(
         &mut self,

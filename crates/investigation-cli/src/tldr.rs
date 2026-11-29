@@ -1,4 +1,4 @@
-//! `investigation tldr`: a short command reference by task, also printed at
+//! `investigation docs tldr`: a short command reference by task, also printed at
 //! the end of the root `--help` under QUICK REFERENCE (bn-5giq).
 //!
 //! Each task names one or two commands of the common path. The lines parse
@@ -29,17 +29,24 @@ const TASKS: &[Task] = &[
     },
     Task {
         heading: "Read a retained source",
-        commands: &["investigation --workspace ./casework evidence read <ARTIFACT_ID> --whole"],
+        commands: &["investigation --workspace ./casework source read <SOURCE_ID> --whole"],
     },
     Task {
-        heading: "Record what a source shows, with its exact words",
+        heading: "Record what a source shows, with its exact words; --validity valid once you checked it",
         commands: &[
-            "investigation --workspace ./casework observe 'STATEMENT' --source <SOURCE_ID> --quote 'EXACT TEXT'",
+            "investigation --workspace ./casework observation add 'STATEMENT' --source <SOURCE_ID> --quote 'EXACT TEXT' --validity valid",
+        ],
+    },
+    Task {
+        heading: "Propose an explanation, then weigh evidence on it",
+        commands: &[
+            "investigation --workspace ./casework hypothesis add 'STATEMENT'",
+            "investigation --workspace ./casework assessment add <HYP_ID> --relation supports --evidence <OBS_ID> --reason 'WHY'",
         ],
     },
     Task {
         heading: "Add a note to a record",
-        commands: &["investigation --workspace ./casework note 'TEXT' --on <RECORD_ID>"],
+        commands: &["investigation --workspace ./casework note add 'TEXT' --on <RECORD_ID>"],
     },
     Task {
         heading: "Resume: read the case, then its next gaps",
@@ -53,13 +60,14 @@ const TASKS: &[Task] = &[
         commands: &["investigation --workspace ./casework show <ID> --depth full"],
     },
     Task {
-        heading: "Hand off: a successor runs brief; to pass files instead, export",
+        heading: "Finish or hand off: one brief at the end; to pass files instead, export",
         commands: &[
+            "investigation --workspace ./casework brief",
             "investigation --workspace ./casework export --kind handoff --audience internal",
         ],
     },
     Task {
-        heading: "Write any other record in one transaction",
+        heading: "Write several records, or any other record, in one call",
         commands: &[
             "investigation schema --list",
             "investigation --workspace ./casework record --input FILE",
@@ -92,12 +100,6 @@ pub(crate) fn run() -> Output {
         .collect();
     Output::success("tldr", json!({ "tasks": tasks }), text())
 }
-
-/// Help for `tldr` itself.
-pub(crate) const AFTER_HELP: &str = "\
-Prints the quick reference that ends the top-level --help, by task.
-Example: investigation tldr
-Next: investigation init ./casework --actor agent:investigator --no-vault --import-root .";
 
 #[cfg(test)]
 mod tests {

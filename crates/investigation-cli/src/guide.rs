@@ -30,8 +30,8 @@ use crate::{
 pub(crate) const GUIDE_AFTER_HELP: &str = "\
 Prints one method card with its pack ID, version and digest. Cards come from the built-in pack or from a pack pinned to the case.
 Examples:
-  investigation guide blindspot --format json
-  investigation --case <ID> guide NAME --pack ID --format json";
+  investigation method show blindspot
+  investigation --case <ID> method show NAME --pack ID";
 
 #[derive(clap::Args)]
 pub(crate) struct GuideArgs {
@@ -46,8 +46,11 @@ pub(crate) struct GuideArgs {
 #[derive(clap::Subcommand)]
 pub(crate) enum MethodCommand {
     /// List built-in and pinned packs and their cards by stage.
-    #[command(after_help = "Example: investigation method list --format json")]
+    #[command(after_help = "Example: investigation method list")]
     List,
+    /// Print one method card from the built-in pack or a pinned pack.
+    #[command(after_help = GUIDE_AFTER_HELP)]
+    Show(GuideArgs),
 }
 
 /// The packs that may supply guidance, and the case they were resolved for.
@@ -182,7 +185,7 @@ pub(crate) fn show(args: GuideArgs, global: &Global) -> Result<Output, Failure> 
         .at("/name");
         failure.error.actual = Some(json!({"close_matches": suggestions}));
         let argv = match suggestions.first() {
-            Some(best) => case_argv(&scope, &["guide", best, "--format", "json"]),
+            Some(best) => case_argv(&scope, &["method", "show", best, "--format", "json"]),
             None => case_argv(&scope, &["method", "list", "--format", "json"]),
         };
         return Err(failure.with_argv(argv));
@@ -239,7 +242,13 @@ fn render_card(pack: &ResolvedPack, card: &Card) -> String {
 }
 
 pub(crate) fn method(command: MethodCommand, global: &Global) -> Result<Output, Failure> {
-    let MethodCommand::List = command;
+    let args = match command {
+        MethodCommand::List => None,
+        MethodCommand::Show(args) => Some(args),
+    };
+    if let Some(args) = args {
+        return show(args, global);
+    }
     let scope = scope(global)?;
     let available = guidance_packs(&scope.packs);
     let mut cards: Vec<(&ResolvedPack, &LoadedPack, usize, &Card)> = available
@@ -315,7 +324,7 @@ pub(crate) fn method(command: MethodCommand, global: &Global) -> Result<Output, 
             trigger_line(card)
         ));
     }
-    text.push_str("Read one card with: investigation guide NAME [--pack ID]");
+    text.push_str("Read one card with: investigation method show NAME [--pack ID]");
     let packs: Vec<Value> = scope
         .packs
         .iter()

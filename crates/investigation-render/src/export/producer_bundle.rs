@@ -598,7 +598,7 @@ impl Shown<'_> {
                 ErrorCode::IntegrityFailure,
                 format!(
                     "The retained bytes of {digest} were not read before planning. Run \
-                     investigation check."
+                     investigation workspace check."
                 ),
             ))
         })?;

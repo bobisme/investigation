@@ -326,7 +326,7 @@ fn case_block(out: &mut String, notes: &NoteContext<'_>) -> Result<(), RenderErr
         bounded(out, label, &items, &overview_link);
     }
     let _ = writeln!(out, "  - Resume:");
-    for command in ["brief", "frontier"] {
+    for command in ["brief", "gaps list"] {
         let _ = writeln!(
             out,
             "    - {}",
@@ -641,7 +641,7 @@ mod tests {
             assert!(note.contains(&format!("  - {label}: none identified\n")));
         }
         assert!(note.contains(&format!(
-            "    - `investigation --case {first} frontier --format json`\n"
+            "    - `investigation --case {first} gaps list --format json`\n"
         )));
         assert!(note.contains("- State: complete."));
         assert!(note.contains("- Drift: none identified"));

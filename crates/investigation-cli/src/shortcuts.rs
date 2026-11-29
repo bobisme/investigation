@@ -4,7 +4,10 @@ use std::{collections::BTreeMap, io::Write, path::PathBuf};
 
 use clap::{Arg, ArgAction, ArgMatches, Command, FromArgMatches, builder::ValueParser};
 use investigation_core::{
-    catalog::{ShortcutDescriptor, ShortcutTarget, shortcuts as shortcut_specs, standard_catalog},
+    catalog::{
+        SHORTCUT_PARENTS, ShortcutDescriptor, ShortcutTarget, shortcuts as shortcut_specs,
+        standard_catalog,
+    },
     command::{Command as RecordCommand, Operation},
     header::Actor,
     identity::{Id, IdSource, Kind, ResolveError, SystemIdSource, resolve_prefix},
@@ -24,42 +27,56 @@ pub(crate) struct ParsedShortcut {
     pub(crate) global: Global,
     pub(crate) path: Vec<String>,
     pub(crate) values: BTreeMap<String, String>,
+    /// The values of each repeatable flag, in order.
+    pub(crate) lists: BTreeMap<String, Vec<String>>,
     pub(crate) payload_overrides: BTreeMap<String, Value>,
     pub(crate) command_id: Option<String>,
     pub(crate) print_envelope: bool,
     pub(crate) dry_run: bool,
 }
 
-/// Add catalog-declared shortcuts to the regular CLI command tree.
+/// Add catalog-declared shortcuts to the regular CLI command tree. A parent
+/// the derived tree already has (`source`, `case`) gains the shortcut
+/// leaves; the others are created here.
 pub(crate) fn augment(command: Command) -> Command {
     let catalog = standard_catalog();
     let mut root = command;
-    for spec in shortcut_specs().iter().filter(|spec| spec.path.len() == 1) {
-        root = root.subcommand(shortcut_leaf(spec, &catalog));
-    }
-    let parents: std::collections::BTreeSet<_> = shortcut_specs()
-        .iter()
-        .filter(|spec| spec.path.len() > 1)
-        .map(|spec| spec.path[0])
-        .collect();
-    for parent_name in parents {
-        let description = match parent_name {
-            "case" => "Create and inspect case-level items.",
-            "source" => "Add source material through verified ingest.",
-            _ => "Shortcut commands.",
-        };
-        let mut parent = Command::new(parent_name)
-            .about(description)
-            .subcommand_required(true);
-        for spec in shortcut_specs()
+    for (parent_name, about) in SHORTCUT_PARENTS {
+        let leaves: Vec<Command> = shortcut_specs()
             .iter()
-            .filter(|spec| spec.path.len() > 1 && spec.path[0] == parent_name)
-        {
-            parent = parent.subcommand(shortcut_leaf(spec, &catalog));
+            .filter(|spec| spec.path[0] == *parent_name)
+            .map(|spec| shortcut_leaf(spec, &catalog))
+            .chain(crate::noun_list::leaf(parent_name))
+            .collect();
+        if root.find_subcommand(parent_name).is_some() {
+            root = root.mut_subcommand(*parent_name, |parent| {
+                leaves
+                    .into_iter()
+                    .fold(parent.about(*about), Command::subcommand)
+            });
+        } else {
+            let parent = Command::new(*parent_name)
+                .about(*about)
+                .subcommand_required(true);
+            root = root.subcommand(leaves.into_iter().fold(parent, Command::subcommand));
         }
-        root = root.subcommand(parent);
     }
     root
+}
+
+/// The string choices of a top-level payload field, if it is an enum.
+/// Help text without its final period, as clap derive prints doc comments
+/// (bn-3dri), so shortcut and derive options read alike.
+fn bare(text: &str) -> String {
+    text.strip_suffix('.').unwrap_or(text).to_owned()
+}
+
+fn top_level_choices(schema: &Value, path: &str) -> Option<Vec<String>> {
+    if path.contains('.') {
+        return None;
+    }
+    let property = property_schema(schema, schema, path)?;
+    enum_values(schema, dereference(schema, property))
 }
 
 fn shortcut_leaf(
@@ -81,13 +98,13 @@ fn shortcut_leaf(
             Arg::new("command_id")
                 .long("command-id")
                 .value_name("KEY")
-                .help("Stable idempotency key; generated if omitted."),
+                .help("Stable idempotency key; generated if omitted"),
         )
         .arg(
             Arg::new("print_envelope")
                 .long("print-envelope")
                 .action(ArgAction::SetTrue)
-                .help("Print the exact one-operation request without submitting it."),
+                .help("Print the exact one-operation request without submitting it"),
         )
         .arg(
             Arg::new("dry_run")
@@ -110,9 +127,12 @@ fn shortcut_leaf(
         // begin with a hyphen. W17.03 runs looped on clap refusing them.
         let mut arg = Arg::new(argument.id)
             .value_name(argument.value_name)
-            .help(argument.help)
+            .help(bare(argument.help))
             .required(argument.required)
             .allow_hyphen_values(argument.value_name == "TEXT");
+        if argument.multiple {
+            arg = arg.action(ArgAction::Append);
+        }
         if argument.positional && argument.value_name == "TEXT" {
             // A lone `--name` is a mistyped option, not prose: once `note`
             // needs no `--on`, it would otherwise become the note's text.
@@ -134,22 +154,19 @@ fn shortcut_leaf(
         } else if let Some(long) = argument.long {
             arg = arg.long(long);
         }
-        if argument.id == "mode"
-            && let ShortcutTarget::Operation(name) = spec.target
+        if let ShortcutTarget::Operation(_) = spec.target
+            && let [path] = argument.payload_paths
+            && let Some(values) = top_level_choices(&schema, path)
         {
-            let schema =
-                serde_json::to_value(catalog.get(name).unwrap().payload_schema().unwrap()).unwrap();
-            if let Some(values) = enum_values_for_path(&schema, "mode") {
-                let help = format!("{} Choices: {}.", argument.help, values.join(", "));
-                arg = arg.help(help);
-                arg = arg.value_parser(ValueParser::new(move |input: &str| {
-                    if values.iter().any(|candidate| candidate == input) {
-                        Ok(input.to_owned())
-                    } else {
-                        Err(format!("expected one of: {}", values.join(", ")))
-                    }
-                }));
-            }
+            let help = format!("{} Choices: {}", argument.help, values.join(", "));
+            arg = arg.help(help);
+            arg = arg.value_parser(ValueParser::new(move |input: &str| {
+                if values.iter().any(|candidate| candidate == input) {
+                    Ok(input.to_owned())
+                } else {
+                    Err(format!("expected one of: {}", values.join(", ")))
+                }
+            }));
         }
         leaf = leaf.arg(arg);
     }
@@ -179,7 +196,7 @@ fn shortcut_leaf(
         let mut arg = Arg::new(field_id)
             .long(long)
             .value_name("VALUE")
-            .help(description)
+            .help(bare(&description))
             .required(field.required);
         let property = field.schema.clone();
         let root_schema = schema.clone();
@@ -421,13 +438,22 @@ fn enum_values(root: &Value, schema: &Value) -> Option<Vec<String>> {
     }) {
         return Some(values);
     }
+    if let Some(value) = schema.get("const").and_then(Value::as_str) {
+        return Some(vec![value.to_owned()]);
+    }
     for key in ["oneOf", "anyOf", "allOf"] {
-        if let Some(items) = schema.get(key).and_then(Value::as_array)
-            && let Some(values) = items
+        if let Some(items) = schema.get(key).and_then(Value::as_array) {
+            // A union of string branches: every branch's values, so
+            // `oneOf: [{enum: [other]}, {const: corrected_by_erratum}, ...]`
+            // offers them all.
+            let values: Vec<String> = items
                 .iter()
-                .find_map(|item| enum_values(root, dereference(root, item)))
-        {
-            return Some(values);
+                .filter_map(|item| enum_values(root, dereference(root, item)))
+                .flatten()
+                .collect();
+            if !values.is_empty() {
+                return Some(values);
+            }
         }
     }
     None
@@ -478,20 +504,6 @@ fn has_schema_property(schema: &Value, property: &str) -> bool {
     }
 }
 
-fn enum_values_for_path(schema: &Value, name: &str) -> Option<Vec<String>> {
-    fn find(root: &Value, value: &Value, name: &str) -> Option<Vec<String>> {
-        if let Some(property) = value.get("properties").and_then(|v| v.get(name)) {
-            return enum_values(root, dereference(root, property));
-        }
-        match value {
-            Value::Object(map) => map.values().find_map(|child| find(root, child, name)),
-            Value::Array(items) => items.iter().find_map(|child| find(root, child, name)),
-            _ => None,
-        }
-    }
-    find(schema, schema, name)
-}
-
 pub(crate) fn from_matches(matches: &mut ArgMatches) -> Option<ParsedShortcut> {
     let (first, first_matches) = matches.subcommand()?;
     let (path, values_matches) = if let Some((second, second_matches)) = first_matches.subcommand()
@@ -518,8 +530,13 @@ pub(crate) fn from_matches(matches: &mut ArgMatches) -> Option<ParsedShortcut> {
         ShortcutTarget::Ingest => None,
     };
     let mut values = BTreeMap::new();
+    let mut lists = BTreeMap::new();
     for argument in spec.arguments {
-        if let Some(value) = values_matches.get_one::<String>(argument.id) {
+        if argument.multiple {
+            if let Some(found) = values_matches.get_many::<String>(argument.id) {
+                lists.insert(argument.id.to_owned(), found.cloned().collect());
+            }
+        } else if let Some(value) = values_matches.get_one::<String>(argument.id) {
             values.insert(argument.id.to_owned(), value.clone());
         }
     }
@@ -537,6 +554,7 @@ pub(crate) fn from_matches(matches: &mut ArgMatches) -> Option<ParsedShortcut> {
         global,
         path,
         values,
+        lists,
         payload_overrides,
         command_id,
         print_envelope,
@@ -610,23 +628,56 @@ fn run_operation(
     } else {
         Some(select_case(store, shortcut.global.case.as_deref())?)
     };
-    let payload = build_operation_payload(store, operation, shortcut)?;
+    let Built {
+        payload,
+        question,
+        preconditions,
+    } = {
+        // A retry of a write that also recorded the case question must send
+        // the same transaction again, question first, although that question
+        // now exists: the records this command ID already created.
+        // So must a retry of a revision: it names the revision the record
+        // had before the commit, not the one the commit made.
+        let mut earlier = Earlier::default();
+        if !generated
+            && let investigation_store::store::ReceiptLookup::Found { receipt } =
+                store.receipt(actor, command_id)?
+        {
+            earlier.created = receipt.created.iter().map(|change| change.id).collect();
+            earlier.updated = receipt
+                .updated
+                .iter()
+                .map(|change| (change.id, change.revision.saturating_sub(1).max(1)))
+                .collect();
+        }
+        build_operation_payload(store, operation, shortcut, &earlier)?
+    };
     let catalog = standard_catalog();
     let descriptor = catalog.get(operation).expect("target operation exists");
     descriptor.validate_payload(&payload)?;
+    let mut operations = Vec::new();
+    if let Some(question) = &question {
+        operations.push(Operation {
+            op: "question.create".to_owned(),
+            client_ref: Some(NEW_QUESTION.to_owned()),
+            payload: question.clone(),
+            extensions: None,
+        });
+    }
+    operations.push(Operation {
+        op: operation.to_owned(),
+        client_ref: None,
+        payload: payload.clone(),
+        extensions: None,
+    });
     let request = RecordCommand {
         schema_version: investigation_core::command::CommandVersion::V1,
         command_id: command_id.to_owned(),
         case_id,
         actor: actor.clone(),
         actor_descriptor: None,
-        preconditions: vec![],
-        operations: vec![Operation {
-            op: operation.to_owned(),
-            client_ref: None,
-            payload: payload.clone(),
-            extensions: None,
-        }],
+        preconditions,
+        operations,
         session: crate::inherited_trust::select_session(&shortcut.global)?,
 
         human_confirmation: None,
@@ -645,10 +696,14 @@ fn run_operation(
     }
     let mut receipt = store
         .record(&bytes)
+        .map_err(|failure| validity_repair(store, failure, &envelope, actor))
         .map_err(|failure| with_workspace_repair(store.workspace(), failure))
         .map_err(|failure| {
             let quote = envelope
-                .pointer("/operations/0/payload/basis/text_quote/exact")
+                .pointer(&format!(
+                    "/operations/{}/payload/basis/text_quote/exact",
+                    usize::from(question.is_some())
+                ))
                 .and_then(Value::as_str);
             let failure = crate::first_use::explain_quote_failure(failure, quote);
             crate::quote_hint::point_at_nearest_passage(store, &envelope, quote, failure)
@@ -659,94 +714,616 @@ fn run_operation(
             request.case_id.expect("annotation.add selects a case")
         ));
     }
-    Ok(receipt_output(store.workspace(), receipt))
+    if let Some(question) = &question {
+        receipt.warnings.push(format!(
+            "The case had no open question, so this write also recorded one from the case title: {}. Name another with --question.",
+            question["wording"]
+        ));
+    }
+    let mut output = receipt_output(store.workspace(), receipt);
+    // The receipt's own next step is a `show` of what was written. In the
+    // first 48-family run (bn-3dri), investigators followed it, or ran a brief,
+    // after every write; the text names the cheaper path instead. The JSON
+    // receipt keeps its `next`.
+    if let Some(at) = output.text.rfind("\nNext: ") {
+        output.text.truncate(at);
+        output.text.push_str(WRITE_NEXT);
+    }
+    Ok(output)
+}
+
+/// The text receipt's last line after a noun-command write.
+const WRITE_NEXT: &str = "\nNext: the next write; several at once with investigation record --input FILE. \
+Run brief once, when you finish or hand off.";
+
+/// The placeholder reason of the validity repair: the caller states why the
+/// reading holds; nothing here can judge that.
+const VALIDITY_REASON: &str = "WHY THE READING HOLDS";
+
+/// An Observation of unknown validity cited as support or contradiction
+/// (bn-3dri): the gate's remedy names record operations, and agents then
+/// looked for a `measurement` command. Name the command that records the
+/// judgement, with the cited Observation's ID, as the repair of each such
+/// refusal.
+fn validity_repair(
+    store: &Store,
+    mut failure: Failure,
+    envelope: &Value,
+    actor: &Actor,
+) -> Failure {
+    let case = envelope["case_id"].as_str().map(str::to_owned);
+    let repair = |detail: &mut investigation_core::wire::ErrorDetail| {
+        if detail.code != ErrorCode::GateFailed
+            || detail
+                .actual
+                .as_ref()
+                .and_then(|actual| actual.get("effective_validity"))
+                .and_then(Value::as_str)
+                != Some("unknown")
+        {
+            return;
+        }
+        // An assessment's evidence names the refused reference by path; a
+        // conclusion's support gate names it in `actual.observation`.
+        let named = detail
+            .actual
+            .as_ref()
+            .and_then(|actual| actual.get("observation"))
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        let Some(id) = named
+            .or_else(|| {
+                detail
+                    .path
+                    .as_deref()
+                    .and_then(|path| envelope.pointer(&format!("{path}/id")))
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            })
+            .filter(|id| id.starts_with("obs-"))
+        else {
+            return;
+        };
+        let id = id.as_str();
+        if let Some(at) = detail.message.find(" To use it, judge its validity first") {
+            detail.message.truncate(at);
+        }
+        detail.message.push_str(&format!(
+            " To use it, check the reading, then record that it holds with observation correct {id} --validity valid --reason '{VALIDITY_REASON}'."
+        ));
+        let mut argv = vec![investigation_core::PROGRAM_NAME.to_owned()];
+        if let Some(case) = &case {
+            argv.extend(["--case".to_owned(), case.clone()]);
+        }
+        argv.extend(["--actor".to_owned(), actor.to_string()]);
+        argv.extend(
+            [
+                "observation",
+                "correct",
+                id,
+                "--validity",
+                "valid",
+                "--reason",
+                VALIDITY_REASON,
+            ]
+            .map(str::to_owned),
+        );
+        crate::scope_argv(store.workspace(), &mut argv);
+        detail.repair = Some(investigation_core::wire::Repair {
+            argv: Some(argv),
+            schema: None,
+        });
+    };
+    repair(&mut failure.error);
+    for detail in &mut failure.error.additional_errors {
+        repair(detail);
+    }
+    failure
+}
+
+/// The client reference of a question a shortcut records first, when the
+/// case has none open (bn-3dri): `start` records the case title, not a
+/// question, and an agent's first `hypothesis add` must not stop on that.
+const NEW_QUESTION: &str = "question";
+
+/// A shortcut's operation payload, an optional question to record first,
+/// and the transaction preconditions.
+struct Built {
+    payload: Value,
+    question: Option<Value>,
+    preconditions: Vec<investigation_core::command::RevisionRef>,
 }
 
 fn build_operation_payload(
     store: &mut Store,
     operation: &str,
     shortcut: &ParsedShortcut,
-) -> Result<Value, Failure> {
+    earlier: &Earlier,
+) -> Result<Built, Failure> {
+    let mut question = None;
+    let mut preconditions = Vec::new();
     let catalog = standard_catalog();
     let mut payload = catalog
         .get(operation)
         .and_then(|descriptor| descriptor.example())
         .cloned()
         .unwrap_or_else(|| json!({}));
-    match operation {
-        "case.create" => {
-            payload["title"] = json!(value(shortcut, "title"));
-            payload["mode"] = json!(
-                shortcut
-                    .values
-                    .get("mode")
-                    .map(String::as_str)
-                    .unwrap_or("explore")
+    if operation == "case.create" {
+        payload["title"] = json!(value(shortcut, "title"));
+        payload["mode"] = json!(
+            shortcut
+                .values
+                .get("mode")
+                .map(String::as_str)
+                .unwrap_or("explore")
+        );
+    } else {
+        let case = select_case(store, shortcut.global.case.as_deref())?;
+        let replay = store.case(case)?;
+        let state = &replay.state;
+        let at = Refs {
+            state,
+            shortcut,
+            case,
+            earlier,
+            new_question: std::cell::RefCell::new(None),
+        };
+        if matches!(operation, "case.close" | "case.pause" | "case.reopen") {
+            preconditions.push(
+                serde_json::from_value(current_ref(state, case, earlier))
+                    .expect("a current ref is a RevisionRef"),
             );
         }
-        "observation.add" => {
-            let case = select_case(store, shortcut.global.case.as_deref())?;
-            let replay = store.case(case)?;
-            let source_id = resolve_text_artifact(value(shortcut, "source"), &replay.state)?;
-            let source = replay
-                .state
-                .current(source_id)
-                .expect("resolved current artifact");
-            let artifact: investigation_core::evidence::ArtifactBody =
-                serde_json::from_value(source.body.clone()).map_err(|error| {
-                    Failure::new(
-                        ErrorCode::IntegrityFailure,
-                        format!("Stored Artifact body is invalid: {error}"),
-                    )
-                })?;
-            let digest = artifact.digest.ok_or_else(|| Failure::new(ErrorCode::GateFailed, "The selected decoded text Artifact has no digest; choose a retained derivative.").at("--source"))?;
-            let quote = Some(
-                shortcut
-                    .values
-                    .get("quote")
-                    .cloned()
-                    .unwrap_or_else(|| value(shortcut, "text").to_owned()),
-            );
-            let selector = json!({"type":"whole"});
-            payload = json!({
+        payload = match operation {
+            "observation.add" => json!({
                 "value":{"kind":"text","statement":value(shortcut,"text")},
-                "basis":{"kind":"source","artifact_ref":{"id":source_id,"revision":source.header.revision.0},
-                    "selector":{"schema_version":"inv.selector.v1","artifact_digest":digest,"selector":selector},
-                    "text_quote":quote.map(|exact| json!({"exact":exact,"prefix":null,"suffix":null}))},
-                "extraction_method":"direct_read","validity":"unknown","quality":[],"limitations":[],
+                "basis": source_basis(state, value(shortcut, "source"),
+                    shortcut.values.get("quote").map_or_else(|| value(shortcut, "text"), String::as_str))?,
+                "extraction_method":"direct_read",
+                "validity": shortcut.values.get("validity").map_or("unknown", String::as_str),
+                "quality":[],"limitations":[],
                 "evidence_kind":"observational","variables_changed":[],"observed_at":null,"run_ref":null
-            });
-        }
-        "annotation.add" => {
-            let case = select_case(store, shortcut.global.case.as_deref())?;
-            let replay = store.case(case)?;
-            // Without --on the note is on the selected case (W17.08): agents
-            // reached for a case-level note and were refused.
-            let subject_id = match shortcut.values.get("on") {
-                None => case,
-                Some(on) => resolve_kind_prefix(on, &replay.state, Kind::Case, "/on")
-                    .or_else(|_| resolve_any_subject(on, &replay.state))?,
-            };
-            let subject = replay
-                .state
-                .current(subject_id)
-                .expect("resolved current subject");
-            payload["subject_refs"] =
-                json!([{"id":subject_id,"revision":subject.header.revision.0}]);
-            payload["content"] = json!({"kind":"text","text":value(shortcut,"text")});
-            payload["role"] = json!("note");
-        }
-        _ => {
-            return Err(Failure::new(
-                ErrorCode::IntegrityFailure,
-                format!("Unsupported shortcut target {operation:?}."),
-            ));
-        }
+            }),
+            "observation.correct" => {
+                let target = at.one("observation", Some(Kind::Observation))?;
+                let current = &state
+                    .current(
+                        target["id"]
+                            .as_str()
+                            .and_then(|id| id.parse().ok())
+                            .expect("resolved"),
+                    )
+                    .expect("resolved current observation")
+                    .body;
+                let mut body = json!({
+                    "observation_ref": target,
+                    "revision_reason": value(shortcut, "reason"),
+                    "value": {"kind":"text","statement":value(shortcut,"text")},
+                    "basis": current.get("basis").cloned().unwrap_or(Value::Null),
+                    "extraction_method":"direct_read","validity":"unknown","quality":[],"limitations":[],
+                    "evidence_kind":"observational","variables_changed":[],"observed_at":null,"run_ref":null
+                });
+                // TEXT is optional (bn-3dri): `observation correct OBS
+                // --validity valid --reason WHY` records a judgement of the
+                // current reading and keeps its statement.
+                let statement = shortcut.values.get("text").cloned().or_else(|| {
+                    current
+                        .pointer("/value/statement")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned)
+                });
+                if let Some(statement) = &statement {
+                    body["value"]["statement"] = json!(statement);
+                } else if let Some(kept) = current.get("value") {
+                    body["value"] = kept.clone();
+                }
+                for key in [
+                    "extraction_method",
+                    "validity",
+                    "quality",
+                    "limitations",
+                    "evidence_kind",
+                    "variables_changed",
+                    "observed_at",
+                    "run_ref",
+                ] {
+                    if let Some(kept) = current.get(key) {
+                        body[key] = kept.clone();
+                    }
+                }
+                if let Some(validity) = shortcut.values.get("validity") {
+                    body["validity"] = json!(validity);
+                }
+                // The basis is rebuilt as a request: the stored basis carries
+                // resolved fields the request schema refuses. Same source and
+                // quote unless --source or --quote names others; a new source
+                // without a quote quotes the statement.
+                let current_source = current
+                    .pointer("/basis/artifact_ref/id")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned);
+                let current_quote = current
+                    .pointer("/basis/text_quote/exact")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned);
+                let source = shortcut.values.get("source").cloned().or(current_source);
+                if let Some(source) = source {
+                    let quote = shortcut
+                        .values
+                        .get("quote")
+                        .cloned()
+                        .or_else(|| {
+                            if shortcut.values.contains_key("source") {
+                                statement.clone()
+                            } else {
+                                current_quote.clone().or_else(|| statement.clone())
+                            }
+                        })
+                        .unwrap_or_default();
+                    body["basis"] = source_basis(state, &source, &quote)?;
+                }
+                body
+            }
+            "observation.retract" => json!({
+                "observation_ref": at.one("observation", Some(Kind::Observation))?,
+                "revision_reason": value(shortcut, "reason"),
+            }),
+            "annotation.add" => {
+                // Without --on the note is on the selected case (W17.08): agents
+                // reached for a case-level note and were refused.
+                let subject_id = match shortcut.values.get("on") {
+                    None => case,
+                    Some(on) => resolve_kind_prefix(on, state, Kind::Case, "/on")
+                        .or_else(|_| resolve_any_subject(on, state))?,
+                };
+                payload["subject_refs"] = json!([current_ref(state, subject_id, earlier)]);
+                payload["content"] = json!({"kind":"text","text":value(shortcut,"text")});
+                payload["role"] = json!("note");
+                payload
+            }
+            "hypothesis.create" => json!({
+                "statement": value(shortcut, "statement"),
+                "question_ref": at.question()?,
+                "possible_falsifiers": at.texts("falsifier"),
+                "rival_refs": at.many("rival", Some(Kind::Hypothesis))?,
+                "assumption_refs": at.many("assumption", None)?,
+                "applicability": shortcut.values.get("applicability"),
+            }),
+            "hypothesis.amend" => {
+                let target = at.one("hypothesis", Some(Kind::Hypothesis))?;
+                let current = at.body(&target);
+                let mut replacement = json!({});
+                for key in [
+                    "applicability",
+                    "assumption_refs",
+                    "possible_falsifiers",
+                    "question_ref",
+                    "rival_refs",
+                    "statement",
+                ] {
+                    replacement[key] = current.get(key).cloned().unwrap_or(Value::Null);
+                }
+                if let Some(statement) = shortcut.values.get("statement") {
+                    replacement["statement"] = json!(statement);
+                }
+                if let Some(applicability) = shortcut.values.get("applicability") {
+                    replacement["applicability"] = json!(applicability);
+                }
+                if shortcut.lists.contains_key("falsifier") {
+                    replacement["possible_falsifiers"] = json!(at.texts("falsifier"));
+                }
+                if shortcut.lists.contains_key("rival") {
+                    replacement["rival_refs"] = json!(at.many("rival", Some(Kind::Hypothesis))?);
+                }
+                json!({"hypothesis_ref": target, "rationale": value(shortcut, "reason"), "replacement": replacement})
+            }
+            "hypothesis.disposition" => json!({
+                "hypothesis_ref": at.one("hypothesis", Some(Kind::Hypothesis))?,
+                "lifecycle": value(shortcut, "lifecycle"),
+                "rationale": value(shortcut, "reason"),
+                "evidence_refs": at.many("evidence", None)?,
+            }),
+            "option.create" => json!({
+                "description": value(shortcut, "description"),
+                "question_ref": at.question()?,
+                "tradeoff_notes": at.texts("tradeoff"),
+                "dependencies": at.texts("dependency"),
+                "feasibility": shortcut.values.get("feasibility"),
+                "context": shortcut.values.get("context"),
+            }),
+            "option.amend" => {
+                let target = at.one("option", Some(Kind::Option))?;
+                let current = at.body(&target);
+                let keep = |key: &str| current.get(key).cloned().unwrap_or_else(|| json!([]));
+                json!({
+                    "option_ref": target,
+                    "reason": value(shortcut, "reason"),
+                    "description": shortcut.values.get("description").map_or_else(|| keep("description"), |text| json!(text)),
+                    "tradeoff_notes": if shortcut.lists.contains_key("tradeoff") { json!(at.texts("tradeoff")) } else { keep("tradeoff_notes") },
+                    "dependencies": if shortcut.lists.contains_key("dependency") { json!(at.texts("dependency")) } else { keep("dependencies") },
+                })
+            }
+            "option.disposition" => json!({
+                "option_ref": at.one("option", Some(Kind::Option))?,
+                "lifecycle": value(shortcut, "lifecycle"),
+                "reason": value(shortcut, "reason"),
+                "criterion_ref": at.optional("criterion", Some(Kind::Criterion))?,
+            }),
+            "criterion.create" => json!({
+                "name": value(shortcut, "name"),
+                "kind": value(shortcut, "kind"),
+                "preferred_direction": value(shortcut, "direction"),
+                "scale": {"description": value(shortcut, "scale"), "unit": shortcut.values.get("unit"), "anchors": []},
+                "scope": {"kind": "all_options", "question_ref": at.question()?},
+                "threshold": null,
+                "overlaps": [],
+            }),
+            "comparison.add" => json!({
+                "option_ref": at.one("option", Some(Kind::Option))?,
+                "criterion_ref": at.one("criterion", Some(Kind::Criterion))?,
+                "outcome": value(shortcut, "outcome"),
+                "rationale": value(shortcut, "reason"),
+                "evidence_refs": at.many("evidence", None)?,
+                "assumption_refs": [],
+                // Without --basis the reason is the qualitative basis, or the
+                // reason nothing is known for outcome unknown.
+                "basis": if value(shortcut, "outcome") == "unknown" {
+                    json!({"kind": "unknown", "reason": value(shortcut, "reason")})
+                } else {
+                    json!({"kind": "qualitative", "statement": value(shortcut, "reason")})
+                },
+                "method": shortcut.values.get("method").map_or("inspection", String::as_str),
+                "uncertainty": shortcut.values.get("uncertainty").map_or("not stated", String::as_str),
+            }),
+            "assessment.add" => json!({
+                "subject_ref": at.one("subject", None)?,
+                "relation": value(shortcut, "relation"),
+                "evidence_refs": at.many("evidence", None)?,
+                "rationale": value(shortcut, "reason"),
+            }),
+            "assessment.retract" => json!({
+                "assessment_ref": at.one("assessment", Some(Kind::Assessment))?,
+                "rationale": value(shortcut, "reason"),
+            }),
+            "conclusion.create" => json!({
+                "statement": value(shortcut, "statement"),
+                "support_refs": at.many("support", None)?,
+                "scope": value(shortcut, "scope"),
+                "significance": value(shortcut, "significance"),
+                "caveats": at.texts("caveat"),
+                "contradiction_refs": at.many("contradiction", None)?,
+            }),
+            "conclusion.request_review" => json!({
+                "conclusion_ref": at.one("conclusion", Some(Kind::Conclusion))?,
+            }),
+            "conclusion.validate" => json!({
+                "conclusion_ref": at.one("conclusion", Some(Kind::Conclusion))?,
+                "review_ref": at.one("review", Some(Kind::Review))?,
+            }),
+            "decision.propose" => {
+                let chosen = at.optional("option", Some(Kind::Option))?;
+                let choice = match (&chosen, shortcut.values.get("defer")) {
+                    (Some(option), None) => json!({"kind": "select", "option_ref": option}),
+                    (None, Some(reason)) => json!({"kind": "defer", "reason": reason}),
+                    _ => {
+                        return Err(Failure::new(
+                            ErrorCode::InvalidInput,
+                            "Name the chosen option (OPT_ID) or pass --defer REASON, not both and not neither.",
+                        )
+                        .at("OPT_ID"));
+                    }
+                };
+                let mut alternatives = at.many("alternative", Some(Kind::Option))?;
+                if let Some(option) = chosen.filter(|option| !alternatives.contains(option)) {
+                    alternatives.insert(0, option);
+                }
+                json!({
+                    "question_ref": at.question()?,
+                    "choice": choice,
+                    "compared_alternatives": alternatives,
+                    "comparison_refs": at.many("comparison", Some(Kind::Comparison))?,
+                    "evidence_refs": at.many("evidence", None)?,
+                    "consequences": at.texts("consequence"),
+                    "tradeoffs": at.texts("tradeoff"),
+                    "reopen_trigger": value(shortcut, "reopen_trigger"),
+                    "hard_conditions": [],
+                    "reversal_conditions": [],
+                    "assumption_refs": [],
+                })
+            }
+            "decision.accept" => json!({
+                "decision_ref": at.one("decision", Some(Kind::Decision))?,
+                "review_ref": at.one("review", Some(Kind::Review))?,
+            }),
+            "case.close" => json!({
+                "outcome": value(shortcut, "outcome"),
+                "reason": value(shortcut, "reason"),
+                "reopen_condition": shortcut.values.get("reopen_condition"),
+                "retrospective_waived": shortcut.values.get("retrospective_waived"),
+                "unresolved_questions": at.many("unresolved", Some(Kind::Question))?,
+            }),
+            "case.pause" | "case.reopen" => json!({"reason": value(shortcut, "reason")}),
+            "source.withdraw" => json!({
+                "source_ref": at.one("source", Some(Kind::Source))?,
+                "reason": value(shortcut, "category"),
+                "rationale": value(shortcut, "reason"),
+                "scope": {"extent": "entire"},
+                "evidence_refs": at.many("evidence", None)?,
+            }),
+            _ => {
+                return Err(Failure::new(
+                    ErrorCode::IntegrityFailure,
+                    format!("Unsupported shortcut target {operation:?}."),
+                ));
+            }
+        };
+        question = at.new_question.into_inner();
     }
     for (path, value) in &shortcut.payload_overrides {
         set_json_path(&mut payload, path, value.clone());
     }
-    Ok(payload)
+    Ok(Built {
+        payload,
+        question,
+        preconditions,
+    })
+}
+
+/// The basis of a text observation that quotes `quote` from `source`.
+fn source_basis(
+    state: &investigation_core::state::State,
+    source: &str,
+    quote: &str,
+) -> Result<Value, Failure> {
+    let source_id = resolve_text_artifact(source, state)?;
+    let record = state.current(source_id).expect("resolved current artifact");
+    let artifact = artifact_body(record)?;
+    let digest = artifact.digest.ok_or_else(|| {
+        Failure::new(
+            ErrorCode::GateFailed,
+            "The selected decoded text Artifact has no digest; choose a retained derivative.",
+        )
+        .at("--source")
+    })?;
+    Ok(
+        json!({"kind":"source","artifact_ref":{"id":source_id,"revision":record.header.revision.0},
+        "selector":{"schema_version":"inv.selector.v1","artifact_digest":digest,"selector":{"type":"whole"}},
+        "text_quote":{"exact":quote,"prefix":null,"suffix":null}}),
+    )
+}
+
+/// What an earlier commit of the same command ID created and revised.
+#[derive(Default)]
+struct Earlier {
+    created: Vec<Id>,
+    /// Each revised record with the revision it had before that commit.
+    updated: std::collections::BTreeMap<Id, u64>,
+}
+
+/// `id` at its current revision, or, for a record an earlier commit of this
+/// command revised, at the revision that commit read.
+fn current_ref(state: &investigation_core::state::State, id: Id, earlier: &Earlier) -> Value {
+    let record = state.current(id).expect("resolved current record");
+    let revision = earlier
+        .updated
+        .get(&id)
+        .copied()
+        .unwrap_or(record.header.revision.0);
+    json!({"id": id, "revision": revision})
+}
+
+/// Resolves the record arguments of one shortcut against the case state.
+struct Refs<'a> {
+    state: &'a investigation_core::state::State,
+    shortcut: &'a ParsedShortcut,
+    case: Id,
+    /// What an earlier commit of this command ID created and revised.
+    earlier: &'a Earlier,
+    /// The question to record first, when `question()` found none open.
+    new_question: std::cell::RefCell<Option<Value>>,
+}
+
+impl Refs<'_> {
+    fn resolve(&self, selector: &str, kind: Option<Kind>, flag: &str) -> Result<Value, Failure> {
+        let id = match kind {
+            Some(kind) => resolve_kind_prefix(selector, self.state, kind, flag)?,
+            None => resolve_any_subject(selector, self.state).map_err(|mut failure| {
+                failure.error.path = Some(flag.to_owned());
+                failure
+            })?,
+        };
+        Ok(current_ref(self.state, id, self.earlier))
+    }
+
+    fn flag_name(&self, id: &str) -> String {
+        let spec = shortcut_specs().iter().find(|spec| {
+            spec.path
+                .iter()
+                .copied()
+                .eq(self.shortcut.path.iter().map(String::as_str))
+        });
+        let argument =
+            spec.and_then(|spec| spec.arguments.iter().find(|argument| argument.id == id));
+        match argument {
+            Some(argument) if argument.positional => argument.value_name.to_owned(),
+            Some(argument) => format!("--{}", argument.long.unwrap_or(id)),
+            None => id.to_owned(),
+        }
+    }
+
+    fn one(&self, id: &str, kind: Option<Kind>) -> Result<Value, Failure> {
+        self.resolve(value(self.shortcut, id), kind, &self.flag_name(id))
+    }
+
+    fn optional(&self, id: &str, kind: Option<Kind>) -> Result<Option<Value>, Failure> {
+        self.shortcut
+            .values
+            .get(id)
+            .map(|selector| self.resolve(selector, kind, &self.flag_name(id)))
+            .transpose()
+    }
+
+    fn many(&self, id: &str, kind: Option<Kind>) -> Result<Vec<Value>, Failure> {
+        self.shortcut
+            .lists
+            .get(id)
+            .into_iter()
+            .flatten()
+            .map(|selector| self.resolve(selector, kind, &self.flag_name(id)))
+            .collect()
+    }
+
+    fn texts(&self, id: &str) -> Vec<String> {
+        self.shortcut.lists.get(id).cloned().unwrap_or_default()
+    }
+
+    fn body(&self, reference: &Value) -> Value {
+        reference["id"]
+            .as_str()
+            .and_then(|id| id.parse::<Id>().ok())
+            .and_then(|id| self.state.current(id))
+            .map(|record| record.body.clone())
+            .unwrap_or_else(|| json!({}))
+    }
+
+    /// `--question`, or the case's only open question.
+    fn question(&self) -> Result<Value, Failure> {
+        if let Some(selector) = self.shortcut.values.get("question") {
+            return self.resolve(selector, Some(Kind::Question), "--question");
+        }
+        let open: Vec<Id> = self
+            .state
+            .records()
+            .filter(|record| {
+                record.header.id.kind() == Kind::Question
+                    && record.body["disposition"] == json!("open")
+                    && !self.earlier.created.contains(&record.header.id)
+            })
+            .map(|record| record.header.id)
+            .collect();
+        match open.as_slice() {
+            [only] => Ok(current_ref(self.state, *only, self.earlier)),
+            [] => {
+                let title = self
+                    .state
+                    .current(self.case)
+                    .and_then(|record| record.body["title"].as_str().map(str::to_owned))
+                    .unwrap_or_else(|| "The case question".to_owned());
+                *self.new_question.borrow_mut() =
+                    Some(json!({"wording": title, "importance": "normal"}));
+                Ok(json!({"client_ref": NEW_QUESTION}))
+            }
+            several => {
+                let mut failure = Failure::new(
+                    ErrorCode::AmbiguousReference,
+                    "The case has several open questions; name one with --question.",
+                )
+                .at("--question");
+                failure.error.actual = Some(json!(several));
+                Err(failure)
+            }
+        }
+    }
 }
 
 fn run_ingest(
@@ -837,7 +1414,7 @@ fn set_json_path(value: &mut Value, path: &str, replacement: Value) {
     }
 }
 
-fn resolve_text_artifact(
+pub(crate) fn resolve_text_artifact(
     selector: &str,
     state: &investigation_core::state::State,
 ) -> Result<Id, Failure> {

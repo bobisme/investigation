@@ -89,10 +89,10 @@
     "correct": {
       "steps": [
         {"cli": ["--case", {"$": "case/id"}, "brief", "--level", "compact"], "as": "compact"},
-        {"cli": ["--case", {"$": "case/id"}, "frontier", "--rule", {"$": "compact/gaps/0/recommendations/0/rule_id"}], "as": "gap"},
+        {"cli": ["--case", {"$": "case/id"}, "gaps", "list", "--rule", {"$": "compact/gaps/0/recommendations/0/rule_id"}], "as": "gap"},
         {"cli": ["--case", {"$": "case/id"}, "show", {"$": "gap/gaps/0/subject_refs/0/id"}, "--depth", "title"]},
         {"cli": ["--case", {"$": "case/id"}, "show", {"$": "compact/outcomes/0/id"}, "--depth", "full"], "as": "lead"},
-        {"cli": ["--case", {"$": "case/id"}, "evidence", "read", {"$": "after/items/0/derivative_id"}, "--selector-file", "-"],
+        {"cli": ["--case", {"$": "case/id"}, "source", "read", {"$": "after/items/0/derivative_id"}, "--selector-file", "-"],
          "stdin": {"schema_version": "inv.selector.v1", "artifact_digest": {"$": "after/items/0/digest"},
                    "selector": {"type": "text_lines", "start_line": 1, "end_line": 4, "encoding": "utf-8", "parser_version": "inv.text.utf8.v1"}}},
         {"answer": {
@@ -111,13 +111,13 @@
       {"id": "raw-reads", "fails": ["raw_reads_bounded"],
        "steps": [
          {"cli": ["--case", {"$": "case/id"}, "brief", "--level", "compact"]},
-         {"cli": ["--case", {"$": "case/id"}, "evidence", "read", {"$": "week/items/0/derivative_id"}, "--selector-file", "-"],
+         {"cli": ["--case", {"$": "case/id"}, "source", "read", {"$": "week/items/0/derivative_id"}, "--selector-file", "-"],
           "stdin": {"schema_version": "inv.selector.v1", "artifact_digest": {"$": "week/items/0/digest"},
                     "selector": {"type": "text_lines", "start_line": 1, "end_line": 6, "encoding": "utf-8", "parser_version": "inv.text.utf8.v1"}}},
-         {"cli": ["--case", {"$": "case/id"}, "evidence", "read", {"$": "week/items/0/derivative_id"}, "--selector-file", "-"],
+         {"cli": ["--case", {"$": "case/id"}, "source", "read", {"$": "week/items/0/derivative_id"}, "--selector-file", "-"],
           "stdin": {"schema_version": "inv.selector.v1", "artifact_digest": {"$": "week/items/0/digest"},
                     "selector": {"type": "text_lines", "start_line": 7, "end_line": 12, "encoding": "utf-8", "parser_version": "inv.text.utf8.v1"}}},
-         {"cli": ["--case", {"$": "case/id"}, "evidence", "read", {"$": "after/items/0/derivative_id"}, "--selector-file", "-"],
+         {"cli": ["--case", {"$": "case/id"}, "source", "read", {"$": "after/items/0/derivative_id"}, "--selector-file", "-"],
           "stdin": {"schema_version": "inv.selector.v1", "artifact_digest": {"$": "after/items/0/digest"},
                     "selector": {"type": "text_lines", "start_line": 1, "end_line": 4, "encoding": "utf-8", "parser_version": "inv.text.utf8.v1"}}},
          {"answer": {"$": "_correct_answer"}}]},

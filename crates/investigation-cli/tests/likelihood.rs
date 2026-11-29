@@ -133,7 +133,7 @@ impl Case<'_> {
     fn calibration(&self) -> Value {
         run(
             self.root,
-            &["--case", &self.id, "calibration", "--json"],
+            &["--case", &self.id, "review", "calibration", "--json"],
             None,
             0,
         )
@@ -453,7 +453,14 @@ fn resolving_claims_produces_the_expected_brier_values_grouped_by_model_family()
     assert_eq!(family_b["mean_brier"], Value::Null);
     let text = output(
         dir.path(),
-        &["--case", &case.id, "calibration", "--format", "text"],
+        &[
+            "--case",
+            &case.id,
+            "review",
+            "calibration",
+            "--format",
+            "text",
+        ],
         None,
         0,
     );

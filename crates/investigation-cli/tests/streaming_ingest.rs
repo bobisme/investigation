@@ -47,7 +47,14 @@ fn ingest(
     let mut child = Command::new(env!("CARGO_BIN_EXE_investigation"))
         .current_dir(ws)
         .env_remove("INVESTIGATION_LOG")
-        .args(["ingest", "--input", "manifest.json", "--format", "json"])
+        .args([
+            "source",
+            "ingest",
+            "--input",
+            "manifest.json",
+            "--format",
+            "json",
+        ])
         .args(["--actor", "agent:stream-test"])
         .args(verbosity)
         .stdin(Stdio::piped())
@@ -109,7 +116,7 @@ fn a_large_piped_capture_is_retained_exactly_with_progress_on_stderr_only() {
     // refused as an input error that names the size, not as corruption.
     let mut read = Command::new(env!("CARGO_BIN_EXE_investigation"))
         .current_dir(&ws)
-        .args(["evidence", "read", item["artifact_id"].as_str().unwrap()])
+        .args(["source", "read", item["artifact_id"].as_str().unwrap()])
         .args(["--selector-file", "-", "--format", "json"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

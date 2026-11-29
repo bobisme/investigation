@@ -7,9 +7,9 @@
 //! - A whitespace, key-order, escape or line-ending change to a genesis, a
 //!   middle event or the head event keeps the content but is refused by
 //!   `check` and by every load, at that file, as `NON_CANONICAL_JOURNAL_FILE`
-//!   with `repair journal` as the repair.
+//!   with `workspace repair journal` as the repair.
 //! - Number reformatting and a byte-order mark stay `CORRUPT_*` refusals.
-//! - `repair journal` restores the written bytes exactly when the next file
+//! - `workspace repair journal` restores the written bytes exactly when the next file
 //!   or the index head records their hash, reports a dry run without
 //!   writing, and refuses without a witness, naming the file and writing
 //!   nothing.
@@ -204,8 +204,12 @@ fn a_reformatted_journal_file_is_refused_at_that_file_and_repaired_from_its_witn
             assert_eq!(issue.code, "NON_CANONICAL_JOURNAL_FILE", "{label}");
             assert!(issue.reason.contains(name), "{label}: {}", issue.reason);
             assert_eq!(
-                issue.repair.as_ref().unwrap()[1..3],
-                ["repair".to_owned(), "journal".to_owned()]
+                issue.repair.as_ref().unwrap()[1..4],
+                [
+                    "workspace".to_owned(),
+                    "repair".to_owned(),
+                    "journal".to_owned()
+                ]
             );
             let refused = store.case(case).unwrap_err();
             assert!(

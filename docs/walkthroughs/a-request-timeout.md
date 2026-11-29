@@ -100,7 +100,7 @@ confirming captures were recorded. A plan that is written after the results
 can be fitted to them. The card for this step says the same:
 
 ```sh
-investigation --workspace ./demo-case guide discriminate
+investigation --workspace ./demo-case method show discriminate
 ```
 
 ```text
@@ -158,7 +158,7 @@ The candidate conclusion uses that Run as its treatment. The structural audit
 reports it:
 
 ```sh
-investigation --workspace ./demo-case blindspots
+investigation --workspace ./demo-case gaps audit
 ```
 
 ```text
@@ -229,7 +229,7 @@ The case is material, so it cannot close without a current Retrospective.
 Start from the process digest, which lists what the journal recorded:
 
 ```sh
-investigation --workspace ./demo-case retrospective --draft
+investigation --workspace ./demo-case review retrospective --draft
 ```
 
 ```text
@@ -259,7 +259,7 @@ EOF
 
 ```text
 /operations/0/payload/retrospective_ref: A material case needs retrospective_ref: a current Retrospective's ID, or the client_ref of a retrospective.record earlier in this transaction. The case has 2 material revision(s), listed in actual; the repair drafts a Retrospective.
-Retry or inspect with investigation --workspace <WORKSPACE> --case case-ykn retrospective --draft --format json
+Retry or inspect with investigation --workspace <WORKSPACE> --case case-ykn review retrospective --draft --format json
 See investigation schema retrospective.record
 ```
 

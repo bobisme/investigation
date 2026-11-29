@@ -296,7 +296,7 @@ class Proof:
         audits = {}
         for workspace in sorted((self.out / "workspaces").iterdir()):
             for case in sorted(path.name for path in (workspace / "state" / "cases").iterdir()):
-                audit = self.json("--workspace", workspace, "--case", case, "blindspots", cwd=workspace)
+                audit = self.json("--workspace", workspace, "--case", case, "gaps", "audit", cwd=workspace)
                 assert audit["schema_version"] == "inv.audit.v1"
                 statement = audit["statement"].lower()
                 assert "all blindspots resolved" not in statement and "verified correct" not in statement
@@ -454,7 +454,7 @@ class Proof:
                                 "--depth", "full", "--format", "json").stdout)
         basis = shown["record"]["body"]["basis"]
         selector = {name: basis["selector"][name] for name in ("schema_version", "artifact_digest", "selector")}
-        read = json.loads(call("--workspace", "./casework", "--case", case, "evidence", "read", basis["artifact_ref"]["id"],
+        read = json.loads(call("--workspace", "./casework", "--case", case, "source", "read", basis["artifact_ref"]["id"],
                                "--selector-file", "-", "--format", "json", stdin=json.dumps(selector)).stdout)
         excerpt = read["excerpt"].get("text") or ""
         recorded_quote = basis["text_quote"]

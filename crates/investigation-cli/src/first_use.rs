@@ -259,7 +259,8 @@ pub(crate) fn observe_step(workspace: &Workspace, actor: &str, case: &str, sourc
             actor,
             "--case",
             case,
-            "observe",
+            "observation",
+            "add",
             "STATEMENT",
             "--source",
             source,
@@ -638,8 +639,13 @@ pub(crate) fn parse_repair(
         clap::error::ErrorKind::UnknownArgument => command_as_flag(error, root, &words)
             .or_else(|| ingest_with_path(error, &words))
             .or_else(|| workspace_as_argument(root, &words)),
-        clap::error::ErrorKind::InvalidSubcommand => source_without_subcommand(error, &words),
-        clap::error::ErrorKind::InvalidValue => depth_name(error, &words),
+        clap::error::ErrorKind::InvalidSubcommand => {
+            source_without_subcommand(error, &words).or_else(|| renamed_command(error, &words))
+        }
+        clap::error::ErrorKind::InvalidValue => {
+            depth_name(error, &words).or_else(|| relation_value(error, &words))
+        }
+        clap::error::ErrorKind::ValueValidation => relation_value(error, &words),
         _ => None,
     }
 }
@@ -861,7 +867,7 @@ fn source_without_subcommand(error: &clap::Error, words: &[String]) -> Option<Fa
     Some(Failure::new(ErrorCode::InvalidInput, message).with_argv(repair))
 }
 
-/// `investigation ingest ./FILE`: ingest reads a manifest from `--input`;
+/// `investigation source ingest ./FILE`: ingest reads a manifest from `--input`;
 /// one local file is retained with `source add FILE` (bn-2da7: 58 positional
 /// `ingest` calls in the 038d6b1f trial, each followed by a schema dig).
 fn ingest_with_path(error: &clap::Error, words: &[String]) -> Option<Failure> {
@@ -875,7 +881,7 @@ fn ingest_with_path(error: &clap::Error, words: &[String]) -> Option<Failure> {
     }
     let repair = ingest_as_source_add(words, word)?;
     let message = format!(
-        "ingest takes no file argument: it reads a JSON manifest from --input. To retain the \
+        "source ingest takes no file argument: it reads a JSON manifest from --input. To retain the \
          one file {word} in the case, run source add {word}; it extracts the text that \
          observations quote."
     );
@@ -889,7 +895,13 @@ fn ingest_with_path(error: &clap::Error, words: &[String]) -> Option<Failure> {
 pub(crate) fn ingest_as_source_add(words: &[String], file: &str) -> Option<Vec<String>> {
     let at = words.iter().position(|word| word == "ingest")?;
     let mut repair = vec![PROGRAM_NAME.to_owned()];
-    repair.extend(words[..at].iter().cloned());
+    // `source ingest` since bn-3dri: the parent word goes with the command.
+    let head = if at > 0 && words[at - 1] == "source" {
+        at - 1
+    } else {
+        at
+    };
+    repair.extend(words[..head].iter().cloned());
     repair.extend(["source".to_owned(), "add".to_owned(), file.to_owned()]);
     let mut rest = words[at + 1..].iter();
     while let Some(word) = rest.next() {
@@ -928,6 +940,226 @@ pub(crate) fn start_for_source_add(workspace_argv: Vec<String>) -> Option<Vec<St
     }
     argv.extend(["start", "QUESTION", "--attach", file, "--format", "json"].map(str::to_owned));
     Some(argv)
+}
+
+/// Commands renamed by the bn-3dri restructure, old words first. There are no
+/// aliases; a refusal names the new command, because clap's own "similar
+/// subcommand" tip pointed `frontier` at `note`.
+const RENAMED: &[(&[&str], &[&str])] = &[
+    (&["evidence", "read"], &["source", "read"]),
+    (&["evidence"], &["source", "read"]),
+    (&["obsidian", "setup"], &["vault", "obsidian-setup"]),
+    (&["obsidian"], &["vault", "obsidian-setup"]),
+    (&["observe"], &["observation", "add"]),
+    (&["ingest"], &["source", "ingest"]),
+    (&["frontier"], &["gaps", "list"]),
+    (&["blindspots"], &["gaps", "audit"]),
+    (&["guide"], &["method", "show"]),
+    (&["review-packet"], &["review", "packet"]),
+    (&["retrospective"], &["review", "retrospective"]),
+    (&["calibration"], &["review", "calibration"]),
+    (&["check"], &["workspace", "check"]),
+    (&["exposure"], &["workspace", "exposure"]),
+    (&["migrate"], &["workspace", "migrate"]),
+    (&["doctor"], &["workspace", "doctor"]),
+    (&["config"], &["workspace", "config"]),
+    (&["retention"], &["workspace", "retention"]),
+    (&["repair"], &["workspace", "repair"]),
+    (&["tldr"], &["docs", "tldr"]),
+];
+
+/// The record nouns that have a `list` command, for `list observation`.
+const LISTED_NOUNS: &[&str] = &[
+    "observation",
+    "hypothesis",
+    "assessment",
+    "conclusion",
+    "option",
+    "decision",
+];
+
+/// Root options that take a value, so a command word can be told from one.
+const VALUED_GLOBALS: &[&str] = &["--workspace", "--case", "--actor", "--format", "--session"];
+
+/// Whether `words[..at]` holds only root options, so `words[at]` is the
+/// command word.
+fn is_command_word(words: &[String], at: usize) -> bool {
+    let mut index = 0;
+    while index < at {
+        let word = &words[index];
+        if !word.starts_with('-') {
+            return false;
+        }
+        index += if VALUED_GLOBALS.contains(&word.as_str()) {
+            2
+        } else {
+            1
+        };
+    }
+    index == at
+}
+
+/// `investigation frontier`, `investigation observe ...`: an old command
+/// name; `investigation list observation`: a noun's list written the other
+/// way round; `investigation measurement`: an operation name taken for a
+/// command after a validity refusal (bn-3dri).
+fn renamed_command(error: &clap::Error, words: &[String]) -> Option<Failure> {
+    let clap::error::ContextValue::String(word) =
+        error.get(clap::error::ContextKind::InvalidSubcommand)?
+    else {
+        return None;
+    };
+    let at = words.iter().position(|each| each == word)?;
+    if !is_command_word(words, at) {
+        return None;
+    }
+    let rest = &words[at..];
+    let with = |old: usize, new: &[&str]| -> Vec<String> {
+        std::iter::once(PROGRAM_NAME.to_owned())
+            .chain(words[..at].iter().cloned())
+            .chain(new.iter().map(|word| (*word).to_owned()))
+            .chain(rest[old..].iter().cloned())
+            .collect()
+    };
+    if word == "list"
+        && let Some(noun) = rest
+            .get(1)
+            .filter(|noun| LISTED_NOUNS.contains(&noun.as_str()))
+    {
+        let message = format!("The noun comes first: {noun} list lists the case's {noun} records.");
+        return Some(
+            Failure::new(ErrorCode::InvalidInput, message).with_argv(with(2, &[noun, "list"])),
+        );
+    }
+    if word == "measurement" {
+        let message = "measurement is not a command. To record that an observation's reading \
+                       holds, run observation correct OBS_ID --validity valid --reason WHY; \
+                       measurement.assess is a record operation (schema measurement.assess)."
+            .to_owned();
+        return Some(
+            Failure::new(ErrorCode::InvalidInput, message).with_argv(argv(&[
+                PROGRAM_NAME,
+                "observation",
+                "correct",
+                "--help",
+            ])),
+        );
+    }
+    let (old, new) = RENAMED.iter().find(|(old, _)| {
+        old.len() <= rest.len() && old.iter().zip(rest).all(|(old, word)| old == word)
+    })?;
+    let message = format!(
+        "{} was renamed: it is now {}. investigation --help lists every command.",
+        old.join(" "),
+        new.join(" ")
+    );
+    Some(Failure::new(ErrorCode::InvalidInput, message).with_argv(with(old.len(), new)))
+}
+
+/// The assessment relations, and words agents wrote for them (bn-3dri: 15
+/// `--relation weakens` refusals in one 48-family run).
+const RELATIONS: &[(&str, &[&str])] = &[
+    (
+        "supports",
+        &[
+            "support",
+            "strengthens",
+            "confirms",
+            "corroborates",
+            "consistent",
+        ],
+    ),
+    (
+        "contradicts",
+        &[
+            "contradict",
+            "weakens",
+            "refutes",
+            "undermines",
+            "disconfirms",
+            "against",
+            "opposes",
+        ],
+    ),
+    (
+        "non_diagnostic",
+        &[
+            "neutral",
+            "irrelevant",
+            "unrelated",
+            "none",
+            "independent",
+            "non-diagnostic",
+        ],
+    ),
+    (
+        "inconclusive",
+        &[
+            "unclear",
+            "mixed",
+            "ambiguous",
+            "uncertain",
+            "partial",
+            "unknown",
+        ],
+    ),
+];
+
+/// `assessment add ... --relation weakens`: the refusal lists the four
+/// relations with what each means, and the repair is this invocation with
+/// the relation the word most likely meant, or the command's help.
+fn relation_value(error: &clap::Error, words: &[String]) -> Option<Failure> {
+    use clap::error::{ContextKind, ContextValue};
+    let (Some(ContextValue::String(arg)), Some(ContextValue::String(value))) = (
+        error.get(ContextKind::InvalidArg),
+        error.get(ContextKind::InvalidValue),
+    ) else {
+        return None;
+    };
+    if !arg.starts_with("--relation") {
+        return None;
+    }
+    let lower = value.to_ascii_lowercase();
+    let meant = RELATIONS
+        .iter()
+        .find(|(name, words)| *name == lower || words.contains(&lower.as_str()))
+        .map(|(name, _)| *name);
+    let mut message = format!(
+        "{value:?} is not a relation. --relation takes supports, contradicts (evidence against \
+         the subject), non_diagnostic (bears on neither side) or inconclusive (cannot tell)."
+    );
+    let repair = match meant {
+        Some(name) => {
+            message.push_str(&format!(" For {value} use {name}."));
+            let mut next_is_value = false;
+            std::iter::once(PROGRAM_NAME.to_owned())
+                .chain(words.iter().map(|word| {
+                    if next_is_value {
+                        next_is_value = false;
+                        return name.to_owned();
+                    }
+                    if word == "--relation" {
+                        next_is_value = true;
+                    } else if word.starts_with("--relation=") {
+                        return format!("--relation={name}");
+                    }
+                    word.clone()
+                }))
+                .collect()
+        }
+        None => {
+            let at = words.iter().position(|word| word == "assessment")?;
+            let mut help = vec![PROGRAM_NAME.to_owned()];
+            help.extend(words.get(at..=at + 1)?.iter().cloned());
+            help.push("--help".to_owned());
+            help
+        }
+    };
+    Some(
+        Failure::new(ErrorCode::InvalidInput, message)
+            .at("--relation")
+            .with_argv(repair),
+    )
 }
 
 #[cfg(test)]

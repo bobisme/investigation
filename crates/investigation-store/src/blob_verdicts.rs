@@ -4,7 +4,7 @@
 //! of effective state) report whether the bytes an Artifact cites are still
 //! intact. Hashing every cited blob on every read costs time proportional to
 //! the retained bytes, so whenever a blob is fully hashed (published by an
-//! ingest, hashed by a read that found no verdict, by `evidence read`, by
+//! ingest, hashed by a read that found no verdict, by `source read`, by
 //! `check` or by a promotion) the result is kept under
 //! `cache/blob-verdicts/`, with the identity of the file that was hashed
 //! (`DurableFs::identity`: device, inode, size, modification and change

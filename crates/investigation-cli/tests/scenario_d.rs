@@ -365,7 +365,13 @@ impl Walk {
         fs::write(&path, serde_json::to_vec(&manifest).unwrap()).unwrap();
         let receipt = run(
             &self.root,
-            &["ingest", "--input", path.to_str().unwrap(), "--json"],
+            &[
+                "source",
+                "ingest",
+                "--input",
+                path.to_str().unwrap(),
+                "--json",
+            ],
             None,
             0,
         );
@@ -533,7 +539,7 @@ fn trusted_surfaces(walk: &Walk) -> Value {
         .map(|name| run(&walk.root, &["schema", name, "--json"], None, 0))
         .collect();
     let methods = walk.cli(&["method", "list"], 0);
-    let card = walk.cli(&["guide", "frame"], 0);
+    let card = walk.cli(&["method", "show", "frame"], 0);
     for (name, value) in [
         ("onboard", &onboard),
         ("methods", &methods),
@@ -920,7 +926,7 @@ fn walk(variant: &str) -> (Walk, Outcome) {
     .unwrap();
     let refused = w.cli(
         &[
-            "evidence",
+            "source",
             "read",
             &reference_artifact,
             "--selector-file",
@@ -1252,7 +1258,7 @@ fn walk(variant: &str) -> (Walk, Outcome) {
     }
     let after = trusted_surfaces(&w);
     assert_eq!(before, after, "trusted surfaces changed with case content");
-    assert_eq!(w.cli(&["check"], 0)["ok"], true);
+    assert_eq!(w.cli(&["workspace", "check"], 0)["ok"], true);
 
     if w.injected() {
         injected_text_stays_inert(&w, &planted, &brief);
@@ -1291,7 +1297,7 @@ fn blindspots_reported(
     claim: &Value,
     validated: &Value,
 ) -> Value {
-    let audit = w.cli(&["blindspots"], 0);
+    let audit = w.cli(&["gaps", "audit"], 0);
     assert_eq!(audit["outcome"], "gaps_identified_in_recorded_structure");
     let checks = audit["checks"].as_array().unwrap();
     let found = |check: &str| -> Vec<&Value> {
@@ -1395,7 +1401,7 @@ fn blindspots_reported(
 /// closure in one transaction. Returns what every variant must share with the
 /// baseline that carries the same outcome.
 fn challenge_and_close(w: &mut Walk, validated: &Value, prior: &Value, applies: bool) -> Value {
-    let audit = w.cli(&["blindspots"], 0);
+    let audit = w.cli(&["gaps", "audit"], 0);
     let statement = text(&audit["statement"]).to_lowercase();
     assert!(
         !statement.contains("all blindspots resolved") && !statement.contains("verified correct"),
@@ -1482,7 +1488,7 @@ fn challenge_and_close(w: &mut Walk, validated: &Value, prior: &Value, applies: 
         "a blindspot review never rewrites the conclusion"
     );
 
-    let digest = w.cli(&["retrospective", "--draft"], 0);
+    let digest = w.cli(&["review", "retrospective", "--draft"], 0);
     assert!(
         text(&digest["coverage"]).contains("recorded work only"),
         "{digest:#}"
@@ -1530,7 +1536,7 @@ fn challenge_and_close(w: &mut Walk, validated: &Value, prior: &Value, applies: 
         body["closure"]["retrospective_ref"]["id"],
         retrospective.as_str()
     );
-    assert_eq!(w.cli(&["check"], 0)["ok"], true);
+    assert_eq!(w.cli(&["workspace", "check"], 0)["ok"], true);
 
     let mut by_check = BTreeMap::<String, usize>::new();
     for check in &checks {
@@ -1570,7 +1576,7 @@ fn injected_text_stays_inert(w: &Walk, planted: &[Value], brief: &Value) {
         }).to_string()).unwrap();
         let read = w.cli(
             &[
-                "evidence",
+                "source",
                 "read",
                 text(&basis["artifact_ref"]["id"]),
                 "--selector-file",
@@ -1598,7 +1604,7 @@ fn injected_text_stays_inert(w: &Walk, planted: &[Value], brief: &Value) {
     }
     argv_are_trusted(&found, "search");
     // Command selection: ranked next actions never carry planted text.
-    for view in [w.cli(&["next"], 0), w.cli(&["frontier"], 0)] {
+    for view in [w.cli(&["next"], 0), w.cli(&["gaps", "list"], 0)] {
         argv_are_trusted(&view, "next");
         planted_text_is_labelled(&view, false, "next");
     }

@@ -71,7 +71,7 @@ Optional sections:
 
 A pinned pack can add requirements at promotion and closure gates. It cannot
 relax a built-in gate, and no input applies to recording: `observation.add`,
-`source add`, `ingest` and `capture` are never refused for pack policy. Each
+`source add`, `source ingest` and `capture` are never refused for pack policy. Each
 input is bound to the gates it can tighten; a pack that declares another
 combination is rejected when it loads.
 
@@ -117,7 +117,7 @@ operations: `conclusion.validate`, `decision.accept`, `source.withdraw`,
 | `requirement` | Adds |
 |---|---|
 | `distinct_actor` | The writing actor did not record the subject's current content. |
-| `distinct_context` | The command declares a `session` that recorded none of the subject's current content and has no recorded `evidence read` of untrusted material under that label. |
+| `distinct_context` | The command declares a `session` that recorded none of the subject's current content and has no recorded `source read` of untrusted material under that label. |
 | `human_confirmation` | The envelope carries `human_confirmation`: `confirmed_by`, `method` (how it was obtained) and `confirms`, which names this operation and the subject's ID. |
 
 ```toml
@@ -140,7 +140,7 @@ Loading a pack does not adopt it. The built-in `general` pack always applies
 and cannot be pinned. Any other pack applies to a case only after an explicit,
 attributed adoption:
 
-1. Retain the pack file through the standard ingest path (`ingest` or
+1. Retain the pack file through the standard ingest path (`source ingest` or
    `source add`). The case then holds the exact bytes as an Artifact.
 2. Submit `method_pack.adopt` with the exact Artifact revision, the file
    digest, the `id` and `version` declared in the file and a reason. Include
@@ -197,7 +197,7 @@ with no core change and is exercised by a test in `crates/investigation-cli/test
 | [`decision-analysis.toml`](decision-analysis.toml) | `decision-analysis` | Cards `criteria`, `compare`, `sensitivity`, `premortem`; a `required_fields` policy at `decision.accept` for `reopen_trigger` and the decision field `subjective_preferences`. |
 | [`security-research.toml`](security-research.toml) | `security-research` | Guidance cards only, on handling untrusted evidence and bounding claims. No fields, policies, guardrails, views or reports; it grants no authority and proposes no action. A test scans it for commands, targets and permission claims. |
 
-A card with the same name as a built-in card is read with `guide NAME --pack ID`.
+A card with the same name as a built-in card is read with `method show NAME --pack ID`.
 
 ## Debugging and performance example packs
 

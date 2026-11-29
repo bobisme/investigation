@@ -94,14 +94,17 @@ fn a_refused_argument_points_at_the_help_of_the_subcommand_it_was_given_to() {
         json!(argv)
     };
     for (args, path) in [
-        (vec!["doctor", "--fix"], vec!["doctor"]),
+        (
+            vec!["workspace", "doctor", "--fix"],
+            vec!["workspace", "doctor"],
+        ),
         (
             vec!["--workspace", "vault", "vault", "render", "--bogus"],
             vec!["vault", "render"],
         ),
         (
-            vec!["--case=case_0", "repair", "staging", "--bogus"],
-            vec!["repair", "staging"],
+            vec!["--case=case_0", "workspace", "repair", "staging", "--bogus"],
+            vec!["workspace", "repair", "staging"],
         ),
         (vec!["case", "new", "--bogus"], vec!["case", "new"]),
         (vec!["typo", "--bogus"], vec![]),
@@ -152,7 +155,7 @@ fn error_text_is_punctuated_and_names_the_os_reason_not_a_debug_dump() {
     });
     let output = invoke(
         cwd,
-        &["--workspace", "work", "ingest", "--input", "-"],
+        &["--workspace", "work", "source", "ingest", "--input", "-"],
         &[],
         manifest.to_string().as_bytes(),
     );
@@ -164,7 +167,7 @@ fn error_text_is_punctuated_and_names_the_os_reason_not_a_debug_dump() {
     // A failure at the document root has no empty ": " path prefix.
     let output = invoke(
         cwd,
-        &["--workspace", "work", "ingest", "--input", "-"],
+        &["--workspace", "work", "source", "ingest", "--input", "-"],
         &[],
         b"not json",
     );
@@ -292,7 +295,7 @@ fn a_relative_workspace_from_inside_a_workspace_names_the_enclosing_one() {
 fn a_string_list_flag_says_it_takes_a_json_array_of_strings() {
     let temporary = tempfile::tempdir().unwrap();
     let cwd = temporary.path();
-    let help = invoke(cwd, &["observe", "--help"], &[], b"");
+    let help = invoke(cwd, &["observation", "add", "--help"], &[], b"");
     assert!(
         text(&help).contains(
             r#"limitations: a JSON array of strings, for example '["first item","second item"]'"#
@@ -302,7 +305,8 @@ fn a_string_list_flag_says_it_takes_a_json_array_of_strings() {
     let refused = invoke(
         cwd,
         &[
-            "observe",
+            "observation",
+            "add",
             "x",
             "--source",
             "src_1",
@@ -366,7 +370,8 @@ fn a_quote_with_a_typed_newline_is_explained() {
                 "casework",
                 "--actor",
                 ACTOR,
-                "observe",
+                "observation",
+                "add",
                 "x",
                 "--source",
                 source,
@@ -470,12 +475,12 @@ fn prose_in_the_command_position_is_answered_with_the_first_steps() {
         beside["error"]["repair"]["argv"],
         json!(["investigation", "onboard", "--format", "json"])
     );
-    // An unknown word points at the operations; its repair stays the root help.
+    // An unknown word points at the noun commands and record; its repair stays the root help.
     for word in ["hypothesize", "obseve"] {
         let refused = json(cwd, &[word], 2);
         let message = refused["error"]["message"].as_str().unwrap();
         assert!(
-            message.contains("investigation schema --list lists the operations"),
+            message.contains("investigation record --input FILE writes any operation"),
             "{message}"
         );
         assert_eq!(
@@ -553,15 +558,16 @@ fn text_values_may_start_with_a_hyphen() {
     let source = started["items"][0]["source_id"].as_str().unwrap();
     for (index, args) in [
         vec![
-            "observe",
+            "observation",
+            "add",
             "x",
             "--source",
             source,
             "--quote",
             "- Each line here",
         ],
-        vec!["observe", "- Each line here", "--source", source],
-        vec!["observe", "--source", source, "- Each line here"],
+        vec!["observation", "add", "- Each line here", "--source", source],
+        vec!["observation", "add", "--source", source, "- Each line here"],
     ]
     .into_iter()
     .enumerate()
@@ -756,6 +762,7 @@ fn ingest_given_a_source_file_repairs_to_source_add() {
             "ws",
             "--actor",
             ACTOR,
+            "source",
             "ingest",
             "./later.txt",
         ],
@@ -782,7 +789,7 @@ fn ingest_given_a_source_file_repairs_to_source_add() {
         positional["error"]["message"]
             .as_str()
             .unwrap()
-            .starts_with("ingest takes no file argument"),
+            .starts_with("source ingest takes no file argument"),
         "{positional}"
     );
 
@@ -793,6 +800,7 @@ fn ingest_given_a_source_file_repairs_to_source_add() {
             "ws",
             "--case",
             &case,
+            "source",
             "ingest",
             "--input",
             "later.txt",
@@ -832,7 +840,14 @@ fn ingest_given_a_source_file_repairs_to_source_add() {
     std::fs::write(cwd.join("manifest.json"), r#"{"paths":["later.txt"]}"#).unwrap();
     let manifest = json(
         cwd,
-        &["--workspace", "ws", "ingest", "--input", "manifest.json"],
+        &[
+            "--workspace",
+            "ws",
+            "source",
+            "ingest",
+            "--input",
+            "manifest.json",
+        ],
         2,
     );
     assert_eq!(manifest["error"]["repair"]["schema"], json!("ingest"));
@@ -891,7 +906,14 @@ fn schema_ingest_example_commits_once_the_case_is_filled_in() {
     std::fs::write(cwd.join("manifest.json"), example.to_string()).unwrap();
     let receipt = json(
         cwd,
-        &["--workspace", "ws", "ingest", "--input", "manifest.json"],
+        &[
+            "--workspace",
+            "ws",
+            "source",
+            "ingest",
+            "--input",
+            "manifest.json",
+        ],
         0,
     );
     assert_eq!(receipt["result"], "committed", "{receipt}");
@@ -978,6 +1000,18 @@ fn brief_names_files_beside_the_case_that_it_has_not_retained() {
     assert_eq!(added.status.code(), Some(0), "{added:?}");
     let brief = json(cwd, &["--workspace", "ws", "brief"], 0);
     assert!(brief.get("unretained").is_none(), "{brief}");
+    // Only files of a retained size are hashed (bn-3dri): a renamed copy of
+    // retained bytes is still retained, and other bytes of the same size are
+    // still listed.
+    std::fs::copy(cwd.join("later.txt"), cwd.join("copy.txt")).unwrap();
+    std::fs::write(cwd.join("same-size.txt"), "a diff line\n\n").unwrap();
+    let brief = json(cwd, &["--workspace", "ws", "brief"], 0);
+    assert_eq!(
+        brief["unretained"]["files"],
+        json!([{"path": "same-size.txt", "size_bytes": 13}]),
+        "{brief}"
+    );
+    std::fs::remove_file(cwd.join("same-size.txt")).unwrap();
     // A historical read shows the record as it was, with no listing.
     std::fs::write(cwd.join("third.txt"), "another\n").unwrap();
     let pinned = json(cwd, &["--workspace", "ws", "brief", "--snapshot", "1"], 0);

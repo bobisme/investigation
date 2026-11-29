@@ -92,7 +92,7 @@ pub(crate) fn operations() -> [OperationDescriptor; 1] {
             name: OPERATION,
             stage: "observe",
             summary: "Withdraw one Artifact reference's availability: its bytes can no longer be read through it. The record and its history stay.",
-            when_to_use: "A retention period ends, or retained bytes must stop being readable in this case. Run investigation retention preview first.",
+            when_to_use: "A retention period ends, or retained bytes must stop being readable in this case. Run investigation workspace retention preview first.",
             lifecycle: "A current Artifact revision whose bytes are retained and that no adopted method pack reads.",
             effects: concat!(
                 "Record a new Artifact revision with availability intentionally_removed and an attributed availability_change. ",

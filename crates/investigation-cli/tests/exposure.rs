@@ -198,7 +198,8 @@ fn fixture() -> Fixture {
             ACTOR,
             "--case",
             &case,
-            "observe",
+            "observation",
+            "add",
             &statement,
             "--source",
             &source,
@@ -279,7 +280,14 @@ fn the_diagnosis_lists_every_local_file_holding_the_text_and_writes_nothing() {
 
     let report = json_run(
         &fixture.root,
-        &["--workspace", "ws", "exposure", "--text-file", "secret.txt"],
+        &[
+            "--workspace",
+            "ws",
+            "workspace",
+            "exposure",
+            "--text-file",
+            "secret.txt",
+        ],
         None,
         0,
     );
@@ -340,7 +348,14 @@ fn the_diagnosis_lists_every_local_file_holding_the_text_and_writes_nothing() {
     // The same diagnosis from stdin, in text form, still names every file.
     let text = invoke(
         &fixture.root,
-        &["--workspace", "ws", "exposure", "--text-file", "-"],
+        &[
+            "--workspace",
+            "ws",
+            "workspace",
+            "exposure",
+            "--text-file",
+            "-",
+        ],
         Some(SECRET.as_bytes()),
     );
     assert_eq!(text.exit, 0);
@@ -361,6 +376,7 @@ fn the_diagnosis_lists_every_local_file_holding_the_text_and_writes_nothing() {
             "--workspace",
             "ws",
             "--read-only",
+            "workspace",
             "exposure",
             "--text-file",
             "secret.txt",
@@ -378,7 +394,13 @@ fn a_record_or_event_id_traces_its_own_locations() {
 
     let observation = json_run(
         &fixture.root,
-        &["--workspace", "ws", "exposure", &fixture.observation],
+        &[
+            "--workspace",
+            "ws",
+            "workspace",
+            "exposure",
+            &fixture.observation,
+        ],
         None,
         0,
     );
@@ -400,7 +422,13 @@ fn a_record_or_event_id_traces_its_own_locations() {
     // The Source traces to its Artifacts' retained bytes and their verdicts.
     let source = json_run(
         &fixture.root,
-        &["--workspace", "ws", "exposure", &fixture.source],
+        &[
+            "--workspace",
+            "ws",
+            "workspace",
+            "exposure",
+            &fixture.source,
+        ],
         None,
         0,
     );
@@ -423,7 +451,13 @@ fn a_record_or_event_id_traces_its_own_locations() {
     // A command ID names its event.
     let event = json_run(
         &fixture.root,
-        &["--workspace", "ws", "exposure", &fixture.observe_command],
+        &[
+            "--workspace",
+            "ws",
+            "workspace",
+            "exposure",
+            &fixture.observe_command,
+        ],
         None,
         0,
     );
@@ -443,6 +477,7 @@ fn a_record_or_event_id_traces_its_own_locations() {
         &[
             "--workspace",
             "ws",
+            "workspace",
             "exposure",
             &fixture.observation,
             "--text-file",
@@ -460,17 +495,28 @@ fn bad_subjects_are_refused_without_echoing_the_text() {
     let fixture = fixture();
     let unknown = json_run(
         &fixture.root,
-        &["--workspace", "ws", "exposure", "obs_nothing"],
+        &["--workspace", "ws", "workspace", "exposure", "obs_nothing"],
         None,
         3,
     );
     assert_eq!(unknown["error"]["code"], "UNKNOWN_REFERENCE");
-    let missing = invoke(&fixture.root, &["--workspace", "ws", "exposure"], None);
+    let missing = invoke(
+        &fixture.root,
+        &["--workspace", "ws", "workspace", "exposure"],
+        None,
+    );
     assert_eq!(missing.exit, 2);
     fs::write(fixture.root.join("short.txt"), "abc\n").unwrap();
     let short = json_run(
         &fixture.root,
-        &["--workspace", "ws", "exposure", "--text-file", "short.txt"],
+        &[
+            "--workspace",
+            "ws",
+            "workspace",
+            "exposure",
+            "--text-file",
+            "short.txt",
+        ],
         None,
         2,
     );
@@ -479,7 +525,14 @@ fn bad_subjects_are_refused_without_echoing_the_text() {
     let long = "x".repeat(4097);
     let refused = json_run(
         &fixture.root,
-        &["--workspace", "ws", "exposure", "--text-file", "-"],
+        &[
+            "--workspace",
+            "ws",
+            "workspace",
+            "exposure",
+            "--text-file",
+            "-",
+        ],
         Some(long.as_bytes()),
         2,
     );
@@ -494,7 +547,7 @@ fn restricted_retained_bytes_are_listed_but_opened_only_on_request() {
     // Artifacts and their derivatives inherit the level.
     let operations = [json!({"op": "classification.raise", "payload": {
         "level": "restricted", "reason": "Holds an exposed credential.",
-        "subject_ref": {"id": fixture.source, "revision": 1}, "tags": ["exposure"]
+        "subject_ref": {"id": fixture.source, "revision": 1}, "tags": ["workspace", "exposure"]
     }})];
     let command = json!({
         "schema_version": "inv.command.v1", "command_id": "raise-exposed",
@@ -510,7 +563,14 @@ fn restricted_retained_bytes_are_listed_but_opened_only_on_request() {
 
     let closed = json_run(
         &fixture.root,
-        &["--workspace", "ws", "exposure", "--text-file", "secret.txt"],
+        &[
+            "--workspace",
+            "ws",
+            "workspace",
+            "exposure",
+            "--text-file",
+            "secret.txt",
+        ],
         None,
         0,
     );
@@ -541,6 +601,7 @@ fn restricted_retained_bytes_are_listed_but_opened_only_on_request() {
         &[
             "--workspace",
             "ws",
+            "workspace",
             "exposure",
             "--text-file",
             "secret.txt",
@@ -625,7 +686,14 @@ fn the_conflicts_area_is_searched_and_tied_to_the_record_it_was_kept_from() {
     // record, with the command that removes it.
     let report = json_run(
         &fixture.root,
-        &["--workspace", "ws", "exposure", "--text-file", "secret.txt"],
+        &[
+            "--workspace",
+            "ws",
+            "workspace",
+            "exposure",
+            "--text-file",
+            "secret.txt",
+        ],
         None,
         0,
     );
@@ -659,7 +727,13 @@ fn the_conflicts_area_is_searched_and_tied_to_the_record_it_was_kept_from() {
     // The record's ID alone lists them too, without the text.
     let traced = json_run(
         &fixture.root,
-        &["--workspace", "ws", "exposure", &fixture.observation],
+        &[
+            "--workspace",
+            "ws",
+            "workspace",
+            "exposure",
+            &fixture.observation,
+        ],
         None,
         0,
     );
@@ -735,7 +809,8 @@ fn projected(mode: &str) -> (tempfile::TempDir, PathBuf, String, String) {
             ACTOR,
             "--case",
             &case,
-            "observe",
+            "observation",
+            "add",
             &statement,
             "--source",
             &source,
@@ -775,7 +850,14 @@ fn projected_notes_are_searched_and_tied_in_both_vault_modes() {
 
         let report = json_run(
             &root,
-            &["--workspace", "ws", "exposure", "--text-file", "secret.txt"],
+            &[
+                "--workspace",
+                "ws",
+                "workspace",
+                "exposure",
+                "--text-file",
+                "secret.txt",
+            ],
             None,
             0,
         );
@@ -835,7 +917,7 @@ fn projected_notes_are_searched_and_tied_in_both_vault_modes() {
         // The record's ID alone lists its note, without the text.
         let traced = json_run(
             &root,
-            &["--workspace", "ws", "exposure", &observation],
+            &["--workspace", "ws", "workspace", "exposure", &observation],
             None,
             0,
         );
@@ -864,7 +946,7 @@ fn projected_notes_are_searched_and_tied_in_both_vault_modes() {
             fs::write(&config, edited).unwrap();
             let traced = json_run(
                 &root,
-                &["--workspace", "ws", "exposure", &observation],
+                &["--workspace", "ws", "workspace", "exposure", &observation],
                 None,
                 0,
             );

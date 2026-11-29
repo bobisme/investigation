@@ -150,7 +150,12 @@ fn flags_are_advisory_on_receipts_and_shown_in_every_read() {
         .unwrap();
     assert_eq!(flag_ids(evidence), expected);
 
-    let frontier = run(root, &["--case", case_id, "frontier", "--json"], None, 0);
+    let frontier = run(
+        root,
+        &["--case", case_id, "gaps", "list", "--json"],
+        None,
+        0,
+    );
     let rules: Vec<_> = frontier["gaps"]
         .as_array()
         .unwrap()

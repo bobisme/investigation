@@ -200,7 +200,7 @@ impl Case<'_> {
                 ACTOR,
                 "--session",
                 session,
-                "evidence",
+                "source",
                 "read",
                 self.attachment["artifact_id"].as_str().unwrap(),
                 "--selector-file",
@@ -351,7 +351,7 @@ fn adopt(case: &Case<'_>) -> String {
     fs::write(case.root.join("write-guardrails.toml"), PACK).unwrap();
     let retained = run(
         case.root,
-        &["ingest", "--input", "-", "--json"],
+        &["source", "ingest", "--input", "-", "--json"],
         Some(&json!({
             "schema_version": "inv.ingest.v1", "command_id": format!("retain-pack-{}", case.id),
             "actor": ACTOR, "case_id": case.id,
@@ -859,6 +859,7 @@ fn retention_preview_predicts_the_guardrail_refusal_of_artifact_expire() {
                 ACTOR,
                 "--session",
                 session,
+                "workspace",
                 "retention",
                 "preview",
                 id,

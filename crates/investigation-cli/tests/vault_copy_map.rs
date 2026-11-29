@@ -272,10 +272,10 @@ fn an_unplanned_or_unrendered_map_is_refused_with_its_repair() {
         .iter()
         .map(|arg| arg.as_str().unwrap().to_owned())
         .collect();
-    let at = repair.iter().position(|arg| arg == "config").unwrap();
+    let at = repair.iter().position(|arg| arg == "workspace").unwrap();
     assert_eq!(
-        repair[at..at + 3],
-        ["config", "set", "vault_policy.viewer_release"],
+        repair[at..at + 4],
+        ["workspace", "config", "set", "vault_policy.viewer_release"],
         "{repair:?}"
     );
     assert!(!plain.vault().join("Boards/map.canvas").exists());

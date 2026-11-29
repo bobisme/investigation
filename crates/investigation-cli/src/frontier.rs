@@ -61,12 +61,12 @@ that head, labelled historical; a wrong head hash is refused. Its pages continue
 with --cursor at the same snapshot. With --explain it explains the gap there.
 
 Examples:
-  investigation frontier --case <ID> --format json
-  investigation frontier --status requires_source,stale_due_to_revision --format json
-  investigation frontier --kind hypothesis --limit 20 --format json
-  investigation frontier --rule decision.option_criterion_cell_missing --reads <CRITERION_ID> --format json
-  investigation frontier --explain <GAP_ID> --format json
-  investigation frontier --case <ID> --snapshot 12 --head-hash <DIGEST> --format json";
+  investigation gaps list --case <ID>
+  investigation gaps list --status requires_source,stale_due_to_revision
+  investigation gaps list --kind hypothesis --limit 20
+  investigation gaps list --rule decision.option_criterion_cell_missing --reads <CRITERION_ID>
+  investigation gaps list --explain <GAP_ID>
+  investigation gaps list --case <ID> --snapshot 12 --head-hash <DIGEST>";
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
@@ -197,7 +197,7 @@ impl Base {
 
     fn list(&self, filter: &GapFilter, limit: usize, cursor: Option<&str>) -> Vec<String> {
         let mut argv = self.prefix();
-        argv.push("frontier".into());
+        argv.extend(["gaps".into(), "list".into()]);
         for status in &filter.statuses {
             argv.extend(["--status".into(), status_name(*status)]);
         }
@@ -221,7 +221,8 @@ impl Base {
     fn explain(&self, gap_id: &str) -> Vec<String> {
         let mut argv = self.prefix();
         argv.extend([
-            "frontier".into(),
+            "gaps".into(),
+            "list".into(),
             "--explain".into(),
             gap_id.into(),
             "--format".into(),

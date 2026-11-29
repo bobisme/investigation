@@ -87,6 +87,7 @@ fn integrity(message: String) -> Failure {
     )
     .with_argv(vec![
         investigation_core::PROGRAM_NAME.to_owned(),
+        "workspace".to_owned(),
         "check".to_owned(),
         "--format".to_owned(),
         "json".to_owned(),

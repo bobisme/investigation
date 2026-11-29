@@ -364,7 +364,7 @@ fn nothing_installs_without_an_explicit_apply() {
         &["--workspace", "casework", "onboard"],
         &["docs", "agents"],
         &["docs", "skill"],
-        &["doctor"],
+        &["workspace", "doctor"],
         &["integration", "inspect"],
         &["integration", "show", "--target", "agents-block"],
         &["integration", "show", "--target", "skill-file"],
@@ -416,7 +416,7 @@ fn inspect_reports_the_doctor_build_data_and_the_targets() {
     let directory = tempfile::tempdir().unwrap();
     let cwd = directory.path();
     let inspect = ok(cwd, &["integration", "inspect"]);
-    let doctor = ok(cwd, &["doctor"]);
+    let doctor = ok(cwd, &["workspace", "doctor"]);
     for key in ["versions", "capabilities", "limits"] {
         assert_eq!(inspect[key], doctor[key], "{key} is shared with doctor");
     }

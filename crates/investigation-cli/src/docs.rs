@@ -21,16 +21,16 @@ use serde_json::{Value, json};
 use crate::Output;
 
 /// Version of the agent instructions (the `agents` snippet and the `skill`).
-pub(crate) const AGENT_INSTRUCTIONS_VERSION: &str = "inv.agent-instructions.v6";
+pub(crate) const AGENT_INSTRUCTIONS_VERSION: &str = "inv.agent-instructions.v8";
 
 /// Version of the producer onboarding page.
-pub(crate) const PRODUCER_ONBOARDING_VERSION: &str = "inv.producer-onboarding.v2";
+pub(crate) const PRODUCER_ONBOARDING_VERSION: &str = "inv.producer-onboarding.v3";
 
 /// Version of the consumer migration recipe.
 pub(crate) const MIGRATION_GUIDANCE_VERSION: &str = "inv.migration-guidance.v1";
 
 /// Version of the secret-exposure diagnosis and manual remediation page.
-pub(crate) const EXPOSURE_GUIDANCE_VERSION: &str = "inv.exposure-guidance.v4";
+pub(crate) const EXPOSURE_GUIDANCE_VERSION: &str = "inv.exposure-guidance.v5";
 
 pub(crate) const AFTER_HELP: &str = "\
 Prints one embedded page as Markdown; without PAGE, lists the pages.
@@ -38,7 +38,7 @@ Pages are compiled into the binary and need no workspace or network.
 Examples:
   investigation docs
   investigation docs agents
-  investigation docs skill --format json";
+  investigation docs skill";
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
@@ -113,13 +113,24 @@ pub(crate) fn onboard_line() -> String {
 }
 
 pub(crate) fn run(args: Args) -> Result<Output, Failure> {
+    // `docs tldr`: the quick reference, built from the command list in
+    // tldr.rs rather than embedded from docs/agent/ (bn-3dri).
+    if args.page.as_deref() == Some("tldr") {
+        return Ok(crate::tldr::run());
+    }
     let Some(name) = args.page else {
         let pages: Vec<_> = PAGES.iter().map(describe).collect();
         let text = PAGES
             .iter()
             .map(|page| format!("{:<9} {}  {}", page.name, page.version, page.summary))
             .collect::<Vec<_>>()
-            .join("\n");
+            .join("\n")
+            + &format!(
+                "\n{:<9} {:<width$}  Quick reference by task, also at the end of --help",
+                "tldr",
+                "",
+                width = PAGES.first().map_or(0, |page| page.version.len())
+            );
         return Ok(Output::success(
             "docs_list",
             json!({ "pages": pages }),
@@ -290,6 +301,36 @@ mod tests {
             "inv.exposure-guidance.v4",
             "sha256:a8294ae3e873494ce17cfd07ff5c04ca2fbb0e34f22fd0374553c715fcdf3ed1",
         ),
+        (
+            "agents",
+            "inv.agent-instructions.v7",
+            "sha256:a7a6f81a539fa8be1be7b956bd9eba007767966622491fccb6bb451fa0deca1b",
+        ),
+        (
+            "skill",
+            "inv.agent-instructions.v7",
+            "sha256:67f1ff1c96d20a48f2f02e10a5bb67d268841494467324daeece6c06dbd04093",
+        ),
+        (
+            "agents",
+            "inv.agent-instructions.v8",
+            "sha256:4fe3550aba44ca4573f4ff6d096c87338b79c5fba70d2d028be6c2e4bd964a41",
+        ),
+        (
+            "skill",
+            "inv.agent-instructions.v8",
+            "sha256:f0f4fac7ed08097ebf7f0e26869b1fe1225e2b6883ffa21b96b0b182b252958d",
+        ),
+        (
+            "producer",
+            "inv.producer-onboarding.v3",
+            "sha256:851681d82686b29757f3249fca7d599b827ece7a445190c2a909a49a4022f9a6",
+        ),
+        (
+            "exposure",
+            "inv.exposure-guidance.v5",
+            "sha256:bde927092215783c60c6c4f3ccd1a2200466ec994b5012b8dcab6958ebc7fc71",
+        ),
     ];
 
     /// Second halves of `name.ext` file names, which are not operations.
@@ -430,7 +471,8 @@ mod tests {
             }
             match tree.clone().try_get_matches_from(&argv) {
                 Ok(matches) => {
-                    if let Some(("guide", guide)) = matches.subcommand()
+                    if let Some(("method", method)) = matches.subcommand()
+                        && let Some(("show", guide)) = method.subcommand()
                         && let Some(name) = guide.get_one::<String>("name")
                         && name.chars().any(|c| c.is_ascii_lowercase())
                         && pack.card(name).is_none()
@@ -622,6 +664,51 @@ mod tests {
             "`investigation \"Initial discovery of …\"`",
             "the trial report quotes prose a participant ran as a command",
         ),
+        (
+            "docs/cli-conventions-audit.md",
+            "`investigation doctor --help --format json`",
+            "the audit records the command as it was named when it ran (before bn-3dri)",
+        ),
+        (
+            "docs/cli-conventions-audit.md",
+            "`investigation --workspace ./casework check --format=pretty`",
+            "the audit records the command as it was named when it ran (before bn-3dri)",
+        ),
+        (
+            "docs/cli-conventions-audit.md",
+            "`investigation --workspace ./casework check --format json`",
+            "the audit records the command as it was named when it ran (before bn-3dri)",
+        ),
+        (
+            "docs/cli-conventions-audit.md",
+            "`investigation --workspace ./casework doctor`",
+            "the audit records the command as it was named when it ran (before bn-3dri)",
+        ),
+        (
+            "docs/cli-conventions-audit.md",
+            "`investigation --workspace ./nope doctor`",
+            "the audit records the command as it was named when it ran (before bn-3dri)",
+        ),
+        (
+            "docs/cli-conventions-audit.md",
+            "`investigation config list\\|get\\|path`",
+            "the audit records the command as it was named when it ran (before bn-3dri)",
+        ),
+        (
+            "docs/adr/0014-migration-framework.md",
+            "`investigation migrate`",
+            "the decision text keeps the command name it was accepted with; the note under the title names the new path",
+        ),
+        (
+            "docs/adr/0016-byte-canonical-journal-files.md",
+            "`investigation repair journal --format json`",
+            "the decision text keeps the command name it was accepted with; the note under the title names the new path",
+        ),
+        (
+            "docs/adr/0016-byte-canonical-journal-files.md",
+            "`investigation repair journal [--dry-run]`",
+            "the decision text keeps the command name it was accepted with; the note under the title names the new path",
+        ),
     ];
 
     #[test]
@@ -630,7 +717,7 @@ mod tests {
             "`investigation --workspace <WS> show ID [--depth full] --format json`",
             "Usage: `investigation show [OPTIONS] <ID>`",
             "```sh\ninvestigation --workspace ./w record --input - <<'EOF'\n```",
-            "`investigation evidence read`, then `target/debug/investigation x`",
+            "`investigation source read`, then `target/debug/investigation x`",
             "`it does not mean the investigation is complete`",
             "`investigation 0.1.0` and `investigation --version`",
             "`run(['investigation', 'brief'])` and `measurement.unit`",
@@ -657,7 +744,7 @@ mod tests {
         for bad in [
             "`investigation frobnicate --format json`",
             "`investigation show ID --depth everything`",
-            "`investigation guide no-such-card`",
+            "`investigation method show no-such-card`",
             "`investigation brief --no-such-flag`",
             "`inv brief`",
             "`case.explode`",
@@ -666,7 +753,7 @@ mod tests {
             assert_eq!(problems(bad).0.len(), 1, "{bad}");
         }
         let (fine, _) = problems(
-            "`investigation guide NAME` and `investigation.toml`, ./results.log, `review.submit`.",
+            "`investigation method show NAME` and `investigation.toml`, ./results.log, `review.submit`.",
         );
         assert!(fine.is_empty(), "{fine:?}");
     }

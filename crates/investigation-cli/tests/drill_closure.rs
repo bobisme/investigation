@@ -175,7 +175,13 @@ fn account_from(draft: &Value) -> Value {
 fn retrospectives(root: &Path, case: &Value) -> Vec<Value> {
     run(
         root,
-        &["--case", case.as_str().unwrap(), "retrospective", "--json"],
+        &[
+            "--case",
+            case.as_str().unwrap(),
+            "review",
+            "retrospective",
+            "--json",
+        ],
         None,
         0,
     )["retrospectives"]
@@ -288,6 +294,7 @@ fn new_material_evidence_after_the_account_requires_an_updated_one() {
         &[
             "--case",
             case.as_str().unwrap(),
+            "review",
             "retrospective",
             "--draft",
             "--json",

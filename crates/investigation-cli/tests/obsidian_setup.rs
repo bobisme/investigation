@@ -84,7 +84,7 @@ fn path(directory: &tempfile::TempDir) -> &str {
 fn preview_writes_nothing_and_shows_the_exact_diff() {
     let directory = vault(".obsidian");
     let before = tree(directory.path());
-    let value = ok(&["obsidian", "setup", "--vault", path(&directory)]);
+    let value = ok(&["vault", "obsidian-setup", "--vault", path(&directory)]);
     assert_eq!(tree(directory.path()), before);
     assert_eq!(value["written"], false, "{value}");
     assert_eq!(value["changed"], true);
@@ -128,8 +128,14 @@ fn preview_writes_nothing_and_shows_the_exact_diff() {
 fn apply_changes_only_the_previewed_keys_and_nothing_else() {
     let directory = vault(".obsidian");
     let before = tree(directory.path());
-    let preview = ok(&["obsidian", "setup", "--vault", path(&directory)]);
-    let value = ok(&["obsidian", "setup", "--vault", path(&directory), "--apply"]);
+    let preview = ok(&["vault", "obsidian-setup", "--vault", path(&directory)]);
+    let value = ok(&[
+        "vault",
+        "obsidian-setup",
+        "--vault",
+        path(&directory),
+        "--apply",
+    ]);
     assert_eq!(value["written"], true, "{value}");
     assert_eq!(value["diff"], preview["diff"]);
     let after = tree(directory.path());
@@ -146,7 +152,13 @@ fn apply_changes_only_the_previewed_keys_and_nothing_else() {
         "{\n\t\"showLineNumber\": true,\n\t\"newLinkFormat\": \"absolute\",\n\t\"nested\": {\"useMarkdownLinks\": 1},\n\t\"useMarkdownLinks\": false\n}"
     );
     // A second apply changes nothing.
-    let again = ok(&["obsidian", "setup", "--vault", path(&directory), "--apply"]);
+    let again = ok(&[
+        "vault",
+        "obsidian-setup",
+        "--vault",
+        path(&directory),
+        "--apply",
+    ]);
     assert_eq!(again["changed"], false);
     assert_eq!(again["written"], false);
     assert_eq!(tree(directory.path()), after);
@@ -156,8 +168,8 @@ fn apply_changes_only_the_previewed_keys_and_nothing_else() {
 fn setting_limits_the_keys_that_change() {
     let directory = vault(".obsidian");
     ok(&[
-        "obsidian",
-        "setup",
+        "vault",
+        "obsidian-setup",
         "--vault",
         path(&directory),
         "--setting",
@@ -169,8 +181,8 @@ fn setting_limits_the_keys_that_change() {
     assert!(text.contains("\"useMarkdownLinks\": false"), "{text}");
     refused(
         &[
-            "obsidian",
-            "setup",
+            "vault",
+            "obsidian-setup",
             "--vault",
             path(&directory),
             "--setting",
@@ -184,12 +196,12 @@ fn setting_limits_the_keys_that_change() {
 fn a_custom_configuration_folder_is_detected_or_named() {
     let directory = vault(".config-custom");
     let before = tree(directory.path());
-    let value = ok(&["obsidian", "setup", "--vault", path(&directory)]);
+    let value = ok(&["vault", "obsidian-setup", "--vault", path(&directory)]);
     assert_eq!(value["config_dir"], ".config-custom");
     assert_eq!(value["config_dir_source"], "detected");
     let named = ok(&[
-        "obsidian",
-        "setup",
+        "vault",
+        "obsidian-setup",
         "--vault",
         path(&directory),
         "--config-dir",
@@ -203,13 +215,13 @@ fn a_custom_configuration_folder_is_detected_or_named() {
     fs::create_dir(&second).unwrap();
     fs::write(second.join("app.json"), "{}").unwrap();
     refused(
-        &["obsidian", "setup", "--vault", path(&directory)],
+        &["vault", "obsidian-setup", "--vault", path(&directory)],
         "CONFIG_DIR_AMBIGUOUS",
     );
     refused(
         &[
-            "obsidian",
-            "setup",
+            "vault",
+            "obsidian-setup",
             "--vault",
             path(&directory),
             "--config-dir",
@@ -226,7 +238,7 @@ fn a_custom_configuration_folder_is_detected_or_named() {
 fn apply_into_a_custom_configuration_folder_changes_only_its_app_json() {
     for named in [false, true] {
         let directory = vault(".config-custom");
-        let mut args = vec!["obsidian", "setup", "--vault", path(&directory)];
+        let mut args = vec!["vault", "obsidian-setup", "--vault", path(&directory)];
         if named {
             args.extend(["--config-dir", ".config-custom"]);
         }
@@ -269,8 +281,8 @@ fn apply_into_a_custom_configuration_folder_changes_only_its_app_json() {
     fs::write(custom.join("app.json"), APP_JSON).unwrap();
     let before = tree(directory.path());
     ok(&[
-        "obsidian",
-        "setup",
+        "vault",
+        "obsidian-setup",
         "--vault",
         path(&directory),
         "--config-dir",
@@ -289,13 +301,19 @@ fn apply_into_a_custom_configuration_folder_changes_only_its_app_json() {
 fn no_folder_or_file_is_created() {
     let directory = tempfile::tempdir().unwrap();
     refused(
-        &["obsidian", "setup", "--vault", path(&directory), "--apply"],
+        &[
+            "vault",
+            "obsidian-setup",
+            "--vault",
+            path(&directory),
+            "--apply",
+        ],
         "CONFIG_DIR_MISSING",
     );
     refused(
         &[
-            "obsidian",
-            "setup",
+            "vault",
+            "obsidian-setup",
             "--vault",
             path(&directory),
             "--config-dir",
@@ -308,7 +326,13 @@ fn no_folder_or_file_is_created() {
 
     // An existing folder without app.json gets only that file.
     fs::create_dir(directory.path().join(".obsidian")).unwrap();
-    ok(&["obsidian", "setup", "--vault", path(&directory), "--apply"]);
+    ok(&[
+        "vault",
+        "obsidian-setup",
+        "--vault",
+        path(&directory),
+        "--apply",
+    ]);
     let after = tree(directory.path());
     assert_eq!(
         after.keys().cloned().collect::<Vec<_>>(),
@@ -327,8 +351,8 @@ fn links_and_malformed_files_are_refused_untouched() {
     symlink(directory.path(), &link).unwrap();
     refused(
         &[
-            "obsidian",
-            "setup",
+            "vault",
+            "obsidian-setup",
             "--vault",
             link.to_str().unwrap(),
             "--apply",
@@ -339,7 +363,13 @@ fn links_and_malformed_files_are_refused_untouched() {
     fs::rename(&config, directory.path().join("moved")).unwrap();
     symlink(directory.path().join("moved"), &config).unwrap();
     refused(
-        &["obsidian", "setup", "--vault", path(&directory), "--apply"],
+        &[
+            "vault",
+            "obsidian-setup",
+            "--vault",
+            path(&directory),
+            "--apply",
+        ],
         "SYMLINK_REFUSED",
     );
     fs::remove_file(&config).unwrap();
@@ -348,7 +378,13 @@ fn links_and_malformed_files_are_refused_untouched() {
     fs::write(config.join("app.json"), "[1, 2]").unwrap();
     let before = tree(directory.path());
     refused(
-        &["obsidian", "setup", "--vault", path(&directory), "--apply"],
+        &[
+            "vault",
+            "obsidian-setup",
+            "--vault",
+            path(&directory),
+            "--apply",
+        ],
         "APP_JSON_INVALID",
     );
     assert_eq!(tree(directory.path()), before);
@@ -359,15 +395,15 @@ fn read_only_mode_allows_the_preview_and_refuses_apply() {
     let directory = vault(".obsidian");
     let before = tree(directory.path());
     ok(&[
-        "obsidian",
-        "setup",
+        "vault",
+        "obsidian-setup",
         "--vault",
         path(&directory),
         "--read-only",
     ]);
     let (code, _) = run(&[
-        "obsidian",
-        "setup",
+        "vault",
+        "obsidian-setup",
         "--vault",
         path(&directory),
         "--apply",

@@ -117,6 +117,7 @@ pub fn draft_argv(case: Id) -> Vec<String> {
         PROGRAM_NAME,
         "--case",
         &case.to_string(),
+        "review",
         "retrospective",
         "--draft",
         "--format",

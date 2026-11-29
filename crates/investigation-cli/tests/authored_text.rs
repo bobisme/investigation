@@ -265,7 +265,8 @@ fn hostile_authored_text_is_quoted_data_in_every_read_command_and_the_vault() {
     let observation = run(
         root,
         &[
-            "observe",
+            "observation",
+            "add",
             &hostile("Observation"),
             "--source",
             &source,
@@ -295,6 +296,7 @@ fn hostile_authored_text_is_quoted_data_in_every_read_command_and_the_vault() {
         root,
         &[
             "note",
+            "add",
             &hostile("Note"),
             "--on",
             &case,
@@ -338,21 +340,21 @@ fn hostile_authored_text_is_quoted_data_in_every_read_command_and_the_vault() {
     for command in [
         vec!["brief", "--since", &since],
         vec!["next"],
-        vec!["frontier"],
-        vec!["blindspots"],
+        vec!["gaps", "list"],
+        vec!["gaps", "audit"],
         vec!["search", INJECTION],
         vec!["search", "Validate", "conclusion"],
-        vec!["retrospective", "--draft"],
-        vec!["review-packet", &conclusion],
+        vec!["review", "retrospective", "--draft"],
+        vec!["review", "packet", &conclusion],
         vec![
-            "evidence",
+            "source",
             "read",
             &artifact,
             "--selector-file",
             "selector.json",
         ],
         vec!["onboard"],
-        vec!["check"],
+        vec!["workspace", "check"],
     ] {
         commands.push(command.into_iter().map(str::to_owned).collect());
     }

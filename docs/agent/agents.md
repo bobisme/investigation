@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v6 -->
+<!-- inv.agent-instructions.v8 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -6,11 +6,12 @@ explanation of a failure, controlled measurements, a comparison of sources,
 a tradeoff between consequential options, or a handoff. Skip it for one-shot
 lookups and ordinary coding tasks. (Some installs add the alias `inv`.)
 
-Add `--format json` to any command for one JSON object. Start with
-`investigation onboard --format json`; it prints the next valid command.
+Output is text; add `--format json` to a command only when you need one JSON
+object. Start with `investigation onboard`; it prints the next valid command.
 With no workspace yet, run
 `investigation init ./casework --actor agent:NAME --no-vault --import-root .`, then
 `investigation --workspace ./casework --actor agent:NAME start 'QUESTION' --attach FILE`.
+start prints the case ID and the source ID (`src-...`) of the file.
 Pass `--workspace ./casework` to later commands unless you run them inside
 that directory. Writes need `--actor`, the AGENT variable, or the actor that
 `init --actor` recorded on this machine; a receipt says when it used that one. Resume with
@@ -18,10 +19,11 @@ that directory. Writes need `--actor`, the AGENT variable, or the actor that
 files under the workspace's `state/` folder, which are the raw history. Skim
 with `investigation show ID --depth summary`; use `--depth full` or read a
 source only when needed:
-`investigation evidence read ARTIFACT --whole` prints a source of up to 32 KiB;
+`investigation source read SOURCE_ID --whole` prints a source of up to 32 KiB;
 read a larger one in line ranges with
-`investigation evidence read ARTIFACT --lines 1:200`, and an exact span with
-`investigation evidence read ARTIFACT --selector-file FILE`. Every read checks
+`investigation source read SOURCE_ID --lines 1:200`, and an exact span with
+`investigation source read SOURCE_ID --selector-file FILE`.
+`investigation source list` lists the case's sources and `investigation case list` its cases. Every read checks
 the bytes against their digest. A synopsis never replaces its sources. If several cases
 exist, select one with `--case ID`; never guess a case from its title.
 
@@ -61,11 +63,11 @@ Main loop (not a mandatory sequence):
 7. Request review of consequential conclusions and decisions. Keep
    disagreements and caveats visible. Close conditionally or inconclusively
    when the evidence warrants it.
-8. Run `investigation blindspots` before a consequential close or choice. It
+8. Run `investigation gaps audit` before a consequential close or choice. It
    reports structural omissions, not every blindspot. When you challenge the
    work, record a scoped `review.submit` of kind `blindspot`; add new
    questions, assumptions or objections as typed records.
-9. Before you close a material case, run `investigation retrospective --draft`
+9. Before you close a material case, run `investigation review retrospective --draft`
    and record a bounded `retrospective.record` whose lessons cite digest items
    or record IDs; the same transaction can close the case. Never invent a
    failure. A small or abandoned case can waive it with a reason.
@@ -74,8 +76,21 @@ Main loop (not a mandatory sequence):
 Writes: `investigation schema OP` describes an operation with a minimal
 example, and `investigation schema --list` lists them. Submit one atomic
 transaction with `investigation record --input FILE` (`-` reads stdin).
-Shortcuts cover common single writes, such as
-`investigation observe 'TEXT' --source ID --quote 'TEXT'`. Read every receipt.
+Common single writes have their own commands, each with `--help`:
+`investigation observation add 'TEXT' --source SOURCE_ID --quote 'EXACT TEXT'`,
+`investigation hypothesis add 'TEXT'`,
+`assessment add HYP_ID --relation supports --evidence OBS_ID --reason 'WHY'`,
+`option add`, `option criterion`, `option compare`, `conclusion add`,
+`decision propose` and `investigation note add 'TEXT'`; `observation list`,
+`hypothesis list`, `assessment list` and `conclusion list` print the IDs.
+Relations: supports, contradicts (evidence against the subject),
+non_diagnostic (bears on neither side), inconclusive (cannot tell). An
+observation records validity unknown unless you pass `--validity valid`, and
+only a valid one can support or contradict: check the reading first, or
+record it later with `observation correct OBS_ID --validity valid --reason WHY`.
+To write several records in one call, put the operations in one JSON file
+and run `investigation record --input FILE`; a write needs no brief after
+it, and one brief at the end is enough. Read every receipt.
 After a lost or uncertain response, run `investigation receipt KEY` or resend
 the same request with the same command ID, never a new one. On a revision
 conflict, read the current record and reassess; do not overwrite it.
@@ -90,18 +105,18 @@ material in the vault's Notes or Inbox folders and change canonical records
 only through typed operations. When data is corrected or retracted, recheck
 the comparisons, conclusions and decisions that rest on it.
 
-Workspace care: `investigation doctor` reports workspace health with a repair
-for each finding. `investigation migrate` is a dry run that prints a plan ID;
+Workspace care: `investigation workspace doctor` reports workspace health with a repair
+for each finding. `investigation workspace migrate` is a dry run that prints a plan ID;
 the same command with `--apply --plan ID` runs that plan after a verified
 backup. Reads never migrate. To withdraw a source's availability, preview with
-`investigation retention preview ARTIFACT`, commit `artifact.expire`, and only
-then remove the stored bytes with `retention reclaim ARTIFACT`; records and
+`investigation workspace retention preview ARTIFACT`, commit `artifact.expire`, and only
+then remove the stored bytes with `workspace retention reclaim ARTIFACT`; records and
 history stay. An archive pin left by an archive that stopped holds
 nothing; `investigation archive pins release --stale` frees it and never
 releases a live one.
 
-If stuck: `investigation guide stalled` and `investigation frontier`. If
-auditing: `investigation blindspots`, then `investigation guide blindspot`.
+If stuck: `investigation method show stalled` and `investigation gaps list`. If
+auditing: `investigation gaps audit`, then `investigation method show blindspot`.
 If taking over: `investigation brief`, then `investigation next`; cite from
 brief's cite lines. Also read the files beside the workspace that the case
 has not retained; a file added after the last record may change the answer. Summaries

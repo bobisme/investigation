@@ -79,6 +79,7 @@ fn draft_digest_is_a_snapshot_bound_read_that_grounds_the_recorded_account() {
         "--case",
         case_arg,
         "--read-only",
+        "review",
         "retrospective",
         "--draft",
         "--json",
@@ -117,7 +118,14 @@ fn draft_digest_is_a_snapshot_bound_read_that_grounds_the_recorded_account() {
     // Without --draft the command reads the recorded account, of which there is none yet.
     let read = run(
         root,
-        &["--case", case_arg, "--read-only", "retrospective", "--json"],
+        &[
+            "--case",
+            case_arg,
+            "--read-only",
+            "review",
+            "retrospective",
+            "--json",
+        ],
         None,
         0,
     );
@@ -146,12 +154,13 @@ fn draft_digest_is_a_snapshot_bound_read_that_grounds_the_recorded_account() {
         "/operations/0/payload/lessons/0/support_refs"
     );
     let argv = rejected["error"]["repair"]["argv"].as_array().unwrap();
-    let tail = &argv[argv.len() - 6..];
+    let tail = &argv[argv.len() - 7..];
     assert_eq!(
         tail,
         [
             json!("--case"),
             case.clone(),
+            json!("review"),
             json!("retrospective"),
             json!("--draft"),
             json!("--format"),

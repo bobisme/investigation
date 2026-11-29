@@ -56,4 +56,4 @@ One case.
     - [[Cases/case-dyt/Retrospectives/retro-g37|Retrospective at sequence 51]]: freshness `current`
   - Resume:
     - `investigation --case case-dyt brief --format json`
-    - `investigation --case case-dyt frontier --format json`
+    - `investigation --case case-dyt gaps list --format json`

@@ -201,6 +201,7 @@ fn a_fork_has_its_own_identity_and_its_commits_checks_and_archives_name_it() {
             "--workspace",
             at,
             "note",
+            "add",
             "Forked here",
             "--on",
             &case,

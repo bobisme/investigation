@@ -75,7 +75,8 @@ fn observe(cwd: &Path, source: &str, statement: &str, quote: Option<&str>, key: 
         "casework",
         "--actor",
         ACTOR,
-        "observe",
+        "observation",
+        "add",
         statement,
         "--source",
         source,
@@ -112,7 +113,8 @@ fn envelope(cwd: &Path, source: &str, quote: &str, key: &str) -> Value {
             "casework",
             "--actor",
             ACTOR,
-            "observe",
+            "observation",
+            "add",
             "The gauge moved.",
             "--source",
             source,
@@ -270,13 +272,13 @@ fn a_reworded_quote_with_no_near_line_names_none() {
     let argv = argv(&failure);
     assert!(
         argv.windows(2)
-            .any(|pair| pair[0] == "evidence" && pair[1] == "read")
+            .any(|pair| pair[0] == "source" && pair[1] == "read")
             && argv.contains(&"--whole".to_owned()),
         "{argv:?}"
     );
     assert!(
         message.contains(&format!(
-            "Read the source with investigation evidence read {} --whole and copy a passage as it stands.",
+            "Read the source with investigation source read {} --whole and copy a passage as it stands.",
             argv[argv.iter().position(|part| part == "read").unwrap() + 1]
         )),
         "{message}"
@@ -525,7 +527,7 @@ fn a_restricted_source_gets_no_passage_and_no_read() {
         &[
             "--workspace",
             "casework",
-            "evidence",
+            "source",
             "read",
             artifact["id"].as_str().unwrap(),
             "--whole",

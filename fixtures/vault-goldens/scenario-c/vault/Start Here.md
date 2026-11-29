@@ -60,4 +60,4 @@ One case.
     - [[Cases/case-19v/Retrospectives/retro-34s|Retrospective at sequence 45]]: freshness `current`
   - Resume:
     - `investigation --case case-19v brief --format json`
-    - `investigation --case case-19v frontier --format json`
+    - `investigation --case case-19v gaps list --format json`

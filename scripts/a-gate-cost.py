@@ -62,7 +62,7 @@ def trace_cost(lines, work):
             argv = invocation.group(1)
             selectors = set(re.findall(r'"([^"\n]+)"', argv))
             discovery = bool(selectors & {"schema", "onboard", "help", "--help", "-h"})
-            evidence = {"evidence", "read"} <= selectors
+            evidence = {"evidence", "read"} <= selectors or {"source", "read"} <= selectors
             inv[pid] = (discovery, evidence, "onboard" in selectors)
             counters["discovery_calls"] += int(discovery)
             counters["onboard_calls"] += int(inv[pid][2])

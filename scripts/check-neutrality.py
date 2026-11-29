@@ -84,9 +84,24 @@ def surfaces(cli, src, work):
     found = {}
     help_text = cli("--help")
     found["default help"] = {"investigation --help": help_text}
-    commands = re.findall(r"(?m)^  ([a-z][a-z-]*)\s{2,}", help_text.split("Commands:", 1)[1].split("Options:", 1)[0])
-    found["subcommand help"] = {f"investigation {name} --help": cli(name, "--help")
-                                for name in commands if name != "help"}
+    # The root help lists commands under group headings (bn-3dri), between
+    # the usage line and the options.
+    listing = help_text.split("Usage:", 1)[1].split("\nOptions:", 1)[0]
+    commands = re.findall(r"(?m)^  ([a-z][a-z-]*)\s{2,}", listing)
+    assert len(commands) > 20, commands
+    found["subcommand help"] = {}
+    for name in commands:
+        if name == "help":
+            continue
+        text = cli(name, "--help")
+        found["subcommand help"][f"investigation {name} --help"] = text
+        # The noun groups hold what were root commands before bn-3dri
+        # (observe, frontier, ...): scan their subcommands too.
+        if "\nCommands:" in text:
+            inner = text.split("\nCommands:", 1)[1].split("\nOptions:", 1)[0]
+            for leaf in re.findall(r"(?m)^  ([a-z][a-z-]*)\s{2,}", inner):
+                if leaf != "help":
+                    found["subcommand help"][f"investigation {name} {leaf} --help"] = cli(name, leaf, "--help")
     listed = json.loads(cli("schema", "--list", "--format", "json"))
     operations = [name for stage in listed["stages"] for name in stage["operations"]]
     published = {"investigation schema --list": json.dumps(listed)}
@@ -102,7 +117,7 @@ def surfaces(cli, src, work):
              for path in sorted(fresh.rglob("*")) if path.is_file()}
     files["investigation onboard"] = cli("--workspace", fresh, "onboard", "--format", "json")
     found["fresh workspace"] = files
-    doctor = json.loads(cli("--workspace", fresh, "doctor", "--format", "json"))
+    doctor = json.loads(cli("--workspace", fresh, "workspace", "doctor", "--format", "json"))
     packs = json.loads(cli("--workspace", fresh, "method", "list", "--format", "json"))
     return found, doctor, packs
 

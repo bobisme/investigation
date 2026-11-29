@@ -358,7 +358,7 @@ enum Window {
 ///   late item and any other finalize request are refused, retirement keeps
 ///   the staging as sealed, and the identical retry commits, reusing the
 ///   published bytes;
-/// - event durable: recovery returns the original receipt, `repair staging`
+/// - event durable: recovery returns the original receipt, `workspace repair staging`
 ///   retires the staging, and identical finalize and item retries still answer
 ///   from the journal and the manifest.
 #[test]
@@ -464,7 +464,7 @@ fn every_finalize_crash_window_recovers_without_a_second_finalization() {
                         "seed {seed}"
                     );
                 }
-                // `repair staging` retires it; the canonical record answers.
+                // `workspace repair staging` retires it; the canonical record answers.
                 assert_eq!(
                     retirement.result,
                     RetirementResult::Retired,
@@ -818,7 +818,7 @@ enum Step {
         complete: bool,
         fault: Option<usize>,
     },
-    /// `repair staging` for the handle.
+    /// `workspace repair staging` for the handle.
     Retire { fault: Option<usize> },
     /// Lose power: only synced state survives.
     Crash,

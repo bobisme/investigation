@@ -74,11 +74,11 @@ withdrawn, when nothing else holds them, and keeps every record. With --all it
 sweeps every case and is a dry run unless --apply is given.
 
 Examples:
-  investigation retention preview art-k2m --format json
-  investigation retention reclaim art-k2m --format json
-  investigation retention reclaim --all --format json
+  investigation workspace retention preview art-k2m
+  investigation workspace retention reclaim art-k2m
+  investigation workspace retention reclaim --all
 
-Next: investigation schema artifact.expire --format json";
+Next: investigation schema artifact.expire";
 
 const PREVIEW_HELP: &str = "\
 Withdrawing availability is not erasure. The Artifact record, its digest, size,
@@ -96,10 +96,10 @@ Commit with a record command whose operation is artifact.expire, citing the
 artifact_ref this preview lists.
 
 Examples:
-  investigation retention preview art-k2m --format json
-  investigation --case case-4fq retention preview art-k2 art-p9 --format json
+  investigation workspace retention preview art-k2m
+  investigation --case case-4fq workspace retention preview art-k2 art-p9
 
-Next: investigation schema artifact.expire --format json";
+Next: investigation schema artifact.expire";
 
 const RECLAIM_HELP: &str = "\
 Reclamation applies only to Artifacts of the selected case whose availability
@@ -125,14 +125,14 @@ names the ones this workspace knows of. An export is listed when it names the
 digest or holds a file with exactly the released bytes, found by content.
 
 Examples:
-  investigation retention reclaim art-k2m --format json
-  investigation --case case-4fq retention reclaim art-k2 art-p9 --format text
-  investigation retention reclaim --all --format json
-  investigation retention reclaim --all --apply --format json
+  investigation workspace retention reclaim art-k2m
+  investigation --case case-4fq workspace retention reclaim art-k2 art-p9 --format text
+  investigation workspace retention reclaim --all
+  investigation workspace retention reclaim --all --apply
 
-Next: investigation check --format json";
+Next: investigation workspace check";
 
-const NOTICE: &str = "Preview only: nothing was changed. artifact.expire withdraws a reference's availability; it deletes nothing. The stored bytes stay until investigation retention reclaim finds no remaining obligation, and copies outside this workspace cannot be recalled.";
+const NOTICE: &str = "Preview only: nothing was changed. artifact.expire withdraws a reference's availability; it deletes nothing. The stored bytes stay until investigation workspace retention reclaim finds no remaining obligation, and copies outside this workspace cannot be recalled.";
 
 const RECLAIM_NOTICE: &str = "Only stored blobs that nothing holds were removed; every record, digest and the journal are unchanged. Copies listed as residual, and copies outside this workspace, remain.";
 
@@ -490,7 +490,7 @@ fn after_reclaim(
         .any(|reclamation| reclamation.outcome == ReclaimOutcome::Waiting);
     if !waiting {
         return json!([{
-            "argv": [PROGRAM_NAME, "check", "--format", "json"],
+            "argv": [PROGRAM_NAME, "workspace", "check", "--format", "json"],
             "kind": "local_read",
             "effect": "Verifies every case and every blob a record still holds; removed bytes only withdrawn references record are counted as reclaimed_blobs.",
         }]);
@@ -505,7 +505,7 @@ fn after_reclaim(
         .any(|reclamation| !reclamation.obligations.staged_copies.is_empty());
     if staged {
         json!([{
-            "argv": [PROGRAM_NAME, "repair", "staging", "--format", "json"],
+            "argv": [PROGRAM_NAME, "workspace", "repair", "staging", "--format", "json"],
             "kind": "local_write",
             "effect": "Retires finalized capture staging, whose copies of the bytes hold them until then.",
         }, retry])
@@ -520,10 +520,20 @@ fn after_reclaim(
 fn sweep(store: &mut Store, global: &Global, apply: bool) -> Result<Output, Failure> {
     if global.case.is_some() {
         let mut argv = vec![PROGRAM_NAME.to_owned()];
-        argv.extend(["retention", "reclaim", "--all", "--format", "json"].map(str::to_owned));
+        argv.extend(
+            [
+                "workspace",
+                "retention",
+                "reclaim",
+                "--all",
+                "--format",
+                "json",
+            ]
+            .map(str::to_owned),
+        );
         return Err(Failure::new(
             ErrorCode::InvalidInput,
-            "retention reclaim --all sweeps every case and takes no --case. Drop --case, or name the \
+            "workspace retention reclaim --all sweeps every case and takes no --case. Drop --case, or name the \
              Artifacts of one case instead of --all; nothing was changed.",
         )
         .at("--case")
@@ -535,9 +545,16 @@ fn sweep(store: &mut Store, global: &Global, apply: bool) -> Result<Output, Fail
     let residual = workspace_copies(&root, &swept);
     let outside = exposure_cli::outside(store);
     let groups = grouped(&done, counted_view);
-    let mut retry: Vec<String> = [PROGRAM_NAME, "retention", "reclaim", "--all", "--apply"]
-        .map(str::to_owned)
-        .to_vec();
+    let mut retry: Vec<String> = [
+        PROGRAM_NAME,
+        "workspace",
+        "retention",
+        "reclaim",
+        "--all",
+        "--apply",
+    ]
+    .map(str::to_owned)
+    .to_vec();
     retry.extend(["--format".to_owned(), "json".to_owned()]);
     let would = done
         .iter()
@@ -650,6 +667,7 @@ fn reclaim(store: &mut Store, global: &Global, artifacts: &[String]) -> Result<O
             }));
             return Err(failure.with_argv(vec![
                 PROGRAM_NAME.to_owned(),
+                "workspace".to_owned(),
                 "retention".to_owned(),
                 "preview".to_owned(),
                 loss.artifact_ref.id.to_string(),
@@ -674,6 +692,7 @@ fn reclaim(store: &mut Store, global: &Global, artifacts: &[String]) -> Result<O
         PROGRAM_NAME.to_owned(),
         "--case".to_owned(),
         case.to_string(),
+        "workspace".to_owned(),
         "retention".to_owned(),
         "reclaim".to_owned(),
     ];

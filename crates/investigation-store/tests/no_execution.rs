@@ -78,6 +78,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "`clap::Command` builds argument-parser help for shortcut commands; it is not a process.",
     ),
     (
+        "investigation-cli/src/noun_list.rs",
+        "Command::new(\"list\")",
+        "`clap::Command` builds the `list` subcommand of a record noun; it is not a process.",
+    ),
+    (
         "investigation-cli/src/web.rs",
         "Command::new(\"xdg-open\")",
         "ADR 0025: `investigation web` opens its printed URL in the default browser unless --no-open; the program is fixed and the URL is its only argument.",

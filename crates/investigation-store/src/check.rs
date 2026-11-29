@@ -95,6 +95,7 @@ impl<F: DurableFs> Store<F> {
                     (code == crate::journal::JournalErrorKind::NonCanonical.code()).then(|| {
                         vec![
                             PROGRAM_NAME.into(),
+                            "workspace".into(),
                             "repair".into(),
                             "journal".into(),
                             "--format".into(),
@@ -134,6 +135,7 @@ impl<F: DurableFs> Store<F> {
                     .into(),
                 repair: Some(vec![
                     PROGRAM_NAME.into(),
+                    "workspace".into(),
                     "repair".into(),
                     "index".into(),
                     "--format".into(),
@@ -162,6 +164,7 @@ impl<F: DurableFs> Store<F> {
         let migrate = || {
             Some(vec![
                 PROGRAM_NAME.into(),
+                "workspace".into(),
                 "migrate".into(),
                 "--format".into(),
                 "json".into(),

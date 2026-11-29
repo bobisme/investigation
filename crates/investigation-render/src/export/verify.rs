@@ -777,7 +777,7 @@ fn private_directory(scratch: &Path) -> io::Result<PathBuf> {
 }
 
 /// The case heads the workspace archive in `dir` records, for use as a
-/// `repair journal` witness (ADR 0016). This checks only that the claim is
+/// `workspace repair journal` witness (ADR 0016). This checks only that the claim is
 /// the archive's own: the manifest's `export_id` recomputes, `archive.json`
 /// is the member the manifest lists, by digest and size, and its recovery
 /// head recomputes and is the manifest's snapshot. It does not verify the

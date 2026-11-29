@@ -251,7 +251,15 @@ fn frontier_reads_filter_and_rejects_malformed_ids() {
     let id = first["id"].as_str().unwrap();
     let page = run(
         &fixture.root,
-        &["--case", &fixture.case, "frontier", "--reads", id, "--json"],
+        &[
+            "--case",
+            &fixture.case,
+            "gaps",
+            "list",
+            "--reads",
+            id,
+            "--json",
+        ],
         None,
         0,
     );
@@ -262,7 +270,8 @@ fn frontier_reads_filter_and_rejects_malformed_ids() {
         &[
             "--case",
             &fixture.case,
-            "frontier",
+            "gaps",
+            "list",
             "--reads",
             "not-an-id",
             "--json",

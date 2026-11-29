@@ -33,6 +33,7 @@ mod lineage;
 mod logging;
 mod migrate;
 mod next;
+mod noun_list;
 mod obsidian_setup;
 mod onboard;
 mod quote_hint;
@@ -96,31 +97,106 @@ use selection::{
 use views::ViewDepth;
 
 /// Why and when to use the program, right under the one-line description
-/// (bn-5giq), then the two first commands. Agents read `--help | head -40`
-/// to `head -60`, and the command list fills those lines: with the start
-/// commands only in the quick reference at the end, 13 of 48 haiku
-/// investigators opened a case, against 31 of 48 before (bn-2da7).
+/// (bn-5giq), the model in two lines, then one worked example. Agents read
+/// `--help | head -40` to `head -60`: with the start commands only in the
+/// quick reference at the end, 13 of 48 haiku investigators opened a case,
+/// against 31 of 48 before (bn-2da7), so the example stays in the first
+/// twenty lines (bn-3dri).
 const WHEN_TO_USE: &str = "\
 Use investigation when a question needs several observations, the explanation of a failure,
 a comparison of sources or options, or a handoff to another agent. It keeps the exact bytes
 of each source beside attributed records of what was observed and concluded, so a successor
 can resume from committed facts; every write returns a durable receipt.
 
-Start a case on a file in the working directory:
-  investigation init ./casework --actor agent:investigator --no-vault --import-root .
-  investigation --workspace ./casework start 'QUESTION' --attach ./FILE
-Quick reference by task: investigation tldr, also at the end of this help.";
+Model: sources -> observations -> hypotheses and options -> assessments -> conclusions and decisions.
+Common writes have their own commands; record --input FILE writes several operations in one call.
 
-/// The root help: description, [`WHEN_TO_USE`], then clap's usual sections.
-const ROOT_TEMPLATE: &str =
-    "{about-with-newline}\n{before-help}{usage-heading} {usage}\n\n{all-args}{after-help}";
+Example: a deploy failed and deploy.log is in the working directory.
+  investigation init ./casework --actor agent:investigator --no-vault --import-root .
+  investigation --workspace ./casework start 'Why did the deploy fail?' --attach ./deploy.log
+start prints the case ID and the source ID (src-...); use the source ID below.
+  investigation --workspace ./casework observation add 'Migration 0042 failed' --source SOURCE_ID --quote 'ERROR migration 0042 failed' --validity valid
+Add hypotheses and assessments the same way. A write needs no brief after it; run one at the end:
+  investigation --workspace ./casework brief
+Quick reference: investigation docs tldr, also at the end of this help.";
+
+/// The root commands by job (bn-3dri). clap has no subcommand groups, so the
+/// root help template lists these, each with the one-line description of
+/// its own `Command`; `help_lint` checks that every visible command is in
+/// exactly one group.
+pub(crate) const GROUPS: &[(&str, &[&str])] = &[
+    ("Start", &["init", "start", "demo", "onboard", "docs"]),
+    ("Evidence", &["source", "observation", "note", "capture"]),
+    (
+        "Reasoning",
+        &[
+            "hypothesis",
+            "option",
+            "assessment",
+            "conclusion",
+            "decision",
+            "record",
+            "schema",
+        ],
+    ),
+    (
+        "Read and hand off",
+        &[
+            "brief", "next", "show", "explain", "search", "case", "gaps", "review", "export",
+            "web", "receipt",
+        ],
+    ),
+    ("Methods", &["method"]),
+    (
+        "Workspace",
+        &["workspace", "archive", "vault", "integration"],
+    ),
+];
+
+/// The root help: description, [`WHEN_TO_USE`], usage, the command groups,
+/// the options, then the quick reference and exit codes.
+pub(crate) fn root_template(root: &clap::Command) -> String {
+    let width = GROUPS
+        .iter()
+        .flat_map(|(_, names)| names.iter())
+        .map(|name| name.len())
+        .max()
+        .unwrap_or(0);
+    let mut groups = String::new();
+    for (heading, names) in GROUPS {
+        groups.push_str(&format!("{heading}:\n"));
+        for name in *names {
+            let about = root
+                .find_subcommand(name)
+                .and_then(clap::Command::get_about)
+                .map(ToString::to_string)
+                .unwrap_or_default();
+            groups.push_str(&format!("  {name:<width$}  {about}\n"));
+        }
+        groups.push('\n');
+    }
+    groups.push_str("Run investigation COMMAND --help for one command.\n\n");
+    format!(
+        "{{about-with-newline}}\n{{before-help}}{{usage-heading}} {{usage}}\n\n{groups}Options:\n{{options}}{{after-help}}"
+    )
+}
 
 const INGEST_HELP: &str = "\
 To retain one local file in a case, use source add; it needs no manifest and extracts the text
 that observations quote:
-  investigation --workspace ./casework source add ./FILE --case <ID> --format json
-ingest reads a manifest that lists files, a producer-run envelope or a producer bundle.
+  investigation --workspace ./casework source add ./FILE --case <ID>
+source ingest reads a manifest that lists files, a producer-run envelope or a producer bundle.
 Run investigation schema ingest for the manifest.";
+
+const SOURCE_HELP: &str = "\
+A source is a file whose exact bytes the case keeps. source add retains one local file and its
+text; start and source add print the source ID (src-...) that source read and
+observation add --source take.
+Examples:
+  investigation --workspace ./casework source add ./deploy.log
+  investigation --workspace ./casework source list
+  investigation --workspace ./casework source read <SOURCE_ID> --whole
+Next: investigation --workspace ./casework observation add 'STATEMENT' --source <SOURCE_ID> --quote 'EXACT TEXT'";
 
 /// The end of the root help: the quick reference, then exit codes.
 fn root_after_help() -> String {
@@ -139,9 +215,8 @@ a lost response with receipt KEY."
 #[command(
     name = PROGRAM_NAME,
     version,
-    about = "Preserve evidence, test explanations, and evaluate options.",
+    about = "Preserve evidence, test explanations, and evaluate options",
     before_help = WHEN_TO_USE,
-    help_template = ROOT_TEMPLATE,
     after_help = root_after_help(),
     color = ColorChoice::Never,
     arg_required_else_help = true
@@ -161,13 +236,13 @@ pub(crate) struct Global {
     /// Select a case by full ID or unique case- prefix.
     #[arg(long, global = true, value_name = "ID")]
     pub(crate) case: Option<String>,
-    /// Attribute actions to this actor, or use workspace settings or AGENT.
-    #[arg(long, global = true, value_name = "ACTOR")]
+    /// Attribute writes to TYPE:NAME, for example agent:investigator. Default: the actor init --actor recorded, or AGENT.
+    #[arg(long, global = true, value_name = "TYPE:NAME")]
     pub(crate) actor: Option<Actor>,
     /// Self-reported session label for evidence reads and writes, or INVESTIGATION_SESSION.
     #[arg(long, global = true, value_name = "LABEL")]
     pub(crate) session: Option<investigation_core::inherited_trust::Session>,
-    /// Select text or a single machine-readable JSON object; pretty prints the text form.
+    /// Output format: text (the default) or json, one JSON object.
     #[arg(
         long,
         global = true,
@@ -184,10 +259,10 @@ pub(crate) struct Global {
     #[allow(dead_code)]
     read_only: bool,
     /// Accepted for compatibility; output is never colored.
-    #[arg(long, global = true)]
+    #[arg(long, global = true, hide = true)]
     no_color: bool,
     /// Accepted for compatibility; output is never paged.
-    #[arg(long, global = true)]
+    #[arg(long, global = true, hide = true)]
     no_pager: bool,
     /// Diagnostic logs on stderr: -v info, -vv debug, -vvv trace. INVESTIGATION_LOG sets a level.
     #[arg(short = 'v', long = "verbose", global = true, action = clap::ArgAction::Count)]
@@ -204,14 +279,16 @@ enum Format {
     Text,
     Json,
     // Renders as text: it is already the human-readable form and carries no color.
+    // Hidden from help (bn-3dri): it is the same as text.
+    #[value(hide = true)]
     Pretty,
 }
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Create a local workspace and an optional Markdown vault.
+    /// Create a workspace beside your files.
     #[command(
-        after_help = "Examples:\n  investigation init ./casework --actor agent:investigator --no-vault --import-root . --format json\n  investigation init ./casework --existing-vault ~/Notes --managed-prefix Investigation --format json\n--actor records ACTOR in local/actor.toml as this machine's actor for writes in the workspace that name no actor. --actor on a write and AGENT take precedence; each write's receipt names its actor and source, and warns when AGENT overrode this one.\n--existing-vault renders the casebook into one folder (--managed-prefix, default Investigation) of a vault you already have instead of the workspace's vault/; nothing outside that folder is written or read. On an existing workspace it writes the same setting. To change the prefix: vault remove, then init --existing-vault VAULT --managed-prefix NEW, then vault render; your notes in the old folder stay where they are."
+        after_help = "Examples:\n  investigation init ./casework --actor agent:investigator --no-vault --import-root .\n  investigation init ./casework --existing-vault ~/Notes --managed-prefix Investigation\n--actor records ACTOR in local/actor.toml as this machine's actor for writes in the workspace that name no actor. --actor on a write and AGENT take precedence; each write's receipt names its actor and source, and warns when AGENT overrode this one.\n--existing-vault renders the casebook into one folder (--managed-prefix, default Investigation) of a vault you already have instead of the workspace's vault/; nothing outside that folder is written or read. On an existing workspace it writes the same setting. To change the prefix: vault remove, then init --existing-vault VAULT --managed-prefix NEW, then vault render; your notes in the old folder stay where they are."
     )]
     Init {
         /// New or empty directory for the workspace, or an existing workspace; --workspace PATH also works.
@@ -237,12 +314,12 @@ enum Commands {
         #[arg(long = "import-root", value_name = "DIR")]
         import_roots: Vec<PathBuf>,
     },
-    /// Generate a reproducible tutorial workspace from a worked scenario.
+    /// Generate a worked tutorial workspace.
     #[command(after_help = demo::after_help())]
     Demo(demo::Args),
-    /// Submit one atomic transaction using the operation catalog.
+    /// Write any operation as one JSON transaction.
     #[command(
-        after_help = "Run investigation schema record for the envelope. Run investigation schema --list for operations.\nExamples:\n  investigation record --input transaction.json --format json\n  investigation record --input transaction.json --dry-run --format json\n--dry-run checks the transaction against the current snapshot like a commit and writes nothing."
+        after_help = "Run investigation schema record for the envelope. Run investigation schema --list for operations.\nExamples:\n  investigation record --input transaction.json\n  investigation record --input transaction.json --dry-run\n--dry-run checks the transaction against the current snapshot like a commit and writes nothing."
     )]
     Record {
         /// Read from this file, or use - to read stdin.
@@ -251,18 +328,9 @@ enum Commands {
         #[arg(long, help = dry_run::HELP)]
         dry_run: bool,
     },
-    /// Preserve original local bytes from a JSON manifest; for one file, use source add FILE.
-    #[command(after_help = INGEST_HELP)]
-    Ingest {
-        /// Read the JSON manifest, producer-run envelope or producer-bundle.json from FILE, or - for stdin.
-        #[arg(long, value_name = "FILE|-")]
-        input: PathBuf,
-        #[arg(long, help = dry_run::HELP)]
-        dry_run: bool,
-    },
-    /// Open an exploratory case and retain one attachment atomically.
+    /// Open a case on a question, with its first file.
     #[command(
-        after_help = "Examples:\n  investigation --workspace ./casework --actor agent:investigator start 'Why did requests time out?' --attach ./results.log --format json\n  investigation --workspace ./casework --actor agent:investigator start 'Why did requests time out?' --attach ./results.log --dry-run --format json\nFILE must lie beneath an import root of the workspace; use - to read the attachment from stdin.\nWithout --actor or AGENT, the case is attributed to the actor init --actor recorded on this machine."
+        after_help = "Examples:\n  investigation --workspace ./casework --actor agent:investigator start 'Why did requests time out?' --attach ./results.log\n  investigation --workspace ./casework --actor agent:investigator start 'Why did requests time out?' --attach ./results.log --dry-run\nFILE must lie beneath an import root of the workspace; use - to read the attachment from stdin.\nWithout --actor or AGENT, the case is attributed to the actor init --actor recorded on this machine."
     )]
     Start {
         /// The question the case investigates.
@@ -276,23 +344,23 @@ enum Commands {
         #[arg(long, help = dry_run::HELP)]
         dry_run: bool,
     },
-    /// Inspect retained source material explicitly.
-    #[command(subcommand)]
-    Evidence(evidence::EvidenceCommand),
-    /// Record an external producer's run through the inv.capture.v1 protocol.
+    /// Retain and read source files: add, ingest, read, list, withdraw.
+    #[command(subcommand, after_help = SOURCE_HELP)]
+    Source(SourceCommand),
+    /// Record an external program's run: begin, append, attach, finalize, recover.
     #[command(subcommand)]
     Capture(capture::CaptureCommand),
-    /// Discover operation schemas, examples, and repairs.
+    /// List the operations and print their schemas and examples.
     #[command(
-        after_help = "Examples:\n  investigation schema --list --format json\n  investigation schema case.create --format json\n  investigation schema record --schema-only --format json"
+        after_help = "Examples:\n  investigation schema --list\n  investigation schema case.create\n  investigation schema record --schema-only"
     )]
     Schema(schema::Args),
-    /// Learn the model and inspect the next valid local action.
+    /// Show the model and the next valid step in this workspace.
     Onboard,
-    /// Print embedded offline docs: the agent instructions or the optional skill.
+    /// Print the offline docs: agents, skill, tldr and more.
     #[command(after_help = docs::AFTER_HELP)]
     Docs(docs::Args),
-    /// Rank up to three snapshot-bound investigative gaps.
+    /// Rank up to three gaps to work on next.
     #[command(after_help = next::AFTER_HELP)]
     Next {
         /// Most gaps to return, from 1 to 3.
@@ -301,28 +369,22 @@ enum Commands {
         #[command(flatten)]
         snapshot: snapshot::SnapshotArgs,
     },
-    /// List every snapshot-bound gap with filters, paging and rule explanations.
-    #[command(after_help = frontier::AFTER_HELP)]
-    Frontier(frontier::Args),
-    /// Audit recorded structure for gaps; never a completeness certificate.
-    #[command(after_help = blindspots::AFTER_HELP)]
-    Blindspots(blindspots::Args),
-    /// Print one method card from the built-in pack or a pinned pack.
-    #[command(after_help = guide::GUIDE_AFTER_HELP)]
-    Guide(guide::GuideArgs),
-    /// List method packs and their cards.
+    /// Every detected gap, and a structural audit: list, audit.
+    #[command(subcommand)]
+    Gaps(GapsCommand),
+    /// Method cards: list, show.
     #[command(subcommand)]
     Method(guide::MethodCommand),
-    /// Look up a command without resubmitting its original input.
+    /// Look up a write by its command ID.
     #[command(
-        after_help = "Use the original command ID and actor.\nExample: investigation receipt create-case-1 --actor agent:investigator --format json"
+        after_help = "Use the original command ID and actor.\nExample: investigation receipt create-case-1 --actor agent:investigator"
     )]
     Receipt {
         /// Command ID (key) of the original write.
         #[arg(value_name = "KEY")]
         key: String,
     },
-    /// Read a case record at title, summary, or full depth.
+    /// Read one record at title, summary or full depth.
     #[command(after_help = SHOW_HELP)]
     Show {
         /// Record to read: a full ID or a unique typed prefix.
@@ -336,35 +398,101 @@ enum Commands {
         #[command(flatten)]
         snapshot: snapshot::SnapshotArgs,
     },
-    /// Read a bounded handoff from the verified case snapshot.
+    /// Read the case as a bounded handoff.
     #[command(after_help = brief::AFTER_HELP)]
     Brief(brief::Args),
-    /// Read one case in the browser: a local, read-only viewer on 127.0.0.1.
+    /// Open a read-only case viewer in the browser.
     #[command(after_help = web::AFTER_HELP)]
     Web(web::Args),
-    /// Walk the recorded evidence and assessment chain behind one record.
+    /// Trace the evidence and assessments behind one record.
     #[command(after_help = explain::AFTER_HELP)]
     Explain(explain::Args),
+    /// Cases in this workspace: new, list, close, pause, reopen.
+    #[command(subcommand)]
+    Case(CaseCommand),
+    /// Review aids: packet, retrospective, calibration.
+    #[command(subcommand)]
+    Review(ReviewCommand),
+    /// Find records by text.
+    #[command(after_help = search::AFTER_HELP)]
+    Search(search::Args),
+    /// Workspace care: check, repair, migrate, config, doctor, retention, exposure.
+    #[command(subcommand)]
+    Workspace(WorkspaceCommand),
+    /// Publish and maintain the Markdown vault.
+    #[command(subcommand, after_help = vault::AFTER_HELP)]
+    Vault(VaultTop),
+    /// Write a report or handoff bundle of one case.
+    #[command(after_help = export::after_help())]
+    Export(export::Args),
+    /// Verify an export, or restore or fork a workspace archive.
+    #[command(subcommand, after_help = archive::AFTER_HELP)]
+    Archive(archive::ArchiveCommand),
+    /// Show, apply or remove agent instructions in a file you name.
+    #[command(subcommand, after_help = integration::AFTER_HELP)]
+    Integration(integration::IntegrationCommand),
+    /// Print the program version; the same as --version.
+    // Hidden: agents guess `version` before `--version`, so accept it quietly.
+    #[command(hide = true)]
+    Version,
+}
+
+/// `source`: the derived leaves. `add` and `withdraw` are catalog shortcuts
+/// that `shortcuts::augment` adds to this parent.
+#[derive(Subcommand)]
+enum SourceCommand {
+    /// Retain files from a JSON manifest or a producer bundle.
+    #[command(after_help = INGEST_HELP)]
+    Ingest {
+        /// Read the JSON manifest, producer-run envelope or producer-bundle.json from FILE, or - for stdin.
+        #[arg(long, value_name = "FILE|-")]
+        input: PathBuf,
+        #[arg(long, help = dry_run::HELP)]
+        dry_run: bool,
+    },
+    #[command(flatten)]
+    Read(evidence::EvidenceCommand),
+    /// List the sources of the case and the text each one reads as.
+    #[command(after_help = evidence::LIST_HELP)]
+    List,
+}
+
+/// `case`: `list` here; `new`, `close`, `pause` and `reopen` are catalog
+/// shortcuts that `shortcuts::augment` adds.
+#[derive(Subcommand)]
+enum CaseCommand {
+    /// List every case in this workspace.
+    #[command(after_help = CASE_LIST_HELP)]
+    List,
+}
+
+#[derive(Subcommand)]
+enum GapsCommand {
+    /// List every detected gap, with filters and paging.
+    #[command(after_help = frontier::AFTER_HELP)]
+    List(frontier::Args),
+    /// Audit the recorded structure for missing rivals, criteria and reviews.
+    #[command(after_help = blindspots::AFTER_HELP)]
+    Audit(blindspots::Args),
+}
+
+#[derive(Subcommand)]
+enum ReviewCommand {
     /// Read a blinded review packet: question, evidence and criteria, no conclusion.
     #[command(after_help = review_packet::AFTER_HELP)]
-    ReviewPacket(review_packet::Args),
+    Packet(review_packet::Args),
     /// Read a case's retrospectives and lessons, its process digest, or admitted lessons.
     #[command(after_help = retrospective::AFTER_HELP)]
     Retrospective(retrospective::Args),
     /// Brier calibration of resolved likelihoods by self-reported model family.
     #[command(after_help = calibration::AFTER_HELP)]
     Calibration(calibration::Args),
-    /// Find records by text; results are labelled pointers, not evidence.
-    #[command(after_help = search::AFTER_HELP)]
-    Search(search::Args),
-    /// Diagnose where exposed text lives in this workspace; removes nothing.
-    #[command(after_help = exposure::AFTER_HELP)]
-    Exposure(exposure::Args),
-    /// Preview withdrawing Artifact availability, or reclaim bytes nothing holds any more.
-    #[command(subcommand, after_help = retention::AFTER_HELP)]
-    Retention(retention::RetentionCommand),
-    /// Verify the journal, blobs, and index without repairing them.
-    #[command(after_help = "Example: investigation check --format json")]
+}
+
+#[derive(Subcommand)]
+enum WorkspaceCommand {
+    /// Verify the journal, blobs and index without repairing them.
+    #[command(after_help = "Example: investigation --workspace ./casework workspace check")]
     Check,
     /// Rebuild derived workspace data or retire settled capture staging.
     #[command(subcommand)]
@@ -372,41 +500,41 @@ enum Commands {
     /// Dry-run or apply a workspace format migration, with a verified backup first.
     #[command(after_help = migrate::AFTER_HELP)]
     Migrate(migrate::Args),
-    /// Publish the working vault and inspect its health and drift.
-    #[command(subcommand, after_help = vault::AFTER_HELP)]
-    Vault(vault::VaultCommand),
-    /// Write an immutable report or bundle of one case at one verified snapshot to a new directory.
-    #[command(after_help = export::after_help())]
-    Export(export::Args),
-    /// Read the effective workspace settings and where each value comes from; never writes.
+    /// Read the effective workspace settings and where each value comes from.
     #[command(subcommand, after_help = config::AFTER_HELP)]
     Config(config::ConfigCommand),
-    /// Verify an export offline, or restore or fork a workspace archive; needs no workspace.
-    #[command(subcommand, after_help = archive::AFTER_HELP)]
-    Archive(archive::ArchiveCommand),
     /// Report versions, capabilities, limits, filesystem support and workspace health.
     #[command(after_help = doctor::AFTER_HELP)]
     Doctor(doctor::Args),
-    /// Show, apply or remove the agent instructions in a file you name; never implicit.
-    #[command(subcommand, after_help = integration::AFTER_HELP)]
-    Integration(integration::IntegrationCommand),
-    /// Preview or apply a few named native viewer settings in a vault you name.
-    #[command(subcommand, after_help = obsidian_setup::AFTER_HELP)]
-    Obsidian(obsidian_setup::ObsidianCommand),
-    /// Show a quick command reference by task.
-    #[command(after_help = tldr::AFTER_HELP)]
-    Tldr,
-    /// Print the program version; the same as --version.
-    // Hidden: agents guess `version` before `--version`, so accept it quietly.
-    #[command(hide = true)]
-    Version,
+    /// Preview removing stored bytes, or reclaim bytes nothing holds.
+    #[command(subcommand, after_help = retention::AFTER_HELP)]
+    Retention(retention::RetentionCommand),
+    /// Find where exposed text lives in this workspace; removes nothing.
+    #[command(after_help = exposure::AFTER_HELP)]
+    Exposure(exposure::Args),
 }
+
+/// `vault`: the vault's own commands, and the viewer setup of a vault you name.
+#[derive(Subcommand)]
+enum VaultTop {
+    #[command(flatten)]
+    Vault(vault::VaultCommand),
+    /// Show, and with --apply write, named Obsidian viewer settings in a vault you name.
+    #[command(name = "obsidian-setup", after_help = obsidian_setup::SETUP_HELP)]
+    ObsidianSetup(obsidian_setup::SetupArgs),
+}
+
+const CASE_LIST_HELP: &str = "\
+Each line: the case ID, its state, its head sequence and its title.
+Examples:
+  investigation --workspace ./casework case list
+Next: investigation --workspace ./casework --case <CASE_ID> brief";
 
 #[derive(Subcommand)]
 enum RepairCommand {
     /// Rebuild the disposable index from the verified journal.
     #[command(
-        after_help = "Run investigation check before and after rebuilding.\nExample: investigation repair index --format json"
+        after_help = "Run investigation workspace check before and after rebuilding.\nExample: investigation workspace repair index"
     )]
     Index,
     /// Remove capture staging once its Run is finalized and its bytes are canonical.
@@ -540,14 +668,14 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
         Commands::Demo(args) => demo::run(args),
         Commands::Onboard => onboard::run(&global),
         Commands::Docs(args) => docs::run(args),
-        Commands::Tldr => Ok(tldr::run()),
-        Commands::Guide(args) => guide::show(args, &global),
         Commands::Method(command) => guide::method(command, &global),
-        Commands::Doctor(args) => doctor::run(args, &global),
-        Commands::Config(command) => config::run(&global, command),
+        Commands::Workspace(WorkspaceCommand::Doctor(args)) => doctor::run(args, &global),
+        Commands::Workspace(WorkspaceCommand::Config(command)) => config::run(&global, command),
         Commands::Integration(command) => integration::run(command),
         Commands::Archive(command) => archive::run(command, &global),
-        Commands::Obsidian(command) => obsidian_setup::run(command),
+        Commands::Vault(VaultTop::ObsidianSetup(args)) => {
+            obsidian_setup::run(obsidian_setup::ObsidianCommand::Setup(args))
+        }
         Commands::Web(args) => web::run(&global, args),
         Commands::Version => Ok(version_output(format!(
             "{PROGRAM_NAME} {}",
@@ -559,9 +687,16 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
                 Commands::Record { input, dry_run } => {
                     dry_run::run(&mut store, dry_run, |store| record(store, &global, &input))
                 }
-                Commands::Ingest { input, dry_run } => dry_run::run(&mut store, dry_run, |store| {
-                    evidence::ingest(store, &global, &input)
-                }),
+                Commands::Source(SourceCommand::Ingest { input, dry_run }) => {
+                    dry_run::run(&mut store, dry_run, |store| {
+                        evidence::ingest(store, &global, &input)
+                    })
+                }
+                Commands::Source(SourceCommand::Read(command)) => {
+                    evidence::read(&mut store, &global, command)
+                }
+                Commands::Source(SourceCommand::List) => evidence::list(&mut store, &global),
+                Commands::Case(CaseCommand::List) => selection::case_list(&mut store),
                 Commands::Start {
                     question,
                     attach,
@@ -570,7 +705,6 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
                 } => dry_run::run(&mut store, dry_run, |store| {
                     evidence::start(store, &global, &question, &attach, command_id.as_deref())
                 }),
-                Commands::Evidence(command) => evidence::read(&mut store, &global, command),
                 Commands::Capture(command) => capture::run(&mut store, &global, command),
                 Commands::Receipt { key } => lookup_receipt(&mut store, &global, &key),
                 Commands::Show {
@@ -584,25 +718,41 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
                 Commands::Next { limit, snapshot } => {
                     next::run(&mut store, &global, usize::from(limit), &snapshot)
                 }
-                Commands::Frontier(args) => frontier::run(&mut store, &global, args),
-                Commands::Blindspots(args) => blindspots::run(&mut store, &global, args),
-                Commands::Search(args) => search::run(&mut store, &global, args),
-                Commands::Retrospective(args) => retrospective::run(&mut store, &global, args),
-                Commands::Calibration(args) => calibration::run(&mut store, &global, args),
-                Commands::ReviewPacket(args) => review_packet::run(&mut store, &global, args),
-                Commands::Check => check(&mut store),
-                Commands::Exposure(args) => exposure::run(&mut store, &global, args),
-                Commands::Retention(command) => retention::run(&mut store, &global, command),
-                Commands::Vault(command) => vault::run(&mut store, &global, command),
-                Commands::Export(args) => export::run(&mut store, &global, args),
-                Commands::Migrate(args) => migrate::run(&mut store, &args),
-                Commands::Repair(RepairCommand::Staging { handle }) => {
-                    capture::retire(&mut store, handle.as_deref())
+                Commands::Gaps(GapsCommand::List(args)) => frontier::run(&mut store, &global, args),
+                Commands::Gaps(GapsCommand::Audit(args)) => {
+                    blindspots::run(&mut store, &global, args)
                 }
-                Commands::Repair(RepairCommand::Journal(args)) => {
+                Commands::Search(args) => search::run(&mut store, &global, args),
+                Commands::Review(ReviewCommand::Retrospective(args)) => {
+                    retrospective::run(&mut store, &global, args)
+                }
+                Commands::Review(ReviewCommand::Calibration(args)) => {
+                    calibration::run(&mut store, &global, args)
+                }
+                Commands::Review(ReviewCommand::Packet(args)) => {
+                    review_packet::run(&mut store, &global, args)
+                }
+                Commands::Workspace(WorkspaceCommand::Check) => check(&mut store),
+                Commands::Workspace(WorkspaceCommand::Exposure(args)) => {
+                    exposure::run(&mut store, &global, args)
+                }
+                Commands::Workspace(WorkspaceCommand::Retention(command)) => {
+                    retention::run(&mut store, &global, command)
+                }
+                Commands::Vault(VaultTop::Vault(command)) => {
+                    vault::run(&mut store, &global, command)
+                }
+                Commands::Export(args) => export::run(&mut store, &global, args),
+                Commands::Workspace(WorkspaceCommand::Migrate(args)) => {
+                    migrate::run(&mut store, &args)
+                }
+                Commands::Workspace(WorkspaceCommand::Repair(RepairCommand::Staging {
+                    handle,
+                })) => capture::retire(&mut store, handle.as_deref()),
+                Commands::Workspace(WorkspaceCommand::Repair(RepairCommand::Journal(args))) => {
                     journal_repair::run(&mut store, &args)
                 }
-                Commands::Repair(RepairCommand::Index) => {
+                Commands::Workspace(WorkspaceCommand::Repair(RepairCommand::Index)) => {
                     let cases = store.repair_index()?;
                     let text = format!("index  rebuilt  {} case(s)", cases.len());
                     Ok(Output::success(
@@ -616,14 +766,11 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
                 | Commands::Demo(_)
                 | Commands::Onboard
                 | Commands::Docs(_)
-                | Commands::Tldr
-                | Commands::Guide(_)
                 | Commands::Method(_)
-                | Commands::Doctor(_)
-                | Commands::Config(_)
+                | Commands::Workspace(WorkspaceCommand::Doctor(_) | WorkspaceCommand::Config(_))
                 | Commands::Integration(_)
                 | Commands::Archive(_)
-                | Commands::Obsidian(_)
+                | Commands::Vault(VaultTop::ObsidianSetup(_))
                 | Commands::Web(_)
                 | Commands::Version => {
                     unreachable!("workspace-independent command")
@@ -1288,21 +1435,18 @@ fn record_repair_one(store: &mut Store, command: &RecordCommand, mut failure: Fa
             .and_then(|repair| repair.argv.as_mut())
         && argv.first().is_some_and(|program| program == PROGRAM_NAME)
         && argv.get(1).is_some_and(|name| {
-            [
-                "show",
-                "brief",
-                "explain",
-                "frontier",
-                "next",
-                "blindspots",
-                "review-packet",
-            ]
-            .contains(&name.as_str())
+            ["show", "brief", "explain", "next", "gaps", "review"].contains(&name.as_str())
         })
         && !argv.iter().any(|word| word == "--case")
     {
-        // After the record ID of `show ID`, as other repairs place it.
-        let at = if argv[1] == "show" { 3 } else { 2 }.min(argv.len());
+        // After the record ID of `show ID`, or the leaf of `gaps list`, as
+        // other repairs place it.
+        let at = if matches!(argv[1].as_str(), "show" | "gaps" | "review") {
+            3
+        } else {
+            2
+        }
+        .min(argv.len());
         argv.splice(at..at, ["--case".to_owned(), case.to_string()]);
     }
     with_workspace_repair(store.workspace(), failure)
@@ -1366,7 +1510,7 @@ pub(crate) fn receipt_output(workspace: &Workspace, mut receipt: Receipt) -> Out
     if receipt.next.is_empty() {
         receipt.next.push(Guidance {
             kind: GuidanceKind::LocalRead,
-            argv: [PROGRAM_NAME, "check", "--format", "json"]
+            argv: [PROGRAM_NAME, "workspace", "check", "--format", "json"]
                 .map(str::to_owned)
                 .to_vec(),
         });
@@ -1507,6 +1651,11 @@ fn main() -> ExitCode {
             selection::note_write_intent(read_only::writing_command(&matches));
             if let Some(refusal) = read_only::refusal(&matches) {
                 Output::failure(refusal)
+            } else if let Some((kind, global)) = noun_list::from_matches(&mut matches) {
+                open_workspace(global.workspace.as_deref())
+                    .map(Store::open)
+                    .and_then(|mut store| noun_list::run(&mut store, &global, kind))
+                    .unwrap_or_else(Output::failure)
             } else if let Some(shortcut) = shortcuts::from_matches(&mut matches) {
                 dispatch_shortcut(shortcut).unwrap_or_else(Output::failure)
             } else {
@@ -1618,9 +1767,9 @@ holds the ID. A prefix that matches records in several cases is refused with
 CASE_REQUIRED, which names the cases and gives the retry with --case.
 
 Examples:
-  investigation --workspace ./casework show <ID> --format json
-  investigation --workspace ./casework show <ID> --depth full --format json
-  investigation --workspace ./casework --case <CASE_ID> show <ID> --depth full --format json";
+  investigation --workspace ./casework show <ID>
+  investigation --workspace ./casework show <ID> --depth full
+  investigation --workspace ./casework --case <CASE_ID> show <ID> --depth full";
 
 const ROOT_PROSE_ADVICE: &str = "\
 investigation takes a command first, not free text. To start a case from a local file:
@@ -1628,8 +1777,8 @@ investigation takes a command first, not free text. To start a case from a local
   investigation --workspace ./casework --actor agent:investigator start 'QUESTION' --attach FILE";
 
 const ROOT_WORD_ADVICE: &str = "\
-investigation --help lists the commands. Typed records such as assessment.add are written with
-investigation record --input FILE; investigation schema --list lists the operations.";
+investigation --help lists the commands by group. Common writes have their own commands, such as
+observation add and assessment add; investigation record --input FILE writes any operation.";
 
 fn version_output(text: String) -> Output {
     Output::success(

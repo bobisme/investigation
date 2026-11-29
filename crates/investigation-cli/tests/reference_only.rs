@@ -60,7 +60,11 @@ fn a_reference_only_source_reports_source_unavailable_everywhere_it_is_read() {
             "external_refs":[{"locator":"archive://vendor/errata/4","digest":digest,"size_bytes":bytes.len()}],
         }),
     );
-    let receipt = run(root, &["ingest", "--input", "refer.json", "--json"], 0);
+    let receipt = run(
+        root,
+        &["source", "ingest", "--input", "refer.json", "--json"],
+        0,
+    );
     let case = receipt["created"][0]["id"].as_str().unwrap().to_owned();
     let item = &receipt["items"][0];
     assert_eq!(item["retention"]["state"], "source_unavailable");
@@ -89,7 +93,7 @@ fn a_reference_only_source_reports_source_unavailable_everywhere_it_is_read() {
     let read = run(
         root,
         &[
-            "evidence",
+            "source",
             "read",
             &artifact,
             "--selector-file",
@@ -103,7 +107,7 @@ fn a_reference_only_source_reports_source_unavailable_everywhere_it_is_read() {
     assert_eq!(read["error"]["actual"]["state"], "source_unavailable");
     assert!(read.get("excerpt").is_none());
 
-    let check = run(root, &["check", "--json"], 0);
+    let check = run(root, &["workspace", "check", "--json"], 0);
     assert_eq!(check["reference_only_artifacts"], 1);
 
     // Supplying the bytes verifies and retains them through a new revision.
@@ -117,14 +121,18 @@ fn a_reference_only_source_reports_source_unavailable_everywhere_it_is_read() {
             "reverify":{"artifact_ref":{"id":artifact,"revision":1}},
         }),
     );
-    let verified = run(root, &["ingest", "--input", "verify.json", "--json"], 0);
+    let verified = run(
+        root,
+        &["source", "ingest", "--input", "verify.json", "--json"],
+        0,
+    );
     assert_eq!(verified["items"][0]["outcome"], "reverified");
     assert_eq!(verified["items"][0]["retention"]["state"], "retained");
     assert!(verified["items"][0]["derivative_id"].is_string());
     let read = run(
         root,
         &[
-            "evidence",
+            "source",
             "read",
             &artifact,
             "--selector-file",

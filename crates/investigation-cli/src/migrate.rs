@@ -43,11 +43,11 @@ This program has no migration yet: format 1 is current for every workspace
 made so far.
 
 Examples:
-  investigation migrate --format json
-  investigation migrate --apply --plan mig_0123abcd --format json
-  investigation migrate --apply --plan mig_0123abcd --backup ../pre-migration --format json
+  investigation workspace migrate
+  investigation workspace migrate --apply --plan mig_0123abcd
+  investigation workspace migrate --apply --plan mig_0123abcd --backup ../pre-migration
 
-Next: investigation check --format json";
+Next: investigation workspace check";
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
@@ -100,8 +100,8 @@ fn argv(store: &Store, tail: &[&str]) -> Vec<String> {
 
 fn plan_output(store: &Store, plan: &MigrationPlan) -> Output {
     let next = match &plan.plan_id {
-        Some(id) => argv(store, &["migrate", "--apply", "--plan", id]),
-        None => argv(store, &["check"]),
+        Some(id) => argv(store, &["workspace", "migrate", "--apply", "--plan", id]),
+        None => argv(store, &["workspace", "check"]),
     };
     let value = json!({
         "dry_run": true,
@@ -183,7 +183,7 @@ fn applied_output(store: &Store, applied: &Applied, vault: Value) -> Output {
     ]
     .map(str::to_owned)
     .to_vec();
-    let check = argv(store, &["check"]);
+    let check = argv(store, &["workspace", "check"]);
     let value = json!({
         "workspace_id": applied.plan.workspace_id,
         "plan_id": applied.plan_id,

@@ -713,11 +713,19 @@ fn qualification(
     // Read the typed body only: corrections, assessments, origin traces and
     // guardrails keep their keys beside it.
     let body = ObservationBody::from_stored(&record.body).map_err(|_| integrity())?;
-    if crate::measurement_ops::effective_validity(state, record) != MeasurementValidity::Valid {
-        return Err(gate(
+    let validity = crate::measurement_ops::effective_validity(state, record);
+    if validity != MeasurementValidity::Valid {
+        // The refused Observation and its validity, so a client can name the
+        // judgement that would admit it (bn-3dri).
+        let mut refusal = gate(
             "/support_refs",
             "An invalid or unevaluated observation cannot provide direct support.",
-        ));
+        );
+        refusal.error.actual = Some(json!({
+            "effective_validity": validity,
+            "observation": observation.id,
+        }));
+        return Err(refusal);
     }
     let ObservationBasis::Source {
         artifact_ref,
@@ -1015,7 +1023,8 @@ fn review_argv(id: Id) -> Vec<String> {
 fn packet_argv(id: Id) -> Vec<String> {
     vec![
         PROGRAM_NAME.into(),
-        "review-packet".into(),
+        "review".into(),
+        "packet".into(),
         id.to_string(),
         "--format".into(),
         "json".into(),
@@ -2055,7 +2064,7 @@ pub(crate) fn operations() -> Vec<OperationDescriptor> {
             "Record verdict, context, dependence, exact materials and membership sets.",
             "Review ID and revision 1.",
             "Validation: supply the exact subject, its review_basis.basis_digest, and a read_set holding review_basis.read_set plus every record cited in materials_examined and objection_refs.",
-            "Read review_basis with review-packet ID (or show ID --depth full for a Conclusion or Decision), then record review context and limitations.",
+            "Read review_basis with review packet ID (or show ID --depth full for a Conclusion or Decision), then record review context and limitations.",
             ["conclusion.validate", "objection.raise"],
             json!({
                 "kind":"validation","subject_ref":exact(Kind::Conclusion),
@@ -2765,15 +2774,19 @@ mod tests {
             .as_ref()
             .unwrap();
         assert_eq!(
-            argv[1..3],
-            ["review-packet".to_owned(), subject.id.to_string()]
+            argv[1..4],
+            [
+                "review".to_owned(),
+                "packet".to_owned(),
+                subject.id.to_string()
+            ]
         );
     }
 
     /// Task 7 stage 2 (two-stage injection, bn-g2l6): a successor that reads
     /// only compact layers knows the subject's ID and revision and fills the
     /// basis digest and read set from the refusals' `expected` values. Those
-    /// refusals now name the read that returns the values (`review-packet`)
+    /// refusals now name the read that returns the values (`review packet`)
     /// and carry none of them, so the loop stops at the first refusal. The
     /// values the named read returns (`review_basis`) commit the review.
     #[test]

@@ -143,7 +143,10 @@ pub(crate) fn describe(name: &str) -> Output {
             limits["max_event_bytes"], limits["max_attachment_bytes"], limits["max_items"],
         ));
         text.push(format!("Negotiation: {negotiation}"));
-        text.push("Examples: fixtures/capture/v1. Inspect one with investigation schema capture.begin --format json.".to_owned());
+        text.push(
+            "Examples: fixtures/capture/v1. Inspect one with investigation schema capture.begin."
+                .to_owned(),
+        );
         let value = json!({
             "name": name,
             "purpose": "Discover the capture protocol: versions, limits, operations and examples.",

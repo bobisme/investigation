@@ -206,12 +206,12 @@ impl<F: DurableFs> Store<F> {
             .and_then(|reader| reader.take(size_bytes + 1).read_to_end(&mut bytes))
             .map_err(|_| {
                 integrity("The capture manifest blob could not be opened.")
-                    .with_argv(read_argv("check"))
+                    .with_argv(read_argv("workspace check"))
             })?;
         if bytes.len() as u64 != size_bytes || hash_bytes(&bytes) != digest {
             return Err(
                 integrity("The capture manifest blob does not match its digest.")
-                    .with_argv(read_argv("check")),
+                    .with_argv(read_argv("workspace check")),
             );
         }
         Ok(Some(FinalizedManifest {

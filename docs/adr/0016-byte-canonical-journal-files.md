@@ -2,6 +2,8 @@
 
 Accepted with bn-16hs; 2026-11-24. Refines plan §10.1 and §10.6 and ADR 0001. [Reader](../../crates/investigation-store/src/journal.rs) · [Repair](../../crates/investigation-store/src/journal_repair.rs) · [Tests](../../crates/investigation-store/tests/canonical_journal.rs)
 
+> **Command path (bn-3dri, 2026-11-28).** `repair journal` is now `investigation workspace repair journal`, and `check` is `investigation workspace check`. The decision below is unchanged.
+
 **Problem.** An event's hash is SHA-256 of its exact file bytes, and the next event records that hash (§10.1). The reader parsed an event and checked its content, but it did not check that the bytes were the bytes this program writes for that content. Each change below was tried on a copy of the Scenario C fixture: with `check`, a replaying read (`brief`), `export` and `archive verify` of an archive made after the change.
 
 | Change, content kept | Middle event or genesis | Head event (no later file) |

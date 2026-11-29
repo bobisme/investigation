@@ -196,7 +196,7 @@ record.
 The structural audit lists the conditions that bear on comparability:
 
 ```sh
-investigation --workspace ./demo-case blindspots
+investigation --workspace ./demo-case gaps audit
 ```
 
 ```text
@@ -264,7 +264,7 @@ already lists what wasted effort: three invalid captures, two inconclusive
 assessments and two reviews that no longer match their subject.
 
 ```sh
-investigation --workspace ./demo-case retrospective --draft
+investigation --workspace ./demo-case review retrospective --draft
 ```
 
 ```text

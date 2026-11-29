@@ -123,7 +123,7 @@ fn a_healthy_workspace_is_one_json_object_with_no_findings() {
     let casework = Casework::new(true);
     casework.start();
     casework.run(&["vault", "render"]);
-    let report = casework.run(&["doctor"]);
+    let report = casework.run(&["workspace", "doctor"]);
     assert_eq!(report["result"], "doctor");
     assert_eq!(report["ok"], true);
     assert_eq!(report["healthy"], true, "{report:#}");
@@ -157,13 +157,17 @@ fn a_healthy_workspace_is_one_json_object_with_no_findings() {
     assert_eq!(report["limits"]["expansion"]["decompression"], false);
     assert!(!report["not_checked"].as_array().unwrap().is_empty());
 
-    let text = casework.stdout_in(&casework.root, &["doctor", "--format", "text"], 0);
+    let text = casework.stdout_in(
+        &casework.root,
+        &["workspace", "doctor", "--format", "text"],
+        0,
+    );
     assert!(text.starts_with("doctor  healthy"), "{text}");
 
     // Without a vault the vault section is disabled and still healthy.
     let plain = Casework::new(false);
     plain.start();
-    let report = plain.run(&["doctor"]);
+    let report = plain.run(&["workspace", "doctor"]);
     assert_eq!(report["healthy"], true, "{report:#}");
     assert_eq!(report["workspace"]["vault"]["enabled"], false);
 }
@@ -173,7 +177,7 @@ fn a_stale_index_is_a_specific_finding_whose_repair_restores_health() {
     let casework = Casework::new(false);
     casework.start();
     fs::remove_file(casework.root.join("cache/index.sqlite")).unwrap();
-    let report = casework.run(&["doctor"]);
+    let report = casework.run(&["workspace", "doctor"]);
     assert_eq!(report["healthy"], false);
     assert_eq!(codes(&report), ["INDEX_STALE"], "{report:#}");
     assert_eq!(report["workspace"]["index"], "degraded");
@@ -193,7 +197,8 @@ fn a_stale_index_is_a_specific_finding_whose_repair_restores_health() {
         .collect();
     assert_eq!(argv[0], "investigation");
     assert!(
-        argv.windows(2).any(|pair| pair == ["repair", "index"]),
+        argv.windows(3)
+            .any(|pair| pair == ["workspace", "repair", "index"]),
         "{argv:?}"
     );
     assert_eq!(report["next"][0], finding["repair"]["argv"]);
@@ -204,14 +209,14 @@ fn a_stale_index_is_a_specific_finding_whose_repair_restores_health() {
         .output()
         .unwrap();
     assert!(output.status.success(), "{output:?}");
-    assert_eq!(casework.run(&["doctor"])["healthy"], true);
+    assert_eq!(casework.run(&["workspace", "doctor"])["healthy"], true);
 }
 
 #[test]
 fn outside_a_workspace_doctor_still_reports_the_build_and_names_a_next_step() {
     let casework = Casework::new(false);
     let elsewhere = tempfile::tempdir().unwrap();
-    let report = casework.run_in(elsewhere.path(), &["doctor"], 0);
+    let report = casework.run_in(elsewhere.path(), &["workspace", "doctor"], 0);
     assert_eq!(codes(&report), ["WORKSPACE_NOT_FOUND"]);
     assert_eq!(report["filesystem"]["subject"], "working_directory");
     assert_eq!(report["workspace"]["opened"], false);
@@ -221,7 +226,12 @@ fn outside_a_workspace_doctor_still_reports_the_build_and_names_a_next_step() {
     let missing = elsewhere.path().join("nothing-here");
     let report = casework.run_in(
         elsewhere.path(),
-        &["--workspace", missing.to_str().unwrap(), "doctor"],
+        &[
+            "--workspace",
+            missing.to_str().unwrap(),
+            "workspace",
+            "doctor",
+        ],
         0,
     );
     assert_eq!(codes(&report), ["WORKSPACE_NOT_FOUND"]);
@@ -237,10 +247,21 @@ fn the_bundle_preview_holds_no_evidence_content_and_no_local_path() {
     let before = casework.files();
     let json = casework.stdout_in(
         &casework.root,
-        &["doctor", "bundle", "--preview", "--format", "json"],
+        &[
+            "workspace",
+            "doctor",
+            "bundle",
+            "--preview",
+            "--format",
+            "json",
+        ],
         0,
     );
-    let text = casework.stdout_in(&casework.root, &["doctor", "bundle", "--preview"], 0);
+    let text = casework.stdout_in(
+        &casework.root,
+        &["workspace", "doctor", "bundle", "--preview"],
+        0,
+    );
     let preview: Value = serde_json::from_str(&json).unwrap();
     assert_eq!(preview["result"], "doctor_bundle_preview");
     assert_eq!(preview["archive"]["written"], false);
@@ -265,7 +286,11 @@ fn the_bundle_preview_holds_no_evidence_content_and_no_local_path() {
     let canonical = fs::canonicalize(casework.directory.path()).unwrap();
     // The unredacted report does carry the location, so the scan below is
     // not vacuous.
-    let plain = casework.stdout_in(&casework.root, &["doctor", "--format", "json"], 0);
+    let plain = casework.stdout_in(
+        &casework.root,
+        &["workspace", "doctor", "--format", "json"],
+        0,
+    );
     assert!(plain.contains(canonical.to_str().unwrap()), "{plain}");
     for output in [&json, &text] {
         for forbidden in [
@@ -300,14 +325,14 @@ fn doctor_writes_nothing_and_runs_in_read_only_mode() {
     let casework = Casework::new(true);
     casework.start();
     let before = casework.files();
-    let report = casework.run(&["--read-only", "doctor"]);
+    let report = casework.run(&["--read-only", "workspace", "doctor"]);
     assert_eq!(report["result"], "doctor");
-    let preview = casework.run(&["--read-only", "doctor", "bundle", "--preview"]);
+    let preview = casework.run(&["--read-only", "workspace", "doctor", "bundle", "--preview"]);
     assert_eq!(preview["result"], "doctor_bundle_preview");
     assert_eq!(casework.files(), before);
 
     // --preview is required: this build writes no archive.
-    let refused = casework.run_in(&casework.root, &["doctor", "bundle"], 2);
+    let refused = casework.run_in(&casework.root, &["workspace", "doctor", "bundle"], 2);
     assert_eq!(refused["error"]["code"], "INVALID_INPUT");
 }
 
@@ -317,9 +342,14 @@ fn doctor_writes_nothing_and_runs_in_read_only_mode() {
 #[test]
 fn a_stated_viewer_release_is_resolved_against_the_bundled_profile() {
     let casework = Casework::new(false);
-    assert!(casework.run(&["doctor"]).get("viewer").is_none());
+    assert!(
+        casework
+            .run(&["workspace", "doctor"])
+            .get("viewer")
+            .is_none()
+    );
 
-    let inside = casework.run(&["doctor", "--viewer-release", "1.15.0"]);
+    let inside = casework.run(&["workspace", "doctor", "--viewer-release", "1.15.0"]);
     let viewer = &inside["viewer"];
     assert_eq!(viewer["stated_release"], "1.15.0");
     assert_eq!(viewer["resolved_release"], "1.15.0");
@@ -342,7 +372,7 @@ fn a_stated_viewer_release_is_resolved_against_the_bundled_profile() {
     assert_eq!(viewer["profile"]["supported_range"]["max"], "1.15.1");
 
     for outside in ["1.12.6", "9.0.0", "not a release"] {
-        let report = casework.run(&["doctor", "--viewer-release", outside]);
+        let report = casework.run(&["workspace", "doctor", "--viewer-release", outside]);
         let viewer = &report["viewer"];
         assert_eq!(viewer["level"], "baseline", "{outside}");
         assert!(viewer["resolved_release"].is_null(), "{outside}");
@@ -357,7 +387,14 @@ fn a_stated_viewer_release_is_resolved_against_the_bundled_profile() {
     }
     let text = casework.stdout_in(
         &casework.root,
-        &["doctor", "--viewer-release", "1.15.0", "--format", "text"],
+        &[
+            "workspace",
+            "doctor",
+            "--viewer-release",
+            "1.15.0",
+            "--format",
+            "text",
+        ],
         0,
     );
     assert!(

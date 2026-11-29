@@ -42,7 +42,7 @@ Examples:
   investigation integration show --target agents-block
   investigation integration apply --target agents-block --path AGENTS.md --dry-run
   investigation integration remove --target agents-block --path AGENTS.md
-  investigation integration inspect --format json";
+  investigation integration inspect";
 
 const APPLY_HELP: &str = "\
 agents-block appends a managed block to FILE, or replaces the text between its
@@ -60,9 +60,7 @@ Example: investigation integration remove --target agents-block --path AGENTS.md
 #[derive(clap::Subcommand)]
 pub(crate) enum IntegrationCommand {
     /// Print exactly what apply would write for a target; writes nothing.
-    #[command(
-        after_help = "Example: investigation integration show --target agents-block --format json"
-    )]
+    #[command(after_help = "Example: investigation integration show --target agents-block")]
     Show {
         /// What to install: agents-block (managed block) or skill-file (owned file).
         #[arg(long, value_enum)]
@@ -75,7 +73,7 @@ pub(crate) enum IntegrationCommand {
     #[command(after_help = REMOVE_HELP)]
     Remove(ChangeArgs),
     /// List instruction targets, versions, limits, selector validation and packs; writes nothing.
-    #[command(after_help = "Example: investigation integration inspect --format json")]
+    #[command(after_help = "Example: investigation integration inspect")]
     Inspect,
 }
 

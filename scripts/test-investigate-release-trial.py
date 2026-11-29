@@ -192,6 +192,7 @@ def test_limit_and_exhaustion(trial):
 
 @with_trial
 def test_cli_help_errors_and_retries(trial):
+    check_old_and_new_command_names_count_alike()
     by_id, _, _ = features_of(trial)
     phase = by_id["r0002"]["phases"]["investigator"]
     assert phase["cli_calls"] == 4 and phase["help_calls"] == 2 and phase["help_bytes"] == 1800, phase
@@ -269,6 +270,38 @@ def test_read_only_and_outputs_outside():
         for path in [root, *root.rglob("*")]:
             path.chmod(path.stat().st_mode | 0o200)
         shutil.rmtree(root)
+
+
+def check_old_and_new_command_names_count_alike():
+    """bn-3dri renamed commands; a trial of either tree gets the same help, retain and ingest counts."""
+    pairs = [
+        (["ingest", "--input", "m.json"], ["source", "ingest", "--input", "m.json"]),
+        (["ingest", "./update.txt"], ["source", "ingest", "./update.txt"]),
+        (["source", "add", "./update.txt"], ["--workspace", "w", "source", "add", "./update.txt"]),
+        (["evidence", "read", "art-1", "--whole"], ["source", "read", "src-1", "--whole"]),
+        (["guide", "stalled"], ["method", "show", "stalled"]),
+        (["tldr"], ["docs", "tldr"]),
+        (["frontier"], ["gaps", "list"]),
+        (["blindspots"], ["--case", "c", "gaps", "audit"]),
+        (["check"], ["workspace", "check"]),
+        (["observe", "t", "--source", "s"], ["observation", "add", "t", "--source", "s"]),
+    ]
+    for old, new in pairs:
+        old, new = ["investigation", *old], ["investigation", *new]
+        assert S["legacy_subcommand"](old) == S["legacy_subcommand"](new), (old, new)
+        assert S["is_help"](old) == S["is_help"](new), (old, new)
+    for argv in (["source", "read", "src-1"], ["source", "list"], ["source", "withdraw", "src-1"], ["case", "list"]):
+        assert S["legacy_subcommand"](["investigation", *argv]) not in ("ingest", "source"), argv
+    calls = [{"argv": ["investigation", *argv], "phase": "investigator", "shell_call": number}
+             for number, argv in enumerate([["source", "add", "u.txt"], ["source", "read", "src-1"],
+                                            ["source", "list"], ["source", "withdraw", "src-1"],
+                                            ["source", "ingest", "--input", "m.json"]], start=1)]
+    phase = S["phase_features"]([], calls, "investigator", {})
+    assert phase["retain_calls"] == 2 and phase["source_add_calls"] == 1 and phase["ingest_calls"] == 1, phase
+    assert S["turn_class"]("/tools/investigation method show stalled") == "cli help/schema/docs"
+    assert S["turn_class"]("/tools/investigation docs tldr") == S["turn_class"]("/tools/investigation tldr")
+    assert S["turn_class"]("/tools/investigation hypothesis add 'x'") == "cli write"
+    assert S["turn_class"]("/tools/investigation source read src-1") == "cli read"
 
 
 TESTS = (test_limit_and_exhaustion, test_cli_help_errors_and_retries, test_retention_demotion_anchor_and_gating,

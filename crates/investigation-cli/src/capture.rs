@@ -32,7 +32,7 @@ identical request after a lost response to get the same run and handle.
 Begin records a declaration only. It does not authorize, approve or start any
 action; the producer runs its action under its own authority.
 
-Example: investigation capture begin --input begin.json --format json";
+Example: investigation capture begin --input begin.json";
 
 const APPEND_HELP: &str = "\
 Reads one inv.capture.v1 append request: handle, key, position, fact, and
@@ -49,7 +49,7 @@ refused.
 Appending a fact reports what happened. It does not start, cancel or rerun
 anything.
 
-Example: investigation capture append --input event.json --format json";
+Example: investigation capture append --input event.json";
 
 const ATTACH_HELP: &str = "\
 Reads one inv.capture.v1 attach request: handle, key, position, role, source,
@@ -69,7 +69,7 @@ missing, never as an empty file.
 Close and flush the file before attaching it. Attaching runs no parser or
 command and does not start, cancel or rerun anything.
 
-Example: investigation capture attach --input artifact.json --format json";
+Example: investigation capture attach --input artifact.json";
 
 const FINALIZE_HELP: &str = "\
 Reads one inv.capture.v1 finalize request: handle, key, expected_last_position,
@@ -94,7 +94,7 @@ finalized, and its original error is kept verbatim. Producer results stay
 attributed producer claims. Finalize creates no Observation, Assessment or
 Conclusion, and an exit code of 0 sets no measurement validity.
 
-Example: investigation capture finalize --input finalize.json --format json";
+Example: investigation capture finalize --input finalize.json";
 
 const RECOVER_HELP: &str = "\
 Reports what the recorder durably accepted, so a producer that crashed or lost
@@ -114,7 +114,7 @@ never deletes staged bytes and never changes a handle's state. A producer that
 cannot vouch for an unfinished step finalizes with completion interrupted and
 execution state unknown.
 
-Example: investigation capture recover --handle handle-k3v9x2m7 --format json";
+Example: investigation capture recover --handle handle-k3v9x2m7";
 
 pub(crate) const RETIRE_HELP: &str = "\
 Removes the staging of finalized capture handles. A handle's staging is removed
@@ -129,7 +129,7 @@ it, so an interrupted retirement leaves the full staging or none; the next run
 completes it. Retiring again changes nothing. The finalized manifest keeps
 answering identical retries and recover.
 
-Example: investigation repair staging --format json";
+Example: investigation workspace repair staging";
 
 #[derive(clap::Subcommand)]
 pub(crate) enum CaptureCommand {

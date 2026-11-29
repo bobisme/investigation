@@ -220,7 +220,7 @@ pub fn preview(workspace: &Workspace, areas: &[Area]) -> Result<CleanReport, Ren
 }
 
 /// [`preview`] while a render or reconcile may run, for a diagnosis that
-/// must not wait or fail on one (`investigation exposure`): it reads the
+/// must not wait or fail on one (`investigation workspace exposure`): it reads the
 /// areas and the manifest as they are and writes nothing.
 pub fn list(workspace: &Workspace, areas: &[Area]) -> Result<CleanReport, RenderError> {
     walk_areas(workspace, areas, None)

@@ -8,8 +8,12 @@
 //!
 //! The listing is bounded: regular, non-empty, non-hidden files directly in
 //! each import root, at most [`MAX_FILE_BYTES`] each, compared by SHA-256
-//! with every Artifact of the case. Nothing inside the workspace is ever
-//! listed. Unreadable entries are skipped; the listing never fails a brief.
+//! with every Artifact of the case. A file is read and hashed only when an
+//! Artifact of the case has its size (bn-3dri): a file of another size
+//! cannot be retained, so its bytes need no hash. When an Artifact with a
+//! digest records no size, every candidate is hashed, as before. Nothing
+//! inside the workspace is ever listed. Unreadable entries are skipped; the
+//! listing never fails a brief.
 
 use std::{collections::BTreeSet, fs};
 
@@ -31,12 +35,19 @@ source add FILE. Notes you wrote need no retention.";
 /// The section for a brief of the case in `state`, or `None` when every
 /// candidate file is retained or the workspace has no import root.
 pub(crate) fn section(workspace: &Workspace, state: &State) -> Option<Value> {
-    let retained: BTreeSet<String> = state
+    let artifacts: Vec<ArtifactBody> = state
         .records()
         .filter(|record| record.header.id.kind() == Kind::Artifact)
         .filter_map(|record| serde_json::from_value::<ArtifactBody>(record.body.clone()).ok())
-        .filter_map(|body| body.digest.map(|digest| digest.to_string()))
+        .filter(|body| body.digest.is_some())
         .collect();
+    let retained: BTreeSet<String> = artifacts
+        .iter()
+        .filter_map(|body| body.digest.as_ref().map(ToString::to_string))
+        .collect();
+    // The sizes of the retained bytes, or `None` when one is unknown and so
+    // every file must be hashed.
+    let sizes: Option<BTreeSet<u64>> = artifacts.iter().map(|body| body.size_bytes).collect();
     let own = fs::canonicalize(workspace.root()).ok();
     let roots = &workspace.config().import_roots;
     let mut files = Vec::new();
@@ -70,10 +81,16 @@ pub(crate) fn section(workspace: &Workspace, state: &State) -> Option<Value> {
             if !metadata.is_file() || size == 0 || size > MAX_FILE_BYTES {
                 continue;
             }
-            let Ok(bytes) = fs::read(&path) else {
-                continue;
-            };
-            if retained.contains(&hash_bytes(&bytes).to_string()) {
+            let may_be_retained = sizes.as_ref().is_none_or(|sizes| sizes.contains(&size));
+            if may_be_retained {
+                let Ok(bytes) = fs::read(&path) else {
+                    continue;
+                };
+                if retained.contains(&hash_bytes(&bytes).to_string()) {
+                    continue;
+                }
+            } else if fs::File::open(&path).is_err() {
+                // Unreadable entries stay skipped, as when they were hashed.
                 continue;
             }
             let shown = if roots.len() == 1 {

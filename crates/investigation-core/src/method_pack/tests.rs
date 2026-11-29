@@ -725,7 +725,7 @@ fn builtin_general_pack_carries_the_evaluation_review_and_process_cards() {
     }
     // The cards that carry judgment a rule cannot state their own limits.
     let blindspot = general.card("blindspot").unwrap();
-    assert!(blindspot.body.record.contains("inv blindspots"));
+    assert!(blindspot.body.record.contains("inv gaps audit"));
     let mistake = blindspot.body.mistake.as_deref().unwrap();
     assert!(mistake.contains("proof of completeness"));
     assert!(mistake.contains("low in independence"));

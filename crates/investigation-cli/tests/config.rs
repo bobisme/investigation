@@ -52,6 +52,7 @@ fn list_names_every_setting_and_its_source() {
         &[
             "--workspace",
             "casework",
+            "workspace",
             "config",
             "list",
             "--format",
@@ -79,6 +80,7 @@ fn list_names_every_setting_and_its_source() {
         &[
             "--workspace",
             "casework",
+            "workspace",
             "config",
             "list",
             "--format",
@@ -101,7 +103,7 @@ fn the_actor_follows_the_precedence_of_a_write_and_lists_what_it_shadows() {
     let get = |agent: Option<&str>, flag: &[&str]| {
         let mut args = vec!["--workspace", "casework"];
         args.extend_from_slice(flag);
-        args.extend(["config", "get", "actor", "--format", "json"]);
+        args.extend(["workspace", "config", "get", "actor", "--format", "json"]);
         run(directory.path(), agent, &args).1
     };
     let both = get(Some("agent:env"), &["--actor", "agent:flag"]);
@@ -136,6 +138,7 @@ fn an_unset_actor_and_the_viewer_release_report_their_state() {
         &[
             "--workspace",
             "casework",
+            "workspace",
             "config",
             "get",
             "actor",
@@ -162,6 +165,7 @@ fn an_unset_actor_and_the_viewer_release_report_their_state() {
         &[
             "--workspace",
             "casework",
+            "workspace",
             "config",
             "get",
             "vault_policy.viewer_release",
@@ -183,6 +187,7 @@ fn an_unknown_key_is_refused_with_the_known_keys() {
         &[
             "--workspace",
             "casework",
+            "workspace",
             "config",
             "get",
             "colour",
@@ -211,6 +216,7 @@ fn extension_values_are_never_printed() {
             &[
                 "--workspace",
                 "casework",
+                "workspace",
                 "config",
                 "list",
                 "--format",
@@ -233,6 +239,7 @@ fn path_prints_the_settings_file_and_the_command_is_read_only() {
             "--workspace",
             "casework",
             "--read-only",
+            "workspace",
             "config",
             "path",
             "--format",
@@ -247,7 +254,13 @@ fn path_prints_the_settings_file_and_the_command_is_read_only() {
     assert!(Path::new(text.trim_end()).is_file());
     let before = fs::read(directory.path().join("casework/investigation.toml")).unwrap();
     for args in [&["list"][..], &["get", "actor"], &["path"]] {
-        let mut argv = vec!["--workspace", "casework", "--read-only", "config"];
+        let mut argv = vec![
+            "--workspace",
+            "casework",
+            "--read-only",
+            "workspace",
+            "config",
+        ];
         argv.extend_from_slice(args);
         argv.extend(["--format", "json"]);
         assert_eq!(run(directory.path(), None, &argv).0, 0);
@@ -307,7 +320,13 @@ fn set_states_a_supported_release_and_the_next_render_follows_it() {
 
     let (code, set, _) = config(
         directory.path(),
-        &["config", "set", "vault_policy.viewer_release", "1.15.1"],
+        &[
+            "workspace",
+            "config",
+            "set",
+            "vault_policy.viewer_release",
+            "1.15.1",
+        ],
     );
     assert_eq!(code, 0, "{set}");
     assert_eq!(set["result"], "config_set");
@@ -318,7 +337,7 @@ fn set_states_a_supported_release_and_the_next_render_follows_it() {
     assert_eq!(set["next"][0]["argv"][3], "vault");
     let (_, got, _) = config(
         directory.path(),
-        &["config", "get", "vault_policy.viewer_release"],
+        &["workspace", "config", "get", "vault_policy.viewer_release"],
     );
     assert_eq!(got["setting"]["value"], "1.15.1");
     assert_eq!(got["setting"]["source"], "investigation.toml");
@@ -328,7 +347,13 @@ fn set_states_a_supported_release_and_the_next_render_follows_it() {
     let before = fs::read(&toml).unwrap();
     let (code, again, _) = config(
         directory.path(),
-        &["config", "set", "vault_policy.viewer_release", "1.15.1"],
+        &[
+            "workspace",
+            "config",
+            "set",
+            "vault_policy.viewer_release",
+            "1.15.1",
+        ],
     );
     assert_eq!(code, 0, "{again}");
     assert_eq!(again["changed"], false);
@@ -341,7 +366,12 @@ fn set_states_a_supported_release_and_the_next_render_follows_it() {
 
     let (code, unset, _) = config(
         directory.path(),
-        &["config", "unset", "vault_policy.viewer_release"],
+        &[
+            "workspace",
+            "config",
+            "unset",
+            "vault_policy.viewer_release",
+        ],
     );
     assert_eq!(code, 0, "{unset}");
     assert_eq!(unset["result"], "config_unset");
@@ -358,7 +388,12 @@ fn set_states_a_supported_release_and_the_next_render_follows_it() {
     assert!(vault_files(directory.path(), "base").is_empty());
     let (code, unset, _) = config(
         directory.path(),
-        &["config", "unset", "vault_policy.viewer_release"],
+        &[
+            "workspace",
+            "config",
+            "unset",
+            "vault_policy.viewer_release",
+        ],
     );
     assert_eq!(code, 0, "{unset}");
     assert_eq!(unset["changed"], false);
@@ -372,7 +407,13 @@ fn set_refuses_a_release_the_profile_does_not_support_and_keys_it_does_not_chang
     for value in ["2.0", "1.0.0", "latest", " 1.15.1", "1.15.1-beta", ""] {
         let (code, failure, _) = config(
             directory.path(),
-            &["config", "set", "vault_policy.viewer_release", value],
+            &[
+                "workspace",
+                "config",
+                "set",
+                "vault_policy.viewer_release",
+                value,
+            ],
         );
         assert_eq!(code, 2, "{value:?}: {failure}");
         assert_eq!(failure["error"]["code"], "INVALID_INPUT");
@@ -383,7 +424,13 @@ fn set_refuses_a_release_the_profile_does_not_support_and_keys_it_does_not_chang
     // The repair is a command that works.
     let (_, failure, _) = config(
         directory.path(),
-        &["config", "set", "vault_policy.viewer_release", "9.9"],
+        &[
+            "workspace",
+            "config",
+            "set",
+            "vault_policy.viewer_release",
+            "9.9",
+        ],
     );
     let repair: Vec<String> = failure["error"]["repair"]["argv"]
         .as_array()
@@ -392,8 +439,8 @@ fn set_refuses_a_release_the_profile_does_not_support_and_keys_it_does_not_chang
         .map(|arg| arg.as_str().unwrap().to_owned())
         .collect();
     assert_eq!(
-        &repair[3..6],
-        ["config", "set", "vault_policy.viewer_release"]
+        &repair[3..7],
+        ["workspace", "config", "set", "vault_policy.viewer_release"]
     );
     let repair: Vec<&str> = repair[1..].iter().map(String::as_str).collect();
     let (code, fixed, _) = run(directory.path(), None, &repair);
@@ -407,19 +454,23 @@ fn set_refuses_a_release_the_profile_does_not_support_and_keys_it_does_not_chang
         ("vault_policy.existing_vault", "list"),
         ("viewer-release", "set"),
     ] {
-        let (code, failure, _) = config(directory.path(), &["config", "set", key, "x"]);
+        let (code, failure, _) =
+            config(directory.path(), &["workspace", "config", "set", key, "x"]);
         assert_eq!(code, 2, "{key}: {failure}");
         assert_eq!(failure["error"]["path"], "/key");
         assert_eq!(
             failure["error"]["expected"][0],
             "vault_policy.viewer_release"
         );
-        assert_eq!(failure["error"]["repair"]["argv"][4], repaired, "{failure}");
-        let (code, failure, _) = config(directory.path(), &["config", "unset", key]);
+        assert_eq!(failure["error"]["repair"]["argv"][5], repaired, "{failure}");
+        let (code, failure, _) = config(directory.path(), &["workspace", "config", "unset", key]);
         assert_eq!(code, 2, "{key}: {failure}");
         assert_eq!(fs::read(&toml).unwrap(), before, "{key} wrote");
     }
-    let (_, failure, _) = config(directory.path(), &["config", "set", "actor", "x"]);
+    let (_, failure, _) = config(
+        directory.path(),
+        &["workspace", "config", "set", "actor", "x"],
+    );
     let message = failure["error"]["message"].as_str().unwrap();
     assert!(message.contains("init PATH --actor"), "{message}");
 }
@@ -430,8 +481,19 @@ fn set_and_unset_are_writes_and_teach_themselves() {
     let toml = directory.path().join("casework/investigation.toml");
     let before = fs::read(&toml).unwrap();
     for args in [
-        &["config", "set", "vault_policy.viewer_release", "1.15.1"][..],
-        &["config", "unset", "vault_policy.viewer_release"],
+        &[
+            "workspace",
+            "config",
+            "set",
+            "vault_policy.viewer_release",
+            "1.15.1",
+        ][..],
+        &[
+            "workspace",
+            "config",
+            "unset",
+            "vault_policy.viewer_release",
+        ],
     ] {
         let mut argv = vec!["--read-only"];
         argv.extend_from_slice(args);
@@ -444,7 +506,7 @@ fn set_and_unset_are_writes_and_teach_themselves() {
         ("unset", "config unset vault_policy.viewer_release"),
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_investigation"))
-            .args(["config", command, "--help"])
+            .args(["workspace", "config", command, "--help"])
             .output()
             .unwrap();
         let help = String::from_utf8(output.stdout).unwrap();

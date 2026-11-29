@@ -347,7 +347,7 @@
     },
     "ReviewedAudit": {
       "additionalProperties": false,
-      "description": "The structural audit a blindspot review read. Copy the fields from the\n`investigation blindspots` response; its snapshot is the review's\n`audited_snapshot`.",
+      "description": "The structural audit a blindspot review read. Copy the fields from the\n`investigation gaps audit` response; its snapshot is the review's\n`audited_snapshot`.",
       "properties": {
         "check_set_digest": {
           "$ref": "#/$defs/Digest",
@@ -429,7 +429,7 @@
       "properties": {
         "basis_digest": {
           "$ref": "#/$defs/Digest",
-          "description": "The `basis_digest` of the subject's `review_basis`, from `review-packet ID` or, for a\nConclusion or Decision, `show ID --depth full`."
+          "description": "The `basis_digest` of the subject's `review_basis`, from `review packet ID` or, for a\nConclusion or Decision, `show ID --depth full`."
         },
         "caveats": {
           "items": {

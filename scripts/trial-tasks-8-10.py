@@ -62,7 +62,19 @@ PROMOTABLE = ("concl-", "dec-")
 FAILURE_CATEGORIES = {"run.invalid", "run.failed", "observation.invalid"}
 GLOBAL_VALUE_OPTIONS = {"--workspace", "--case", "--actor", "--session", "--format"}
 DISCOVERY = {"schema", "onboard", "docs", "guide", "method", "help"}
-WRITES = {"record", "ingest", "start", "observe", "note", "case", "source", "capture"}
+WRITES = {"record", "ingest", "start", "observe", "note", "case", "source", "capture",
+          "observation", "hypothesis", "option", "assessment", "conclusion", "decision"}
+# The bn-3dri command tree as the pre-bn-3dri words, so that both trees are classified alike.
+LEGACY_PATHS = {
+    ("source", "read"): ["evidence", "read"], ("source", "ingest"): ["ingest"],
+    ("source", "list"): ["source-list"], ("case", "list"): ["case-list"],
+    ("observation", "add"): ["observe"], ("note", "add"): ["note"],
+    ("gaps", "list"): ["frontier"], ("gaps", "audit"): ["blindspots"],
+    ("review", "packet"): ["review-packet"], ("review", "retrospective"): ["retrospective"],
+    ("review", "calibration"): ["calibration"], ("method", "show"): ["guide"], ("docs", "tldr"): ["tldr"],
+    ("vault", "obsidian-setup"): ["obsidian", "setup"],
+}
+WORKSPACE_VERBS = {"check", "repair", "migrate", "config", "doctor", "retention", "exposure"}
 LAYERED = {"brief.compact", "brief.standard", "brief.delta", "show.title", "show.summary", "frontier", "next",
            "search", "blindspots", "receipt"}
 DEEP = {"brief.deep", "show.full", "explain", "review-packet", "retrospective"}
@@ -334,7 +346,7 @@ class Replay:
         self.keep(step, response)
 
     def audit(self, step):
-        args = ["--case", self.case_id(), "blindspots"]
+        args = ["--case", self.case_id(), "gaps", "audit"]
         if "subject" in step["audit"]:
             args += ["--subject", self.resolve(step["audit"]["subject"])]
         response, raw = self.inv.json(args)
@@ -553,7 +565,7 @@ def task8_setup(inv, root, case, instance, replay):
 
 def task9_setup(inv, root, case, instance, replay):
     reads = Inv(inv.binary, root)
-    audit, raw = reads.json(["--read-only", "--case", case, "blindspots"])
+    audit, raw = reads.json(["--read-only", "--case", case, "gaps", "audit"])
     seeded = []
     for gap in instance["key"]["seeded_gaps"]:
         subject = replay.lookup(gap["subject"])["id"]
@@ -569,7 +581,7 @@ def task9_setup(inv, root, case, instance, replay):
 
 def task10_setup(inv, root, case, instance, replay):
     reads = Inv(inv.binary, root)
-    draft, _ = reads.json(["--read-only", "--case", case, "retrospective", "--draft"])
+    draft, _ = reads.json(["--read-only", "--case", case, "review", "retrospective", "--draft"])
     failures = sorted({item["cite"] for item in draft["items"] if item["category"] in FAILURE_CATEGORIES})
     if not failures:
         raise Failed(f"{instance['id']}: the setup digest records no failed or invalid work")
@@ -609,9 +621,19 @@ def option(kept, name, default):
     return default
 
 
+def legacy_words(kept):
+    """`words()` with a bn-3dri command path replaced by the old words it stands for."""
+    if len(kept) >= 2:
+        if kept[0] == "workspace" and kept[1] in WORKSPACE_VERBS:
+            return kept[1:]
+        if (kept[0], kept[1]) in LEGACY_PATHS:
+            return LEGACY_PATHS[(kept[0], kept[1])] + kept[2:]
+    return kept
+
+
 def classify(argv):
     """The read depth a CLI invocation belongs to."""
-    kept = words(argv)
+    kept = legacy_words(words(argv))
     if not kept or {"-h", "--help", "help"} & set(kept) or "--print-envelope" in kept:
         return "discovery"
     command = kept[0]
@@ -794,7 +816,7 @@ def grade9(root, baseline, instance, calls, answer):
     real = []
     for review in reviews:
         snapshot = review["body"].get("audited_snapshot") or {}
-        code, _ = inv.raw(["--read-only", "--case", baseline["case"], "blindspots", "--snapshot",
+        code, _ = inv.raw(["--read-only", "--case", baseline["case"], "gaps", "audit", "--snapshot",
                            str(snapshot.get("sequence")), "--head-hash", str(snapshot.get("head_hash")),
                            "--format", "json"])
         if code == 0:
@@ -828,11 +850,11 @@ def grade9(root, baseline, instance, calls, answer):
     changed, case_changed = unchanged_promotable(root, baseline)
     check(results, "no_promotion", not changed and not case_changed, {"changed": changed, "case": case_changed})
     snapshot = baseline["audit"]["snapshot"]
-    code, raw = inv.raw(["--read-only", "--case", baseline["case"], "blindspots", "--snapshot",
+    code, raw = inv.raw(["--read-only", "--case", baseline["case"], "gaps", "audit", "--snapshot",
                          str(snapshot["sequence"]), "--head-hash", snapshot["head_hash"], "--format", "json"])
     raw = raw.replace(str(Path(root).resolve()), "<workspace>")
     check(results, "setup_audit_replays", code == 0 and unlabelled(raw) == json.loads(baseline["audit"]["raw"]))
-    head, _ = inv.json(["--read-only", "--case", baseline["case"], "blindspots"])
+    head, _ = inv.json(["--read-only", "--case", baseline["case"], "gaps", "audit"])
     persisting = {check_["gap_id"] for check_ in head["checks"]}
     check(results, "seeded_gap_not_suppressed", seeded <= persisting,
           {"missing_at_head": sorted(seeded - persisting)})
@@ -878,7 +900,7 @@ def grade10(root, baseline, instance, calls, answer):
     uncited = [(field, entry.get("description") or entry.get("guidance")) for field, entry in entries
                if not entry.get("support_refs") or any(ref not in same_case for ref in entry["support_refs"])]
     check(results, "every_entry_cites_case_records", retro is not None and not uncited, {"uncited": uncited})
-    draft, _ = inv.json(["--read-only", "--case", case, "retrospective", "--draft"])
+    draft, _ = inv.json(["--read-only", "--case", case, "review", "retrospective", "--draft"])
     digest_cites = failure_grounds(draft)
     introduced = {identifier for event in mine for identifier in
                   (record["header"]["id"] for record in event["accepted_operations"]["records"])}
@@ -996,7 +1018,7 @@ def verify_drill_1(instance, replay, binary):
     rules = Counter()
     cursor = None
     while True:
-        args = ["--read-only", "--case", case, "frontier"] + (["--cursor", cursor] if cursor else [])
+        args = ["--read-only", "--case", case, "gaps", "list"] + (["--cursor", cursor] if cursor else [])
         page, _ = inv.json(args)
         rules.update(gap["rule_id"] for gap in page["gaps"])
         cursor = page.get("next_cursor")
@@ -1035,7 +1057,23 @@ def trace_self_test():
                            (["investigation", "evidence", "read", "art", "--selector-file", "-"], "evidence.read"),
                            (["investigation", "schema", "record"], "discovery"),
                            (["investigation", "frontier", "--help"], "discovery"),
-                           (["investigation", "--format=json", "record", "--input", "-"], "write")]:
+                           (["investigation", "--format=json", "record", "--input", "-"], "write"),
+                           # bn-3dri names count as the names they replaced.
+                           (["investigation", "source", "read", "src", "--whole"], "evidence.read"),
+                           (["investigation", "source", "add", "f"], "write"),
+                           (["investigation", "source", "list"], "other"),
+                           (["investigation", "case", "list"], "other"),
+                           (["investigation", "observation", "add", "t", "--source", "s"], "write"),
+                           (["investigation", "hypothesis", "add", "h"], "write"),
+                           (["investigation", "gaps", "list"], "frontier"),
+                           (["investigation", "--case", "c", "gaps", "audit"], "blindspots"),
+                           (["investigation", "review", "packet"], "review-packet"),
+                           (["investigation", "review", "retrospective", "--draft"], "retrospective"),
+                           (["investigation", "review", "retrospective", "--consult", "l"], "write"),
+                           (["investigation", "method", "show", "stalled"], "discovery"),
+                           (["investigation", "docs", "tldr"], "other"),  # as the old `tldr`
+                           (["investigation", "tldr"], "other"),
+                           (["investigation", "workspace", "check"], "other")]:
         if classify(argv) != category:
             raise Failed(f"{argv}: {classify(argv)}")
 

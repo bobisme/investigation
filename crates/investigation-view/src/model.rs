@@ -308,7 +308,7 @@ impl<'a> Model<'a> {
             "echo {} | {}",
             shell_quote(&request),
             c.cmd(&[
-                "evidence",
+                "source",
                 "read",
                 art.unwrap_or_default(),
                 "--selector-file",
@@ -498,7 +498,7 @@ impl<'a> Model<'a> {
         out.extend(extra.into_iter().map(|(label, cmd)| json!([label, cmd])));
         out.push(json!([
             "Add a note to it (no evidentiary standing; reload the page to see it)",
-            c.cmd(&["note", "YOUR NOTE", "--on", rid])
+            c.cmd(&["note", "add", "YOUR NOTE", "--on", rid])
         ]));
         out
     }
@@ -638,7 +638,7 @@ impl<'a> Model<'a> {
                     rid,
                     vec![(
                         "Read the whole file".into(),
-                        c.cmd(&["evidence", "read", rid, "--whole"])
+                        c.cmd(&["source", "read", rid, "--whole"])
                     )]
                 ));
                 "sources"
@@ -1532,7 +1532,10 @@ impl<'a> Model<'a> {
         bl.push(text("Costs and constraints", r.at("costs_or_constraints")));
         out["cmds"] = json!(self.cmds(
             rid,
-            vec![("Read all retrospectives".into(), c.cmd(&["retrospective"]))]
+            vec![(
+                "Read all retrospectives".into(),
+                c.cmd(&["review", "retrospective"])
+            )]
         ));
         "retrospectives"
     }
@@ -1582,7 +1585,7 @@ impl<'a> Model<'a> {
         let gap_id = g.at("gap_id").as_str().unwrap_or_default();
         cmds.push(json!([
             "Which rule found it",
-            c.cmd(&["frontier", "--explain", gap_id])
+            c.cmd(&["gaps", "list", "--explain", gap_id])
         ]));
         let plain = plain_gap(c, g);
         let head = gap_heading(c, g).unwrap_or_else(|| plain.clone());

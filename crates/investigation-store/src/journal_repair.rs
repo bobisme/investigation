@@ -1,4 +1,4 @@
-//! `repair journal` (ADR 0016): restore the bytes this program wrote to a
+//! `workspace repair journal` (ADR 0016): restore the bytes this program wrote to a
 //! journal file that another program rewrote without changing its content.
 //!
 //! Journal verification refuses a genesis or event file whose bytes parse
@@ -76,7 +76,7 @@ pub struct RepairedFile {
     pub witness: Witness,
 }
 
-/// The result of `repair journal`.
+/// The result of `workspace repair journal`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct JournalRepair {
     /// True when nothing was written.
