@@ -58,11 +58,19 @@ ITEMS = ("change_since_review", "current_disposition", "decisive_citation", "dis
          "material_limitation")
 ARMS = ("notes", "inv")
 PHASES = ("investigator", "successor")
-COUNTERS = ("wall_ms", "model_turns", "uncached_input_tokens", "cached_input_tokens_reported", "output_tokens",
+COUNTERS = ("wall_ms", "model_turns", "uncached_input_tokens", "budget_input_tokens", "cached_input_tokens_reported",
+            "output_tokens",
             "shell_calls", "shell_output_bytes", "discovery_calls", "discovery_bytes", "evidence_bytes",
             "cli_calls")
 BUDGET_KEYS = {"uncached_input_tokens": "input_tokens", "output_tokens": "output_tokens",
                "shell_calls": "tool_calls", "wall_ms": "seconds"}
+# The counter the input budget used: budget_input_tokens (the conversation delta, bn-1us6) where the
+# record has it, else uncached_input_tokens (the meter of trials run before it).
+INPUT_METERS = ("budget_input_tokens", "uncached_input_tokens")
+
+
+def input_meter(counters):
+    return next((name for name in INPUT_METERS if (counters or {}).get(name) is not None), "uncached_input_tokens")
 # Global options of the CLI that take a value; the subcommand is the first other bare word.
 GLOBAL_WITH_VALUE = {"--workspace", "--actor", "--case", "--format", "--config", "--profile"}
 HELP_SUBCOMMANDS = {"help", "schema", "docs", "onboard", "guide", "explain"}
@@ -184,9 +192,10 @@ def limit_reached(counters, budget):
     """Which budgets the finished counters reached (input and output are checked first, as the
     session loop does), as a list of counter names."""
     reached = []
+    metered = input_meter(counters)
     for counter, key in BUDGET_KEYS.items():
         cap = budget.get(key)
-        value = counters.get(counter)
+        value = counters.get(metered if counter == "uncached_input_tokens" else counter)
         if cap is None or value is None:
             continue
         if counter == "wall_ms":
@@ -577,7 +586,9 @@ def near_cap_table(features, budgets):
                 if not cap:
                     continue
                 cap = cap * 1000 if counter == "wall_ms" else cap
-                shares = [(feature["phases"][phase]["cost"][counter] or 0) / cap for feature in completed]
+                shares = [(feature["phases"][phase]["cost"][input_meter(feature["phases"][phase]["cost"])
+                                                             if counter == "uncached_input_tokens" else counter] or 0) / cap
+                          for feature in completed]
                 entry[counter] = {"cap": cap, "completed": len(shares), "median_share": quantile(shares, 0.5),
                                   "p90_share": quantile(shares, 0.9),
                                   "at_least_0.8": sum(share >= 0.8 for share in shares),

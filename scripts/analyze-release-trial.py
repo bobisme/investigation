@@ -470,8 +470,9 @@ def cost_summary(rows, fields):
             depth[group]["calls"] += entry["calls"]
             depth[group]["bytes"] += entry["bytes"]
     out["read_depth"] = dict(sorted(depth.items()))
-    out["note"] = ("input_tokens = uncached (newly evaluated, budget-metered) + cached_input_tokens_reported; "
-                   "raw totals as recorded by the harness")
+    out["note"] = ("input_tokens = uncached_input_tokens (newly evaluated) + cached_input_tokens_reported; "
+                   "budget_input_tokens is the conversation delta the input budget counts (bn-1us6; absent in "
+                   "earlier records, whose budget counted uncached_input_tokens); raw totals as recorded by the harness")
     return out
 
 

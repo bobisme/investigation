@@ -223,6 +223,12 @@ The runs used `gpt-6-luna` only, the development split and the command backend, 
 - **What is left.** With 4d, 8 of 24 investigators wrote `review.ready` and `handoff.ready` in the same command. The harness removed the early `handoff.ready`, and the model then ended its turn. 7 of the 8 records show `premature_handoff`. This is how the model reads the task, not a host defect. The adapter does not change it.
 - **Conformance.** The harness check `shell_still_used` fails adapter 2 for `gpt-6-luna`: 3 of 3 tries failed, and 8 of 8 failed in a separate run of the same check. It passes adapter 4 (5 of 5 tries for 4d) and `haiku` on adapter 2 and on build 4b. A later `haiku` check of 4d stopped on an expiring Claude login, before any model call. See [Adapter conformance](protocol.md#adapter-conformance).
 
+## Metering under the conversation-delta meter (bn-1us6)
+
+The adapter's counts are unchanged: Claude reports `prompt_eval_count = input_tokens + cache_creation_input_tokens` and `prompt_eval_cached_count = cache_read_input_tokens`; Codex reports `prompt_eval_count = input_tokens - cached_input_tokens` and `prompt_eval_cached_count = cached_input_tokens`. Both sum the calls that returned a reply (a format retry adds a second call) and list one `host_usage` entry per summed call; stalled, flagged and shell-claim calls are host overhead and in neither.
+
+The harness no longer budgets `prompt_eval_count`. It charges each turn the conversation delta: the turn's whole reported prompt (`prompt_eval_count + prompt_eval_cached_count`) divided by the number of `host_usage` entries, less the previous turn's, never below 0 ([Input budget meter](protocol.md#input-budget-meter)). The two hosts split the same prompt differently. Claude's cache serves the previous call's request, so its new input is about the latest turn. Codex reported almost no cached input with adapter 4, so its new input was its whole prompt, and the old meter charged `gpt-6-luna` for every resent byte on every turn: luna investigators reached the 180,000-token budget after 13 to 15 turns. The delta does not depend on the split, so both hosts are charged for the conversation alone. The first turn carries each host's fixed instructions once. An adapter that sums several host calls in one reply without a `host_usage` list should report `metered_requests`.
+
 ## Digests
 
 | File | SHA-256 |

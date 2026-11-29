@@ -354,8 +354,39 @@ def login_check(host, minutes, adapter_argv):
 
 ROW_ASSIGNMENT = ("id", "block", "task_type", "family", "variant", "twin", "domain", "model", "arm", "primary",
                   "stage", "condition")
-ROW_COST = ("wall_ms", "output_tokens", "uncached_input_tokens", "input_tokens", "shell_calls", "cli_calls",
-            "discovery_bytes", "model_turns")
+ROW_COST = ("wall_ms", "output_tokens", "uncached_input_tokens", "budget_input_tokens", "input_tokens", "shell_calls",
+            "cli_calls", "discovery_bytes", "model_turns")
+IO_FAILURE = '"IO_FAILURE"'
+
+
+def harness_facts(trial, assignment, budgets, role_budgets):
+    """What the harness did in one run, from its record and transcripts (bn-1us6): nudges after a
+    text-only turn, an infrastructure rerun or failure, which budget an exhausted phase reached
+    (input, output, tools or time), and CLI IO_FAILURE errors. Reads trials from before bn-1us6 too:
+    there the input counter is uncached_input_tokens, and nudges and reruns are 0."""
+    investigate = module(INVESTIGATE_PATH)
+    run_dir = Path(trial) / "runs" / assignment["id"]
+    record = read_json(run_dir / "run.json") if (run_dir / "run.json").is_file() else {}
+    facts = {"nudges": 0, "rerun": bool(record.get("rerun")), "infrastructure_failure": record.get("status") == "crashed",
+             "exhausted": [], "io_errors": 0, "io_error_runs": 0}
+    for phase in (record.get("phases") or {}).values():
+        facts["nudges"] += phase.get("nudges") or 0
+        events = investigate["read_jsonl"](run_dir / phase.get("transcript", "missing.jsonl"))
+        errors = sum(IO_FAILURE in (event.get("output") or "") for event in events if event.get("event") == "shell")
+        facts["io_errors"] += errors
+        if phase.get("status") != "budget_exhausted":
+            continue
+        finished = next((event for event in events if event.get("event") == "finished"), {})
+        counters = dict(finished.get("counters") or {}, wall_ms=finished.get("elapsed_ms"))
+        budget = budgets.get(role_budgets.get(phase.get("role"), phase.get("role"))) or {}
+        reached = investigate["limit_reached"](counters, budget)
+        names = {"uncached_input_tokens": "input", "output_tokens": "output", "shell_calls": "tools", "wall_ms": "time"}
+        last = next((event for event in reversed(events) if event.get("event") == "model"), {})
+        if not reached and (last.get("response") or {}).get("done_reason") == "length":
+            reached = ["output_tokens"]
+        facts["exhausted"].append("+".join(names[name] for name in reached) or "other")
+    facts["io_error_runs"] = int(facts["io_errors"] > 0)
+    return facts
 
 
 def run_rows(trial):
@@ -371,6 +402,7 @@ def run_rows(trial):
     for row in graded:
         assignment = row["assignment"]
         found = {"assignment": {key: assignment.get(key) for key in ROW_ASSIGNMENT}, "status": row["status"],
+                 "harness": harness_facts(trial, assignment, plan.get("budgets") or {}, plan.get("role_budgets") or {}),
                  "answer_grade": row.get("answer_grade"), "mechanics_passed": row.get("mechanics_passed"),
                  "cost_total": {key: (row.get("cost_total") or {}).get(key) for key in ROW_COST}
                  if row.get("cost_total") else None}
@@ -494,7 +526,48 @@ def summarize(rows):
         "by_model_arm": dict(by_model_arm),
         "paired": paired_analysis(primary),
         "secondary": a["secondary"](secondary)["rows"] if secondary else [],
+        "by_task_model_arm": task_table(rows),
     }
+
+
+def task_label(assignment):
+    return " ".join(str(part) for part in (assignment["task_type"], assignment.get("stage"), assignment.get("condition"))
+                    if part)
+
+
+def task_table(rows):
+    """Per task (with stage and condition), model and arm: accuracy, statuses with infrastructure
+    failures apart from model outcomes, exhausted phases by the budget reached, CLI IO_FAILURE errors,
+    nudges and reruns (bn-1us6). Accuracy is over every planned run, as the gate counts it, and also
+    over the runs that did not fail on infrastructure."""
+    a = module(ANALYZE_PATH)
+    groups = defaultdict(list)
+    for row in rows:
+        groups[(task_label(row["assignment"]), row["assignment"]["model"], row["assignment"]["arm"])].append(row)
+    out = []
+    for (task, model, arm), members in sorted(groups.items()):
+        facts = [row.get("harness") or {} for row in members]
+        model_rows = [row for row, fact in zip(members, facts) if not fact.get("infrastructure_failure")]
+        statuses = Counter("infra_failure" if fact.get("infrastructure_failure") else row["status"]
+                           for row, fact in zip(members, facts))
+        graded = [row for row in members if row.get("answer_grade") is not None]
+        mechanics = [row["mechanics_passed"] for row in members if row.get("mechanics_passed") is not None]
+        out.append({
+            "task": task, "model": model, "arm": arm, "runs": len(members),
+            "mean_accuracy": mean([a["accuracy"](row) for row in graded]) if graded else None,
+            "mean_accuracy_without_infra": mean([a["accuracy"](row) for row in model_rows
+                                                 if row.get("answer_grade") is not None]) if graded else None,
+            "mechanics_passed": f"{sum(map(bool, mechanics))}/{len(mechanics)}" if mechanics else None,
+            "statuses": dict(sorted(statuses.items())),
+            "exhausted": dict(sorted(Counter(limit for fact in facts for limit in fact.get("exhausted", [])).items())),
+            "io_errors": sum(fact.get("io_errors", 0) for fact in facts),
+            "io_error_runs": sum(fact.get("io_error_runs", 0) for fact in facts),
+            "nudges": sum(fact.get("nudges", 0) for fact in facts),
+            "nudged_runs": sum(bool(fact.get("nudges")) for fact in facts),
+            "reruns": sum(bool(fact.get("rerun")) for fact in facts),
+            "infrastructure_failures": sum(bool(fact.get("infrastructure_failure")) for fact in facts),
+        })
+    return out
 
 
 # --- Baseline comparison -------------------------------------------------------------------------
@@ -614,7 +687,7 @@ def rate(entry):
 
 def statuses_text(statuses):
     short = {"completed": "ok", "budget_exhausted": "exh", "timed_out": "tmo", "crashed": "crash",
-             "not_run": "not run"}
+             "not_run": "not run", "infra_failure": "infra"}
     return " ".join(f"{short.get(name, name)} {count}" for name, count in statuses.items())
 
 
@@ -676,6 +749,16 @@ def markdown(report):
             name = " ".join(str(part) for part in (row["task_type"], row.get("stage"), row.get("condition")) if part)
             lines.append(f"| {name} | {row['arm']} | {row['planned']} | {pct(row['mean_accuracy'])} | "
                          f"{statuses_text(row['statuses'])} |")
+    if summary.get("by_task_model_arm"):
+        lines += ["", "| task | model | arm | runs | accuracy | acc. w/o infra | mechanics | statuses | exhausted "
+                      "(by budget) | IO errors (runs) | nudges (runs) | reruns | infra failures |",
+                  "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+        for row in summary["by_task_model_arm"]:
+            exhausted = " ".join(f"{name} {count}" for name, count in row["exhausted"].items()) or "-"
+            lines.append(f"| {row['task']} | {row['model']} | {row['arm']} | {row['runs']} | {pct(row['mean_accuracy'])} | "
+                         f"{pct(row['mean_accuracy_without_infra'])} | {row['mechanics_passed'] or '-'} | "
+                         f"{statuses_text(row['statuses'])} | {exhausted} | {row['io_errors']} ({row['io_error_runs']}) | "
+                         f"{row['nudges']} ({row['nudged_runs']}) | {row['reruns']} | {row['infrastructure_failures']} |")
     comparison = report.get("comparison")
     if comparison:
         lines += ["", f"### Against baseline `{comparison['baseline_name']}` ({comparison['shared_runs']} shared runs; "

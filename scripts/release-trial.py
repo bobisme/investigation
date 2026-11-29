@@ -111,34 +111,59 @@ FSIZE = "--fsize=2097152"
 NOFILE = "--nofile=128"
 COST_FIELDS = (
     "wall_ms", "model_turns", "input_tokens", "output_tokens", "cached_input_tokens_reported", "uncached_input_tokens",
-    "shell_calls", "shell_output_bytes", "truncated_shell_calls", "cli_calls", "discovery_calls",
+    "budget_input_tokens", "shell_calls", "shell_output_bytes", "truncated_shell_calls", "cli_calls", "discovery_calls",
     "discovery_bytes", "onboard_calls", "evidence_bytes", "note_read_bytes", "note_write_bytes",
     "preparation_calls", "first_receipt_call", "first_onboard_call", "first_note_call",
     "calls_from_onboard_to_receipt", "read_depth", "read_categories", "metering",
 )
 SUMMED = ("wall_ms", "model_turns", "input_tokens", "output_tokens", "cached_input_tokens_reported", "uncached_input_tokens",
-          "shell_calls", "shell_output_bytes", "truncated_shell_calls", "cli_calls", "discovery_calls",
+          "budget_input_tokens", "shell_calls", "shell_output_bytes", "truncated_shell_calls", "cli_calls", "discovery_calls",
           "discovery_bytes", "onboard_calls", "evidence_bytes", "note_read_bytes", "note_write_bytes",
           "preparation_calls")
-# The input budget counts newly evaluated input only: each turn's prompt_eval_count. Reported cached
-# input is recorded (cached_input_tokens_reported, and inside input_tokens) but not counted against
-# the budget. The pilot's harness rule added cached input when reported, but its local engine
-# reported none, so the budgets were sized on newly evaluated input. A hosted backend resends the
-# whole conversation each turn and reports the reused part as cached. Owner decision 2026-11-25
-# (bn-2amv), disclosed as a deviation in docs/release-trial.md.
-BUDGET_INPUT_METER = ("uncached_input_tokens: the sum of each turn's prompt_eval_count (newly evaluated input); "
-                      "reported cached input (prompt_eval_cached_count) is recorded but not counted")
+# The input budget counts the conversation delta (bn-1us6): each turn is charged only the input that
+# is new since the previous turn. A turn's prompt size is everything the backend reported for it
+# (prompt_eval_count plus prompt_eval_cached_count), divided by the number of host requests whose
+# usage the reply sums (a format retry resends the same conversation); the charge is that size less
+# the previous turn's size, never below 0. The sum over a session is the size of its conversation,
+# whatever the host reports as cached: Claude reports the resent part as cached and Codex reports
+# almost none, and both are charged alike. Newly evaluated (uncached) and reported cached input stay
+# recorded. The budgets are unchanged: they were sized on a local engine that evaluated only the new
+# part of each prompt, which is this count. Supersedes the 2026-11-25 meter (bn-2amv), which counted
+# uncached input and so charged Codex for its whole prompt on every turn; both are disclosed as
+# deviations in docs/release-trial.md.
+BUDGET_INPUT_METER = ("budget_input_tokens: the conversation delta. Each turn is charged its prompt size "
+                      "(prompt_eval_count + prompt_eval_cached_count, divided by the reply's metered host requests) "
+                      "less the previous turn's prompt size, never below 0; the same computation on every host")
 
 
-def meter_turn(counters, response):
-    """Add one backend reply's token counts to a session's counters. Returns whether the backend
-    reported cached input on this turn."""
+def metered_requests(response):
+    """How many host requests a reply's token counts sum: `metered_requests` when the backend reports
+    it, else the length of a `host_usage` list (one entry per metered host call), else 1."""
+    value = response.get("metered_requests")
+    if value is None and isinstance(response.get("host_usage"), list):
+        value = len(response["host_usage"])
+    try:
+        return max(1, int(value or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+def meter_turn(counters, response, meter=None):
+    """Add one backend reply's token counts to a session's counters, and charge the input budget the
+    conversation delta (BUDGET_INPUT_METER). `meter` keeps the previous turn's prompt size between
+    calls of one session. Returns whether the backend reported cached input on this turn."""
     uncached = int(response["prompt_eval_count"])
     cached = response.get("prompt_eval_cached_count")
-    counters["input_tokens"] += uncached + int(cached or 0)
+    total = uncached + int(cached or 0)
+    counters["input_tokens"] += total
     counters["uncached_input_tokens"] += uncached
     if cached is not None:
         counters["cached_input_tokens_reported"] += int(cached)
+    meter = {} if meter is None else meter
+    size = total / metered_requests(response)
+    charge = max(0, round(size - meter.get("previous_size", 0)))
+    meter["previous_size"] = size
+    counters["budget_input_tokens"] += charge
     counters["output_tokens"] += int(response["eval_count"])
     counters["model_turns"] += 1
     return cached is not None
@@ -146,7 +171,7 @@ def meter_turn(counters, response):
 
 def budget_input(counters):
     """The input the budget counts (BUDGET_INPUT_METER)."""
-    return counters["uncached_input_tokens"]
+    return counters["budget_input_tokens"]
 
 
 TRACE_FIELDS = ("discovery_calls", "onboard_calls", "discovery_bytes", "evidence_bytes", "note_read_bytes",
@@ -1162,18 +1187,23 @@ sys.exit(reply["exit"])
 
 
 class Sandbox:
-    """The participant's shell. `bwrap`: a private /work, read-only /usr and sources, a tmpfs /tmp,
+    """The participant's shell. `bwrap`: a private /work, read-only /usr and sources, a private /tmp,
     no network, a cleared environment, and /tools holding either the frozen binary or the bridge
     shim. `none` (development dry runs only, where bubblewrap is unavailable): an ordinary shell in
-    the work directory with a cleared environment; isolation is not enforced and is recorded so."""
+    the work directory with a cleared environment; isolation is not enforced and is recorded so.
 
-    def __init__(self, mode, work, tools_dir, tool, binary=None, bridge_dir=None):
+    /tmp is the run's own directory (`tmp`, runs/<id>/tmp) when one is given: it lasts the whole run,
+    and a bridged CLI call's second sandbox mounts the same directory, so the CLI reads what the
+    participant wrote there (bn-1us6). Without `tmp` it is a tmpfs that lasts one shell call."""
+
+    def __init__(self, mode, work, tools_dir, tool, binary=None, bridge_dir=None, tmp=None):
         self.mode, self.work, self.tools_dir, self.tool = mode, Path(work), Path(tools_dir), tool
-        self.binary, self.bridge_dir = binary, bridge_dir
+        self.binary, self.bridge_dir, self.tmp = binary, bridge_dir, tmp
 
     def mounts(self):
+        tmp = ["--bind", str(self.tmp), "/tmp"] if self.tmp is not None else ["--tmpfs", "/tmp"]
         argv = ["--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib",
-                "--symlink", "usr/lib64", "/lib64", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp",
+                "--symlink", "usr/lib64", "/lib64", "--dev", "/dev", "--proc", "/proc", *tmp,
                 "--dir", "/tools", "--bind", str(self.work), "/work"]
         for name in DOCUMENTS:
             path = self.work / name
@@ -1269,6 +1299,25 @@ class Bridge:
 # --- Sessions ------------------------------------------------------------------------------------
 
 
+# A session ends at a turn with no tool call. Before it ends so, the participant gets NUDGES nudges:
+# one user message that says nothing ran and how the session ends (bn-1us6). The text depends only on
+# the phase (answer expected, end marker, shell still offered), never on the arm or the host.
+NUDGES = 1
+NUDGE = "Your last message made no tool call, so nothing ran and the task is not finished."
+
+
+def nudge_text(spec, tool_limit):
+    parts = [NUDGE]
+    if not tool_limit:
+        parts.append("Continue with the shell tool.")
+    if spec["answer"]:
+        parts.append("When you are done, call submit_answer with the four fields.")
+    if spec.get("end_marker"):
+        parts.append(f"When your work is finished, create the empty file {spec['end_marker']}.")
+    return " ".join(parts)
+
+
+
 def session(run, phase, spec):
     """One fresh participant session: a new session ID and conversation, the frozen budgets, the
     run's sandbox. Ends at submit_answer, the end marker, a returned message or a budget."""
@@ -1282,11 +1331,12 @@ def session(run, phase, spec):
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": spec["prompt"]}]
     session_id = str(uuid.uuid4())
     counters = Counter({key: 0 for key in ("input_tokens", "output_tokens", "cached_input_tokens_reported",
-                                           "uncached_input_tokens",
+                                           "uncached_input_tokens", "budget_input_tokens", "nudges",
                                            "model_turns", "shell_calls", "shell_output_bytes",
                                            "truncated_shell_calls", "first_receipt_call", "first_onboard_call",
                                            "first_note_call", *TRACE_FIELDS)})
     cached_reported = False
+    meter = {}
     status, answer, interruption, injected_turn, turn = None, None, None, None, 0
     trace_dir = run.dir / f"{phase}.trace"
     trace_dir.mkdir()
@@ -1319,7 +1369,7 @@ def session(run, phase, spec):
                 response = run.backend.chat(run.assignment["model"], messages, tools, options, session_id,
                                             max(0.01, remaining()))
                 reply = response["message"]
-                cached_reported = meter_turn(counters, response) or cached_reported
+                cached_reported = meter_turn(counters, response, meter) or cached_reported
             except TimeoutError:
                 record("deadline", seconds=budget["seconds"])
                 status = "timed_out"
@@ -1337,6 +1387,15 @@ def session(run, phase, spec):
             if not calls:
                 if spec["answer"]:
                     answer = RUNNER["answer_fields"](reply.get("content", "") or "")
+                if (answer is None and counters["nudges"] < NUDGES and response.get("done_reason") != "length"
+                        and not (spec.get("end_marker") and RUNNER["checkpoint_marker"](work, spec["end_marker"]))):
+                    # A text-only turn ends the session; the participant gets one nudge first (bn-1us6),
+                    # the same text for both arms and every host.
+                    text = nudge_text(spec, tool_limit)
+                    counters["nudges"] += 1
+                    record("nudge", turn=turn, number=counters["nudges"], content=text)
+                    messages.append({"role": "user", "content": text})
+                    continue
                 interruption = "returned_without_marker" if spec.get("end_marker") else "returned"
                 status = "completed" if response.get("done_reason") != "length" else "budget_exhausted"
                 break
@@ -1419,7 +1478,7 @@ def session(run, phase, spec):
     for field in ("first_receipt_call", "first_onboard_call", "first_note_call"):
         counters[field] = counters[field] or None
     phase_record = {"session_id": session_id, "role": spec["role"], "status": status, "interruption": interruption,
-                    "transcript": f"{phase}.jsonl", "prompt_sha256": sha_bytes(spec["prompt"].encode()),
+                    "nudges": counters.pop("nudges"), "transcript": f"{phase}.jsonl", "prompt_sha256": sha_bytes(spec["prompt"].encode()),
                     "answer_expected": spec["answer"], "cost": run.phase_cost(phase, counters, elapsed, cached_reported)}
     return phase_record, answer
 
@@ -1431,14 +1490,17 @@ class Run:
     """One planned assignment: runs/<id>/ with work/ (mounted as /work), evaluator/ (never
     mounted), transcripts, snapshots, the call log and run.json."""
 
-    def __init__(self, trial, assignment):
+    def __init__(self, trial, assignment, attempts=()):
         self.trial, self.assignment = trial, assignment
+        self.attempts = list(attempts)
         self.dir = trial.dir / "runs" / assignment["id"]
         self.work = self.dir / "work"
         self.evaluator = self.dir / "evaluator"
         self.backend = trial.backend
         self.trace = trial.plan["sandbox"]["trace"] == "strace"
         self.mode = trial.plan["sandbox"]["mode"]
+        # The participant's /tmp, shared with bridged CLI calls (bwrap only; `none` uses the host's /tmp).
+        self.tmp = self.dir / "tmp" if self.mode == "bwrap" else None
         self.calls = []
         self.lock = threading.Lock()
         self.phase = None
@@ -1455,14 +1517,16 @@ class Run:
         binary = self.trial.binary
         tools = self.dir / "tools"
         tools.mkdir()
+        if self.tmp is not None:
+            self.tmp.mkdir(mode=0o700)
         self.proxy_plan = proxy_plan
         if arm == "notes":
             self.cli_meter = None
-            self.sandbox = Sandbox(self.mode, self.work, tools, None)
+            self.sandbox = Sandbox(self.mode, self.work, tools, None, tmp=self.tmp)
             return
         if proxy_plan is None and self.mode == "bwrap" and self.trace:
             self.cli_meter = "trace"
-            self.sandbox = Sandbox(self.mode, self.work, tools, "binary", binary=binary)
+            self.sandbox = Sandbox(self.mode, self.work, tools, "binary", binary=binary, tmp=self.tmp)
             return
         self.cli_meter = "bridge"
         # A short directory outside the run: Unix socket paths are limited to about 100 bytes.
@@ -1475,16 +1539,19 @@ class Run:
         if proxy_plan is not None:
             plan = read_json(proxy_plan)
             plan["binary"] = str(self.launcher)
+            if self.mode == "bwrap":
+                # How the proxy reads a file the call names (`--input /tmp/x.json`) as the participant sees it.
+                plan["mounts"] = {"/work": str(self.work.resolve()), "/tmp": str(self.tmp.resolve())}
             proxy_plan.write_text(json.dumps(plan, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         self.bridge = Bridge(bridge_dir, self.forward)
-        self.sandbox = Sandbox(self.mode, self.work, tools, "bridge", bridge_dir=bridge_dir)
+        self.sandbox = Sandbox(self.mode, self.work, tools, "bridge", bridge_dir=bridge_dir, tmp=self.tmp)
 
     def write_launcher(self, tools):
         """How the evaluator side runs the binary for a bridged call: in a sandbox with the
         participant's mounts and working directory (bwrap), or directly (none)."""
         if self.mode == "none":
             return self.trial.binary
-        sandbox = Sandbox("bwrap", self.work, tools, "binary", binary=self.trial.binary)
+        sandbox = Sandbox("bwrap", self.work, tools, "binary", binary=self.trial.binary, tmp=self.tmp)
         mounts = " ".join(shlex.quote(part) for part in sandbox.mounts())
         work = shlex.quote(str(self.work.resolve()))
         text = f"""#!/bin/bash
@@ -1613,6 +1680,11 @@ exec bwrap --unshare-all --hostname trial --die-with-parent --new-session {mount
                 record["bridge_errors"] = self.bridge.server.errors
         for name in ("phases", "snapshots", "isolation"):
             record.setdefault(name, {})
+        if self.attempts:
+            record["rerun"] = {"attempt": len(self.attempts) + 1, "reason": "infrastructure",
+                               "earlier": self.attempts}
+        if record.get("status") in INFRASTRUCTURE_STATUSES:
+            record["infrastructure_failure"] = {"backend_errors": backend_errors(self.dir, record)}
         record.setdefault("answer", None)
         record["setup_and_harness_ms"] = round((time.monotonic() - started) * 1000) - sum(
             (phase.get("cost") or {}).get("wall_ms") or 0 for phase in record["phases"].values())
@@ -2020,19 +2092,27 @@ def run_trial(directory, only=(), parallel=1, opened=None, backend_command=None,
             f"{len(waiting)} assignment(s) from {assignment['id']} on were not started or recorded as attempted. "
             "Fix the cause (for a login, refresh it), then run the same command again to resume.")
 
-    def one(assignment):
-        record = Run(trial, assignment).execute()
-        if not quiet:
-            print(json.dumps({"id": assignment["id"], "task": assignment["task_type"], "status": record["status"]}),
-                  flush=True)
-        return record
+    def one(assignment, index=None):
+        attempts = earlier_attempts(trial, assignment)
+        while True:
+            record = Run(trial, assignment, attempts).execute()
+            if not quiet:
+                print(json.dumps({"id": assignment["id"], "task": assignment["task_type"], "status": record["status"],
+                                  **({"rerun": len(attempts)} if attempts else {})}), flush=True)
+            if record["status"] not in INFRASTRUCTURE_STATUSES or len(attempts) >= INFRASTRUCTURE_RERUNS:
+                return record
+            # An infrastructure failure (the backend returned no reply) is rerun once, in a fresh run
+            # directory; the failed attempt is kept under reruns/ and reported (bn-1us6).
+            attempts.append(keep_failed_attempt(trial, assignment, record))
+            if before_each and index is not None:
+                gate(index, assignment)
 
     if parallel == 1:
         results = []
         for index, assignment in enumerate(pending):
             if before_each:
                 gate(index, assignment)
-            results.append(one(assignment))
+            results.append(one(assignment, index))
     else:
         # Development dry runs only: start the slowest task types first so no long run is left for the end.
         slow = {"task-8": 0, "task-5": 1, "task-7": 1}
@@ -2041,6 +2121,59 @@ def run_trial(directory, only=(), parallel=1, opened=None, backend_command=None,
             results = list(pool.map(one, pending))
     trial.verify_binary()
     return results
+
+
+# An assignment whose run ends `crashed` (a backend error: the adapter exited non-zero or returned no
+# usable reply, such as a Codex 403 or a host crash) failed on infrastructure, not on the model. It is
+# rerun once; the first attempt is kept under reruns/<id>-<n>/ with a deviation. A rerun that fails
+# the same way keeps its status and is reported as an infrastructure failure.
+INFRASTRUCTURE_STATUSES = ("crashed",)
+INFRASTRUCTURE_RERUNS = 1
+
+
+def earlier_attempts(trial, assignment):
+    """The failed attempts already kept for an assignment (a resumed run continues the count)."""
+    reruns = trial.dir / "reruns"
+    found = sorted(reruns.glob(f"{assignment['id']}-*"), key=lambda path: int(path.name.rsplit("-", 1)[1])) \
+        if reruns.is_dir() else []
+    attempts = []
+    for path in found:
+        record = read_json(path / "run.json") if (path / "run.json").is_file() else {}
+        attempts.append(attempt_summary(trial, path, record))
+    return attempts
+
+
+def backend_errors(run_dir, record):
+    errors = []
+    for phase in (record.get("phases") or {}).values():
+        transcript = run_dir / phase.get("transcript", "")
+        if transcript.is_file():
+            for line in transcript.read_text(encoding="utf-8").splitlines():
+                event = json.loads(line)
+                if event.get("event") == "backend_error":
+                    errors.append(str(event.get("message"))[:600])
+    return errors
+
+
+def attempt_summary(trial, path, record):
+    return {"path": relative_to_trial(trial, path), "status": record.get("status"),
+            "session_ids": [phase.get("session_id") for phase in (record.get("phases") or {}).values()],
+            "backend_errors": backend_errors(path, record)}
+
+
+def relative_to_trial(trial, path):
+    return Path(path).resolve().relative_to(trial.dir).as_posix()
+
+
+def keep_failed_attempt(trial, assignment, record):
+    reruns = trial.dir / "reruns"
+    reruns.mkdir(exist_ok=True)
+    target = reruns / f"{assignment['id']}-{len(list(reruns.glob(assignment['id'] + '-*'))) + 1}"
+    (trial.dir / "runs" / assignment["id"]).rename(target)
+    summary = attempt_summary(trial, target, record)
+    trial.deviation("infrastructure_rerun", assignment=assignment["id"], moved_to=summary["path"],
+                    status=record["status"], backend_errors=summary["backend_errors"])
+    return summary
 
 
 # --- Grading -------------------------------------------------------------------------------------
@@ -2190,6 +2323,8 @@ def grade_trial(directory, opened=None, seed=8103):
             "mechanics_passed": None if mech is None else mech_pass(mech),
             "mechanics": f"mechanics/{assignment_id}.json" if mech is not None else None,
             "cost_total": record["cost"]["total"] if record else None,
+            "rerun": bool(record and record.get("rerun")),
+            "infrastructure_failure": bool(record and record.get("infrastructure_failure")),
         })
     write_new(grades / "graded-runs.json", graded)
     label = {**exploratory_label(trial.plan), **family_set_label(trial.plan)}
@@ -2212,8 +2347,12 @@ def reconciliation(trial, planned, records, reused):
     missing = sorted(set(planned) - set(records))
     aborted = sorted(path.name for path in (trial.dir / "aborted").glob("*")) if (trial.dir / "aborted").is_dir() else []
     deviations = read_calls(trial.dir / "deviations.jsonl")
+    reruns = sorted(path.name for path in (trial.dir / "reruns").glob("*")) if (trial.dir / "reruns").is_dir() else []
     return {"planned": len(planned), "attempted": len(records), "not_run": missing, "statuses": dict(statuses),
-            "aborted_attempts": aborted, "deviations": deviations, "reused_session_ids": reused,
+            "aborted_attempts": aborted, "infrastructure_reruns": reruns,
+            "infrastructure_failures": sorted(key for key, record in records.items()
+                                              if record.get("infrastructure_failure")),
+            "deviations": deviations, "reused_session_ids": reused,
             "complete": not missing and not reused}
 
 
@@ -2361,21 +2500,54 @@ def schema_check(value, schema, definitions=None, path="$"):
     return errors
 
 
-CACHED_PER_TURN = 100_000
-
-
 def caching(chat):
-    """A stub chat that also reports CACHED_PER_TURN cached input tokens on every turn, as a hosted
-    backend does when it resends the whole conversation. Under BUDGET_INPUT_METER the cached part is
-    recorded but not budgeted; a meter that added it would exhaust a 180,000-token budget in two turns."""
-    def chat_with_cache(self, *args, **kwargs):
-        return dict(chat(self, *args, **kwargs), prompt_eval_cached_count=CACHED_PER_TURN)
+    """A stub chat that reports the conversation the way a host with a prompt cache does: the part of
+    each prompt that the previous turn already sent is reported as cached, only the rest as new. The
+    plain stub reports every prompt whole as new input, as a host without a cache does. Under
+    BUDGET_INPUT_METER both are charged alike."""
+    previous = {}
+
+    def chat_with_cache(self, model, messages, tools, options, session_id, timeout):
+        reply = chat(self, model, messages, tools, options, session_id, timeout)
+        size = reply["prompt_eval_count"]
+        cached = min(previous.get(session_id, 0), size - 1)
+        previous[session_id] = size
+        return dict(reply, prompt_eval_count=size - cached, prompt_eval_cached_count=cached)
     return chat_with_cache
 
 
+def meter_unit_self_test(check):
+    """The conversation-delta meter on scripted replies (bn-1us6): the same conversation reported by a
+    host that resends it whole (no cache) and by one that reports the resent part as cached is charged
+    the same; a format retry that sums two requests is not charged twice; the charge never goes below 0."""
+    sizes = [3_000, 4_200, 5_100, 9_000, 9_400]
+
+    def charged(replies):
+        counters, meter = Counter(), {}
+        for reply in replies:
+            meter_turn(counters, dict(reply, eval_count=10), meter)
+        return counters
+    whole = charged([{"prompt_eval_count": size} for size in sizes])
+    split = charged([{"prompt_eval_count": size - (sizes[index - 1] if index else 0),
+                      "prompt_eval_cached_count": sizes[index - 1] if index else 0} for index, size in enumerate(sizes)])
+    check("meter_charges_the_conversation_delta", whole["budget_input_tokens"] == sizes[-1]
+          and whole["uncached_input_tokens"] == sum(sizes), dict(whole))
+    check("meter_host_neutral", whole["budget_input_tokens"] == split["budget_input_tokens"]
+          and whole["uncached_input_tokens"] != split["uncached_input_tokens"]
+          and whole["input_tokens"] == split["input_tokens"], {"whole": dict(whole), "split": dict(split)})
+    retried = charged([{"prompt_eval_count": 3_000}, {"prompt_eval_count": 8_500, "host_usage": [{}, {}]},
+                       {"prompt_eval_count": 4_400}])
+    check("meter_format_retry_not_charged_twice", retried["budget_input_tokens"] == 4_400, dict(retried))
+    shrunk = charged([{"prompt_eval_count": 5_000}, {"prompt_eval_count": 4_000}, {"prompt_eval_count": 4_500}])
+    check("meter_never_negative", shrunk["budget_input_tokens"] == 5_000 + 500, dict(shrunk))
+    reported = charged([{"prompt_eval_count": 1_000, "metered_requests": 2}])
+    check("meter_reads_metered_requests", reported["budget_input_tokens"] == 500, dict(reported))
+
+
 def budget_meter_self_test(binary, directory, sandbox, check):
-    """A family run in the CLI arm, with a backend that reports 100,000 cached input tokens per
-    turn, completes: the budget counts only newly evaluated input (bn-2amv)."""
+    """A family run in the CLI arm, with a backend that reports the resent conversation as cached,
+    completes and is charged the conversation delta; the cached part is recorded (bn-2amv, bn-1us6)."""
+    meter_unit_self_test(check)
     args = argparse.Namespace(split="development", bin=binary, binary_commit=git_head(), output=str(directory),
                               model=["dry-run-a"], seed=1405, backend="stub", backend_command=None, opened=None,
                               trial_tasks=None, families_only=False, secondary=[], sandbox=sandbox, trace="none",
@@ -2396,14 +2568,149 @@ def budget_meter_self_test(binary, directory, sandbox, check):
           and all(phase["status"] == "completed" for phase in phases.values()),
           {name: phase["status"] for name, phase in phases.items()})
     check("cached_input_recorded", all(
-        phase["cost"]["cached_input_tokens_reported"] == CACHED_PER_TURN * phase["cost"]["model_turns"]
+        phase["cost"]["cached_input_tokens_reported"] > 0
         and phase["cost"]["input_tokens"] == phase["cost"]["uncached_input_tokens"] + phase["cost"]["cached_input_tokens_reported"]
-        and phase["cost"]["input_tokens"] > plan["budgets"][plan["role_budgets"][phase["role"]]]["input_tokens"]
+        and 0 < phase["cost"]["budget_input_tokens"] <= phase["cost"]["uncached_input_tokens"] + phase["cost"]["model_turns"]
         and phase["cost"]["metering"]["budget_input"] == BUDGET_INPUT_METER for phase in phases.values()),
-        {name: {key: phase["cost"][key] for key in ("input_tokens", "uncached_input_tokens",
+        {name: {key: phase["cost"][key] for key in ("input_tokens", "uncached_input_tokens", "budget_input_tokens",
                                                      "cached_input_tokens_reported", "model_turns")}
          for name, phase in phases.items()})
     return trial
+
+
+def scripted(original, script):
+    """A stub chat that plays `script(messages, tools, state)` first: a reply dict to send, an
+    exception to raise, or None for the ordinary stub reply."""
+    state = {"calls": 0}
+
+    def chat(self, model, messages, tools, options, session_id, timeout):
+        state["calls"] += 1
+        found = script(messages, tools, state)
+        if isinstance(found, Exception):
+            raise found
+        if found is not None:
+            return {"message": found, "prompt_eval_count": len(json.dumps(messages)) // 4 + 1,
+                    "eval_count": len(json.dumps(found)) // 4 + 1, "done_reason": "stop"}
+        return original(self, model, messages, tools, options, session_id, timeout)
+    return chat
+
+
+def with_stub(script, function):
+    original = Stub.chat
+    Stub.chat = scripted(original, script)
+    try:
+        return function()
+    finally:
+        Stub.chat = original
+
+
+def shell_reply(command):
+    return {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "shell",
+                                                                            "arguments": {"command": command}}}]}
+
+
+def fairness_self_test(binary, directory, sandbox, check):
+    """bn-1us6: a bridged CLI call reads the participant's /tmp; a text-only turn gets one nudge, the
+    same in both arms; an infrastructure failure is rerun once and kept apart."""
+    args = argparse.Namespace(split="development", bin=binary, binary_commit=git_head(), output=str(directory),
+                              model=["dry-run-a"], seed=1405, backend="stub", backend_command=None, opened=None,
+                              trial_tasks=None, families_only=False, secondary=[], sandbox=sandbox, trace="auto",
+                              adapter_sha256=[])
+    trial = Path(make_plan(args))
+    plan = read_json(trial / "plan.json")
+
+    def pick(task_type, arm):
+        return next(item for item in plan["assignments"] if item["task_type"] == task_type and item["arm"] == arm)
+
+    # H2: the participant writes /tmp/<name>.json and the proxied CLI reads it.
+    bridged = pick("task-6", "inv")
+    name = f"/tmp/rt-self-test-{uuid.uuid4().hex[:12]}.json"
+    command = (f"printf '%s' '{{\"schema_version\":\"inv.command.v1\"}}' > {name} && "
+               f"investigation record --input {name} --format json; echo; test -f {name} && echo KEPT")
+
+    def tmp_script(messages, tools, state):
+        steps = sum(message.get("role") == "assistant" for message in messages)
+        if steps == 0:
+            return shell_reply(command)
+        if steps == 1:
+            return shell_reply(f"test -f {name} && echo STILL-THERE")
+        return None
+    with_stub(tmp_script, lambda: run_trial(trial, only={bridged["id"]}, quiet=True))
+    events = [json.loads(line) for line in (trial / "runs" / bridged["id"] / "participant.jsonl").read_text().splitlines()]
+    shells = [event for event in events if event["event"] == "shell"]
+    first = shells[0]["output"] if shells else ""
+    check("bridged_cli_reads_participant_tmp", "INVALID_INPUT" in first and "IO_FAILURE" not in first
+          and "KEPT" in first, first[:800])
+    check("participant_tmp_lasts_the_run", len(shells) > 1 and "STILL-THERE" in shells[1]["output"],
+          [shell["output"][:200] for shell in shells[:2]])
+    proxied = TT["read_calls"](trial / "runs" / bridged["id"] / "evaluator/calls.jsonl")
+    check("proxy_logged_the_tmp_call", any(call.get("subcommand") == "record" for call in proxied),
+          [call.get("argv") for call in proxied][:5])
+    if plan["sandbox"]["mode"] == "bwrap":
+        check("participant_tmp_is_the_run_directory",
+              (trial / "runs" / bridged["id"] / "tmp" / Path(name).name).is_file())
+    Path(name).unlink(missing_ok=True)
+
+    # H4: one nudge after a text-only turn, the same text in both arms; a second text-only turn ends.
+    nudged = {}
+    for arm in ARMS:
+        target = pick("task-5", arm)
+
+        def text_once(messages, tools, state):
+            if not any(message.get("role") == "assistant" for message in messages):
+                return {"role": "assistant", "content": "I will look at the files next."}
+            return None
+        with_stub(text_once, lambda: run_trial(trial, only={target["id"]}, quiet=True))
+        record = read_json(trial / "runs" / target["id"] / "run.json")
+        events = [json.loads(line) for line in (trial / "runs" / target["id"] / "participant.jsonl").read_text().splitlines()]
+        nudged[arm] = ([event["content"] for event in events if event["event"] == "nudge"], record)
+    check("text_only_turn_nudged_once", all(len(texts) == 1 and record["phases"]["participant"]["nudges"] == 1
+                                            and record["status"] == "completed"
+                                            and record["phases"]["participant"]["interruption"] == "submitted"
+                                            for texts, record in nudged.values()),
+          {arm: (texts, record["status"]) for arm, (texts, record) in nudged.items()})
+    check("nudge_same_in_both_arms", nudged["inv"][0] == nudged["notes"][0], {arm: texts for arm, (texts, _) in nudged.items()})
+    ends = pick("task-8", "notes")
+    with_stub(lambda messages, tools, state: {"role": "assistant", "content": "Done thinking."},
+              lambda: run_trial(trial, only={ends["id"]}, quiet=True))
+    record = read_json(trial / "runs" / ends["id"] / "run.json")
+    check("second_text_only_turn_ends", record["phases"]["participant"]["nudges"] == 1
+          and record["phases"]["participant"]["cost"]["model_turns"] == 2, record["phases"]["participant"])
+
+    # H5: a backend failure is rerun once; a second failure is kept as an infrastructure failure.
+    once = pick("lookup", "notes")
+    with_stub(lambda messages, tools, state: OSError("adapter exit 1: unexpected status 403 Forbidden")
+              if state["calls"] == 1 else None, lambda: run_trial(trial, only={once["id"]}, quiet=True))
+    record = read_json(trial / "runs" / once["id"] / "run.json")
+    kept = trial / "reruns" / f"{once['id']}-1"
+    check("infrastructure_failure_rerun", record["status"] == "completed" and record.get("rerun", {}).get("attempt") == 2
+          and (kept / "run.json").is_file() and read_json(kept / "run.json")["status"] == "crashed"
+          and "403" in record["rerun"]["earlier"][0]["backend_errors"][0] and "infrastructure_failure" not in record,
+          {key: record.get(key) for key in ("status", "rerun")})
+    always = pick("lookup", "inv")
+    with_stub(lambda messages, tools, state: OSError("adapter exit 1: backend crashed"),
+              lambda: run_trial(trial, only={always["id"]}, quiet=True))
+    record = read_json(trial / "runs" / always["id"] / "run.json")
+    check("infrastructure_failure_rerun_once", record["status"] == "crashed" and record["rerun"]["attempt"] == 2
+          and record.get("infrastructure_failure") and (trial / "reruns" / f"{always['id']}-1").is_dir()
+          and not (trial / "reruns" / f"{always['id']}-2").exists(), {key: record.get(key) for key in ("status", "rerun")})
+    deviations = [entry for entry in read_calls(trial / "deviations.jsonl") if entry["kind"] == "infrastructure_rerun"]
+    check("infrastructure_rerun_deviation", sorted(entry["assignment"] for entry in deviations) ==
+          sorted([once["id"], always["id"]]), deviations)
+    # A resumed run counts the kept attempt and does not rerun again.
+    check("rerun_count_resumes", len(earlier_attempts(Trial(trial, backend=False), always)) == 1)
+    schema = read_json(ROOT / "training/release-trial/run-record.schema.json")
+    for target in (bridged, once, always, ends):
+        errors = schema_check(read_json(trial / "runs" / target["id"] / "run.json"), schema)
+        check(f"fairness_run_record_schema:{target['id']}", not errors, errors[:5])
+    graded = grade_trial(trial)
+    reconcile = graded["reconcile"]
+    check("reconcile_lists_infrastructure", reconcile["infrastructure_reruns"] == sorted(
+        [f"{once['id']}-1", f"{always['id']}-1"]) and reconcile["infrastructure_failures"] == [always["id"]], reconcile)
+    rows = {row["assignment"]["id"]: row for row in read_json(trial / "grades/graded-runs.json")}
+    check("graded_rows_mark_reruns", rows[once["id"]]["rerun"] and not rows[once["id"]]["infrastructure_failure"]
+          and rows[always["id"]]["infrastructure_failure"], {key: rows[key] for key in (once["id"], always["id"])})
+    check("fairness_trial_verifies", verify(trial)["ok"])
 
 
 def operator_gates_self_test(trial, scratch, check):
@@ -2956,6 +3263,7 @@ def self_test(binary, keep=None, sandbox="auto"):
               and RUNNER["validate_answer"](reply["message"]["tool_calls"][0]["function"]["arguments"]), reply)
         adapter_self_test(scratch, adapter, check)
         gated = budget_meter_self_test(binary, scratch / "budget-meter", sandbox, check)
+        fairness_self_test(binary, scratch / "fairness", sandbox, check)
         operator_gates_self_test(gated, scratch / "operator-gates", check)
         exploratory_self_test(binary, scratch / "exploratory", sandbox, check)
         trial_task_self_test(scratch / "trial-tasks", check)

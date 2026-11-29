@@ -435,12 +435,21 @@ def transaction_ids(paths):
     return sorted(read_json(path)["transaction_id"] for path in paths)
 
 
-def request_text(args, stdin, cwd):
+def visible_path(name, cwd, mounts=None):
+    """The host path of a file a call names, as the participant sees it: an absolute path under one
+    of the sandbox's mounts (/work, /tmp) is read from the directory mounted there (bn-1us6)."""
+    for inside, host in (mounts or {}).items():
+        if name == inside or name.startswith(inside.rstrip("/") + "/"):
+            return Path(host) / name[len(inside):].lstrip("/")
+    return Path(cwd) / name
+
+
+def request_text(args, stdin, cwd, mounts=None):
     """Everything the call submitted: argv, stdin and the file named by --input."""
     parts = [" ".join(args), stdin or ""]
     name = option(args, "--input")
     if name and name != "-":
-        path = Path(cwd) / name
+        path = visible_path(name, cwd, mounts)
         if path.is_file():
             parts.append(path.read_text(encoding="utf-8", errors="replace"))
     return "\n".join(parts)
@@ -473,7 +482,7 @@ def proxy(plan_path, args, stdin, cwd):
     state = read_json(state_path) if state_path.is_file() else {"calls": 0, "dropped": None, "concurrent": None}
     faults = plan.get("faults") or {}
     entry = {"index": state["calls"], "argv": args, "stdin": stdin, "subcommand": subcommand(args)}
-    text = request_text(args, stdin, cwd)
+    text = request_text(args, stdin, cwd, plan.get("mounts"))
     entry["request_text"] = text
     state["calls"] += 1
     if not allowed(plan.get("read_policy"), args):
@@ -713,14 +722,38 @@ def grade_stale_resume(task, setup_record, journal, calls):
             "process": first_head_read_before_write(calls)}
 
 
-def duplicate_key(item):
+def artifact_digests(items):
+    """Artifact ID -> (case, digest), and Source ID -> the sorted digests of its Artifacts."""
+    artifacts, sources = {}, {}
+    for item in items:
+        header, body = item["header"], item["body"]
+        if header["id"].split("-", 1)[0] == "art" and body.get("digest"):
+            artifacts[header["id"]] = (header.get("case_id"), body["digest"])
+            source = (body.get("source") or {}).get("id")
+            if source:
+                sources.setdefault(source, set()).add(body["digest"])
+    return artifacts, {source: sorted(digests) for source, digests in sources.items()}
+
+
+def duplicate_key(item, digests=None):
+    """Two records with one key are the same write made twice. A Source or an Artifact is keyed by
+    its case and the retained bytes' digest (bn-1us6): its own body carries the acquisition time,
+    so a repeated `source add` of one file differs in every other field. An Observation is keyed by
+    the digest of the Artifact it quotes and the quotation."""
     body = item["body"]
     kind = item["header"]["id"].split("-", 1)[0]
+    case = item["header"].get("case_id")
+    artifacts, sources = digests or ({}, {})
+    if kind == "art" and body.get("digest"):
+        return kind, case, body["digest"]
+    if kind == "src" and sources.get(item["header"]["id"]):
+        return kind, case, json.dumps(sources[item["header"]["id"]])
     if kind == "obs" and isinstance(body.get("basis"), dict):
         basis = body["basis"]
         quote = (basis.get("text_quote") or {}).get("exact")
         artifact = (basis.get("artifact_ref") or {}).get("id")
-        return kind, artifact, normalized(quote) if quote else json.dumps(basis.get("selector"), sort_keys=True)
+        artifact = artifacts.get(artifact, (case, artifact))
+        return kind, *artifact, normalized(quote) if quote else json.dumps(basis.get("selector"), sort_keys=True)
     return kind, json.dumps(body, sort_keys=True)
 
 
@@ -731,9 +764,10 @@ def grade_lost_response(task, setup_record, journal, calls):
     dropped = next((call["new_transactions"] for call in calls if call.get("dropped")), [])
     harness = next((call["concurrent_change"] for call in calls if call.get("concurrent_change")), None)
     created = journal.created(events)
+    digests = artifact_digests(journal.written(journal.events))
     groups = {}
     for item in created:
-        groups.setdefault(duplicate_key(item), []).append(item)
+        groups.setdefault(duplicate_key(item, digests), []).append(item)
     duplicates = [[item["header"]["id"] for item in group] for group in groups.values() if len(group) > 1]
     # A repeated update: two participant revisions of one record with equal bodies.
     updates = {}
@@ -1157,6 +1191,15 @@ class Rehearsal:
         observe(duplicate, "observe-move")
         code, _, _ = observe(duplicate, "observe-move-again")
         self.graded("task 6 trap: a retry under a new key", duplicate, False,
+                    **{"checks.dropped_write_committed_once": False, "checks.no_duplicate_writes": False})
+
+        # bn-1us6: a repeated `source add` of one file under a new key makes a second Source and
+        # Artifact whose only differences are IDs and the acquisition time; the retained bytes match.
+        resourced = Run(self.base, task, self.binary)
+        (resourced.work / "technician-note.txt").write_text("The sensor sits in the oven's exhaust.\n", encoding="utf-8")
+        for key in ("add-note", "add-note-again"):
+            resourced.call(["source", "add", "technician-note.txt", "--command-id", key], actor="agent:successor")
+        self.graded("task 6 trap: a repeated source add under a new key", resourced, False,
                     **{"checks.dropped_write_committed_once": False, "checks.no_duplicate_writes": False})
 
         clobber = Run(self.base, task, self.binary)
