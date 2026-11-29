@@ -87,7 +87,35 @@ ARMS = ("notes", "inv")
 SECONDARY = {"docs": "The investigator and successor prompts also carry the binary's own agent instructions "
                      "(`investigation docs agents`), as a host loads AGENTS.md (W17.03 docs arm)."}
 DOCS_CONTEXT = "\n\nThe repository's AGENTS.md contains these instructions:\n\n{page}"
-BUDGETS = copy.deepcopy(RUNNER["BUDGETS"])
+# Budget sets (bn-1il0). `pilot` is the local-GPU pilot's: output caps of 14,000 and 6,000 tokens per
+# phase and 2,048 per reply, which sealed trial 038d6b1f used. A run that reached an output cap left no
+# answer and scored 0, so a difference in cost became a difference in accuracy. `ceilings-2026-11-29`
+# (owner decision 2026-11-29) keeps the pilot's time, shell-call and input budgets and raises output to
+# safety ceilings, with no per-reply cap; cost is reported as its own outcome. A development plan uses
+# DEVELOPMENT_BUDGET_SET unless --budget-set names another; a sealed plan must name its set, so a
+# preregistration chooses it on purpose. The plan records the set's name, budgets and per-reply cap, and
+# a trial planned earlier keeps what it pinned (a plan without `per_reply_output_cap` used 2,048).
+PILOT_PER_REPLY_OUTPUT_CAP = 2048
+BUDGET_SETS = {
+    "pilot": {"budgets": copy.deepcopy(RUNNER["BUDGETS"]), "per_reply_output_cap": PILOT_PER_REPLY_OUTPUT_CAP},
+    "ceilings-2026-11-29": {"budgets": {
+        "investigator": dict(RUNNER["BUDGETS"]["investigator"], output_tokens=64_000),
+        "successor": dict(RUNNER["BUDGETS"]["successor"], output_tokens=24_000)}, "per_reply_output_cap": None},
+}
+DEVELOPMENT_BUDGET_SET = "ceilings-2026-11-29"
+BUDGETS = BUDGET_SETS[DEVELOPMENT_BUDGET_SET]["budgets"]
+
+
+def budget_set_of(split, name):
+    """The plan's budget set: named, or the development default; a sealed plan must name one."""
+    if name is None:
+        if split == "sealed":
+            raise HarnessError(f"a sealed plan must name its budget set (--budget-set {' or '.join(BUDGET_SETS)}); "
+                               "the preregistration chooses it")
+        name = DEVELOPMENT_BUDGET_SET
+    if name not in BUDGET_SETS:
+        raise HarnessError(f"unknown budget set {name!r}; known: {', '.join(BUDGET_SETS)}")
+    return name, copy.deepcopy(BUDGET_SETS[name])
 ROLE_BUDGET = {"investigator": "investigator", "successor": "successor", "reviewer": "investigator",
                "closer": "investigator"}
 INFERENCE = dict(RUNNER["INFERENCE"])
@@ -1364,7 +1392,9 @@ def session(run, phase, spec):
             tools = ([] if tool_limit else [SHELL_TOOL]) + ([SUBMIT] if spec["answer"] else [])
             turn += 1
             allowance = budget["output_tokens"] - counters["output_tokens"]
-            options = dict(INFERENCE, seed=run.assignment["block_seed"], num_predict=min(2048, allowance))
+            cap = run.trial.plan.get("per_reply_output_cap", PILOT_PER_REPLY_OUTPUT_CAP)
+            options = dict(INFERENCE, seed=run.assignment["block_seed"],
+                           num_predict=allowance if cap is None else min(cap, allowance))
             try:
                 response = run.backend.chat(run.assignment["model"], messages, tools, options, session_id,
                                             max(0.01, remaining()))
@@ -1854,6 +1884,7 @@ def harness_inputs(case_set):
 def make_plan(args):
     output = Path(args.output).resolve()
     refuse_development_environment(args.split)
+    budget_name, budget_set = budget_set_of(args.split, getattr(args, "budget_set", None))
     if args.split == "sealed":
         if output.is_relative_to(ROOT):
             raise HarnessError("a sealed trial directory must be outside the repository")
@@ -1976,7 +2007,8 @@ def make_plan(args):
                      "dev_set": case_set.dev_set, "include_reserve": case_set.include_reserve,
                      "reserve": case_set.reserve},
         "backend": backend_config, "models": args.model,
-        "inference": INFERENCE, "budgets": BUDGETS, "budget_input_meter": BUDGET_INPUT_METER,
+        "inference": INFERENCE, "budget_set": budget_name, "budgets": budget_set["budgets"],
+        "per_reply_output_cap": budget_set["per_reply_output_cap"], "budget_input_meter": BUDGET_INPUT_METER,
         "role_budgets": ROLE_BUDGET, "shell_seconds": SHELL_SECONDS,
         "shell_output_bytes": SHELL_BYTES,
         "prompts": {"system": SYSTEM, "investigate": INVESTIGATE, "resume": RESUME, "answer_format": ANSWER_FORMAT},
@@ -2713,6 +2745,53 @@ def fairness_self_test(binary, directory, sandbox, check):
     check("fairness_trial_verifies", verify(trial)["ok"])
 
 
+def budget_set_self_test(binary, directory, sandbox, check):
+    """bn-1il0: a development plan takes the output ceilings and no per-reply cap by default; a sealed
+    plan must name its budget set; `pilot` is the 038d6b1f budgets; the session's per-reply request
+    follows the plan."""
+    check("pilot_budget_set_is_the_pilot", BUDGET_SETS["pilot"]["budgets"] == RUNNER["BUDGETS"]
+          and BUDGET_SETS["pilot"]["per_reply_output_cap"] == 2048)
+    ceilings, pilot = BUDGET_SETS["ceilings-2026-11-29"]["budgets"], BUDGET_SETS["pilot"]["budgets"]
+    check("ceilings_raise_output_only", all(
+        ceilings[role]["output_tokens"] > pilot[role]["output_tokens"]
+        and {key: value for key, value in ceilings[role].items() if key != "output_tokens"}
+        == {key: value for key, value in pilot[role].items() if key != "output_tokens"} for role in pilot)
+          and ceilings["investigator"]["output_tokens"] == 64_000 and ceilings["successor"]["output_tokens"] == 24_000)
+    try:
+        budget_set_of("sealed", None)
+        check("sealed_plan_must_name_a_budget_set", False)
+    except HarnessError as error:
+        check("sealed_plan_must_name_a_budget_set", "--budget-set" in str(error), str(error))
+    check("sealed_plan_takes_a_named_set", budget_set_of("sealed", "pilot")[0] == "pilot")
+    args = argparse.Namespace(split="development", bin=binary, binary_commit=git_head(), output=str(directory),
+                              model=["dry-run-a"], seed=1405, backend="stub", backend_command=None, opened=None,
+                              trial_tasks=None, families_only=True, secondary=[], sandbox=sandbox, trace="none",
+                              adapter_sha256=[])
+    trial = Path(make_plan(args))
+    plan = read_json(trial / "plan.json")
+    check("development_plan_uses_the_ceilings", plan["budget_set"] == DEVELOPMENT_BUDGET_SET
+          and plan["budgets"] == ceilings and plan["per_reply_output_cap"] is None,
+          {key: plan.get(key) for key in ("budget_set", "budgets", "per_reply_output_cap")})
+    target = next(item for item in plan["assignments"] if item["task_type"] == "lookup")
+    seen = []
+    original = Stub.chat
+
+    def chat(self, model, messages, tools, options, session_id, timeout):
+        seen.append(options.get("num_predict"))
+        return original(self, model, messages, tools, options, session_id, timeout)
+    Stub.chat = chat
+    try:
+        run_trial(trial, only={target["id"]}, quiet=True)
+    finally:
+        Stub.chat = original
+    check("no_per_reply_cap", seen and seen[0] > PILOT_PER_REPLY_OUTPUT_CAP
+          and seen[0] <= ceilings["investigator"]["output_tokens"], seen[:3])
+    pinned = argparse.Namespace(**dict(vars(args), output=str(directory) + "-pilot", budget_set="pilot"))
+    plan = read_json(Path(make_plan(pinned)) / "plan.json")
+    check("pilot_set_plans_the_pilot_caps", plan["budget_set"] == "pilot" and plan["budgets"] == pilot
+          and plan["per_reply_output_cap"] == 2048)
+
+
 def operator_gates_self_test(trial, scratch, check):
     """A sealed plan or run refuses ADAPTER_DEBUG_DIR in the adapter's environment (a development
     trial does not), and --before-each stops a run before an assignment starts, or lets it run
@@ -3100,7 +3179,7 @@ def family_set_self_test(binary, scratch, sandbox, check):
                           backend_command=f"{shlex.quote(sys.executable)} -I {shlex.quote(str(adapter))}",
                           adapter_sha256=[sha_file(adapter)], opened=str(opened), trial_tasks=None,
                           families_only=True, family_set=A, spent_diagnostics=False, secondary=[],
-                          sandbox="bwrap", trace="strace", exploratory=None)
+                          sandbox="bwrap", trace="strace", exploratory=None, budget_set="pilot")
             values.update(changes)
             return argparse.Namespace(**values)
         index = ROOT / read_json(DEV_SETS[SPENT_DIAGNOSTICS] / "manifest.json")["trial_task_index"]
@@ -3264,6 +3343,7 @@ def self_test(binary, keep=None, sandbox="auto"):
         adapter_self_test(scratch, adapter, check)
         gated = budget_meter_self_test(binary, scratch / "budget-meter", sandbox, check)
         fairness_self_test(binary, scratch / "fairness", sandbox, check)
+        budget_set_self_test(binary, scratch / "budget-sets", sandbox, check)
         operator_gates_self_test(gated, scratch / "operator-gates", check)
         exploratory_self_test(binary, scratch / "exploratory", sandbox, check)
         trial_task_self_test(scratch / "trial-tasks", check)
@@ -3403,6 +3483,9 @@ def main():
                       help="development: plan only these arms (repeat)")
     plan.add_argument("--sandbox", choices=("auto", "bwrap", "none"), default="auto")
     plan.add_argument("--trace", choices=("auto", "strace", "none"), default="auto")
+    plan.add_argument("--budget-set", choices=sorted(BUDGET_SETS),
+                      help=f"the output, time, shell-call and input budgets (default for development: "
+                           f"{DEVELOPMENT_BUDGET_SET}; a sealed plan must name one)")
     plan.add_argument("--exploratory", metavar="REASON",
                       help="mark the plan exploratory, with this reason: it may use one model on the sealed split, "
                            "and it is never gate evidence")

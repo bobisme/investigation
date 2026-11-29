@@ -512,6 +512,58 @@ def secondary(rows):
 # --- Analysis ------------------------------------------------------------------------------------
 
 
+COST_OUTCOMES = ("output_tokens", "total_tokens", "wall_ms")
+
+
+def percentile(values, p):
+    """Linear interpolation between order statistics (type 7), or None."""
+    values = sorted(values)
+    if not values:
+        return None
+    position = (len(values) - 1) * p
+    low = int(position)
+    high = min(low + 1, len(values) - 1)
+    return values[low] + (values[high] - values[low]) * (position - low)
+
+
+def run_cost(row):
+    """A run's cost outcomes from its cost total: output tokens, total tokens (input as recorded, new plus
+    cached, and output) and wall time (investigator plus successor). None where a counter is missing."""
+    total = row.get("cost_total") or {}
+    output, given = total.get("output_tokens"), total.get("input_tokens")
+    return {"output_tokens": output, "total_tokens": None if output is None or given is None else output + given,
+            "wall_ms": total.get("wall_ms")}
+
+
+def cost_outcome(rows):
+    """Cost as its own outcome (bn-1il0), descriptive and never in the verdict: per arm, overall and per
+    model, the mean, p50 and p90 of each COST_OUTCOMES field over runs, the inv/notes ratio of means and
+    of medians, and the runs that ended budget_exhausted. Under budget ceilings a run is no longer cut
+    short for its cost, so cost differences show here instead of in accuracy."""
+    def arm_entry(members):
+        costs = [run_cost(row) for row in members]
+        entry = {"runs": len(members), "budget_exhausted": sum(row.get("status") == "budget_exhausted" for row in members)}
+        for field in COST_OUTCOMES:
+            values = [cost[field] for cost in costs if cost[field] is not None]
+            entry[field] = {"mean": mean(values) if values else None, "p50": percentile(values, 0.5),
+                            "p90": percentile(values, 0.9), "runs": len(values)}
+        return entry
+
+    def group(members):
+        arms = {arm: arm_entry([row for row in members if row["assignment"]["arm"] == arm]) for arm in ARMS}
+        ratios = {}
+        for field in COST_OUTCOMES:
+            inv, notes = arms["inv"][field], arms["notes"][field]
+            ratios[field] = {key: (inv[key] / notes[key] if inv[key] is not None and notes[key] else None)
+                             for key in ("mean", "p50")}
+        return {**arms, "ratio_inv_to_notes": ratios}
+    models = sorted({row["assignment"]["model"] for row in rows})
+    return {"definition": "per run: output_tokens; total_tokens = input_tokens (new + cached) + output_tokens; "
+                          "wall_ms = phase wall time; ratios are inv / notes of the means and of the medians",
+            "all": group(rows), "per_model": {model: group([row for row in rows if row["assignment"]["model"] == model])
+                                              for model in models}}
+
+
 def analyze_rows(graded, reconcile, gate, trial=None, seed=SEED, resamples=RESAMPLES, cost_fields=None):
     """The preregistered analysis on graded rows. Pure apart from reading run.json for a wall-time
     fallback when `trial` is given."""
@@ -547,6 +599,7 @@ def analyze_rows(graded, reconcile, gate, trial=None, seed=SEED, resamples=RESAM
             "threshold": WALL_RATIO_MAX, "rule_applies_to": "point ratio",
         },
         "verdict": decided,
+        "cost": cost_outcome(primary),
         "diagnostics": diagnostics(primary, families, groups, point, intervals, reconcile, fields),
         "secondary": secondary([row for row in graded if not row["assignment"].get("primary")]),
     }
@@ -645,6 +698,22 @@ def markdown(report):
         else:
             lines.append(f"| {twin} twin variant | {entry['families']} | {pct(entry['twin_variant_effect'])} | "
                          f"{interval_text(entry['twin_variant_effect_interval'])} |")
+    cost = report.get("cost")
+    if cost:
+        lines += ["", "## Cost (descriptive, not in the verdict)", "",
+                  "| Group | Arm | Runs | Output tokens p50/p90 | Total tokens p50/p90 | Wall s mean | Exhausted |",
+                  "|---|---|---|---|---|---|---|"]
+        number = lambda value: "n/a" if value is None else f"{value:,.0f}"  # noqa: E731
+        for name, entry in [("all", cost["all"])] + list(cost["per_model"].items()):
+            for arm in ARMS:
+                e = entry[arm]
+                wall = None if e["wall_ms"]["mean"] is None else e["wall_ms"]["mean"] / 1000
+                lines.append(f"| {name} | {arm} | {e['runs']} | {number(e['output_tokens']['p50'])}/"
+                             f"{number(e['output_tokens']['p90'])} | {number(e['total_tokens']['p50'])}/"
+                             f"{number(e['total_tokens']['p90'])} | {number(wall)} | {e['budget_exhausted']} |")
+            r = entry["ratio_inv_to_notes"]
+            lines.append(f"| {name} | inv/notes (mean) | | {plain(r['output_tokens']['mean'])} | "
+                         f"{plain(r['total_tokens']['mean'])} | {plain(r['wall_ms']['mean'])} | |")
     lines += ["", "Statuses: " + "; ".join(f"{arm} {d['statuses'][arm]}" for arm in ARMS),
               f"Deviations: {d['deviations']['count']} "
               + json.dumps({kind: entry["count"] for kind, entry in d["deviations"]["by_kind"].items()}),

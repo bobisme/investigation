@@ -527,6 +527,7 @@ def summarize(rows):
         "paired": paired_analysis(primary),
         "secondary": a["secondary"](secondary)["rows"] if secondary else [],
         "by_task_model_arm": task_table(rows),
+        "cost": a["cost_outcome"](primary) if primary else None,
     }
 
 
@@ -552,6 +553,9 @@ def task_table(rows):
                            for row, fact in zip(members, facts))
         graded = [row for row in members if row.get("answer_grade") is not None]
         mechanics = [row["mechanics_passed"] for row in members if row.get("mechanics_passed") is not None]
+        costs = [a["run_cost"](row) for row in members]
+        outputs = [cost["output_tokens"] for cost in costs if cost["output_tokens"] is not None]
+        walls = [cost["wall_ms"] for cost in costs if cost["wall_ms"] is not None]
         out.append({
             "task": task, "model": model, "arm": arm, "runs": len(members),
             "mean_accuracy": mean([a["accuracy"](row) for row in graded]) if graded else None,
@@ -566,6 +570,8 @@ def task_table(rows):
             "nudged_runs": sum(bool(fact.get("nudges")) for fact in facts),
             "reruns": sum(bool(fact.get("rerun")) for fact in facts),
             "infrastructure_failures": sum(bool(fact.get("infrastructure_failure")) for fact in facts),
+            "output_tokens_p50": a["percentile"](outputs, 0.5), "output_tokens_p90": a["percentile"](outputs, 0.9),
+            "wall_s_mean": mean(walls) / 1000 if walls else None,
         })
     return out
 
@@ -720,6 +726,26 @@ def model_arm_table(summary):
     return lines
 
 
+def cost_lines(cost):
+    """Cost as its own outcome (bn-1il0): per model and arm, output and total tokens and wall time per
+    run, with the inv/notes ratios of the means; exhaustion is in the statuses."""
+    if not cost:
+        return []
+    lines = ["", "| cost | arm | runs | out tok p50/p90 | total tok p50/p90 | wall s mean | exhausted |",
+             "|---|---|---|---|---|---|---|"]
+    for name, entry in [*cost["per_model"].items(), ("all", cost["all"])]:
+        for arm in ARMS:
+            e = entry[arm]
+            wall = None if e["wall_ms"]["mean"] is None else e["wall_ms"]["mean"] / 1000
+            lines.append(f"| {name} | {arm} | {e['runs']} | {num(e['output_tokens']['p50'], 0)}/"
+                         f"{num(e['output_tokens']['p90'], 0)} | {num(e['total_tokens']['p50'], 0)}/"
+                         f"{num(e['total_tokens']['p90'], 0)} | {num(wall, 0)} | {e['budget_exhausted']} |")
+        r = entry["ratio_inv_to_notes"]
+        lines.append(f"| {name} | inv/notes | | {num(r['output_tokens']['mean'], 2)} | {num(r['total_tokens']['mean'], 2)} "
+                     f"| {num(r['wall_ms']['mean'], 2)} | |")
+    return lines
+
+
 def paired_lines(paired):
     if not paired:
         return ["Paired inv−notes: n/a (no cell has both arms)."]
@@ -742,7 +768,7 @@ def markdown(report):
              f"Binary {binary.get('commit') or 'unrecorded'}" + (" (dirty)" if binary.get("dirty") else "")
              + f"; backend {meta['backend']}" + (f" `{meta['adapter']}`" if meta.get("adapter") else "")
              + f"; {len(meta.get('lanes') or [])} lanes; wall clock {clock(meta.get('times'))}.", ""]
-    lines += model_arm_table(summary) + [""] + paired_lines(summary["paired"])
+    lines += model_arm_table(summary) + [""] + paired_lines(summary["paired"]) + cost_lines(summary.get("cost"))
     if summary.get("secondary"):
         lines += ["", "| secondary | arm | planned | accuracy | statuses |", "|---|---|---|---|---|"]
         for row in summary["secondary"]:
@@ -751,14 +777,17 @@ def markdown(report):
                          f"{statuses_text(row['statuses'])} |")
     if summary.get("by_task_model_arm"):
         lines += ["", "| task | model | arm | runs | accuracy | acc. w/o infra | mechanics | statuses | exhausted "
-                      "(by budget) | IO errors (runs) | nudges (runs) | reruns | infra failures |",
-                  "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+                      "(by budget) | IO errors (runs) | nudges (runs) | reruns | infra failures | out tok p50/p90 | "
+                      "wall s |",
+                  "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for row in summary["by_task_model_arm"]:
             exhausted = " ".join(f"{name} {count}" for name, count in row["exhausted"].items()) or "-"
             lines.append(f"| {row['task']} | {row['model']} | {row['arm']} | {row['runs']} | {pct(row['mean_accuracy'])} | "
                          f"{pct(row['mean_accuracy_without_infra'])} | {row['mechanics_passed'] or '-'} | "
                          f"{statuses_text(row['statuses'])} | {exhausted} | {row['io_errors']} ({row['io_error_runs']}) | "
-                         f"{row['nudges']} ({row['nudged_runs']}) | {row['reruns']} | {row['infrastructure_failures']} |")
+                         f"{row['nudges']} ({row['nudged_runs']}) | {row['reruns']} | {row['infrastructure_failures']} | "
+                         f"{num(row.get('output_tokens_p50'), 0)}/{num(row.get('output_tokens_p90'), 0)} | "
+                         f"{num(row.get('wall_s_mean'), 0)} |")
     comparison = report.get("comparison")
     if comparison:
         lines += ["", f"### Against baseline `{comparison['baseline_name']}` ({comparison['shared_runs']} shared runs; "
@@ -883,6 +912,8 @@ def plan_command(args, meta, trial, binary, backend):
     command = [sys.executable, "-B", str(HARNESS_PATH), "plan", "--split", "development", "--dev-set", meta["dev_set"],
                "--bin", str(binary), "--binary-commit", meta["binary"]["commit_label"], "--output", str(trial),
                "--seed", str(meta["seed"]), "--sandbox", args.sandbox]
+    if meta.get("budget_set"):
+        command += ["--budget-set", meta["budget_set"]]
     for model in meta["models"]:
         command += ["--model", model]
     if args.backend == "stub":
@@ -967,6 +998,7 @@ def command_run(args):
                                  {"families": args.families, "subset_seed": args.subset_seed} if args.families else
                                  {"all": True}),
             "models": models, "hosts": hosts, "arms": arms, "variants": variants, "tasks": tasks, "seed": args.seed,
+            "budget_set": getattr(args, "budget_set", None),
             "backend": args.backend, "backend_argv": backend,
             "adapter": None if backend is None else (args.backend_command or str(Path(args.adapter).expanduser())),
             "binary": state, "trial": str(trial),
@@ -1123,6 +1155,8 @@ def main(argv=None):
     run.add_argument("--variants", default="original,twin")
     run.add_argument("--tasks", default="", help=f"also plan: all, tasks (5-10) or any of {', '.join(TASK_CHOICES)}")
     run.add_argument("--seed", type=int, default=1, help="the plan's schedule seed")
+    run.add_argument("--budget-set", help="the plan's budget set (release-trial.py plan --budget-set); default "
+                                          "the harness's development set")
     run.add_argument("--name", help="the trial's name (default: UTC time and commit)")
     run.add_argument("--lanes", type=int, default=2)
     run.add_argument("--backend", choices=("command", "stub"), default="command",
