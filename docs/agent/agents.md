@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v8 -->
+<!-- inv.agent-instructions.v9 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -71,26 +71,49 @@ Main loop (not a mandatory sequence):
    and record a bounded `retrospective.record` whose lessons cite digest items
    or record IDs; the same transaction can close the case. Never invent a
    failure. A small or abandoned case can waive it with a reason.
-10. Leave a bounded brief so another agent can resume from committed facts.
+10. Leave a bounded record and one brief so another agent can resume from
+    committed facts.
 
-Writes: `investigation schema OP` describes an operation with a minimal
-example, and `investigation schema --list` lists them. Submit one atomic
-transaction with `investigation record --input FILE` (`-` reads stdin).
-Common single writes have their own commands, each with `--help`:
+What to record: the observations that decide the question, each with its
+caveats (`--limitations`) and `--validity valid` once you have checked the
+reading; the explanations or options still in play; how the evidence bears
+on each; and a bounded conclusion with its scope. The goal is a record a
+successor can resume from, not a transcript of every step.
+
+Write in batches. Put one command per line in a file, as you would type it
+after `investigation`, and run `investigation batch FILE` (or pipe the lines
+to it on stdin). Start a line with a label such as `o1:` and name
+that item in later lines as `@o1`:
+
+```
+o1: observation add 'Migration 0042 failed' --source SOURCE_ID --quote 'migration 0042 failed' --validity valid --limitations '["One run of the log"]'
+h1: hypothesis add 'The migration ran twice' --falsifier 'Only one run is logged'
+assessment add @h1 --relation supports --evidence @o1 --reason 'The column already existed'
+conclusion add 'Migration 0042 broke the deploy' --support @o1 --scope 'The 14:02 deploy' --significance 'Fix it before redeploying'
+```
+
+Every line is checked before anything is written; if one is refused,
+nothing is written and the refusal names the line. The receipt lists the ID
+of each item. A write needs no brief after it: run `investigation brief`
+once, when you finish or hand off.
+
+Commands, each with `--help`:
 `investigation observation add 'TEXT' --source SOURCE_ID --quote 'EXACT TEXT'`,
 `investigation hypothesis add 'TEXT'`,
 `assessment add HYP_ID --relation supports --evidence OBS_ID --reason 'WHY'`,
-`option add`, `option criterion`, `option compare`, `conclusion add`,
-`decision propose` and `investigation note add 'TEXT'`; `observation list`,
-`hypothesis list`, `assessment list` and `conclusion list` print the IDs.
-Relations: supports, contradicts (evidence against the subject),
+`conclusion add`, `conclusion amend`, `option add`, `option criterion`,
+`option compare`, `decision propose` and `note add 'TEXT'`; `observation
+list`, `hypothesis list`, `assessment list` and `conclusion list` print the
+IDs. Relations: supports, contradicts (evidence against the subject),
 non_diagnostic (bears on neither side), inconclusive (cannot tell). An
 observation records validity unknown unless you pass `--validity valid`, and
-only a valid one can support or contradict: check the reading first, or
-record it later with `observation correct OBS_ID --validity valid --reason WHY`.
-To write several records in one call, put the operations in one JSON file
-and run `investigation record --input FILE`; a write needs no brief after
-it, and one brief at the end is enough. Read every receipt.
+only a valid one can support or contradict; record it later with
+`observation correct OBS_ID --validity valid --reason WHY`. Limitations and
+validity belong to observations; a conclusion takes caveats as `--caveat` or
+`--limitations`. `investigation schema NOUN` lists a noun's operations and
+`investigation schema OP` an operation's fields; an operation with no
+command is written as a JSON transaction with `investigation record --input
+FILE`. Read every receipt.
 After a lost or uncertain response, run `investigation receipt KEY` or resend
 the same request with the same command ID, never a new one. On a revision
 conflict, read the current record and reassess; do not overwrite it.

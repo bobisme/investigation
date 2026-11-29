@@ -248,11 +248,24 @@ fn current<'a>(
             )
         })?;
     if record.reference() != expected {
+        // bn-fvt3: the conflict named no record and had no repair, so
+        // agents re-sent the same envelope.
+        let current = record.reference().revision;
         let mut conflict = failure(
             ErrorCode::RevisionConflict,
             path,
-            "The record changed. Inspect its current revision.",
-        );
+            format!(
+                "{} changed: this cites revision {}, and the current one is {current}. Read it, then cite revision {current} if the judgment still holds.",
+                expected.id, expected.revision
+            ),
+        )
+        .with_argv(vec![
+            PROGRAM_NAME.into(),
+            "show".into(),
+            expected.id.to_string(),
+            "--depth".into(),
+            "summary".into(),
+        ]);
         conflict.error.expected = Some(json!(expected.revision));
         conflict.error.actual = Some(json!(record.reference().revision));
         conflict.error.retry = Some("reassess".into());

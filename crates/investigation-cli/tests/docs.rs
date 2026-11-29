@@ -157,9 +157,20 @@ fn a_cold_reader_can_run_every_command_of_the_agent_instructions_in_order() {
         if after_init && !argv.iter().any(|w| w == "--workspace") {
             argv.splice(1..1, ["--workspace".to_owned(), "./casework".to_owned()]);
         }
+        // A batch reads its lines from FILE: the reader writes one first.
+        let batch = argv.iter().any(|w| w == "batch");
+        if batch {
+            fs::write(
+                cwd.join("writes.txt"),
+                "n1: note add 'Check the timeout'\nhypothesis add 'The pool is exhausted'\n",
+            )
+            .unwrap();
+        }
         for (index, word) in argv.clone().iter().enumerate() {
             let previous = index.checked_sub(1).map(|i| argv[i].as_str());
             argv[index] = match (previous, word.as_str()) {
+                (Some("batch"), "FILE") if batch => "writes.txt".to_owned(),
+                (_, "NOUN") => "observation".to_owned(),
                 (_, "QUESTION") => "Why did requests time out?".to_owned(),
                 (Some("--source"), "ID") => source.clone(),
                 (_, "SOURCE_ID") => source.clone(),
@@ -197,9 +208,11 @@ fn a_cold_reader_can_run_every_command_of_the_agent_instructions_in_order() {
         ran.push(shown);
     }
     assert!(ran.len() >= 15, "{ran:#?}");
-    // `source read --selector-file` and `record --input`, twice: once for
-    // any write and once for several writes in one call (v8).
-    assert_eq!(skipped.len(), 3, "{skipped:#?}");
+    // `source read --selector-file` and `record --input`, for an operation
+    // with no command; several writes in one call are a batch (v9), which
+    // runs.
+    assert_eq!(skipped.len(), 2, "{skipped:#?}");
+    assert!(ran.iter().any(|c| c.contains(" batch FILE")), "{ran:#?}");
     assert!(
         ran.iter().any(|c| c.contains(" observation add ")),
         "{ran:#?}"

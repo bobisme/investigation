@@ -191,7 +191,7 @@ fn catalog_shortcuts_use_the_same_validated_envelopes_and_receipts() {
     let key = receipt["command_id"].as_str().unwrap();
     assert_eq!(
         String::from_utf8(command.stderr).unwrap(),
-        format!("command_id: {key}\n")
+        format!("command_id: {key} (if the result is lost: investigation receipt {key})\n")
     );
     let recovered = run(root, &["receipt", key, "--actor", ACTOR, "--json"], None, 0);
     assert_eq!(receipt["transaction_id"], recovered["transaction_id"]);

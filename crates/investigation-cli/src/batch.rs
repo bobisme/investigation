@@ -1,0 +1,660 @@
+//! `investigation batch [FILE|-]` (bn-2kek): several noun-command writes in one
+//! call and one transaction.
+//!
+//! After bn-3dri, investigators opened a case in most runs but wrote one record
+//! per call: 22 CLI calls a run, and 17 of 96 haiku runs out of output.
+//! `record --input` writes several operations at once, but as JSON envelopes,
+//! and only 8 calls in 384 runs used it. A batch takes the commands agents
+//! already write, one per line:
+//!
+//! ```text
+//! o1: observation add 'Migration 0042 failed' --source src-1 --quote 'migration 0042 failed' --validity valid
+//! h1: hypothesis add 'The migration ran twice'
+//! assessment add @h1 --relation supports --evidence @o1 --reason 'The log shows two runs'
+//! ```
+//!
+//! A line may start with a label (`o1:`); a later line names that item as
+//! `@o1`, or by its line number, `@1`. The lines are parsed with the live
+//! command tree, built with the same code as each command alone, validated
+//! together and committed atomically with one receipt.
+
+use std::path::Path;
+
+use investigation_core::{
+    PROGRAM_NAME,
+    catalog::{ShortcutTarget, shortcuts as shortcut_specs, standard_catalog},
+    command::{Command as RecordCommand, Operation, RevisionRef},
+    identity::Kind,
+    wire::{ErrorCode, ErrorDetail, Failure},
+};
+use investigation_store::Store;
+use serde_json::{Value, json};
+
+use crate::{
+    Global, Output, read_input, receipt_output,
+    selection::{select_actor, select_case},
+    shortcuts::{self, BatchRefs, NEW_QUESTION},
+    with_workspace_repair,
+};
+
+/// The most command lines one batch takes.
+const MAX_LINES: usize = 200;
+
+/// Each creating operation and the kind of record it creates, so a later
+/// line's `@LABEL` can be checked against the kind its flag takes.
+const CREATES: &[(&str, Kind)] = &[
+    ("observation.add", Kind::Observation),
+    ("hypothesis.create", Kind::Hypothesis),
+    ("option.create", Kind::Option),
+    ("criterion.create", Kind::Criterion),
+    ("comparison.add", Kind::Comparison),
+    ("assessment.add", Kind::Assessment),
+    ("conclusion.create", Kind::Conclusion),
+    ("decision.propose", Kind::Decision),
+    ("annotation.add", Kind::Annotation),
+];
+
+/// Root options a line may repeat from a single command; the batch's own
+/// values apply. Valued ones take the next word.
+const VALUED_GLOBALS: &[&str] = &["--workspace", "--case", "--actor", "--format", "--session"];
+const FLAG_GLOBALS: &[&str] = &[
+    "--read-only",
+    "--no-color",
+    "--no-pager",
+    "-q",
+    "--quiet",
+    "-v",
+    "-vv",
+    "-vvv",
+];
+
+pub(crate) const AFTER_HELP: &str = "\
+Use a batch for more than one write. One command per line, as you would type it
+after investigation; the case, workspace and actor come from the batch command.
+Start a line with a label (o1:) and refer to that item in later lines as @o1, or
+by line number as @1. Blank lines and lines starting with # are skipped. Every
+line is checked before anything is written, and all of them commit together
+with one receipt; if one line is refused, nothing is written.
+
+Record what decides the question, with its caveats: the observations an answer
+rests on, the explanations still in play, and how the evidence bears on them.
+Then run brief once, at the end.
+
+A batch file:
+  o1: observation add 'Migration 0042 failed' --source <SOURCE_ID> --quote 'migration 0042 failed' --validity valid --limitations '[\"One run of the log\"]'
+  h1: hypothesis add 'The migration ran twice' --falsifier 'Only one run is logged'
+  assessment add @h1 --relation supports --evidence @o1 --reason 'The log shows the column already existed'
+  conclusion add 'Migration 0042 broke the deploy' --support @o1 --scope 'The 14:02 deploy' --significance 'Fix it before redeploying'
+
+Examples:
+  investigation --workspace ./casework batch writes.txt
+  investigation --workspace ./casework batch writes.txt --dry-run";
+
+/// One command line of the batch.
+struct Line {
+    /// Its 1-based number among the command lines, for `@N`.
+    number: usize,
+    /// The line as given, for messages.
+    text: String,
+    label: Option<String>,
+    words: Vec<String>,
+}
+
+pub(crate) fn run(
+    store: &mut Store,
+    global: &Global,
+    input: &Path,
+    command_id: Option<String>,
+    print_envelope: bool,
+    announce: bool,
+) -> Result<Output, Failure> {
+    let bytes = read_input(input)?;
+    let text = String::from_utf8(bytes).map_err(|_| {
+        Failure::new(ErrorCode::InvalidInput, "The batch is not UTF-8 text.").at("FILE")
+    })?;
+    let lines = lines(&text)?;
+    let actor = select_actor(store.workspace(), global.actor.as_ref(), None)?;
+    let case = select_case(store, global.case.as_deref())?;
+    let generated = command_id.is_none();
+    let command_id = command_id.unwrap_or_else(shortcuts::generated_command_id);
+    let earlier = shortcuts::earlier_commit(store, &actor, &command_id, generated)?;
+    let batch = BatchRefs::default();
+    let catalog = standard_catalog();
+    let mut operations: Vec<Operation> = Vec::new();
+    let mut preconditions: Vec<RevisionRef> = Vec::new();
+    // The line of each operation, by index; the question a line records
+    // first has the line that needed it.
+    let mut line_of: Vec<usize> = Vec::new();
+    let mut question_wording = None;
+    let mut notes_on_case = Vec::new();
+    let mut refusals: Vec<ErrorDetail> = Vec::new();
+    for line in &lines {
+        let result = (|| -> Result<(), Failure> {
+            if let Some(label) = &line.label
+                && batch.labels.borrow().contains_key(label)
+            {
+                return Err(Failure::new(
+                    ErrorCode::InvalidInput,
+                    format!("{label}: labels an earlier line too; give each item its own label."),
+                ));
+            }
+            let (parsed, operation) = parse_line(store, case, line)?;
+            let built = shortcuts::build_operation_payload(
+                store,
+                operation,
+                &parsed,
+                &earlier,
+                Some(&batch),
+            )?;
+            catalog
+                .get(operation)
+                .expect("a shortcut targets a catalog operation")
+                .validate_payload(&built.payload)
+                .map_err(|mut failure| {
+                    // A field typed as a committed revision takes no client
+                    // reference, so an item of this batch cannot go there.
+                    if line.words.iter().any(|word| word.starts_with('@')) {
+                        failure.error.message.push_str(
+                            " An @ item of this batch works only where the field takes a new \
+                             record; this field needs a committed ID, so write this line in a \
+                             later batch with the ID this one prints.",
+                        );
+                    }
+                    failure
+                })?;
+            let created = CREATES
+                .iter()
+                .find(|(op, _)| *op == operation)
+                .map(|(_, kind)| *kind);
+            let client_ref = match (&line.label, created) {
+                (Some(label), None) => {
+                    return Err(Failure::new(
+                        ErrorCode::InvalidInput,
+                        format!(
+                            "{label}: labels an item a line creates; {operation} creates none. \
+                             Drop the label."
+                        ),
+                    ));
+                }
+                (Some(label), Some(_)) => Some(format!("batch-{label}")),
+                (None, Some(_)) => Some(format!("batch-line-{}", line.number)),
+                (None, None) => None,
+            };
+            if let Some(question) = built.question
+                && !batch.question_queued.get()
+            {
+                question_wording = question["wording"].as_str().map(str::to_owned);
+                operations.push(Operation {
+                    op: "question.create".to_owned(),
+                    client_ref: Some(NEW_QUESTION.to_owned()),
+                    payload: question,
+                    extensions: None,
+                });
+                line_of.push(line.number);
+                batch.question_queued.set(true);
+            }
+            if operation == "annotation.add" && !parsed.values.contains_key("on") {
+                notes_on_case.push(line.number);
+            }
+            for precondition in built.preconditions {
+                if !preconditions.contains(&precondition) {
+                    preconditions.push(precondition);
+                }
+            }
+            operations.push(Operation {
+                op: operation.to_owned(),
+                client_ref: client_ref.clone(),
+                payload: built.payload,
+                extensions: None,
+            });
+            line_of.push(line.number);
+            if let (Some(client_ref), Some(kind)) = (client_ref, created) {
+                let mut labels = batch.labels.borrow_mut();
+                if let Some(label) = &line.label {
+                    labels.insert(label.clone(), (client_ref.clone(), kind));
+                }
+                labels.insert(line.number.to_string(), (client_ref, kind));
+            }
+            Ok(())
+        })();
+        if let Err(failure) = result {
+            refusals.push(at_line(*failure.error, line));
+        }
+    }
+    if let Some(first) = refusals.first().cloned() {
+        let mut failure = Failure::new(first.code, first.message.clone());
+        *failure.error = first;
+        failure.error.additional_errors = refusals.into_iter().skip(1).collect();
+        return Err(with_workspace_repair(store.workspace(), failure));
+    }
+    let request = RecordCommand {
+        schema_version: investigation_core::command::CommandVersion::V1,
+        command_id: command_id.clone(),
+        case_id: Some(case),
+        actor: actor.clone(),
+        actor_descriptor: None,
+        preconditions,
+        operations,
+        session: crate::inherited_trust::select_session(global)?,
+        human_confirmation: None,
+    };
+    let envelope = serde_json::to_value(&request).expect("batch envelope serializes");
+    let bytes = serde_json::to_vec(&envelope).expect("batch envelope serializes");
+    let _ = RecordCommand::parse(&bytes)?;
+    if print_envelope {
+        return Ok(Output::new(
+            envelope.clone(),
+            serde_json::to_string_pretty(&envelope).expect("envelope serializes"),
+        ));
+    }
+    if announce && generated {
+        shortcuts::announce_generated_id(&command_id)?;
+    }
+    let mut receipt = store
+        .record(&bytes)
+        .map_err(|failure| shortcuts::validity_repair(store, failure, &envelope, &actor))
+        .map_err(|failure| with_workspace_repair(store.workspace(), failure))
+        .map_err(|failure| by_line(failure, &line_of, &lines))?;
+    if let Some(wording) = &question_wording {
+        receipt.warnings.push(format!(
+            "The case had no open question, so this batch also recorded one from the case title: {wording:?}. Name another with --question."
+        ));
+    }
+    for number in notes_on_case {
+        receipt.warnings.push(format!(
+            "Line {number}: --on was omitted, so the note is on the case {case}."
+        ));
+    }
+    let labels: serde_json::Map<String, Value> = receipt
+        .created
+        .iter()
+        .filter_map(|change| {
+            let name = change.client_ref.as_deref()?.strip_prefix("batch-")?;
+            let name = name
+                .strip_prefix("line-")
+                .map_or(name.to_owned(), |n| n.to_owned());
+            Some((name, json!(change.id)))
+        })
+        .collect();
+    let mut output = receipt_output(store.workspace(), receipt);
+    if !labels.is_empty() {
+        let listed: Vec<String> = labels
+            .iter()
+            .map(|(name, id)| format!("@{name} {}", id.as_str().unwrap_or_default()))
+            .collect();
+        let at = output.text.rfind("\nNext: ").unwrap_or(output.text.len());
+        output
+            .text
+            .insert_str(at, &format!("\nItems: {}", listed.join(", ")));
+        output.value["items"] = Value::Object(labels);
+    }
+    if let Some(at) = output.text.rfind("\nNext: ") {
+        output.text.truncate(at);
+        output.text.push_str(
+            "\nNext: more writes in another batch, or brief once, when you finish or hand off.",
+        );
+    }
+    Ok(output)
+}
+
+/// The command lines: blank lines and `#` comments skipped, a line ending
+/// in a backslash joined to the next.
+fn lines(text: &str) -> Result<Vec<Line>, Failure> {
+    let mut out = Vec::new();
+    let mut pending = String::new();
+    for raw in text.lines() {
+        let raw = raw.trim_end();
+        if let Some(head) = raw.strip_suffix('\\') {
+            pending.push_str(head);
+            pending.push(' ');
+            continue;
+        }
+        pending.push_str(raw);
+        let line = std::mem::take(&mut pending);
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let number = out.len() + 1;
+        let (label, rest) = split_label(line);
+        let words = split_words(rest).map_err(|message| {
+            Failure::new(ErrorCode::InvalidInput, format!("Line {number}: {message}"))
+        })?;
+        out.push(Line {
+            number,
+            text: line.to_owned(),
+            label,
+            words,
+        });
+    }
+    if !pending.trim().is_empty() {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            "The batch ends in a backslash: the last line continues past the end.",
+        ));
+    }
+    if out.is_empty() {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            "The batch has no command lines. Write one command per line, for example: \
+             observation add 'TEXT' --source SOURCE_ID --quote 'EXACT TEXT'",
+        ));
+    }
+    if out.len() > MAX_LINES {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            format!(
+                "The batch has {} command lines; one batch takes at most {MAX_LINES}.",
+                out.len()
+            ),
+        ));
+    }
+    Ok(out)
+}
+
+/// `o1: observation add ...` → (`o1`, `observation add ...`). A label is a
+/// letter, then letters, digits, `_` or `-`, then a colon and a space.
+fn split_label(line: &str) -> (Option<String>, &str) {
+    if let Some((head, rest)) = line.split_once(": ")
+        && head.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        && head
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return (Some(head.to_owned()), rest.trim_start());
+    }
+    (None, line)
+}
+
+/// Shell-style words: single quotes keep everything, double quotes take
+/// `\"`, `\\`, `\$` and `` \` `` escapes, a backslash outside quotes escapes the
+/// next character. No expansion of any kind.
+fn split_words(line: &str) -> Result<Vec<String>, String> {
+    let mut words = Vec::new();
+    let mut word = String::new();
+    let mut in_word = false;
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\'' => {
+                in_word = true;
+                loop {
+                    match chars.next() {
+                        Some('\'') => break,
+                        Some(c) => word.push(c),
+                        None => return Err("a single quote is not closed".to_owned()),
+                    }
+                }
+            }
+            '"' => {
+                in_word = true;
+                loop {
+                    match chars.next() {
+                        Some('"') => break,
+                        Some('\\') => match chars.next() {
+                            Some(c @ ('"' | '\\' | '$' | '`')) => word.push(c),
+                            Some(c) => {
+                                word.push('\\');
+                                word.push(c);
+                            }
+                            None => return Err("a double quote is not closed".to_owned()),
+                        },
+                        Some(c) => word.push(c),
+                        None => return Err("a double quote is not closed".to_owned()),
+                    }
+                }
+            }
+            '\\' => {
+                in_word = true;
+                if let Some(c) = chars.next() {
+                    word.push(c);
+                }
+            }
+            c if c.is_whitespace() => {
+                if in_word {
+                    words.push(std::mem::take(&mut word));
+                    in_word = false;
+                }
+            }
+            c => {
+                in_word = true;
+                word.push(c);
+            }
+        }
+    }
+    if in_word {
+        words.push(word);
+    }
+    Ok(words)
+}
+
+/// Parse one line with the live tree: the noun command and its operation.
+fn parse_line(
+    store: &mut Store,
+    case: investigation_core::identity::Id,
+    line: &Line,
+) -> Result<(shortcuts::ParsedShortcut, &'static str), Failure> {
+    let mut words: &[String] = &line.words;
+    // A line copied from a single command may keep the program name.
+    if words
+        .first()
+        .is_some_and(|word| word == PROGRAM_NAME || word.ends_with("/investigation"))
+    {
+        words = &words[1..];
+    }
+    let mut kept = Vec::new();
+    let mut line_case = None;
+    let mut index = 0;
+    while index < words.len() {
+        let word = &words[index];
+        let (name, inline) = match word.split_once('=') {
+            Some((name, value)) if name.starts_with("--") => (name, Some(value.to_owned())),
+            _ => (word.as_str(), None),
+        };
+        if VALUED_GLOBALS.contains(&name) {
+            let value = match inline {
+                Some(value) => value,
+                None => {
+                    index += 1;
+                    words.get(index).cloned().unwrap_or_default()
+                }
+            };
+            if name == "--case" {
+                line_case = Some(value);
+            }
+        } else if FLAG_GLOBALS.contains(&word.as_str()) {
+        } else {
+            kept.push(word.clone());
+        }
+        index += 1;
+    }
+    if let Some(selector) = line_case
+        && select_case(store, Some(&selector))? != case
+    {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            format!(
+                "--case {selector} names another case; every line of a batch writes to the \
+                 batch's case {case}. Run a separate batch for the other case."
+            ),
+        )
+        .at("--case"));
+    }
+    let args: Vec<String> = std::iter::once(PROGRAM_NAME.to_owned())
+        .chain(kept)
+        .collect();
+    let root = crate::help_teach::command_tree();
+    let mut matches = match root.clone().try_get_matches_from(&args) {
+        Ok(matches) => matches,
+        Err(error) => {
+            let os: Vec<std::ffi::OsString> = args.iter().map(Into::into).collect();
+            if let Some(failure) = crate::first_use::parse_repair(&error, &root, &os) {
+                return Err(failure);
+            }
+            let rendered = error.render().to_string();
+            let first = rendered
+                .lines()
+                .find(|line| !line.trim().is_empty())
+                .unwrap_or("the line does not parse")
+                .trim_start_matches("error: ")
+                .to_owned();
+            return Err(Failure::new(ErrorCode::InvalidInput, first));
+        }
+    };
+    let path = command_path(&matches);
+    let parsed = shortcuts::from_matches(&mut matches).ok_or_else(|| {
+        Failure::new(
+            ErrorCode::InvalidInput,
+            format!(
+                "`{path}` is not a write a batch holds. A batch holds the noun writes: \
+                 observation, hypothesis, option, assessment, conclusion, decision, note and \
+                 case commands. Run reads such as brief or show on their own."
+            ),
+        )
+    })?;
+    let spec = shortcut_specs()
+        .iter()
+        .find(|spec| {
+            spec.path
+                .iter()
+                .copied()
+                .eq(parsed.path.iter().map(String::as_str))
+        })
+        .expect("a parsed shortcut has a descriptor");
+    let operation = match spec.target {
+        ShortcutTarget::Operation(operation) => operation,
+        ShortcutTarget::Ingest => {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                "source add retains a file and cannot be part of a batch. Run it first, on its \
+                 own; its receipt prints the source ID the batch's observations quote.",
+            ));
+        }
+    };
+    if operation == "case.create" {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            "case new opens another case and cannot be part of a batch.",
+        ));
+    }
+    for (flag, given) in [
+        ("--print-envelope", parsed.print_envelope),
+        ("--dry-run", parsed.dry_run),
+        ("--command-id", parsed.command_id.is_some()),
+    ] {
+        if given {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                format!("{flag} applies to the whole batch: pass it to batch, not to a line."),
+            )
+            .at(flag));
+        }
+    }
+    let mut parsed = parsed;
+    parsed.global.case = Some(case.to_string());
+    Ok((parsed, operation))
+}
+
+/// The subcommand words of parsed matches, for messages.
+fn command_path(matches: &clap::ArgMatches) -> String {
+    let mut words = Vec::new();
+    let mut current = matches;
+    while let Some((name, sub)) = current.subcommand() {
+        words.push(name.to_owned());
+        current = sub;
+    }
+    words.join(" ")
+}
+
+/// A refusal of one line, with the line named in its message.
+fn at_line(mut detail: ErrorDetail, line: &Line) -> ErrorDetail {
+    detail.message = format!(
+        "Line {} ({}): {}",
+        line.number,
+        shorten(&line.text),
+        detail.message
+    );
+    // A repair written as a single command cannot carry the batch's @ items:
+    // the message says what to change in the line instead.
+    if detail
+        .repair
+        .as_ref()
+        .and_then(|repair| repair.argv.as_ref())
+        .is_some_and(|argv| argv.iter().any(|word| word.starts_with('@')))
+    {
+        detail.repair = None;
+    }
+    detail
+}
+
+/// The first words of a line, for a message.
+fn shorten(text: &str) -> String {
+    let words: Vec<&str> = text.split_whitespace().take(4).collect();
+    let mut short = words.join(" ");
+    if text.split_whitespace().count() > 4 {
+        short.push_str(" …");
+    }
+    short
+}
+
+/// A commit refusal, with the line of each refused operation named.
+fn by_line(mut failure: Failure, line_of: &[usize], lines: &[Line]) -> Failure {
+    let name = |detail: &mut ErrorDetail| {
+        let Some(index) = detail
+            .path
+            .as_deref()
+            .and_then(|path| path.strip_prefix("/operations/"))
+            .and_then(|rest| rest.split('/').next())
+            .and_then(|index| index.parse::<usize>().ok())
+        else {
+            return;
+        };
+        if let Some(line) = line_of
+            .get(index)
+            .and_then(|number| lines.iter().find(|line| line.number == *number))
+        {
+            let named = at_line(detail.clone(), line);
+            detail.message = named.message;
+        }
+    };
+    name(&mut failure.error);
+    for detail in &mut failure.error.additional_errors {
+        name(detail);
+    }
+    failure
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn words_split_like_a_shell_without_expansion() {
+        assert_eq!(
+            split_words(r#"observation add 'It''s "fine"' --quote "a \"b\" \$c" x\ y"#).unwrap(),
+            [
+                "observation",
+                "add",
+                "Its \"fine\"",
+                "--quote",
+                "a \"b\" $c",
+                "x y"
+            ]
+        );
+        assert!(split_words("observation add 'open").is_err());
+    }
+
+    #[test]
+    fn labels_and_continuations() {
+        let lines =
+            lines("# setup\n\no1: observation add 'A' \\\n  --source s\nhypothesis add 'H'\n")
+                .unwrap();
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0].label.as_deref(), Some("o1"));
+        assert_eq!(lines[0].words, ["observation", "add", "A", "--source", "s"]);
+        assert_eq!(lines[1].label, None);
+        assert_eq!(lines[1].number, 2);
+        // A statement with a colon is not a label.
+        assert_eq!(split_label("note add 'Check: later'").0, None);
+    }
+}

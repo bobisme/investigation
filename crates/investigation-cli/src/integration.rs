@@ -766,7 +766,7 @@ mod tests {
             format!("{}-->\n{end_only}", begin_prefix()),
             block.replacen(
                 &format!("{} -->", docs::AGENT_INSTRUCTIONS_VERSION),
-                "inv.agent-instructions.v9 -->",
+                "inv.agent-instructions.v999 -->",
                 1,
             ),
         ] {

@@ -46,6 +46,10 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
     // --dry-run validates against the current snapshot and writes nothing:
     // no journal, blob, staging, cache entry or index.
     ("record", Effect::WriteUnlessFlag(&["dry_run"])),
+    (
+        "batch",
+        Effect::WriteUnlessFlag(&["dry_run", "print_envelope"]),
+    ),
     ("source ingest", Effect::WriteUnlessFlag(&["dry_run"])),
     ("start", Effect::WriteUnlessFlag(&["dry_run"])),
     ("source read", Effect::Read),
@@ -152,6 +156,10 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
     ),
     (
         "conclusion add",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "conclusion amend",
         Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
     ),
     (

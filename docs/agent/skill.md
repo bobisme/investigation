@@ -2,7 +2,7 @@
 name: investigation
 description: Record evidence, rival explanations, options and decisions with the local investigation CLI. Use when a question needs several observations, the explanation of a failure, controlled measurements, a comparison of sources or options, or a handoff to another agent. Skip it for one-shot lookups and ordinary coding tasks.
 ---
-<!-- inv.agent-instructions.v8 -->
+<!-- inv.agent-instructions.v9 -->
 # Investigation
 
 The full instructions are in the binary and work offline:
@@ -18,15 +18,17 @@ The full instructions are in the binary and work offline:
    hypotheses (possible explanations) apart from options (possible choices).
    Read a source with `investigation source read SOURCE_ID --whole`, or in
    line ranges with `--lines START:END` when it is over 32 KiB.
-3. Common writes have their own commands: `observation add`,
-   `hypothesis add`, `assessment add`, `option add`, `conclusion add`,
-   `decision propose`, `note add`; each has `--help`. For any other write,
-   find the payload with `investigation schema OP` and submit it with
-   `investigation record --input FILE`, which also writes several records in
-   one call. An observation can support or contradict only when recorded
-   `--validity valid`. A write needs no brief after it; one brief at the end
-   is enough. Read every receipt. After a lost response, reuse the same
-   command ID.
+3. Record what decides the question: the observations an answer rests on,
+   with their caveats (`--limitations`) and `--validity valid` once checked;
+   the explanations or options still in play; how the evidence bears on
+   them; and a bounded conclusion. Write several records in one call with
+   `investigation batch FILE`: one command per line (`observation add`,
+   `hypothesis add`, `assessment add`, `conclusion add`, `option add`,
+   `note add`; each has `--help`), a label such as `o1:` at the start of a
+   line, and `@o1` in later lines. For an operation with no command, see
+   `investigation schema OP` and `investigation record --input FILE`. A write
+   needs no brief after it; one brief at the end is enough. Read every
+   receipt. After a lost response, reuse the same command ID.
 4. Rank open gaps with `investigation next`. A suggestion never grants
    permission; external tools and people execute actions.
 5. Before a consequential close or choice, run `investigation gaps audit`,

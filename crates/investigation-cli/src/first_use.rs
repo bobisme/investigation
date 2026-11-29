@@ -636,7 +636,8 @@ pub(crate) fn parse_repair(
         .map(|arg| arg.to_str().map(str::to_owned))
         .collect::<Option<_>>()?;
     match error.kind() {
-        clap::error::ErrorKind::UnknownArgument => command_as_flag(error, root, &words)
+        clap::error::ErrorKind::UnknownArgument => misplaced_flag(error, &words)
+            .or_else(|| command_as_flag(error, root, &words))
             .or_else(|| ingest_with_path(error, &words))
             .or_else(|| workspace_as_argument(root, &words)),
         clap::error::ErrorKind::InvalidSubcommand => {
@@ -1159,6 +1160,110 @@ fn relation_value(error: &clap::Error, words: &[String]) -> Option<Failure> {
         Failure::new(ErrorCode::InvalidInput, message)
             .at("--relation")
             .with_argv(repair),
+    )
+}
+
+/// The value of `flag` in `words` (`--flag VALUE` or `--flag=VALUE`), and
+/// `words` without it.
+fn take_flag(words: &[String], flag: &str) -> Option<(String, Vec<String>)> {
+    let prefix = format!("{flag}=");
+    let mut rest = Vec::new();
+    let mut found = None;
+    let mut index = 0;
+    while index < words.len() {
+        let word = &words[index];
+        if found.is_none() && word == flag {
+            found = Some(words.get(index + 1).cloned().unwrap_or_default());
+            index += 2;
+            continue;
+        }
+        if found.is_none()
+            && let Some(value) = word.strip_prefix(&prefix)
+        {
+            found = Some(value.to_owned());
+            index += 1;
+            continue;
+        }
+        rest.push(word.clone());
+        index += 1;
+    }
+    found.map(|value| (value, rest))
+}
+
+/// A JSON array of strings, or one text, as one line of text.
+fn joined(value: &str) -> String {
+    serde_json::from_str::<Vec<String>>(value)
+        .map_or_else(|_| value.to_owned(), |items| items.join("; "))
+}
+
+/// `words` with `TEXT` added to `flag`'s value, or `flag TEXT` appended.
+fn with_text(mut words: Vec<String>, flag: &str, text: &str, separator: &str) -> Vec<String> {
+    if let Some(at) = words.iter().position(|word| word == flag)
+        && let Some(value) = words.get_mut(at + 1)
+    {
+        value.push_str(separator);
+        value.push_str(text);
+    } else {
+        words.extend([flag.to_owned(), text.to_owned()]);
+    }
+    words
+}
+
+/// `--limitations` and `--validity` on a write that has no such field
+/// (bn-2kek: 13 `--limitations` refusals on assessment, conclusion and
+/// hypothesis writes, and 3 `--validity` on hypothesis add, in one 48-family
+/// run). Both are observation fields; the refusal says where the text
+/// belongs, and the repair keeps it there.
+fn misplaced_flag(error: &clap::Error, words: &[String]) -> Option<Failure> {
+    let clap::error::ContextValue::String(given) =
+        error.get(clap::error::ContextKind::InvalidArg)?
+    else {
+        return None;
+    };
+    let flag = given.split('=').next()?;
+    let noun = ["assessment", "hypothesis"]
+        .into_iter()
+        .find(|noun| words.iter().any(|word| word == noun))?;
+    let (value, rest) = take_flag(words, flag)?;
+    let program = |words: Vec<String>| {
+        std::iter::once(PROGRAM_NAME.to_owned())
+            .chain(words)
+            .collect::<Vec<_>>()
+    };
+    let (message, repair) = match (flag, noun) {
+        ("--limitations", "assessment") => (
+            "An assessment has no --limitations. A limitation of the evidence belongs on the \
+             observation (observation add or observation correct --limitations), and one of the \
+             answer on the conclusion (conclusion add --limitations). The repair adds the text to \
+             --reason."
+                .to_owned(),
+            with_text(
+                rest,
+                "--reason",
+                &format!("Limitation: {}", joined(&value)),
+                " ",
+            ),
+        ),
+        ("--limitations", "hypothesis") => (
+            "A hypothesis has no --limitations. Say where it holds with --applicability, and what \
+             would refute it with --falsifier. The repair passes the text as --applicability."
+                .to_owned(),
+            with_text(rest, "--applicability", &joined(&value), "; "),
+        ),
+        ("--validity", _) => (
+            format!(
+                "A {noun} has no --validity: validity judges an observation's reading \
+                 (observation add --validity, or observation correct OBS_ID --validity valid). \
+                 The repair drops it."
+            ),
+            rest,
+        ),
+        _ => return None,
+    };
+    Some(
+        Failure::new(ErrorCode::InvalidInput, message)
+            .at(flag)
+            .with_argv(program(repair)),
     )
 }
 

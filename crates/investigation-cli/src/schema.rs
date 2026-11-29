@@ -55,6 +55,9 @@ pub(crate) struct Args {
     /// Return the JSON Schema object by itself.
     #[arg(long, requires = "operation")]
     schema_only: bool,
+    /// Print the whole description: lifecycle, transaction example and payload schema.
+    #[arg(long, requires = "operation")]
+    full: bool,
 }
 
 pub(crate) fn describe(args: Args, global: &Global) -> Result<Output, Failure> {
@@ -139,7 +142,9 @@ pub(crate) fn describe(args: Args, global: &Global) -> Result<Output, Failure> {
         });
     }
 
-    let descriptor = catalog.get(name).ok_or_else(|| unknown(name, &catalog))?;
+    let Some(descriptor) = catalog.get(name) else {
+        return noun(name, &catalog).ok_or_else(|| unknown(name, &catalog));
+    };
     if args.schema_only {
         let schema = descriptor.payload_schema().ok_or_else(|| {
             Failure::new(
@@ -206,7 +211,124 @@ pub(crate) fn describe(args: Args, global: &Global) -> Result<Output, Failure> {
             serde_json::to_string_pretty(schema).expect("schema serializes")
         ));
     }
+    if !args.full {
+        // bn-2kek: the full text of `schema observation.add` is 23 KB and
+        // agents read it to find one flag. The text leads with the command
+        // and the fields; --full and the JSON keep everything.
+        report = compact(descriptor, name);
+    }
     Ok(Output::success("schema", description, report))
+}
+
+/// The noun commands that write `operation`.
+fn commands_for(operation: &str) -> Vec<String> {
+    investigation_core::catalog::shortcuts()
+        .iter()
+        .filter(|spec| {
+            matches!(spec.target, investigation_core::catalog::ShortcutTarget::Operation(op) if op == operation)
+        })
+        .map(|spec| {
+            let mut words = vec![PROGRAM_NAME.to_owned()];
+            words.extend(spec.path.iter().map(|word| (*word).to_owned()));
+            for argument in spec.arguments {
+                match (argument.long, argument.required) {
+                    (None, true) => words.push(argument.value_name.to_owned()),
+                    (None, false) => words.push(format!("[{}]", argument.value_name)),
+                    (Some(long), true) => words.push(format!("--{long} {}", argument.value_name)),
+                    _ => {}
+                }
+            }
+            words.join(" ")
+        })
+        .collect()
+}
+
+/// The short text report of one operation.
+fn compact(descriptor: &OperationDescriptor, name: &str) -> String {
+    let info = descriptor.info();
+    let mut report = format!("{name}  {}", info.summary);
+    if info.when_to_use != info.summary {
+        report.push_str(&format!("\nWhen: {}", info.when_to_use));
+    }
+    let commands = commands_for(name);
+    for command in &commands {
+        report.push_str(&format!("\nCommand: {command}"));
+    }
+    if !commands.is_empty() {
+        report.push_str(
+            "\nSeveral writes in one call: investigation batch FILE, one command per line.",
+        );
+    }
+    if let Some(schema) = descriptor.payload_schema() {
+        let schema = serde_json::to_value(schema).expect("payload schema serializes");
+        let required: Vec<&str> = schema["required"]
+            .as_array()
+            .map(|names| names.iter().filter_map(Value::as_str).collect())
+            .unwrap_or_default();
+        if let Some(properties) = schema["properties"].as_object() {
+            let fields: Vec<String> = properties
+                .keys()
+                .map(|field| {
+                    if required.contains(&field.as_str()) {
+                        format!("{field} (required)")
+                    } else {
+                        field.clone()
+                    }
+                })
+                .collect();
+            report.push_str(&format!("\nPayload fields: {}", fields.join(", ")));
+        }
+    }
+    report.push_str(&format!(
+        "\nMore: investigation schema {name} --full prints the lifecycle, a transaction example and the payload schema."
+    ));
+    report
+}
+
+/// `schema NOUN` (bn-2kek: agents ran `schema observation` nine times in one
+/// 48-family run): the noun's operations, and the commands that write them.
+fn noun(name: &str, catalog: &Catalog) -> Option<Output> {
+    // The noun as given, then a plural made singular: `hypothesis` must not
+    // lose its own final s (the first bn-2kek run: `schema hypothesis` was
+    // refused three times).
+    let given = name.replace('-', "_");
+    let singular = given
+        .strip_suffix("ses")
+        .map(|stem| format!("{stem}sis"))
+        .or_else(|| given.strip_suffix('s').map(str::to_owned));
+    let of = |noun: &str| -> Vec<&'static str> {
+        catalog
+            .available()
+            .map(|operation| operation.info().name)
+            .filter(|operation| operation.split('.').next() == Some(noun))
+            .collect()
+    };
+    let (noun, operations) = std::iter::once(given.clone())
+        .chain(singular)
+        .map(|noun| {
+            let operations = of(&noun);
+            (noun, operations)
+        })
+        .find(|(_, operations)| !operations.is_empty())?;
+    let mut text = format!("{noun} operations\n");
+    let mut listed = Vec::new();
+    for operation in &operations {
+        let descriptor = catalog
+            .get(operation)
+            .expect("an available operation is in the catalog");
+        let commands = commands_for(operation);
+        text.push_str(&format!("  {operation}  {}\n", descriptor.info().summary));
+        for command in &commands {
+            text.push_str(&format!("    {command}\n"));
+        }
+        listed.push(json!({"operation": operation, "summary": descriptor.info().summary, "commands": commands}));
+    }
+    text.push_str("Next: investigation schema OPERATION for one operation's fields.");
+    Some(Output::success(
+        "schema",
+        json!({"noun": noun, "operations": listed}),
+        text,
+    ))
 }
 
 /// A wire schema served by name, other than the capture schemas.

@@ -1,6 +1,7 @@
 //! Local command-line frontend.
 
 mod archive;
+mod batch;
 mod blindspots;
 mod brief;
 mod brief_delta;
@@ -109,14 +110,17 @@ of each source beside attributed records of what was observed and concluded, so 
 can resume from committed facts; every write returns a durable receipt.
 
 Model: sources -> observations -> hypotheses and options -> assessments -> conclusions and decisions.
-Common writes have their own commands; record --input FILE writes several operations in one call.
+Record what decides the question, with its caveats, not every step: the observations an answer
+rests on, the explanations still in play, how the evidence bears on them, and a bounded conclusion.
 
 Example: a deploy failed and deploy.log is in the working directory.
   investigation init ./casework --actor agent:investigator --no-vault --import-root .
   investigation --workspace ./casework start 'Why did the deploy fail?' --attach ./deploy.log
 start prints the case ID and the source ID (src-...); use the source ID below.
-  investigation --workspace ./casework observation add 'Migration 0042 failed' --source SOURCE_ID --quote 'ERROR migration 0042 failed' --validity valid
-Add hypotheses and assessments the same way. A write needs no brief after it; run one at the end:
+Write several records in one call: one command per line in a file, labels such as o1: to name
+an item, and @o1 to refer to it in a later line. See batch --help.
+  investigation --workspace ./casework batch writes.txt
+A write needs no brief after it; run one at the end:
   investigation --workspace ./casework brief
 Quick reference: investigation docs tldr, also at the end of this help.";
 
@@ -135,6 +139,7 @@ pub(crate) const GROUPS: &[(&str, &[&str])] = &[
             "assessment",
             "conclusion",
             "decision",
+            "batch",
             "record",
             "schema",
         ],
@@ -317,6 +322,21 @@ enum Commands {
     /// Generate a worked tutorial workspace.
     #[command(after_help = demo::after_help())]
     Demo(demo::Args),
+    /// Write several records in one call: one noun command per line, one transaction.
+    #[command(after_help = batch::AFTER_HELP)]
+    Batch {
+        /// The batch file, or - for stdin (the default).
+        #[arg(value_name = "FILE|-", default_value = "-")]
+        input: PathBuf,
+        /// Stable idempotency key for the whole batch; generated if omitted.
+        #[arg(long, value_name = "KEY")]
+        command_id: Option<String>,
+        /// Print the one transaction the batch makes without submitting it.
+        #[arg(long, conflicts_with = "dry_run")]
+        print_envelope: bool,
+        #[arg(long, help = dry_run::HELP)]
+        dry_run: bool,
+    },
     /// Write any operation as one JSON transaction.
     #[command(
         after_help = "Run investigation schema record for the envelope. Run investigation schema --list for operations.\nExamples:\n  investigation record --input transaction.json\n  investigation record --input transaction.json --dry-run\n--dry-run checks the transaction against the current snapshot like a commit and writes nothing."
@@ -684,6 +704,21 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
         command => {
             let mut store = Store::open(open_workspace(global.workspace.as_deref())?);
             match command {
+                Commands::Batch {
+                    input,
+                    command_id,
+                    print_envelope,
+                    dry_run,
+                } => dry_run::run(&mut store, dry_run, |store| {
+                    batch::run(
+                        store,
+                        &global,
+                        &input,
+                        command_id.clone(),
+                        print_envelope,
+                        !dry_run,
+                    )
+                }),
                 Commands::Record { input, dry_run } => {
                     dry_run::run(&mut store, dry_run, |store| record(store, &global, &input))
                 }
@@ -1261,7 +1296,7 @@ pub(crate) fn read_input(path: &Path) -> Result<Vec<u8>, Failure> {
 }
 
 fn record(store: &mut Store, global: &Global, input: &Path) -> Result<Output, Failure> {
-    let input = read_input(input)?;
+    let input = fill_envelope(store, global, read_input(input)?)?;
     let (mut command, _) = RecordCommand::parse(&input)?;
     let input = inherited_trust::declare_session(global, &mut command, input)?;
     select_actor(
@@ -1293,6 +1328,50 @@ fn record(store: &mut Store, global: &Global, input: &Path) -> Result<Output, Fa
         });
     }
     Ok(receipt_output(store.workspace(), receipt))
+}
+
+/// The envelope with what the command line says (bn-fvt3): `case_id` from
+/// `--case`, or the selected case, when it is absent or null and the
+/// transaction does not create a case; `actor` from `--actor` or the
+/// workspace actor when absent. A value the envelope gives is kept, and
+/// `require_case_agreement` and `select_actor` then refuse a disagreement.
+/// Input that is not a JSON object is left for the parser to refuse.
+fn fill_envelope(store: &mut Store, global: &Global, input: Vec<u8>) -> Result<Vec<u8>, Failure> {
+    let Ok(Value::Object(mut envelope)) = serde_json::from_slice::<Value>(&input) else {
+        return Ok(input);
+    };
+    let creates_case = envelope
+        .get("operations")
+        .and_then(Value::as_array)
+        .and_then(|operations| operations.first())
+        .and_then(|operation| operation.get("op"))
+        .and_then(Value::as_str)
+        == Some("case.create");
+    let mut changed = false;
+    if !creates_case && envelope.get("case_id").is_none_or(Value::is_null) {
+        // With no --case and no single case to select, the parser refuses
+        // the missing case_id at its path.
+        match selection::select_case(store, global.case.as_deref()) {
+            Ok(case) => {
+                envelope.insert("case_id".to_owned(), json!(case));
+                changed = true;
+            }
+            // A --case that selects nothing is the error to report.
+            Err(failure) if global.case.is_some() => return Err(failure),
+            Err(_) => {}
+        }
+    }
+    if !envelope.contains_key("actor")
+        && let Ok(actor) = select_actor(store.workspace(), global.actor.as_ref(), None)
+    {
+        envelope.insert("actor".to_owned(), json!(actor));
+        changed = true;
+    }
+    Ok(if changed {
+        serde_json::to_vec(&Value::Object(envelope)).expect("a JSON object serializes")
+    } else {
+        input
+    })
 }
 
 fn is_extension_failure(failure: &Failure) -> bool {
@@ -1453,8 +1532,6 @@ fn record_repair_one(store: &mut Store, command: &RecordCommand, mut failure: Fa
 }
 
 fn lookup_receipt(store: &mut Store, global: &Global, key: &str) -> Result<Output, Failure> {
-    // A lookup reads a receipt; it is not attributed itself.
-    let actor = selection::read_actor(store.workspace(), global.actor.as_ref(), None)?;
     if key.is_empty() || key.chars().count() > 128 || key.chars().any(char::is_control) {
         return Err(Failure::new(
             ErrorCode::InvalidInput,
@@ -1462,6 +1539,56 @@ fn lookup_receipt(store: &mut Store, global: &Global, key: &str) -> Result<Outpu
         )
         .at("/command_id"));
     }
+    // A lookup reads a receipt; it is not attributed itself. Without an
+    // actor, the command ID names the receipt when one actor used it
+    // (bn-fvt3: the old repair named a placeholder actor, whose lookup then
+    // found nothing).
+    let actor = match selection::read_actor(store.workspace(), global.actor.as_ref(), None) {
+        Ok(actor) => actor,
+        Err(failure) if global.actor.is_none() => {
+            let mut actors = store
+                .actors_of(key)
+                .map_err(|failure| receipt_read_failure(store.workspace(), failure))?;
+            match actors.len() {
+                0 => return Err(failure),
+                1 => actors.remove(0),
+                _ => {
+                    let names: Vec<String> = actors.iter().map(ToString::to_string).collect();
+                    let mut argv = workspace_argv(store.workspace());
+                    argv.extend([
+                        "--actor".to_owned(),
+                        names[0].clone(),
+                        "receipt".to_owned(),
+                        key.to_owned(),
+                    ]);
+                    return Err(Failure::new(
+                        ErrorCode::InvalidInput,
+                        format!(
+                            "Several actors used command ID {key}: {}. Name one with --actor.",
+                            names.join(", ")
+                        ),
+                    )
+                    .at("/actor")
+                    .with_argv(argv));
+                }
+            }
+        }
+        Err(failure) => return Err(failure),
+    };
+    // The defaulted actor (AGENT or the workspace actor) may not be the one
+    // that wrote: the command ID's only actor then names the receipt.
+    let actor = if global.actor.is_none()
+        && matches!(
+            store.receipt(&actor, key),
+            Ok(ReceiptLookup::NotFoundAtSnapshot { .. })
+        ) {
+        match store.actors_of(key).as_deref() {
+            Ok([only]) => only.clone(),
+            _ => actor,
+        }
+    } else {
+        actor
+    };
     let selected = global
         .case
         .as_deref()

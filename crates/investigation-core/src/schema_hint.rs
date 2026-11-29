@@ -106,7 +106,7 @@ impl Hint {
         }
         if let Some(name) = &self.type_name {
             message.push_str(&format!(
-                " See $defs/{name} in `investigation schema {operation}`."
+                " See $defs/{name} in `investigation schema {operation} --full`."
             ));
         }
         message

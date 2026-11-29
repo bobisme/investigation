@@ -599,8 +599,30 @@ pub(crate) fn generated_command_id() -> String {
         .to_string()
 }
 
+/// The `command_id:` line printed before a write whose ID was generated, with
+/// the command that reconciles the write if its result is lost (bn-fvt3).
 pub(crate) fn announce_generated_id(command_id: &str) -> Result<(), Failure> {
-    writeln!(std::io::stderr().lock(), "command_id: {command_id}").map_err(|error| {
+    let args: Vec<String> = std::env::args().collect();
+    let workspace = args.iter().enumerate().find_map(|(index, arg)| {
+        arg.strip_prefix("--workspace=")
+            .map(str::to_owned)
+            .or_else(|| {
+                (arg == "--workspace")
+                    .then(|| args.get(index + 1).cloned())
+                    .flatten()
+            })
+    });
+    let mut reconcile = vec![investigation_core::PROGRAM_NAME.to_owned()];
+    if let Some(workspace) = workspace {
+        reconcile.extend(["--workspace".to_owned(), workspace]);
+    }
+    reconcile.extend(["receipt".to_owned(), command_id.to_owned()]);
+    let reconcile = crate::display_argv(&reconcile);
+    writeln!(
+        std::io::stderr().lock(),
+        "command_id: {command_id} (if the result is lost: {reconcile})"
+    )
+    .map_err(|error| {
         Failure::new(
             ErrorCode::IoFailure,
             format!("Could not announce command ID before write: {error}"),
@@ -638,19 +660,8 @@ fn run_operation(
         // now exists: the records this command ID already created.
         // So must a retry of a revision: it names the revision the record
         // had before the commit, not the one the commit made.
-        let mut earlier = Earlier::default();
-        if !generated
-            && let investigation_store::store::ReceiptLookup::Found { receipt } =
-                store.receipt(actor, command_id)?
-        {
-            earlier.created = receipt.created.iter().map(|change| change.id).collect();
-            earlier.updated = receipt
-                .updated
-                .iter()
-                .map(|change| (change.id, change.revision.saturating_sub(1).max(1)))
-                .collect();
-        }
-        build_operation_payload(store, operation, shortcut, &earlier)?
+        let earlier = earlier_commit(store, actor, command_id, generated)?;
+        build_operation_payload(store, operation, shortcut, &earlier, None)?
     };
     let catalog = standard_catalog();
     let descriptor = catalog.get(operation).expect("target operation exists");
@@ -733,8 +744,8 @@ fn run_operation(
 }
 
 /// The text receipt's last line after a noun-command write.
-const WRITE_NEXT: &str = "\nNext: the next write; several at once with investigation record --input FILE. \
-Run brief once, when you finish or hand off.";
+const WRITE_NEXT: &str = "\nNext: the next write; several in one call with investigation batch FILE, \
+one command per line. Run brief once, when you finish or hand off.";
 
 /// The placeholder reason of the validity repair: the caller states why the
 /// reading holds; nothing here can judge that.
@@ -745,7 +756,7 @@ const VALIDITY_REASON: &str = "WHY THE READING HOLDS";
 /// looked for a `measurement` command. Name the command that records the
 /// judgement, with the cited Observation's ID, as the repair of each such
 /// refusal.
-fn validity_repair(
+pub(crate) fn validity_repair(
     store: &Store,
     mut failure: Failure,
     envelope: &Value,
@@ -824,21 +835,22 @@ fn validity_repair(
 /// The client reference of a question a shortcut records first, when the
 /// case has none open (bn-3dri): `start` records the case title, not a
 /// question, and an agent's first `hypothesis add` must not stop on that.
-const NEW_QUESTION: &str = "question";
+pub(crate) const NEW_QUESTION: &str = "question";
 
 /// A shortcut's operation payload, an optional question to record first,
 /// and the transaction preconditions.
-struct Built {
-    payload: Value,
-    question: Option<Value>,
-    preconditions: Vec<investigation_core::command::RevisionRef>,
+pub(crate) struct Built {
+    pub(crate) payload: Value,
+    pub(crate) question: Option<Value>,
+    pub(crate) preconditions: Vec<investigation_core::command::RevisionRef>,
 }
 
-fn build_operation_payload(
+pub(crate) fn build_operation_payload(
     store: &mut Store,
     operation: &str,
     shortcut: &ParsedShortcut,
     earlier: &Earlier,
+    batch: Option<&BatchRefs>,
 ) -> Result<Built, Failure> {
     let mut question = None;
     let mut preconditions = Vec::new();
@@ -867,6 +879,8 @@ fn build_operation_payload(
             case,
             earlier,
             new_question: std::cell::RefCell::new(None),
+            operation,
+            batch,
         };
         if matches!(operation, "case.close" | "case.pause" | "case.reopen") {
             preconditions.push(
@@ -971,12 +985,18 @@ fn build_operation_payload(
             "annotation.add" => {
                 // Without --on the note is on the selected case (W17.08): agents
                 // reached for a case-level note and were refused.
-                let subject_id = match shortcut.values.get("on") {
-                    None => case,
-                    Some(on) => resolve_kind_prefix(on, state, Kind::Case, "/on")
-                        .or_else(|_| resolve_any_subject(on, state))?,
+                payload["subject_refs"] = match shortcut.values.get("on") {
+                    // An item of the batch this line is in (bn-2kek).
+                    Some(on) if on.starts_with('@') => json!([at.resolve(on, None, "--on")?]),
+                    on => {
+                        let subject_id = match on {
+                            None => case,
+                            Some(on) => resolve_kind_prefix(on, state, Kind::Case, "/on")
+                                .or_else(|_| resolve_any_subject(on, state))?,
+                        };
+                        json!([current_ref(state, subject_id, earlier)])
+                    }
                 };
-                payload["subject_refs"] = json!([current_ref(state, subject_id, earlier)]);
                 payload["content"] = json!({"kind":"text","text":value(shortcut,"text")});
                 payload["role"] = json!("note");
                 payload
@@ -1090,9 +1110,48 @@ fn build_operation_payload(
                 "support_refs": at.many("support", None)?,
                 "scope": value(shortcut, "scope"),
                 "significance": value(shortcut, "significance"),
-                "caveats": at.texts("caveat"),
+                "caveats": caveats(shortcut),
                 "contradiction_refs": at.many("contradiction", None)?,
             }),
+            "conclusion.amend" => {
+                let target = at.one("conclusion", Some(Kind::Conclusion))?;
+                let current = at.body(&target);
+                let mut replacement = json!({});
+                for key in [
+                    "causal_factors",
+                    "causal_test",
+                    "caveats",
+                    "claim_form",
+                    "confidence",
+                    "contradiction_refs",
+                    "likelihood",
+                    "scope",
+                    "significance",
+                    "statement",
+                    "support_refs",
+                ] {
+                    if let Some(field) = current.get(key) {
+                        replacement[key] = field.clone();
+                    }
+                }
+                for key in ["statement", "scope", "significance"] {
+                    if let Some(given) = shortcut.values.get(key) {
+                        replacement[key] = json!(given);
+                    }
+                }
+                if shortcut.lists.contains_key("support") {
+                    replacement["support_refs"] = json!(at.many("support", None)?);
+                }
+                if shortcut.lists.contains_key("contradiction") {
+                    replacement["contradiction_refs"] = json!(at.many("contradiction", None)?);
+                }
+                if shortcut.lists.contains_key("caveat")
+                    || shortcut.values.contains_key("limitations")
+                {
+                    replacement["caveats"] = json!(caveats(shortcut));
+                }
+                json!({"conclusion_ref": target, "reason": value(shortcut, "reason"), "replacement": replacement})
+            }
             "conclusion.request_review" => json!({
                 "conclusion_ref": at.one("conclusion", Some(Kind::Conclusion))?,
             }),
@@ -1169,6 +1228,21 @@ fn build_operation_payload(
     })
 }
 
+/// A conclusion's caveats: each `--caveat`, then `--limitations`, the
+/// observation flag agents also pass to conclusions (bn-2kek): a JSON array
+/// of strings, or one text.
+fn caveats(shortcut: &ParsedShortcut) -> Vec<String> {
+    let mut caveats = shortcut.lists.get("caveat").cloned().unwrap_or_default();
+    if let Some(given) = shortcut.values.get("limitations") {
+        match serde_json::from_str::<Vec<String>>(given) {
+            Ok(items) => caveats.extend(items),
+            Err(_) => caveats.push(given.clone()),
+        }
+    }
+    caveats.retain(|caveat| !caveat.trim().is_empty());
+    caveats
+}
+
 /// The basis of a text observation that quotes `quote` from `source`.
 fn source_basis(
     state: &investigation_core::state::State,
@@ -1192,9 +1266,58 @@ fn source_basis(
     )
 }
 
+/// What an earlier commit of `command_id` created and revised, so a retry
+/// sends the same request; nothing when the ID was generated just now.
+pub(crate) fn earlier_commit(
+    store: &mut Store,
+    actor: &Actor,
+    command_id: &str,
+    generated: bool,
+) -> Result<Earlier, Failure> {
+    let mut earlier = Earlier::default();
+    if !generated
+        && let investigation_store::store::ReceiptLookup::Found { receipt } =
+            store.receipt(actor, command_id)?
+    {
+        earlier.created = receipt.created.iter().map(|change| change.id).collect();
+        earlier.updated = receipt
+            .updated
+            .iter()
+            .map(|change| (change.id, change.revision.saturating_sub(1).max(1)))
+            .collect();
+    }
+    Ok(earlier)
+}
+
+/// The items of a batch (bn-2kek) that later lines refer to as `@LABEL` or
+/// `@N`: each one's client reference and record kind.
+#[derive(Default)]
+pub(crate) struct BatchRefs {
+    pub(crate) labels: std::cell::RefCell<BTreeMap<String, (String, Kind)>>,
+    /// Whether an earlier line already records the case question.
+    pub(crate) question_queued: std::cell::Cell<bool>,
+}
+
+/// Operations that revise a record they read from the case: their target
+/// must be committed, not an item of the same batch.
+const REVISES: &[&str] = &[
+    "observation.correct",
+    "observation.retract",
+    "hypothesis.amend",
+    "hypothesis.disposition",
+    "option.amend",
+    "option.disposition",
+    "assessment.retract",
+    "conclusion.amend",
+    "conclusion.request_review",
+    "conclusion.validate",
+    "decision.accept",
+    "source.withdraw",
+];
+
 /// What an earlier commit of the same command ID created and revised.
 #[derive(Default)]
-struct Earlier {
+pub(crate) struct Earlier {
     created: Vec<Id>,
     /// Each revised record with the revision it had before that commit.
     updated: std::collections::BTreeMap<Id, u64>,
@@ -1221,10 +1344,17 @@ struct Refs<'a> {
     earlier: &'a Earlier,
     /// The question to record first, when `question()` found none open.
     new_question: std::cell::RefCell<Option<Value>>,
+    /// The operation being built.
+    operation: &'a str,
+    /// The batch this write is a line of, if any.
+    batch: Option<&'a BatchRefs>,
 }
 
 impl Refs<'_> {
     fn resolve(&self, selector: &str, kind: Option<Kind>, flag: &str) -> Result<Value, Failure> {
+        if let Some(label) = selector.strip_prefix('@') {
+            return self.batch_item(label, kind, flag);
+        }
         let id = match kind {
             Some(kind) => resolve_kind_prefix(selector, self.state, kind, flag)?,
             None => resolve_any_subject(selector, self.state).map_err(|mut failure| {
@@ -1233,6 +1363,47 @@ impl Refs<'_> {
             })?,
         };
         Ok(current_ref(self.state, id, self.earlier))
+    }
+
+    /// `@LABEL` or `@N`: an item an earlier line of the batch creates.
+    fn batch_item(&self, label: &str, kind: Option<Kind>, flag: &str) -> Result<Value, Failure> {
+        let Some(batch) = self.batch else {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                format!(
+                    "@{label} names an item of a batch; it works only inside investigation batch. \
+                     Outside one, pass the record's ID."
+                ),
+            )
+            .at(flag));
+        };
+        let labels = batch.labels.borrow();
+        let Some((client_ref, created)) = labels.get(label) else {
+            let known: Vec<String> = labels.keys().map(|key| format!("@{key}")).collect();
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                format!(
+                    "No earlier line of this batch is @{label}. A line refers to an item an \
+                     earlier line creates, by its label or line number{}.",
+                    if known.is_empty() {
+                        String::new()
+                    } else {
+                        format!(": {}", known.join(", "))
+                    }
+                ),
+            )
+            .at(flag));
+        };
+        if let Some(kind) = kind
+            && kind != *created
+        {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                format!("@{label} is a {created:?}; {flag} takes a {kind:?}."),
+            )
+            .at(flag));
+        }
+        Ok(json!({ "client_ref": client_ref }))
     }
 
     fn flag_name(&self, id: &str) -> String {
@@ -1252,7 +1423,19 @@ impl Refs<'_> {
     }
 
     fn one(&self, id: &str, kind: Option<Kind>) -> Result<Value, Failure> {
-        self.resolve(value(self.shortcut, id), kind, &self.flag_name(id))
+        let selector = value(self.shortcut, id);
+        if selector.starts_with('@') && REVISES.contains(&self.operation) {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                format!(
+                    "{selector} is created in this batch; {} revises a committed record. Run it \
+                     after the batch, with the ID the batch receipt prints.",
+                    self.operation
+                ),
+            )
+            .at(self.flag_name(id)));
+        }
+        self.resolve(selector, kind, &self.flag_name(id))
     }
 
     fn optional(&self, id: &str, kind: Option<Kind>) -> Result<Option<Value>, Failure> {
@@ -1290,6 +1473,9 @@ impl Refs<'_> {
     fn question(&self) -> Result<Value, Failure> {
         if let Some(selector) = self.shortcut.values.get("question") {
             return self.resolve(selector, Some(Kind::Question), "--question");
+        }
+        if self.batch.is_some_and(|batch| batch.question_queued.get()) {
+            return Ok(json!({"client_ref": NEW_QUESTION}));
         }
         let open: Vec<Id> = self
             .state
@@ -1383,12 +1569,59 @@ fn run_ingest(
             serde_json::to_string_pretty(&manifest).expect("manifest serializes"),
         ));
     }
+    let held = already_held(store, case, &path)?;
     if generated {
         announce_generated_id(command_id)?;
     }
     // Delegate byte retention, source/artifact creation, hashing and proof to the canonical ingest implementation.
-    let output = evidence::submit_shortcut_manifest(store, &bytes)?;
+    let mut output = evidence::submit_shortcut_manifest(store, &bytes)?;
+    if let Some(source) = held {
+        // bn-fvt3: a second `source add` of the same file made a second
+        // Source silently, and observations then split across the two.
+        let warning = format!(
+            "The case already holds these bytes as {source}; this add made another Source. Quote {source} in observations so the evidence stays on one source."
+        );
+        let at = output.text.find("\nNext: ").unwrap_or(output.text.len());
+        output.text.insert_str(at, &format!("\nWarning: {warning}"));
+        if let Some(warnings) = output
+            .value
+            .get_mut("warnings")
+            .and_then(Value::as_array_mut)
+        {
+            warnings.push(json!(warning));
+        } else {
+            output.value["warnings"] = json!([warning]);
+        }
+    }
     Ok(output)
+}
+
+/// The Source of a retained Artifact in `case` whose bytes are the file's,
+/// if any. A file that cannot be read is left for ingest to refuse.
+fn already_held(
+    store: &mut Store,
+    case: investigation_core::identity::Id,
+    path: &std::path::Path,
+) -> Result<Option<investigation_core::identity::Id>, Failure> {
+    use sha2::Digest as _;
+    let Ok(bytes) = std::fs::read(path) else {
+        return Ok(None);
+    };
+    let digest = format!("sha256:{:x}", sha2::Sha256::digest(&bytes));
+    let replay = store.case(case)?;
+    Ok(replay
+        .state
+        .records()
+        .filter(|record| record.header.id.kind() == Kind::Artifact)
+        .filter(|record| record.body.get("digest").and_then(Value::as_str) == Some(digest.as_str()))
+        .filter_map(|record| {
+            record
+                .body
+                .pointer("/source/id")
+                .and_then(Value::as_str)
+                .and_then(|id| id.parse().ok())
+        })
+        .next())
 }
 
 fn value<'a>(shortcut: &'a ParsedShortcut, key: &str) -> &'a str {

@@ -429,6 +429,7 @@ const SAME_PATH_AS_FUZZED: &[&str] = &[
     "assessment add",
     "assessment retract",
     "conclusion add",
+    "conclusion amend",
     "conclusion request-review",
     "conclusion validate",
     "decision propose",
@@ -437,6 +438,10 @@ const SAME_PATH_AS_FUZZED: &[&str] = &[
     "case pause",
     "case reopen",
     "source withdraw",
+    // Each line is built by the noun command's own builder, in the case
+    // `select_case` picks from --case, and a line naming another case is
+    // refused (bn-2kek).
+    "batch",
 ];
 
 /// Commands `read_only::EFFECTS` declares able to write.

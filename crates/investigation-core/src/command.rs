@@ -25,6 +25,11 @@ pub struct Command {
     pub schema_version: CommandVersion,
     #[schemars(length(min = 1, max = 128))]
     pub command_id: String,
+    // The case the transaction writes to; null or absent only for a
+    // standalone `case.create`. The schema has always published it as
+    // optional; `parse` reads an absent one as null (bn-fvt3), and `record`
+    // fills it from `--case`. Serde's own default would change the
+    // published v1 schema.
     #[serde(deserialize_with = "required_case")]
     pub case_id: Option<Id>,
     pub actor: Actor,
@@ -115,8 +120,12 @@ pub struct SemanticRequest {
 
 impl Command {
     pub fn parse(bytes: &[u8]) -> Result<(Self, SemanticRequest), Failure> {
-        let input = input::parse_request(bytes).map_err(input_failure)?;
-        let command: Self = input::decode(&input).map_err(input_failure)?;
+        let mut input = input::parse_request(bytes).map_err(input_failure)?;
+        if let Value::Object(envelope) = &mut input {
+            envelope.entry("case_id").or_insert(Value::Null);
+        }
+        let command: Self = input::decode(&input)
+            .map_err(|error| explain_envelope(&input, input_failure(error)))?;
         command.validate_shape()?;
         Ok((
             command,
@@ -222,6 +231,56 @@ fn field(path: impl Into<String>, message: impl Into<String>) -> Failure {
         .with_schema("record")
 }
 
+/// An envelope decode failure that names the field and what it needs
+/// (bn-fvt3: "Field does not match the expected schema" with an empty path
+/// cost task-6 runs a retry per field). Only schema facts are added: field
+/// names and serde's `expected` clause, never the value given.
+fn explain_envelope(input: &Value, mut failure: Failure) -> Failure {
+    let Err(error) = serde_path_to_error::deserialize::<_, Command>(input) else {
+        return failure;
+    };
+    let detail = error.inner().to_string();
+    let base = failure.error.path.clone().unwrap_or_default();
+    let name = |text: &str| text.split('`').nth(1).map(str::to_owned);
+    let (path, explanation) = if let Some(rest) = detail.strip_prefix("missing field ") {
+        let Some(field) = name(rest) else {
+            return failure;
+        };
+        (
+            format!("{base}/{field}"),
+            format!("the required field `{field}` is missing."),
+        )
+    } else if detail.starts_with("unknown field ") {
+        let fields = detail
+            .split_once("expected ")
+            .map(|(_, expected)| expected.trim_start_matches("one of ").replace('`', ""))
+            .unwrap_or_default();
+        (
+            base,
+            format!("this field is not allowed here; the fields are {fields}."),
+        )
+    } else if let Some((_, expected)) = detail
+        .split_once(", expected ")
+        .filter(|_| detail.starts_with("invalid ") || detail.starts_with("unknown variant "))
+    {
+        let expected = expected.split(" at line ").next().unwrap_or(expected);
+        (base, format!("expected {}.", expected.replace('`', "")))
+    } else {
+        return failure;
+    };
+    let hint = match path.as_str() {
+        "/actor" => {
+            " An actor is TYPE:NAME, for example agent:investigator; record fills it from --actor."
+        }
+        "/case_id" => " record fills it from --case.",
+        "/schema_version" => " Use \"inv.command.v1\".",
+        _ => "",
+    };
+    failure.error.message = format!("{}: {explanation}{hint}", failure.error.message);
+    failure.error.path = Some(path);
+    failure
+}
+
 pub fn input_failure(error: InputError) -> Failure {
     Failure::new(ErrorCode::InvalidInput, error.message)
         .at(error.path)
@@ -323,8 +382,9 @@ mod tests {
         );
         request["case_id"] = Value::Null;
         assert!(parse(&request).is_ok());
+        // Absent agrees with the schema, which publishes case_id as optional.
         request.as_object_mut().unwrap().remove("case_id");
-        assert!(parse(&request).is_err(), "case_id must be explicitly null");
+        assert!(parse(&request).is_ok(), "an absent case_id is null");
     }
 
     #[test]

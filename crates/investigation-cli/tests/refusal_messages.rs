@@ -92,7 +92,8 @@ fn a_schema_mismatch_names_the_enum_or_the_nested_type_and_an_example() {
     );
     assert_eq!(refused["error"]["expected"]["type"], "StopCondition");
     assert!(
-        message(&refused).contains("$defs/StopCondition in `investigation schema case.amend`"),
+        message(&refused)
+            .contains("$defs/StopCondition in `investigation schema case.amend --full`"),
         "{refused:#}"
     );
     let example = &refused["error"]["expected"]["example"];

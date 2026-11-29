@@ -993,7 +993,7 @@ impl ObservationBlocker {
                 "An interventional observation (evidence_kind \"interventional\") must name each variable the intervention changed in variables_changed, a nonempty array of strings; or use another evidence_kind."
             }
             Self::SelectorInvalid => {
-                "basis.selector.selector has an invalid shape: see $defs/SelectorKind in `investigation schema observation.add`."
+                "basis.selector.selector has an invalid shape: see $defs/SelectorKind in `investigation schema observation.add --full`."
             }
             Self::SelectorValidationRequired | Self::QuoteValidationRequired => {
                 "The selector could not be checked against the artifact bytes; cite a retained artifact."

@@ -32,6 +32,10 @@ const TASKS: &[Task] = &[
         commands: &["investigation --workspace ./casework source read <SOURCE_ID> --whole"],
     },
     Task {
+        heading: "Write several records in one call: one command per line, o1: labels a line, @o1 names it later",
+        commands: &["investigation --workspace ./casework batch writes.txt"],
+    },
+    Task {
         heading: "Record what a source shows, with its exact words; --validity valid once you checked it",
         commands: &[
             "investigation --workspace ./casework observation add 'STATEMENT' --source <SOURCE_ID> --quote 'EXACT TEXT' --validity valid",
@@ -67,7 +71,7 @@ const TASKS: &[Task] = &[
         ],
     },
     Task {
-        heading: "Write several records, or any other record, in one call",
+        heading: "Any other record: find its operation, then write it as JSON",
         commands: &[
             "investigation schema --list",
             "investigation --workspace ./casework record --input FILE",

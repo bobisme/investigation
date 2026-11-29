@@ -300,6 +300,19 @@ impl<F: DurableFs> Store<F> {
             .collect())
     }
 
+    /// Every actor that committed a command with this ID, so a receipt can
+    /// be found without naming the actor (bn-fvt3).
+    pub fn actors_of(&mut self, command_id: &str) -> Result<Vec<Actor>, Failure> {
+        let _lock = self.coordinate_read()?;
+        let workspace = self.load_verified()?;
+        Ok(workspace
+            .commands
+            .keys()
+            .filter(|(_, command)| command == command_id)
+            .map(|(actor, _)| actor.clone())
+            .collect())
+    }
+
     pub fn repair_index(&mut self) -> Result<Vec<CaseHead>, Failure> {
         let _lock = self.coordinate()?;
         let workspace = self.load_verified()?;
