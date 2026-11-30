@@ -106,14 +106,10 @@ fn onboarding_reaches_a_source_and_case_receipt_in_two_further_calls() {
     );
     assert_eq!(code, 0, "{observed}");
 
-    // A successor in the same directory is pointed at the workspace.
-    let (code, missing, _) = investigation(cwd, &["brief", "--format", "json"]);
-    assert_eq!(code, 3);
-    assert_eq!(missing["error"]["code"], "WORKSPACE_REQUIRED");
-    assert_eq!(
-        missing["error"]["repair"]["argv"][2].as_str().unwrap(),
-        "./casework"
-    );
+    // A successor in the same directory uses the workspace (bn-xy53).
+    let (code, brief, stderr) = investigation(cwd, &["brief", "--format", "json"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert_eq!(brief["evidence"][0]["source_ref"]["id"], source);
     let (code, onboard, _) = investigation(cwd, &["onboard", "--format", "json"]);
     assert_eq!(code, 0);
     assert_eq!(onboard["state"], "case_selected");
@@ -338,5 +334,67 @@ fn a_missing_relative_attachment_names_the_resolved_path_and_import_roots() {
     assert_eq!(
         refused["error"]["actual"]["resolved_path"],
         root.join("casework/absent.txt").to_str().unwrap()
+    );
+}
+
+/// After `init casework --import-root .`, later commands from the same
+/// directory use the one child workspace and say so once in text, as onboard
+/// does; two child workspaces stay an error naming both, and --workspace
+/// still wins (bn-xy53).
+#[test]
+fn the_one_child_workspace_is_used_without_workspace() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let text = |args: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_investigation"))
+            .current_dir(cwd)
+            .env_remove("AGENT")
+            .env_remove("FORMAT")
+            .args(args)
+            .output()
+            .unwrap();
+        (
+            output.status.code().unwrap(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    let (code, _, stderr) = text(&["init", "casework", "--import-root", ".", "--no-vault"]);
+    assert_eq!(code, 0, "{stderr}");
+
+    let (code, stdout, stderr) = text(&["case", "list"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert_eq!(
+        stdout
+            .matches("Workspace: ./casework (found in the working directory)")
+            .count(),
+        1,
+        "{stdout}"
+    );
+    let (code, stdout, _) = text(&["onboard"]);
+    assert_eq!(code, 0);
+    assert_eq!(
+        stdout.matches("Workspace: ./casework").count(),
+        1,
+        "{stdout}"
+    );
+    let (code, value, stderr) = investigation(cwd, &["case", "list", "--format", "json"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert_eq!(value["result"], "case_list");
+
+    let (code, _, stderr) = text(&["init", "second", "--no-vault"]);
+    assert_eq!(code, 0, "{stderr}");
+    let (code, _, stderr) = text(&["case", "list"]);
+    assert_eq!(code, 3, "{stderr}");
+    assert!(
+        stderr.contains("Workspaces exist at ./casework, ./second"),
+        "{stderr}"
+    );
+
+    let (code, stdout, stderr) = text(&["--workspace", "./second", "case", "list"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(
+        !stdout.contains("found in the working directory"),
+        "{stdout}"
     );
 }

@@ -1878,6 +1878,14 @@ fn main() -> ExitCode {
     } else {
         text_commands(output.text.trim_end())
     };
+    // A workspace found among the working directory's children is named
+    // once, ahead of the text (bn-xy53); onboard names it itself.
+    let commands = match selection::take_discovered() {
+        Some(display) => {
+            format!("Workspace: {display} (found in the working directory)\n{commands}")
+        }
+        None => commands,
+    };
     let text = escape_for_terminal(&commands);
     let result = match format {
         Format::Json => writeln!(

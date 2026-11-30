@@ -21,14 +21,8 @@ pub(crate) fn run(global: &Global) -> Result<Output, Failure> {
         Err(failure)
             if global.workspace.is_none() && failure.error.code == ErrorCode::WorkspaceRequired =>
         {
+            // open_workspace already took a single child workspace.
             let nearby = first_use::nearby_workspaces();
-            // A single workspace beside the caller's files is the common
-            // handoff: report it as if --workspace had named it.
-            if let [(path, display)] = nearby.as_slice()
-                && let Ok(workspace) = open_workspace(Some(path))
-            {
-                return onboard_workspace(global, workspace, Some(display));
-            }
             if !nearby.is_empty() {
                 let next: Vec<_> = nearby
                     .iter()
@@ -63,7 +57,8 @@ pub(crate) fn run(global: &Global) -> Result<Output, Failure> {
         }
         Err(failure) => return Err(failure),
     };
-    onboard_workspace(global, workspace, None)
+    let discovered = crate::selection::take_discovered();
+    onboard_workspace(global, workspace, discovered.as_ref())
 }
 
 fn onboard_workspace(

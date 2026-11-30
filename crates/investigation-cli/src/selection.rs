@@ -17,6 +17,12 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
+thread_local! {
+    /// The working directory's one child workspace, when discovery used it.
+    static DISCOVERED: std::cell::RefCell<Option<String>> =
+        const { std::cell::RefCell::new(None) };
+}
+
 /// Writing commands the format gate lets through: an export only reads the
 /// workspace, and migrate applies the format rules itself.
 const FORMAT_EXEMPT: [&str; 2] = ["export", "workspace migrate"];
@@ -72,28 +78,50 @@ fn open_workspace_ungated(path: Option<&Path>) -> Result<Workspace, Failure> {
             let cwd = env::current_dir().map_err(|error| {
                 Failure::new(ErrorCode::IoFailure, format!("Read working directory: {error}"))
             })?;
-            Workspace::discover(&cwd).map_err(|error| {
-                let failure = workspace_failure(error);
-                match crate::first_use::nearby_workspaces().as_slice() {
-                    [(_, display), ..] if failure.error.code == ErrorCode::WorkspaceRequired => {
-                        Failure::new(
-                            ErrorCode::WorkspaceRequired,
-                            format!(
-                                "{} A workspace exists at {display}; pass --workspace {display}.",
-                                failure.error.message
-                            ),
-                        )
-                        .with_argv(
-                            [PROGRAM_NAME, "--workspace", display, "onboard", "--format", "json"]
-                                .map(str::to_owned)
-                                .to_vec(),
-                        )
-                    }
-                    _ => failure,
+            let error = match Workspace::discover(&cwd) {
+                Ok(workspace) => return Ok(workspace),
+                Err(error) => error,
+            };
+            let failure = workspace_failure(error);
+            if failure.error.code != ErrorCode::WorkspaceRequired {
+                return Err(failure);
+            }
+            // Nothing upward: a single workspace among the working
+            // directory's children is the one `init casework` just made, as
+            // onboard already finds it (bn-xy53). Two or more stay an error.
+            match crate::first_use::nearby_workspaces().as_slice() {
+                [] => Err(failure),
+                [(path, display)] => {
+                    let workspace = Workspace::open(path).map_err(workspace_failure)?;
+                    DISCOVERED.with(|found| *found.borrow_mut() = Some(display.clone()));
+                    Ok(workspace)
                 }
-            })
+                nearby => {
+                    let names: Vec<&str> = nearby.iter().map(|(_, display)| display.as_str()).collect();
+                    Err(Failure::new(
+                        ErrorCode::WorkspaceRequired,
+                        format!(
+                            "{} Workspaces exist at {}; pass --workspace with one of them.",
+                            failure.error.message,
+                            names.join(", ")
+                        ),
+                    )
+                    .with_argv(
+                        [PROGRAM_NAME, "--workspace", names[0], "onboard", "--format", "json"]
+                            .map(str::to_owned)
+                            .to_vec(),
+                    ))
+                }
+            }
         }
     }
+}
+
+/// The child directory this invocation's workspace was found in, without
+/// --workspace and with nothing upward (bn-xy53), taken once so the text
+/// says it once.
+pub(crate) fn take_discovered() -> Option<String> {
+    DISCOVERED.with(|found| found.borrow_mut().take())
 }
 
 /// `--workspace PATH` named no workspace, but the working directory is inside
