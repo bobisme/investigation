@@ -33,6 +33,8 @@ pub(crate) struct ParsedShortcut {
     pub(crate) command_id: Option<String>,
     pub(crate) print_envelope: bool,
     pub(crate) dry_run: bool,
+    /// `source add --allow-duplicate`: add bytes the case already holds.
+    pub(crate) allow_duplicate: bool,
 }
 
 /// Add catalog-declared shortcuts to the regular CLI command tree. A parent
@@ -113,6 +115,17 @@ fn shortcut_leaf(
                 .conflicts_with("print_envelope")
                 .help(crate::dry_run::HELP),
         );
+    if spec.target == ShortcutTarget::Ingest {
+        leaf = leaf.arg(
+            Arg::new("allow_duplicate")
+                .long("allow-duplicate")
+                .action(ArgAction::SetTrue)
+                .help(
+                    "Add a file whose bytes the case already holds, as another Source; \
+                     without it such a file is refused",
+                ),
+        );
+    }
     for argument in spec.arguments {
         assert!(
             argument
@@ -132,6 +145,9 @@ fn shortcut_leaf(
             .allow_hyphen_values(argument.value_name == "TEXT");
         if argument.multiple {
             arg = arg.action(ArgAction::Append);
+            if argument.positional {
+                arg = arg.num_args(1..);
+            }
         }
         if argument.positional && argument.value_name == "TEXT" {
             // A lone `--name` is a mistyped option, not prose: once `note`
@@ -549,6 +565,12 @@ pub(crate) fn from_matches(matches: &mut ArgMatches) -> Option<ParsedShortcut> {
     let command_id = values_matches.get_one::<String>("command_id").cloned();
     let print_envelope = values_matches.get_flag("print_envelope");
     let dry_run = values_matches.get_flag("dry_run");
+    let allow_duplicate = values_matches
+        .try_get_one::<bool>("allow_duplicate")
+        .ok()
+        .flatten()
+        .copied()
+        .unwrap_or(false);
     let global = crate::Global::from_arg_matches_mut(matches).ok()?;
     Some(ParsedShortcut {
         global,
@@ -559,6 +581,7 @@ pub(crate) fn from_matches(matches: &mut ArgMatches) -> Option<ParsedShortcut> {
         command_id,
         print_envelope,
         dry_run,
+        allow_duplicate,
     })
 }
 
@@ -2067,26 +2090,57 @@ fn run_ingest(
     command_id: &str,
     generated: bool,
 ) -> Result<Output, Failure> {
-    let given = PathBuf::from(value(shortcut, "path"));
-    let path = if shortcut.print_envelope {
-        crate::first_use::attachment_path(store.workspace(), &given)
-    } else {
-        crate::first_use::check_attachment(store.workspace(), &given, None)?
-    };
-    if path.as_os_str() == std::ffi::OsStr::new("-") {
+    let given: Vec<PathBuf> = shortcut
+        .lists
+        .get("path")
+        .into_iter()
+        .flatten()
+        .map(PathBuf::from)
+        .collect();
+    let mut paths = Vec::new();
+    for given in &given {
+        let path = if shortcut.print_envelope {
+            crate::first_use::attachment_path(store.workspace(), given)
+        } else {
+            crate::first_use::check_attachment(store.workspace(), given, None)?
+        };
+        if path.as_os_str() == std::ffi::OsStr::new("-") {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                "source add PATH accepts a local file; use ingest --input for streamed source content.",
+            )
+            .at("PATH"));
+        }
+        paths.push(path);
+    }
+    let several = paths.len() > 1;
+    if several && shortcut.values.contains_key("identity") {
         return Err(Failure::new(
             ErrorCode::InvalidInput,
-            "source add PATH accepts a local file; use ingest --input for streamed source content.",
+            "--identity names one Source; with several paths each Source's identity is TITLE / FILE. \
+             Add the files one by one to give each its own identity.",
         )
-        .at("PATH"));
+        .at("--identity"));
     }
+    let path = &paths[0];
     let case = select_case(store, shortcut.global.case.as_deref())?;
     let title = shortcut
         .values
         .get("title")
         .cloned()
-        .or_else(|| path.file_name().and_then(|s| s.to_str()).map(str::to_owned))
-        .unwrap_or_else(|| "Attached source".into());
+        .or_else(|| {
+            (!several)
+                .then(|| path.file_name().and_then(|s| s.to_str()).map(str::to_owned))
+                .flatten()
+        })
+        .unwrap_or_else(|| {
+            if several {
+                "Attached files"
+            } else {
+                "Attached source"
+            }
+            .into()
+        });
     let mut source = json!({"title":title,"producer":null,"publisher":null,"identity":null,"format":null,"context":null,"verification_limits":[]});
     for key in [
         "producer",
@@ -2104,7 +2158,7 @@ fn run_ingest(
             source[manifest_key] = json!(value);
         }
     }
-    let mut manifest = json!({"schema_version":ingest::IngestVersion::V1,"command_id":command_id,"actor":actor,"case_id":case,"source":source,"paths":[path],"extract_text":true});
+    let mut manifest = json!({"schema_version":ingest::IngestVersion::V1,"command_id":command_id,"actor":actor,"case_id":case,"source":source,"paths":paths,"extract_text":true});
     for (path, value) in &shortcut.payload_overrides {
         set_json_path(&mut manifest, path, value.clone());
     }
@@ -2116,15 +2170,61 @@ fn run_ingest(
             serde_json::to_string_pretty(&manifest).expect("manifest serializes"),
         ));
     }
-    let held = already_held(store, case, &path)?;
+    // A retry of a committed add replays its receipt: its own Sources hold
+    // the bytes then, which is no duplicate.
+    let replay = !generated
+        && matches!(
+            store.receipt(actor, command_id)?,
+            investigation_store::store::ReceiptLookup::Found { .. }
+        );
+    let mut held = Vec::new();
+    if !replay {
+        let mut digests: Vec<(String, &PathBuf)> = Vec::new();
+        for (index, path) in paths.iter().enumerate() {
+            let Some(digest) = file_digest(path) else {
+                continue;
+            };
+            let file = given[index].display();
+            if let Some((_, other)) = digests.iter().find(|(seen, _)| *seen == digest) {
+                if !shortcut.allow_duplicate {
+                    return Err(Failure::new(
+                        ErrorCode::InvalidInput,
+                        format!(
+                            "{file} has the same bytes as {}, given earlier in this command; \
+                             nothing was added. Give each file once, or pass --allow-duplicate \
+                             to add both.",
+                            other.display()
+                        ),
+                    )
+                    .at("PATH"));
+                }
+            } else if let Some(source) = already_held(store, case, &digest)? {
+                if !shortcut.allow_duplicate {
+                    return Err(Failure::new(
+                        ErrorCode::InvalidInput,
+                        format!(
+                            "{file} has the same bytes as {source}, which the case already \
+                             holds; nothing was added. Quote {source} in observations so the \
+                             evidence stays on one source, or pass --allow-duplicate to add \
+                             another Source anyway."
+                        ),
+                    )
+                    .at("PATH"));
+                }
+                held.push(source);
+            }
+            digests.push((digest, path));
+        }
+    }
     if generated {
         announce_generated_id(command_id)?;
     }
     // Delegate byte retention, source/artifact creation, hashing and proof to the canonical ingest implementation.
     let mut output = evidence::submit_shortcut_manifest(store, &bytes)?;
-    if let Some(source) = held {
+    for source in held {
         // bn-fvt3: a second `source add` of the same file made a second
         // Source silently, and observations then split across the two.
+        // bn-2k5b: refused unless --allow-duplicate; then this warning.
         let warning = format!(
             "The case already holds these bytes as {source}; this add made another Source. Quote {source} in observations so the evidence stays on one source."
         );
@@ -2143,24 +2243,26 @@ fn run_ingest(
     Ok(output)
 }
 
-/// The Source of a retained Artifact in `case` whose bytes are the file's,
-/// if any. A file that cannot be read is left for ingest to refuse.
+/// The digest of a file's bytes; none for a file that cannot be read, which
+/// is left for ingest to refuse.
+fn file_digest(path: &std::path::Path) -> Option<String> {
+    use sha2::Digest as _;
+    let bytes = std::fs::read(path).ok()?;
+    Some(format!("sha256:{:x}", sha2::Sha256::digest(&bytes)))
+}
+
+/// The Source of a retained Artifact in `case` with these bytes, if any.
 fn already_held(
     store: &mut Store,
     case: investigation_core::identity::Id,
-    path: &std::path::Path,
+    digest: &str,
 ) -> Result<Option<investigation_core::identity::Id>, Failure> {
-    use sha2::Digest as _;
-    let Ok(bytes) = std::fs::read(path) else {
-        return Ok(None);
-    };
-    let digest = format!("sha256:{:x}", sha2::Sha256::digest(&bytes));
     let replay = store.case(case)?;
     Ok(replay
         .state
         .records()
         .filter(|record| record.header.id.kind() == Kind::Artifact)
-        .filter(|record| record.body.get("digest").and_then(Value::as_str) == Some(digest.as_str()))
+        .filter(|record| record.body.get("digest").and_then(Value::as_str) == Some(digest))
         .filter_map(|record| {
             record
                 .body

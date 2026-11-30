@@ -763,7 +763,7 @@ fn a_withdrawn_duplicate_source_leaves_the_case_current_and_the_unobserved_list(
             None,
         )
     };
-    let added = call(&["source", "add", "d2.log"]);
+    let added = call(&["source", "add", "d2.log", "--allow-duplicate"]);
     let duplicate = added["created"]
         .as_array()
         .unwrap()

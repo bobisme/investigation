@@ -60,7 +60,7 @@ const TEACH: &[Teach] = &[
     t!(&["start"], [], "investigation --workspace ./casework observation add 'STATEMENT' --source <SOURCE_ID> --lines 7 --validity valid"),
     t!(&["source", "ingest"], ["investigation --workspace ./casework source ingest --input manifest.json", "investigation --workspace ./casework source ingest --input ./runs/producer-bundle.json"], "investigation --workspace ./casework source list"),
     t!(&["source", "read"], ["investigation --workspace ./casework source read <SOURCE_ID> --whole", "investigation --workspace ./casework source read <SOURCE_ID> --lines 1:200"], "investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <SOURCE_ID> --lines 7"),
-    t!(&["source", "add"], ["investigation --workspace ./casework source add ./results.log"], "investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <SOURCE_ID> --lines 7"),
+    t!(&["source", "add"], ["investigation --workspace ./casework source add ./results.log", "investigation --workspace ./casework source add ./api.log ./db.log"], "investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <SOURCE_ID> --lines 7"),
     t!(&["source", "withdraw"], ["investigation --workspace ./casework source withdraw <SOURCE_ID> --category superseded --reason 'A corrected export replaced it'"], "investigation --workspace ./casework brief"),
     t!(&["capture"], ["investigation --workspace ./casework capture begin --input begin.json"], "investigation --workspace ./casework capture begin --input begin.json"),
     t!(&["capture", "begin"], [], "investigation --workspace ./casework capture append --input append.json"),

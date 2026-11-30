@@ -92,6 +92,9 @@ that new revision, and is held back with that line if it is refused.
 A batch that wrote some lines and not others exits 8; its JSON lists each line
 not written in refused_lines (line, label, command, reason, resend).
 --atomic writes nothing unless every line is valid.
+source add lines retain their files first, each in its own commit; later
+lines name the new Source as @LABEL. Send a batch again with the same
+--command-id and its committed lines replay.
 
 Record what decides the question, with its caveats: the observations an answer
 rests on, the explanations still in play, and how the evidence bears on them.
@@ -136,6 +139,20 @@ pub(crate) fn run(
     let generated = command_id.is_none();
     let command_id = command_id.unwrap_or_else(shortcuts::generated_command_id);
     let earlier = shortcuts::earlier_commit(store, &actor, &command_id, generated)?;
+    // `source add` lines retain their files first, each its own commit; the
+    // rest of the batch then names each new Source by its ID (bn-2k5b).
+    let (lines, sources) = add_sources(
+        store,
+        global,
+        case,
+        &command_id,
+        lines,
+        print_envelope || store.is_dry_run() || atomic,
+        announce && generated,
+    )?;
+    if lines.is_empty() {
+        return Ok(sources_output(sources));
+    }
     // Labels of the case's earlier batches; a later one shadows an earlier.
     let batch = BatchRefs {
         committed: shortcuts::case_labels(&store.case(case)?),
@@ -327,7 +344,7 @@ pub(crate) fn run(
     if !refusals.is_empty() && (atomic || !writes(&operations)) {
         return Err(refusal(store, refusals, &held, &lines));
     }
-    if announce && generated && !print_envelope {
+    if announce && generated && !print_envelope && sources.is_empty() {
         shortcuts::announce_generated_id(&command_id)?;
     }
     // A refusal at commit names its operations; without --atomic their lines
@@ -425,6 +442,7 @@ pub(crate) fn run(
         })
         .collect();
     let mut output = receipt_output(store.workspace(), receipt);
+    with_sources(&mut output, &sources);
     if !labels.is_empty() {
         let listed: Vec<String> = labels
             .iter()
@@ -585,11 +603,271 @@ fn split_words(line: &str) -> Result<Vec<String>, String> {
 }
 
 /// Parse one line with the live tree: the noun command and its operation.
+/// One `source add` line of a batch, as committed: its line, label and the
+/// receipt of its ingest.
+struct AddedSource {
+    number: usize,
+    label: Option<String>,
+    sources: Vec<String>,
+    output: Output,
+}
+
+/// Whether a line is `source add` (bn-2k5b), by its first command words.
+fn is_source_add(line: &Line) -> bool {
+    let words: Vec<&str> = line
+        .words
+        .iter()
+        .map(String::as_str)
+        .filter(|word| !word.starts_with('-'))
+        .take(3)
+        .collect();
+    words.windows(2).any(|pair| pair == ["source", "add"])
+}
+
+/// Run the batch's `source add` lines (bn-2k5b), in order, each as its own
+/// ingest under `COMMAND_ID.source-N`, so a resent batch with the same
+/// command ID replays them. A later line names the new Source as `@LABEL`
+/// or `@N`; each such word is replaced by its ID. The other lines are
+/// returned for the batch's own transaction.
+fn add_sources(
+    store: &mut Store,
+    global: &Global,
+    case: Id,
+    command_id: &str,
+    lines: Vec<Line>,
+    envelope_only: bool,
+    announce: bool,
+) -> Result<(Vec<Line>, Vec<AddedSource>), Failure> {
+    let mut rest = Vec::new();
+    let mut added: Vec<AddedSource> = Vec::new();
+    let mut announced = false;
+    for line in lines {
+        if !is_source_add(&line) {
+            rest.push(line);
+            continue;
+        }
+        let result = (|| -> Result<AddedSource, Failure> {
+            if envelope_only {
+                return Err(Failure::new(
+                    ErrorCode::InvalidInput,
+                    "source add retains its files in a commit of its own, before the rest of \
+                     the batch, so a batch with --atomic, --print-envelope or --dry-run cannot \
+                     hold it. Run source add first, or leave out that flag.",
+                ));
+            }
+            let (mut parsed, spec) = parse_shortcut(store, case, &line)?;
+            if spec.target != ShortcutTarget::Ingest {
+                return Err(Failure::new(
+                    ErrorCode::InvalidInput,
+                    "the line does not parse as source add",
+                ));
+            }
+            let paths = parsed.lists.get("path").map_or(0, Vec::len);
+            if let (Some(label), true) = (&line.label, paths > 1) {
+                return Err(Failure::new(
+                    ErrorCode::InvalidInput,
+                    format!(
+                        "{label}: labels one Source; this line adds {paths}. Give each file its \
+                         own labelled line."
+                    ),
+                ));
+            }
+            for (flag, given) in [
+                ("--print-envelope", parsed.print_envelope),
+                ("--dry-run", parsed.dry_run),
+                ("--command-id", parsed.command_id.is_some()),
+            ] {
+                if given {
+                    return Err(Failure::new(
+                        ErrorCode::InvalidInput,
+                        format!(
+                            "{flag} applies to the whole batch: pass it to batch, not to a line."
+                        ),
+                    )
+                    .at(flag));
+                }
+            }
+            parsed.global.case = Some(case.to_string());
+            parsed.global.actor = global.actor.clone();
+            parsed.command_id = Some(format!("{command_id}.source-{}", line.number));
+            if announce && !announced {
+                shortcuts::announce_generated_id(command_id)?;
+                announced = true;
+            }
+            let output = shortcuts::run(store, parsed)?;
+            let sources = output.value["items"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|item| item["source_id"].as_str().map(str::to_owned))
+                .collect();
+            Ok(AddedSource {
+                number: line.number,
+                label: line.label.clone(),
+                sources,
+                output,
+            })
+        })();
+        match result {
+            Ok(source) => added.push(source),
+            Err(failure) => {
+                let mut detail = at_line(*failure.error, &line);
+                if !added.is_empty() {
+                    detail.message.push_str(&format!(
+                        " The source add lines before it were committed ({}); nothing else was \
+                         written. Send the same batch again with --command-id {command_id}: \
+                         those lines replay.",
+                        added
+                            .iter()
+                            .map(|source| format!(
+                                "line {}: {}",
+                                source.number,
+                                source.sources.join(", ")
+                            ))
+                            .collect::<Vec<_>>()
+                            .join("; ")
+                    ));
+                }
+                let mut failure = Failure::new(detail.code, "");
+                failure.error = Box::new(detail);
+                return Err(failure);
+            }
+        }
+    }
+    // A later line names each new Source by its ID.
+    let names: BTreeMap<String, String> = added
+        .iter()
+        .filter(|source| source.sources.len() == 1)
+        .flat_map(|source| {
+            let id = source.sources[0].clone();
+            source
+                .label
+                .iter()
+                .cloned()
+                .chain(std::iter::once(source.number.to_string()))
+                .map(move |name| (format!("@{name}"), id.clone()))
+        })
+        .collect();
+    for line in &mut rest {
+        for word in &mut line.words {
+            if let Some(id) = names.get(word.as_str()) {
+                *word = id.clone();
+            } else if let Some((flag, name)) = word.split_once('=')
+                && let Some(id) = names.get(name)
+            {
+                *word = format!("{flag}={id}");
+            }
+        }
+    }
+    Ok((rest, added))
+}
+
+/// The output of a batch of only `source add` lines.
+fn sources_output(sources: Vec<AddedSource>) -> Output {
+    let mut sources = sources.into_iter();
+    let mut output = sources.next().expect("a batch has a line").output;
+    let rest: Vec<AddedSource> = sources.collect();
+    for source in &rest {
+        output.text.push_str(&format!("\n{}", source.output.text));
+    }
+    output.value["batch_sources"] = json!(
+        std::iter::once(&output.value["items"])
+            .chain(rest.iter().map(|source| &source.output.value["items"]))
+            .cloned()
+            .collect::<Vec<_>>()
+    );
+    output
+}
+
+/// The batch receipt with the Sources its `source add` lines committed.
+fn with_sources(output: &mut Output, sources: &[AddedSource]) {
+    if sources.is_empty() {
+        return;
+    }
+    let listed: Vec<Value> = sources
+        .iter()
+        .map(|source| {
+            json!({
+                "line": source.number,
+                "label": source.label,
+                "sources": source.sources,
+                "command_id": source.output.value["command_id"],
+            })
+        })
+        .collect();
+    let text: Vec<String> = sources
+        .iter()
+        .map(|source| {
+            format!(
+                "line {}{}: {}",
+                source.number,
+                source
+                    .label
+                    .as_ref()
+                    .map_or(String::new(), |label| format!(" @{label}")),
+                source.sources.join(", ")
+            )
+        })
+        .collect();
+    let at = output.text.rfind("\nNext: ").unwrap_or(output.text.len());
+    output
+        .text
+        .insert_str(at, &format!("\nSources added first: {}", text.join("; ")));
+    output.value["batch_sources"] = Value::Array(listed);
+}
+
 fn parse_line(
     store: &mut Store,
     case: investigation_core::identity::Id,
     line: &Line,
 ) -> Result<(shortcuts::ParsedShortcut, &'static str), Failure> {
+    let (parsed, spec) = parse_shortcut(store, case, line)?;
+    let operation = match spec.target {
+        ShortcutTarget::Operation(operation) => operation,
+        ShortcutTarget::Ingest => {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                "source add retains a file and cannot be part of a batch. Run it first, on its \
+                 own; its receipt prints the source ID the batch's observations quote.",
+            ));
+        }
+    };
+    if operation == "case.create" {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            "case new opens another case and cannot be part of a batch.",
+        ));
+    }
+    for (flag, given) in [
+        ("--print-envelope", parsed.print_envelope),
+        ("--dry-run", parsed.dry_run),
+        ("--command-id", parsed.command_id.is_some()),
+    ] {
+        if given {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                format!("{flag} applies to the whole batch: pass it to batch, not to a line."),
+            )
+            .at(flag));
+        }
+    }
+    let mut parsed = parsed;
+    parsed.global.case = Some(case.to_string());
+    Ok((parsed, operation))
+}
+
+/// A line parsed with the live command tree, and its shortcut descriptor.
+fn parse_shortcut(
+    store: &mut Store,
+    case: investigation_core::identity::Id,
+    line: &Line,
+) -> Result<
+    (
+        shortcuts::ParsedShortcut,
+        &'static investigation_core::catalog::ShortcutDescriptor,
+    ),
+    Failure,
+> {
     let mut words: &[String] = &line.words;
     // A line copied from a single command may keep the program name.
     if words
@@ -677,38 +955,7 @@ fn parse_line(
                 .eq(parsed.path.iter().map(String::as_str))
         })
         .expect("a parsed shortcut has a descriptor");
-    let operation = match spec.target {
-        ShortcutTarget::Operation(operation) => operation,
-        ShortcutTarget::Ingest => {
-            return Err(Failure::new(
-                ErrorCode::InvalidInput,
-                "source add retains a file and cannot be part of a batch. Run it first, on its \
-                 own; its receipt prints the source ID the batch's observations quote.",
-            ));
-        }
-    };
-    if operation == "case.create" {
-        return Err(Failure::new(
-            ErrorCode::InvalidInput,
-            "case new opens another case and cannot be part of a batch.",
-        ));
-    }
-    for (flag, given) in [
-        ("--print-envelope", parsed.print_envelope),
-        ("--dry-run", parsed.dry_run),
-        ("--command-id", parsed.command_id.is_some()),
-    ] {
-        if given {
-            return Err(Failure::new(
-                ErrorCode::InvalidInput,
-                format!("{flag} applies to the whole batch: pass it to batch, not to a line."),
-            )
-            .at(flag));
-        }
-    }
-    let mut parsed = parsed;
-    parsed.global.case = Some(case.to_string());
-    Ok((parsed, operation))
+    Ok((parsed, spec))
 }
 
 /// The subcommand words of parsed matches, for messages.

@@ -157,6 +157,11 @@ fn a_cold_reader_can_run_every_command_of_the_agent_instructions_in_order() {
         if after_init && !argv.iter().any(|w| w == "--workspace") {
             argv.splice(1..1, ["--workspace".to_owned(), "./casework".to_owned()]);
         }
+        // A second file for `source add FILE`: the reader adds new evidence,
+        // and the same bytes again are refused (bn-2k5b).
+        if argv.windows(2).any(|pair| pair == ["source", "add"]) {
+            fs::write(cwd.join("FILE"), "retry succeeded after 2 seconds\n").unwrap();
+        }
         // A batch reads its lines from FILE: the reader writes one first.
         let batch = argv.iter().any(|w| w == "batch");
         if batch {

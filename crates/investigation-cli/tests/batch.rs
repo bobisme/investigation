@@ -214,9 +214,24 @@ fn a_refused_line_writes_nothing_and_every_refusal_names_its_line() {
     assert!(out.contains("Line 2"), "{out}");
     assert!(ids(&json(cwd, &["hypothesis", "list"], None, 0)).is_empty());
     // A batch holds writes of its own case only.
-    let (exit, out) = text(cwd, &["batch", "-"], Some("source add deploy.log\n"));
+    let (exit, out) = text(cwd, &["batch", "-"], Some("case new 'Other'\n"));
     assert_eq!(exit, 2, "{out}");
     assert!(out.contains("cannot be part of a batch"), "{out}");
+    // An --atomic batch commits once, so it takes no source add (bn-2k5b).
+    let (exit, out) = text(
+        cwd,
+        &["batch", "-", "--atomic"],
+        Some("source add deploy.log --allow-duplicate\n"),
+    );
+    assert_eq!(exit, 2, "{out}");
+    assert!(out.contains("--atomic"), "{out}");
+    assert_eq!(
+        json(cwd, &["source", "list"], None, 0)["sources"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
 }
 
 #[test]
@@ -393,8 +408,21 @@ fn receipt_conclusion_amend_and_duplicate_sources() {
         "{shown}"
     );
 
-    // A second add of the same bytes warns and names the first source.
-    let added = json(cwd, &["source", "add", "deploy.log"], None, 0);
+    // A second add of the same bytes is refused and names the first source
+    // (bn-2k5b); with --allow-duplicate it is added, with a warning.
+    let refused = json(cwd, &["source", "add", "deploy.log"], None, 2);
+    let message = refused["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains(&format!("same bytes as {source}"))
+            && message.contains("--allow-duplicate"),
+        "{refused:#}"
+    );
+    let added = json(
+        cwd,
+        &["source", "add", "deploy.log", "--allow-duplicate"],
+        None,
+        0,
+    );
     assert!(
         added
             .to_string()
@@ -897,4 +925,166 @@ fn a_criterion_threshold_in_words_is_qualitative_and_a_hard_one_without_names_th
 
     let broken = criterion(&["--threshold", "{oops"], 2);
     assert_eq!(broken["error"]["path"], "--threshold", "{broken:#}");
+}
+
+/// bn-2k5b: `source add` takes several paths, one Source each in one
+/// transaction; bytes the case or the command already holds are refused,
+/// and nothing is added, unless --allow-duplicate.
+#[test]
+fn source_add_takes_several_paths_and_refuses_duplicate_bytes() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let first = casework(cwd);
+    for (name, text) in [
+        ("api.log", "api up\n"),
+        ("db.log", "db up\n"),
+        ("db-copy.log", "db up\n"),
+    ] {
+        std::fs::write(cwd.join(name), text).unwrap();
+    }
+    let added = json(cwd, &["source", "add", "api.log", "db.log"], None, 0);
+    let sources: Vec<&str> = added["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["source_id"].as_str().unwrap())
+        .collect();
+    assert_eq!(sources.len(), 2, "{added:#}");
+    assert_ne!(sources[0], sources[1]);
+    let listed = json(cwd, &["source", "list"], None, 0);
+    assert_eq!(listed["sources"].as_array().unwrap().len(), 3, "{listed:#}");
+
+    // A repeated file, in the case or in the same command: refused whole.
+    let refused = json(cwd, &["source", "add", "db-copy.log"], None, 2);
+    assert!(
+        refused["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains(&format!("same bytes as {}", sources[1])),
+        "{refused:#}"
+    );
+    std::fs::write(cwd.join("web.log"), "web up\n").unwrap();
+    std::fs::write(cwd.join("web-copy.log"), "web up\n").unwrap();
+    let refused = json(cwd, &["source", "add", "web.log", "web-copy.log"], None, 2);
+    assert!(
+        refused["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("given earlier in this command"),
+        "{refused:#}"
+    );
+    let listed = json(cwd, &["source", "list"], None, 0);
+    assert_eq!(
+        listed["sources"].as_array().unwrap().len(),
+        3,
+        "nothing added: {listed:#}"
+    );
+    assert!(listed.to_string().contains(&first));
+
+    // --identity names one Source, so several paths refuse it.
+    let refused = json(
+        cwd,
+        &[
+            "source",
+            "add",
+            "web.log",
+            "api.log",
+            "--identity",
+            "x",
+            "--allow-duplicate",
+        ],
+        None,
+        2,
+    );
+    assert_eq!(refused["error"]["path"], "--identity", "{refused:#}");
+}
+
+/// bn-2k5b: a batch takes `source add` lines. They retain their files first,
+/// each its own commit; later lines name the Source as `@LABEL` or `@N`. The
+/// same batch resent with its command ID replays, and a refused source line
+/// after a committed one says what was written.
+#[test]
+fn a_batch_adds_sources_first_and_later_lines_quote_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    casework(cwd);
+    std::fs::write(cwd.join("cache.log"), "cache miss rate 40%\nretry storm\n").unwrap();
+    std::fs::write(cwd.join("pool.log"), "pool size 10\n").unwrap();
+    let lines = "s1: source add cache.log --title 'Cache log'\n\
+                 source add pool.log\n\
+                 o1: observation add 'Cache miss rate was 40%' --source @s1 --lines 1 --validity valid\n\
+                 o2: observation add 'Pool size is 10' --source=@2 --lines 1 --validity valid\n";
+    let written = json(
+        cwd,
+        &["batch", "-", "--command-id", "sources"],
+        Some(lines),
+        0,
+    );
+    let added = written["batch_sources"].as_array().unwrap();
+    assert_eq!(added.len(), 2, "{written:#}");
+    assert_eq!(added[0]["label"], "s1");
+    let cache = added[0]["sources"][0].as_str().unwrap();
+    let pool = added[1]["sources"][0].as_str().unwrap();
+    let observation = written["items"]["o1"].as_str().unwrap();
+    let shown = json(cwd, &["show", observation, "--depth", "full"], None, 0).to_string();
+    assert!(shown.contains(cache), "{shown}");
+    let shown = json(
+        cwd,
+        &[
+            "show",
+            written["items"]["o2"].as_str().unwrap(),
+            "--depth",
+            "full",
+        ],
+        None,
+        0,
+    )
+    .to_string();
+    assert!(shown.contains(pool), "{shown}");
+
+    // Resent with the same command ID: the same Sources and items, no copies.
+    let again = json(
+        cwd,
+        &["batch", "-", "--command-id", "sources"],
+        Some(lines),
+        0,
+    );
+    assert_eq!(
+        again["batch_sources"], written["batch_sources"],
+        "{again:#}"
+    );
+    assert_eq!(again["items"], written["items"], "{again:#}");
+    let listed = json(cwd, &["source", "list"], None, 0);
+    assert_eq!(listed["sources"].as_array().unwrap().len(), 3, "{listed:#}");
+
+    // A source line refused after a committed one says what was written.
+    std::fs::write(cwd.join("disk.log"), "disk full\n").unwrap();
+    let refused = json(
+        cwd,
+        &["batch", "-", "--command-id", "dup"],
+        Some("source add disk.log\nsource add pool.log\nnote add 'Check later'\n"),
+        2,
+    );
+    let message = refused["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains(&format!("same bytes as {pool}"))
+            && message.contains("line 1: src-")
+            && message.contains("--command-id dup"),
+        "{refused:#}"
+    );
+
+    // Previews cannot show a commit of its own.
+    let preview = json(
+        cwd,
+        &["batch", "-", "--dry-run"],
+        Some("source add cache.log --allow-duplicate\n"),
+        2,
+    );
+    assert!(
+        preview["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("--dry-run"),
+        "{preview:#}"
+    );
 }

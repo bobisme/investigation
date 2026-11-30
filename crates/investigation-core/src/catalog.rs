@@ -198,18 +198,22 @@ const CASE_REASON_ARGS: &[ShortcutArgument] = &[flag(
     false,
 )];
 const SOURCE_ADD_ARGS: &[ShortcutArgument] = &[
-    pos(
-        "path",
-        "PATH",
-        "Local source path to retain through ingest.",
-        &["paths"],
-        true,
-    ),
+    ShortcutArgument {
+        multiple: true,
+        ..pos(
+            "path",
+            "PATH",
+            "Local file to retain; several paths add one Source each, in one transaction.",
+            &["paths"],
+            true,
+        )
+    },
     flag(
         "title",
         "title",
         "TITLE",
-        "Source title; defaults to the file name.",
+        "Source title; defaults to the file name. With several paths, each Source is titled \
+         TITLE / FILE.",
         &["source.title"],
         false,
         false,
