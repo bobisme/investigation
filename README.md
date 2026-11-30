@@ -2,7 +2,7 @@
 
 ![Investigation — Trace conclusions back to their sources. A hooded investigator aligns a carved stone fragment with its matching broken edge above a gorge.](docs/investigation.webp)
 
-**The A-gate pilot met its decision rule.** With the CLI available, successor accuracy was 76.7% versus 64.2% with Markdown notes. The command and response contracts are frozen at v1. [Pilot results](docs/a-gate.md) · [v1 contracts](docs/schema-v1.md)
+**Status.** The A-gate pilot met its decision rule: with the CLI available, successor accuracy was 76.7% against 64.2% with Markdown notes. [Pilot results](docs/a-gate.md). The first sealed release trial, of release candidate 0.1.0-038d6b1f on 84 held-out families with two hosted models, withheld its verdict. Accuracy with the CLI minus accuracy with notes was +2.3 pp, 95% interval [−1.4, +6.1]; the rule needed the lower end at +10 pp. Wall time with the CLI was 1.254 times that with notes; the rule allows 1.25. [Trial result](training/release-trial/results-038d6b1f/README.md). Development since then has cut the cost of recording, with batch writes, quotes taken by line number and a compact brief, measured on spent families only. No improvement claim is made until a new sealed trial runs. The command and response contracts are frozen at v1. [v1 contracts](docs/schema-v1.md)
 
 `investigation` is an offline workbench for questions that need multiple observations, competing explanations or options, and a handoff. It retains original bytes, binds observations to selectors, and records attributed claims, comparisons, reviews, objections, and retrospectives. A successor can trace a finding to the exact revisions and select the next useful observation from the committed case.
 
@@ -23,20 +23,30 @@ The built executable is `target/debug/investigation`. Use the pinned Rust toolch
 
 ## Quickstart
 
-Put the executable on `PATH`. These commands start an exploratory case, retain the first source from standard input in the same transaction, and recover its receipt and handoff. CI runs them as written from an empty directory. The [full quickstart](docs/quickstart.md) continues through `next`, a rendered vault and an exported report.
+Put the executable on `PATH`. These commands start a case from standard input, retain a log file and record what it shows in one batch, then read the handoff and the next step. CI runs them as written from an empty directory. The [full quickstart](docs/quickstart.md) continues through a rendered vault and an exported report.
 
 <!-- quickstart:start -->
 ```sh
-scratch=$(mktemp -d)
-cd "$scratch"
-investigation init casework --no-vault --format json
+printf '%s\n' '12:00:01 pool: checkout conn-7 for job 41' '12:00:01 job 41: awaiting callback' \
+  '12:00:31 pool: wait timeout, 0 free connections' > pool.log
+investigation init casework --no-vault --import-root . --format json
 printf '%s\n' 'The connection stayed checked out while the callback waited.' |
   investigation --workspace casework --actor agent:quickstart start 'What held the connection?' --attach - --command-id first-source --format json
 investigation --workspace casework --actor agent:quickstart receipt first-source --format json
-investigation --workspace casework brief --level standard --format json
+investigation --workspace casework --actor agent:quickstart batch - --command-id first-batch --format json <<'EOF'
+s1: source add pool.log
+o1: observation add 'Job 41 held conn-7 while it waited for a callback' --source @s1 --lines 1-2 --validity valid --caveat 'One job in one log'
+o2: observation add 'The pool then timed out with no free connections' --source @s1 --lines 3 --validity valid
+h1: hypothesis add 'The callback wait held the only connection' --falsifier 'A free connection during the wait'
+assessment add @h1 --relation supports --evidence @o1 --evidence @o2 --reason 'The checkout spans the wait and the timeout follows it'
+conclusion add 'The callback wait held the connection' --support @o1 --support @o2 --scope 'This log' --significance 'Release before waiting' --caveat 'One job in one log'
+EOF
+investigation --workspace casework brief --format json
 investigation --workspace casework next --format json
 ```
 <!-- quickstart:end -->
+
+A batch holds one noun command per line and commits as one transaction with one receipt. A label such as `o1:` names the item a line creates, and `@o1` refers to it in later lines and later batches of the case. `--lines 1-2` takes the exact quote from the source's numbered lines, which `source read SOURCE_ID --whole` prints; `--quote` remains for a span inside a line. A flag that takes several records is repeated, as in `--evidence @o1 --evidence @o2`. When some lines are refused, the valid ones are still written, the command exits 8, and the receipt lists each refused line with its reason; `--atomic` writes nothing unless every line is valid. Each receipt ends with the case's state, so a brief is needed only at the end or for a handoff. Every write is also a command of its own, noun then verb, such as `observation add`; the root help lists the groups, and `investigation docs tldr` is a one-page reference. Text is the default output; add `--format json` where a program reads the result.
 
 To retain a file that is already in the working directory, create the workspace with `investigation init ./casework --no-vault --import-root .` and pass `--attach FILE` to `start`. Import roots are read-only inputs; a fresh workspace has none unless `--import-root` names them. Running `init` again on an existing workspace with `--import-root DIR` adds DIR. `init DIR --actor ACTOR` records ACTOR in `DIR/local/actor.toml` as this machine's actor for writes that name none; `--actor`, a request's actor, the `investigation.toml` actor and `AGENT` take precedence. Every write's receipt names the actor it used and where it came from (`attribution`, and an `Actor:` line in text), and warns when `AGENT` overrode the actor `init` recorded.
 
@@ -58,7 +68,7 @@ A recommendation from `next` can carry one method card, chosen by the rule that 
 
 `investigation search WORDS --format json` finds records whose recorded text contains every word, in the selected case unless you pass `--all-cases`. Results are pointers, not evidence. Each match is labelled `editorial_summary`, `authored_text` or `recorded_evidence`, and only `recorded_evidence` counts as a source hit. Excerpts are quoted data. Records above the default audience stay out of results unless you pass `--include-restricted`. Verify a claim with `show --depth full` or `evidence read` with a selector.
 
-Before you close a substantial case, run `investigation --case ID review retrospective --draft --format json`. It reads the case at its verified snapshot and lists recorded process facts: invalid, failed or unfinished runs, plans amended after freezing, rejected hypotheses, options that were ruled out, stale reviews, and superseded or retracted conclusions. Each fact has a stable item ID and a record ID to cite. The command also puts each recorded expectation beside the recorded outcome, and reports "no expectation recorded" where there is none. The digest covers recorded work only. `retrospective.record` rejects a step or lesson that cites nothing, and the repair points to this command. `investigation --case ID review retrospective --format json` reads the recorded accounts and the review status of each lesson. Another case sees a lesson only after `lesson.admit`, and reads its text with `retrospective --lessons --consult LESSON`, which records the consultation.
+Before you close a substantial case, run `investigation --case ID retrospective draft`. It reads the case at its verified snapshot and lists recorded process facts: invalid, failed or unfinished runs, plans amended after freezing, rejected hypotheses, options that were ruled out, stale reviews, and superseded or retracted conclusions. Each fact has a stable item ID and a record ID to cite. It also puts each recorded expectation beside the recorded outcome, and reports "no expectation recorded" where there is none. The digest covers recorded work only. `retrospective record` writes the account from that digest with repeatable `--method`, `--worked`, `--misled`, `--residual`, `--costs` and `--lesson` flags, and `case close --retrospective-ref ID` cites it. `investigation --case ID review retrospective` reads the recorded accounts and the review status of each lesson. Another case sees a lesson only after `lesson.admit`, and reads its text with `review retrospective --lessons --consult LESSON`, which records the consultation. Validation reviews and objections have commands too: `review submit` fills in the reviewed record's revision and read set, and `objection raise` records a concern a review must answer.
 
 ## Worked cases
 
@@ -82,5 +92,6 @@ Use `--output PATH` to keep the case workspaces and their handoffs in a new dire
 | [`docs/deferred.md`](docs/deferred.md) | Deferred features and revisit conditions |
 | [`docs/support-matrix.md`](docs/support-matrix.md) | Filesystem support, durability tests, and recovery limits |
 | [`notes/plan.md`](notes/plan.md) | Implementation specification, review dispositions, and acceptance gates |
+| [`training/release-trial/`](training/release-trial/) | Release-trial protocol, the development loop, experiment logs and sealed-trial results |
 
-The sealed release trial has not run yet. Its preregistration fixes the outcome, burden limit and sample size before sealed cases are opened. [Release trial](docs/release-trial.md)
+The release trial's preregistration fixes the outcome, burden limit and sample size before sealed cases are opened; the next sealed trial needs a new preregistration. [Release trial](docs/release-trial.md)

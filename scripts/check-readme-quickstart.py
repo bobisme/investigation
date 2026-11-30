@@ -45,12 +45,15 @@ def run(snippet, binary, cwd, env=None):
 def readme(binary):
     with tempfile.TemporaryDirectory(prefix="investigation-readme-") as parent:
         stdout = run(block("README.md", "quickstart"), binary, parent)
-    init, committed, recovered, brief, guidance = map(json.loads, stdout.splitlines())
-    assert all(output["ok"] for output in (init, committed, recovered, brief))
+    init, committed, recovered, batch, brief, guidance = map(json.loads, stdout.splitlines())
+    assert all(output["ok"] for output in (init, committed, recovered, batch, brief))
+    assert not batch.get("refused_lines"), batch.get("refused_lines")
+    assert batch["case_state"]["counts"] == {
+        "assessments": 1, "conclusions": 1, "hypotheses": 1, "observations": 2}
     assert isinstance(guidance["recommendations"], list)
     assert committed["transaction_id"] == recovered["transaction_id"]
     assert committed["artifacts"] == recovered["artifacts"]
-    assert brief["snapshot"] == committed["snapshot"] == guidance["snapshot"]
+    assert brief["snapshot"] == batch["snapshot"] == guidance["snapshot"]
 
 
 def guide(binary):
