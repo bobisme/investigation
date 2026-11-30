@@ -1088,3 +1088,90 @@ fn a_batch_adds_sources_first_and_later_lines_quote_them() {
         "{preview:#}"
     );
 }
+
+/// bn-1xwe: `comparison revise CMP_ID --reason WHY` revises a comparison
+/// without JSON: unchanged fields are kept, the option and criterion stay,
+/// a worded basis follows the new outcome and rationale, and a later batch
+/// names the comparison by its label.
+#[test]
+fn comparison_revise_keeps_what_it_does_not_change_and_takes_a_batch_label() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let source = casework(cwd);
+    let written = json(
+        cwd,
+        &["batch", "-"],
+        Some(&format!(
+            "o1: observation add 'Migration 0042 failed' --source {source} --lines 2 --validity valid --caveat 'One run'\n\
+             k1: option criterion 'Operator effort' --kind soft --direction lower --scale 'Hours per week' --unit h\n\
+             p1: option add 'Run a cron poller'\n\
+             c1: option compare @p1 --criterion @k1 --outcome fails --reason 'Needs daily tending' --evidence @o1 --method 'Ops review'\n"
+        )),
+        0,
+    );
+    let comparison = written["items"]["c1"].as_str().unwrap();
+    let before = json(cwd, &["show", comparison, "--depth", "full"], None, 0);
+
+    let printed = json(
+        cwd,
+        &[
+            "comparison",
+            "revise",
+            comparison,
+            "--reason",
+            "The poller now self-heals",
+            "--outcome",
+            "meets",
+            "--rationale",
+            "Weekly tending only",
+            "--print-envelope",
+        ],
+        None,
+        0,
+    );
+    let payload = &printed["operations"][0]["payload"];
+    assert_eq!(payload["comparison_ref"]["revision"], 1, "{printed:#}");
+    let replacement = &payload["replacement"];
+    assert_eq!(replacement["outcome"], "meets");
+    assert_eq!(replacement["method"], "Ops review", "kept: {printed:#}");
+    assert_eq!(
+        replacement["basis"],
+        json!({"kind":"qualitative","statement":"Weekly tending only"})
+    );
+    assert_eq!(replacement["evidence_refs"].as_array().unwrap().len(), 1);
+    assert!(
+        before
+            .to_string()
+            .contains(replacement["option_ref"]["id"].as_str().unwrap())
+    );
+
+    // A later batch names it by its label; the revision is committed.
+    let revised = json(
+        cwd,
+        &["batch", "-"],
+        Some(
+            "comparison revise @c1 --reason 'The poller now self-heals' --outcome meets --rationale 'Weekly tending only'\n",
+        ),
+        0,
+    );
+    assert_eq!(revised["updated"][0]["id"], comparison, "{revised:#}");
+    assert_eq!(revised["updated"][0]["revision"], 2, "{revised:#}");
+    let shown = json(cwd, &["show", comparison, "--depth", "full"], None, 0).to_string();
+    assert!(shown.contains("Weekly tending only"), "{shown}");
+
+    // A revision needs its reason.
+    let output = invoke(
+        cwd,
+        &[
+            "--workspace",
+            "casework",
+            "comparison",
+            "revise",
+            comparison,
+            "--outcome",
+            "fails",
+        ],
+        None,
+    );
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+}

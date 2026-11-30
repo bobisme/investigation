@@ -1216,6 +1216,65 @@ pub(crate) fn build_operation_payload(
                 }
                 json!({"conclusion_ref": target, "reason": value(shortcut, "reason"), "replacement": replacement})
             }
+            "comparison.revise" => {
+                let target = at.one("comparison", Some(Kind::Comparison))?;
+                let current = at.body(&target);
+                let mut replacement = json!({});
+                for key in [
+                    "outcome",
+                    "method",
+                    "value",
+                    "basis",
+                    "evidence_refs",
+                    "assumption_refs",
+                    "limitations",
+                    "uncertainty",
+                    "rationale",
+                    "absence",
+                ] {
+                    if let Some(field) = current.get(key).filter(|field| !field.is_null()) {
+                        replacement[key] = field.clone();
+                    }
+                }
+                for key in ["option_ref", "criterion_ref"] {
+                    // The same option and criterion, at their current revisions.
+                    let id = current[key]["id"]
+                        .as_str()
+                        .and_then(|id| id.parse::<Id>().ok());
+                    replacement[key] = id.map_or(Value::Null, |id| at.current(id));
+                }
+                for (flag, key) in [
+                    ("outcome", "outcome"),
+                    ("rationale", "rationale"),
+                    ("method", "method"),
+                    ("uncertainty", "uncertainty"),
+                ] {
+                    if let Some(given) = shortcut.values.get(flag) {
+                        replacement[key] = json!(given);
+                    }
+                }
+                if shortcut.lists.contains_key("evidence") {
+                    replacement["evidence_refs"] = json!(at.many("evidence", None)?);
+                }
+                // A basis in words follows the new outcome and rationale, as
+                // option compare writes it; a measured basis is kept.
+                let worded = matches!(
+                    replacement["basis"]["kind"].as_str(),
+                    None | Some("qualitative" | "unknown")
+                );
+                if worded
+                    && (shortcut.values.contains_key("outcome")
+                        || shortcut.values.contains_key("rationale"))
+                {
+                    let rationale = replacement["rationale"].clone();
+                    replacement["basis"] = if replacement["outcome"] == "unknown" {
+                        json!({"kind": "unknown", "reason": rationale})
+                    } else {
+                        json!({"kind": "qualitative", "statement": rationale})
+                    };
+                }
+                json!({"comparison_ref": target, "reason": value(shortcut, "reason"), "replacement": replacement})
+            }
             "conclusion.request_review" => json!({
                 "conclusion_ref": at.one("conclusion", Some(Kind::Conclusion))?,
             }),
@@ -1966,6 +2025,7 @@ const REVISES: &[&str] = &[
     "option.disposition",
     "assessment.retract",
     "conclusion.amend",
+    "comparison.revise",
     "conclusion.request_review",
     "conclusion.validate",
     "decision.accept",

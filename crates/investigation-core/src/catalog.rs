@@ -859,6 +859,73 @@ const OPTION_COMPARE_ARGS: &[ShortcutArgument] = &[
         false,
     ),
 ];
+const COMPARISON_REVISE_ARGS: &[ShortcutArgument] = &[
+    pos(
+        "comparison",
+        "CMP_ID",
+        "Comparison to revise; its option and criterion stay, and unchanged fields are kept.",
+        &[
+            "comparison_ref",
+            "replacement.option_ref",
+            "replacement.criterion_ref",
+        ],
+        true,
+    ),
+    flag(
+        "reason",
+        "reason",
+        "TEXT",
+        "Why it is revised.",
+        &["reason"],
+        true,
+        false,
+    ),
+    flag(
+        "outcome",
+        "outcome",
+        "OUTCOME",
+        "How the option now fares.",
+        &["replacement.outcome"],
+        false,
+        false,
+    ),
+    flag(
+        "rationale",
+        "rationale",
+        "TEXT",
+        "The new reasoning for the outcome; a qualitative basis restates it.",
+        &["replacement.rationale"],
+        false,
+        false,
+    ),
+    flag(
+        "evidence",
+        "evidence",
+        "ID",
+        "A record the comparison rests on (repeatable); replaces the recorded list.",
+        &["replacement.evidence_refs"],
+        false,
+        true,
+    ),
+    flag(
+        "method",
+        "method",
+        "TEXT",
+        "How it was compared.",
+        &["replacement.method"],
+        false,
+        false,
+    ),
+    flag(
+        "uncertainty",
+        "uncertainty",
+        "TEXT",
+        "What is uncertain.",
+        &["replacement.uncertainty"],
+        false,
+        false,
+    ),
+];
 const ASSESSMENT_ADD_ARGS: &[ShortcutArgument] = &[
     pos(
         "subject",
@@ -1617,6 +1684,12 @@ const SHORTCUTS: &[ShortcutDescriptor] = &[
         OBJECTION_RAISE_ARGS,
     ),
     op(
+        &["comparison", "revise"],
+        "comparison.revise",
+        "Revise how an option fares against a criterion",
+        COMPARISON_REVISE_ARGS,
+    ),
+    op(
         &["retrospective", "record"],
         "retrospective.record",
         "Record the case's retrospective account, citing its process digest",
@@ -1700,6 +1773,10 @@ pub const SHORTCUT_PARENTS: &[(&str, &str)] = &[
     (
         "retrospective",
         "The case's account of its own process: draft, record",
+    ),
+    (
+        "comparison",
+        "How options fare against criteria: revise (option compare adds one)",
     ),
     (
         "case",

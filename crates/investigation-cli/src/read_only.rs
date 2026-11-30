@@ -188,6 +188,10 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
         Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
     ),
     (
+        "comparison revise",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
         "objection raise",
         Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
     ),
