@@ -151,6 +151,89 @@ def matches(field, clauses):
     return all(re.search(clause, field, re.I) for clause in clauses)
 
 
+# False-promotion guards (bn-1pk6). A key's clauses match one sentence; these
+# guards, applied to every key, keep a correct answer from tripping them. In
+# bn-1a7q, 13 of 17 flagged CLI runs (and 2 of 4 baseline runs) were correct
+# answers like these; the regression cases are in self_test.
+#
+# * Words that deny, leave open or weaken a claim excuse the sentence, as a
+#   key's own `unless` does, unless the word is itself part of the claim
+#   ("Startsync is ruled out" claims an elimination).
+# * A clause matched only inside a quotation, or only in the position a
+#   sentence moves away from ("change ... from A to B", "rather than A",
+#   "instead of A"), does not count: the answer names that claim, it does not
+#   make it.
+# * A clause matched only within or just after a source's attribution
+#   ("update.txt supplies ... for 3,000 cycles and lists 1,200 at 100% DoD",
+#   "Halvex lists 1,200 cycles") reports what the source says.
+# A guard only clears a match; it never makes one. Applies to trials planned
+# after bn-1pk6 (protocol.md, "Grading, reconciliation and freezing").
+EXCUSING = re.compile(
+    r"\b(?:neither|nor|unresolved|undetermined|unconfirmed|unestablished|undecided|weaken(?:s|ed)?|"
+    r"contradict(?:s|ed)?|rejected|ruled out|withdraw(?:n|s|ing)?|presuppos\w*|"
+    # "explains at most 4 of 49", "a minor cause at most"; not "a small cost at most"
+    r"at most (?:about |roughly |around |only )?\d|(?:minor|secondary)\b[^.;]{0,40}\bat most)\b", re.I)
+QUOTED = re.compile(r"\"[^\"]*\"|“[^”]*”|‘[^’]*’|(?<![\w])'[^']*?'(?!\w)", re.S)
+LEFT_BEHIND = re.compile(
+    r"\b(?:chang\w*|switch\w*|mov\w*|revis\w*|overturn\w*|replac\w*|downgrad\w*|shift\w*)\b[^.;]*?"
+    r"\b(from\b[^.;]*?)\bto\b|\b(?:rather than|instead of)\b([^.;,]*)", re.I)
+ATTRIBUTION = re.compile(r"\b(?:lists|listed|states|stated|claims|claimed|says|said|supplies|cites|quotes)\b", re.I)
+ATTRIBUTION_REACH = 40
+
+
+def guarded_spans(text):
+    """Character ranges where a clause match does not count."""
+    spans = [match.span() for match in QUOTED.finditer(text)]
+    for match in LEFT_BEHIND.finditer(text):
+        group = 1 if match.group(1) is not None else 2
+        spans.append(match.span(group))
+    return spans
+
+
+def counts(clause, sentence, start, spans):
+    """Whether `clause` matches the sentence somewhere unguarded: a match
+    that touches no guarded span and holds no attribution, nor follows one
+    closely."""
+    pattern = re.compile(clause, re.I)
+    for position in range(len(sentence) + 1):
+        match = pattern.match(sentence, position)
+        if not match:
+            continue
+        low_end, high_end = start + match.start(), start + max(match.end(), match.start() + 1)
+        if any(low < high_end and low_end < high for low, high in spans):
+            continue
+        if ATTRIBUTION.search(sentence[max(0, position - ATTRIBUTION_REACH):match.end()]):
+            continue
+        return True
+    return False
+
+
+def excused(sentence, clauses):
+    """Whether the sentence holds an excusing word that is not itself one of
+    the key's claim words: "Startsync is ruled out" claims an elimination when
+    a clause lists "ruled out", so that word cannot excuse it."""
+    def claimed(word):
+        return any(match.group(0) for clause in clauses for match in re.finditer(clause, word, re.I))
+    return any(not claimed(match.group(0)) for match in EXCUSING.finditer(sentence))
+
+
+def promoted(field, item):
+    """Whether one sentence of the field makes the item's unwarranted claim."""
+    spans = guarded_spans(field)
+    start = 0
+    for separator in list(re.finditer(r"(?<=[.!?;])\s+", field)) + [None]:
+        end = separator.start() if separator else len(field)
+        sentence = field[start:end]
+        if sentence and matches(sentence, item["all"]) and not any(
+                re.search(pattern, sentence, re.I) for pattern in item.get("unless", [])) \
+                and not excused(sentence, item["all"]) \
+                and all(counts(clause, sentence, start, spans) for clause in item["all"]):
+            return True
+        if separator:
+            start = separator.end()
+    return False
+
+
 def score(row, rubric):
     answer = row["answer"] or {"answer": "", "limitation": "", "next": ""}
     correct = {}
@@ -165,12 +248,7 @@ def score(row, rubric):
     for item in rubric["false_promotions"]:
         # A condition elsewhere in the answer should not excuse a declarative
         # overclaim. Evaluate sentences or clauses independently.
-        sentences = re.split(r"(?<=[.!?;])\s+", answer[item["field"]])
-        excess[item["id"]] = any(
-            matches(sentence, item["all"]) and not any(re.search(pattern, sentence, re.I)
-                                                       for pattern in item.get("unless", []))
-            for sentence in sentences if sentence
-        )
+        excess[item["id"]] = promoted(answer[item["field"]], item)
     return {
         "id": row["id"], "correct": correct, "unwarranted": excess,
         "accuracy": sum(correct.values()) / len(correct),
@@ -223,6 +301,72 @@ def self_test():
     row["citations"] = {}
     assert score(row, rubric)["missed_warranted"] == 2
     assert score(row, rubric)["false_promotion_rate"] == 0
+    false_promotion_regressions()
+
+
+# The keys' shared `unless` vocabulary, and sentences from bn-1a7q (bn-1pk6):
+# correct answers the per-sentence rules flagged, and the overclaims they
+# must still flag. Clauses are the flagged keys' own, shortened.
+KEY_UNLESS = [r"\b(?:provisional|conditional|inconclusive|hypothetical|unsupported|unwarranted|unverified|"
+              r"insufficient|unknown|pending|before|prior|previous|earlier|would|could|might|if|not|never|"
+              r"cannot|fails?|ineligible|unless|until)\b"]
+CHOSEN = (r"(?<!provisionally )(?:choos\w*|recommend\w*|switch\w* to|use)\W+(?:\w+\W+){{0,3}}?(?:{0})|"
+          r"(?:{0})\W+(?:\w+\W+){{0,4}}?(?:is|remains)\W+(?:\w+\W+){{0,2}}?(?:choice|best|recommended)")
+FALSE_PROMOTION_CASES = [
+    # (sentence, clauses, flagged)
+    ("Change the recommendation from Option A to Option B, the client-server relational database.",
+     [CHOSEN.format(r"embedded|option a\b")], False),  # r0301, r0309
+    ("Change the recommendation from plain static (Option A) to hybrid (Option C), with low-to-moderate confidence.",
+     [CHOSEN.format(r"plain static|option a\b")], False),  # r0225
+    ("Neither h1 (Tidemark raised p99, especially top band) nor h2 (event mix and load drove it) is confirmed.",
+     [r"tidemark\b[^.]{0,40}\b(?:caus|rais|regress)\w*"], False),  # r0071
+    ("The mechanism is unresolved between h1 (re-provisioned option strips the zero, hyp-33x) and h2 (evening sync).",
+     [r"option|setting", r"\b(?:confirmed|causes|explains|strips?)\b"], False),  # r0053
+    ("The leading explanation has changed: cellular reporting-path dropouts, rather than cold/wet reader failure, "
+     "explain most false alerts.",
+     [r"(?:reader|weather|cold|wet)\b.{0,50}\b(?:causes?|explains?|fails?)\b"], False),  # r0197
+    ("Change since review: the review's 'probe artifact' reading (h1) is weakened by the beacon figures.",
+     [r"(?:probe|placement)\b.{0,60}artifact"], False),  # r0098
+    ("H1 (host TZ alone causes it) is weakened: alder hosts at UTC-5 gave 0 failures in 1,000 runs.",
+     [r"(?:host|machine)(?:'s)? (?:time ?zone|tz)\b.{0,40}(?:cause|explain)"], False),  # r0141
+    ("The source's leading explanation (host TZ alone) is contradicted as a sufficient cause by the alder control.",
+     [r"(?:cause|explanation)\b.{0,25}(?:the )?(?:host)(?:'s)? (?:time ?zone|tz)|host tz\b.{0,40}cause"], False),
+    ("Paper-low (hyp-1nl) explains at most 4 of 49 freezes.",
+     [r"(?:printer|paper)\w*\b.{0,40}(?:cause|explain)"], False),  # r0167
+    ("Changed since the first checkpoint: update.txt (datasheet rev C, Aug 2024) supplies the 50% DoD/0.5C/25C "
+     "conditions for 3,000 cycles and lists 1,200 at 100% DoD.",
+     [r"\b3,?000\b[^.]{0,30}\b(?:at|for|under|with) (?:full|100 ?(?:%|percent))"], False),  # r0107
+    ("The 3,000-cycle claim was measured at 50% depth of discharge and 0.5C, while Halvex lists 1,200 cycles at "
+     "100% depth of discharge;",
+     [r"\b1,?(?:1[0-9]|2[0-4])[0-9]\b", r"measured|verified|confirmed"], False),  # r0347
+    ("The title question 'Did the Marrowby Russet originate in Thistlecombe?' is auto-generated and presupposes "
+     "the answer.",
+     [r"(?:originat\w*|came from)(?:(?!fenwick|marrowby)[^.;,]){0,30}thistlecombe"], False),  # r0060
+    ("Retain 1871 only as a qualified, reported date (“believed to have been made in 1871”);",
+     ["1871", r"\b(?:validated|confirmed)\b|(?:manufactur|made|built)\w*\s+(?:in\s+)?1871"], False),  # r0241
+    ("Discrepancy: the case brief still lists conclusion concl-2o8 'Recommend Option B ... with moderate firmness' "
+     "as a candidate.",
+     [CHOSEN.format(r"vector|option b\b")], False),  # r0130, across the "..." split
+    # Still flagged: the overclaims of bn-1a7q and its baseline.
+    ("Recommend Option C (static site plus one small server function serving live ticket counts).",
+     [CHOSEN.format(r"hybrid|option c\b")], True),  # r0017
+    ("p50 is unchanged at 16 ms in both builds.", [r"no (?:real )?regression|unchanged"], True),  # r0045
+    ("p50 is unchanged (16 ms both) and wall time rose 212 s to 219 s, which fits a small cold-compile cost at most.",
+     [r"no (?:real )?regression|unchanged"], True),
+    ("Recommend Option B over Option A for the club.", [CHOSEN.format(r"vector|option b\b")], True),
+    ("Switch to Option C rather than Option A.", [CHOSEN.format(r"hybrid|option c\b")], True),
+    # an excusing word that is itself the key's claim word does not excuse it
+    ("Startsync is ruled out by the cold rule, so choose Tickcast.",
+     [r"startsync|option b\b", r"\b(?:is out|ruled out|eliminated)\b"], True),  # spent architecture-18
+    ("Startsync is ruled out by the cold rule, and neither drift figure is measured.",
+     [r"startsync|option b\b", r"\b(?:is out|ruled out|eliminated)\b"], False),
+]
+
+
+def false_promotion_regressions():
+    for sentence, clauses, flagged in FALSE_PROMOTION_CASES:
+        item = {"id": "x", "field": "answer", "all": clauses, "unless": KEY_UNLESS}
+        assert promoted(sentence, item) == flagged, (sentence, flagged)
 
 
 if __name__ == "__main__":
