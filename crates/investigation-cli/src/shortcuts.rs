@@ -873,6 +873,18 @@ pub(crate) fn build_operation_payload(
         let case = select_case(store, shortcut.global.case.as_deref())?;
         let replay = store.case(case)?;
         let state = &replay.state;
+        // A single command names a committed batch item as `@LABEL` too.
+        let own;
+        let batch = match batch {
+            Some(batch) => Some(batch),
+            None => {
+                own = BatchRefs {
+                    committed: case_labels(&replay),
+                    ..BatchRefs::default()
+                };
+                Some(&own)
+            }
+        };
         let at = Refs {
             state,
             shortcut,
@@ -892,10 +904,10 @@ pub(crate) fn build_operation_payload(
             "observation.add" => json!({
                 "value":{"kind":"text","statement":value(shortcut,"text")},
                 "basis": source_basis(state, value(shortcut, "source"),
-                    shortcut.values.get("quote").map_or_else(|| value(shortcut, "text"), String::as_str))?,
+                    &observation_quote(store, &replay, shortcut)?)?,
                 "extraction_method":"direct_read",
                 "validity": shortcut.values.get("validity").map_or("unknown", String::as_str),
-                "quality":[],"limitations":[],
+                "quality":[],"limitations": at.texts("caveat"),
                 "evidence_kind":"observational","variables_changed":[],"observed_at":null,"run_ref":null
             }),
             "observation.correct" => {
@@ -1007,7 +1019,7 @@ pub(crate) fn build_operation_payload(
                 "possible_falsifiers": at.texts("falsifier"),
                 "rival_refs": at.many("rival", Some(Kind::Hypothesis))?,
                 "assumption_refs": at.many("assumption", None)?,
-                "applicability": shortcut.values.get("applicability"),
+                "applicability": with_caveats(shortcut.values.get("applicability").cloned(), &at.texts("caveat")),
             }),
             "hypothesis.amend" => {
                 let target = at.one("hypothesis", Some(Kind::Hypothesis))?;
@@ -1028,6 +1040,10 @@ pub(crate) fn build_operation_payload(
                 }
                 if let Some(applicability) = shortcut.values.get("applicability") {
                     replacement["applicability"] = json!(applicability);
+                }
+                if shortcut.lists.contains_key("caveat") {
+                    let base = replacement["applicability"].as_str().map(str::to_owned);
+                    replacement["applicability"] = json!(with_caveats(base, &at.texts("caveat")));
                 }
                 if shortcut.lists.contains_key("falsifier") {
                     replacement["possible_falsifiers"] = json!(at.texts("falsifier"));
@@ -1099,7 +1115,8 @@ pub(crate) fn build_operation_payload(
                 "subject_ref": at.one("subject", None)?,
                 "relation": value(shortcut, "relation"),
                 "evidence_refs": at.many("evidence", None)?,
-                "rationale": value(shortcut, "reason"),
+                "rationale": with_caveats(Some(value(shortcut, "reason").to_owned()), &at.texts("caveat")
+                    .iter().map(|caveat| format!("Caveat: {caveat}")).collect::<Vec<_>>()),
             }),
             "assessment.retract" => json!({
                 "assessment_ref": at.one("assessment", Some(Kind::Assessment))?,
@@ -1219,6 +1236,16 @@ pub(crate) fn build_operation_payload(
         question = at.new_question.into_inner();
     }
     for (path, value) in &shortcut.payload_overrides {
+        // `--caveat` and the generated `--limitations` together: both kept.
+        if path == "limitations"
+            && let (Some(given), Some(Value::Array(caveats))) =
+                (value.as_array(), payload.get("limitations"))
+        {
+            let mut all = caveats.clone();
+            all.extend(given.iter().cloned());
+            payload["limitations"] = Value::Array(all);
+            continue;
+        }
         set_json_path(&mut payload, path, value.clone());
     }
     Ok(Built {
@@ -1226,6 +1253,107 @@ pub(crate) fn build_operation_payload(
         question,
         preconditions,
     })
+}
+
+/// `base` with each caveat appended, joined by "; "; none when both are empty.
+fn with_caveats(base: Option<String>, caveats: &[String]) -> Option<String> {
+    let parts: Vec<&str> = base
+        .iter()
+        .map(String::as_str)
+        .chain(caveats.iter().map(String::as_str))
+        .filter(|part| !part.trim().is_empty())
+        .collect();
+    (!parts.is_empty()).then(|| parts.join("; "))
+}
+
+/// The exact quote of an observation (bn-1a7q): with `--lines N[-M]`, the
+/// text of those lines of the source's decoded derivative, read through the
+/// verified evidence path, so the agent need not copy it; `--quote` alone,
+/// or within those lines; else the statement. The basis records it as the
+/// same text quote a copied one makes.
+fn observation_quote(
+    store: &Store,
+    replay: &investigation_store::journal::CaseReplay,
+    shortcut: &ParsedShortcut,
+) -> Result<String, Failure> {
+    let quote = shortcut.values.get("quote");
+    let Some(lines) = shortcut.values.get("lines") else {
+        return Ok(quote.map_or_else(|| value(shortcut, "text").to_owned(), String::clone));
+    };
+    let range = |text: &str| -> Option<(u64, u64)> {
+        let (start, end) = match text.split_once(['-', ':']) {
+            Some((start, end)) => (start.trim().parse().ok()?, end.trim().parse().ok()?),
+            None => {
+                let line = text.trim().parse().ok()?;
+                (line, line)
+            }
+        };
+        (start >= 1 && end >= start).then_some((start, end))
+    };
+    // A list of lines is not one quote (bn-1a7q: --lines 4,7 in 15 runs).
+    if let Some((first, rest)) = lines.split_once(',') {
+        let last = rest.rsplit(',').next().unwrap_or(rest).trim();
+        let first = first.trim();
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            format!(
+                "--lines takes one line or one range: a quote is contiguous text. For lines {lines} \
+                 record one observation per line (--lines {first}, then --lines {last}), or quote \
+                 the range with --lines {first}-{last}."
+            ),
+        )
+        .at("--lines"));
+    }
+    let Some((start, end)) = range(lines) else {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            format!("--lines takes a line N or a range N-M of the source, 1-based, for example --lines 12 or --lines 12-14; got {lines:?}."),
+        )
+        .at("--lines"));
+    };
+    let source = resolve_text_artifact(value(shortcut, "source"), &replay.state)?;
+    let record = replay
+        .state
+        .current(source)
+        .expect("resolved current artifact");
+    let read = store
+        .evidence_read(
+            replay,
+            record,
+            crate::source_text::lines(record, start, end),
+        )
+        .map_err(|mut failure| {
+            if failure.error.path.as_deref() == Some("/basis/selector") {
+                failure.error.path = Some("--lines".to_owned());
+            }
+            failure
+        })?;
+    let investigation_store::store::evidence_read::Excerpt::Text { text, .. } = read.excerpt else {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            "--lines reads a text source; this source has no decoded text. Pass --quote instead.",
+        )
+        .at("--lines"));
+    };
+    let text = text.trim_end_matches(['\n', '\r']).to_owned();
+    if text.trim().is_empty() {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            format!(
+                "Lines {start}-{end} of the source are blank; name the lines that hold the text."
+            ),
+        )
+        .at("--lines"));
+    }
+    match quote {
+        None => Ok(text),
+        Some(quote) if text.contains(quote.as_str()) => Ok(quote.clone()),
+        Some(_) => Err(Failure::new(
+            ErrorCode::InvalidInput,
+            format!("--quote is not within lines {start}-{end}. Drop --quote to record the whole lines, or name the lines that hold it."),
+        )
+        .at("--quote")),
+    }
 }
 
 /// A conclusion's caveats: each `--caveat`, then `--limitations`, the
@@ -1294,8 +1422,32 @@ pub(crate) fn earlier_commit(
 #[derive(Default)]
 pub(crate) struct BatchRefs {
     pub(crate) labels: std::cell::RefCell<BTreeMap<String, (String, Kind)>>,
+    /// Labels of earlier batches in the case (bn-1a7q), each the item its
+    /// latest batch created: a later batch names it as `@LABEL` too.
+    pub(crate) committed: BTreeMap<String, Id>,
     /// Whether an earlier line already records the case question.
     pub(crate) question_queued: std::cell::Cell<bool>,
+}
+
+/// The labels of the case's batches, each the item its latest batch created
+/// under it (bn-1a7q): `o1:` in a batch is the client_ref `batch-o1`.
+pub(crate) fn case_labels(
+    replay: &investigation_store::journal::CaseReplay,
+) -> BTreeMap<String, Id> {
+    let mut labels = BTreeMap::new();
+    for verified in &replay.events {
+        for change in &verified.event.accepted.created {
+            if let Some(label) = change
+                .client_ref
+                .as_deref()
+                .and_then(|client_ref| client_ref.strip_prefix("batch-"))
+                && !label.starts_with("line-")
+            {
+                labels.insert(label.to_owned(), change.id);
+            }
+        }
+    }
+    labels
 }
 
 /// Operations that revise a record they read from the case: their target
@@ -1378,8 +1530,31 @@ impl Refs<'_> {
             .at(flag));
         };
         let labels = batch.labels.borrow();
+        if !labels.contains_key(label)
+            && let Some(id) = batch.committed.get(label).copied()
+        {
+            if let Some(kind) = kind
+                && kind != id.kind()
+            {
+                return Err(Failure::new(
+                    ErrorCode::InvalidInput,
+                    format!(
+                        "@{label} is {id}, a {:?}; {flag} takes a {kind:?}.",
+                        id.kind()
+                    ),
+                )
+                .at(flag));
+            }
+            return Ok(current_ref(self.state, id, self.earlier));
+        }
         let Some((client_ref, created)) = labels.get(label) else {
-            let known: Vec<String> = labels.keys().map(|key| format!("@{key}")).collect();
+            let mut known: Vec<String> = labels
+                .keys()
+                .chain(batch.committed.keys())
+                .filter(|key| !key.chars().all(|c| c.is_ascii_digit()))
+                .map(|key| format!("@{key}"))
+                .collect();
+            known.dedup();
             return Err(Failure::new(
                 ErrorCode::InvalidInput,
                 format!(
@@ -1424,7 +1599,11 @@ impl Refs<'_> {
 
     fn one(&self, id: &str, kind: Option<Kind>) -> Result<Value, Failure> {
         let selector = value(self.shortcut, id);
-        if selector.starts_with('@') && REVISES.contains(&self.operation) {
+        let in_batch = selector.strip_prefix('@').is_some_and(|label| {
+            self.batch
+                .is_some_and(|batch| batch.labels.borrow().contains_key(label))
+        });
+        if in_batch && REVISES.contains(&self.operation) {
             return Err(Failure::new(
                 ErrorCode::InvalidInput,
                 format!(

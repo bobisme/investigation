@@ -35,15 +35,21 @@ macro_rules! t {
 /// operation and a brief after each, haiku investigators made 21 CLI calls a
 /// run and 17 of 96 ran out of output).
 const WRITES: &str = "\
-Several writes at once: put the operations in one JSON file and run record
---input FILE; schema OP shows each operation. A write needs no brief after it;
-run brief once, when you finish or hand off.";
+Several writes in one call: put one command per line in a file and run batch
+FILE. o1: at the start of a line labels its item, and @o1 names it in later
+lines and later batches of the case. A write needs no brief after it; run brief
+once, when you finish or hand off.";
 
 /// What each `--relation` means, in the assessment help.
 const RELATIONS: &str = "\
 Relations: supports, contradicts (evidence against the subject), non_diagnostic
 (bears on neither side), inconclusive (cannot tell). Only an observation recorded
---validity valid can support or contradict.";
+--validity valid can support or contradict.
+
+Several writes in one call: put one command per line in a file and run batch
+FILE. o1: at the start of a line labels its item, and @o1 names it in later
+lines and later batches of the case. A write needs no brief after it; run brief
+once, when you finish or hand off.";
 
 #[rustfmt::skip]
 const TEACH: &[Teach] = &[
@@ -51,10 +57,10 @@ const TEACH: &[Teach] = &[
     t!(&["init"], [], "investigation --workspace ./casework start 'Why did the deploy fail?' --attach ./deploy.log"),
     t!(&["record"], [], "investigation --workspace ./casework receipt KEY"),
     t!(&["batch"], [], "investigation --workspace ./casework brief"),
-    t!(&["start"], [], "investigation --workspace ./casework observation add 'STATEMENT' --source <SOURCE_ID> --quote 'EXACT TEXT' --validity valid"),
+    t!(&["start"], [], "investigation --workspace ./casework observation add 'STATEMENT' --source <SOURCE_ID> --lines 7 --validity valid"),
     t!(&["source", "ingest"], ["investigation --workspace ./casework source ingest --input manifest.json", "investigation --workspace ./casework source ingest --input ./runs/producer-bundle.json"], "investigation --workspace ./casework source list"),
-    t!(&["source", "read"], ["investigation --workspace ./casework source read <SOURCE_ID> --whole", "investigation --workspace ./casework source read <SOURCE_ID> --lines 1:200"], "investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <SOURCE_ID> --quote 'waited 28 seconds'"),
-    t!(&["source", "add"], ["investigation --workspace ./casework source add ./results.log"], "investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <SOURCE_ID> --quote 'waited 28 seconds'"),
+    t!(&["source", "read"], ["investigation --workspace ./casework source read <SOURCE_ID> --whole", "investigation --workspace ./casework source read <SOURCE_ID> --lines 1:200"], "investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <SOURCE_ID> --lines 7"),
+    t!(&["source", "add"], ["investigation --workspace ./casework source add ./results.log"], "investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <SOURCE_ID> --lines 7"),
     t!(&["source", "withdraw"], ["investigation --workspace ./casework source withdraw <SOURCE_ID> --category superseded --reason 'A corrected export replaced it'"], "investigation --workspace ./casework brief"),
     t!(&["capture"], ["investigation --workspace ./casework capture begin --input begin.json"], "investigation --workspace ./casework capture begin --input begin.json"),
     t!(&["capture", "begin"], [], "investigation --workspace ./casework capture append --input append.json"),
@@ -62,7 +68,7 @@ const TEACH: &[Teach] = &[
     t!(&["capture", "attach"], [], "investigation --workspace ./casework capture finalize --input finalize.json"),
     t!(&["capture", "finalize"], [], "investigation --workspace ./casework brief"),
     t!(&["capture", "recover"], [], "investigation --workspace ./casework capture finalize --input finalize.json"),
-    t!(&["schema"], [], "investigation --workspace ./casework record --input case.json"),
+    t!(&["schema"], [], "investigation --workspace ./casework batch writes.txt"),
     t!(&["onboard"], ["investigation --workspace ./casework onboard"], "investigation --workspace ./casework next"),
     t!(&["docs"], [], "investigation onboard"),
     t!(&["next"], [], "investigation --workspace ./casework show <ID> --depth full"),
@@ -98,8 +104,8 @@ const TEACH: &[Teach] = &[
     t!(&["integration", "apply"], [], "investigation integration inspect"),
     t!(&["integration", "remove"], [], "investigation integration inspect"),
     t!(&["integration", "inspect"], [], "investigation docs agents"),
-    t!(&["observation"], ["investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <SOURCE_ID> --quote 'waited 28 seconds' --validity valid", "investigation --workspace ./casework observation list"], "investigation --workspace ./casework hypothesis add 'STATEMENT'"),
-    t!(&["observation", "add"], ["investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <SOURCE_ID> --quote 'waited 28 seconds' --validity valid"], "investigation --workspace ./casework hypothesis add 'STATEMENT'", WRITES),
+    t!(&["observation"], ["investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <SOURCE_ID> --lines 7 --validity valid", "investigation --workspace ./casework observation list"], "investigation --workspace ./casework hypothesis add 'STATEMENT'"),
+    t!(&["observation", "add"], ["investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <SOURCE_ID> --lines 7 --validity valid --caveat 'One run of the log'", "investigation --workspace ./casework observation add 'The run timed out' --source <SOURCE_ID> --lines 7 --quote 'waited 28 seconds'"], "investigation --workspace ./casework hypothesis add 'STATEMENT'", WRITES),
     t!(&["observation", "correct"], ["investigation --workspace ./casework observation correct <OBS_ID> --validity valid --reason 'Checked the line against the run log'", "investigation --workspace ./casework observation correct <OBS_ID> 'The log reports 29 seconds' --quote 'waited 29 seconds' --reason 'Misread the line'"], "investigation --workspace ./casework assessment add <HYP_ID> --relation supports --evidence <OBS_ID> --reason 'WHY'", WRITES),
     t!(&["observation", "list"], ["investigation --workspace ./casework observation list"], "investigation --workspace ./casework show <OBS_ID>"),
     t!(&["hypothesis", "list"], ["investigation --workspace ./casework hypothesis list"], "investigation --workspace ./casework show <HYP_ID>"),
@@ -107,9 +113,9 @@ const TEACH: &[Teach] = &[
     t!(&["conclusion", "list"], ["investigation --workspace ./casework conclusion list"], "investigation --workspace ./casework show <CONCL_ID>"),
     t!(&["option", "list"], ["investigation --workspace ./casework option list"], "investigation --workspace ./casework show <OPT_ID>"),
     t!(&["decision", "list"], ["investigation --workspace ./casework decision list"], "investigation --workspace ./casework show <DEC_ID>"),
-    t!(&["observation", "retract"], ["investigation --workspace ./casework observation retract <OBS_ID> --reason 'The line is from another run'"], "investigation --workspace ./casework brief"),
+    t!(&["observation", "retract"], ["investigation --workspace ./casework observation retract <OBS_ID> --reason 'The line is from another run'"], "investigation --workspace ./casework brief", WRITES),
     t!(&["note"], ["investigation --workspace ./casework note add 'Check the clock source' --on <RECORD_ID>"], "investigation --workspace ./casework brief"),
-    t!(&["note", "add"], ["investigation --workspace ./casework note add 'Monday batches ran hot; check the setpoint'", "investigation --workspace ./casework note add 'Check the clock source' --on <RECORD_ID>"], "investigation --workspace ./casework brief"),
+    t!(&["note", "add"], ["investigation --workspace ./casework note add 'Monday batches ran hot; check the setpoint'", "investigation --workspace ./casework note add 'Check the clock source' --on <RECORD_ID>"], "investigation --workspace ./casework brief", WRITES),
     t!(&["case"], ["investigation --workspace ./casework case list", "investigation --workspace ./casework case new 'Request latency'"], "investigation --workspace ./casework case list"),
     t!(&["case", "new"], ["investigation --workspace ./casework case new 'Request latency'"], "investigation --workspace ./casework source add ./results.log"),
     t!(&["case", "list"], [], "investigation --workspace ./casework --case <CASE_ID> brief"),
@@ -118,25 +124,25 @@ const TEACH: &[Teach] = &[
     t!(&["case", "reopen"], ["investigation --workspace ./casework case reopen --reason 'The vendor log arrived'"], "investigation --workspace ./casework brief"),
     t!(&["hypothesis"], ["investigation --workspace ./casework hypothesis add 'The migration ran twice'"], "investigation --workspace ./casework assessment add <HYP_ID> --relation supports --evidence <OBS_ID> --reason 'WHY'"),
     t!(&["hypothesis", "add"], ["investigation --workspace ./casework hypothesis add 'The migration ran twice' --falsifier 'Only one migration run is logged'"], "investigation --workspace ./casework assessment add <HYP_ID> --relation supports --evidence <OBS_ID> --reason 'WHY'", WRITES),
-    t!(&["hypothesis", "amend"], ["investigation --workspace ./casework hypothesis amend <HYP_ID> --statement 'Migration 0042 ran twice' --reason 'Narrowed to one migration'"], "investigation --workspace ./casework brief"),
-    t!(&["hypothesis", "dispose"], ["investigation --workspace ./casework hypothesis dispose <HYP_ID> --lifecycle rejected_within_scope --reason 'The log shows one run' --evidence <OBS_ID>"], "investigation --workspace ./casework next"),
+    t!(&["hypothesis", "amend"], ["investigation --workspace ./casework hypothesis amend <HYP_ID> --statement 'Migration 0042 ran twice' --reason 'Narrowed to one migration'"], "investigation --workspace ./casework brief", WRITES),
+    t!(&["hypothesis", "dispose"], ["investigation --workspace ./casework hypothesis dispose <HYP_ID> --lifecycle rejected_within_scope --reason 'The log shows one run' --evidence <OBS_ID>"], "investigation --workspace ./casework next", WRITES),
     t!(&["option"], ["investigation --workspace ./casework option add 'Roll back to v2.3.0'"], "investigation --workspace ./casework option criterion 'Downtime' --kind soft --direction lower --scale 'Minutes of downtime' --unit min"),
-    t!(&["option", "add"], ["investigation --workspace ./casework option add 'Roll back to v2.3.0' --tradeoff 'Loses the new region column'"], "investigation --workspace ./casework option criterion 'Downtime' --kind soft --direction lower --scale 'Minutes of downtime' --unit min"),
-    t!(&["option", "amend"], ["investigation --workspace ./casework option amend <OPT_ID> --description 'Roll back to v2.3.0 tonight' --reason 'Timed'"], "investigation --workspace ./casework brief"),
-    t!(&["option", "dispose"], ["investigation --workspace ./casework option dispose <OPT_ID> --lifecycle ruled_out --reason 'Too much downtime' --criterion <CRIT_ID>"], "investigation --workspace ./casework next"),
-    t!(&["option", "criterion"], ["investigation --workspace ./casework option criterion 'Downtime' --kind soft --direction lower --scale 'Minutes of downtime' --unit min"], "investigation --workspace ./casework option compare <OPT_ID> --criterion <CRIT_ID> --outcome meets --reason 'WHY'"),
-    t!(&["option", "compare"], ["investigation --workspace ./casework option compare <OPT_ID> --criterion <CRIT_ID> --outcome meets --reason 'Rollback takes two minutes' --evidence <OBS_ID>"], "investigation --workspace ./casework decision propose <OPT_ID> --consequence 'Region data waits for the fix' --reopen-trigger 'The fix ships'"),
-    t!(&["assessment"], ["investigation --workspace ./casework assessment add <HYP_ID> --relation supports --evidence <OBS_ID> --reason 'The error names the column'", "investigation --workspace ./casework assessment add <HYP_ID> --relation contradicts --evidence <OBS_ID> --reason 'Only one run is logged'"], "investigation --workspace ./casework conclusion add 'ANSWER' --support <OBS_ID> --scope 'SCOPE' --significance 'WHY IT MATTERS'", RELATIONS),
-    t!(&["assessment", "add"], ["investigation --workspace ./casework assessment add <HYP_ID> --relation supports --evidence <OBS_ID> --reason 'The error names the column'", "investigation --workspace ./casework assessment add <HYP_ID> --relation contradicts --evidence <OBS_ID> --reason 'Only one run is logged'"], "investigation --workspace ./casework conclusion add 'ANSWER' --support <OBS_ID> --scope 'SCOPE' --significance 'WHY IT MATTERS'", RELATIONS),
-    t!(&["assessment", "retract"], ["investigation --workspace ./casework assessment retract <ASSESS_ID> --reason 'The observation was retracted'"], "investigation --workspace ./casework next"),
+    t!(&["option", "add"], ["investigation --workspace ./casework option add 'Roll back to v2.3.0' --tradeoff 'Loses the new region column'"], "investigation --workspace ./casework option criterion 'Downtime' --kind soft --direction lower --scale 'Minutes of downtime' --unit min", WRITES),
+    t!(&["option", "amend"], ["investigation --workspace ./casework option amend <OPT_ID> --description 'Roll back to v2.3.0 tonight' --reason 'Timed'"], "investigation --workspace ./casework brief", WRITES),
+    t!(&["option", "dispose"], ["investigation --workspace ./casework option dispose <OPT_ID> --lifecycle ruled_out --reason 'Too much downtime' --criterion <CRIT_ID>"], "investigation --workspace ./casework next", WRITES),
+    t!(&["option", "criterion"], ["investigation --workspace ./casework option criterion 'Downtime' --kind soft --direction lower --scale 'Minutes of downtime' --unit min"], "investigation --workspace ./casework option compare <OPT_ID> --criterion <CRIT_ID> --outcome meets --reason 'WHY'", WRITES),
+    t!(&["option", "compare"], ["investigation --workspace ./casework option compare <OPT_ID> --criterion <CRIT_ID> --outcome meets --reason 'Rollback takes two minutes' --evidence <OBS_ID>"], "investigation --workspace ./casework decision propose <OPT_ID> --consequence 'Region data waits for the fix' --reopen-trigger 'The fix ships'", WRITES),
+    t!(&["assessment"], ["investigation --workspace ./casework assessment add <HYP_ID> --relation supports --evidence <OBS_ID> --reason 'The error names the column' --caveat 'One log'", "investigation --workspace ./casework assessment add <HYP_ID> --relation contradicts --evidence <OBS_ID> --reason 'Only one run is logged'"], "investigation --workspace ./casework conclusion add 'ANSWER' --support <OBS_ID> --scope 'SCOPE' --significance 'WHY IT MATTERS'", RELATIONS),
+    t!(&["assessment", "add"], ["investigation --workspace ./casework assessment add <HYP_ID> --relation supports --evidence <OBS_ID> --reason 'The error names the column' --caveat 'One log'", "investigation --workspace ./casework assessment add <HYP_ID> --relation contradicts --evidence <OBS_ID> --reason 'Only one run is logged'"], "investigation --workspace ./casework conclusion add 'ANSWER' --support <OBS_ID> --scope 'SCOPE' --significance 'WHY IT MATTERS'", RELATIONS),
+    t!(&["assessment", "retract"], ["investigation --workspace ./casework assessment retract <ASSESS_ID> --reason 'The observation was retracted'"], "investigation --workspace ./casework next", WRITES),
     t!(&["conclusion"], ["investigation --workspace ./casework conclusion add 'Migration 0042 broke the deploy' --support <OBS_ID> --scope 'The 14:02 deploy' --significance 'Fix the migration before redeploying'"], "investigation --workspace ./casework conclusion request-review <CONCL_ID>"),
-    t!(&["conclusion", "add"], ["investigation --workspace ./casework conclusion add 'Migration 0042 broke the deploy' --support <OBS_ID> --scope 'The 14:02 deploy' --significance 'Fix the migration before redeploying'"], "investigation --workspace ./casework conclusion request-review <CONCL_ID>", WRITES),
-    t!(&["conclusion", "amend"], ["investigation --workspace ./casework conclusion amend <CONCL_ID> --scope 'The 14:02 deploy only' --reason 'Narrowed to the retained log'"], "investigation --workspace ./casework brief"),
-    t!(&["conclusion", "request-review"], ["investigation --workspace ./casework conclusion request-review <CONCL_ID>"], "investigation --workspace ./casework review packet <CONCL_ID>"),
-    t!(&["conclusion", "validate"], ["investigation --workspace ./casework conclusion validate <CONCL_ID> --review <REV_ID>"], "investigation --workspace ./casework brief"),
+    t!(&["conclusion", "add"], ["investigation --workspace ./casework conclusion add 'Migration 0042 broke the deploy' --support <OBS_ID> --scope 'The 14:02 deploy' --significance 'Fix the migration before redeploying' --caveat 'One deploy log'"], "investigation --workspace ./casework conclusion request-review <CONCL_ID>", WRITES),
+    t!(&["conclusion", "amend"], ["investigation --workspace ./casework conclusion amend <CONCL_ID> --scope 'The 14:02 deploy only' --reason 'Narrowed to the retained log'"], "investigation --workspace ./casework brief", WRITES),
+    t!(&["conclusion", "request-review"], ["investigation --workspace ./casework conclusion request-review <CONCL_ID>"], "investigation --workspace ./casework review packet <CONCL_ID>", WRITES),
+    t!(&["conclusion", "validate"], ["investigation --workspace ./casework conclusion validate <CONCL_ID> --review <REV_ID>"], "investigation --workspace ./casework brief", WRITES),
     t!(&["decision"], ["investigation --workspace ./casework decision propose <OPT_ID> --consequence 'Region data waits for the fix' --reopen-trigger 'The fix ships'"], "investigation --workspace ./casework review packet <DEC_ID>"),
-    t!(&["decision", "propose"], ["investigation --workspace ./casework decision propose <OPT_ID> --consequence 'Region data waits for the fix' --reopen-trigger 'The fix ships' --comparison <COMPARISON_ID>", "investigation --workspace ./casework decision propose --defer 'Await the vendor log' --consequence 'The deploy stays rolled back' --reopen-trigger 'The log arrives'"], "investigation --workspace ./casework review packet <DEC_ID>"),
-    t!(&["decision", "accept"], ["investigation --workspace ./casework decision accept <DEC_ID> --review <REV_ID>"], "investigation --workspace ./casework brief"),
+    t!(&["decision", "propose"], ["investigation --workspace ./casework decision propose <OPT_ID> --consequence 'Region data waits for the fix' --reopen-trigger 'The fix ships' --comparison <COMPARISON_ID>", "investigation --workspace ./casework decision propose --defer 'Await the vendor log' --consequence 'The deploy stays rolled back' --reopen-trigger 'The log arrives'"], "investigation --workspace ./casework review packet <DEC_ID>", WRITES),
+    t!(&["decision", "accept"], ["investigation --workspace ./casework decision accept <DEC_ID> --review <REV_ID>"], "investigation --workspace ./casework brief", WRITES),
 ];
 
 fn has_label(text: &str, label: &str) -> bool {

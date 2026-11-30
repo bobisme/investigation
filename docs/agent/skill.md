@@ -2,7 +2,7 @@
 name: investigation
 description: Record evidence, rival explanations, options and decisions with the local investigation CLI. Use when a question needs several observations, the explanation of a failure, controlled measurements, a comparison of sources or options, or a handoff to another agent. Skip it for one-shot lookups and ordinary coding tasks.
 ---
-<!-- inv.agent-instructions.v9 -->
+<!-- inv.agent-instructions.v10 -->
 # Investigation
 
 The full instructions are in the binary and work offline:
@@ -19,13 +19,16 @@ The full instructions are in the binary and work offline:
    Read a source with `investigation source read SOURCE_ID --whole`, or in
    line ranges with `--lines START:END` when it is over 32 KiB.
 3. Record what decides the question: the observations an answer rests on,
-   with their caveats (`--limitations`) and `--validity valid` once checked;
+   with their caveats (`--caveat TEXT`) and `--validity valid` once checked;
    the explanations or options still in play; how the evidence bears on
    them; and a bounded conclusion. Write several records in one call with
    `investigation batch FILE`: one command per line (`observation add`,
    `hypothesis add`, `assessment add`, `conclusion add`, `option add`,
    `note add`; each has `--help`), a label such as `o1:` at the start of a
-   line, and `@o1` in later lines. For an operation with no command, see
+   line, and `@o1` in later lines and batches. Name source lines with
+   `--lines 12` or `--lines 12-14`: the CLI quotes them, so do not copy the
+   text. A refused line is listed with its repair; resend only the refused
+   lines. For an operation with no command, see
    `investigation schema OP` and `investigation record --input FILE`. A write
    needs no brief after it; one brief at the end is enough. Read every
    receipt. After a lost response, reuse the same command ID.

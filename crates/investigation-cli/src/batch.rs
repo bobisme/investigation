@@ -18,7 +18,10 @@
 //! command tree, built with the same code as each command alone, validated
 //! together and committed atomically with one receipt.
 
-use std::path::Path;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 use investigation_core::{
     PROGRAM_NAME,
@@ -71,19 +74,28 @@ const FLAG_GLOBALS: &[&str] = &[
 pub(crate) const AFTER_HELP: &str = "\
 Use a batch for more than one write. One command per line, as you would type it
 after investigation; the case, workspace and actor come from the batch command.
-Start a line with a label (o1:) and refer to that item in later lines as @o1, or
-by line number as @1. Blank lines and lines starting with # are skipped. Every
-line is checked before anything is written, and all of them commit together
-with one receipt; if one line is refused, nothing is written.
+Start a line with a label (o1:) and refer to that item as @o1 in later lines,
+or in later batches of the same case; @1 names line 1 of this batch. Blank lines
+and lines starting with # are skipped.
+
+Name source lines with --lines N or --lines N-M (as source read numbers them):
+the CLI records their exact text as the quote, so you need not copy it. Add each
+caveat with --caveat TEXT.
+
+Every line is checked first. The valid lines are written in one transaction
+with one receipt; a refused line, and any line that names its item, is listed
+with its repair. A conclusion, decision, disposition or acceptance waits until
+no line is refused. Resend only the lines listed: written items keep their labels.
+--atomic writes nothing unless every line is valid.
 
 Record what decides the question, with its caveats: the observations an answer
 rests on, the explanations still in play, and how the evidence bears on them.
 Then run brief once, at the end.
 
 A batch file:
-  o1: observation add 'Migration 0042 failed' --source <SOURCE_ID> --quote 'migration 0042 failed' --validity valid --limitations '[\"One run of the log\"]'
+  o1: observation add 'Migration 0042 failed' --source <SOURCE_ID> --lines 12 --validity valid --caveat 'One run of the log'
   h1: hypothesis add 'The migration ran twice' --falsifier 'Only one run is logged'
-  assessment add @h1 --relation supports --evidence @o1 --reason 'The log shows the column already existed'
+  assessment add @h1 --relation supports --evidence @o1 --reason 'The column already existed'
   conclusion add 'Migration 0042 broke the deploy' --support @o1 --scope 'The 14:02 deploy' --significance 'Fix it before redeploying'
 
 Examples:
@@ -107,6 +119,7 @@ pub(crate) fn run(
     command_id: Option<String>,
     print_envelope: bool,
     announce: bool,
+    atomic: bool,
 ) -> Result<Output, Failure> {
     let bytes = read_input(input)?;
     let text = String::from_utf8(bytes).map_err(|_| {
@@ -118,7 +131,11 @@ pub(crate) fn run(
     let generated = command_id.is_none();
     let command_id = command_id.unwrap_or_else(shortcuts::generated_command_id);
     let earlier = shortcuts::earlier_commit(store, &actor, &command_id, generated)?;
-    let batch = BatchRefs::default();
+    // Labels of the case's earlier batches; a later one shadows an earlier.
+    let batch = BatchRefs {
+        committed: shortcuts::case_labels(&store.case(case)?),
+        ..BatchRefs::default()
+    };
     let catalog = standard_catalog();
     let mut operations: Vec<Operation> = Vec::new();
     let mut preconditions: Vec<RevisionRef> = Vec::new();
@@ -128,7 +145,27 @@ pub(crate) fn run(
     let mut question_wording = None;
     let mut notes_on_case = Vec::new();
     let mut refusals: Vec<ErrorDetail> = Vec::new();
+    // Labels and line numbers of lines not written, and why each held line
+    // waits: a refused line, or one that names an item a not-written line
+    // creates (bn-1a7q).
+    let mut unwritten_names: BTreeSet<String> = BTreeSet::new();
+    let mut held: Vec<(usize, String)> = Vec::new();
+    // The names each line refers to (`@NAME`), for dependants of a refusal
+    // at commit.
+    let mut uses: BTreeMap<usize, BTreeSet<String>> = BTreeMap::new();
     for line in &lines {
+        let names: BTreeSet<String> = line
+            .words
+            .iter()
+            .filter_map(|word| word.strip_prefix('@'))
+            .map(str::to_owned)
+            .collect();
+        if let Some(blocking) = names.iter().find(|name| unwritten_names.contains(*name)) {
+            held.push((line.number, names_reason(blocking)));
+            unwritten_names.extend(own_names(line));
+            continue;
+        }
+        uses.insert(line.number, names);
         let result = (|| -> Result<(), Failure> {
             if let Some(label) = &line.label
                 && batch.labels.borrow().contains_key(label)
@@ -190,7 +227,8 @@ pub(crate) fn run(
                     payload: question,
                     extensions: None,
                 });
-                line_of.push(line.number);
+                // The question belongs to the batch, not to the line.
+                line_of.push(0);
                 batch.question_queued.set(true);
             }
             if operation == "annotation.add" && !parsed.values.contains_key("on") {
@@ -219,42 +257,117 @@ pub(crate) fn run(
         })();
         if let Err(failure) = result {
             refusals.push(at_line(*failure.error, line));
+            unwritten_names.extend(own_names(line));
         }
     }
-    if let Some(first) = refusals.first().cloned() {
-        let mut failure = Failure::new(first.code, first.message.clone());
-        *failure.error = first;
-        failure.error.additional_errors = refusals.into_iter().skip(1).collect();
-        return Err(with_workspace_repair(store.workspace(), failure));
-    }
-    let request = RecordCommand {
-        schema_version: investigation_core::command::CommandVersion::V1,
-        command_id: command_id.clone(),
-        case_id: Some(case),
-        actor: actor.clone(),
-        actor_descriptor: None,
-        preconditions,
-        operations,
-        session: crate::inherited_trust::select_session(global)?,
-        human_confirmation: None,
+    let session = crate::inherited_trust::select_session(global)?;
+    let envelope_of = |operations: &[Operation], preconditions: &[RevisionRef]| {
+        let request = RecordCommand {
+            schema_version: investigation_core::command::CommandVersion::V1,
+            command_id: command_id.clone(),
+            case_id: Some(case),
+            actor: actor.clone(),
+            actor_descriptor: None,
+            preconditions: preconditions.to_vec(),
+            operations: operations.to_vec(),
+            session: session.clone(),
+            human_confirmation: None,
+        };
+        serde_json::to_value(&request).expect("batch envelope serializes")
     };
-    let envelope = serde_json::to_value(&request).expect("batch envelope serializes");
-    let bytes = serde_json::to_vec(&envelope).expect("batch envelope serializes");
-    let _ = RecordCommand::parse(&bytes)?;
-    if print_envelope {
-        return Ok(Output::new(
-            envelope.clone(),
-            serde_json::to_string_pretty(&envelope).expect("envelope serializes"),
-        ));
+    let writes = |operations: &[Operation]| {
+        operations
+            .iter()
+            .any(|operation| operation.op != "question.create")
+    };
+    // A refused line holds back the batch's summaries (bn-1a7q: a conclusion
+    // was committed while the assessment against it was refused).
+    if !refusals.is_empty() && !atomic {
+        hold_summaries(
+            &mut operations,
+            &mut line_of,
+            &mut held,
+            &mut unwritten_names,
+            &uses,
+            &lines,
+        );
     }
-    if announce && generated {
+    // All-or-nothing, or nothing left to write: the refusal is the answer.
+    if !refusals.is_empty() && (atomic || !writes(&operations)) {
+        return Err(refusal(store, refusals, &held, &lines));
+    }
+    if announce && generated && !print_envelope {
         shortcuts::announce_generated_id(&command_id)?;
     }
-    let mut receipt = store
-        .record(&bytes)
-        .map_err(|failure| shortcuts::validity_repair(store, failure, &envelope, &actor))
-        .map_err(|failure| with_workspace_repair(store.workspace(), failure))
-        .map_err(|failure| by_line(failure, &line_of, &lines))?;
+    // A refusal at commit names its operations; without --atomic their lines
+    // and the lines that name their items are set aside and the rest is
+    // committed, at most three times.
+    let mut attempts = 0;
+    let mut receipt = loop {
+        let envelope = envelope_of(&operations, &preconditions);
+        let bytes = serde_json::to_vec(&envelope).expect("batch envelope serializes");
+        let _ = RecordCommand::parse(&bytes)?;
+        if print_envelope {
+            return Ok(Output::new(
+                envelope.clone(),
+                serde_json::to_string_pretty(&envelope).expect("envelope serializes"),
+            ));
+        }
+        let failure = match store.record(&bytes) {
+            Ok(receipt) => break receipt,
+            Err(failure) => failure,
+        };
+        let failure = shortcuts::validity_repair(store, failure, &envelope, &actor);
+        let failure = with_workspace_repair(store.workspace(), failure);
+        let failure = by_line(failure, &line_of, &lines);
+        attempts += 1;
+        let refused_lines: BTreeSet<usize> = std::iter::once(&*failure.error)
+            .chain(failure.error.additional_errors.iter())
+            .filter_map(operation_index)
+            .filter_map(|index| line_of.get(index).copied())
+            .filter(|number| *number > 0)
+            .collect();
+        if atomic || attempts >= 3 || refused_lines.is_empty() {
+            let mut details: Vec<ErrorDetail> = refusals.clone();
+            details.insert(0, (*failure.error).clone());
+            details.extend(failure.error.additional_errors.iter().cloned());
+            if refusals.is_empty() && held.is_empty() {
+                return Err(failure);
+            }
+            return Err(refusal(store, details, &held, &lines));
+        }
+        let mut detail = (*failure.error).clone();
+        detail.additional_errors = Vec::new();
+        refusals.push(detail);
+        refusals.extend(failure.error.additional_errors.iter().cloned());
+        // Set aside the refused lines and, transitively, the lines naming
+        // them; then the summaries.
+        set_aside(
+            refused_lines,
+            &mut operations,
+            &mut line_of,
+            &mut held,
+            &mut unwritten_names,
+            &uses,
+            &lines,
+        );
+        hold_summaries(
+            &mut operations,
+            &mut line_of,
+            &mut held,
+            &mut unwritten_names,
+            &uses,
+            &lines,
+        );
+        if !writes(&operations) {
+            return Err(refusal(store, refusals, &held, &lines));
+        }
+    };
+    if !refusals.is_empty() || !held.is_empty() {
+        receipt
+            .warnings
+            .insert(0, not_written(&refusals, &held, &lines));
+    }
     if let Some(wording) = &question_wording {
         receipt.warnings.push(format!(
             "The case had no open question, so this batch also recorded one from the case title: {wording:?}. Name another with --question."
@@ -337,7 +450,7 @@ fn lines(text: &str) -> Result<Vec<Line>, Failure> {
         return Err(Failure::new(
             ErrorCode::InvalidInput,
             "The batch has no command lines. Write one command per line, for example: \
-             observation add 'TEXT' --source SOURCE_ID --quote 'EXACT TEXT'",
+             observation add 'TEXT' --source SOURCE_ID --lines N",
         ));
     }
     if out.len() > MAX_LINES {
@@ -574,17 +687,67 @@ fn at_line(mut detail: ErrorDetail, line: &Line) -> ErrorDetail {
         shorten(&line.text),
         detail.message
     );
-    // A repair written as a single command cannot carry the batch's @ items:
-    // the message says what to change in the line instead.
-    if detail
+    // A repair that is the same command, fixed, is shown as the batch line
+    // to resend (bn-1a7q); one naming this batch's @ items is not runnable
+    // on its own, so only the line is kept.
+    let Some(argv) = detail
         .repair
         .as_ref()
-        .and_then(|repair| repair.argv.as_ref())
-        .is_some_and(|argv| argv.iter().any(|word| word.starts_with('@')))
-    {
+        .and_then(|repair| repair.argv.clone())
+    else {
+        return detail;
+    };
+    let words = command_words(&argv);
+    let same = |count: usize| {
+        words
+            .iter()
+            .take(count)
+            .eq(line_words(line).iter().take(count))
+    };
+    if same(2) && !words.iter().any(|word| word == "--help" || word == "-h") {
+        let mut resend = line
+            .label
+            .as_ref()
+            .map(|label| format!("{label}: "))
+            .unwrap_or_default();
+        resend.push_str(&crate::display_argv(&words));
+        detail
+            .message
+            .push_str(&format!("\n    Resend as: {resend}"));
+    }
+    if argv.iter().any(|word| word.starts_with('@')) {
         detail.repair = None;
     }
     detail
+}
+
+/// A repair argv without the program name and the root options a batch
+/// supplies itself.
+fn command_words(argv: &[String]) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut index = usize::from(
+        argv.first()
+            .is_some_and(|word| word == PROGRAM_NAME || word.ends_with("/investigation")),
+    );
+    while index < argv.len() {
+        let word = &argv[index];
+        if VALUED_GLOBALS.contains(&word.as_str()) {
+            index += 2;
+            continue;
+        }
+        if FLAG_GLOBALS.contains(&word.as_str()) {
+            index += 1;
+            continue;
+        }
+        words.push(word.clone());
+        index += 1;
+    }
+    words
+}
+
+/// The line's words without a program name or root options.
+fn line_words(line: &Line) -> Vec<String> {
+    command_words(&line.words)
 }
 
 /// The first words of a line, for a message.
@@ -609,6 +772,15 @@ fn by_line(mut failure: Failure, line_of: &[usize], lines: &[Line]) -> Failure {
         else {
             return;
         };
+        if detail
+            .message
+            .starts_with("OBSERVATION_TEXT_QUOTE_NOT_FOUND")
+        {
+            detail.message.push_str(
+                ": the quote is not in the source's text. Name the source lines instead of \
+                 copying them: --lines N or --lines N-M.",
+            );
+        }
         if let Some(line) = line_of
             .get(index)
             .and_then(|number| lines.iter().find(|line| line.number == *number))
@@ -622,6 +794,194 @@ fn by_line(mut failure: Failure, line_of: &[usize], lines: &[Line]) -> Failure {
         name(detail);
     }
     failure
+}
+
+/// A line's own names: its label and its line number.
+fn own_names(line: &Line) -> Vec<String> {
+    line.label
+        .iter()
+        .cloned()
+        .chain(std::iter::once(line.number.to_string()))
+        .collect()
+}
+
+/// The operation index an error path names, `/operations/N/...`.
+fn operation_index(detail: &ErrorDetail) -> Option<usize> {
+    detail
+        .path
+        .as_deref()?
+        .strip_prefix("/operations/")?
+        .split('/')
+        .next()?
+        .parse()
+        .ok()
+}
+
+/// Operations that sum up or settle the batch's evidence: held back when
+/// any other line of the batch is refused.
+const SUMMARIES: &[&str] = &[
+    "conclusion.create",
+    "conclusion.amend",
+    "conclusion.request_review",
+    "conclusion.validate",
+    "decision.propose",
+    "decision.accept",
+    "hypothesis.disposition",
+    "option.disposition",
+];
+
+const SUMMARY_REASON: &str =
+    "another line in this batch was refused; resend it with the fixed lines.";
+
+fn names_reason(name: &str) -> String {
+    format!("it names @{name}, which is not written; resend it with that line.")
+}
+
+/// Removes the lines `start` and, transitively, the lines naming their
+/// items, from the operations; each dependant is held with its reason.
+fn set_aside(
+    start: BTreeSet<usize>,
+    operations: &mut Vec<Operation>,
+    line_of: &mut Vec<usize>,
+    held: &mut Vec<(usize, String)>,
+    unwritten_names: &mut BTreeSet<String>,
+    uses: &BTreeMap<usize, BTreeSet<String>>,
+    lines: &[Line],
+) {
+    let mut removed = start;
+    for number in &removed {
+        if let Some(line) = lines.iter().find(|line| line.number == *number) {
+            unwritten_names.extend(own_names(line));
+        }
+    }
+    loop {
+        let more: Vec<(usize, String)> = uses
+            .iter()
+            .filter(|(number, _)| !removed.contains(number))
+            .filter(|(number, _)| line_of.contains(number))
+            .filter_map(|(number, names)| {
+                names
+                    .iter()
+                    .find(|name| unwritten_names.contains(*name))
+                    .map(|name| (*number, name.clone()))
+            })
+            .collect();
+        if more.is_empty() {
+            break;
+        }
+        for (number, name) in more {
+            removed.insert(number);
+            held.push((number, names_reason(&name)));
+            if let Some(line) = lines.iter().find(|line| line.number == number) {
+                unwritten_names.extend(own_names(line));
+            }
+        }
+    }
+    let kept: Vec<(Operation, usize)> = operations
+        .iter()
+        .cloned()
+        .zip(line_of.iter().copied())
+        .filter(|(operation, number)| {
+            !removed.contains(number) || operation.op == "question.create"
+        })
+        .collect();
+    *operations = kept
+        .iter()
+        .map(|(operation, _)| operation.clone())
+        .collect();
+    *line_of = kept.iter().map(|(_, number)| *number).collect();
+}
+
+/// Holds back the summary lines still to be written, and the lines naming
+/// their items.
+fn hold_summaries(
+    operations: &mut Vec<Operation>,
+    line_of: &mut Vec<usize>,
+    held: &mut Vec<(usize, String)>,
+    unwritten_names: &mut BTreeSet<String>,
+    uses: &BTreeMap<usize, BTreeSet<String>>,
+    lines: &[Line],
+) {
+    let summaries: BTreeSet<usize> = operations
+        .iter()
+        .zip(line_of.iter())
+        .filter(|(operation, number)| **number > 0 && SUMMARIES.contains(&operation.op.as_str()))
+        .map(|(_, number)| *number)
+        .collect();
+    if summaries.is_empty() {
+        return;
+    }
+    held.extend(
+        summaries
+            .iter()
+            .map(|number| (*number, SUMMARY_REASON.to_owned())),
+    );
+    set_aside(
+        summaries,
+        operations,
+        line_of,
+        held,
+        unwritten_names,
+        uses,
+        lines,
+    );
+}
+
+/// The lines held back, each with why.
+fn held_details(held: &[(usize, String)], lines: &[Line]) -> Vec<ErrorDetail> {
+    let mut held = held.to_vec();
+    held.sort_by_key(|(number, _)| *number);
+    held.dedup_by_key(|(number, _)| *number);
+    held.iter()
+        .filter_map(|(number, reason)| {
+            let line = lines.iter().find(|line| line.number == *number)?;
+            let mut detail = Failure::new(ErrorCode::InvalidInput, reason.clone()).error;
+            detail.message = format!(
+                "Line {} ({}) held back: {}",
+                line.number,
+                shorten(&line.text),
+                detail.message
+            );
+            Some(*detail)
+        })
+        .collect()
+}
+
+/// The refusal of a batch that wrote nothing.
+fn refusal(
+    store: &Store,
+    details: Vec<ErrorDetail>,
+    held: &[(usize, String)],
+    lines: &[Line],
+) -> Failure {
+    let mut details = details;
+    details.extend(held_details(held, lines));
+    let first = details.remove(0);
+    let mut failure = Failure::new(first.code, first.message.clone());
+    *failure.error = first;
+    failure.error.additional_errors = details;
+    failure.error.message.push_str(&format!(
+        "\nNothing was written. Fix the lines named here and resend only them{}.",
+        if held.is_empty() {
+            ""
+        } else {
+            " with the lines held back"
+        }
+    ));
+    with_workspace_repair(store.workspace(), failure)
+}
+
+/// The receipt warning of a batch that wrote some lines and not others.
+fn not_written(refusals: &[ErrorDetail], held: &[(usize, String)], lines: &[Line]) -> String {
+    let mut text = format!(
+        "Not written: {} line(s). The other lines are written; their labels work in later batches. Fix these and resend only them:",
+        refusals.len() + held_details(held, lines).len()
+    );
+    for detail in refusals.iter().chain(held_details(held, lines).iter()) {
+        text.push_str("\n  ");
+        text.push_str(&detail.message);
+    }
+    text
 }
 
 #[cfg(test)]

@@ -118,7 +118,7 @@ Example: a deploy failed and deploy.log is in the working directory.
   investigation --workspace ./casework start 'Why did the deploy fail?' --attach ./deploy.log
 start prints the case ID and the source ID (src-...); use the source ID below.
 Write several records in one call: one command per line in a file, labels such as o1: to name
-an item, and @o1 to refer to it in a later line. See batch --help.
+an item, and @o1 to refer to it later. --lines 12 quotes source line 12 for you. See batch --help.
   investigation --workspace ./casework batch writes.txt
 A write needs no brief after it; run one at the end:
   investigation --workspace ./casework brief
@@ -201,7 +201,7 @@ Examples:
   investigation --workspace ./casework source add ./deploy.log
   investigation --workspace ./casework source list
   investigation --workspace ./casework source read <SOURCE_ID> --whole
-Next: investigation --workspace ./casework observation add 'STATEMENT' --source <SOURCE_ID> --quote 'EXACT TEXT'";
+Next: investigation --workspace ./casework observation add 'STATEMENT' --source <SOURCE_ID> --lines 12";
 
 /// The end of the root help: the quick reference, then exit codes.
 fn root_after_help() -> String {
@@ -334,6 +334,9 @@ enum Commands {
         /// Print the one transaction the batch makes without submitting it.
         #[arg(long, conflicts_with = "dry_run")]
         print_envelope: bool,
+        /// Write nothing if any line is refused; by default the valid lines are written.
+        #[arg(long)]
+        atomic: bool,
         #[arg(long, help = dry_run::HELP)]
         dry_run: bool,
     },
@@ -708,6 +711,7 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
                     input,
                     command_id,
                     print_envelope,
+                    atomic,
                     dry_run,
                 } => dry_run::run(&mut store, dry_run, |store| {
                     batch::run(
@@ -717,6 +721,7 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
                         command_id.clone(),
                         print_envelope,
                         !dry_run,
+                        atomic,
                     )
                 }),
                 Commands::Record { input, dry_run } => {
@@ -1905,7 +1910,7 @@ investigation takes a command first, not free text. To start a case from a local
 
 const ROOT_WORD_ADVICE: &str = "\
 investigation --help lists the commands by group. Common writes have their own commands, such as
-observation add and assessment add; investigation record --input FILE writes any operation.";
+observation add and assessment add; batch FILE writes several, one command per line.";
 
 fn version_output(text: String) -> Output {
     Output::success(

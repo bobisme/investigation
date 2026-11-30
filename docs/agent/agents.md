@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v9 -->
+<!-- inv.agent-instructions.v10 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -75,30 +75,34 @@ Main loop (not a mandatory sequence):
     committed facts.
 
 What to record: the observations that decide the question, each with its
-caveats (`--limitations`) and `--validity valid` once you have checked the
-reading; the explanations or options still in play; how the evidence bears
+caveats (`--caveat TEXT`, repeatable) and `--validity valid` once you have
+checked the reading; the explanations or options still in play; how the evidence bears
 on each; and a bounded conclusion with its scope. The goal is a record a
 successor can resume from, not a transcript of every step.
 
 Write in batches. Put one command per line in a file, as you would type it
 after `investigation`, and run `investigation batch FILE` (or pipe the lines
 to it on stdin). Start a line with a label such as `o1:` and name
-that item in later lines as `@o1`:
+that item in later lines, and in later batches of the case, as `@o1`. Name
+the source lines an observation rests on with `--lines 12` or `--lines 12-14`,
+as `source read` numbers them: the CLI records their exact text as the quote,
+so do not copy it. `--quote` is for a span inside a line:
 
 ```
-o1: observation add 'Migration 0042 failed' --source SOURCE_ID --quote 'migration 0042 failed' --validity valid --limitations '["One run of the log"]'
+o1: observation add 'Migration 0042 failed' --source SOURCE_ID --lines 12 --validity valid --caveat 'One run of the log'
 h1: hypothesis add 'The migration ran twice' --falsifier 'Only one run is logged'
 assessment add @h1 --relation supports --evidence @o1 --reason 'The column already existed'
 conclusion add 'Migration 0042 broke the deploy' --support @o1 --scope 'The 14:02 deploy' --significance 'Fix it before redeploying'
 ```
 
-Every line is checked before anything is written; if one is refused,
-nothing is written and the refusal names the line. The receipt lists the ID
-of each item. A write needs no brief after it: run `investigation brief`
+Every line is checked before anything is written. The valid lines are
+written together; a refused line, and any line that names its item, is listed
+with its repair and is not written. Resend only those lines: the written
+items keep their labels. The receipt lists the ID of each item. A write needs no brief after it: run `investigation brief`
 once, when you finish or hand off.
 
 Commands, each with `--help`:
-`investigation observation add 'TEXT' --source SOURCE_ID --quote 'EXACT TEXT'`,
+`investigation observation add 'TEXT' --source SOURCE_ID --lines N`,
 `investigation hypothesis add 'TEXT'`,
 `assessment add HYP_ID --relation supports --evidence OBS_ID --reason 'WHY'`,
 `conclusion add`, `conclusion amend`, `option add`, `option criterion`,
@@ -108,12 +112,10 @@ IDs. Relations: supports, contradicts (evidence against the subject),
 non_diagnostic (bears on neither side), inconclusive (cannot tell). An
 observation records validity unknown unless you pass `--validity valid`, and
 only a valid one can support or contradict; record it later with
-`observation correct OBS_ID --validity valid --reason WHY`. Limitations and
-validity belong to observations; a conclusion takes caveats as `--caveat` or
-`--limitations`. `investigation schema NOUN` lists a noun's operations and
+`observation correct OBS_ID --validity valid --reason WHY`. Observations,
+hypotheses, assessments and conclusions each take `--caveat TEXT`. `investigation schema NOUN` lists a noun's operations and
 `investigation schema OP` an operation's fields; an operation with no
-command is written as a JSON transaction with `investigation record --input
-FILE`. Read every receipt.
+command has a JSON form, `investigation record --input FILE`. Read every receipt.
 After a lost or uncertain response, run `investigation receipt KEY` or resend
 the same request with the same command ID, never a new one. On a revision
 conflict, read the current record and reassess; do not overwrite it.

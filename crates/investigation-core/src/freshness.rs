@@ -582,7 +582,9 @@ pub fn dependency_edges(record: &Record) -> Result<Vec<DependencyEdge>, Failure>
         Kind::Assumption => out.add(body, "evidence_refs", "evidence_refs", Inherit)?,
         Kind::Option => {
             out.add(body, "question_ref", "question_ref", ChangeOnly)?;
-            out.add(body, "dependencies", "dependencies", Inherit)?;
+            // `dependencies` is free text (`--dependency TEXT`), not
+            // references: decoding it failed for every option that named one,
+            // so the index could not be rebuilt (bn-1a7q, r0030).
             // A disposition rests on the criterion it names: an option ruled
             // out against a criterion that later changes needs review, and so
             // does what relies on it (rules version 6).
@@ -2078,6 +2080,20 @@ mod tests {
         )?;
         state.apply(&accepted)?;
         Ok(accepted)
+    }
+
+    #[test]
+    fn an_option_with_text_dependencies_has_readable_edges() {
+        // bn-1a7q (r0030): `--dependency TEXT` is free text; reading it as
+        // references failed and the index could not be rebuilt.
+        let mut case = Case::new();
+        let f = case.fixture();
+        let option = case.one("option.create", json!({
+            "question_ref":f.question,"description":"CDN","dependencies":["Correct Cache-Control headers"],"tradeoff_notes":[]
+        }));
+        let edges = dependency_edges(case.state.current(option.id).unwrap()).unwrap();
+        assert_eq!(edges.len(), 1, "{edges:?}");
+        assert_eq!(edges[0].target, f.question);
     }
 
     #[test]

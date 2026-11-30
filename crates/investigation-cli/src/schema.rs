@@ -46,6 +46,10 @@ fn wire_names() -> Vec<&'static str> {
 pub(crate) struct Args {
     /// Operation or wire schema name. Use --list to see the available names.
     operation: Option<String>,
+    /// With a noun, the verb of its command: schema assessment add is
+    /// schema assessment.add.
+    #[arg(hide = true)]
+    verb: Option<String>,
     /// List available operations by workflow stage; also what schema with no argument prints.
     #[arg(long)]
     list: bool,
@@ -66,6 +70,23 @@ pub(crate) fn describe(args: Args, global: &Global) -> Result<Output, Failure> {
     // usually piped to head, and got a usage error).
     let Some(name) = args.operation.as_deref().filter(|_| !args.list) else {
         return Ok(list(&catalog, args.include_deferred));
+    };
+    // `schema NOUN VERB` (bn-1a7q: `schema assessment add` was refused seven
+    // times in one run): the operation that command writes.
+    let joined;
+    let name = match args.verb.as_deref() {
+        None => name,
+        Some(verb) => {
+            joined = investigation_core::catalog::shortcuts()
+                .iter()
+                .find(|spec| spec.path == [name, verb])
+                .map(|spec| match spec.target {
+                    investigation_core::catalog::ShortcutTarget::Operation(op) => op.to_owned(),
+                    investigation_core::catalog::ShortcutTarget::Ingest => "ingest".to_owned(),
+                })
+                .unwrap_or_else(|| format!("{name}.{verb}"));
+            joined.as_str()
+        }
     };
     if let Some(schema) = crate::capture_schema::schema(name) {
         return Ok(if args.schema_only {
@@ -253,6 +274,24 @@ fn compact(descriptor: &OperationDescriptor, name: &str) -> String {
     let commands = commands_for(name);
     for command in &commands {
         report.push_str(&format!("\nCommand: {command}"));
+    }
+    for spec in investigation_core::catalog::shortcuts().iter().filter(|spec| {
+        matches!(spec.target, investigation_core::catalog::ShortcutTarget::Operation(op) if op == name)
+    }) {
+        let options: Vec<String> = spec
+            .arguments
+            .iter()
+            .filter(|argument| !argument.required)
+            .filter_map(|argument| {
+                argument.long.map(|long| {
+                    let repeat = if argument.multiple { " (repeatable)" } else { "" };
+                    format!("--{long} {}{repeat}", argument.value_name)
+                })
+            })
+            .collect();
+        if !options.is_empty() {
+            report.push_str(&format!("\nOptions: {}", options.join(", ")));
+        }
     }
     if !commands.is_empty() {
         report.push_str(

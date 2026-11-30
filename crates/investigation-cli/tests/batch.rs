@@ -172,11 +172,12 @@ fn a_batch_writes_every_line_in_one_transaction() {
     // The text receipt names each item and points at the next batch.
     let (exit, out) = text(
         cwd,
-        &["batch", "-"],
+        &["batch", "-", "--atomic"],
         Some("note add 'Check the schema history' --on @x\nn: note add 'Recheck'\n"),
     );
     assert_eq!(exit, 2, "{out}");
     assert!(out.contains("No earlier line of this batch is @x"), "{out}");
+    assert!(out.contains("Nothing was written"), "{out}");
     let (exit, out) = text(cwd, &["batch", "-"], Some("n1: hypothesis add 'H2'\n"));
     assert_eq!(exit, 0, "{out}");
     assert!(out.contains("Items: @n1 hyp-"), "{out}");
@@ -194,7 +195,7 @@ fn a_refused_line_writes_nothing_and_every_refusal_names_its_line() {
          brief\n\
          hypothesis amend @h1 --statement 'Ran three times' --reason r\n"
     );
-    let (exit, out) = text(cwd, &["batch", "-"], Some(&lines));
+    let (exit, out) = text(cwd, &["batch", "-", "--atomic"], Some(&lines));
     assert_eq!(exit, 2, "{out}");
     assert!(out.contains("Line 3 (brief)"), "{out}");
     assert!(out.contains("is not a write a batch holds"), "{out}");
@@ -208,7 +209,7 @@ fn a_refused_line_writes_nothing_and_every_refusal_names_its_line() {
     let lines = format!(
         "hypothesis add 'H'\nobservation add 'X' --source {source} --quote 'not in the file at all'\n"
     );
-    let (exit, out) = text(cwd, &["batch", "-"], Some(&lines));
+    let (exit, out) = text(cwd, &["batch", "-", "--atomic"], Some(&lines));
     assert_eq!(exit, 2, "{out}");
     assert!(out.contains("Line 2"), "{out}");
     assert!(ids(&json(cwd, &["hypothesis", "list"], None, 0)).is_empty());
@@ -400,4 +401,125 @@ fn receipt_conclusion_amend_and_duplicate_sources() {
             .contains(&format!("already holds these bytes as {source}")),
         "{added}"
     );
+}
+
+#[test]
+fn a_batch_writes_its_valid_lines_and_lists_the_rest_with_their_dependants() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let source = casework(cwd);
+    // Line 3 is refused before commit, line 5 at commit (the quote is not in
+    // the file); lines 4 and 6 name their items and are held back.
+    let lines = format!(
+        "o1: observation add 'Migration 0042 failed' --source {source} --lines 2 --validity valid --caveat 'One run'\n\
+         h1: hypothesis add 'The migration ran twice' --caveat 'This deploy only'\n\
+         a1: assessment add @h1 --relation weakens --evidence @o1 --reason 'The column existed'\n\
+         note add 'Check later' --on @a1\n\
+         o2: observation add 'Other' --source {source} --quote 'not in the file at all'\n\
+         assessment add @h1 --relation supports --evidence @o2 --reason r\n\
+         c1: conclusion add 'Migration 0042 broke the deploy' --support @o1 --scope 'The 14:02 deploy' --significance 'Fix it first'\n"
+    );
+    let (exit, out) = text(cwd, &["batch", "-"], Some(&lines));
+    assert_eq!(exit, 0, "{out}");
+    // The conclusion sums up the batch, so a refused line holds it back.
+    assert!(out.contains("Not written: 5 line(s)"), "{out}");
+    assert!(
+        out.contains("Line 7 (c1: conclusion add 'Migration …) held back: another line in this batch was refused"),
+        "{out}"
+    );
+    assert!(
+        out.contains("Resend as: a1: assessment add '@h1' --relation contradicts"),
+        "{out}"
+    );
+    assert!(out.contains("Line 5 (o2:"), "{out}");
+    assert!(out.contains("--lines N"), "{out}");
+    assert!(out.contains("Line 4 (note add"), "{out}");
+    assert!(out.contains("held back: it names @a1"), "{out}");
+    assert!(out.contains("Line 6 (assessment add"), "{out}");
+    assert!(out.contains("Items: @h1 hyp-"), "{out}");
+    let observations = json(cwd, &["observation", "list"], None, 0);
+    assert_eq!(ids(&observations).len(), 1, "{observations}");
+    let observation = json(
+        cwd,
+        &["show", &ids(&observations)[0], "--depth", "full"],
+        None,
+        0,
+    );
+    let shown = observation.to_string();
+    // --lines 2 recorded the line's exact text; --caveat its limitation.
+    assert!(shown.contains("ERROR migration 0042 failed"), "{shown}");
+    assert!(shown.contains("One run"), "{shown}");
+
+    // Resending only the fixed lines: the written items keep their labels.
+    let (exit, out) = text(
+        cwd,
+        &["batch", "-"],
+        Some(
+            "a1: assessment add @h1 --relation contradicts --evidence @o1 --reason 'The column existed' --caveat 'One log'\nnote add 'Check later' --on @a1\n",
+        ),
+    );
+    assert_eq!(exit, 0, "{out}");
+    assert!(!out.contains("Not written"), "{out}");
+    let assessments = json(cwd, &["assessment", "list"], None, 0).to_string();
+    assert!(assessments.contains("contradicts"), "{assessments}");
+    assert!(ids(&json(cwd, &["conclusion", "list"], None, 0)).is_empty());
+
+    // A refusal at commit holds the summaries back too: the quote is not in
+    // the file, and the conclusion rests only on a committed item.
+    let (exit, out) = text(
+        cwd,
+        &["batch", "-"],
+        Some(&format!(
+            "o9: observation add 'Other' --source {source} --quote 'not in the file at all'\n\
+             conclusion add 'Migration 0042 broke the deploy' --support @o1 --scope 'The 14:02 deploy' --significance 'Fix it first'\n\
+             hypothesis add 'The disk filled'\n"
+        )),
+    );
+    assert_eq!(exit, 0, "{out}");
+    assert!(out.contains("Line 1 (o9:"), "{out}");
+    assert!(
+        out.contains("Line 2 (conclusion add 'Migration 0042 …) held back: another line"),
+        "{out}"
+    );
+    assert!(ids(&json(cwd, &["conclusion", "list"], None, 0)).is_empty());
+    // A clean batch writes its conclusion.
+    let (exit, out) = text(
+        cwd,
+        &["batch", "-"],
+        Some(
+            "conclusion add 'Migration 0042 broke the deploy' --support @o1 --scope 'The 14:02 deploy' --significance 'Fix it first'\n",
+        ),
+    );
+    assert_eq!(exit, 0, "{out}");
+    assert_eq!(ids(&json(cwd, &["conclusion", "list"], None, 0)).len(), 1);
+
+    // A list of lines is not one quote: the repair offers both forms.
+    let refused = json(
+        cwd,
+        &[
+            "observation",
+            "add",
+            "Two lines",
+            "--source",
+            &source,
+            "--lines",
+            "1,3",
+        ],
+        None,
+        2,
+    );
+    let message = refused["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains("one observation per line (--lines 1, then --lines 3)")
+            && message.contains("--lines 1-3"),
+        "{refused}"
+    );
+
+    // A single command names a batch item too.
+    let (exit, out) = text(
+        cwd,
+        &["note", "add", "Recheck the hypothesis", "--on", "@h1"],
+        None,
+    );
+    assert_eq!(exit, 0, "{out}");
 }

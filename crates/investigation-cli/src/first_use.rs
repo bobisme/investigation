@@ -482,7 +482,7 @@ fn with_replaced_path(
 pub(crate) fn explain_quote_failure(mut failure: Failure, quote: Option<&str>) -> Failure {
     if failure.error.message == "OBSERVATION_TEXT_QUOTE_NOT_FOUND" {
         failure.error.message.push_str(
-            ": the quote must be copied exactly from the source text. TEXT is used as the quote unless --quote gives one.",
+            ": the quote must be copied exactly from the source text. TEXT is used as the quote unless --quote or --lines gives one. To quote whole lines, name them instead of copying: --lines N or --lines N-M, as source read numbers them.",
         );
         if quote.is_some_and(|quote| quote.contains("\\n")) {
             failure.error.message.push_str(
@@ -1064,6 +1064,7 @@ const RELATIONS: &[(&str, &[&str])] = &[
         "supports",
         &[
             "support",
+            "weakly_supports",
             "strengthens",
             "confirms",
             "corroborates",
@@ -1075,6 +1076,7 @@ const RELATIONS: &[(&str, &[&str])] = &[
         &[
             "contradict",
             "weakens",
+            "weakly_contradicts",
             "refutes",
             "undermines",
             "disconfirms",

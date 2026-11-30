@@ -304,13 +304,31 @@ const OBSERVE_ARGS: &[ShortcutArgument] = &[
         false,
     ),
     flag(
-        "quote",
-        "quote",
-        "TEXT",
-        "Exact source quote to verify and record; source read SOURCE_ID --whole prints the source to copy it from.",
+        "lines",
+        "lines",
+        "N|N-M",
+        "The source line or lines the observation rests on (as source read numbers them); the CLI records them as the exact quote, so you need not copy it.",
         &["basis.text_quote", "basis.selector"],
         false,
         false,
+    ),
+    flag(
+        "quote",
+        "quote",
+        "TEXT",
+        "Exact text to quote when it is a span inside a line; with --lines it must lie within those lines.",
+        &["basis.text_quote", "basis.selector"],
+        false,
+        false,
+    ),
+    flag(
+        "caveat",
+        "caveat",
+        "TEXT",
+        "A limitation of the reading (repeatable), recorded in its limitations.",
+        &[],
+        false,
+        true,
     ),
     flag(
         "validity",
@@ -463,6 +481,15 @@ const HYPOTHESIS_ADD_ARGS: &[ShortcutArgument] = &[
         false,
         false,
     ),
+    flag(
+        "caveat",
+        "caveat",
+        "TEXT",
+        "A caveat on where it holds (repeatable), added to its applicability.",
+        &[],
+        false,
+        true,
+    ),
 ];
 const HYPOTHESIS_AMEND_ARGS: &[ShortcutArgument] = &[
     pos(
@@ -516,6 +543,15 @@ const HYPOTHESIS_AMEND_ARGS: &[ShortcutArgument] = &[
         &["replacement.applicability"],
         false,
         false,
+    ),
+    flag(
+        "caveat",
+        "caveat",
+        "TEXT",
+        "A caveat on where it holds (repeatable), added to its applicability.",
+        &[],
+        false,
+        true,
     ),
 ];
 const HYPOTHESIS_DISPOSE_ARGS: &[ShortcutArgument] = &[
@@ -832,6 +868,15 @@ const ASSESSMENT_ADD_ARGS: &[ShortcutArgument] = &[
         &["rationale"],
         true,
         false,
+    ),
+    flag(
+        "caveat",
+        "caveat",
+        "TEXT",
+        "A caveat on the judgement (repeatable), added to the reason.",
+        &[],
+        false,
+        true,
     ),
 ];
 const ASSESSMENT_RETRACT_ARGS: &[ShortcutArgument] = &[

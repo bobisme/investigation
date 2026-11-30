@@ -179,6 +179,7 @@ fn a_cold_reader_can_run_every_command_of_the_agent_instructions_in_order() {
                 (_, "ID") => case.clone(),
                 (_, "OP") => "observation.add".to_owned(),
                 (_, "TEXT") => "waited 28 seconds".to_owned(),
+                (Some("--lines"), "N") => "1".to_owned(),
                 (_, "KEY") => key.clone(),
                 _ => word.clone(),
             };

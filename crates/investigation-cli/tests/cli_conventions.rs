@@ -479,10 +479,7 @@ fn prose_in_the_command_position_is_answered_with_the_first_steps() {
     for word in ["hypothesize", "obseve"] {
         let refused = json(cwd, &[word], 2);
         let message = refused["error"]["message"].as_str().unwrap();
-        assert!(
-            message.contains("investigation record --input FILE writes any operation"),
-            "{message}"
-        );
+        assert!(message.contains("batch FILE writes several"), "{message}");
         assert_eq!(
             refused["error"]["repair"]["argv"],
             json!(["investigation", "--help", "--format", "json"])
