@@ -124,8 +124,10 @@ fn real_source_withdrawal_reaches_every_dependent_layer_without_erasure() {
         assert_eq!(case.freshness(unaffected).freshness, Freshness::Current);
     }
     let overview = case.index.overview();
-    assert_eq!(overview.needs_review, LAYERS);
+    // Every layer but the withdrawn Source's own Artifact (bn-3c9o).
+    assert_eq!(overview.needs_review, LAYERS - 1);
     assert!(!overview.affected.iter().any(|r| r.id == f.source.id));
+    assert!(!overview.affected.iter().any(|r| r.id == f.artifact.id));
     assert_eq!(
         case.freshness(f.source).lifecycle.as_deref(),
         Some("withdrawn")
@@ -635,4 +637,47 @@ fn a_later_judgment_acknowledges_a_partial_withdrawal_for_that_observation_only(
             (Trigger::Withdrawn, withdrawn)
         );
     }
+}
+
+#[test]
+fn a_withdrawn_duplicate_that_nothing_cites_leaves_the_case_current() {
+    // bn-3c9o (Gemini review, bn-thj4): withdrawing a duplicate Source that
+    // no record cites left the case `needs_review`, because its own
+    // Artifacts went `needs_review` through their `source` edge.
+    let mut case = Case::new();
+    let f = case.fixture();
+    let duplicate = case.image(Kind::Source, json!({
+        "producer":null,"publisher":null,"identity":"bench-copy.log",
+        "acquisition":{"channel":"local_file","acquired_at":null,"method":null,"context":null,"environment":null},
+        "access":"local_only","verification_limits":[]
+    }), None);
+    let copy = case.image(Kind::Artifact, json!({
+        "digest":format!("sha256:{}", "1".repeat(64)),"size_bytes":64,"format":"text/plain","source":duplicate,
+        "transforms":[],"availability":"retained","integrity":"verified","sensitivity":"internal"
+    }), None);
+    assert_eq!(case.index.overview().freshness, Freshness::Current);
+    case.one(
+        "source.withdraw",
+        withdraw_source(duplicate, json!({"extent":"entire"})),
+    );
+    // The copy is out of use with its Source; its own freshness still says so.
+    assert_eq!(case.freshness(copy).freshness, Freshness::NeedsReview);
+    let overview = case.index.overview();
+    assert_eq!(overview.freshness, Freshness::Current, "{overview:#?}");
+    assert!(overview.affected.is_empty(), "{overview:#?}");
+
+    // An Observation that cites the copy is still in use: it needs review and
+    // raises the Overview.
+    let observation = case.image(Kind::Observation, json!({
+        "value":{"kind":"text","statement":"The copy says so."},
+        "basis":{"kind":"source","artifact_ref":copy,
+            "selector":{"schema_version":"inv.selector.v1","artifact_digest":format!("sha256:{}", "1".repeat(64)),"selector":{"type":"whole"},"validation":"verified"},
+            "text_quote":{"exact":null,"prefix":null,"suffix":null,"state":"not_applicable"}},
+        "extraction_method":"read","validity":"unknown","quality":[],"limitations":[],
+        "evidence_kind":"observational","variables_changed":[],"observed_at":null,
+    }), None);
+    let overview = case.index.overview();
+    assert_eq!(overview.freshness, Freshness::NeedsReview, "{overview:#?}");
+    assert_eq!(overview.affected, vec![observation]);
+    let _ = f;
 }

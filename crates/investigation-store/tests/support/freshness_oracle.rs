@@ -143,9 +143,20 @@ impl<'a> Oracle<'a> {
             .collect()
     }
 
-    /// Records the overview counts: current and not ended.
+    /// Records the overview counts: current and not ended, and not an
+    /// Artifact of a Source withdrawn entirely, which is out of use with it
+    /// (bn-3c9o).
     pub fn in_use(&self, record: &Record) -> bool {
-        ended(record).is_none()
+        if ended(record).is_some() {
+            return false;
+        }
+        if record.header.id.kind() == Kind::Artifact
+            && let Some(source) = ref_id(&record.body["source"]).and_then(|id| self.current(id))
+            && source.body["status"] == "withdrawn"
+        {
+            return false;
+        }
+        true
     }
 
     /// Effective freshness of any revision of a record in this case.

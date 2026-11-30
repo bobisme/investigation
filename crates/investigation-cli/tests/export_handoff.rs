@@ -711,3 +711,101 @@ fn an_unknown_outcome_run_is_listed_under_do_not_repeat_until_reconciled() {
         "{read_first:?}"
     );
 }
+
+#[test]
+fn a_withdrawn_duplicate_source_leaves_the_case_current_and_the_unobserved_list() {
+    // bn-3c9o (Gemini review, bn-thj4): a duplicate Source that nothing
+    // cites, once withdrawn, left the case `needs_review` and was still
+    // listed under "Sources without observations".
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    fs::write(root.join("d.log"), "deploy started\nERROR disk full\n").unwrap();
+    fs::write(root.join("d2.log"), "deploy started\nERROR disk full\n").unwrap();
+    let actor = ["--actor", "agent:handoff-test"];
+    run(
+        root,
+        &["init", "cw", "--import-root", ".", "--no-vault"],
+        None,
+    );
+    let started = run(
+        root,
+        &[
+            &actor[..],
+            &[
+                "--workspace",
+                "cw",
+                "start",
+                "Why did the deploy fail?",
+                "--attach",
+                "d.log",
+            ],
+        ]
+        .concat(),
+        None,
+    );
+    let case = started["created"][0]["id"].as_str().unwrap().to_owned();
+    let with_case = |args: &[&str]| -> Vec<String> {
+        [
+            &actor[..],
+            &["--workspace", "cw", "--case", case.as_str()],
+            args,
+        ]
+        .concat()
+        .iter()
+        .map(|word| word.to_string())
+        .collect()
+    };
+    let call = |args: &[&str]| {
+        let args = with_case(args);
+        run(
+            root,
+            &args.iter().map(String::as_str).collect::<Vec<_>>(),
+            None,
+        )
+    };
+    let added = call(&["source", "add", "d2.log"]);
+    let duplicate = added["created"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|change| change["id"].as_str().unwrap().to_owned())
+        .find(|id| id.starts_with("src-"))
+        .expect("the duplicate source");
+    call(&[
+        "source",
+        "withdraw",
+        &duplicate,
+        "--category",
+        "superseded",
+        "--reason",
+        "A duplicate of the attachment",
+    ]);
+    let shown = call(&["show", &case]);
+    assert_eq!(
+        shown["freshness"]["overview"]["freshness"], "current",
+        "{shown:#}"
+    );
+
+    let out = root.join("handoff");
+    call(&[
+        "export",
+        "--kind",
+        "handoff",
+        "--audience",
+        "internal",
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    for file in [BRIEF, OVERVIEW] {
+        let text = fs::read_to_string(out.join(file)).unwrap();
+        let listed = section(&text, "## Sources without observations");
+        assert!(
+            listed.iter().any(|line| line.contains("src-")),
+            "{file}: {listed:?}"
+        );
+        assert!(
+            !listed.iter().any(|line| line.contains(&duplicate)),
+            "{file}: {listed:?}"
+        );
+    }
+}

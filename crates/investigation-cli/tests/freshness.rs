@@ -201,9 +201,18 @@ fn a_real_source_withdrawal_shows_needs_review_with_a_reason_chain_at_every_laye
         .iter()
         .map(|reference| reference["id"].as_str().unwrap())
         .collect();
-    // Every artifact `start` retained derives from the Source, plus the layers.
+    // The layers that cite the Source's Artifact; the Artifacts `start`
+    // retained are out of use with the withdrawn Source and not counted
+    // (bn-3c9o).
     assert_eq!(overview["needs_review"], affected.len());
-    assert!(layers.iter().all(|id| affected.contains(&id.as_str())));
+    assert!(
+        layers[1..].iter().all(|id| affected.contains(&id.as_str())),
+        "{affected:?}"
+    );
+    assert!(
+        !affected.iter().any(|id| id.starts_with("art-")),
+        "{affected:?}"
+    );
     assert!(!affected.contains(&source.as_str()));
 
     let brief = run(root, &["brief", "--level", "standard", "--json"], None, 0);

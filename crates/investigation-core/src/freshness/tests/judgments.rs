@@ -196,7 +196,8 @@ fn classification_changes_do_not_change_freshness_or_the_overview() {
         }),
     );
     let overview = case.index.overview();
-    assert_eq!(overview.needs_review, 9, "{overview:#?}");
+    // Every layer but the withdrawn Source's own Artifact (bn-3c9o).
+    assert_eq!(overview.needs_review, 8, "{overview:#?}");
     assert!(
         overview
             .affected

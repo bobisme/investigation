@@ -768,6 +768,21 @@ fn judged(record: &Record) -> bool {
 
 /// Ended records are history, and classification changes are handling
 /// metadata: both are tracked but are not part of the case Overview.
+/// An Artifact of a Source withdrawn entirely is part of that withdrawn
+/// acquisition, out of evidentiary use with it (bn-3c9o): the case overview
+/// does not count it. Each record that cites it still `needs_review` and
+/// raises the overview itself.
+fn source_withdrawn(state: &State, case: Id, record: &Record) -> bool {
+    record.header.id.kind() == Kind::Artifact
+        && decode_refs(&record.body["source"])
+            .ok()
+            .and_then(|refs| refs.first().copied())
+            .and_then(|source| state.current(source.id))
+            .is_some_and(|source| {
+                source.header.case_id == case && source.body["status"] == "withdrawn"
+            })
+}
+
 fn out_of_use(record: &Record) -> bool {
     end_state(record).is_some()
         || (record.header.id.kind() == Kind::Annotation
@@ -1366,7 +1381,7 @@ impl Node {
             reference: record.reference(),
             read_at,
             lifecycle: lifecycle(record),
-            inactive: out_of_use(record),
+            inactive: out_of_use(record) || source_withdrawn(state, case, record),
             targets,
             local,
             inherit,
@@ -2248,8 +2263,11 @@ mod tests {
 
         let overview = case.index.overview();
         assert_eq!(overview.freshness, Freshness::NeedsReview);
-        assert_eq!(overview.needs_review, affected.len());
+        // The withdrawn Source's own Artifact is out of use with it: the
+        // Overview counts what cites it, not the Artifact (bn-3c9o).
+        assert_eq!(overview.needs_review, affected.len() - 1);
         assert!(!overview.affected.contains(&withdrawn));
+        assert!(!overview.affected.contains(&f.artifact));
         let report = case
             .index
             .summarize([f.conclusion.id, f.decision.id, f.question.id]);

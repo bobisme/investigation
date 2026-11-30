@@ -107,7 +107,9 @@ use crate::{
 /// objective are marked authored, unverified text; escalation prints the four
 /// pinned reads once, runnable on one listed record, and lists each record by
 /// ID, kind, current revision and title instead of four commands each.
-pub const VERSION: &str = "inv.export.handoff.v6";
+/// v7 (bn-3c9o): "Sources without observations" leaves out a withdrawn
+/// Source and the Artifacts of one, and a withdrawn Artifact.
+pub const VERSION: &str = "inv.export.handoff.v7";
 
 /// The compact agent brief.
 pub const BRIEF_FILE: &str = "handoff-brief.md";
@@ -450,10 +452,21 @@ impl<'i, 'a> Story<'i, 'a> {
                     .filter(|id| id.kind() == Kind::Source),
             )
             .collect();
+        // A Source withdrawn entirely, and an Artifact withdrawn or of such a
+        // Source, is out of evidentiary use: no evidence waits in it
+        // (bn-3c9o).
+        let withdrawn = |id: Id| {
+            self.state
+                .current(id)
+                .is_some_and(|record| record.body["status"] == "withdrawn")
+        };
         let waiting: Vec<(&'a Record, Id)> = artifacts
             .iter()
             .filter(|(record, body)| {
-                !observed.contains(&record.header.id) && body.role != Some(ArtifactRole::Manifest)
+                !observed.contains(&record.header.id)
+                    && body.role != Some(ArtifactRole::Manifest)
+                    && !withdrawn(record.header.id)
+                    && !withdrawn(body.source.id)
             })
             .filter(|(record, _)| self.readable(record.reference()).is_some())
             .map(|(record, body)| (*record, body.source.id))
