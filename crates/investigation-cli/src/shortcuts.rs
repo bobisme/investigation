@@ -1280,16 +1280,7 @@ fn observation_quote(
     let Some(lines) = shortcut.values.get("lines") else {
         return Ok(quote.map_or_else(|| value(shortcut, "text").to_owned(), String::clone));
     };
-    let range = |text: &str| -> Option<(u64, u64)> {
-        let (start, end) = match text.split_once(['-', ':']) {
-            Some((start, end)) => (start.trim().parse().ok()?, end.trim().parse().ok()?),
-            None => {
-                let line = text.trim().parse().ok()?;
-                (line, line)
-            }
-        };
-        (start >= 1 && end >= start).then_some((start, end))
-    };
+    let range = crate::source_text::parse_line_span;
     // A list of lines is not one quote (bn-1a7q: --lines 4,7 in 15 runs).
     if let Some((first, rest)) = lines.split_once(',') {
         let last = rest.rsplit(',').next().unwrap_or(rest).trim();
@@ -1307,7 +1298,7 @@ fn observation_quote(
     let Some((start, end)) = range(lines) else {
         return Err(Failure::new(
             ErrorCode::InvalidInput,
-            format!("--lines takes a line N or a range N-M of the source, 1-based, for example --lines 12 or --lines 12-14; got {lines:?}."),
+            format!("--lines takes a line N or a range N-M (or N:M) of the source, 1-based, for example --lines 12 or --lines 12-14; got {lines:?}."),
         )
         .at("--lines"));
     };

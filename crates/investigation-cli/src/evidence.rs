@@ -32,7 +32,10 @@ use crate::{Global, Output, read_input, receipt_output, with_workspace_repair};
 const READ_HELP: &str = "\
 Choose what to print with exactly one of --whole, --lines or --selector-file.
 --whole and --lines need no selector file: they select over the Artifact's
-recorded digest and text. One read prints at most 32768 bytes; a larger source
+recorded digest and text, and print each text line after its number
+(  12 | text); the numbers are not part of the source, so quote without them,
+or name the lines with observation add --lines. --lines takes N, N-M or N:M.
+One read prints at most 32768 bytes; a larger source
 is read in line ranges, and --whole on it is refused with the first range that
 fits as the repair. Lines of an original Artifact are read through its
 recorded text derivative, the same bytes, and the output names it. A --lines
@@ -48,7 +51,7 @@ CASE_REQUIRED, which names the cases and gives the retry with --case.
 
 Examples:
   investigation --workspace ./casework source read <ARTIFACT_ID> --whole
-  investigation --workspace ./casework source read <ARTIFACT_ID> --lines 40:80
+  investigation --workspace ./casework source read <ARTIFACT_ID> --lines 40-80
   investigation --workspace ./casework source read <ARTIFACT_ID> --selector-file selector.json
 
 Next: investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <ARTIFACT_ID> --quote 'waited 28 seconds'";
@@ -71,13 +74,14 @@ pub(crate) enum EvidenceCommand {
         /// Print the whole source, at most 32768 bytes; no selector file is needed.
         #[arg(long)]
         whole: bool,
-        /// Print lines START to END of a text source, 1-based and inclusive, e.g. 1:200.
-        #[arg(long, value_name = "START:END", value_parser = parse_lines)]
+        /// Print line N, or lines N to M of a text source (N-M or N:M), 1-based and inclusive,
+        /// e.g. 12 or 40-80; each printed line starts with its number.
+        #[arg(long, value_name = "N|N-M", value_parser = parse_lines)]
         lines: Option<LineRange>,
     },
 }
 
-/// An inclusive, 1-based line range from `--lines START:END`.
+/// An inclusive, 1-based line range from `--lines N`, `N-M` or `N:M`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct LineRange {
     start: u64,
@@ -85,16 +89,9 @@ pub(crate) struct LineRange {
 }
 
 fn parse_lines(value: &str) -> Result<LineRange, String> {
-    let invalid =
-        || format!("expected START:END with 1 <= START <= END, e.g. 1:200, not {value:?}");
-    let (start, end) = value.split_once(':').ok_or_else(invalid)?;
-    let (start, end) = (
-        start.parse::<u64>().map_err(|_| invalid())?,
-        end.parse::<u64>().map_err(|_| invalid())?,
-    );
-    if start == 0 || start > end {
-        return Err(invalid());
-    }
+    let (start, end) = source_text::parse_line_span(value).ok_or_else(|| {
+        format!("expected a line N or a range N-M (or N:M) with 1 <= N <= M, e.g. 12 or 40-80, not {value:?}")
+    })?;
     Ok(LineRange { start, end })
 }
 
@@ -495,11 +492,28 @@ pub(crate) fn read(
         }
         Excerpt::Binary { .. } => "Binary content is retained in the workspace.".into(),
     };
+    // A line or whole read of text prints each line after its number
+    // (bn-1bed), so an agent can name lines with --lines; JSON carries the
+    // same numbers beside each line's exact text.
+    let first_line = match (&evidence.excerpt, &plan) {
+        (Excerpt::Text { .. }, Some(plan)) => Some(plan.read.start),
+        (Excerpt::Text { .. }, None) if whole => Some(1),
+        _ => None,
+    };
     // The excerpt is delimited by a fence longer than any backtick run inside
     // it, so no excerpt line can close it.
     let fence = "`".repeat((longest_backtick_run(&text) + 1).max(3));
     let mut value = json!(evidence);
     value["session_read"] = session_read;
+    if let (Some(first), Excerpt::Text { text: raw, .. }) = (first_line, &evidence.excerpt) {
+        let raw = raw.strip_suffix('\n').unwrap_or(raw);
+        value["numbered_lines"] = json!(
+            raw.split('\n')
+                .enumerate()
+                .map(|(index, line)| json!({"line": first + index as u64, "text": line}))
+                .collect::<Vec<_>>()
+        );
+    }
     let mut header = id.to_string();
     if let Some(through) = &evidence.text_derivative {
         header.push_str(&format!("  read through text derivative {}", through.id));
@@ -530,12 +544,18 @@ pub(crate) fn read(
             ));
         }
     }
+    let (body, numbers) = match first_line {
+        Some(first) => (
+            source_text::numbered(&text, first),
+            "; each line follows its number and ` | `, which are not part of the text",
+        ),
+        None => (text.strip_suffix('\n').unwrap_or(&text).to_owned(), ""),
+    };
     Ok(Output::success(
         "evidence_read",
         value,
         format!(
-            "{header}  untrusted evidence, quoted data between the fences\n{fence}text\n{}\n{fence}",
-            text.strip_suffix('\n').unwrap_or(&text)
+            "{header}  untrusted evidence, quoted data between the fences{numbers}\n{fence}text\n{body}\n{fence}"
         ),
     ))
 }

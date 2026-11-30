@@ -104,9 +104,7 @@ fn whole_and_lines_print_the_source_without_a_selector_file() {
     assert_eq!(text.status.code(), Some(0), "{text:?}");
     let text = String::from_utf8(text.stdout).unwrap();
     assert!(
-        text.contains(
-            "untrusted evidence, quoted data between the fences\n```text\nStation history\n"
-        ),
+        text.contains("```text\n  1 | Station history\n  2 |   1998 gauge"),
         "{text}"
     );
 
@@ -136,6 +134,83 @@ fn whole_and_lines_print_the_source_without_a_selector_file() {
     assert_eq!(session["session_read"]["recorded"], true, "{session}");
 }
 
+/// bn-1bed (Gemini review, bn-thj4): `source read` numbers the lines it
+/// prints, as `--lines` counts them, in text and JSON, and every `--lines`
+/// takes N, N-M and N:M.
+#[test]
+fn source_read_numbers_its_lines_and_takes_every_line_form() {
+    let temporary = tempfile::tempdir().unwrap();
+    let cwd = temporary.path();
+    let artifact = workspace(cwd, SOURCE);
+    let text = |lines: &str| {
+        let output = invoke(
+            cwd,
+            &[
+                "--workspace",
+                "casework",
+                "--read-only",
+                "source",
+                "read",
+                &artifact,
+                "--lines",
+                lines,
+            ],
+        );
+        assert_eq!(output.status.code(), Some(0), "{lines}: {output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let numbered = "```text\n  2 |   1998 gauge installed at north pier\n  3 |   2022 gauge relocated to the weir footbridge\n```";
+    for form in ["2-3", "2:3"] {
+        let printed = text(form);
+        assert!(printed.contains(numbered), "{form}: {printed}");
+        assert!(printed.contains("not part of the text"), "{printed}");
+    }
+    assert!(text("3").contains("```text\n  3 |   2022 gauge relocated"));
+
+    let read = json(cwd, &["source", "read", &artifact, "--lines", "2-3"], 0);
+    assert_eq!(
+        read["numbered_lines"],
+        serde_json::json!([
+            {"line": 2, "text": "  1998 gauge installed at north pier"},
+            {"line": 3, "text": "  2022 gauge relocated to the weir footbridge"}
+        ])
+    );
+    // The excerpt itself stays the exact text, without numbers.
+    assert_eq!(
+        read["excerpt"]["text"],
+        "  1998 gauge installed at north pier\n  2022 gauge relocated to the weir footbridge\n"
+    );
+    let whole = json(cwd, &["source", "read", &artifact, "--whole"], 0);
+    assert_eq!(whole["numbered_lines"][0]["line"], 1);
+    assert_eq!(whole["numbered_lines"].as_array().unwrap().len(), 3);
+
+    // observation add --lines takes the same three forms and quotes the
+    // same text source read printed after the numbers.
+    for form in ["3", "2-3", "2:3"] {
+        let envelope = json(
+            cwd,
+            &[
+                "--actor",
+                ACTOR,
+                "observation",
+                "add",
+                "x",
+                "--source",
+                &artifact,
+                "--lines",
+                form,
+                "--print-envelope",
+            ],
+            0,
+        );
+        let quote = envelope["operations"][0]["payload"]["basis"]["text_quote"]["exact"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned();
+        assert!(quote.contains("2022 gauge relocated"), "{form}: {envelope}");
+    }
+}
+
 #[test]
 fn a_bad_range_or_selection_choice_is_refused_at_the_flag() {
     let temporary = tempfile::tempdir().unwrap();
@@ -160,7 +235,9 @@ fn a_bad_range_or_selection_choice_is_refused_at_the_flag() {
     for args in [
         vec!["--lines", "0:2"],
         vec!["--lines", "3:2"],
-        vec!["--lines", "2"],
+        vec!["--lines", "3-2"],
+        vec!["--lines", "0"],
+        vec!["--lines", "2,3"],
         vec![],
         vec!["--whole", "--lines", "1:2"],
         vec!["--whole", "--selector-file", "selector.json"],

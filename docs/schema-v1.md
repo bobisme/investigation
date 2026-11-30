@@ -100,13 +100,17 @@ the retained artifact's size and digest before returning a selection.
 byte offsets with `0 <= start < end <= size_bytes`. A read can return at most
 32 KiB of selected bytes from an artifact at most 64 MiB in size.
 
-`--whole` and `--lines START:END` replace the selector file
+`--whole` and `--lines N`, `N-M` or `N:M` replace the selector file
 (`investigation source read ARTIFACT --whole`). They build a `whole` or a
 `text_lines` selector (1-based, inclusive) over the Artifact's recorded digest
 and text derivative, and the read is the same verified read with the same
 restriction, retention and withdrawal refusals. `--whole` on an artifact over
 32 KiB is refused at `--whole` with its `size_bytes`, and the repair reads the
 most whole lines one read holds (`--lines 1:N`).
+
+A `--lines` or `--whole` read of text prints each line after its number and
+` | ` (bn-1bed), and its JSON adds `numbered_lines`, one `{line, text}` per
+line; `excerpt.text` stays the exact text, without numbers.
 
 An Observation's quote is checked when it is accepted, in the decoded text of
 its selection. For an original Artifact that text comes from its recorded text

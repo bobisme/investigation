@@ -24,6 +24,39 @@ use investigation_store::{
     },
 };
 
+/// A line or an inclusive line range of a text source, 1-based, as every
+/// `--lines` takes it: `N`, `N-M` or `N:M` (bn-1bed). None unless
+/// 1 <= N <= M.
+pub(crate) fn parse_line_span(text: &str) -> Option<(u64, u64)> {
+    let (start, end) = match text.split_once(['-', ':']) {
+        Some((start, end)) => (start.trim().parse().ok()?, end.trim().parse().ok()?),
+        None => {
+            let line = text.trim().parse().ok()?;
+            (line, line)
+        }
+    };
+    (start >= 1 && end >= start).then_some((start, end))
+}
+
+/// Text lines numbered from `first`, as `source read` prints them: each line
+/// prefixed with its right-aligned number and ` | ` (bn-1bed). The numbers
+/// are not part of the source text.
+pub(crate) fn numbered(text: &str, first: u64) -> String {
+    let lines: Vec<&str> = text
+        .strip_suffix('\n')
+        .unwrap_or(text)
+        .split('\n')
+        .collect();
+    let last = first + lines.len().saturating_sub(1) as u64;
+    let width = last.to_string().len();
+    lines
+        .iter()
+        .enumerate()
+        .map(|(index, line)| format!("  {:>width$} | {line}", first + index as u64))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// A UTF-8 character has at most four bytes, so a chunk end moves back at
 /// most three bytes to reach a character boundary.
 const MAX_BOUNDARY_SHIFT: usize = 3;
@@ -203,7 +236,7 @@ pub(crate) fn read_argv(
     Some(scoped_read(store, case, record, range))
 }
 
-/// The `evidence read --lines START:END` call for `record`, scoped to the
+/// The `source read --lines N:M` call for `record`, scoped to the
 /// workspace and case.
 pub(crate) fn lines_argv(
     store: &Store,
