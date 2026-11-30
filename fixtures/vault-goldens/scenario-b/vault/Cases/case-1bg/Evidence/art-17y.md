@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: application\/json
+- Claim: application/json
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -53,7 +53,7 @@ tags:
 | Acquisition | [[Cases/case-1bg/Sources/src-2ad\|tidepool-bench run sequential-order-a-first-control envelope]] revision 1 |
 | Digest | `sha256:386bbb37c84d89d2cebba842955ba9ff98f0ab64e2cf12d2df51e49dea965c47` |
 | Size | 1316 bytes |
-| Format | application\/json |
+| Format | application/json |
 | Availability | `retained` |
 | Integrity | `verified` |
 | Sensitivity | labelled `internal`; effective `internal`, from its own label |

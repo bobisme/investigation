@@ -78,6 +78,15 @@ pub(crate) fn run(store: &mut Store, global: &Global, kind: Kind) -> Result<Outp
                 .and_then(Value::as_str)
             {
                 line.push_str(&format!("  on {subject}"));
+                // Text names the hypothesis by its title (bn-wp1b).
+                if let Some(weighed) = subject
+                    .parse::<investigation_core::identity::Id>()
+                    .ok()
+                    .and_then(|id| replay.state.current(id))
+                    .filter(|weighed| classifier.may_show(weighed, Field::Title, &policy))
+                {
+                    line.push_str(&format!(" [authored_data]: {:?}", record_title(weighed)));
+                }
                 fields.insert("subject".to_owned(), json!(subject));
             }
             let evidence: Vec<&str> = record

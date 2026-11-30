@@ -913,8 +913,8 @@ pub(crate) fn record_title(record: &Record) -> String {
         Kind::Assumption => &["statement", "description", "title"],
         Kind::Option => &["title", "name", "description"],
         Kind::Criterion => &["title", "name", "description"],
-        Kind::Comparison => &["title", "summary", "reason"],
-        Kind::Assessment => &["summary", "reason", "disposition"],
+        Kind::Comparison => &["title", "summary", "rationale", "reason"],
+        Kind::Assessment => &["summary", "rationale", "reason", "disposition"],
         Kind::Conclusion => &["statement", "claim", "title"],
         Kind::Decision => &[
             "choice.reason",
@@ -940,6 +940,11 @@ pub(crate) fn record_title(record: &Record) -> String {
     };
     for key in fields {
         if let Some(text) = value_at(&record.body, key).and_then(Value::as_str) {
+            let text = if kind == Kind::Source {
+                source_name(text)
+            } else {
+                text
+            };
             let safe = display_title(text, 160);
             if !safe.is_empty() {
                 return safe;
@@ -947,6 +952,23 @@ pub(crate) fn record_title(record: &Record) -> String {
         }
     }
     format!("{} {}", kind, record.header.id)
+}
+
+/// A source identity of the form `TITLE / PATH` names its file once when
+/// the path is the title or ends with it (bn-wp1b): `vendor.txt / vendor.txt`
+/// reads `vendor.txt`, `app.log / b/app.log` reads `b/app.log`.
+pub(crate) fn source_name(identity: &str) -> &str {
+    match identity.split_once(" / ") {
+        Some((title, path))
+            if path == title
+                || path
+                    .strip_suffix(title)
+                    .is_some_and(|parent| parent.ends_with('/')) =>
+        {
+            path
+        }
+        _ => identity,
+    }
 }
 
 pub(crate) fn record_summary(record: &Record) -> String {
@@ -1253,9 +1275,56 @@ pub fn origin_projection(replay: &CaseReplay, record: &Record) -> Option<(&'stat
     }
 }
 
+/// A refusal for a prefix that matches several records: the message lists
+/// each match with its title, quoted as authored data (bn-wp1b), so the
+/// retry needs no other read. error.actual keeps the matching IDs.
+pub(crate) fn ambiguous_reference(
+    state: &investigation_core::state::State,
+    ids: &[investigation_core::identity::Id],
+    path: &str,
+    retry: &str,
+) -> investigation_core::wire::Failure {
+    const SHOWN: usize = 20;
+    let mut message = format!("Several records match. {retry}");
+    for id in ids.iter().take(SHOWN) {
+        let name = id.to_string();
+        message.push_str("\n  ");
+        match state.current(*id) {
+            Some(record) => message.push_str(&investigation_core::authored_text::quoted(
+                &name,
+                investigation_core::authored_text::AUTHORED_DATA,
+                &record_title(record),
+            )),
+            None => message.push_str(&name),
+        }
+    }
+    if ids.len() > SHOWN {
+        message.push_str(&format!("\n  … and {} more", ids.len() - SHOWN));
+    }
+    let mut failure = investigation_core::wire::Failure::new(
+        investigation_core::wire::ErrorCode::AmbiguousReference,
+        message,
+    )
+    .at(path);
+    failure.error.actual = Some(serde_json::json!(ids));
+    failure
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_source_identity_names_its_file_once() {
+        assert_eq!(source_name("vendor.txt / vendor.txt"), "vendor.txt");
+        assert_eq!(source_name("app.log / b/app.log"), "b/app.log");
+        assert_eq!(
+            source_name("Initial attachment / a/app.log"),
+            "Initial attachment / a/app.log"
+        );
+        assert_eq!(source_name("log / catalog"), "log / catalog");
+        assert_eq!(source_name("plain"), "plain");
+    }
 
     #[test]
     fn title_sanitization_removes_markup_and_is_bounded() {

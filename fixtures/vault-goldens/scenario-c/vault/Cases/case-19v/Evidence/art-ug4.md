@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: application\/json
+- Claim: application/json
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -53,7 +53,7 @@ tags:
 | Acquisition | [[Cases/case-19v/Sources/src-13k\|benchmark-samples.json]] revision 1 |
 | Digest | `sha256:5916e91e97deaf80ce5039f82f194ee77e2c861481e79f733fd1dba6826c98ca` |
 | Size | 1265 bytes |
-| Format | application\/json |
+| Format | application/json |
 | Availability | `retained` |
 | Integrity | `verified` |
 | Sensitivity | labelled `internal`; effective `internal`, from its own label |

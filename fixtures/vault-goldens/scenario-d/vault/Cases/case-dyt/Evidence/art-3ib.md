@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: text\/plain
+- Claim: text/plain
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -53,7 +53,7 @@ tags:
 | Acquisition | [[Cases/case-dyt/Sources/src-2lw\|first-party-erratum.txt / first-party-erratum.txt]] revision 1 (current revision 2) |
 | Digest | `sha256:e09cdd7d9dea13c84c43e278c7b2d7de47e38f289d106219c2800ca87d6e62c4` |
 | Size | 446 bytes |
-| Format | text\/plain |
+| Format | text/plain |
 | Availability | `retained` |
 | Integrity | `verified` |
 | Sensitivity | labelled `internal`; effective `internal`, from its own label |

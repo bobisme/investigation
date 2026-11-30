@@ -35,15 +35,15 @@ tags:
 
 ## Summary
 
-- Claim: Search Standards cross\-reference index for errata and conformance statements
+- Claim: Search Standards cross-reference index for errata and conformance statements
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
 
 ## Run
 
-- Intent: `exploration` Search Standards cross\-reference index for errata and conformance statements
-- Producer (as reported, not verified): agent\:scenario\-d
+- Intent: `exploration` Search Standards cross-reference index for errata and conformance statements
+- Producer (as reported, not verified): agent:scenario-d
 - Environment: not recorded
 - Execution status: `completed`
 - Evidence completeness: `complete`

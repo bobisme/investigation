@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: tidepool\-stats run practical\-equivalence\-interval\-inside\-band envelope
+- Claim: tidepool-stats run practical-equivalence-interval-inside-band envelope
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -51,20 +51,20 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 |---|---|
 | Channel | `producer` |
 | Acquired at | `2026-11-28T00:29:01.379091296Z` (offset `+00:00`, clock `unverified`) |
-| Method | producer\-run envelope snapshot |
-| Context | externally computed interval for the p99 difference\, optimization A minus treatment |
-| Environment | \{\"machine\"\:\"fixture\-host\-1\"\,\"revision\"\:\"marlin\-1\.9\"\,\"warmup\_s\"\:\"30\"\,\"workload\"\:\"ledgerd\-mixed\-requests\"\,\"workload\_mix\"\:\"read90\-write10\"\} |
-| Producer | tidepool\-stats 0\.2\.0 \(fixture\-a\) |
+| Method | producer-run envelope snapshot |
+| Context | externally computed interval for the p99 difference, optimization A minus treatment |
+| Environment | \{"machine":"fixture-host-1","revision":"marlin-1.9","warmup\_s":"30","workload":"ledgerd-mixed-requests","workload\_mix":"read90-write10"\} |
+| Producer | tidepool-stats 0.2.0 \(fixture-a\) |
 | Publisher | not recorded |
-| Identity | tidepool\-stats run practical\-equivalence\-interval\-inside\-band envelope |
+| Identity | tidepool-stats run practical-equivalence-interval-inside-band envelope |
 | Access | `local_only` |
 | Acquisition key | namespace `tidepool-stats`, external ID `practical-equivalence-interval-inside-band`, item `envelope` |
 | Description digest | `sha256:5e98336e8bfc43817b51d7db9ed9a4b3ed1c81d5818e17628966f7a8d0064c4b` |
 
 ### Verification limits
 
-- Every producer statement in this envelope is an attributed claim\; ingest verified none of them\.
-- Interval computed outside Investigation\; method and confidence level not stated by the producer\.
+- Every producer statement in this envelope is an attributed claim; ingest verified none of them.
+- Interval computed outside Investigation; method and confidence level not stated by the producer.
 
 ## Source assessment
 

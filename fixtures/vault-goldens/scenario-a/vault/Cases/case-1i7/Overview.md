@@ -34,7 +34,7 @@ tags:
 | Recorded | 2026-11-27T23:12:03.792064236Z by `agent:timeout-fixture` |
 | Classification | internal (effective) |
 | Inherited trust | `unknown` (declared inputs 0, session reads 0, revisions without a session 2) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 2, head `sha256:2fadd50fbeffa450363411b92be812230b44db2a6188c3a3705ae1741ca20c04` |
 
 ## Opening summary
@@ -51,10 +51,10 @@ We are investigating (no question recorded yet) because it informs (no dependent
 ## Closure
 
 - Outcome: `inconclusive`
-- Reason: No sample was supplied\.
+- Reason: No sample was supplied.
 - Unresolved questions: none listed
-- Reopen condition: A compatible sample is supplied\.
-- Retrospective: waived: The case ended before any measurement or interpretation\.
+- Reopen condition: A compatible sample is supplied.
+- Retrospective: waived: The case ended before any measurement or interpretation.
 
 ## Evidence and assessments
 

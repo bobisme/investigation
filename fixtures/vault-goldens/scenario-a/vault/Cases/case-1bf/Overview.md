@@ -34,7 +34,7 @@ tags:
 | Recorded | 2026-11-27T23:12:03.568077833Z by `agent:timeout-fixture` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 3, session reads 0, revisions without a session 2) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 30, head `sha256:02d8a71c5f1c3570d7be6531ff3f05b4e4e468e1e7a7c9346dcc9b6ebe88342f` |
 
 ## Opening summary
@@ -45,7 +45,7 @@ We are investigating [[Cases/case-1bf/Questions/q-1dh|Which factor explains the 
 
 - Answer: [[Cases/case-1bf/Conclusions/concl-2ul|Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.]] revision 3, effective `validated` (recorded lifecycle `validated`)
 - Strongest outstanding objection: none open on the answer or its basis
-- Material caveat: recorded caveat: The scheduler may contribute\; the incompatible\-build trial cannot isolate its effect\.
+- Material caveat: recorded caveat: The scheduler may contribute; the incompatible-build trial cannot isolate its effect.
 - Contradiction: contradicting records [[Cases/case-1bf/Hypotheses/hyp-57y|Scheduler delay alone accounts for the connection-hold overshoot.]] revision 1
 - Freshness: `current` (effective `current`; of 49 records in evidentiary use, 0 need review and 0 are disputed)
 - Summary: `summary_current` for [[Cases/case-1bf/Conclusions/concl-2ul|Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.]] revision 3: the deterministic projection of typed fields, Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.
@@ -53,9 +53,9 @@ We are investigating [[Cases/case-1bf/Questions/q-1dh|Which factor explains the 
 ## Closure
 
 - Outcome: `answered`
-- Reason: The synthetic fixture isolates the scoped mechanism\.
+- Reason: The synthetic fixture isolates the scoped mechanism.
 - Unresolved questions: [[Cases/case-1bf/Questions/q-1dh|Which factor explains the connection-hold overshoot in the retained workload?]] revision 1, [[Cases/case-1bf/Questions/q-2lg|Does the scheduler add to the connection hold under a compatible build?]] revision 1
-- Reopen condition: A comparable scheduler\-only toggle changes the result\.
+- Reopen condition: A comparable scheduler-only toggle changes the result.
 - Retrospective: [[Cases/case-1bf/Retrospectives/retro-jm6|Retrospective at sequence 29]] revision 1
 
 ## Evidence and assessments

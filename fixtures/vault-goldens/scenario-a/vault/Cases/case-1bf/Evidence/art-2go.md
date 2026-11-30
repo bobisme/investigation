@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: application\/json
+- Claim: application/json
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -53,7 +53,7 @@ tags:
 | Acquisition | [[Cases/case-1bf/Sources/src-34j\|scheduler-only-test.json / scheduler-only-test.json]] revision 1 |
 | Digest | `sha256:38c383d78166fd1fb3ad3746fd849f2a20d9b612cf80c8893e8e80ce19cf73fd` |
 | Size | 260 bytes |
-| Format | application\/json |
+| Format | application/json |
 | Availability | `retained` |
 | Integrity | `verified` |
 | Sensitivity | labelled `internal`; effective `internal`, from its own label |

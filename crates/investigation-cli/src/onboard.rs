@@ -87,6 +87,7 @@ fn onboard_workspace(
         .workspace()
         .local_actor()
         .map_err(crate::selection::workspace_failure)?;
+    let mut guide_case = None;
     let next = if heads.is_empty() {
         let argv = scoped(
             &store,
@@ -98,6 +99,7 @@ fn onboard_workspace(
     } else if let Some(case_id) =
         selection.or_else(|| (heads.len() == 1).then_some(heads[0].case_id))
     {
+        guide_case = Some(case_id);
         let replay = store.case(case_id)?;
         let count = replay
             .state
@@ -165,6 +167,21 @@ fn onboard_workspace(
                     .collect();
                 text.push_str(&format!("Next: {}\n", crate::display_argv(&argv)));
             }
+        }
+        // In a selected case, onboarding teaches the batch path too
+        // (bn-wp1b), as start does.
+        if let Some(case_id) = guide_case {
+            let batch = scoped(
+                &store,
+                ["--case", &case_id.to_string(), "batch"]
+                    .map(str::to_owned)
+                    .to_vec(),
+            );
+            text.push_str(&first_use::record_guide(
+                &crate::display_argv(&batch),
+                "SOURCE_ID",
+            ));
+            text.push_str("\nsource list names the SOURCE_IDs. ");
         }
         text.push_str("Run next for open gaps and brief for the bounded handoff.");
     }

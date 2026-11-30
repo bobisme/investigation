@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: tidepool\-bench run missing\-outcome\-timeout\-capture envelope
+- Claim: tidepool-bench run missing-outcome-timeout-capture envelope
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -51,20 +51,20 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 |---|---|
 | Channel | `producer` |
 | Acquired at | `2026-11-28T00:29:01.233240001Z` (offset `+00:00`, clock `unverified`) |
-| Method | producer\-run envelope snapshot |
-| Context | timeout\-capture latency capture |
-| Environment | \{\"machine\"\:\"fixture\-host\-1\"\,\"revision\"\:\"marlin\-1\.9\"\,\"warmup\_s\"\:\"30\"\,\"workload\"\:\"ledgerd\-mixed\-requests\"\,\"workload\_mix\"\:\"read90\-write10\"\} |
-| Producer | tidepool\-bench 0\.4\.0 \(fixture\-a\) |
+| Method | producer-run envelope snapshot |
+| Context | timeout-capture latency capture |
+| Environment | \{"machine":"fixture-host-1","revision":"marlin-1.9","warmup\_s":"30","workload":"ledgerd-mixed-requests","workload\_mix":"read90-write10"\} |
+| Producer | tidepool-bench 0.4.0 \(fixture-a\) |
 | Publisher | not recorded |
-| Identity | tidepool\-bench run missing\-outcome\-timeout\-capture envelope |
+| Identity | tidepool-bench run missing-outcome-timeout-capture envelope |
 | Access | `local_only` |
 | Acquisition key | namespace `tidepool-bench`, external ID `missing-outcome-timeout-capture`, item `envelope` |
 | Description digest | `sha256:78825e98a0e849aefd758d394565249406d9c442d73940978e52569f32077e59` |
 
 ### Verification limits
 
-- Every producer statement in this envelope is an attributed claim\; ingest verified none of them\.
-- Reported p99 covers completed requests only\.
+- Every producer statement in this envelope is an attributed claim; ingest verified none of them.
+- Reported p99 covers completed requests only.
 
 ## Source assessment
 

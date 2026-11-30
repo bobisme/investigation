@@ -33,7 +33,7 @@ tags:
 | Recorded | 2026-11-27T23:12:17.752852051Z by `agent:scenario-c` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 24, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 46, head `sha256:a55dbac2575d97dd2519ade966fe846aac2af479ed4fa1978cc38aa259138514` |
 
 ## Summary
@@ -55,17 +55,17 @@ tags:
   - [[Cases/case-19v/Options/opt-auf|Adopt managed queue]] revision 2, `eligible` (effective `current`)
   - [[Cases/case-19v/Options/opt-3qc|Run dedicated broker]] revision 2, `eligible` (effective `current`)
 - Hard conditions still to verify:
-  - [[Cases/case-19v/Criteria/crit-1qq|Recovery time after acknowledged enqueue]] revision 2: Reassess 110 seconds against the stricter 60\-second limit
+  - [[Cases/case-19v/Criteria/crit-1qq|Recovery time after acknowledged enqueue]] revision 2: Reassess 110 seconds against the stricter 60-second limit
   - [[Cases/case-19v/Criteria/crit-1a7|No acknowledged job is lost]] revision 1: Independently verify no acknowledged job is lost
 - Trade-offs:
-  - The benchmark suggests higher enqueue latency\; costs are estimates
+  - The benchmark suggests higher enqueue latency; costs are estimates
 - Consequences:
-  - Retain the existing database queue pending the hard\-condition check
+  - Retain the existing database queue pending the hard-condition check
 - Expected outcome: A maintainable queue for the stated workload
 - Check when: After an independent failure test
-- Reopen trigger: Retest recovery if the threshold changes or traffic exceeds 2500000 jobs\/day
+- Reopen trigger: Retest recovery if the threshold changes or traffic exceeds 2500000 jobs/day
 - Reversal conditions:
-  - A peak\-traffic cost measurement favors the managed queue (names [[Cases/case-19v/Assumptions/asm-2t5|Traffic stays below 2500000 jobs per day]], [[Cases/case-19v/Criteria/crit-3fq|Operational cost estimate]], [[Cases/case-19v/Comparisons/cmp-2dw|Retain database-backed queue (do-nothing baseline) against Operational cost estimate]], [[Cases/case-19v/Options/opt-auf|Adopt managed queue]])
+  - A peak-traffic cost measurement favors the managed queue (names [[Cases/case-19v/Assumptions/asm-2t5|Traffic stays below 2500000 jobs per day]], [[Cases/case-19v/Criteria/crit-3fq|Operational cost estimate]], [[Cases/case-19v/Comparisons/cmp-2dw|Retain database-backed queue (do-nothing baseline) against Operational cost estimate]], [[Cases/case-19v/Options/opt-auf|Adopt managed queue]])
 - Evidence:
   - [[Cases/case-19v/Observations/obs-255|Measured 110 seconds]] revision 1, `active` (effective `current`)
 - Assumptions:
@@ -95,9 +95,9 @@ Each cell is what is recorded for one option against one criterion at this snaps
 
 | Option | [[Cases/case-19v/Criteria/crit-1qq\|Recovery time after acknowledged enqueue]] (hard) | [[Cases/case-19v/Criteria/crit-1a7\|No acknowledged job is lost]] (hard) | [[Cases/case-19v/Criteria/crit-3fq\|Operational cost estimate]] (soft) | [[Cases/case-19v/Criteria/crit-3mc\|Enqueue latency (small synthetic benchmark)]] (soft) | [[Cases/case-19v/Criteria/crit-3dw\|Team implementation effort]] (soft) |
 |---|---|---|---|---|---|
-| [[Cases/case-19v/Options/opt-20k\|Retain database-backed queue (do-nothing baseline)]] | [[Cases/case-19v/Comparisons/cmp-2y6\|needs review: comparison is out of date]]: outcome `meets`, `110` `seconds`, 1 evidence | [[Cases/case-19v/Comparisons/cmp-1b5\|unknown]]: outcome `unknown`, because "Independent verification of loss is missing" | [[Cases/case-19v/Comparisons/cmp-2dw\|unknown]]: outcome `unknown`, because "Traffic and cost are estimates" | [[Cases/case-19v/Comparisons/cmp-7bv\|measured, evidence unverified]]: outcome `partially_meets`, `42` `milliseconds`, 1 evidence | [[Cases/case-19v/Comparisons/cmp-38t\|unknown]]: outcome `unknown`, because "Team\-effort figures are unverified estimates" |
-| [[Cases/case-19v/Options/opt-auf\|Adopt managed queue]] | [[Cases/case-19v/Comparisons/cmp-6r7\|needs review: comparison is out of date]]: outcome `unknown`, because "managed queue lacks the required recovery measurement" | [[Cases/case-19v/Comparisons/cmp-1pi\|unknown]]: outcome `unknown`, because "The full failure model is not independently established" | [[Cases/case-19v/Comparisons/cmp-1d9\|unknown]]: outcome `unknown`, because "Production cost is not measured" | [[Cases/case-19v/Comparisons/cmp-1s0\|measured, evidence unverified]]: outcome `partially_meets`, `35` `milliseconds`, 1 evidence | [[Cases/case-19v/Comparisons/cmp-17c\|unknown]]: outcome `unknown`, because "Team\-effort figures are unverified estimates" |
-| [[Cases/case-19v/Options/opt-3qc\|Run dedicated broker]] | [[Cases/case-19v/Comparisons/cmp-35k\|needs review: comparison is out of date]]: outcome `unknown`, because "dedicated broker lacks the required recovery measurement" | [[Cases/case-19v/Comparisons/cmp-2q1\|unknown]]: outcome `unknown`, because "The full failure model is not independently established" | [[Cases/case-19v/Comparisons/cmp-1yr\|unknown]]: outcome `unknown`, because "Production cost is not measured" | [[Cases/case-19v/Comparisons/cmp-t12\|measured, evidence unverified]]: outcome `partially_meets`, `31` `milliseconds`, 1 evidence | [[Cases/case-19v/Comparisons/cmp-lfc\|unknown]]: outcome `unknown`, because "Team\-effort figures are unverified estimates" |
+| [[Cases/case-19v/Options/opt-20k\|Retain database-backed queue (do-nothing baseline)]] | [[Cases/case-19v/Comparisons/cmp-2y6\|needs review: comparison is out of date]]: outcome `meets`, `110` `seconds`, 1 evidence | [[Cases/case-19v/Comparisons/cmp-1b5\|unknown]]: outcome `unknown`, because "Independent verification of loss is missing" | [[Cases/case-19v/Comparisons/cmp-2dw\|unknown]]: outcome `unknown`, because "Traffic and cost are estimates" | [[Cases/case-19v/Comparisons/cmp-7bv\|measured, evidence unverified]]: outcome `partially_meets`, `42` `milliseconds`, 1 evidence | [[Cases/case-19v/Comparisons/cmp-38t\|unknown]]: outcome `unknown`, because "Team-effort figures are unverified estimates" |
+| [[Cases/case-19v/Options/opt-auf\|Adopt managed queue]] | [[Cases/case-19v/Comparisons/cmp-6r7\|needs review: comparison is out of date]]: outcome `unknown`, because "managed queue lacks the required recovery measurement" | [[Cases/case-19v/Comparisons/cmp-1pi\|unknown]]: outcome `unknown`, because "The full failure model is not independently established" | [[Cases/case-19v/Comparisons/cmp-1d9\|unknown]]: outcome `unknown`, because "Production cost is not measured" | [[Cases/case-19v/Comparisons/cmp-1s0\|measured, evidence unverified]]: outcome `partially_meets`, `35` `milliseconds`, 1 evidence | [[Cases/case-19v/Comparisons/cmp-17c\|unknown]]: outcome `unknown`, because "Team-effort figures are unverified estimates" |
+| [[Cases/case-19v/Options/opt-3qc\|Run dedicated broker]] | [[Cases/case-19v/Comparisons/cmp-35k\|needs review: comparison is out of date]]: outcome `unknown`, because "dedicated broker lacks the required recovery measurement" | [[Cases/case-19v/Comparisons/cmp-2q1\|unknown]]: outcome `unknown`, because "The full failure model is not independently established" | [[Cases/case-19v/Comparisons/cmp-1yr\|unknown]]: outcome `unknown`, because "Production cost is not measured" | [[Cases/case-19v/Comparisons/cmp-t12\|measured, evidence unverified]]: outcome `partially_meets`, `31` `milliseconds`, 1 evidence | [[Cases/case-19v/Comparisons/cmp-lfc\|unknown]]: outcome `unknown`, because "Team-effort figures are unverified estimates" |
 
 Hard failures:
 
@@ -159,5 +159,5 @@ This record cites no evidence selector.
 
 ## Next action or blocker
 
-- Gap `stale_due_to_revision`: Effective freshness is proposed \/ needs\_review\: material revision\: crit\-1qq r2 via dec\-1au comparison\_refs \-\> cmp\-35k criterion\_ref\. Suggested operation: `decision.propose`. Rule `freshness.needs_review`.
+- Gap `stale_due_to_revision`: Effective freshness is proposed / needs\_review: material revision: crit-1qq r2 via dec-1au comparison\_refs -\> cmp-35k criterion\_ref. Suggested operation: `decision.propose`. Rule `freshness.needs_review`.
 - Blocker: the effective state is `needs_review`; review the caveats above before relying on this record.

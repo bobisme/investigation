@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: application\/json
+- Claim: application/json
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -53,7 +53,7 @@ tags:
 | Acquisition | [[Cases/case-1bf/Sources/src-3qq\|trace-control.json / trace-control.json]] revision 1 |
 | Digest | `sha256:04b76638d39fc8819273cc5bd3b822e2cdc0c33280b0c9873d3087c3eff804d1` |
 | Size | 247 bytes |
-| Format | application\/json |
+| Format | application/json |
 | Availability | `retained` |
 | Integrity | `verified` |
 | Sensitivity | labelled `internal`; effective `internal`, from its own label |

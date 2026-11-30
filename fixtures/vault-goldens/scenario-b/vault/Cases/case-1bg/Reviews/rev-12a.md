@@ -37,12 +37,12 @@ tags:
 | Recorded | 2026-11-28T00:29:06.340416974Z by `agent:scenario-b` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 12, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c` |
 
 ## Summary
 
-- Claim: Read the structural audit\, then each capture\'s typed fields\, controls and limitations\.
+- Claim: Read the structural audit, then each capture's typed fields, controls and limitations.
 - Applicability: not recorded
 - Effective state: `needs_review` (recorded lifecycle `submitted`)
 - Caveat: `needs_review` because of `superseded` at [[Cases/case-1bg/Assessments/assess-39a|Optimization A's p99 is lower than the treatment's.]] revision 2, reached through `read_set` (1 step)
@@ -58,12 +58,12 @@ tags:
   - The subject is now at revision 2; see the freshness above for whether that change matters.
 - Verdict: `gaps_identified`
 - Status: `submitted`
-- Method: Read the structural audit\, then each capture\'s typed fields\, controls and limitations\.
+- Method: Read the structural audit, then each capture's typed fields, controls and limitations.
 - Context isolation: `same_session_self_review`
 - Low independence: same-session self-review, declared by the reviewer
 - Basis: 8 exact revisions read, reflecting sequence 73
 - Audited snapshot: sequence 73, head `sha256:ea08936af8e100c9752d7abb47f057e0030e20ba2fd514e60f1ca57ae59ad7c2`
-- Scope examined: Comparability\, monitoring and denominators of every capture\; not the producer\'s internals\.
+- Scope examined: Comparability, monitoring and denominators of every capture; not the producer's internals.
 - Checks considered:
   - comparability of compared captures
   - monitor and window adequacy
@@ -74,15 +74,15 @@ tags:
 Zero gaps means none was identified within the examined scope, not that none exists.
 
 - Limitations:
-  - No new capture was run\.
+  - No new capture was run.
 - Evidence: none cited
 - Assumptions: none cited
 
 ### Reviewer context
 
-- Activity: Challenge the comparisons before any is relied on\.
+- Activity: Challenge the comparisons before any is relied on.
 - Saw the original claim: `true`; gathered new evidence: `false`
-- Dependence on the reviewed work: `shared`: The same retained synthetic captures the investigator read\.
+- Dependence on the reviewed work: `shared`: The same retained synthetic captures the investigator read.
 - Work kind: undeclared; read other reviews first: undeclared
 - Prior involvement: undeclared
 
@@ -116,5 +116,5 @@ This record cites no evidence selector.
 
 ## Next action or blocker
 
-- Gap `stale_due_to_revision`: A Review read\-set contains revisions that have since changed in a way its reader must recheck\. Suggested operation: `review.submit`. Rule `review.stale_read_set`.
+- Gap `stale_due_to_revision`: A Review read-set contains revisions that have since changed in a way its reader must recheck. Suggested operation: `review.submit`. Rule `review.stale_read_set`.
 - Blocker: the effective state is `needs_review`; review the caveats above before relying on this record.

@@ -22,7 +22,7 @@ What each retrospective found: methods tried, what discriminated, what misled, a
 
 | Retrospective | Status | Methods tried | Useful discriminators | Invalid or misleading paths | Bounded improvements and transfer limits |
 |---|---|---|---|---|---|
-| [[Cases/case-19v/Retrospectives/retro-34s\|Retrospective at sequence 45]] | `recorded`, `current` | Inspect synthetic recovery trials and bounded enqueue samples | Retained and checked the recovery\-time source | none recorded | no reusable lesson: Synthetic evidence alone does not establish a transferable method |
+| [[Cases/case-19v/Retrospectives/retro-34s\|Retrospective at sequence 45]] | `recorded`, `current` | Inspect synthetic recovery trials and bounded enqueue samples | Retained and checked the recovery-time source | none recorded | no reusable lesson: Synthetic evidence alone does not establish a transferable method |
 
 ## Native Base
 

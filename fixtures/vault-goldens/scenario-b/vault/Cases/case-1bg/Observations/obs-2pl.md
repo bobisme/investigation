@@ -62,10 +62,10 @@ No quoted text is recorded. The selector names the exact bytes, which stay in th
 ## Observation limits
 
 - Validity: `unknown`
-- Extraction method: Read the lower bound of the producer\'s interval for the p99 difference\, optimization A minus treatment
+- Extraction method: Read the lower bound of the producer's interval for the p99 difference, optimization A minus treatment
 - Evidence kind: `observational`
 - Observed at (claimed): not recorded
-- Limitation: Interval computed outside Investigation\; method and confidence level not stated by the producer\.
+- Limitation: Interval computed outside Investigation; method and confidence level not stated by the producer.
 
 ## Evidentiary use
 

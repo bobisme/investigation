@@ -32,13 +32,13 @@ tags:
 | Recorded | 2026-11-28T00:28:59.641772088Z by `agent:scenario-b` |
 | Classification | internal (effective) |
 | Inherited trust | `unknown` (declared inputs 1, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c` |
 
 ## Summary
 
-- Claim: Optimization A \(arena reuse\) lowers p99 by a decision\-relevant amount on the 1\.9 build\.
-- Applicability: ledgerd\-mixed\-requests on fixture\-host\-1
+- Claim: Optimization A \(arena reuse\) lowers p99 by a decision-relevant amount on the 1.9 build.
+- Applicability: ledgerd-mixed-requests on fixture-host-1
 - Effective state: `current` (recorded lifecycle `proposed`)
 - Caveat: none recorded
 
@@ -47,7 +47,7 @@ tags:
 - Lifecycle: `proposed`
 - Question: [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] revision 1
 - Possible falsifiers:
-  - The p99 gap does not appear in comparable interleaved captures\.
+  - The p99 gap does not appear in comparable interleaved captures.
 - Assumptions: none recorded
 - Evidence cited: none recorded
 
@@ -60,14 +60,14 @@ tags:
 
 Supporting:
 
-- [[Cases/case-1bg/Assessments/assess-39a|Optimization A's p99 is lower than the treatment's.]], `superseded`: Optimization A\'s p99 is lower than the treatment\'s\.; evidence [[Cases/case-1bg/Observations/obs-24b|Measured 55.3 ms]], [[Cases/case-1bg/Observations/obs-2oz|Measured 40.4 ms]]
-- [[Cases/case-1bg/Assessments/assess-3o5|Read the supplied interval against the frozen margin.]], `current`: Read the supplied interval against the frozen margin\.; evidence [[Cases/case-1bg/Observations/obs-arm|Measured -2 ms]], [[Cases/case-1bg/Observations/obs-1bb|Measured 3 ms]]
-- [[Cases/case-1bg/Assessments/assess-3lb|Read the supplied interval against the frozen margin.]], `current`: Read the supplied interval against the frozen margin\.; evidence [[Cases/case-1bg/Observations/obs-2pl|Measured -8 ms]], [[Cases/case-1bg/Observations/obs-132|Measured 3 ms]]
+- [[Cases/case-1bg/Assessments/assess-39a|Optimization A's p99 is lower than the treatment's.]], `superseded`: Optimization A's p99 is lower than the treatment's.; evidence [[Cases/case-1bg/Observations/obs-24b|Measured 55.3 ms]], [[Cases/case-1bg/Observations/obs-2oz|Measured 40.4 ms]]
+- [[Cases/case-1bg/Assessments/assess-3o5|Read the supplied interval against the frozen margin.]], `current`: Read the supplied interval against the frozen margin.; evidence [[Cases/case-1bg/Observations/obs-arm|Measured -2 ms]], [[Cases/case-1bg/Observations/obs-1bb|Measured 3 ms]]
+- [[Cases/case-1bg/Assessments/assess-3lb|Read the supplied interval against the frozen margin.]], `current`: Read the supplied interval against the frozen margin.; evidence [[Cases/case-1bg/Observations/obs-2pl|Measured -8 ms]], [[Cases/case-1bg/Observations/obs-132|Measured 3 ms]]
 
 Inconclusive:
 
-- [[Cases/case-1bg/Assessments/assess-1ps|No improvement was detected, under a failed monitor and a cut-short window.]], `current`: No improvement was detected\, under a failed monitor and a cut\-short window\.; evidence [[Cases/case-1bg/Observations/obs-2xe|Measured 22.6 ms]], [[Cases/case-1bg/Observations/obs-32c|Measured 21.4 ms]]
-- [[Cases/case-1bg/Assessments/assess-1uu|Warm-up (30 s against 5 s) and workload mix differ, so the p99 difference is not attributable to optimization A.]], `current`: Warm\-up \(30 s against 5 s\) and workload mix differ\, so the p99 difference is not attributable to optimization A\.; evidence [[Cases/case-1bg/Observations/obs-24b|Measured 55.3 ms]], [[Cases/case-1bg/Observations/obs-2oz|Measured 40.4 ms]]
+- [[Cases/case-1bg/Assessments/assess-1ps|No improvement was detected, under a failed monitor and a cut-short window.]], `current`: No improvement was detected, under a failed monitor and a cut-short window.; evidence [[Cases/case-1bg/Observations/obs-2xe|Measured 22.6 ms]], [[Cases/case-1bg/Observations/obs-32c|Measured 21.4 ms]]
+- [[Cases/case-1bg/Assessments/assess-1uu|Warm-up (30 s against 5 s) and workload mix differ, so the p99 difference is not attributable to optimization A.]], `current`: Warm-up \(30 s against 5 s\) and workload mix differ, so the p99 difference is not attributable to optimization A.; evidence [[Cases/case-1bg/Observations/obs-24b|Measured 55.3 ms]], [[Cases/case-1bg/Observations/obs-2oz|Measured 40.4 ms]]
 
 
 ### Conclusions naming it

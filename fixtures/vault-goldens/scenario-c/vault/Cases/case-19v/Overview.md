@@ -34,7 +34,7 @@ tags:
 | Recorded | 2026-11-27T23:12:17.968095790Z by `agent:scenario-c` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 2, session reads 0, revisions without a session 2) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 46, head `sha256:a55dbac2575d97dd2519ade966fe846aac2af479ed4fa1978cc38aa259138514` |
 
 ## Opening summary
@@ -53,9 +53,9 @@ We are investigating [[Cases/case-19v/Questions/q-1a9|Which queue design should 
 ## Closure
 
 - Outcome: `inconclusive`
-- Reason: The stricter requirement invalidated the earlier choice\; the replacement remains proposed
+- Reason: The stricter requirement invalidated the earlier choice; the replacement remains proposed
 - Unresolved questions: [[Cases/case-19v/Questions/q-1a9|Which queue design should the application use?]] revision 1
-- Reopen condition: A reviewed comparison addresses the 60\-second threshold
+- Reopen condition: A reviewed comparison addresses the 60-second threshold
 - Retrospective: [[Cases/case-19v/Retrospectives/retro-34s|Retrospective at sequence 45]] revision 1
 
 ## Evidence and assessments
@@ -146,8 +146,8 @@ No review names the case itself.
 
 - Hard conditions still to verify on [[Cases/case-19v/Decisions/dec-1au|Chosen option: Retain database-backed queue (do-nothing baseline)]]: 2
 - Reversal conditions:
-  - A peak\-traffic cost measurement favors the managed queue
-- Reopen trigger: Retest recovery if the threshold changes or traffic exceeds 2500000 jobs\/day
+  - A peak-traffic cost measurement favors the managed queue
+- Reopen trigger: Retest recovery if the threshold changes or traffic exceeds 2500000 jobs/day
 
 ## Resume
 

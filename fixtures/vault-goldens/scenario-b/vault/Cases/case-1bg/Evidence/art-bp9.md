@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: application\/json
+- Claim: application/json
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -53,7 +53,7 @@ tags:
 | Acquisition | [[Cases/case-1bg/Sources/src-31s\|tidepool-bench run baseline-control envelope]] revision 1 |
 | Digest | `sha256:27d51ae18a19db0191853f58c424ee4325e4651eaa1d0cef5a6b1a2ccd4b1305` |
 | Size | 1272 bytes |
-| Format | application\/json |
+| Format | application/json |
 | Availability | `retained` |
 | Integrity | `verified` |
 | Sensitivity | labelled `internal`; effective `internal`, from its own label |

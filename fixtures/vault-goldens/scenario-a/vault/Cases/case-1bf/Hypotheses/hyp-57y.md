@@ -32,12 +32,12 @@ tags:
 | Recorded | 2026-11-27T23:12:01.660811120Z by `agent:timeout-fixture` |
 | Classification | internal (effective) |
 | Inherited trust | `unknown` (declared inputs 1, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 30, head `sha256:02d8a71c5f1c3570d7be6531ff3f05b4e4e468e1e7a7c9346dcc9b6ebe88342f` |
 
 ## Summary
 
-- Claim: Scheduler delay alone accounts for the connection\-hold overshoot\.
+- Claim: Scheduler delay alone accounts for the connection-hold overshoot.
 - Applicability: Sampled synthetic burst
 - Effective state: `current` (recorded lifecycle `proposed`)
 - Caveat: none recorded
@@ -47,7 +47,7 @@ tags:
 - Lifecycle: `proposed`
 - Question: [[Cases/case-1bf/Questions/q-1dh|Which factor explains the connection-hold overshoot in the retained workload?]] revision 1
 - Possible falsifiers:
-  - The failure persists with the supposed factor isolated\.
+  - The failure persists with the supposed factor isolated.
 - Assumptions: none recorded
 - Evidence cited: none recorded
 
@@ -86,4 +86,4 @@ This record cites no evidence selector.
 
 ## Next action or blocker
 
-- Gap `requires_source`: No current Assessment interprets evidence against this live Hypothesis\. Suggested operation: `assessment.add`. Rule `hypothesis.no_assessment`.
+- Gap `requires_source`: No current Assessment interprets evidence against this live Hypothesis. Suggested operation: `assessment.add`. Rule `hypothesis.no_assessment`.

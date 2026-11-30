@@ -109,7 +109,10 @@ use crate::{
 /// ID, kind, current revision and title instead of four commands each.
 /// v7 (bn-3c9o): "Sources without observations" leaves out a withdrawn
 /// Source and the Artifacts of one, and a withdrawn Artifact.
-pub const VERSION: &str = "inv.export.handoff.v7";
+/// v8 (bn-wp1b): prose escapes only the marks that can open markup, so a
+/// question reads `Why the retry storm?`, and a source identity
+/// `NAME / PATH` names its file once.
+pub const VERSION: &str = "inv.export.handoff.v8";
 
 /// The compact agent brief.
 pub const BRIEF_FILE: &str = "handoff-brief.md";

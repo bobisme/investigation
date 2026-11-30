@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: text\/plain
+- Claim: text/plain
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -53,7 +53,7 @@ tags:
 | Acquisition | [[Cases/case-dyt/Sources/src-1p5\|blog-post.txt / blog-post.txt]] revision 1 (current revision 2) |
 | Digest | `sha256:92b6ba80e9389f9505f0fa74cf3de2ee6073f44b94aa255b170da8ecc02e3c03` |
 | Size | 355 bytes |
-| Format | text\/plain |
+| Format | text/plain |
 | Availability | `retained` |
 | Integrity | `verified` |
 | Sensitivity | labelled `internal`; effective `internal`, from its own label |

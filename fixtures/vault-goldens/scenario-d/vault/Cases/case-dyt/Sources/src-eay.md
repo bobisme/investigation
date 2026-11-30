@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: Corvin errata register entry E\-3\.1\-004 \(not retained\) \/ register\:∕∕corvin\-errata\/E\-3\.1\-004
+- Claim: Corvin errata register entry E-3.1-004 \(not retained\) / register:∕∕corvin-errata/E-3.1-004
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -51,18 +51,18 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 |---|---|
 | Channel | `external_reference` |
 | Acquired at | `2026-11-27T23:12:21.583385488Z` (offset `+00:00`, clock `unverified`) |
-| Method | external reference\; bytes not retained |
+| Method | external reference; bytes not retained |
 | Context | not recorded |
 | Environment | not recorded |
 | Producer | not recorded |
 | Publisher | not recorded |
-| Identity | Corvin errata register entry E\-3\.1\-004 \(not retained\) \/ register\:∕∕corvin\-errata\/E\-3\.1\-004 |
+| Identity | Corvin errata register entry E-3.1-004 \(not retained\) / register:∕∕corvin-errata/E-3.1-004 |
 | Access | `local_only` |
 | Acquisition key | none recorded: this ingest is its own acquisition |
 
 ### Verification limits
 
-- Reference only\: the bytes are not retained and cannot satisfy an offline\-completeness guarantee\.
+- Reference only: the bytes are not retained and cannot satisfy an offline-completeness guarantee.
 
 ## Source assessment
 

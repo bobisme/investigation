@@ -32,12 +32,12 @@ tags:
 | Recorded | 2026-11-27T23:12:24.022100304Z by `agent:scenario-d-reviewer` |
 | Classification | internal (effective) |
 | Inherited trust | `unknown` (declared inputs 0, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 52, head `sha256:8c49e74a16bc39d3aea62216e698a0a26767aa66798fba8e9a643e7cb5d53b64` |
 
 ## Summary
 
-- Claim: Has the frame limit been measured on a build of the named edition\?
+- Claim: Has the frame limit been measured on a build of the named edition?
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `open`)
 - Caveat: none recorded

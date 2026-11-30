@@ -62,13 +62,13 @@ No quoted text is recorded. The selector names the exact bytes, which stay in th
 ## Observation limits
 
 - Validity: `unknown`
-- Extraction method: Producer\-reported nearest\-rank p99 of the retained capture\, checked against the retained samples
+- Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples
 - Evidence kind: `interventional`
 - Observed at (claimed): not recorded
 - Variable changed: runtime
 - Variable changed: allocator
 - Variable changed: revision
-- Limitation: Single synthetic workload\; not a production profile\.
+- Limitation: Single synthetic workload; not a production profile.
 
 ## Evidentiary use
 
@@ -105,5 +105,5 @@ Selectors identify the exact retained bytes; rendered line numbers are not sourc
 
 ## Next action or blocker
 
-- Gap `ready_to_analyze`: The compared measurements differ in warm\-up period\; settling effects are a possible confounder\. They are not treated as comparable on this field without a recorded reason\. Rule `measurement.compared_warmup_differs`.
-- Gap `ready_to_analyze`: The compared measurements differ in warm\-up period\; settling effects are a possible confounder\. They are not treated as comparable on this field without a recorded reason\. Rule `measurement.compared_warmup_differs`.
+- Gap `ready_to_analyze`: The compared measurements differ in warm-up period; settling effects are a possible confounder. They are not treated as comparable on this field without a recorded reason. Rule `measurement.compared_warmup_differs`.
+- Gap `ready_to_analyze`: The compared measurements differ in warm-up period; settling effects are a possible confounder. They are not treated as comparable on this field without a recorded reason. Rule `measurement.compared_warmup_differs`.

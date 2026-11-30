@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: recovery\-tests\.json
+- Claim: recovery-tests.json
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -56,13 +56,13 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 | Environment | not recorded |
 | Producer | offline simulator |
 | Publisher | not recorded |
-| Identity | recovery\-tests\.json |
+| Identity | recovery-tests.json |
 | Access | `local_only` |
 | Acquisition key | none recorded: this ingest is its own acquisition |
 
 ### Verification limits
 
-- Synthetic simulator\; 30 trials and the stated failure model only
+- Synthetic simulator; 30 trials and the stated failure model only
 
 ## Source assessment
 

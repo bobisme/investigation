@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: application\/json
+- Claim: application/json
 - Applicability: not recorded
 - Effective state: `needs_review` (recorded lifecycle `recorded`)
 - Caveat: `needs_review` because of `withdrawn` at [[Cases/case-dyt/Sources/src-3v7|primary-specification.txt / primary-specification.txt]] revision 3, reached through `source` (1 step)
@@ -53,7 +53,7 @@ tags:
 | Acquisition | [[Cases/case-dyt/Sources/src-3v7\|primary-specification.txt / primary-specification.txt]] revision 1 (current revision 3) |
 | Digest | `sha256:92d64bbeded56bb9ca9bca323a0d883663fe656e4d089f209b8af1312e485370` |
 | Size | 426 bytes |
-| Format | application\/json |
+| Format | application/json |
 | Availability | `retained` |
 | Integrity | `verified` |
 | Sensitivity | labelled `internal`; effective `internal`, from its own label |
@@ -81,8 +81,8 @@ No visible observation quotes or selects from this artifact.
 
 State: `partially_withdrawn`. Withdrawal removes material from new evidentiary use; it is not erasure, and the recorded availability does not change.
 
-- [[Cases/case-dyt/Sources/src-3v7|primary-specification.txt / primary-specification.txt]] revision 3 withdrawn in part by `agent:scenario-d` at sequence 28 (revision 2), reason `corrected_by_erratum`: The first\-party erratum withdraws the printed value for the named build\'s edition\.
-  - Withdrawn part: Section 5\.2 and Table 7 row 4\: 64 frames for Edition 3\.1\.
+- [[Cases/case-dyt/Sources/src-3v7|primary-specification.txt / primary-specification.txt]] revision 3 withdrawn in part by `agent:scenario-d` at sequence 28 (revision 2), reason `corrected_by_erratum`: The first-party erratum withdraws the printed value for the named build's edition.
+  - Withdrawn part: Section 5.2 and Table 7 row 4: 64 frames for Edition 3.1.
   - Grounded in [[Cases/case-dyt/Observations/obs-ehm|the maximum unacknowledged frame window for Edition 3.1 is 48]] revision 2
   - Grounded in [[Cases/case-dyt/Observations/obs-22q|Affected edition: Edition 3.1 (firmware builds numbered 3.1.x).]] revision 1
 

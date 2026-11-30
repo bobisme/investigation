@@ -35,16 +35,16 @@ tags:
 
 ## Summary
 
-- Claim: Read the scheduler\-only capture
+- Claim: Read the scheduler-only capture
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
 
 ## Run
 
-- Intent: `exploration` Read the scheduler\-only capture
-- Producer (as reported, not verified): agent\:synthetic\-fixture
-- Environment: build\-7c2b and bypassed callback queue
+- Intent: `exploration` Read the scheduler-only capture
+- Producer (as reported, not verified): agent:synthetic-fixture
+- Environment: build-7c2b and bypassed callback queue
 - Execution status: `completed`
 - Evidence completeness: `complete`
 - Evidence validity: `valid`

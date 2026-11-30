@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: tidepool\-bench run baseline\-treatment\-debug\-logging envelope
+- Claim: tidepool-bench run baseline-treatment-debug-logging envelope
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -51,21 +51,21 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 |---|---|
 | Channel | `producer` |
 | Acquired at | `2026-11-28T00:29:00.085593854Z` (offset `+00:00`, clock `unverified`) |
-| Method | producer\-run envelope snapshot |
-| Context | treatment\-debug\-logging latency capture |
-| Environment | \{\"machine\"\:\"fixture\-host\-1\"\,\"revision\"\:\"marlin\-1\.9\"\,\"warmup\_s\"\:\"30\"\,\"workload\"\:\"ledgerd\-mixed\-requests\"\,\"workload\_mix\"\:\"read90\-write10\"\} |
-| Producer | tidepool\-bench 0\.4\.0 \(fixture\-a\) |
+| Method | producer-run envelope snapshot |
+| Context | treatment-debug-logging latency capture |
+| Environment | \{"machine":"fixture-host-1","revision":"marlin-1.9","warmup\_s":"30","workload":"ledgerd-mixed-requests","workload\_mix":"read90-write10"\} |
+| Producer | tidepool-bench 0.4.0 \(fixture-a\) |
 | Publisher | not recorded |
-| Identity | tidepool\-bench run baseline\-treatment\-debug\-logging envelope |
+| Identity | tidepool-bench run baseline-treatment-debug-logging envelope |
 | Access | `local_only` |
 | Acquisition key | namespace `tidepool-bench`, external ID `baseline-treatment-debug-logging`, item `envelope` |
 | Description digest | `sha256:e5fc9b2d0faf2e262e1fb1464a47ab4b0b91b9d8d9982b5c9e9eeb134f7a73d0` |
 
 ### Verification limits
 
-- Every producer statement in this envelope is an attributed claim\; ingest verified none of them\.
-- Single synthetic workload\; not a production profile\.
-- Debug logging enabled during capture\.
+- Every producer statement in this envelope is an attributed claim; ingest verified none of them.
+- Single synthetic workload; not a production profile.
+- Debug logging enabled during capture.
 
 ## Source assessment
 

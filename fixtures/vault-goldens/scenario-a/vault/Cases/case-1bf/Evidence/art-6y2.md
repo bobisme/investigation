@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: application\/json
+- Claim: application/json
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -53,7 +53,7 @@ tags:
 | Acquisition | [[Cases/case-1bf/Sources/src-c7b\|pool-telemetry.json / pool-telemetry.json]] revision 1 |
 | Digest | `sha256:790ac197b0e62b3c6a030d6780f11109f7bb459849a52048573356e2456dca3d` |
 | Size | 249 bytes |
-| Format | application\/json |
+| Format | application/json |
 | Availability | `retained` |
 | Integrity | `verified` |
 | Sensitivity | labelled `internal`; effective `internal`, from its own label |

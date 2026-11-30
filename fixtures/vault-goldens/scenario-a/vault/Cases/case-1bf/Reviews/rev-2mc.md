@@ -37,12 +37,12 @@ tags:
 | Recorded | 2026-11-27T23:12:03.140050477Z by `agent:timeout-fixture-review` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 8, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 30, head `sha256:02d8a71c5f1c3570d7be6531ff3f05b4e4e468e1e7a7c9346dcc9b6ebe88342f` |
 
 ## Summary
 
-- Claim: Read each audit finding against the validated conclusion\'s captures and their recorded fields\.
+- Claim: Read each audit finding against the validated conclusion's captures and their recorded fields.
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `submitted`)
 - Caveat: none recorded
@@ -53,44 +53,44 @@ tags:
 - Subject: [[Cases/case-1bf/Conclusions/concl-2ul|Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.]] revision 3
 - Verdict: `gaps_identified`
 - Status: `submitted`
-- Method: Read each audit finding against the validated conclusion\'s captures and their recorded fields\.
+- Method: Read each audit finding against the validated conclusion's captures and their recorded fields.
 - Context isolation: `fresh_context_unblinded`
 - Basis: 5 exact revisions read, reflecting sequence 28
 - Audited snapshot: sequence 28, head `sha256:6fe138d38e56af01485de5a442081a94a4e477b64275c98e9449a972bf2410b1`
-- Scope examined: The validated conclusion\, the refused candidate and the captures they cite\.
+- Scope examined: The validated conclusion, the refused candidate and the captures they cite.
 - Checks considered:
-  - case\.collection\_without\_consequence
-  - case\.material\_closure\_without\_current\_retrospective
-  - case\.ready\_to\_close\_without\_retrospective
-  - causal\.failure\_only\_selection
-  - causal\.observational\_only\_support
-  - closure\.answered\_without\_current\_conclusion
-  - comparability\.environment\_differs
-  - comparison\.unit\_mismatch
-  - conclusion\.causal\_claim\_without\_rival\_account
-  - conclusion\.known\_outcome\_reuse\_as\_prospective
-  - conclusion\.support\_not\_assessed\_against\_rival
-  - criterion\.hard\_unmeasured
-  - criterion\.weight\_without\_range
-  - decision\.accepted\_with\_unresolved\_hard\_cell
-  - decision\.preference\_without\_tradeoff
-  - empirical\.confirmatory\_basis\_incomplete
+  - case.collection\_without\_consequence
+  - case.material\_closure\_without\_current\_retrospective
+  - case.ready\_to\_close\_without\_retrospective
+  - causal.failure\_only\_selection
+  - causal.observational\_only\_support
+  - closure.answered\_without\_current\_conclusion
+  - comparability.environment\_differs
+  - comparison.unit\_mismatch
+  - conclusion.causal\_claim\_without\_rival\_account
+  - conclusion.known\_outcome\_reuse\_as\_prospective
+  - conclusion.support\_not\_assessed\_against\_rival
+  - criterion.hard\_unmeasured
+  - criterion.weight\_without\_range
+  - decision.accepted\_with\_unresolved\_hard\_cell
+  - decision.preference\_without\_tradeoff
+  - empirical.confirmatory\_basis\_incomplete
   - and 17 more
 - Gaps identified:
-  - The scheduler\'s own contribution under a compatible build is untested\.
+  - The scheduler's own contribution under a compatible build is untested.
 
 Zero gaps means none was identified within the examined scope, not that none exists.
 
 - Limitations:
-  - Recorded material only\; no capture was re\-run\.
+  - Recorded material only; no capture was re-run.
 - Evidence: none cited
 - Assumptions: none cited
 
 ### Reviewer context
 
-- Activity: Challenge the validated conclusion after the audit\.
+- Activity: Challenge the validated conclusion after the audit.
 - Saw the original claim: `true`; gathered new evidence: `false`
-- Dependence on the reviewed work: `shared`: The same retained synthetic captures\.
+- Dependence on the reviewed work: `shared`: The same retained synthetic captures.
 - Work kind: undeclared; read other reviews first: undeclared
 - Prior involvement: undeclared
 

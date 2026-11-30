@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: tidepool\-bench run sequential\-order\-a\-first\-control \.\/output\.json
+- Claim: tidepool-bench run sequential-order-a-first-control ./output.json
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -52,11 +52,11 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 | Channel | `local_file` |
 | Acquired at | `2026-11-28T00:29:00.707547601Z` (offset `+00:00`, clock `unverified`) |
 | Method | local byte snapshot |
-| Context | original\-output declared by the producer run |
+| Context | original-output declared by the producer run |
 | Environment | not recorded |
-| Producer | tidepool\-bench 0\.4\.0 \(fixture\-a\) |
+| Producer | tidepool-bench 0.4.0 \(fixture-a\) |
 | Publisher | not recorded |
-| Identity | tidepool\-bench run sequential\-order\-a\-first\-control \.\/output\.json |
+| Identity | tidepool-bench run sequential-order-a-first-control ./output.json |
 | Access | `local_only` |
 | Acquisition key | namespace `tidepool-bench`, external ID `sequential-order-a-first-control`, item `artifact:output.json` |
 | Description digest | `sha256:740f44d364d85729fe8c3738c594bd900aa7ad6a57e36bdcc2c4fd89550d5142` |

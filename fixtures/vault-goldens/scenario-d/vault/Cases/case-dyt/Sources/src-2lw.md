@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: first\-party\-erratum\.txt \/ first\-party\-erratum\.txt
+- Claim: first-party-erratum.txt / first-party-erratum.txt
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -56,7 +56,7 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 | Environment | not recorded |
 | Producer | not recorded |
 | Publisher | not recorded |
-| Identity | first\-party\-erratum\.txt \/ first\-party\-erratum\.txt |
+| Identity | first-party-erratum.txt / first-party-erratum.txt |
 | Access | `local_only` |
 | Acquisition key | none recorded: this ingest is its own acquisition |
 
@@ -69,8 +69,8 @@ None recorded. An empty list is not a claim that the material was verified.
 Judgments of the source itself (authenticity, reliability, origin, currency), separate from the credibility of any datum it reports. Absent dimensions were not judged.
 
 - Judgment by `agent:scenario-d` at sequence 26, of revision 1:
-  - Origin: `primary`. The working group issued the correction\.
-  - Currency: `current`. The erratum states it is in effect\.
+  - Origin: `primary`. The working group issued the correction.
+  - Currency: `current`. The erratum states it is in effect.
   - Not judged: authenticity, reliability.
 
 ## Evidentiary use

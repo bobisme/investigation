@@ -441,9 +441,9 @@ fn scenario_a_case_report_contains_every_required_element() {
             .contains("- Validating review: none accepted; the recorded claim is not validated")
     );
     // Limits, open issues and retrospective highlights with exact references.
-    assert!(main.contains(
-        "- Reopen condition: A comparable scheduler\\-only toggle changes the result\\."
-    ));
+    assert!(
+        main.contains("- Reopen condition: A comparable scheduler-only toggle changes the result.")
+    );
     let open = main.split("## Open issues").nth(1).unwrap();
     assert!(open.contains("- Open questions:"));
     assert!(open.contains("- Residual unknowns recorded by `retro-jm6`"));
@@ -457,7 +457,7 @@ fn scenario_a_case_report_contains_every_required_element() {
     ));
     assert!(retrospective.contains("  - Effective step: "));
     assert!(retrospective.contains(
-        "  - Invalid or misleading step: The unmapped clock could not order events\\. (support \
+        "  - Invalid or misleading step: The unmapped clock could not order events. (support \
          `run-23h`)"
     ));
     assert!(retrospective.contains("  - No reusable lesson: "));
@@ -525,14 +525,14 @@ fn an_inconclusive_case_says_so_with_its_reopen_condition() {
             .1;
         let status = sample.split("## Status and outcome").nth(1).unwrap();
         assert!(status.contains("- Outcome: `inconclusive`. This case is inconclusive"));
-        assert!(status.contains("- Reopen condition: A compatible sample is supplied\\."));
+        assert!(status.contains("- Reopen condition: A compatible sample is supplied."));
         assert!(status.contains("- Retrospective waived: "));
 
         let c = exported("scenario-c", report);
         let status = c[0].1.split("## Status and outcome").nth(1).unwrap();
         assert!(status.contains("This case is inconclusive"), "{report}");
         assert!(status.contains(
-            "- Reopen condition: A reviewed comparison addresses the 60\\-second threshold"
+            "- Reopen condition: A reviewed comparison addresses the 60-second threshold"
         ));
 
         // An open case says it is not settled. (Every golden case is closed
@@ -1031,8 +1031,8 @@ fn confidence_and_likelihood_are_shown_on_separate_lines() {
             .unwrap();
         assert_ne!(confidence, likelihood);
         assert!(!confidence.contains("ikelihood") && !likelihood.contains("onfidence"));
-        assert!(judged.contains("  - Resolved when: The next rerun repeats it\\."));
-        assert!(judged.contains("- What would invalidate it:\n    - A second build\\."));
+        assert!(judged.contains("  - Resolved when: The next rerun repeats it."));
+        assert!(judged.contains("- What would invalidate it:\n    - A second build."));
     }
 }
 
@@ -1052,12 +1052,12 @@ fn the_analysis_report_shows_runs_measurements_flags_and_repetition() {
         .next()
         .unwrap();
     for element in [
-        "    - Workload: read90\\-write10",
+        "    - Workload: read90-write10",
         "    - Sample count, as stated: `95`",
         "    - Statistic: `quantile` at `0.99`, population `completed_attempts`, combination `single_run`",
         "    - Trial order: `sequential`",
-        "    - Attempts `started`: `100` (Requests sent\\.)",
-        "    - Attempts `observed`: `95` (Requests that finished\\.)",
+        "    - Attempts `started`: `100` (Requests sent.)",
+        "    - Attempts `observed`: `95` (Requests that finished.)",
         "  - Repetition series: `warm-path`",
         "  - Evidence completeness: `partial`",
     ] {
@@ -1241,7 +1241,7 @@ fn scenario_b_analysis_report_shows_its_recorded_measurement_evidence() {
     assert!(outcome.contains("- Outcome: `inconclusive`. This case is inconclusive"));
     assert!(outcome.contains(
         "- Reopen condition: Run the frozen confirmatory repeat plan with the allocator reverted \
-         alone\\."
+         alone."
     ));
 
     let conditions = section("Reproduction conditions");

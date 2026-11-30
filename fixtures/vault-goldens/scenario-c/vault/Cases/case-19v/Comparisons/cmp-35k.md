@@ -33,7 +33,7 @@ tags:
 | Recorded | 2026-11-27T23:12:15.815385370Z by `agent:scenario-c` |
 | Classification | internal (effective) |
 | Inherited trust | `unknown` (declared inputs 2, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 46, head `sha256:a55dbac2575d97dd2519ade966fe846aac2af479ed4fa1978cc38aa259138514` |
 
 ## Summary
@@ -91,6 +91,6 @@ This record cites no evidence selector.
 
 ## Next action or blocker
 
-- Gap `stale_due_to_revision`: This Comparison refers to an earlier Option or Criterion revision\. Suggested operation: `comparison.revise`. Rule `comparison.stale_dependency_revision`.
-- Gap `stale_due_to_revision`: Effective freshness is recorded \/ needs\_review\: material revision\: crit\-1qq r2 via cmp\-35k criterion\_ref\. Suggested operation: `comparison.revise`. Rule `freshness.needs_review`.
+- Gap `stale_due_to_revision`: This Comparison refers to an earlier Option or Criterion revision. Suggested operation: `comparison.revise`. Rule `comparison.stale_dependency_revision`.
+- Gap `stale_due_to_revision`: Effective freshness is recorded / needs\_review: material revision: crit-1qq r2 via cmp-35k criterion\_ref. Suggested operation: `comparison.revise`. Rule `freshness.needs_review`.
 - Blocker: the effective state is `needs_review`; review the caveats above before relying on this record.

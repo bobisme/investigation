@@ -22,4 +22,4 @@ Each decision's effective state, its choice, what it read, its stated trade-offs
 
 | Decision | Effective state | Chosen option | Criteria and evidence | Trade-offs | Consequences | Reconsider when |
 |---|---|---|---|---|---|---|
-| [[Cases/case-1bg/Decisions/dec-1mi\|Chosen option: Keep the Marlin 1.9 build with slab-v2]] | `proposed` | [[Cases/case-1bg/Options/opt-2es\|Keep the Marlin 1.9 build with slab-v2]] | 1 comparison, 0 hard conditions, 1 evidence record | None recorded | Keep the 1\.9 build | A capture counting every started request |
+| [[Cases/case-1bg/Decisions/dec-1mi\|Chosen option: Keep the Marlin 1.9 build with slab-v2]] | `proposed` | [[Cases/case-1bg/Options/opt-2es\|Keep the Marlin 1.9 build with slab-v2]] | 1 comparison, 0 hard conditions, 1 evidence record | None recorded | Keep the 1.9 build | A capture counting every started request |

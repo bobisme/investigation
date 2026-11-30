@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: Affected edition\: Edition 3\.1 \(firmware builds numbered 3\.1\.x\)\.
+- Claim: Affected edition: Edition 3.1 \(firmware builds numbered 3.1.x\).
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `active`)
 - Caveat: none recorded

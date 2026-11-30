@@ -33,7 +33,7 @@ tags:
 | Recorded | 2026-11-27T23:12:16.008059855Z by `agent:scenario-c` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 3, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 46, head `sha256:a55dbac2575d97dd2519ade966fe846aac2af479ed4fa1978cc38aa259138514` |
 
 ## Summary
@@ -51,10 +51,10 @@ tags:
   - Cited criterion: `soft` criterion, threshold none recorded
 - Outcome: `partially_meets`
 - Measured value: `42` `milliseconds` (statistic `p99`, 12 samples)
-- Method: Synthetic benchmark reports nearest\-rank p99
+- Method: Synthetic benchmark reports nearest-rank p99
 - Uncertainty: Twelve samples do not establish production p99
 - Limitations: not recorded
-- Rationale: Recorded as a scoped comparison\, not a universal ranking
+- Rationale: Recorded as a scoped comparison, not a universal ranking
 
 A comparison relates one option to one criterion under the method above. It is not a universal ranking, and an unknown outcome is not a pass.
 

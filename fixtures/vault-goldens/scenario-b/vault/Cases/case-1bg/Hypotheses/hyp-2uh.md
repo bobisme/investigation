@@ -32,13 +32,13 @@ tags:
 | Recorded | 2026-11-28T00:28:59.604743975Z by `agent:scenario-b` |
 | Classification | internal (effective) |
 | Inherited trust | `unknown` (declared inputs 2, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c` |
 
 ## Summary
 
-- Claim: A Marlin 1\.9 change other than the allocator raises p99 on this workload\.
-- Applicability: ledgerd\-mixed\-requests on fixture\-host\-1
+- Claim: A Marlin 1.9 change other than the allocator raises p99 on this workload.
+- Applicability: ledgerd-mixed-requests on fixture-host-1
 - Effective state: `current` (recorded lifecycle `proposed`)
 - Caveat: none recorded
 
@@ -47,7 +47,7 @@ tags:
 - Lifecycle: `proposed`
 - Question: [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] revision 1
 - Possible falsifiers:
-  - The p99 gap does not appear in comparable interleaved captures\.
+  - The p99 gap does not appear in comparable interleaved captures.
 - Assumptions: none recorded
 - Evidence cited: none recorded
 
@@ -62,9 +62,9 @@ No assessment relates any evidence to this hypothesis yet.
 
 Assessments that weigh this hypothesis as a rival:
 
-- [[Cases/case-1bg/Assessments/assess-qld|Interleaved captures with matched conditions show the 1.9 build's p99 above the 1.8 build's.]]: evidence `equally_expected` under this hypothesis. The runtime and the allocator changed together between these builds\.
-- [[Cases/case-1bg/Assessments/assess-8ay|Run B's p99 is above run A's.]]: evidence `equally_expected` under this hypothesis. The runtime and the allocator changed together between these builds\.
-- [[Cases/case-1bg/Assessments/assess-1hz|Re-read the existing pair under the frozen plan.]]: evidence `equally_expected` under this hypothesis. Nothing was reverted\.
+- [[Cases/case-1bg/Assessments/assess-qld|Interleaved captures with matched conditions show the 1.9 build's p99 above the 1.8 build's.]]: evidence `equally_expected` under this hypothesis. The runtime and the allocator changed together between these builds.
+- [[Cases/case-1bg/Assessments/assess-8ay|Run B's p99 is above run A's.]]: evidence `equally_expected` under this hypothesis. The runtime and the allocator changed together between these builds.
+- [[Cases/case-1bg/Assessments/assess-1hz|Re-read the existing pair under the frozen plan.]]: evidence `equally_expected` under this hypothesis. Nothing was reverted.
 
 ### Conclusions naming it
 
@@ -99,4 +99,4 @@ This record cites no evidence selector.
 
 ## Next action or blocker
 
-- Gap `requires_source`: No current Assessment interprets evidence against this live Hypothesis\. Suggested operation: `assessment.add`. Rule `hypothesis.no_assessment`.
+- Gap `requires_source`: No current Assessment interprets evidence against this live Hypothesis. Suggested operation: `assessment.add`. Rule `hypothesis.no_assessment`.

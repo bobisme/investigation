@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: tidepool\-bench run negative\-short\-window\-optimization\-a\-short envelope
+- Claim: tidepool-bench run negative-short-window-optimization-a-short envelope
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -51,21 +51,21 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 |---|---|
 | Channel | `producer` |
 | Acquired at | `2026-11-28T00:29:00.588989045Z` (offset `+00:00`, clock `unverified`) |
-| Method | producer\-run envelope snapshot |
-| Context | optimization\-a\-short latency capture |
-| Environment | \{\"machine\"\:\"fixture\-host\-1\"\,\"revision\"\:\"marlin\-1\.9\"\,\"warmup\_s\"\:\"5\"\,\"workload\"\:\"ledgerd\-mixed\-requests\"\,\"workload\_mix\"\:\"read90\-write10\"\} |
-| Producer | tidepool\-bench 0\.4\.0 \(fixture\-a\) |
+| Method | producer-run envelope snapshot |
+| Context | optimization-a-short latency capture |
+| Environment | \{"machine":"fixture-host-1","revision":"marlin-1.9","warmup\_s":"5","workload":"ledgerd-mixed-requests","workload\_mix":"read90-write10"\} |
+| Producer | tidepool-bench 0.4.0 \(fixture-a\) |
 | Publisher | not recorded |
-| Identity | tidepool\-bench run negative\-short\-window\-optimization\-a\-short envelope |
+| Identity | tidepool-bench run negative-short-window-optimization-a-short envelope |
 | Access | `local_only` |
 | Acquisition key | namespace `tidepool-bench`, external ID `negative-short-window-optimization-a-short`, item `envelope` |
 | Description digest | `sha256:d4cb0d0073450a2edba96ecb8980a52c81848df508278cfeec0760477ca01c53` |
 
 ### Verification limits
 
-- Every producer statement in this envelope is an attributed claim\; ingest verified none of them\.
-- Monitor self\-check failed\.
-- Capture stopped early\; 8 s observed of 300 s planned\.
+- Every producer statement in this envelope is an attributed claim; ingest verified none of them.
+- Monitor self-check failed.
+- Capture stopped early; 8 s observed of 300 s planned.
 
 ## Source assessment
 

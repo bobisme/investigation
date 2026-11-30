@@ -163,7 +163,14 @@ pub(crate) fn workspace_failure(error: WorkspaceError) -> Failure {
     }
 }
 
+/// Marks that a text receipt has shown the local-actor warning (bn-wp1b).
+const LOCAL_ACTOR_NOTICE_FILE: &str = "local/actor-warning-shown";
+
 thread_local! {
+    /// Where the local-actor warning's marker lives, when the local actor
+    /// decided this invocation's attribution.
+    static LOCAL_ACTOR_NOTICE: std::cell::RefCell<Option<std::path::PathBuf>> =
+        const { std::cell::RefCell::new(None) };
     /// The actor this invocation's write was attributed to, and why, so the
     /// receipt can say so (bn-2wct). Set by [`select_actor`] only; stamped
     /// on the output once, by [`stamp_attribution`].
@@ -216,7 +223,24 @@ pub(crate) fn stamp_attribution(output: &mut crate::Output) {
         attribution.actor,
         attribution.source.describe()
     )];
-    lines.extend(warnings.iter().map(|warning| format!("Warning: {warning}")));
+    // The local-actor warning prints in text once per workspace (bn-wp1b);
+    // every JSON receipt still carries it in warnings.
+    let already_shown = attribution.source == ActorSource::LocalActor
+        && LOCAL_ACTOR_NOTICE.with(|notice| {
+            notice.borrow().as_ref().is_some_and(|marker| {
+                std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(marker)
+                    .is_err()
+            })
+        });
+    lines.extend(
+        warnings
+            .iter()
+            .skip(usize::from(already_shown))
+            .map(|warning| format!("Warning: {warning}")),
+    );
     // Before the suggested next command, where the receipt's own warnings end.
     let text = &mut output.text;
     let at = text
@@ -315,6 +339,11 @@ fn attribute(
     } else {
         None
     };
+    if local.is_some() {
+        LOCAL_ACTOR_NOTICE.with(|notice| {
+            *notice.borrow_mut() = Some(workspace.root().join(LOCAL_ACTOR_NOTICE_FILE));
+        });
+    }
     let source = if flag.is_some() {
         ActorSource::Flag
     } else if envelope.is_some() {

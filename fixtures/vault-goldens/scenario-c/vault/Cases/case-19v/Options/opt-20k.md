@@ -32,12 +32,12 @@ tags:
 | Recorded | 2026-11-27T23:12:14.947317741Z by `agent:scenario-c` |
 | Classification | internal (effective) |
 | Inherited trust | `unknown` (declared inputs 1, session reads 0, revisions without a session 2) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 46, head `sha256:a55dbac2575d97dd2519ade966fe846aac2af479ed4fa1978cc38aa259138514` |
 
 ## Summary
 
-- Claim: Retain database\-backed queue \(do\-nothing baseline\)
+- Claim: Retain database-backed queue \(do-nothing baseline\)
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `eligible`)
 - Caveat: none recorded

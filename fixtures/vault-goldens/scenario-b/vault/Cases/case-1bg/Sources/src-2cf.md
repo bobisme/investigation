@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: tidepool\-bench run baseline\-treatment\-debug\-logging \.\/output\.json
+- Claim: tidepool-bench run baseline-treatment-debug-logging ./output.json
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -52,11 +52,11 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 | Channel | `local_file` |
 | Acquired at | `2026-11-28T00:29:00.085593854Z` (offset `+00:00`, clock `unverified`) |
 | Method | local byte snapshot |
-| Context | original\-output declared by the producer run |
+| Context | original-output declared by the producer run |
 | Environment | not recorded |
-| Producer | tidepool\-bench 0\.4\.0 \(fixture\-a\) |
+| Producer | tidepool-bench 0.4.0 \(fixture-a\) |
 | Publisher | not recorded |
-| Identity | tidepool\-bench run baseline\-treatment\-debug\-logging \.\/output\.json |
+| Identity | tidepool-bench run baseline-treatment-debug-logging ./output.json |
 | Access | `local_only` |
 | Acquisition key | namespace `tidepool-bench`, external ID `baseline-treatment-debug-logging`, item `artifact:output.json` |
 | Description digest | `sha256:1577488ebf64dfba379a3ac0caf329d382ef4345c1f05b2908c9fa5501601b03` |

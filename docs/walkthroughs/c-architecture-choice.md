@@ -90,12 +90,12 @@ investigation --workspace ./demo-case export --kind decision-record --audience i
 ```
 
 ```text
-exported  decision-record  complete  exports/decision-record-case-2ro-45-f41cecac810f
+exported  decision-record  complete  exports/decision-record-case-2ro-45-e8e45e8c2181
 ...
 ```
 
 ```sh
-cat ./demo-case/exports/decision-record-case-2ro-45-f41cecac810f/decision-record.md
+cat ./demo-case/exports/decision-record-case-2ro-45-e8e45e8c2181/decision-record.md
 ```
 
 ```text
@@ -107,7 +107,7 @@ Each cell is what is recorded for one option against one criterion at this snaps
 
 | Option | Recovery time after acknowledged enqueue (hard) | No acknowledged job is lost (hard) | Operational cost estimate (soft preference) | Enqueue latency \(small synthetic benchmark\) (soft preference) | Team implementation effort (soft preference) |
 |---|---|---|---|---|---|
-| Retain database\-backed queue \(do\-nothing baseline\) | needs review: comparison is out of date: outcome `meets`, `110` `seconds`, 1 evidence (`cmp-1h3`) | unknown: outcome `unknown`, because "Independent verification of loss is missing" ...
+| Retain database-backed queue \(do-nothing baseline\) | needs review: comparison is out of date: outcome `meets`, `110` `seconds`, 1 evidence (`cmp-1h3`) | unknown: outcome `unknown`, because "Independent verification of loss is missing" ...
 | Adopt managed queue | needs review: comparison is out of date: outcome `unknown`, because "managed queue lacks the required recovery measurement" ...
 | Run dedicated broker | needs review: comparison is out of date: outcome `unknown`, because "dedicated broker lacks the required recovery measurement" ...
 ...
@@ -168,7 +168,7 @@ EOF
 
 ```text
 /operations/0/payload/review_ref: Obtain a current review against this claim and its scoped membership.
-Retry or inspect with investigation --workspace <WORKSPACE> show dec-1rp --case case-2ro --depth full --format json
+Retry or inspect with investigation --workspace <WORKSPACE> show dec-1rp --case case-2ro --depth full
 See investigation schema review.submit
 ```
 

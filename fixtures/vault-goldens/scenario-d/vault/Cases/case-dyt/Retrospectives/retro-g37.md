@@ -34,7 +34,7 @@ tags:
 | Recorded | 2026-11-27T23:12:24.246017364Z by `agent:scenario-d` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 3, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 52, head `sha256:8c49e74a16bc39d3aea62216e698a0a26767aa66798fba8e9a643e7cb5d53b64` |
 
 ## Summary
@@ -49,7 +49,7 @@ tags:
 - Describes the case at sequence 51, head `sha256:fcaa82dc57f14fa77c90bfbf7b843a3d3993bf9814b10f82874e8c108afd5e74`
 - Case: [[Cases/case-dyt/Overview|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] revision 1 (current revision 2)
 - Status: `recorded`
-- Costs or constraints: Retained documents and registry search logs only\; no unit was tested\.
+- Costs or constraints: Retained documents and registry search logs only; no unit was tested.
 
 ### Methods attempted
 
@@ -57,21 +57,21 @@ tags:
 
 ### Effective steps
 
-- Tracing restatements to one origin kept three acquisitions from counting as three confirmations\. (support [[Cases/case-dyt/Assessments/assess-19v|The specification, a trade article and a blog all state 64 frames.]])
+- Tracing restatements to one origin kept three acquisitions from counting as three confirmations. (support [[Cases/case-dyt/Assessments/assess-19v|The specification, a trade article and a blog all state 64 frames.]])
 
 ### Invalid or misleading steps
 
-- The earlier 64\-frame judgment rested on the edition the erratum corrected\. (support [[Cases/case-dyt/Assessments/assess-19v|The specification, a trade article and a blog all state 64 frames.]])
+- The earlier 64-frame judgment rested on the edition the erratum corrected. (support [[Cases/case-dyt/Assessments/assess-19v|The specification, a trade article and a blog all state 64 frames.]])
 
 ### Residual unknowns
 
-- No measurement on a build of the named edition\.
+- No measurement on a build of the named edition.
 
 ### Lessons
 
 Lessons are bounded proposals with stated transfer limits. Recording one never changes doctrine or another case.
 
-No reusable lesson: One source family\; no method was compared with another\.
+No reusable lesson: One source family; no method was compared with another.
 
 The account read 1 exact revision; they are listed under the typed links.
 

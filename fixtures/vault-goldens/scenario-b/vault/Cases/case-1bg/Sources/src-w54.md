@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: tidepool\-bench run baseline\-optimization\-a \.\/output\.json
+- Claim: tidepool-bench run baseline-optimization-a ./output.json
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -52,11 +52,11 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 | Channel | `local_file` |
 | Acquired at | `2026-11-28T00:29:00.262543338Z` (offset `+00:00`, clock `unverified`) |
 | Method | local byte snapshot |
-| Context | original\-output declared by the producer run |
+| Context | original-output declared by the producer run |
 | Environment | not recorded |
-| Producer | tidepool\-bench 0\.4\.0 \(fixture\-a\) |
+| Producer | tidepool-bench 0.4.0 \(fixture-a\) |
 | Publisher | not recorded |
-| Identity | tidepool\-bench run baseline\-optimization\-a \.\/output\.json |
+| Identity | tidepool-bench run baseline-optimization-a ./output.json |
 | Access | `local_only` |
 | Acquisition key | namespace `tidepool-bench`, external ID `baseline-optimization-a`, item `artifact:output.json` |
 | Description digest | `sha256:6a1cefd7633417701980b4309dd51ec0e52cd65321ddfc5f0e0fe50f92b47ea9` |

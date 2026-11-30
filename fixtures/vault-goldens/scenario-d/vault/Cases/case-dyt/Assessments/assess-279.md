@@ -33,12 +33,12 @@ tags:
 | Recorded | 2026-11-27T23:12:22.267157983Z by `agent:scenario-d` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 10, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 52, head `sha256:8c49e74a16bc39d3aea62216e698a0a26767aa66798fba8e9a643e7cb5d53b64` |
 
 ## Summary
 
-- Claim: The other registries returned nothing\.
+- Claim: The other registries returned nothing.
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `current`)
 - Caveat: none recorded
@@ -48,7 +48,7 @@ tags:
 - Effective disposition: `current` (recorded lifecycle `current`)
 - Subject: [[Cases/case-dyt/Hypotheses/hyp-38b|No further erratum changes the Edition 3.1 value.]] revision 1
 - Relation: `supports`: the evidence is more expected if the subject holds
-- Rationale: The other registries returned nothing\.
+- Rationale: The other registries returned nothing.
 - Evidence:
   - [[Cases/case-dyt/Observations/obs-1a6|Measured 0 hits]] revision 1, `active` (effective `current`)
   - [[Cases/case-dyt/Observations/obs-3ay|Measured 0 hits]] revision 1, `active` (effective `current`)

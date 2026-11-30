@@ -32,7 +32,7 @@ tags:
 | Recorded | 2026-11-28T00:29:03.559097054Z by `agent:scenario-b` |
 | Classification | internal (effective) |
 | Inherited trust | `unknown` (declared inputs 1, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c` |
 
 ## Summary
@@ -47,7 +47,7 @@ tags:
 - Kind: `hard`: an option that fails it is ineligible, and an unknown result is not a pass
 - Lifecycle: `active`
 - Question: [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] revision 1
-- Scale: `ms`; p99 over every started request\; a request unfinished at the timeout counts as slower than 25 ms
+- Scale: `ms`; p99 over every started request; a request unfinished at the timeout counts as slower than 25 ms
 - Preferred direction: `lower`
 - Threshold: `at_most` `25` `ms`
 - Applies to: all options of the question

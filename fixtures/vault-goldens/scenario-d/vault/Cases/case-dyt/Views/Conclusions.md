@@ -22,5 +22,5 @@ Each bounded claim with its effective disposition (from freshness and the object
 
 | Conclusion | Effective disposition | Contradiction | Review basis | Applicability |
 |---|---|---|---|---|
-| [[Cases/case-dyt/Conclusions/concl-24f\|No further erratum exists.]] | `candidate` | none recorded | not validated: no accepted review | Edition 3\.1 |
-| [[Cases/case-dyt/Conclusions/concl-u3z\|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with th]] | `validated` | 1 contradicting record | [[Cases/case-dyt/Reviews/rev-30n\|Re-read every cited passage against its retained source and check which edition the erratum names.]], `current` | Build 3\.1\.4 \(Edition 3\.1\) |
+| [[Cases/case-dyt/Conclusions/concl-24f\|No further erratum exists.]] | `candidate` | none recorded | not validated: no accepted review | Edition 3.1 |
+| [[Cases/case-dyt/Conclusions/concl-u3z\|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with th]] | `validated` | 1 contradicting record | [[Cases/case-dyt/Reviews/rev-30n\|Re-read every cited passage against its retained source and check which edition the erratum names.]], `current` | Build 3.1.4 \(Edition 3.1\) |

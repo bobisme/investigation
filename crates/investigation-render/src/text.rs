@@ -61,10 +61,14 @@ pub fn display_text(input: &str, max_chars: usize) -> Option<String> {
 /// One line of escaped prose, bounded to `max_chars` characters after line
 /// breaks are folded. An ellipsis marks truncation.
 ///
-/// Every ASCII punctuation character is backslash-escaped, so nothing in the
-/// text can open markup; this includes `|`, so the result is also a safe
-/// table cell. URL patterns are defanged first, because escaping alone does
-/// not stop a viewer from autolinking the decoded text.
+/// Every ASCII punctuation character that can open markup is
+/// backslash-escaped, so nothing in the text can open markup; this includes
+/// `|`, so the result is also a safe table cell. Marks that open nothing
+/// inline stay as written (bn-wp1b): `? , ; ' " /`, a `:` that is not next
+/// to another `:` (a Dataview inline field needs `::`), and `. - +` except
+/// where they could start a list or a break: first, or `.` right after
+/// leading digits. URL patterns are defanged first, because escaping alone
+/// does not stop a viewer from autolinking the decoded text.
 pub fn inline_text(input: &str, max_chars: usize) -> String {
     let mut chars = one_line(&investigation_core::local_path::elide_local_paths(input));
     let truncated = chars.len() > max_chars;
@@ -74,8 +78,9 @@ pub fn inline_text(input: &str, max_chars: usize) -> String {
     }
     defang(&mut chars);
     let mut out = String::with_capacity(chars.len() * 2);
-    for c in chars {
-        if c.is_ascii_punctuation() {
+    let digits = chars.iter().take_while(|c| c.is_ascii_digit()).count();
+    for (index, &c) in chars.iter().enumerate() {
+        if c.is_ascii_punctuation() && opens_markup(&chars, index, digits) {
             out.push('\\');
         }
         out.push(c);
@@ -84,6 +89,18 @@ pub fn inline_text(input: &str, max_chars: usize) -> String {
         out.push('\u{2026}');
     }
     out
+}
+
+/// Whether the ASCII punctuation mark at `index` needs a backslash in
+/// inline prose; `digits` counts the leading ASCII digits.
+fn opens_markup(chars: &[char], index: usize, digits: usize) -> bool {
+    match chars[index] {
+        '?' | ',' | ';' | '\'' | '"' | '/' => false,
+        ':' => index > 0 && chars[index - 1] == ':' || chars.get(index + 1) == Some(&':'),
+        '-' | '+' => index == 0,
+        '.' => index == 0 || (digits > 0 && index == digits),
+        _ => true,
+    }
 }
 
 /// Visible `\u{...}` form of a character no context carries literally.
@@ -246,7 +263,7 @@ mod tests {
         );
         assert_eq!(
             inline_text("https://example.invalid www.example.invalid", 200),
-            "https\u{2236}\u{2215}\u{2215}example\\.invalid www\u{2024}example\\.invalid"
+            "https\u{2236}\u{2215}\u{2215}example.invalid www\u{2024}example.invalid"
         );
     }
 
@@ -263,10 +280,26 @@ mod tests {
     }
 
     #[test]
-    fn inline_text_escapes_every_ascii_punctuation_mark() {
+    fn inline_text_escapes_every_markup_mark_and_leaves_plain_punctuation() {
         assert_eq!(
             inline_text("a [[b|c]] ![x](y) <i>\n# d", 100),
             "a \\[\\[b\\|c\\]\\] \\!\\[x\\]\\(y\\) \\<i\\> \\# d"
+        );
+        assert_eq!(
+            inline_text(
+                "Why the retry storm? At 14:02, a/b; it's \"slow\" - x.y+z",
+                100
+            ),
+            "Why the retry storm? At 14:02, a/b; it's \"slow\" - x.y+z"
+        );
+        assert_eq!(inline_text("- item", 100), "\\- item");
+        assert_eq!(inline_text("+ item", 100), "\\+ item");
+        assert_eq!(inline_text("12. item", 100), "12\\. item");
+        assert_eq!(inline_text(". x", 100), "\\. x");
+        assert_eq!(inline_text("key:: value", 100), "key\\:\\: value");
+        assert_eq!(
+            inline_text("*a* _b_ `c` ~d~ ==e== %%f%% $g$ {h} &i;", 100),
+            "\\*a\\* \\_b\\_ \\`c\\` \\~d\\~ \\=\\=e\\=\\= \\%\\%f\\%\\% \\$g\\$ \\{h\\} \\&i;"
         );
         assert_eq!(inline_text("abcdef", 3), "abc\u{2026}");
         assert_eq!(inline_text("ab  \n cd", 3), "ab\u{2026}");

@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: The slow trace records a 28\-second callback wait\.
+- Claim: The slow trace records a 28-second callback wait.
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `active`)
 - Caveat: none recorded
@@ -71,7 +71,7 @@ tags:
 - Extraction method: not recorded
 - Evidence kind: `observational`
 - Observed at (claimed): not recorded
-- Limitation: One retained request trace\.
+- Limitation: One retained request trace.
 
 ## Evidentiary use
 

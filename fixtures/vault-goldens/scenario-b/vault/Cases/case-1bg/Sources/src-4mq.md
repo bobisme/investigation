@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: tidepool\-bench run sequential\-order\-b\-second\-treatment \.\/output\.json
+- Claim: tidepool-bench run sequential-order-b-second-treatment ./output.json
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -52,11 +52,11 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 | Channel | `local_file` |
 | Acquired at | `2026-11-28T00:29:00.898255979Z` (offset `+00:00`, clock `unverified`) |
 | Method | local byte snapshot |
-| Context | original\-output declared by the producer run |
+| Context | original-output declared by the producer run |
 | Environment | not recorded |
-| Producer | tidepool\-bench 0\.4\.0 \(fixture\-a\) |
+| Producer | tidepool-bench 0.4.0 \(fixture-a\) |
 | Publisher | not recorded |
-| Identity | tidepool\-bench run sequential\-order\-b\-second\-treatment \.\/output\.json |
+| Identity | tidepool-bench run sequential-order-b-second-treatment ./output.json |
 | Access | `local_only` |
 | Acquisition key | namespace `tidepool-bench`, external ID `sequential-order-b-second-treatment`, item `artifact:output.json` |
 | Description digest | `sha256:9427536686d9580ff13c9b41d587efe71b894735c39144946f66b307b8f332a3` |

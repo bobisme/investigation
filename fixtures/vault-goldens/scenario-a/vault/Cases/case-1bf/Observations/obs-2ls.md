@@ -62,11 +62,11 @@ No quoted text is recorded. The selector names the exact bytes, which stay in th
 ## Observation limits
 
 - Validity: `valid`
-- Extraction method: Read the reported timeout count\.
+- Extraction method: Read the reported timeout count.
 - Evidence kind: `interventional`
 - Observed at (claimed): not recorded
 - Variable changed: bypass\_scheduler
-- Limitation: Synthetic workload only\.
+- Limitation: Synthetic workload only.
 
 ## Evidentiary use
 
@@ -94,4 +94,4 @@ Selectors identify the exact retained bytes; rendered line numbers are not sourc
 
 ## Next action or blocker
 
-- Gap `blocked_by_quality`: The measurement has no attributed validity context\; a quote\, a value or the recorder\'s own validity statement alone does not establish measurement validity\. Suggested operation: `measurement.assess`. Rule `observation.validity_context_missing`.
+- Gap `blocked_by_quality`: The measurement has no attributed validity context; a quote, a value or the recorder's own validity statement alone does not establish measurement validity. Suggested operation: `measurement.assess`. Rule `observation.validity_context_missing`.

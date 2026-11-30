@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: application\/json
+- Claim: application/json
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -53,7 +53,7 @@ tags:
 | Acquisition | [[Cases/case-dyt/Sources/src-eay\|Corvin errata register entry E-3.1-004 (not retained) / register:∕∕corvin-errata/E-3.1-004]] revision 1 |
 | Digest | `sha256:c292737eba7bcdd833aacc9002bb9ef1e1d49a3b426a88cb069cae3c4aae5dc2` |
 | Size | 359 bytes |
-| Format | application\/json |
+| Format | application/json |
 | Availability | `retained` |
 | Integrity | `verified` |
 | Sensitivity | labelled `internal`; effective `internal`, from its own label |

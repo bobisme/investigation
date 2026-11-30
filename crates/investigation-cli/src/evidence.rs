@@ -54,7 +54,7 @@ Examples:
   investigation --workspace ./casework source read <ARTIFACT_ID> --lines 40-80
   investigation --workspace ./casework source read <ARTIFACT_ID> --selector-file selector.json
 
-Next: investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <ARTIFACT_ID> --quote 'waited 28 seconds'";
+Next: investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <ARTIFACT_ID> --lines 7 --validity valid --caveat 'One run of the log'";
 
 #[derive(Subcommand)]
 pub(crate) enum EvidenceCommand {
@@ -337,7 +337,12 @@ pub(crate) fn list(store: &mut Store, global: &Global) -> Result<Output, Failure
             .get("title")
             .or_else(|| source.body.get("identity"))
             .and_then(|value| value.as_str())
-            .map(|title| investigation_core::authored_text::display_title(title, 80));
+            .map(|title| {
+                investigation_core::authored_text::display_title(
+                    crate::views::source_name(title),
+                    80,
+                )
+            });
         let withdrawn =
             source.body.get("status").and_then(|value| value.as_str()) == Some("withdrawn");
         let text = crate::shortcuts::resolve_text_artifact(&id.to_string(), &replay.state).ok();

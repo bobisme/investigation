@@ -22,8 +22,8 @@ Each bounded claim with its effective disposition (from freshness and the object
 
 | Conclusion | Effective disposition | Contradiction | Review basis | Applicability |
 |---|---|---|---|---|
-| [[Cases/case-1bf/Conclusions/concl-36q\|Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.]] | `candidate` | 1 contradicting record | not validated: no accepted review | Synthetic build family build\-7c2a\, sampled burst workload and route only\. |
-| [[Cases/case-1bf/Conclusions/concl-2ul\|Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.]] | `validated` | 1 contradicting record | [[Cases/case-1bf/Reviews/rev-1zi\|Read the retained captures for the control, toggle, and reversal.]], `current` | Synthetic build family build\-7c2a\, sampled burst workload and route only\. |
+| [[Cases/case-1bf/Conclusions/concl-36q\|Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.]] | `candidate` | 1 contradicting record | not validated: no accepted review | Synthetic build family build-7c2a, sampled burst workload and route only. |
+| [[Cases/case-1bf/Conclusions/concl-2ul\|Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.]] | `validated` | 1 contradicting record | [[Cases/case-1bf/Reviews/rev-1zi\|Read the retained captures for the control, toggle, and reversal.]], `current` | Synthetic build family build-7c2a, sampled burst workload and route only. |
 
 ## Native Base
 

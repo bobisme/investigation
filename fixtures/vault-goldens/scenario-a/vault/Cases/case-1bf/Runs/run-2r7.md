@@ -43,8 +43,8 @@ tags:
 ## Run
 
 - Intent: `exploration` Measure the slow capture
-- Producer (as reported, not verified): agent\:synthetic\-fixture
-- Environment: Synthetic build family build\-7c2a\, burst\-3\-40\-concurrent\, dataset\-sim\-2\, \/items\/lookup
+- Producer (as reported, not verified): agent:synthetic-fixture
+- Environment: Synthetic build family build-7c2a, burst-3-40-concurrent, dataset-sim-2, /items/lookup
 - Execution status: `completed`
 - Evidence completeness: `complete`
 - Evidence validity: `valid`

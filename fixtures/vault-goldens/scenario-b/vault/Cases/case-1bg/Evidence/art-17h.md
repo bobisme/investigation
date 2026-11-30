@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: application\/json
+- Claim: application/json
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -53,7 +53,7 @@ tags:
 | Acquisition | [[Cases/case-1bg/Sources/src-2l9\|tidepool-bench run closed-loop-omission-closed-loop-capture ./output.json]] revision 1 |
 | Digest | `sha256:76448806e9d31a72e2fc70135389e9bd73f5e60e22ed420c65bd85d70e3fce20` |
 | Size | 50467 bytes |
-| Format | application\/json |
+| Format | application/json |
 | Availability | `retained` |
 | Integrity | `verified` |
 | Sensitivity | labelled `internal`; effective `internal`, from its own label |

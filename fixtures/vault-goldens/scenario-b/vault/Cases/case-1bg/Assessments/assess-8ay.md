@@ -33,12 +33,12 @@ tags:
 | Recorded | 2026-11-28T00:29:03.225679296Z by `agent:scenario-b` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 4, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c` |
 
 ## Summary
 
-- Claim: Run B\'s p99 is above run A\'s\.
+- Claim: Run B's p99 is above run A's.
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `current`)
 - Caveat: none recorded
@@ -48,20 +48,20 @@ tags:
 - Effective disposition: `current` (recorded lifecycle `current`)
 - Subject: [[Cases/case-1bg/Hypotheses/hyp-2y9|The slab-v2 allocator change raises Ledgerd p99 on this workload.]] revision 1
 - Relation: `supports`: the evidence is more expected if the subject holds
-- Rationale: Run B\'s p99 is above run A\'s\.
+- Rationale: Run B's p99 is above run A's.
 - Evidence:
   - [[Cases/case-1bg/Observations/obs-306|Measured 49.1 ms]] revision 2, `active` (effective `current`)
   - [[Cases/case-1bg/Observations/obs-2wj|Measured 55.1 ms]] revision 2, `active` (effective `current`)
 - Assumptions: none cited
 - Rival expectations:
-  - [[Cases/case-1bg/Hypotheses/hyp-2uh|A Marlin 1.9 change other than the allocator raises p99 on this workload.]] revision 1: `equally_expected`. The runtime and the allocator changed together between these builds\.
+  - [[Cases/case-1bg/Hypotheses/hyp-2uh|A Marlin 1.9 change other than the allocator raises p99 on this workload.]] revision 1: `equally_expected`. The runtime and the allocator changed together between these builds.
 
 ## Measurement flags
 
 Advisory, rule version `measurement-flags.v1`: a flag never blocks recording or changes validity.
 
-- `measurement.sequential_trial_order`: The compared trials or conditions ran sequentially \(all of one\, then the next\)\. A comparison built on sequential runs confounds the condition with anything that drifts over time\; interleaved or randomized order separates them\.
-- `measurement.sequential_trial_order`: The compared trials or conditions ran sequentially \(all of one\, then the next\)\. A comparison built on sequential runs confounds the condition with anything that drifts over time\; interleaved or randomized order separates them\.
+- `measurement.sequential_trial_order`: The compared trials or conditions ran sequentially \(all of one, then the next\). A comparison built on sequential runs confounds the condition with anything that drifts over time; interleaved or randomized order separates them.
+- `measurement.sequential_trial_order`: The compared trials or conditions ran sequentially \(all of one, then the next\). A comparison built on sequential runs confounds the condition with anything that drifts over time; interleaved or randomized order separates them.
 
 ## Typed links
 

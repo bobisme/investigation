@@ -37,12 +37,12 @@ tags:
 | Recorded | 2026-11-27T23:12:02.919788964Z by `agent:timeout-fixture-review` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 18, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 30, head `sha256:02d8a71c5f1c3570d7be6531ff3f05b4e4e468e1e7a7c9346dcc9b6ebe88342f` |
 
 ## Summary
 
-- Claim: Read the retained captures for the control\, toggle\, and reversal\.
+- Claim: Read the retained captures for the control, toggle, and reversal.
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `submitted`)
 - Caveat: none recorded
@@ -54,14 +54,14 @@ tags:
   - The subject is now at revision 3; see the freshness above for whether that change matters.
 - Verdict: `supports`
 - Status: `submitted`
-- Method: Read the retained captures for the control\, toggle\, and reversal\.
+- Method: Read the retained captures for the control, toggle, and reversal.
 - Context isolation: `fresh_context_unblinded`
 - Basis: 17 exact revisions read, reflecting sequence 26
 - Basis digest: `sha256:07163ab7fe6121f0f863390d25aae8e9ca65e3e37537902599dea28064b5b7bd`
 - Caveats:
-  - Only the scoped fixture workload was tested\.
+  - Only the scoped fixture workload was tested.
 - Shared dependencies:
-  - The same offline fixture family\.
+  - The same offline fixture family.
 - Materials examined:
   - [[Cases/case-1bf/Observations/obs-3ei|The slow trace records a 28-second callback wait.]] revision 1, `active` (effective `current`)
   - [[Cases/case-1bf/Observations/obs-1yi|Measured 28007 ms]] revision 1, `active` (effective `current`)
@@ -74,9 +74,9 @@ tags:
 
 ### Reviewer context
 
-- Activity: Compare independent records of synthetic attempts\.
+- Activity: Compare independent records of synthetic attempts.
 - Saw the original claim: `true`; gathered new evidence: `false`
-- Dependence on the reviewed work: `shared`: Shared retained trace and toggle captures\.
+- Dependence on the reviewed work: `shared`: Shared retained trace and toggle captures.
 - Work kind: undeclared; read other reviews first: undeclared
 - Prior involvement: undeclared
 

@@ -246,7 +246,10 @@ struct Cli {
     command: Commands,
 }
 
+/// Flags every command takes, listed under their own heading in each help
+/// (bn-wp1b) so a command's own options come first.
 #[derive(clap::Args)]
+#[command(next_help_heading = "Global options")]
 pub(crate) struct Global {
     /// Open this workspace instead of discovering the nearest investigation.toml.
     #[arg(long, global = true, value_name = "PATH")]
@@ -633,6 +636,18 @@ impl Output {
             ("Actual", &failure.error.actual),
         ] {
             if let Some(value) = value.as_ref().filter(|value| !value.is_null()) {
+                // A list whose every item the message already names adds
+                // nothing to the text (bn-wp1b: an ambiguous prefix lists its
+                // matches with titles).
+                let named = value.as_array().is_some_and(|items| {
+                    !items.is_empty()
+                        && items
+                            .iter()
+                            .all(|item| item.as_str().is_some_and(|item| text.contains(item)))
+                });
+                if named {
+                    continue;
+                }
                 text.push_str(&format!("\n{label}: {}", bounded_json(value)));
             }
         }
@@ -927,13 +942,7 @@ pub(crate) fn show_pinned(
         .at("/id")
         .with_argv(records),
         ResolveError::Ambiguous(candidates) => {
-            let mut failure = Failure::new(
-                ErrorCode::AmbiguousReference,
-                "Several records match. Use a full ID.",
-            )
-            .at("/id");
-            failure.error.actual = Some(json!(candidates));
-            failure
+            views::ambiguous_reference(&replay.state, &candidates, "/id", "Use a full ID.")
         }
     })?;
     let record = match at {
@@ -1862,7 +1871,14 @@ fn main() -> ExitCode {
 
     // Authored and recorded text never reaches a terminal with a literal
     // control, bidirectional override or invisible character.
-    let text = escape_for_terminal(output.text.trim_end());
+    // A docs page prints byte for byte; every other text drops the
+    // trailing --format json of the commands it suggests (bn-wp1b).
+    let commands = if output.value["result"] == "docs_page" {
+        output.text.trim_end().to_owned()
+    } else {
+        text_commands(output.text.trim_end())
+    };
+    let text = escape_for_terminal(&commands);
     let result = match format {
         Format::Json => writeln!(
             io::stdout().lock(),
@@ -1881,6 +1897,27 @@ fn main() -> ExitCode {
         Err(error) if error.kind() == io::ErrorKind::BrokenPipe => ExitCode::from(output.exit),
         Err(_) => ExitCode::from(ErrorCode::IoFailure.exit_code()),
     }
+}
+
+/// Text output names its follow-up commands without `--format json`: a
+/// reader of text gets text from them too (bn-wp1b). JSON output keeps the
+/// argv arrays unchanged. Only a line that runs this program and ends with
+/// the flag changes; prose that mentions `--format json` stays.
+fn text_commands(text: &str) -> String {
+    const FLAG: &str = " --format json";
+    let program = format!("{PROGRAM_NAME} ");
+    let mut out = String::with_capacity(text.len());
+    for (index, line) in text.split('\n').enumerate() {
+        if index > 0 {
+            out.push('\n');
+        }
+        let stripped = line.trim_end();
+        match stripped.strip_suffix(FLAG) {
+            Some(command) if command.contains(&program) => out.push_str(command),
+            _ => out.push_str(line),
+        }
+    }
+    out
 }
 
 /// The help argv for the deepest subcommand named on the command line, so a
@@ -1981,4 +2018,17 @@ fn dispatch_shortcut(shortcut: shortcuts::ParsedShortcut) -> Result<Output, Fail
     let workspace = open_workspace(shortcut.global.workspace.as_deref())?;
     let mut store = Store::open(workspace);
     shortcuts::run(&mut store, shortcut)
+}
+
+#[cfg(test)]
+mod text_command_tests {
+    use super::text_commands;
+
+    #[test]
+    fn text_drops_the_trailing_json_flag_of_a_suggested_command() {
+        assert_eq!(
+            text_commands("Next: investigation brief --format json\nkeep --format json"),
+            "Next: investigation brief\nkeep --format json"
+        );
+    }
 }

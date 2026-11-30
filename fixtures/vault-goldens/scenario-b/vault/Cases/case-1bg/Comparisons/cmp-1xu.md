@@ -33,7 +33,7 @@ tags:
 | Recorded | 2026-11-28T00:29:04.152829728Z by `agent:scenario-b` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 3, session reads 0, revisions without a session 2) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c` |
 
 ## Summary
@@ -51,12 +51,12 @@ tags:
   - Cited criterion: `hard` criterion, threshold `at_most` `25` `ms`
 - Outcome: `unknown`
 - Measured value: not measured
-- Unknown because: The all\-attempt p99 is censored at the timeout
+- Unknown because: The all-attempt p99 is censored at the timeout
 - Method: Count of started requests that finished within 25 ms
 - Uncertainty: One capture of 100 started requests
 - Limitations: not recorded
-- Rationale: 95 of 100 started requests finished\; 5 timed out at the 1000 ms timeout\.
-- Change reason: The requirement counts every started request\, and 5 never finished\.
+- Rationale: 95 of 100 started requests finished; 5 timed out at the 1000 ms timeout.
+- Change reason: The requirement counts every started request, and 5 never finished.
 
 A comparison relates one option to one criterion under the method above. It is not a universal ranking, and an unknown outcome is not a pass.
 
@@ -71,9 +71,9 @@ A comparison relates one option to one criterion under the method above. It is n
 
 Advisory, rule version `measurement-flags.v1`: a flag never blocks recording or changes validity.
 
-- `measurement.quantile_below_order_statistic_bound`: The 0\.99 quantile rests on 95 recorded samples\. A distribution\-free 95\% order\-statistic upper bound on it needs at least 299 samples \(the smallest n with level\^n \<\= 0\.05\)\, so this count cannot support one\. This is arithmetic on the recorded count\, not a universal sample floor\.
-- `measurement.flat_samples`: The raw samples are a flat array without repetition level \(build\, process\, iteration\) or acquisition order\, so they are unable to support a variance analysis across repetition levels\.
-- `measurement.completion_only_statistic`: The 0\.99 quantile is computed over completed attempts only\. Recorded attempts\: started 100\, observed 95\, timed\_out 5\, excluded 0\. A criterion over all attempts cannot be satisfied from a completion\-only statistic\.
+- `measurement.quantile_below_order_statistic_bound`: The 0.99 quantile rests on 95 recorded samples. A distribution-free 95\% order-statistic upper bound on it needs at least 299 samples \(the smallest n with level\^n \<\= 0.05\), so this count cannot support one. This is arithmetic on the recorded count, not a universal sample floor.
+- `measurement.flat_samples`: The raw samples are a flat array without repetition level \(build, process, iteration\) or acquisition order, so they are unable to support a variance analysis across repetition levels.
+- `measurement.completion_only_statistic`: The 0.99 quantile is computed over completed attempts only. Recorded attempts: started 100, observed 95, timed\_out 5, excluded 0. A criterion over all attempts cannot be satisfied from a completion-only statistic.
 
 ## Reviews and objections
 
@@ -98,4 +98,4 @@ This record cites no evidence selector.
 
 ## Next action or blocker
 
-- Gap `requires_source`: A hard\-criterion Comparison is explicitly unknown\; do not treat it as a pass or a fail\. Suggested operation: `comparison.revise`. Rule `decision.hard_criterion_cell_unknown`.
+- Gap `requires_source`: A hard-criterion Comparison is explicitly unknown; do not treat it as a pass or a fail. Suggested operation: `comparison.revise`. Rule `decision.hard_criterion_cell_unknown`.

@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: tidepool\-bench run sequential\-order\-a\-first\-control envelope
+- Claim: tidepool-bench run sequential-order-a-first-control envelope
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -51,20 +51,20 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 |---|---|
 | Channel | `producer` |
 | Acquired at | `2026-11-28T00:29:00.707547601Z` (offset `+00:00`, clock `unverified`) |
-| Method | producer\-run envelope snapshot |
-| Context | a\-first\-control latency capture |
-| Environment | \{\"machine\"\:\"fixture\-host\-1\"\,\"revision\"\:\"marlin\-1\.8\"\,\"warmup\_s\"\:\"30\"\,\"workload\"\:\"ledgerd\-mixed\-requests\"\,\"workload\_mix\"\:\"read90\-write10\"\} |
-| Producer | tidepool\-bench 0\.4\.0 \(fixture\-a\) |
+| Method | producer-run envelope snapshot |
+| Context | a-first-control latency capture |
+| Environment | \{"machine":"fixture-host-1","revision":"marlin-1.8","warmup\_s":"30","workload":"ledgerd-mixed-requests","workload\_mix":"read90-write10"\} |
+| Producer | tidepool-bench 0.4.0 \(fixture-a\) |
 | Publisher | not recorded |
-| Identity | tidepool\-bench run sequential\-order\-a\-first\-control envelope |
+| Identity | tidepool-bench run sequential-order-a-first-control envelope |
 | Access | `local_only` |
 | Acquisition key | namespace `tidepool-bench`, external ID `sequential-order-a-first-control`, item `envelope` |
 | Description digest | `sha256:6338e704a021d99b1d0758f1cd8e10f3d071f68b637aa696421d00838a0b1dee` |
 
 ### Verification limits
 
-- Every producer statement in this envelope is an attributed claim\; ingest verified none of them\.
-- Run order was A then B with no interleaving or repeat\.
+- Every producer statement in this envelope is an attributed claim; ingest verified none of them.
+- Run order was A then B with no interleaving or repeat.
 
 ## Source assessment
 

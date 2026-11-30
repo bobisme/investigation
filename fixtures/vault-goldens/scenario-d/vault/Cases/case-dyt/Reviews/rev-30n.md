@@ -37,12 +37,12 @@ tags:
 | Recorded | 2026-11-27T23:12:22.791835411Z by `agent:scenario-d-reviewer` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 23, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 52, head `sha256:8c49e74a16bc39d3aea62216e698a0a26767aa66798fba8e9a643e7cb5d53b64` |
 
 ## Summary
 
-- Claim: Re\-read every cited passage against its retained source and check which edition the erratum names\.
+- Claim: Re-read every cited passage against its retained source and check which edition the erratum names.
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `submitted`)
 - Caveat: none recorded
@@ -54,12 +54,12 @@ tags:
   - The subject is now at revision 3; see the freshness above for whether that change matters.
 - Verdict: `supports`
 - Status: `submitted`
-- Method: Re\-read every cited passage against its retained source and check which edition the erratum names\.
+- Method: Re-read every cited passage against its retained source and check which edition the erratum names.
 - Context isolation: `fresh_context_unblinded`
 - Basis: 22 exact revisions read, reflecting sequence 47
 - Basis digest: `sha256:5a0e4686be281fa19d2fd7c01db6c8bcae00fd844af498d7ba252bb3fdd9df56`
 - Caveats:
-  - Source reading only\; no unit was tested for this review\.
+  - Source reading only; no unit was tested for this review.
 - Shared dependencies: none recorded
 - Materials examined:
   - [[Cases/case-dyt/Observations/obs-1lb|the sender stalled in every run once 56 frames were]] revision 3, `active` (effective `current`)
@@ -74,9 +74,9 @@ tags:
 
 ### Reviewer context
 
-- Activity: Read the retained sources and the recorded origins\.
+- Activity: Read the retained sources and the recorded origins.
 - Saw the original claim: `true`; gathered new evidence: `false`
-- Dependence on the reviewed work: `shared`: The same retained documents\.
+- Dependence on the reviewed work: `shared`: The same retained documents.
 - Work kind: undeclared; read other reviews first: undeclared
 - Prior involvement: undeclared
 

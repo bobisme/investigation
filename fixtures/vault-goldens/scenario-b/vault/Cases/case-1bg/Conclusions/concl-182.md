@@ -33,13 +33,13 @@ tags:
 | Recorded | 2026-11-28T00:29:05.007399461Z by `agent:scenario-b` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 1, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c` |
 
 ## Summary
 
-- Claim: Optimization A does not change p99\.
-- Applicability: ledgerd\-mixed\-requests\, read90\-write10\, open\-loop steady load on fixture\-host\-1\, one interleaved capture per build
+- Claim: Optimization A does not change p99.
+- Applicability: ledgerd-mixed-requests, read90-write10, open-loop steady load on fixture-host-1, one interleaved capture per build
 - Effective state: `current` (recorded lifecycle `candidate`)
 - Caveat: none recorded
 
@@ -47,11 +47,11 @@ tags:
 
 - Effective disposition: `candidate` (recorded lifecycle `candidate`)
 - Strongest outstanding objection: none open on this record or its basis
-- Scope: ledgerd\-mixed\-requests\, read90\-write10\, open\-loop steady load on fixture\-host\-1\, one interleaved capture per build
-- Significance: Would close the optimization question\.
+- Scope: ledgerd-mixed-requests, read90-write10, open-loop steady load on fixture-host-1, one interleaved capture per build
+- Significance: Would close the optimization question.
 - Validating review: none accepted; this claim is not validated (submitted reviews are listed below)
 - Caveats:
-  - Captures stopped early under a failed monitor\.
+  - Captures stopped early under a failed monitor.
 
 ### Contradicting records
 

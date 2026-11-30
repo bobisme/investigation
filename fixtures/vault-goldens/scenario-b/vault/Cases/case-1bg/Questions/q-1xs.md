@@ -32,12 +32,12 @@ tags:
 | Recorded | 2026-11-28T00:29:06.340416974Z by `agent:scenario-b` |
 | Classification | internal (effective) |
 | Inherited trust | `unknown` (declared inputs 0, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c` |
 
 ## Summary
 
-- Claim: Which monitor health and window conditions must hold before a capture is interpreted\?
+- Claim: Which monitor health and window conditions must hold before a capture is interpreted?
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `open`)
 - Caveat: none recorded

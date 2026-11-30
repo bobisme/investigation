@@ -62,15 +62,15 @@ No quoted text is recorded. The selector names the exact bytes, which stay in th
 ## Observation limits
 
 - Validity: `unknown`
-- Extraction method: Producer\-reported nearest\-rank p99 of the retained capture\, checked against the retained samples
+- Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples
 - Evidence kind: `interventional`
 - Observed at (claimed): not recorded
 - Variable changed: runtime
 - Variable changed: allocator
 - Variable changed: revision
 - Variable changed: debug\_logging
-- Limitation: Single synthetic workload\; not a production profile\.
-- Limitation: Debug logging enabled during capture\.
+- Limitation: Single synthetic workload; not a production profile.
+- Limitation: Debug logging enabled during capture.
 
 ## Evidentiary use
 
@@ -82,7 +82,7 @@ No withdrawal of this record or of the material it derives from is recorded.
 
 Advisory, rule version `measurement-flags.v1`: a flag never blocks recording or changes validity.
 
-- `measurement.instrumentation_changed`: Instrumentation changed relative to the compared runs\, so the change is a possible confounder of any difference\.
+- `measurement.instrumentation_changed`: Instrumentation changed relative to the compared runs, so the change is a possible confounder of any difference.
 
 ## Typed links
 
@@ -108,5 +108,5 @@ Selectors identify the exact retained bytes; rendered line numbers are not sourc
 
 ## Next action or blocker
 
-- Gap `ready_to_analyze`: Instrumentation changed relative to the compared runs\, so the change is a possible confounder of any difference\. Suggested operation: `measurement.assess`. Rule `measurement.instrumentation_changed`.
-- Gap `blocked_by_quality`: The recorded Observation has invalid measurement validity or its selector\/quote is marked not\_found\. Suggested operation: `observation.correct`. Rule `observation.invalid_or_missing_source_match`.
+- Gap `ready_to_analyze`: Instrumentation changed relative to the compared runs, so the change is a possible confounder of any difference. Suggested operation: `measurement.assess`. Rule `measurement.instrumentation_changed`.
+- Gap `blocked_by_quality`: The recorded Observation has invalid measurement validity or its selector/quote is marked not\_found. Suggested operation: `observation.correct`. Rule `observation.invalid_or_missing_source_match`.

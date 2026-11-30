@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: the maximum unacknowledged frame window for Edition 3\.1 is 48
+- Claim: the maximum unacknowledged frame window for Edition 3.1 is 48
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `active`)
 - Caveat: none recorded
@@ -85,12 +85,12 @@ Where this claim comes from, as attributed judgments, separate from the Sources 
 
 The latest trace of each assessor is current; 1 trace is recorded.
 
-- `original` by `agent:scenario-d` at sequence 20, of revision 1: original passage of O3\-erratum\.
-  - Upstream source: first\-party\-erratum\.txt
+- `original` by `agent:scenario-d` at sequence 20, of revision 1: original passage of O3-erratum.
+  - Upstream source: first-party-erratum.txt
 
 ### Dependence judgments
 
-- `independent_on_stated_dimensions` on `method`, `upstream_source` by `agent:scenario-d` at sequence 44: The erratum is a first\-party correction\; the bench test is the article author\'s own run on one unit\.
+- `independent_on_stated_dimensions` on `method`, `upstream_source` by `agent:scenario-d` at sequence 44: The erratum is a first-party correction; the bench test is the article author's own run on one unit.
   - Origin root [[Cases/case-dyt/Observations/obs-1lb|the sender stalled in every run once 56 frames were]] revision 2 (current revision 3)
   - Origin root [[Cases/case-dyt/Observations/obs-ehm|the maximum unacknowledged frame window for Edition 3.1 is 48]] revision 2
 

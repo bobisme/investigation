@@ -184,7 +184,18 @@ pub(crate) fn run(
             "This route reads recorded state only; it does not execute or validate an external action."
         );
     }
-    let text = render_text(&value, &response);
+    // Text names what each step is about, by title (bn-wp1b); JSON keeps
+    // its subject_refs.
+    let titles: std::collections::BTreeMap<String, String> = response
+        .recommendations
+        .iter()
+        .flat_map(|recommendation| recommendation.subject_refs.iter())
+        .filter_map(|reference| {
+            let record = replay.state.current(reference.id)?;
+            Some((reference.id.to_string(), crate::views::record_title(record)))
+        })
+        .collect();
+    let text = render_text(&value, &response, &titles);
     investigation_store::store::free_later(inventory);
     Ok(Output::new(value, text))
 }
@@ -199,7 +210,11 @@ fn argv_text(value: &Value) -> Option<String> {
     Some(display_argv(&argv))
 }
 
-fn render_text(value: &Value, response: &NextResponse) -> String {
+fn render_text(
+    value: &Value,
+    response: &NextResponse,
+    titles: &std::collections::BTreeMap<String, String>,
+) -> String {
     let mut text = format!(
         "case {}  snapshot {}  rules {}\n",
         response.case_id, response.snapshot.sequence, response.rule_version
@@ -217,6 +232,19 @@ fn render_text(value: &Value, response: &NextResponse) -> String {
                 recommendation.unresolved_fields.join(", ")
             }
         ));
+        for reference in &recommendation.subject_refs {
+            let id = reference.id.to_string();
+            if let Some(title) = titles.get(&id) {
+                text.push_str(&format!(
+                    "   about {}\n",
+                    investigation_core::authored_text::quoted(
+                        &id,
+                        investigation_core::authored_text::AUTHORED_DATA,
+                        title
+                    )
+                ));
+            }
+        }
         if let Some(argv) =
             value["recommendations"][recommendation.rank - 1]["inspect_argv"].as_array()
         {
@@ -365,7 +393,14 @@ fn render_text(value: &Value, response: &NextResponse) -> String {
             text.push_str(&format!("Not ranked ({status}): {route}\n"));
         }
     }
-    if let Some(route) = argv_text(&value["frontier_argv"]) {
+    // The frontier route, with its snapshot cursor, only when this answer
+    // leaves gaps out (bn-wp1b); JSON always carries frontier_argv.
+    let shown = response.recommendations.len();
+    let left_out = response.ranked_gap_total > shown
+        || response.remaining_recommendations > 0
+        || response.not_ranked.iter().any(|entry| entry.count > 0)
+        || !response.withheld.is_empty();
+    if left_out && let Some(route) = argv_text(&value["frontier_argv"]) {
         text.push_str(&format!("Frontier at this snapshot: {route}\n"));
     }
     for pack in value["unavailable_method_packs"]
@@ -417,7 +452,11 @@ mod tests {
             stop_or_defer: None,
             limits: vec![],
         };
-        let rendered = render_text(&serde_json::to_value(&response).unwrap(), &response);
+        let rendered = render_text(
+            &serde_json::to_value(&response).unwrap(),
+            &response,
+            &std::collections::BTreeMap::new(),
+        );
         assert!(rendered.contains("quality-blocked 1"));
         assert!(rendered.contains("not mean the investigation is complete"));
     }

@@ -22,11 +22,11 @@ Inquiries, then runs: the plan mode, whether a prediction was frozen before resu
 
 | Inquiry or run | Plan mode | Frozen prediction | Method | Outcome | Incomplete or blocked |
 |---|---|---|---|---|---|
-| [[Cases/case-1bf/Inquiries/inq-w5d\|Compare a slow/control pair and the synthetic toggle sequence.]] | `exploratory` | plan frozen before results; exploratory, so no prediction | Preserve exact captures and compare the connection hold around the named change\. | no run recorded | no run yet |
-| [[Cases/case-1bf/Runs/run-2r7\|Measure the slow capture]] | run, intent `exploration` | no plan named | Synthetic build family build\-7c2a\, burst\-3\-40\-concurrent\, dataset\-sim\-2\, \/items\/… | execution `completed`, validity `valid` | no |
-| [[Cases/case-1bf/Runs/run-1oe\|Enable release before await]] | run, intent `exploration` | no plan named | Synthetic build family build\-7c2a\, burst\-3\-40\-concurrent\, dataset\-sim\-2\, \/items\/… | execution `completed`, validity `valid` | no |
-| [[Cases/case-1bf/Runs/run-jmc\|Read the scheduler-only capture]] | run, intent `exploration` | no plan named | build\-7c2b and bypassed callback queue | execution `completed`, validity `valid` | no |
-| [[Cases/case-1bf/Runs/run-3fr\|Revert the named toggle]] | run, intent `exploration` | no plan named | Synthetic build family build\-7c2a\, burst\-3\-40\-concurrent\, dataset\-sim\-2\, \/items\/… | execution `completed`, validity `valid` | no |
+| [[Cases/case-1bf/Inquiries/inq-w5d\|Compare a slow/control pair and the synthetic toggle sequence.]] | `exploratory` | plan frozen before results; exploratory, so no prediction | Preserve exact captures and compare the connection hold around the named change. | no run recorded | no run yet |
+| [[Cases/case-1bf/Runs/run-2r7\|Measure the slow capture]] | run, intent `exploration` | no plan named | Synthetic build family build-7c2a, burst-3-40-concurrent, dataset-sim-2, /items/… | execution `completed`, validity `valid` | no |
+| [[Cases/case-1bf/Runs/run-1oe\|Enable release before await]] | run, intent `exploration` | no plan named | Synthetic build family build-7c2a, burst-3-40-concurrent, dataset-sim-2, /items/… | execution `completed`, validity `valid` | no |
+| [[Cases/case-1bf/Runs/run-jmc\|Read the scheduler-only capture]] | run, intent `exploration` | no plan named | build-7c2b and bypassed callback queue | execution `completed`, validity `valid` | no |
+| [[Cases/case-1bf/Runs/run-3fr\|Revert the named toggle]] | run, intent `exploration` | no plan named | Synthetic build family build-7c2a, burst-3-40-concurrent, dataset-sim-2, /items/… | execution `completed`, validity `valid` | no |
 | [[Cases/case-1bf/Runs/run-23h\|Inspect trace with an unmapped, jumping clock]] | run, intent `exploration` | no plan named | Unaligned wall clock | execution `completed`, validity `invalid` | no |
 
 ## Native Base

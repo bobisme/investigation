@@ -34,7 +34,7 @@ tags:
 | Recorded | 2026-11-28T00:29:06.844820381Z by `agent:scenario-b` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 23, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c` |
 
 ## Summary
@@ -49,54 +49,54 @@ tags:
 - Describes the case at sequence 75, head `sha256:224ef4ad045d8f4e859ecef52354f2881c67ba00d3e0ec679cb6383be67c1bcf`
 - Case: [[Cases/case-1bg/Overview|Ledgerd p99 after the Marlin 1.9 upgrade]] revision 1 (current revision 2)
 - Status: `recorded`
-- Costs or constraints: Synthetic offline captures\; one capture per build and condition\.
+- Costs or constraints: Synthetic offline captures; one capture per build and condition.
 
 ### Methods attempted
 
-- Interleaved control\/treatment captures with typed measurement fields
+- Interleaved control/treatment captures with typed measurement fields
 - Externally supplied interval against a frozen margin
 
 ### Effective steps
 
-- The matched interleaved pair showed the regression on this workload\. (support [[Cases/case-1bg/Observations/obs-37u|Measured 28.8 ms]], [[Cases/case-1bg/Observations/obs-24b|Measured 55.3 ms]])
-- Freezing the margin before the intervals let one interval resolve and the other stay unresolved\. (support [[Cases/case-1bg/Inquiries/inq-esm|Bound the p99 difference between optimization A and the treatment build.]])
+- The matched interleaved pair showed the regression on this workload. (support [[Cases/case-1bg/Observations/obs-37u|Measured 28.8 ms]], [[Cases/case-1bg/Observations/obs-24b|Measured 55.3 ms]])
+- Freezing the margin before the intervals let one interval resolve and the other stay unresolved. (support [[Cases/case-1bg/Inquiries/inq-esm|Bound the p99 difference between optimization A and the treatment build.]])
 
 ### Invalid or misleading steps
 
-- Debug logging was switched on for one capture\, so it measured different instrumentation\. (support [[Cases/case-1bg/Observations/obs-3qq|Measured 79.1 ms]])
-- Optimization A ran with a 5 s warm\-up and a different workload mix\, so it could not be compared\. (support [[Cases/case-1bg/Assessments/assess-39a|Optimization A's p99 is lower than the treatment's.]])
-- The short\-window captures ran 8 s of 300 s under a failed monitor and settle nothing\. (support [[Cases/case-1bg/Observations/obs-2xe|Measured 22.6 ms]], [[Cases/case-1bg/Observations/obs-32c|Measured 21.4 ms]])
-- The A\-then\-B captures carry a cold\-start decay in the first run\. (support [[Cases/case-1bg/Observations/obs-306|Measured 49.1 ms]], [[Cases/case-1bg/Observations/obs-2wj|Measured 55.1 ms]])
-- The closed\-loop capture timed from actual send hid a 600 ms stall\. (support [[Cases/case-1bg/Observations/obs-367|Measured 10.0 ms]])
-- The completion\-only p99 left out 5 of 100 started requests\. (support [[Cases/case-1bg/Observations/obs-rm9|Measured 10.0 ms]])
+- Debug logging was switched on for one capture, so it measured different instrumentation. (support [[Cases/case-1bg/Observations/obs-3qq|Measured 79.1 ms]])
+- Optimization A ran with a 5 s warm-up and a different workload mix, so it could not be compared. (support [[Cases/case-1bg/Assessments/assess-39a|Optimization A's p99 is lower than the treatment's.]])
+- The short-window captures ran 8 s of 300 s under a failed monitor and settle nothing. (support [[Cases/case-1bg/Observations/obs-2xe|Measured 22.6 ms]], [[Cases/case-1bg/Observations/obs-32c|Measured 21.4 ms]])
+- The A-then-B captures carry a cold-start decay in the first run. (support [[Cases/case-1bg/Observations/obs-306|Measured 49.1 ms]], [[Cases/case-1bg/Observations/obs-2wj|Measured 55.1 ms]])
+- The closed-loop capture timed from actual send hid a 600 ms stall. (support [[Cases/case-1bg/Observations/obs-367|Measured 10.0 ms]])
+- The completion-only p99 left out 5 of 100 started requests. (support [[Cases/case-1bg/Observations/obs-rm9|Measured 10.0 ms]])
 
 ### Residual unknowns
 
-- Whether the regression repeats and follows the allocator alone\.
-- Whether optimization A improves p99 under matched conditions\.
+- Whether the regression repeats and follows the allocator alone.
+- Whether optimization A improves p99 under matched conditions.
 
 ### Lessons
 
 Lessons are bounded proposals with stated transfer limits. Recording one never changes doctrine or another case.
 
-- Keep instrumentation identical across compared captures\; no debug logging\. (support [[Cases/case-1bg/Observations/obs-3qq|Measured 79.1 ms]])
-  - Applies when: Latency captures compared across builds or conditions\.
-  - Transfer limits: Learned from one synthetic workload and host\.
-- Match warm\-up\, window and workload mix before comparing captures\. (support [[Cases/case-1bg/Assessments/assess-39a|Optimization A's p99 is lower than the treatment's.]])
-  - Applies when: Latency captures compared across builds or conditions\.
-  - Transfer limits: Learned from one synthetic workload and host\.
-- Do not interpret a capture whose monitor self\-check failed or whose window was cut short\. (support [[Cases/case-1bg/Observations/obs-2xe|Measured 22.6 ms]])
-  - Applies when: Latency captures compared across builds or conditions\.
-  - Transfer limits: Learned from one synthetic workload and host\.
-- Interleave or randomise run order\. (support [[Cases/case-1bg/Observations/obs-306|Measured 49.1 ms]])
-  - Applies when: Latency captures compared across builds or conditions\.
-  - Transfer limits: Learned from one synthetic workload and host\.
-- Time latency from the intended send with an open\-loop generator\. (support [[Cases/case-1bg/Observations/obs-367|Measured 10.0 ms]])
-  - Applies when: Latency captures compared across builds or conditions\.
-  - Transfer limits: Learned from one synthetic workload and host\.
-- Count every started request\, timeouts included\, before applying an all\-attempt requirement\. (support [[Cases/case-1bg/Observations/obs-rm9|Measured 10.0 ms]])
-  - Applies when: Latency captures compared across builds or conditions\.
-  - Transfer limits: Learned from one synthetic workload and host\.
+- Keep instrumentation identical across compared captures; no debug logging. (support [[Cases/case-1bg/Observations/obs-3qq|Measured 79.1 ms]])
+  - Applies when: Latency captures compared across builds or conditions.
+  - Transfer limits: Learned from one synthetic workload and host.
+- Match warm-up, window and workload mix before comparing captures. (support [[Cases/case-1bg/Assessments/assess-39a|Optimization A's p99 is lower than the treatment's.]])
+  - Applies when: Latency captures compared across builds or conditions.
+  - Transfer limits: Learned from one synthetic workload and host.
+- Do not interpret a capture whose monitor self-check failed or whose window was cut short. (support [[Cases/case-1bg/Observations/obs-2xe|Measured 22.6 ms]])
+  - Applies when: Latency captures compared across builds or conditions.
+  - Transfer limits: Learned from one synthetic workload and host.
+- Interleave or randomise run order. (support [[Cases/case-1bg/Observations/obs-306|Measured 49.1 ms]])
+  - Applies when: Latency captures compared across builds or conditions.
+  - Transfer limits: Learned from one synthetic workload and host.
+- Time latency from the intended send with an open-loop generator. (support [[Cases/case-1bg/Observations/obs-367|Measured 10.0 ms]])
+  - Applies when: Latency captures compared across builds or conditions.
+  - Transfer limits: Learned from one synthetic workload and host.
+- Count every started request, timeouts included, before applying an all-attempt requirement. (support [[Cases/case-1bg/Observations/obs-rm9|Measured 10.0 ms]])
+  - Applies when: Latency captures compared across builds or conditions.
+  - Transfer limits: Learned from one synthetic workload and host.
 
 The account read 11 exact revisions; they are listed under the typed links.
 

@@ -22,4 +22,4 @@ What each retrospective found: methods tried, what discriminated, what misled, a
 
 | Retrospective | Status | Methods tried | Useful discriminators | Invalid or misleading paths | Bounded improvements and transfer limits |
 |---|---|---|---|---|---|
-| [[Cases/case-dyt/Retrospectives/retro-g37\|Retrospective at sequence 51]] | `recorded`, `current` | Trace each passage to its origin and search the registries for corrections | Tracing restatements to one origin kept three acquisitions from counting as thre… | The earlier 64\-frame judgment rested on the edition the erratum corrected\. | no reusable lesson: One source family\; no method was compared with another\. |
+| [[Cases/case-dyt/Retrospectives/retro-g37\|Retrospective at sequence 51]] | `recorded`, `current` | Trace each passage to its origin and search the registries for corrections | Tracing restatements to one origin kept three acquisitions from counting as thre… | The earlier 64-frame judgment rested on the edition the erratum corrected. | no reusable lesson: One source family; no method was compared with another. |

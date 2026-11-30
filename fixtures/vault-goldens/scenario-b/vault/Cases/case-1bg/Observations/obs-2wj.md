@@ -62,13 +62,13 @@ No quoted text is recorded. The selector names the exact bytes, which stay in th
 ## Observation limits
 
 - Validity: `unknown`
-- Extraction method: Producer\-reported nearest\-rank p99 of the retained capture\, checked against the retained samples
+- Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples
 - Evidence kind: `interventional`
 - Observed at (claimed): not recorded
 - Variable changed: runtime
 - Variable changed: allocator
 - Variable changed: revision
-- Limitation: Run order was A then B with no interleaving or repeat\.
+- Limitation: Run order was A then B with no interleaving or repeat.
 
 ## Evidentiary use
 
@@ -80,7 +80,7 @@ No withdrawal of this record or of the material it derives from is recorded.
 
 Advisory, rule version `measurement-flags.v1`: a flag never blocks recording or changes validity.
 
-- `measurement.sequential_trial_order`: The compared trials or conditions ran sequentially \(all of one\, then the next\)\. A comparison built on sequential runs confounds the condition with anything that drifts over time\; interleaved or randomized order separates them\.
+- `measurement.sequential_trial_order`: The compared trials or conditions ran sequentially \(all of one, then the next\). A comparison built on sequential runs confounds the condition with anything that drifts over time; interleaved or randomized order separates them.
 
 ## Typed links
 
@@ -106,4 +106,4 @@ Selectors identify the exact retained bytes; rendered line numbers are not sourc
 
 ## Next action or blocker
 
-- Gap `ready_to_analyze`: The compared trials or conditions ran sequentially \(all of one\, then the next\)\. A comparison built on sequential runs confounds the condition with anything that drifts over time\; interleaved or randomized order separates them\. Suggested operation: `measurement.assess`. Rule `measurement.sequential_trial_order`.
+- Gap `ready_to_analyze`: The compared trials or conditions ran sequentially \(all of one, then the next\). A comparison built on sequential runs confounds the condition with anything that drifts over time; interleaved or randomized order separates them. Suggested operation: `measurement.assess`. Rule `measurement.sequential_trial_order`.

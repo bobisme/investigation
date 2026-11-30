@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: trace\-control\.json \/ trace\-control\.json
+- Claim: trace-control.json / trace-control.json
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -56,7 +56,7 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 | Environment | not recorded |
 | Producer | not recorded |
 | Publisher | not recorded |
-| Identity | trace\-control\.json \/ trace\-control\.json |
+| Identity | trace-control.json / trace-control.json |
 | Access | `local_only` |
 | Acquisition key | none recorded: this ingest is its own acquisition |
 

@@ -37,12 +37,12 @@ tags:
 | Recorded | 2026-11-27T23:12:24.022100304Z by `agent:scenario-d-reviewer` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 11, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 52, head `sha256:8c49e74a16bc39d3aea62216e698a0a26767aa66798fba8e9a643e7cb5d53b64` |
 
 ## Summary
 
-- Claim: Read each audit finding against the cited passages and their origins\.
+- Claim: Read each audit finding against the cited passages and their origins.
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `submitted`)
 - Caveat: none recorded
@@ -53,44 +53,44 @@ tags:
 - Subject: [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with th]] revision 3
 - Verdict: `gaps_identified`
 - Status: `submitted`
-- Method: Read each audit finding against the cited passages and their origins\.
+- Method: Read each audit finding against the cited passages and their origins.
 - Context isolation: `fresh_context_unblinded`
 - Basis: 6 exact revisions read, reflecting sequence 50
 - Audited snapshot: sequence 50, head `sha256:02e26df52d261e90f94f08811a6722345fdf4cfc40c5fe6d75f02bd86c5c8fea`
-- Scope examined: The validated conclusion\, the passages it cites and the searches behind the absence claim\.
+- Scope examined: The validated conclusion, the passages it cites and the searches behind the absence claim.
 - Checks considered:
-  - case\.collection\_without\_consequence
-  - case\.material\_closure\_without\_current\_retrospective
-  - case\.ready\_to\_close\_without\_retrospective
-  - causal\.failure\_only\_selection
-  - causal\.observational\_only\_support
-  - closure\.answered\_without\_current\_conclusion
-  - comparability\.environment\_differs
-  - comparison\.unit\_mismatch
-  - conclusion\.causal\_claim\_without\_rival\_account
-  - conclusion\.known\_outcome\_reuse\_as\_prospective
-  - conclusion\.support\_not\_assessed\_against\_rival
-  - criterion\.hard\_unmeasured
-  - criterion\.weight\_without\_range
-  - decision\.accepted\_with\_unresolved\_hard\_cell
-  - decision\.preference\_without\_tradeoff
-  - empirical\.confirmatory\_basis\_incomplete
+  - case.collection\_without\_consequence
+  - case.material\_closure\_without\_current\_retrospective
+  - case.ready\_to\_close\_without\_retrospective
+  - causal.failure\_only\_selection
+  - causal.observational\_only\_support
+  - closure.answered\_without\_current\_conclusion
+  - comparability.environment\_differs
+  - comparison.unit\_mismatch
+  - conclusion.causal\_claim\_without\_rival\_account
+  - conclusion.known\_outcome\_reuse\_as\_prospective
+  - conclusion.support\_not\_assessed\_against\_rival
+  - criterion.hard\_unmeasured
+  - criterion.weight\_without\_range
+  - decision.accepted\_with\_unresolved\_hard\_cell
+  - decision.preference\_without\_tradeoff
+  - empirical.confirmatory\_basis\_incomplete
   - and 17 more
 - Gaps identified:
-  - No measurement on a build of the named edition backs the documented limit\.
+  - No measurement on a build of the named edition backs the documented limit.
 
 Zero gaps means none was identified within the examined scope, not that none exists.
 
 - Limitations:
-  - Source reading only\; nothing was tested\.
+  - Source reading only; nothing was tested.
 - Evidence: none cited
 - Assumptions: none cited
 
 ### Reviewer context
 
-- Activity: Challenge the validated conclusion after the audit\.
+- Activity: Challenge the validated conclusion after the audit.
 - Saw the original claim: `true`; gathered new evidence: `false`
-- Dependence on the reviewed work: `shared`: The same retained documents\.
+- Dependence on the reviewed work: `shared`: The same retained documents.
 - Work kind: undeclared; read other reviews first: undeclared
 - Prior involvement: undeclared
 

@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: build 3\.1\.2
+- Claim: build 3.1.2
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `active`)
 - Caveat: none recorded

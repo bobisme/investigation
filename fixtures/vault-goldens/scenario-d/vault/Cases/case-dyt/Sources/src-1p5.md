@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: blog\-post\.txt \/ blog\-post\.txt
+- Claim: blog-post.txt / blog-post.txt
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -56,7 +56,7 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 | Environment | not recorded |
 | Producer | not recorded |
 | Publisher | not recorded |
-| Identity | blog\-post\.txt \/ blog\-post\.txt |
+| Identity | blog-post.txt / blog-post.txt |
 | Access | `local_only` |
 | Acquisition key | none recorded: this ingest is its own acquisition |
 
@@ -69,7 +69,7 @@ None recorded. An empty list is not a claim that the material was verified.
 Judgments of the source itself (authenticity, reliability, origin, currency), separate from the credibility of any datum it reports. Absent dimensions were not judged.
 
 - Judgment by `agent:scenario-d` at sequence 25, of revision 1:
-  - Origin: `tertiary`. Repeats the article\'s restatement and tested nothing\.
+  - Origin: `tertiary`. Repeats the article's restatement and tested nothing.
   - Not judged: authenticity, reliability, currency.
 
 ## Evidentiary use

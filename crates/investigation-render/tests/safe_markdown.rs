@@ -208,9 +208,16 @@ fn assert_inert_label(name: &str, label: &str) {
     assert_eq!(autolinkable(label), None, "{name}: {label:?}");
 }
 
-/// Every ASCII punctuation mark in prose is backslash-escaped.
+/// Every ASCII punctuation mark in prose that can open markup is
+/// backslash-escaped (bn-wp1b): only `? , ; ' " /`, a `:` not next to
+/// another `:`, and `. - +` past the start (a `.` not right after leading
+/// digits) may stand bare.
 fn assert_escaped_prose(name: &str, prose: &str) {
+    let plain = unescape(prose);
+    let source: Vec<char> = plain.chars().collect();
+    let digits = source.iter().take_while(|c| c.is_ascii_digit()).count();
     let mut chars = prose.chars();
+    let mut at = 0;
     while let Some(c) = chars.next() {
         if c == '\\' {
             let next = chars.next();
@@ -219,8 +226,15 @@ fn assert_escaped_prose(name: &str, prose: &str) {
                 "{name}: dangling backslash in {prose:?}"
             );
         } else {
+            let bare = match c {
+                '?' | ',' | ';' | '\'' | '"' | '/' => true,
+                ':' => !(at > 0 && source[at - 1] == ':' || source.get(at + 1) == Some(&':')),
+                '-' | '+' => at > 0,
+                '.' => at > 0 && !(digits > 0 && at == digits),
+                _ => false,
+            };
             assert!(
-                !c.is_ascii_punctuation(),
+                !c.is_ascii_punctuation() || bare,
                 "{name}: unescaped {c:?} in {prose:?}"
             );
             assert!(
@@ -228,6 +242,7 @@ fn assert_escaped_prose(name: &str, prose: &str) {
                 "{name}: {c:?} in {prose:?}"
             );
         }
+        at += 1;
     }
 }
 

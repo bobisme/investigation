@@ -2638,13 +2638,7 @@ fn resolve_kind_prefix(
         )
         .at(path),
         ResolveError::Ambiguous(ids) => {
-            let mut failure = Failure::new(
-                ErrorCode::AmbiguousReference,
-                "Several records match. Use a longer ID prefix.",
-            )
-            .at(path);
-            failure.error.actual = Some(json!(ids));
-            failure
+            crate::views::ambiguous_reference(state, &ids, path, "Use a longer ID prefix.")
         }
     })
 }
@@ -2665,13 +2659,7 @@ pub(crate) fn resolve_any_subject(
         )
         .at("/on"),
         ResolveError::Ambiguous(ids) => {
-            let mut failure = Failure::new(
-                ErrorCode::AmbiguousReference,
-                "Several records match. Use a longer ID prefix.",
-            )
-            .at("/on");
-            failure.error.actual = Some(json!(ids));
-            failure
+            crate::views::ambiguous_reference(state, &ids, "/on", "Use a longer ID prefix.")
         }
     })
 }

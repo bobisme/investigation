@@ -33,12 +33,12 @@ tags:
 | Recorded | 2026-11-28T00:29:03.285544870Z by `agent:scenario-b` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 3, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c` |
 
 ## Summary
 
-- Claim: No improvement was detected\, under a failed monitor and a cut\-short window\.
+- Claim: No improvement was detected, under a failed monitor and a cut-short window.
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `current`)
 - Caveat: none recorded
@@ -48,7 +48,7 @@ tags:
 - Effective disposition: `current` (recorded lifecycle `current`)
 - Subject: [[Cases/case-1bg/Hypotheses/hyp-3ej|Optimization A (arena reuse) lowers p99 by a decision-relevant amount on the 1.9 build.]] revision 1
 - Relation: `inconclusive`: the evidence does not settle the relation
-- Rationale: No improvement was detected\, under a failed monitor and a cut\-short window\.
+- Rationale: No improvement was detected, under a failed monitor and a cut-short window.
 - Evidence:
   - [[Cases/case-1bg/Observations/obs-2xe|Measured 22.6 ms]] revision 2, `active` (effective `current`)
   - [[Cases/case-1bg/Observations/obs-32c|Measured 21.4 ms]] revision 2, `active` (effective `current`)
@@ -59,10 +59,10 @@ tags:
 
 Advisory, rule version `measurement-flags.v1`: a flag never blocks recording or changes validity.
 
-- `measurement.quantile_below_order_statistic_bound`: The 0\.99 quantile rests on 40 recorded samples\. A distribution\-free 95\% order\-statistic upper bound on it needs at least 299 samples \(the smallest n with level\^n \<\= 0\.05\)\, so this count cannot support one\. This is arithmetic on the recorded count\, not a universal sample floor\.
-- `measurement.flat_samples`: The raw samples are a flat array without repetition level \(build\, process\, iteration\) or acquisition order\, so they are unable to support a variance analysis across repetition levels\.
-- `measurement.quantile_below_order_statistic_bound`: The 0\.99 quantile rests on 40 recorded samples\. A distribution\-free 95\% order\-statistic upper bound on it needs at least 299 samples \(the smallest n with level\^n \<\= 0\.05\)\, so this count cannot support one\. This is arithmetic on the recorded count\, not a universal sample floor\.
-- `measurement.flat_samples`: The raw samples are a flat array without repetition level \(build\, process\, iteration\) or acquisition order\, so they are unable to support a variance analysis across repetition levels\.
+- `measurement.quantile_below_order_statistic_bound`: The 0.99 quantile rests on 40 recorded samples. A distribution-free 95\% order-statistic upper bound on it needs at least 299 samples \(the smallest n with level\^n \<\= 0.05\), so this count cannot support one. This is arithmetic on the recorded count, not a universal sample floor.
+- `measurement.flat_samples`: The raw samples are a flat array without repetition level \(build, process, iteration\) or acquisition order, so they are unable to support a variance analysis across repetition levels.
+- `measurement.quantile_below_order_statistic_bound`: The 0.99 quantile rests on 40 recorded samples. A distribution-free 95\% order-statistic upper bound on it needs at least 299 samples \(the smallest n with level\^n \<\= 0.05\), so this count cannot support one. This is arithmetic on the recorded count, not a universal sample floor.
+- `measurement.flat_samples`: The raw samples are a flat array without repetition level \(build, process, iteration\) or acquisition order, so they are unable to support a variance analysis across repetition levels.
 
 ## Typed links
 

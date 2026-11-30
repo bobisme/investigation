@@ -33,12 +33,12 @@ tags:
 | Recorded | 2026-11-27T23:12:20.981669079Z by `agent:scenario-d` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 4, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 52, head `sha256:8c49e74a16bc39d3aea62216e698a0a26767aa66798fba8e9a643e7cb5d53b64` |
 
 ## Summary
 
-- Claim: The specification\, a trade article and a blog all state 64 frames\.
+- Claim: The specification, a trade article and a blog all state 64 frames.
 - Applicability: not recorded
 - Effective state: `needs_review` (recorded lifecycle `current`)
 - Caveat: `needs_review` because of `withdrawn` at [[Cases/case-dyt/Sources/src-3v7|primary-specification.txt / primary-specification.txt]] revision 3, reached through `evidence_refs` (3 steps)
@@ -48,7 +48,7 @@ tags:
 - Effective disposition: `needs_review` (recorded lifecycle `current`)
 - Subject: [[Cases/case-dyt/Hypotheses/hyp-2as|The window at build 3.1.4 is 64 frames.]] revision 1
 - Relation: `supports`: the evidence is more expected if the subject holds
-- Rationale: The specification\, a trade article and a blog all state 64 frames\.
+- Rationale: The specification, a trade article and a blog all state 64 frames.
 - Evidence:
   - [[Cases/case-dyt/Observations/obs-gwp|row 4 Maximum unacknowledged frame window .......... 64 frames]] revision 2, `active` (effective `needs_review`)
   - [[Cases/case-dyt/Observations/obs-3hn|the relay accepts a maximum unacknowledged frame window of 64 frames]] revision 2, `active` (effective `current`)
@@ -78,5 +78,5 @@ This record cites no evidence selector.
 
 ## Next action or blocker
 
-- Gap `stale_due_to_revision`: Effective freshness is current \/ needs\_review\: withdrawn\: src\-3v7 r3 via assess\-19v evidence\_refs \-\> obs\-gwp basis\.artifact\_ref \-\> art\-2yx source\. Suggested operation: `assessment.supersede`. Rule `freshness.needs_review`.
+- Gap `stale_due_to_revision`: Effective freshness is current / needs\_review: withdrawn: src-3v7 r3 via assess-19v evidence\_refs -\> obs-gwp basis.artifact\_ref -\> art-2yx source. Suggested operation: `assessment.supersede`. Rule `freshness.needs_review`.
 - Blocker: the effective state is `needs_review`; review the caveats above before relying on this record.

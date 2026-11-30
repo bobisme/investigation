@@ -32,12 +32,12 @@ tags:
 | Recorded | 2026-11-28T00:29:05.806519259Z by `agent:scenario-b` |
 | Classification | internal (effective) |
 | Inherited trust | `unknown` (declared inputs 4, session reads 0, revisions without a session 3) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c` |
 
 ## Summary
 
-- Claim: Decide whether the regression is repeatable and whether it follows the allocator\.
+- Claim: Decide whether the regression is repeatable and whether it follows the allocator.
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `frozen`)
 - Caveat: none recorded
@@ -45,32 +45,32 @@ tags:
 ## Plan
 
 - Mode: `confirmatory`; lifecycle `frozen`: the plan was fixed before its results and cannot be edited
-- Purpose: Decide whether the regression is repeatable and whether it follows the allocator\.
-- Method: Three interleaved repeat pairs\, then the allocator alone reverted on marlin\-1\.9\.
+- Purpose: Decide whether the regression is repeatable and whether it follows the allocator.
+- Method: Three interleaved repeat pairs, then the allocator alone reverted on marlin-1.9.
 - Question: [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] revision 1
 - Plan digest: `sha256:4e578d63fdd0b981c5b3c020f5993688b48e2083d362889ab6d6a3545b90f04a`
 - Desired observations:
   - p99 per capture with its sample count and attempt counts
 - Controls:
-  - Same workload and read90\-write10 mix
-  - 30 s warm\-up and 120 s window
-  - Open\-loop load timed from intended send
-  - Debug logging off and monitor self\-check passing
+  - Same workload and read90-write10 mix
+  - 30 s warm-up and 120 s window
+  - Open-loop load timed from intended send
+  - Debug logging off and monitor self-check passing
   - At least 299 samples per capture
   - Interleaved order
 - Limits:
-  - Stop after three pairs and one revert pair\.
+  - Stop after three pairs and one revert pair.
 - Warnings: none
 - Prior exposure: seen
-- Evidence holdout boundary: Only captures produced after this plan is frozen\.
+- Evidence holdout boundary: Only captures produced after this plan is frozen.
 - Prior exposure: seen
-- Stop-analysis rule: Analyse after all four pairs\; no early stop\.
+- Stop-analysis rule: Analyse after all four pairs; no early stop.
 
 ### Predictions
 
-- If [[Cases/case-1bg/Hypotheses/hyp-2y9|The slab-v2 allocator change raises Ledgerd p99 on this workload.]] revision 1 holds: The p99 gap closes when only the allocator is reverted on marlin\-1\.9\.
-- If [[Cases/case-1bg/Hypotheses/hyp-2uh|A Marlin 1.9 change other than the allocator raises p99 on this workload.]] revision 1 holds: The p99 gap persists when only the allocator is reverted on marlin\-1\.9\.
-- If [[Cases/case-1bg/Hypotheses/hyp-3ej|Optimization A (arena reuse) lowers p99 by a decision-relevant amount on the 1.9 build.]] revision 1 holds: Not tested\: optimization A is not run in this plan\, so no outcome bears on it\.
+- If [[Cases/case-1bg/Hypotheses/hyp-2y9|The slab-v2 allocator change raises Ledgerd p99 on this workload.]] revision 1 holds: The p99 gap closes when only the allocator is reverted on marlin-1.9.
+- If [[Cases/case-1bg/Hypotheses/hyp-2uh|A Marlin 1.9 change other than the allocator raises p99 on this workload.]] revision 1 holds: The p99 gap persists when only the allocator is reverted on marlin-1.9.
+- If [[Cases/case-1bg/Hypotheses/hyp-3ej|Optimization A (arena reuse) lowers p99 by a decision-relevant amount on the 1.9 build.]] revision 1 holds: Not tested: optimization A is not run in this plan, so no outcome bears on it.
 
 ### Runs
 

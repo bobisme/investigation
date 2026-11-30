@@ -22,5 +22,5 @@ What each question is for and how far it is answered. One row per question, in c
 
 | Question | Status | Decision relevance | Bounded answer | Next discriminator |
 |---|---|---|---|---|
-| [[Cases/case-dyt/Questions/q-1w5\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] | `answered` | importance `high`; no decision cites it | conditional\: 48 frames for build 3\.1\.4 if erratum E\-3\.1\-004 remains in effect an… | no open gap names it |
+| [[Cases/case-dyt/Questions/q-1w5\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] | `answered` | importance `high`; no decision cites it | conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect an… | no open gap names it |
 | [[Cases/case-dyt/Questions/q-3gk\|Has the frame limit been measured on a build of the named edition?]] | `open` | importance `high`; no decision cites it | none recorded | no open gap names it |

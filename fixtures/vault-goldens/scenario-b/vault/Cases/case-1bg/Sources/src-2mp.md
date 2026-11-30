@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: tidepool\-bench run baseline\-optimization\-a envelope
+- Claim: tidepool-bench run baseline-optimization-a envelope
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -51,20 +51,20 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 |---|---|
 | Channel | `producer` |
 | Acquired at | `2026-11-28T00:29:00.262543338Z` (offset `+00:00`, clock `unverified`) |
-| Method | producer\-run envelope snapshot |
-| Context | optimization\-a latency capture |
-| Environment | \{\"machine\"\:\"fixture\-host\-1\"\,\"revision\"\:\"marlin\-1\.9\"\,\"warmup\_s\"\:\"5\"\,\"workload\"\:\"ledgerd\-mixed\-requests\"\,\"workload\_mix\"\:\"read70\-write30\"\} |
-| Producer | tidepool\-bench 0\.4\.0 \(fixture\-a\) |
+| Method | producer-run envelope snapshot |
+| Context | optimization-a latency capture |
+| Environment | \{"machine":"fixture-host-1","revision":"marlin-1.9","warmup\_s":"5","workload":"ledgerd-mixed-requests","workload\_mix":"read70-write30"\} |
+| Producer | tidepool-bench 0.4.0 \(fixture-a\) |
 | Publisher | not recorded |
-| Identity | tidepool\-bench run baseline\-optimization\-a envelope |
+| Identity | tidepool-bench run baseline-optimization-a envelope |
 | Access | `local_only` |
 | Acquisition key | namespace `tidepool-bench`, external ID `baseline-optimization-a`, item `envelope` |
 | Description digest | `sha256:7fa14a0c2df38b4a5d99d5aef7b46a01b55d359b3a68c25608eb4d8cfe6f814e` |
 
 ### Verification limits
 
-- Every producer statement in this envelope is an attributed claim\; ingest verified none of them\.
-- Single synthetic workload\; not a production profile\.
+- Every producer statement in this envelope is an attributed claim; ingest verified none of them.
+- Single synthetic workload; not a production profile.
 
 ## Source assessment
 

@@ -32,12 +32,12 @@ tags:
 | Recorded | 2026-11-27T23:12:01.584819795Z by `agent:timeout-fixture` |
 | Classification | internal (effective) |
 | Inherited trust | `unknown` (declared inputs 0, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 30, head `sha256:02d8a71c5f1c3570d7be6531ff3f05b4e4e468e1e7a7c9346dcc9b6ebe88342f` |
 
 ## Summary
 
-- Claim: Which factor explains the connection\-hold overshoot in the retained workload\?
+- Claim: Which factor explains the connection-hold overshoot in the retained workload?
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `open`)
 - Caveat: none recorded

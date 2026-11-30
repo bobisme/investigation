@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: tidepool\-stats run practical\-equivalence\-interval\-crosses\-band \.\/output\.json
+- Claim: tidepool-stats run practical-equivalence-interval-crosses-band ./output.json
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -52,11 +52,11 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 | Channel | `local_file` |
 | Acquired at | `2026-11-28T00:29:01.602702365Z` (offset `+00:00`, clock `unverified`) |
 | Method | local byte snapshot |
-| Context | original\-output declared by the producer run |
+| Context | original-output declared by the producer run |
 | Environment | not recorded |
-| Producer | tidepool\-stats 0\.2\.0 \(fixture\-a\) |
+| Producer | tidepool-stats 0.2.0 \(fixture-a\) |
 | Publisher | not recorded |
-| Identity | tidepool\-stats run practical\-equivalence\-interval\-crosses\-band \.\/output\.json |
+| Identity | tidepool-stats run practical-equivalence-interval-crosses-band ./output.json |
 | Access | `local_only` |
 | Acquisition key | namespace `tidepool-stats`, external ID `practical-equivalence-interval-crosses-band`, item `artifact:output.json` |
 | Description digest | `sha256:f3acdf1cd686549722a9892f9c1e615ba35bb874b335c70856126cb3c6c1ca7d` |

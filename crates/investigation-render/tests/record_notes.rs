@@ -367,7 +367,7 @@ fn every_kind_renders_with_typed_sections_and_links_both_ways() {
         standing,
         &format!("[[{}|", target(case, fixture.observation)),
     );
-    has(standing, "Exhaustion follows the hold \\=\\=hl\\=\\=\\.");
+    has(standing, "Exhaustion follows the hold \\=\\=hl\\=\\=.");
     let reviews = vault::section(&factor, "Reviews and objections").unwrap();
     has(
         reviews,
@@ -394,7 +394,7 @@ fn every_kind_renders_with_typed_sections_and_links_both_ways() {
     );
     has(
         standing,
-        "evidence `less_expected` under this hypothesis. A scheduler delay would not drain the pool\\.",
+        "evidence `less_expected` under this hypothesis. A scheduler delay would not drain the pool.",
     );
     has(standing, ": as a contradicting record");
 
@@ -408,7 +408,7 @@ fn every_kind_renders_with_typed_sections_and_links_both_ways() {
     has(body, "- Rival expectations:\n  - [[");
     has(
         body,
-        "- Confidence: `moderate`. One capture\\.\n  - Limitation: No control run\\.",
+        "- Confidence: `moderate`. One capture.\n  - Limitation: No control run.",
     );
     assert!(vault::property(&assessment, "inv_disposition").is_some());
 
@@ -487,7 +487,7 @@ fn every_kind_renders_with_typed_sections_and_links_both_ways() {
     );
     has(
         body,
-        "- Gaps identified:\n  - No control capture \\[\\[Other\\]\\]\\.",
+        "- Gaps identified:\n  - No control capture \\[\\[Other\\]\\].",
     );
     has(
         body,
@@ -517,7 +517,7 @@ fn every_kind_renders_with_typed_sections_and_links_both_ways() {
     has(&annotation, "an annotation is commentary, not evidence");
     has(
         &annotation,
-        "- Text: Check the pool size \\%\\%c\\%\\% next\\.",
+        "- Text: Check the pool size \\%\\%c\\%\\% next.",
     );
     let cited_by = factor.split("### Cited by").nth(1).unwrap();
     has(

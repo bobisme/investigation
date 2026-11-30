@@ -924,13 +924,7 @@ fn resolve(replay: &CaseReplay, selector: &str, records: Vec<String>) -> Result<
         .at("/id")
         .with_argv(records),
         ResolveError::Ambiguous(candidates) => {
-            let mut failure = Failure::new(
-                ErrorCode::AmbiguousReference,
-                "Several records match. Use a full ID.",
-            )
-            .at("/id");
-            failure.error.actual = Some(json!(candidates));
-            failure
+            crate::views::ambiguous_reference(&replay.state, &candidates, "/id", "Use a full ID.")
         }
     })
 }
@@ -1076,18 +1070,19 @@ fn text(view: &Value) -> String {
         if let Some(level) = node["inherited_trust"]["level"].as_str() {
             entry.push_str(&format!("  inherited trust {level}"));
         }
-        if let Some(read) = node["evidence"]["evidence_read"]
-            .get("argv")
-            .or_else(|| node["bytes"]["evidence_read"].get("argv"))
-            .and_then(Value::as_array)
-        {
-            let argv: Vec<String> = read
+        let read = if node["evidence"]["evidence_read"].is_object() {
+            &node["evidence"]["evidence_read"]
+        } else {
+            &node["bytes"]["evidence_read"]
+        };
+        if let Some(argv) = read.get("argv").and_then(Value::as_array) {
+            let argv: Vec<String> = argv
                 .iter()
                 .filter_map(|part| part.as_str().map(str::to_owned))
                 .collect();
             entry.push_str(&format!(
-                "\n{indent}  read: {} < selector",
-                display_argv(&argv)
+                "\n{indent}  read: {}",
+                runnable_read(&argv, &read["stdin"])
             ));
         }
         lines.push(entry);
@@ -1129,9 +1124,92 @@ fn text(view: &Value) -> String {
     lines.join("\n")
 }
 
+/// A source read the reader can paste (bn-wp1b): a whole or line selector
+/// becomes `--whole` or `--lines`; any other selector is piped as its JSON
+/// request. JSON keeps the argv and its stdin request unchanged.
+fn runnable_read(argv: &[String], stdin: &Value) -> String {
+    let mut base: Vec<String> = Vec::with_capacity(argv.len());
+    let mut parts = argv.iter();
+    while let Some(part) = parts.next() {
+        match part.as_str() {
+            "--selector-file" | "--format" => {
+                parts.next();
+            }
+            _ => base.push(part.clone()),
+        }
+    }
+    let selector = &stdin["selector"];
+    let lines = |start: &Value, end: &Value| match (start.as_u64(), end.as_u64()) {
+        (Some(start), Some(end)) if end > start => Some(format!("{start}-{end}")),
+        (Some(start), _) => Some(start.to_string()),
+        _ => None,
+    };
+    match selector["type"].as_str() {
+        Some("whole") => {
+            base.push("--whole".to_owned());
+            display_argv(&base)
+        }
+        Some("text_lines") => match lines(&selector["start_line"], &selector["end_line"]) {
+            Some(range) => {
+                base.extend(["--lines".to_owned(), range]);
+                display_argv(&base)
+            }
+            None => piped(&base, stdin),
+        },
+        _ => piped(&base, stdin),
+    }
+}
+
+fn piped(base: &[String], stdin: &Value) -> String {
+    let mut argv = base.to_vec();
+    argv.extend(["--selector-file".to_owned(), "-".to_owned()]);
+    format!(
+        "printf '%s' '{}' | {}",
+        stdin.to_string().replace('\'', "'\\''"),
+        display_argv(&argv)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_read_hint_is_a_runnable_command() {
+        let argv: Vec<String> = [
+            "investigation",
+            "source",
+            "read",
+            "art-1",
+            "--selector-file",
+            "-",
+            "--format",
+            "json",
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        let whole = json!({"selector":{"type":"whole"}});
+        assert_eq!(
+            runnable_read(&argv, &whole),
+            "investigation source read art-1 --whole"
+        );
+        let lines = json!({"selector":{"type":"text_lines","start_line":3,"end_line":5}});
+        assert_eq!(
+            runnable_read(&argv, &lines),
+            "investigation source read art-1 --lines 3-5"
+        );
+        let one = json!({"selector":{"type":"text_lines","start_line":7,"end_line":7}});
+        assert_eq!(
+            runnable_read(&argv, &one),
+            "investigation source read art-1 --lines 7"
+        );
+        let bytes = json!({"selector":{"type":"byte_range","start":0,"end":4}});
+        assert_eq!(
+            runnable_read(&argv, &bytes),
+            "printf '%s' '{\"selector\":{\"end\":4,\"start\":0,\"type\":\"byte_range\"}}' \
+             | investigation source read art-1 --selector-file -"
+        );
+    }
 
     fn id(kind: &str, n: u32) -> Id {
         format!("{kind}-{n:012}").parse().unwrap()

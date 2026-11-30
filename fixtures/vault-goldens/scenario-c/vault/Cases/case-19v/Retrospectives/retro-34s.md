@@ -34,7 +34,7 @@ tags:
 | Recorded | 2026-11-27T23:12:17.968095790Z by `agent:scenario-c` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 3, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 46, head `sha256:a55dbac2575d97dd2519ade966fe846aac2af479ed4fa1978cc38aa259138514` |
 
 ## Summary
@@ -57,7 +57,7 @@ tags:
 
 ### Effective steps
 
-- Retained and checked the recovery\-time source (support [[Cases/case-19v/Observations/obs-255|Measured 110 seconds]])
+- Retained and checked the recovery-time source (support [[Cases/case-19v/Observations/obs-255|Measured 110 seconds]])
 
 ### Invalid or misleading steps
 
@@ -65,8 +65,8 @@ None recorded: No invalid test result was promoted
 
 ### Residual unknowns
 
-- Independent zero\-loss verification and peak\-traffic costs remain unavailable
-- The revised 60\-second threshold requires a fresh comparison
+- Independent zero-loss verification and peak-traffic costs remain unavailable
+- The revised 60-second threshold requires a fresh comparison
 
 ### Lessons
 

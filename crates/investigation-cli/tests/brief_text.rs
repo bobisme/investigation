@@ -87,6 +87,9 @@ fn argv_text(argv: &Value) -> String {
         })
         .collect::<Vec<_>>()
         .join(" ")
+        // Text drops a suggested command's trailing --format json (bn-wp1b).
+        .trim_end_matches(" --format json")
+        .to_owned()
 }
 
 /// The text rules every brief and full show shares: no line is JSON, the
@@ -402,7 +405,9 @@ fn scenario_a_text_is_id_first_keeps_labels_and_limits_and_ends_with_next() {
                 next.contains(&format!(" show {id} --depth full ")),
                 "{next}"
             );
-            assert!(next.ends_with(" --format json"), "{next}");
+            // Text suggests the text form of the read (bn-wp1b).
+            assert!(!next.ends_with(" --format json"), "{next}");
+            assert!(next.contains(" --head-hash sha256:"), "{next}");
         }
     }
 }
@@ -467,7 +472,7 @@ gaps  slice-next.v2  blocked_by_quality 0  deferred 0  ready_to_analyze 0  requi
 Limit: A detected structural gap is not proof that an unrecorded explanation exists.
 Limit: Zero detected gaps means no gap was emitted by this rule version; it does not mean the investigation is complete.
 Limit: Rules inspect committed typed fields only and never emit tests, scores, shell commands, or external execution.
-Next: investigation --workspace {workspace} --case {case} show {case} --depth full --snapshot 1 --head-hash {hash} --format json
+Next: investigation --workspace {workspace} --case {case} show {case} --depth full --snapshot 1 --head-hash {hash}
 ",
         workspace = workspace.display()
     );

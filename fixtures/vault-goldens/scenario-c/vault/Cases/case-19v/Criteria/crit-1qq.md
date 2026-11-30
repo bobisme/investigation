@@ -32,7 +32,7 @@ tags:
 | Recorded | 2026-11-27T23:12:17.533397611Z by `agent:scenario-c` |
 | Classification | internal (effective) |
 | Inherited trust | `unknown` (declared inputs 1, session reads 0, revisions without a session 2) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 46, head `sha256:a55dbac2575d97dd2519ade966fe846aac2af479ed4fa1978cc38aa259138514` |
 
 ## Summary
@@ -63,7 +63,7 @@ tags:
 ### Decisions
 
 - [[Cases/case-19v/Decisions/dec-33z|Chosen option: Retain database-backed queue (do-nothing baseline)]], `superseded`: hard condition: Independently verify the reported p95 and failure model; cites revision 1
-- [[Cases/case-19v/Decisions/dec-1au|Chosen option: Retain database-backed queue (do-nothing baseline)]], `proposed`: hard condition: Reassess 110 seconds against the stricter 60\-second limit
+- [[Cases/case-19v/Decisions/dec-1au|Chosen option: Retain database-backed queue (do-nothing baseline)]], `proposed`: hard condition: Reassess 110 seconds against the stricter 60-second limit
 
 ## Typed links
 

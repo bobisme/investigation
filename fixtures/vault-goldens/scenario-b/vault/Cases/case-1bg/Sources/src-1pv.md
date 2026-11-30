@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: tidepool\-bench run sequential\-order\-b\-second\-treatment envelope
+- Claim: tidepool-bench run sequential-order-b-second-treatment envelope
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -51,20 +51,20 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 |---|---|
 | Channel | `producer` |
 | Acquired at | `2026-11-28T00:29:00.898255979Z` (offset `+00:00`, clock `unverified`) |
-| Method | producer\-run envelope snapshot |
-| Context | b\-second\-treatment latency capture |
-| Environment | \{\"machine\"\:\"fixture\-host\-1\"\,\"revision\"\:\"marlin\-1\.9\"\,\"warmup\_s\"\:\"30\"\,\"workload\"\:\"ledgerd\-mixed\-requests\"\,\"workload\_mix\"\:\"read90\-write10\"\} |
-| Producer | tidepool\-bench 0\.4\.0 \(fixture\-a\) |
+| Method | producer-run envelope snapshot |
+| Context | b-second-treatment latency capture |
+| Environment | \{"machine":"fixture-host-1","revision":"marlin-1.9","warmup\_s":"30","workload":"ledgerd-mixed-requests","workload\_mix":"read90-write10"\} |
+| Producer | tidepool-bench 0.4.0 \(fixture-a\) |
 | Publisher | not recorded |
-| Identity | tidepool\-bench run sequential\-order\-b\-second\-treatment envelope |
+| Identity | tidepool-bench run sequential-order-b-second-treatment envelope |
 | Access | `local_only` |
 | Acquisition key | namespace `tidepool-bench`, external ID `sequential-order-b-second-treatment`, item `envelope` |
 | Description digest | `sha256:8b86caec8064b3a91ce46fb6b4a9082d86733ba8e3fdc02a1b38d9593d50c813` |
 
 ### Verification limits
 
-- Every producer statement in this envelope is an attributed claim\; ingest verified none of them\.
-- Run order was A then B with no interleaving or repeat\.
+- Every producer statement in this envelope is an attributed claim; ingest verified none of them.
+- Run order was A then B with no interleaving or repeat.
 
 ## Source assessment
 

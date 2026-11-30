@@ -62,10 +62,10 @@ No quoted text is recorded. The selector names the exact bytes, which stay in th
 ## Observation limits
 
 - Validity: `unknown`
-- Extraction method: Producer\-reported nearest\-rank p99 of the retained capture\, checked against the retained samples
+- Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples
 - Evidence kind: `observational`
 - Observed at (claimed): not recorded
-- Limitation: Single synthetic workload\; not a production profile\.
+- Limitation: Single synthetic workload; not a production profile.
 
 ## Evidentiary use
 

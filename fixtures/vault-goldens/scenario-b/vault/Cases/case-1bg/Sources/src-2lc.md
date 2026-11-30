@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: tidepool\-bench run negative\-short\-window\-control\-short \.\/output\.json
+- Claim: tidepool-bench run negative-short-window-control-short ./output.json
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -52,11 +52,11 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 | Channel | `local_file` |
 | Acquired at | `2026-11-28T00:29:00.452539084Z` (offset `+00:00`, clock `unverified`) |
 | Method | local byte snapshot |
-| Context | original\-output declared by the producer run |
+| Context | original-output declared by the producer run |
 | Environment | not recorded |
-| Producer | tidepool\-bench 0\.4\.0 \(fixture\-a\) |
+| Producer | tidepool-bench 0.4.0 \(fixture-a\) |
 | Publisher | not recorded |
-| Identity | tidepool\-bench run negative\-short\-window\-control\-short \.\/output\.json |
+| Identity | tidepool-bench run negative-short-window-control-short ./output.json |
 | Access | `local_only` |
 | Acquisition key | namespace `tidepool-bench`, external ID `negative-short-window-control-short`, item `artifact:output.json` |
 | Description digest | `sha256:9164f3fe411087a670f88a8545a2f19266b5382bbf7db2c209b67bbba1242b0d` |

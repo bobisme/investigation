@@ -33,12 +33,12 @@ tags:
 | Recorded | 2026-11-27T23:12:22.544484948Z by `agent:scenario-d` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 4, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 52, head `sha256:8c49e74a16bc39d3aea62216e698a0a26767aa66798fba8e9a643e7cb5d53b64` |
 
 ## Summary
 
-- Claim: Erratum for Edition 3\.1 sets 48 frames\; the bench test stalled above 48 on one unit of another 3\.1 build\.
+- Claim: Erratum for Edition 3.1 sets 48 frames; the bench test stalled above 48 on one unit of another 3.1 build.
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `current`)
 - Caveat: none recorded
@@ -48,13 +48,13 @@ tags:
 - Effective disposition: `current` (recorded lifecycle `current`)
 - Subject: [[Cases/case-dyt/Hypotheses/hyp-13w|The window at build 3.1.4 is 48 frames.]] revision 1
 - Relation: `supports`: the evidence is more expected if the subject holds
-- Rationale: Erratum for Edition 3\.1 sets 48 frames\; the bench test stalled above 48 on one unit of another 3\.1 build\.
+- Rationale: Erratum for Edition 3.1 sets 48 frames; the bench test stalled above 48 on one unit of another 3.1 build.
 - Evidence:
   - [[Cases/case-dyt/Observations/obs-ehm|the maximum unacknowledged frame window for Edition 3.1 is 48]] revision 2, `active` (effective `current`)
   - [[Cases/case-dyt/Observations/obs-1lb|the sender stalled in every run once 56 frames were]] revision 3, `active` (effective `current`)
 - Assumptions: none cited
 - Rival expectations:
-  - [[Cases/case-dyt/Hypotheses/hyp-2as|The window at build 3.1.4 is 64 frames.]] revision 1: `less_expected`. A 64\-frame window predicts neither the correction nor a stall at 56 frames\.
+  - [[Cases/case-dyt/Hypotheses/hyp-2as|The window at build 3.1.4 is 64 frames.]] revision 1: `less_expected`. A 64-frame window predicts neither the correction nor a stall at 56 frames.
 
 ## Typed links
 

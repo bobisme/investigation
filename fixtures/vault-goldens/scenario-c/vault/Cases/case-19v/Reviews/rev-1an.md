@@ -37,7 +37,7 @@ tags:
 | Recorded | 2026-11-27T23:12:16.319475693Z by `agent:scenario-c` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 34, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 46, head `sha256:a55dbac2575d97dd2519ade966fe846aac2af479ed4fa1978cc38aa259138514` |
 
 ## Summary
@@ -135,5 +135,5 @@ This record cites no evidence selector.
 
 ## Next action or blocker
 
-- Gap `stale_due_to_revision`: A Review read\-set contains revisions that have since changed in a way its reader must recheck\. Suggested operation: `review.submit`. Rule `review.stale_read_set`.
+- Gap `stale_due_to_revision`: A Review read-set contains revisions that have since changed in a way its reader must recheck. Suggested operation: `review.submit`. Rule `review.stale_read_set`.
 - Blocker: the effective state is `needs_review`; review the caveats above before relying on this record.

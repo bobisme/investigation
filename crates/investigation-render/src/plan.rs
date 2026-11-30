@@ -98,7 +98,11 @@ use crate::{
 /// v29: no new layout; the gap rules moved to `slice-gaps.v2` (ADR 0023), so
 /// the Epistemic Frontier names that version and Observation notes list
 /// `observation.validity_context_missing` only on measurements.
-pub const RENDERER_VERSION: &str = "inv.vault-renderer.v29";
+/// v30 (bn-wp1b): no new layout; prose escapes only the marks that can open
+/// markup (`? , ; ' " /` stay bare, `:` unless doubled, `. - +` except at
+/// the start), and a source identity `NAME / PATH` names its file once when
+/// the path is the name or ends with it.
+pub const RENDERER_VERSION: &str = "inv.vault-renderer.v30";
 
 const MAX_PATH_BYTES: usize = 1024;
 const MAX_COMPONENT_BYTES: usize = 255;

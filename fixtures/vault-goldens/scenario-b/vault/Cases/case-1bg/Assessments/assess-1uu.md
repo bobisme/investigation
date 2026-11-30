@@ -33,12 +33,12 @@ tags:
 | Recorded | 2026-11-28T00:29:06.520067338Z by `agent:scenario-b` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 4, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c` |
 
 ## Summary
 
-- Claim: Warm\-up \(30 s against 5 s\) and workload mix differ\, so the p99 difference is not attributable to optimization A\.
+- Claim: Warm-up \(30 s against 5 s\) and workload mix differ, so the p99 difference is not attributable to optimization A.
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `current`)
 - Caveat: none recorded
@@ -48,7 +48,7 @@ tags:
 - Effective disposition: `current` (recorded lifecycle `current`)
 - Subject: [[Cases/case-1bg/Hypotheses/hyp-3ej|Optimization A (arena reuse) lowers p99 by a decision-relevant amount on the 1.9 build.]] revision 1
 - Relation: `inconclusive`: the evidence does not settle the relation
-- Rationale: Warm\-up \(30 s against 5 s\) and workload mix differ\, so the p99 difference is not attributable to optimization A\.
+- Rationale: Warm-up \(30 s against 5 s\) and workload mix differ, so the p99 difference is not attributable to optimization A.
 - Evidence:
   - [[Cases/case-1bg/Observations/obs-24b|Measured 55.3 ms]] revision 2, `active` (effective `current`)
   - [[Cases/case-1bg/Observations/obs-2oz|Measured 40.4 ms]] revision 2, `active` (effective `current`)
@@ -60,7 +60,7 @@ tags:
 
 Advisory, rule version `measurement-flags.v1`: a flag never blocks recording or changes validity.
 
-- `measurement.compared_warmup_differs`: The compared measurements differ in warm\-up period\; settling effects are a possible confounder\. They are not treated as comparable on this field without a recorded reason\. See [[Cases/case-1bg/Observations/obs-24b|Measured 55.3 ms]] revision 2. See [[Cases/case-1bg/Observations/obs-2oz|Measured 40.4 ms]] revision 2.
+- `measurement.compared_warmup_differs`: The compared measurements differ in warm-up period; settling effects are a possible confounder. They are not treated as comparable on this field without a recorded reason. See [[Cases/case-1bg/Observations/obs-24b|Measured 55.3 ms]] revision 2. See [[Cases/case-1bg/Observations/obs-2oz|Measured 40.4 ms]] revision 2.
 
 ## Typed links
 
@@ -84,4 +84,4 @@ This record cites no evidence selector.
 
 ## Next action or blocker
 
-- Gap `ready_to_analyze`: The compared measurements differ in warm\-up period\; settling effects are a possible confounder\. They are not treated as comparable on this field without a recorded reason\. Rule `measurement.compared_warmup_differs`.
+- Gap `ready_to_analyze`: The compared measurements differ in warm-up period; settling effects are a possible confounder. They are not treated as comparable on this field without a recorded reason. Rule `measurement.compared_warmup_differs`.

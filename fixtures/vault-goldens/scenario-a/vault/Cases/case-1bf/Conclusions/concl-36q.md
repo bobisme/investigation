@@ -33,13 +33,13 @@ tags:
 | Recorded | 2026-11-27T23:12:02.489719928Z by `agent:timeout-fixture` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 5, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 30, head `sha256:02d8a71c5f1c3570d7be6531ff3f05b4e4e468e1e7a7c9346dcc9b6ebe88342f` |
 
 ## Summary
 
-- Claim: Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts\.
-- Applicability: Synthetic build family build\-7c2a\, sampled burst workload and route only\.
+- Claim: Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.
+- Applicability: Synthetic build family build-7c2a, sampled burst workload and route only.
 - Effective state: `current` (recorded lifecycle `candidate`)
 - Caveat: none recorded
 
@@ -47,12 +47,12 @@ tags:
 
 - Effective disposition: `candidate` (recorded lifecycle `candidate`)
 - Strongest outstanding objection: none open on this record or its basis
-- Scope: Synthetic build family build\-7c2a\, sampled burst workload and route only\.
-- Significance: Release the connection before awaiting the callback in this bounded workload\.
+- Scope: Synthetic build family build-7c2a, sampled burst workload and route only.
+- Significance: Release the connection before awaiting the callback in this bounded workload.
 - Validating review: none accepted; this claim is not validated (submitted reviews are listed below)
 - Caveats:
-  - The scheduler may contribute\; the incompatible\-build trial cannot isolate its effect\.
-  - These synthetic captures do not establish release behavior in production\.
+  - The scheduler may contribute; the incompatible-build trial cannot isolate its effect.
+  - These synthetic captures do not establish release behavior in production.
 
 ### Contradicting records
 
@@ -100,4 +100,4 @@ This record cites no evidence selector.
 
 ## Next action or blocker
 
-- Gap `requires_source`: A causal Conclusion names causal factors but records no acknowledged rival account or contradiction reference\. Suggested operation: `hypothesis.create`. Rule `conclusion.causal_claim_without_rival_account`.
+- Gap `requires_source`: A causal Conclusion names causal factors but records no acknowledged rival account or contradiction reference. Suggested operation: `hypothesis.create`. Rule `conclusion.causal_claim_without_rival_account`.

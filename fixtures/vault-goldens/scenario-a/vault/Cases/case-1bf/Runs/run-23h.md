@@ -35,15 +35,15 @@ tags:
 
 ## Summary
 
-- Claim: Inspect trace with an unmapped\, jumping clock
+- Claim: Inspect trace with an unmapped, jumping clock
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
 
 ## Run
 
-- Intent: `exploration` Inspect trace with an unmapped\, jumping clock
-- Producer (as reported, not verified): agent\:synthetic\-fixture
+- Intent: `exploration` Inspect trace with an unmapped, jumping clock
+- Producer (as reported, not verified): agent:synthetic-fixture
 - Environment: Unaligned wall clock
 - Execution status: `completed`
 - Evidence completeness: `complete`

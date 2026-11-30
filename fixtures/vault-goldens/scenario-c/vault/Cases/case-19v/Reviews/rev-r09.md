@@ -37,12 +37,12 @@ tags:
 | Recorded | 2026-11-27T23:12:17.390024483Z by `agent:scenario-c` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 16, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 46, head `sha256:a55dbac2575d97dd2519ade966fe846aac2af479ed4fa1978cc38aa259138514` |
 
 ## Summary
 
-- Claim: Read each audit finding against the accepted decision\'s comparisons and conditions\.
+- Claim: Read each audit finding against the accepted decision's comparisons and conditions.
 - Applicability: not recorded
 - Effective state: `needs_review` (recorded lifecycle `submitted`)
 - Caveat: `needs_review` because of `material_revision` at [[Cases/case-19v/Criteria/crit-1qq|Recovery time after acknowledged enqueue]] revision 2, reached through `read_set` (2 steps)
@@ -58,44 +58,44 @@ tags:
   - The subject is now at revision 3; see the freshness above for whether that change matters.
 - Verdict: `gaps_identified`
 - Status: `submitted`
-- Method: Read each audit finding against the accepted decision\'s comparisons and conditions\.
+- Method: Read each audit finding against the accepted decision's comparisons and conditions.
 - Context isolation: `fresh_context_unblinded`
 - Basis: 10 exact revisions read, reflecting sequence 42
 - Audited snapshot: sequence 42, head `sha256:9fa59359a9d45c9690e931402540abd08f1d282fb7c43ae9fbbbc701eb857a7d`
-- Scope examined: The accepted decision\, its comparison cells\, criteria and the traffic assumption\.
+- Scope examined: The accepted decision, its comparison cells, criteria and the traffic assumption.
 - Checks considered:
-  - case\.collection\_without\_consequence
-  - case\.material\_closure\_without\_current\_retrospective
-  - case\.ready\_to\_close\_without\_retrospective
-  - causal\.failure\_only\_selection
-  - causal\.observational\_only\_support
-  - closure\.answered\_without\_current\_conclusion
-  - comparability\.environment\_differs
-  - comparison\.unit\_mismatch
-  - conclusion\.causal\_claim\_without\_rival\_account
-  - conclusion\.known\_outcome\_reuse\_as\_prospective
-  - conclusion\.support\_not\_assessed\_against\_rival
-  - criterion\.hard\_unmeasured
-  - criterion\.weight\_without\_range
-  - decision\.accepted\_with\_unresolved\_hard\_cell
-  - decision\.preference\_without\_tradeoff
-  - empirical\.confirmatory\_basis\_incomplete
+  - case.collection\_without\_consequence
+  - case.material\_closure\_without\_current\_retrospective
+  - case.ready\_to\_close\_without\_retrospective
+  - causal.failure\_only\_selection
+  - causal.observational\_only\_support
+  - closure.answered\_without\_current\_conclusion
+  - comparability.environment\_differs
+  - comparison.unit\_mismatch
+  - conclusion.causal\_claim\_without\_rival\_account
+  - conclusion.known\_outcome\_reuse\_as\_prospective
+  - conclusion.support\_not\_assessed\_against\_rival
+  - criterion.hard\_unmeasured
+  - criterion.weight\_without\_range
+  - decision.accepted\_with\_unresolved\_hard\_cell
+  - decision.preference\_without\_tradeoff
+  - empirical.confirmatory\_basis\_incomplete
   - and 17 more
 - Gaps identified:
-  - The failure model behind the recovery trial is not stated for the alternatives\.
+  - The failure model behind the recovery trial is not stated for the alternatives.
 
 Zero gaps means none was identified within the examined scope, not that none exists.
 
 - Limitations:
-  - Recorded material only\; no trial was re\-run\.
+  - Recorded material only; no trial was re-run.
 - Evidence: none cited
 - Assumptions: none cited
 
 ### Reviewer context
 
-- Activity: Challenge the accepted decision after the audit\.
+- Activity: Challenge the accepted decision after the audit.
 - Saw the original claim: `true`; gathered new evidence: `false`
-- Dependence on the reviewed work: `shared`: The same retained synthetic trials\.
+- Dependence on the reviewed work: `shared`: The same retained synthetic trials.
 - Work kind: undeclared; read other reviews first: undeclared
 - Prior involvement: undeclared
 

@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: benchmark\-samples\.json
+- Claim: benchmark-samples.json
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -56,7 +56,7 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 | Environment | not recorded |
 | Producer | offline simulator |
 | Publisher | not recorded |
-| Identity | benchmark\-samples\.json |
+| Identity | benchmark-samples.json |
 | Access | `local_only` |
 | Acquisition key | none recorded: this ingest is its own acquisition |
 

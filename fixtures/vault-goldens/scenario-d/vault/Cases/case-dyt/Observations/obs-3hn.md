@@ -86,8 +86,8 @@ Where this claim comes from, as attributed judgments, separate from the Sources 
 
 The latest trace of each assessor is current; 1 trace is recorded.
 
-- `restates` [[Cases/case-dyt/Observations/obs-gwp|row 4 Maximum unacknowledged frame window .......... 64 frames]] revision 2 by `agent:scenario-d` at sequence 17, of revision 1: derived\_restatement passage of O1\-spec\-table\-7\-value\.
-  - Upstream source: primary\-specification\.txt
+- `restates` [[Cases/case-dyt/Observations/obs-gwp|row 4 Maximum unacknowledged frame window .......... 64 frames]] revision 2 by `agent:scenario-d` at sequence 17, of revision 1: derived\_restatement passage of O1-spec-table-7-value.
+  - Upstream source: primary-specification.txt
 
 ## Evidentiary use
 

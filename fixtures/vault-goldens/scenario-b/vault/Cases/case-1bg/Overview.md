@@ -35,18 +35,18 @@ tags:
 | Recorded | 2026-11-28T00:29:06.844820381Z by `agent:scenario-b` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 2, session reads 0, revisions without a session 2) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c` |
 
 ## Opening summary
 
-We are investigating [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] because it informs Whether to keep slab\-v2 and ship arena reuse on this workload. Our current answer is [[Cases/case-1bg/Conclusions/concl-1z6|Optimization A and the treatment build are practically equivalent in p99 within the frozen margin.]] (`candidate`), within scope (no scope stated). The strongest original evidence is [[Cases/case-1bg/Observations/obs-2pl|Measured -8 ms]] (validity `unknown`, from the original acquisition [[Cases/case-1bg/Evidence/art-38m|application/json]]), the strongest outstanding objection is none open on the answer or its basis, and the most useful next information is what `next` ranks first: Effective freshness is proposed \/ needs\_review\: material revision\: cmp\-1xu r2 via dec\-1mi comparison\_refs (on [[Cases/case-1bg/Decisions/dec-1mi|Chosen option: Keep the Marlin 1.9 build with slab-v2]]).
+We are investigating [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] because it informs Whether to keep slab-v2 and ship arena reuse on this workload. Our current answer is [[Cases/case-1bg/Conclusions/concl-1z6|Optimization A and the treatment build are practically equivalent in p99 within the frozen margin.]] (`candidate`), within scope (no scope stated). The strongest original evidence is [[Cases/case-1bg/Observations/obs-2pl|Measured -8 ms]] (validity `unknown`, from the original acquisition [[Cases/case-1bg/Evidence/art-38m|application/json]]), the strongest outstanding objection is none open on the answer or its basis, and the most useful next information is what `next` ranks first: Effective freshness is proposed / needs\_review: material revision: cmp-1xu r2 via dec-1mi comparison\_refs (on [[Cases/case-1bg/Decisions/dec-1mi|Chosen option: Keep the Marlin 1.9 build with slab-v2]]).
 
 ## Answer and caveat
 
 - Answer: [[Cases/case-1bg/Conclusions/concl-1z6|Optimization A and the treatment build are practically equivalent in p99 within the frozen margin.]] revision 1, effective `candidate` (recorded lifecycle `candidate`)
 - Strongest outstanding objection: none open on the answer or its basis
-- Material caveat: recorded caveat: The interval was computed outside Investigation\; its method is not stated\.
+- Material caveat: recorded caveat: The interval was computed outside Investigation; its method is not stated.
 - Contradiction: none recorded
 - Freshness: `stale` (effective `needs_review`; of 102 records in evidentiary use, 3 need review and 0 are disputed)
 - Summary: `summary_current` for [[Cases/case-1bg/Conclusions/concl-1z6|Optimization A and the treatment build are practically equivalent in p99 within the frozen margin.]] revision 1: the deterministic projection of typed fields, Optimization A and the treatment build are practically equivalent in p99 within the frozen margin.
@@ -54,9 +54,9 @@ We are investigating [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime u
 ## Closure
 
 - Outcome: `inconclusive`
-- Reason: A regression is shown for this workload\; its cause and optimization A\'s effect are unresolved\.
+- Reason: A regression is shown for this workload; its cause and optimization A's effect are unresolved.
 - Unresolved questions: [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] revision 1
-- Reopen condition: Run the frozen confirmatory repeat plan with the allocator reverted alone\.
+- Reopen condition: Run the frozen confirmatory repeat plan with the allocator reverted alone.
 - Retrospective: [[Cases/case-1bg/Retrospectives/retro-aek|Retrospective at sequence 75]] revision 1
 
 ## Evidence and assessments

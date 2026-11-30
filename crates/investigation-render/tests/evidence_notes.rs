@@ -392,8 +392,8 @@ fn restricted_original_derivative_and_verified_quote_render_with_provenance() {
             fixture.original
         ),
         "Other artifacts from the same acquisition: views of the same captured bytes",
-        "- Review: `whole_output` coverage: Read the whole output against the original\\.",
-        "- Redaction: Codenames `removed`: Unannounced plan name \\[\\[Other\\]\\]\\.",
+        "- Review: `whole_output` coverage: Read the whole output against the original.",
+        "- Redaction: Codenames `removed`: Unannounced plan name \\[\\[Other\\]\\].",
         "- Input portions used: 1 selector (`text_quote`)",
         "  - Exact selectors withheld: an input is withheld by the view policy.",
         "The retained bytes are not copied into the vault.",
@@ -510,12 +510,12 @@ fn restricted_original_derivative_and_verified_quote_render_with_provenance() {
     for expected in [
         "| Channel | `local_file` |",
         "| Acquisition key | none recorded: this ingest is its own acquisition |",
-        "- Captured from a mirror \\]\\] \\| \\[\\[Other\\]\\] \\<b\\>x\\<\\/b\\>",
+        "- Captured from a mirror \\]\\] \\| \\[\\[Other\\]\\] \\<b\\>x\\</b\\>",
         &format!("- Judgment by `{ACTOR}` at sequence"),
-        "  - Authenticity: `authentic`. From the publisher\\'s archive\\.",
-        "  - Reliability: `mixed` (grounds `track_record`). Earlier editions had errata \\<i\\>x\\<\\/i\\>\\.",
+        "  - Authenticity: `authentic`. From the publisher's archive.",
+        "  - Reliability: `mixed` (grounds `track_record`). Earlier editions had errata \\<i\\>x\\</i\\>.",
         "  - Not judged: origin, currency.",
-        "  - Limitation: Only the retained edition was examined\\.",
+        "  - Limitation: Only the retained edition was examined.",
     ] {
         assert!(
             spec_source.contains(expected),
@@ -534,8 +534,8 @@ fn restricted_original_derivative_and_verified_quote_render_with_provenance() {
     for expected in [
         "State: `partially_withdrawn`.",
         "withdrawn in part by `agent:evidence-render-test`",
-        "reason `corrected_by_erratum`: An erratum replaces the limit \\]\\] \\[\\[Other\\]\\]\\.",
-        "  - Withdrawn part: The stated limit\\.",
+        "reason `corrected_by_erratum`: An erratum replaces the limit \\]\\] \\[\\[Other\\]\\].",
+        "  - Withdrawn part: The stated limit.",
         "| Role | `original`: the bytes of one acquisition |",
         "No visible observation quotes or selects from this artifact.",
     ] {

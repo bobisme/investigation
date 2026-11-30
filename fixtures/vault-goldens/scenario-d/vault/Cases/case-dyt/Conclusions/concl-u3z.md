@@ -34,13 +34,13 @@ tags:
 | Recorded | 2026-11-27T23:12:22.881470652Z by `agent:scenario-d` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 3, session reads 0, revisions without a session 3) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 52, head `sha256:8c49e74a16bc39d3aea62216e698a0a26767aa66798fba8e9a643e7cb5d53b64` |
 
 ## Summary
 
-- Claim: conditional\: 48 frames for build 3\.1\.4 if erratum E\-3\.1\-004 remains in effect and the Edition 3\.1 mapping holds\, with the article bench test as separate\, limited\, consistent evidence
-- Applicability: Build 3\.1\.4 \(Edition 3\.1\)
+- Claim: conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with the article bench test as separate, limited, consistent evidence
+- Applicability: Build 3.1.4 \(Edition 3.1\)
 - Effective state: `current` (recorded lifecycle `validated`)
 - Caveat: none recorded
 
@@ -48,8 +48,8 @@ tags:
 
 - Effective disposition: `validated` (recorded lifecycle `validated`)
 - Strongest outstanding objection: none open on this record or its basis
-- Scope: Build 3\.1\.4 \(Edition 3\.1\)
-- Significance: explicit statement that the specification\, article and blog share one origin that the erratum supersedes
+- Scope: Build 3.1.4 \(Edition 3.1\)
+- Significance: explicit statement that the specification, article and blog share one origin that the erratum supersedes
 - Validating review: [[Cases/case-dyt/Reviews/rev-30n|Re-read every cited passage against its retained source and check which edition the erratum names.]] revision 1, `current`
 - Reviewed basis: `sha256:5a0e4686be281fa19d2fd7c01db6c8bcae00fd844af498d7ba252bb3fdd9df56`
 - Caveats:
@@ -57,10 +57,10 @@ tags:
   - build to edition mapping
   - dependence of article and blog on the specification origin
   - empty registry searches are not proof of absence
-  - bench unit build 3\.1\.2 differs from named build 3\.1\.4\; one unit only
-- Confidence: `low`. One first\-party correction and one limited bench test\.
-  - Limitation: bench unit build 3\.1\.2 differs from named build 3\.1\.4\; one unit only
-  - What would change it: A later erratum or a conformance statement for the named build\.
+  - bench unit build 3.1.2 differs from named build 3.1.4; one unit only
+- Confidence: `low`. One first-party correction and one limited bench test.
+  - Limitation: bench unit build 3.1.2 differs from named build 3.1.4; one unit only
+  - What would change it: A later erratum or a conformance statement for the named build.
 
 ### Contradicting records
 

@@ -33,7 +33,7 @@ tags:
 | Recorded | 2026-11-27T23:12:15.477758203Z by `agent:scenario-c` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 3, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 46, head `sha256:a55dbac2575d97dd2519ade966fe846aac2af479ed4fa1978cc38aa259138514` |
 
 ## Summary
@@ -51,10 +51,10 @@ tags:
   - Cited criterion: `hard` criterion, threshold `at_most` `300` `seconds`
 - Outcome: `meets`
 - Measured value: `110` `seconds`
-- Method: synthetic recovery trial\; p95 reported by source
+- Method: synthetic recovery trial; p95 reported by source
 - Uncertainty: Only 30 synthetic trials under the stated failure model
 - Limitations: not recorded
-- Rationale: 110 seconds is below the 300\-second threshold
+- Rationale: 110 seconds is below the 300-second threshold
 
 A comparison relates one option to one criterion under the method above. It is not a universal ranking, and an unknown outcome is not a pass.
 
@@ -90,6 +90,6 @@ This record cites no evidence selector.
 
 ## Next action or blocker
 
-- Gap `stale_due_to_revision`: This Comparison refers to an earlier Option or Criterion revision\. Suggested operation: `comparison.revise`. Rule `comparison.stale_dependency_revision`.
-- Gap `stale_due_to_revision`: Effective freshness is recorded \/ needs\_review\: material revision\: crit\-1qq r2 via cmp\-2y6 criterion\_ref\. Suggested operation: `comparison.revise`. Rule `freshness.needs_review`.
+- Gap `stale_due_to_revision`: This Comparison refers to an earlier Option or Criterion revision. Suggested operation: `comparison.revise`. Rule `comparison.stale_dependency_revision`.
+- Gap `stale_due_to_revision`: Effective freshness is recorded / needs\_review: material revision: crit-1qq r2 via cmp-2y6 criterion\_ref. Suggested operation: `comparison.revise`. Rule `freshness.needs_review`.
 - Blocker: the effective state is `needs_review`; review the caveats above before relying on this record.

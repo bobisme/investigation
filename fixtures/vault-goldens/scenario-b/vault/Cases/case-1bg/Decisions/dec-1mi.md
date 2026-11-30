@@ -34,7 +34,7 @@ tags:
 | Recorded | 2026-11-28T00:29:03.679096286Z by `agent:scenario-b` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 4, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c` |
 
 ## Summary
@@ -57,7 +57,7 @@ tags:
 - Trade-offs:
   - None recorded
 - Consequences:
-  - Keep the 1\.9 build
+  - Keep the 1.9 build
 - Expected outcome: Requests meet the 25 ms requirement
 - Check when: After the next capture
 - Reopen trigger: A capture counting every started request
@@ -76,7 +76,7 @@ Each cell is what is recorded for one option against one criterion at this snaps
 
 | Option | [[Cases/case-1bg/Criteria/crit-3kv\|99% of started requests complete within 25 ms]] (hard) |
 |---|---|
-| [[Cases/case-1bg/Options/opt-2es\|Keep the Marlin 1.9 build with slab-v2]] | [[Cases/case-1bg/Comparisons/cmp-1xu\|unknown]]: outcome `unknown`, because "The all\-attempt p99 is censored at the timeout", 1 evidence |
+| [[Cases/case-1bg/Options/opt-2es\|Keep the Marlin 1.9 build with slab-v2]] | [[Cases/case-1bg/Comparisons/cmp-1xu\|unknown]]: outcome `unknown`, because "The all-attempt p99 is censored at the timeout", 1 evidence |
 
 Hard failures:
 
@@ -90,9 +90,9 @@ Pareto status (advisory and weight-free; unknown, stale, subjective or missing c
 
 Advisory, rule version `measurement-flags.v1`: a flag never blocks recording or changes validity.
 
-- `measurement.quantile_below_order_statistic_bound`: The 0\.99 quantile rests on 95 recorded samples\. A distribution\-free 95\% order\-statistic upper bound on it needs at least 299 samples \(the smallest n with level\^n \<\= 0\.05\)\, so this count cannot support one\. This is arithmetic on the recorded count\, not a universal sample floor\.
-- `measurement.flat_samples`: The raw samples are a flat array without repetition level \(build\, process\, iteration\) or acquisition order\, so they are unable to support a variance analysis across repetition levels\.
-- `measurement.completion_only_statistic`: The 0\.99 quantile is computed over completed attempts only\. Recorded attempts\: started 100\, observed 95\, timed\_out 5\, excluded 0\. A criterion over all attempts cannot be satisfied from a completion\-only statistic\.
+- `measurement.quantile_below_order_statistic_bound`: The 0.99 quantile rests on 95 recorded samples. A distribution-free 95\% order-statistic upper bound on it needs at least 299 samples \(the smallest n with level\^n \<\= 0.05\), so this count cannot support one. This is arithmetic on the recorded count, not a universal sample floor.
+- `measurement.flat_samples`: The raw samples are a flat array without repetition level \(build, process, iteration\) or acquisition order, so they are unable to support a variance analysis across repetition levels.
+- `measurement.completion_only_statistic`: The 0.99 quantile is computed over completed attempts only. Recorded attempts: started 100, observed 95, timed\_out 5, excluded 0. A criterion over all attempts cannot be satisfied from a completion-only statistic.
 
 ## Reviews and objections
 
@@ -121,5 +121,5 @@ This record cites no evidence selector.
 
 ## Next action or blocker
 
-- Gap `stale_due_to_revision`: Effective freshness is proposed \/ needs\_review\: material revision\: cmp\-1xu r2 via dec\-1mi comparison\_refs\. Suggested operation: `decision.propose`. Rule `freshness.needs_review`.
+- Gap `stale_due_to_revision`: Effective freshness is proposed / needs\_review: material revision: cmp-1xu r2 via dec-1mi comparison\_refs. Suggested operation: `decision.propose`. Rule `freshness.needs_review`.
 - Blocker: the effective state is `needs_review`; review the caveats above before relying on this record.

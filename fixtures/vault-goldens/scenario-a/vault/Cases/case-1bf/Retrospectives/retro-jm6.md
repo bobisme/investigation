@@ -34,7 +34,7 @@ tags:
 | Recorded | 2026-11-27T23:12:03.568077833Z by `agent:timeout-fixture` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 9, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 30, head `sha256:02d8a71c5f1c3570d7be6531ff3f05b4e4e468e1e7a7c9346dcc9b6ebe88342f` |
 
 ## Summary
@@ -49,29 +49,29 @@ tags:
 - Describes the case at sequence 29, head `sha256:d4d7df7d76a6f7972453d1039b09102298c4968f4ed0aa406adefdcad37b7ec1`
 - Case: [[Cases/case-1bf/Overview|Why does the synthetic lookup stall?]] revision 1 (current revision 2)
 - Status: `recorded`
-- Costs or constraints: Offline synthetic captures only\.
+- Costs or constraints: Offline synthetic captures only.
 
 ### Methods attempted
 
-- Compare a slow\/control pair and a bounded toggle\/reversal
+- Compare a slow/control pair and a bounded toggle/reversal
 
 ### Effective steps
 
-- The compatible toggle and reversal distinguished the connection\-hold mechanism\. (support [[Cases/case-1bf/Observations/obs-1yi|Measured 28007 ms]], [[Cases/case-1bf/Observations/obs-aav|Measured 102 ms]], [[Cases/case-1bf/Observations/obs-lw7|Measured 28104 ms]])
+- The compatible toggle and reversal distinguished the connection-hold mechanism. (support [[Cases/case-1bf/Observations/obs-1yi|Measured 28007 ms]], [[Cases/case-1bf/Observations/obs-aav|Measured 102 ms]], [[Cases/case-1bf/Observations/obs-lw7|Measured 28104 ms]])
 
 ### Invalid or misleading steps
 
-- The unmapped clock could not order events\. (support [[Cases/case-1bf/Runs/run-23h|Inspect trace with an unmapped, jumping clock]])
+- The unmapped clock could not order events. (support [[Cases/case-1bf/Runs/run-23h|Inspect trace with an unmapped, jumping clock]])
 
 ### Residual unknowns
 
-- The scheduler\'s independent contribution under a compatible build\.
+- The scheduler's independent contribution under a compatible build.
 
 ### Lessons
 
 Lessons are bounded proposals with stated transfer limits. Recording one never changes doctrine or another case.
 
-No reusable lesson: The result is scoped to a synthetic workload\.
+No reusable lesson: The result is scoped to a synthetic workload.
 
 The account read 4 exact revisions; they are listed under the typed links.
 

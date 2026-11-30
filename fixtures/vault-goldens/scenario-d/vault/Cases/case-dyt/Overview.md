@@ -34,12 +34,12 @@ tags:
 | Recorded | 2026-11-27T23:12:24.246017364Z by `agent:scenario-d` |
 | Classification | internal (effective) |
 | Inherited trust | `untrusted_external` (declared inputs 2, session reads 0, revisions without a session 2) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 52, head `sha256:8c49e74a16bc39d3aea62216e698a0a26767aa66798fba8e9a643e7cb5d53b64` |
 
 ## Opening summary
 
-We are investigating [[Cases/case-dyt/Questions/q-1w5|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] because it informs (no dependent decision recorded). Our current answer is [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with th]] (`validated`), within scope (no scope stated). The strongest original evidence is [[Cases/case-dyt/Observations/obs-3hn|the relay accepts a maximum unacknowledged frame window of 64 frames]] (validity `valid`, not read from an original acquisition), the strongest outstanding objection is none open on the answer or its basis, and the most useful next information is what `next` ranks first: Effective freshness is current \/ needs\_review\: withdrawn\: src\-3v7 r3 via assess\-19v evidence\_refs \-\> obs\-gwp basis\.artifact\_ref \-\> art\-2yx source (on [[Cases/case-dyt/Assessments/assess-19v|The specification, a trade article and a blog all state 64 frames.]]).
+We are investigating [[Cases/case-dyt/Questions/q-1w5|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] because it informs (no dependent decision recorded). Our current answer is [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with th]] (`validated`), within scope (no scope stated). The strongest original evidence is [[Cases/case-dyt/Observations/obs-3hn|the relay accepts a maximum unacknowledged frame window of 64 frames]] (validity `valid`, not read from an original acquisition), the strongest outstanding objection is none open on the answer or its basis, and the most useful next information is what `next` ranks first: Effective freshness is current / needs\_review: withdrawn: src-3v7 r3 via assess-19v evidence\_refs -\> obs-gwp basis.artifact\_ref -\> art-2yx source (on [[Cases/case-dyt/Assessments/assess-19v|The specification, a trade article and a blog all state 64 frames.]]).
 
 ## Answer and caveat
 
@@ -53,9 +53,9 @@ We are investigating [[Cases/case-dyt/Questions/q-1w5|What is the maximum unackn
 ## Closure
 
 - Outcome: `answered`
-- Reason: The sources answer the question for the named build within their stated limits\.
+- Reason: The sources answer the question for the named build within their stated limits.
 - Unresolved questions: [[Cases/case-dyt/Questions/q-3gk|Has the frame limit been measured on a build of the named edition?]] revision 1
-- Reopen condition: A measurement on a build of the named edition\, or a later erratum\.
+- Reopen condition: A measurement on a build of the named edition, or a later erratum.
 - Retrospective: [[Cases/case-dyt/Retrospectives/retro-g37|Retrospective at sequence 51]] revision 1
 
 ## Evidence and assessments

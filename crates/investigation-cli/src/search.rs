@@ -593,7 +593,27 @@ fn render(value: &Value) -> String {
             result["type"].as_str().unwrap_or(""),
             quote(result["title"].as_str().unwrap_or(""))
         ));
+        // Text says each value once (bn-wp1b): a match that repeats the title
+        // or an earlier line is named by its field only, and a synopsis made
+        // only of values already shown is left out. JSON keeps them all.
+        let mut shown: Vec<&str> = vec![result["title"].as_str().unwrap_or("")];
+        let mut repeated: Vec<String> = Vec::new();
         for found in result["matches"].as_array().into_iter().flatten() {
+            let excerpt = found["excerpt"].as_str();
+            if excerpt.is_some_and(|excerpt| shown.contains(&excerpt)) {
+                repeated.push(format!(
+                    "{} [{}{}]",
+                    found["field"].as_str().unwrap_or(""),
+                    found["label"].as_str().unwrap_or(""),
+                    if found["counts_as_source_hit"] == true {
+                        ", source hit"
+                    } else {
+                        ""
+                    }
+                ));
+                continue;
+            }
+            shown.extend(excerpt);
             text.push_str(&format!(
                 "\n   {} [{}{}]: {}",
                 found["field"].as_str().unwrap_or(""),
@@ -611,10 +631,19 @@ fn render(value: &Value) -> String {
                 )
             ));
         }
-        text.push_str(&format!(
-            "\n   synopsis [editorial_summary]: {}",
-            quote(result["synopsis"]["text"].as_str().unwrap_or(""))
-        ));
+        if !repeated.is_empty() {
+            text.push_str(&format!(
+                "\n   also matched, same text as above: {}",
+                repeated.join(", ")
+            ));
+        }
+        let synopsis = result["synopsis"]["text"].as_str().unwrap_or("");
+        if !made_of(synopsis, &shown) {
+            text.push_str(&format!(
+                "\n   synopsis [editorial_summary]: {}",
+                quote(synopsis)
+            ));
+        }
     }
     if let Some(message) = value["hint"]["message"].as_str() {
         text.push_str(&format!("\n{message}"));
@@ -629,4 +658,36 @@ fn render(value: &Value) -> String {
     text.push('\n');
     text.push_str(NOTICE);
     text
+}
+
+/// True when `text` is only values already shown, joined by spaces: removing
+/// each shown value (longest first) leaves nothing but whitespace.
+fn made_of(text: &str, shown: &[&str]) -> bool {
+    let mut values: Vec<&str> = shown.iter().copied().filter(|v| !v.is_empty()).collect();
+    values.sort_by_key(|value| std::cmp::Reverse(value.len()));
+    let mut rest = text.trim();
+    'outer: while !rest.is_empty() {
+        for value in &values {
+            if let Some(after) = rest.strip_prefix(value) {
+                rest = after.trim_start();
+                continue 'outer;
+            }
+        }
+        return false;
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::made_of;
+
+    #[test]
+    fn a_synopsis_of_shown_values_only_is_recognised() {
+        let shown = ["A storm", "storm at 14:02"];
+        assert!(made_of("A storm storm at 14:02", &shown));
+        assert!(made_of("A storm", &shown));
+        assert!(!made_of("A storm and more", &shown));
+        assert!(!made_of("Other", &[""]));
+    }
 }

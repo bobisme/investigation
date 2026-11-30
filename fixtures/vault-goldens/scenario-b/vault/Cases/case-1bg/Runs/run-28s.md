@@ -35,17 +35,17 @@ tags:
 
 ## Summary
 
-- Claim: optimization\-a\-short latency capture
+- Claim: optimization-a-short latency capture
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
 
 ## Run
 
-- Intent: `exploration` optimization\-a\-short latency capture
-- Producer (as reported, not verified): agent\:scenario\-b
-- Tool: tidepool\-bench 0\.4\.0 \(fixture\-a\)
-- Environment: \{\"machine\"\:\"fixture\-host\-1\"\,\"revision\"\:\"marlin\-1\.9\"\,\"warmup\_s\"\:\"5\"\,\"workload\"\:\"ledgerd\-mixed\-requests\"\,\"workload\_mix\"\:\"read90\-write10\"\}
+- Intent: `exploration` optimization-a-short latency capture
+- Producer (as reported, not verified): agent:scenario-b
+- Tool: tidepool-bench 0.4.0 \(fixture-a\)
+- Environment: \{"machine":"fixture-host-1","revision":"marlin-1.9","warmup\_s":"5","workload":"ledgerd-mixed-requests","workload\_mix":"read90-write10"\}
 - Execution status: `completed`
 - Evidence completeness: `complete`
 - Evidence validity: `unknown`

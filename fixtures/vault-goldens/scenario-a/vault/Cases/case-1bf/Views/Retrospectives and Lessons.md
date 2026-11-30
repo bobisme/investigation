@@ -22,7 +22,7 @@ What each retrospective found: methods tried, what discriminated, what misled, a
 
 | Retrospective | Status | Methods tried | Useful discriminators | Invalid or misleading paths | Bounded improvements and transfer limits |
 |---|---|---|---|---|---|
-| [[Cases/case-1bf/Retrospectives/retro-jm6\|Retrospective at sequence 29]] | `recorded`, `current` | Compare a slow\/control pair and a bounded toggle\/reversal | The compatible toggle and reversal distinguished the connection\-hold mechanism\. | The unmapped clock could not order events\. | no reusable lesson: The result is scoped to a synthetic workload\. |
+| [[Cases/case-1bf/Retrospectives/retro-jm6\|Retrospective at sequence 29]] | `recorded`, `current` | Compare a slow/control pair and a bounded toggle/reversal | The compatible toggle and reversal distinguished the connection-hold mechanism. | The unmapped clock could not order events. | no reusable lesson: The result is scoped to a synthetic workload. |
 
 ## Native Base
 

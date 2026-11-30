@@ -30,7 +30,7 @@ Each cell is what is recorded for one option against one criterion at this snaps
 
 | Option | [[Cases/case-1bg/Criteria/crit-3kv\|99% of started requests complete within 25 ms]] (hard) |
 |---|---|
-| [[Cases/case-1bg/Options/opt-2es\|Keep the Marlin 1.9 build with slab-v2]] | [[Cases/case-1bg/Comparisons/cmp-1xu\|unknown]]: outcome `unknown`, because "The all\-attempt p99 is censored at the timeout", 1 evidence |
+| [[Cases/case-1bg/Options/opt-2es\|Keep the Marlin 1.9 build with slab-v2]] | [[Cases/case-1bg/Comparisons/cmp-1xu\|unknown]]: outcome `unknown`, because "The all-attempt p99 is censored at the timeout", 1 evidence |
 
 Hard failures:
 

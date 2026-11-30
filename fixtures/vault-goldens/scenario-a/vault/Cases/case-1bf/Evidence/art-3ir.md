@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: application\/json
+- Claim: application/json
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -53,7 +53,7 @@ tags:
 | Acquisition | [[Cases/case-1bf/Sources/src-c2t\|trace-unmapped-clock.json / trace-unmapped-clock.json]] revision 1 |
 | Digest | `sha256:ea0d15ae46275e182aac434f23f0563b7a1efe97766e49f2119b9e16705e1b50` |
 | Size | 262 bytes |
-| Format | application\/json |
+| Format | application/json |
 | Availability | `retained` |
 | Integrity | `verified` |
 | Sensitivity | labelled `internal`; effective `internal`, from its own label |

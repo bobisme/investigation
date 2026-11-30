@@ -66,7 +66,7 @@ No quoted text is recorded. The selector names the exact bytes, which stay in th
 - Evidence kind: `observational`
 - Observed at (claimed): not recorded
 - Quality: Twelve synthetic samples
-- Limitation: A small sample\, not production traffic
+- Limitation: A small sample, not production traffic
 
 ## Evidentiary use
 
@@ -94,4 +94,4 @@ Selectors identify the exact retained bytes; rendered line numbers are not sourc
 
 ## Next action or blocker
 
-- Gap `blocked_by_quality`: The measurement has no attributed validity context\; a quote\, a value or the recorder\'s own validity statement alone does not establish measurement validity\. Suggested operation: `measurement.assess`. Rule `observation.validity_context_missing`.
+- Gap `blocked_by_quality`: The measurement has no attributed validity context; a quote, a value or the recorder's own validity statement alone does not establish measurement validity. Suggested operation: `measurement.assess`. Rule `observation.validity_context_missing`.

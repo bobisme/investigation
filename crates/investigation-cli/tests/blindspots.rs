@@ -240,7 +240,14 @@ fn audits_are_bounded_deterministic_pinned_and_schema_valid() {
             .contains("not proof of completeness")
     );
     let text = case.audit_text(&[]);
-    assert!(text.contains(statement), "{text}");
+    // Text counts the checks; JSON names them (bn-wp1b).
+    assert!(
+        text.contains(&format!(
+            "No structural gap identified under {} checks (builtin-blindspot.v1).",
+            ran.len()
+        )),
+        "{text}"
+    );
     assert!(text.contains("not proof of completeness"), "{text}");
 
     // A validated conclusion over one checked reading.
@@ -369,7 +376,11 @@ fn audits_are_bounded_deterministic_pinned_and_schema_valid() {
     );
     let text = case.audit_text(&[]);
     assert!(
-        text.contains(contested["statement"].as_str().unwrap()),
+        text.contains(&format!(
+            "{} structural gaps identified under {} checks",
+            contested["checks"].as_array().unwrap().len(),
+            contested["checks_run"].as_array().unwrap().len()
+        )),
         "{text}"
     );
     assert!(

@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: text\/plain\; charset\=utf\-8
+- Claim: text/plain; charset\=utf-8
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -53,7 +53,7 @@ tags:
 | Acquisition | [[Cases/case-dyt/Sources/src-3ae\|trade-article.txt / trade-article.txt]] revision 1 (current revision 2) |
 | Digest | `sha256:61b7f0969528e5236078ef9db4b89a5f3efaee8a994319c96a449aa1f5691775` |
 | Size | 815 bytes |
-| Format | text\/plain\; charset\=utf\-8 |
+| Format | text/plain; charset\=utf-8 |
 | Availability | `retained` |
 | Integrity | `verified` |
 | Sensitivity | labelled `internal`; effective `internal`, from its own label |

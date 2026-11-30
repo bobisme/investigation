@@ -32,12 +32,12 @@ tags:
 | Recorded | 2026-11-27T23:12:22.470669883Z by `agent:scenario-d` |
 | Classification | internal (effective) |
 | Inherited trust | `unknown` (declared inputs 2, session reads 0, revisions without a session 1) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 52, head `sha256:8c49e74a16bc39d3aea62216e698a0a26767aa66798fba8e9a643e7cb5d53b64` |
 
 ## Summary
 
-- Claim: The window at build 3\.1\.4 is 48 frames\.
+- Claim: The window at build 3.1.4 is 48 frames.
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `proposed`)
 - Caveat: none recorded
@@ -47,7 +47,7 @@ tags:
 - Lifecycle: `proposed`
 - Question: [[Cases/case-dyt/Questions/q-1w5|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] revision 1 (current revision 2)
 - Possible falsifiers:
-  - The erratum does not apply to the named build\'s edition\.
+  - The erratum does not apply to the named build's edition.
 - Assumptions: none recorded
 - Evidence cited: none recorded
 
@@ -60,7 +60,7 @@ tags:
 
 Supporting:
 
-- [[Cases/case-dyt/Assessments/assess-3oo|Erratum for Edition 3.1 sets 48 frames; the bench test stalled above 48 on one unit of another 3.1 build.]], `current`: Erratum for Edition 3\.1 sets 48 frames\; the bench test stalled above 48 on one unit of another 3\.1 build\.; evidence [[Cases/case-dyt/Observations/obs-ehm|the maximum unacknowledged frame window for Edition 3.1 is 48]], [[Cases/case-dyt/Observations/obs-1lb|the sender stalled in every run once 56 frames were]]
+- [[Cases/case-dyt/Assessments/assess-3oo|Erratum for Edition 3.1 sets 48 frames; the bench test stalled above 48 on one unit of another 3.1 build.]], `current`: Erratum for Edition 3.1 sets 48 frames; the bench test stalled above 48 on one unit of another 3.1 build.; evidence [[Cases/case-dyt/Observations/obs-ehm|the maximum unacknowledged frame window for Edition 3.1 is 48]], [[Cases/case-dyt/Observations/obs-1lb|the sender stalled in every run once 56 frames were]]
 
 
 ### Conclusions naming it

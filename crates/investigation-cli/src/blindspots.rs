@@ -99,13 +99,7 @@ fn resolve_subject(
             )
             .at("--subject"),
             ResolveError::Ambiguous(candidates) => {
-                let mut failure = Failure::new(
-                    ErrorCode::AmbiguousReference,
-                    "Several records match. Use a full ID.",
-                )
-                .at("--subject");
-                failure.error.actual = Some(json!(candidates));
-                failure
+                crate::views::ambiguous_reference(state, &candidates, "--subject", "Use a full ID.")
             }
         }
     })
@@ -169,7 +163,26 @@ fn render(response: &AuditResponse, historical: &str) -> String {
             response.scope.subject_read_set.len().saturating_sub(1)
         ));
     }
-    text.push_str(&response.statement);
+    // Text counts the checks instead of naming all of them (bn-wp1b); JSON
+    // keeps the full statement and checks_run.
+    let count = response.checks.len();
+    text.push_str(&match count {
+        0 => format!(
+            "No structural gap identified under {} checks ({}).",
+            response.checks_run.len(),
+            response.check_version
+        ),
+        1 => format!(
+            "1 structural gap identified under {} checks ({}).",
+            response.checks_run.len(),
+            response.check_version
+        ),
+        _ => format!(
+            "{count} structural gaps identified under {} checks ({}).",
+            response.checks_run.len(),
+            response.check_version
+        ),
+    });
     text.push('\n');
     for finding in &response.checks {
         let severity = serde_json::to_value(finding.severity)

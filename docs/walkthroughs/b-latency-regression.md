@@ -116,7 +116,7 @@ EOF
 /operations/0/payload/support_refs: The conclusion rests on an absence or equivalence basis that does not support it. Until the missing requirements are recorded it reads as inconclusive.
 Expected: {"absence":["expected_signal","opportunity","instrument"],"equivalence":["margin frozen before results","interval inside the margin"]}
 Actual: {"ceiling":"inconclusive","human_question":"Are detection limits appropriate?","reasons":[{"missing":[{"code":"absence.observation_window_below_minimum","message":"The recorded window 8 s is below the stated minimum 300 s.","refs":[{"id":"obs-2c2","revision":2}],"requirement":"opportunity"},{"code":"absence.observation_window_below_minimum","message":"The recorded window 8 s is below the stated minimum 300 s.","refs":[{"id":"obs-w4r","revision":2}],"requirement":"opportunity"},{"code":"absence.instrument_invalid","message":"A cited measurement is invalid or partially valid. Nothing seen throug… (truncated; --format json has all of it)
-Retry or inspect with investigation --workspace <WORKSPACE> show concl-1la --case case-2b0 --depth full --format json
+Retry or inspect with investigation --workspace <WORKSPACE> show concl-1la --case case-2b0 --depth full
 See investigation schema assessment.add
 ```
 

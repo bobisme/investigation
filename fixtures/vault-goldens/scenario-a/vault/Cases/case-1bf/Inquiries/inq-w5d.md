@@ -32,12 +32,12 @@ tags:
 | Recorded | 2026-11-27T23:12:01.734792895Z by `agent:timeout-fixture` |
 | Classification | internal (effective) |
 | Inherited trust | `unknown` (declared inputs 0, session reads 0, revisions without a session 2) |
-| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known\. Investigation cannot see what else that session read\. The session is a self\-reported claim\. This level is a label for weighing authored text\; it does not detect or prevent prompt injection\. |
+| Trust limits | Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection. |
 | Snapshot | sequence 30, head `sha256:02d8a71c5f1c3570d7be6531ff3f05b4e4e468e1e7a7c9346dcc9b6ebe88342f` |
 
 ## Summary
 
-- Claim: Compare a slow\/control pair and the synthetic toggle sequence\.
+- Claim: Compare a slow/control pair and the synthetic toggle sequence.
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `frozen`)
 - Caveat: none recorded
@@ -45,15 +45,15 @@ tags:
 ## Plan
 
 - Mode: `exploratory`; lifecycle `frozen`: the plan was fixed before its results and cannot be edited
-- Purpose: Compare a slow\/control pair and the synthetic toggle sequence\.
-- Method: Preserve exact captures and compare the connection hold around the named change\.
+- Purpose: Compare a slow/control pair and the synthetic toggle sequence.
+- Method: Preserve exact captures and compare the connection hold around the named change.
 - Plan digest: `sha256:2057f0dc31e0b5d48880e1d591bc9851ba655553ea6c42eb8abdea2b9e61e2cc`
 - Desired observations:
-  - Connection hold time and compatibility of captured attempts\.
+  - Connection hold time and compatibility of captured attempts.
 - Controls:
-  - Same workload\, route\, and dataset\.
+  - Same workload, route, and dataset.
 - Limits:
-  - Offline synthetic captures only\.
+  - Offline synthetic captures only.
 - Warnings: none
 
 ### Runs

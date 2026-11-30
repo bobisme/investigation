@@ -43,7 +43,7 @@ tags:
 ## Run
 
 - Intent: `exploration` Search Corvin edition index for errata and conformance statements
-- Producer (as reported, not verified): agent\:scenario\-d
+- Producer (as reported, not verified): agent:scenario-d
 - Environment: not recorded
 - Execution status: `completed`
 - Evidence completeness: `complete`

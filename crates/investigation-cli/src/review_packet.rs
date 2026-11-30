@@ -81,10 +81,14 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
                 ErrorCode::UnknownReference,
                 "No record in this case matches that ID.",
             ),
-            ResolveError::Ambiguous(_) => (
-                ErrorCode::AmbiguousReference,
-                "Several records match. Use a full ID.",
-            ),
+            ResolveError::Ambiguous(candidates) => {
+                return crate::views::ambiguous_reference(
+                    &replay.state,
+                    &candidates,
+                    "/id",
+                    "Use a full ID.",
+                );
+            }
         };
         Failure::new(code, message).at("/id")
     })?;

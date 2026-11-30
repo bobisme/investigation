@@ -462,10 +462,15 @@ impl Drill {
         let (code, text) = self.output(&args, None);
         assert_eq!(code, Some(0), "{text}");
         assert_audit_bounded(&text);
-        assert!(
-            text.contains(response["statement"].as_str().unwrap()),
-            "{text}"
-        );
+        // Text counts the checks the JSON statement names (bn-wp1b).
+        let checks = response["checks_run"].as_array().unwrap().len();
+        let found = response["checks"].as_array().unwrap().len();
+        let counted = match found {
+            0 => format!("No structural gap identified under {checks} checks"),
+            1 => format!("1 structural gap identified under {checks} checks"),
+            _ => format!("{found} structural gaps identified under {checks} checks"),
+        };
+        assert!(text.contains(&counted), "{text}");
         assert!(
             response["limits"]
                 .as_str()
