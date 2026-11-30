@@ -602,6 +602,47 @@ fn envelope(external: &str, level: &str, marker: &str, file: &str) -> Value {
     })
 }
 
+/// Whether `haystack` holds `needle`. A record ID (`src-3f0`) counts only as
+/// a whole token, bounded by characters that are not letters or digits (ADR
+/// 0026), as the export's own remap and check read IDs: a remapped public ID
+/// such as `src-3f06scdz` is another ID, not a leak of `src-3f0` (bn-11b9).
+/// Markers and digests count anywhere.
+fn holds(haystack: &[u8], needle: &str) -> bool {
+    let needle = needle.as_bytes();
+    let id = needle
+        .iter()
+        .position(|byte| *byte == b'-')
+        .is_some_and(|dash| {
+            dash > 0
+                && needle[..dash].iter().all(u8::is_ascii_lowercase)
+                && needle[dash + 1..]
+                    .iter()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+        });
+    let word = |byte: Option<&u8>| byte.is_some_and(u8::is_ascii_alphanumeric);
+    haystack
+        .windows(needle.len())
+        .enumerate()
+        .any(|(at, window)| {
+            window == needle
+                && (!id
+                    || (!word(at.checked_sub(1).and_then(|before| haystack.get(before)))
+                        && !word(haystack.get(at + needle.len()))))
+        })
+}
+
+#[test]
+fn the_withheld_check_reads_ids_as_whole_tokens() {
+    // The collision behind bn-11b9: the public remap of a shown source
+    // began with a withheld source's ID.
+    assert!(!holds(br#""id": "src-3f06scdz""#, "src-3f0"));
+    assert!(holds(br#""id": "src-3f0""#, "src-3f0"));
+    assert!(holds(b"files/src-3f0.json", "src-3f0"));
+    assert!(holds(b"see src-3f0, then", "src-3f0"));
+    // A marker or digest counts anywhere.
+    assert!(holds(b"xxdeadbeefxx", "deadbeef"));
+}
+
 #[test]
 fn every_byte_of_each_audience_bundle_is_free_of_withheld_material() {
     let directory = tempfile::tempdir().unwrap();
@@ -731,10 +772,7 @@ fn every_byte_of_each_audience_bundle_is_free_of_withheld_material() {
             let found: Vec<&String> = bytes
                 .iter()
                 .filter(|(path, content)| {
-                    path.contains(&needle)
-                        || content
-                            .windows(needle.len())
-                            .any(|window| window == needle.as_bytes())
+                    holds(path.as_bytes(), &needle) || holds(content, &needle)
                 })
                 .map(|(path, _)| path)
                 .collect();
