@@ -29,31 +29,32 @@ def block(path, name):
     return text.split(start, 1)[1].split(end, 1)[0]
 
 
-def run(snippet, binary, cwd, env=None):
+def run(snippet, binary, cwd, env=None, stderr_lines=()):
+    environment = env or dict(os.environ, PATH=f"{binary.parent}:{os.environ['PATH']}", TMPDIR=cwd)
+    environment.pop("AGENT", None)
     result = subprocess.run(
         ["bash", "-eu", "-o", "pipefail", "-c", snippet],
         cwd=cwd,
-        env=env or dict(os.environ, PATH=f"{binary.parent}:{os.environ['PATH']}", TMPDIR=cwd),
+        env=environment,
         capture_output=True,
         text=True,
     )
     assert result.returncode == 0, f"exit {result.returncode}\n{result.stdout}\n{result.stderr}"
-    assert not result.stderr, result.stderr
+    unexpected = [line for line in result.stderr.splitlines()
+                  if not any(line.startswith(prefix) for prefix in stderr_lines)]
+    assert not unexpected, result.stderr
     return result.stdout
 
 
 def readme(binary):
+    """The README quickstart is the short form people read: text output, no
+    --workspace, and a generated command ID reported on stderr."""
     with tempfile.TemporaryDirectory(prefix="investigation-readme-") as parent:
-        stdout = run(block("README.md", "quickstart"), binary, parent)
-    init, committed, recovered, batch, brief, guidance = map(json.loads, stdout.splitlines())
-    assert all(output["ok"] for output in (init, committed, recovered, batch, brief))
-    assert not batch.get("refused_lines"), batch.get("refused_lines")
-    assert batch["case_state"]["counts"] == {
-        "assessments": 1, "conclusions": 1, "hypotheses": 1, "observations": 2}
-    assert isinstance(guidance["recommendations"], list)
-    assert committed["transaction_id"] == recovered["transaction_id"]
-    assert committed["artifacts"] == recovered["artifacts"]
-    assert brief["snapshot"] == batch["snapshot"] == guidance["snapshot"]
+        stdout = run(block("README.md", "quickstart"), binary, parent, stderr_lines=("command_id: ",))
+    assert "Workspace: ./casework (found in the working directory)" in stdout, stdout
+    assert "Not written" not in stdout, stdout
+    assert "Case now: 2 observations (2 valid), 1 hypotheses, 1 assessments, 1 conclusions" in stdout, stdout
+    assert '"The callback wait held the connection"' in stdout, stdout
 
 
 def guide(binary):
@@ -97,6 +98,6 @@ if arguments.install:
     binary = install(arguments.install)
 assert binary.name == "investigation"
 readme(binary)
-print("README quickstart passed with the original receipt and snapshot.")
+print("README quickstart passed: one batch wrote every record.")
 guide(binary)
 print("docs/quickstart.md passed from an empty directory: case, brief, next, vault and report.")
