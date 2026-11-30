@@ -704,3 +704,66 @@ fn ruling_an_option_out_then_comparing_and_proposing_in_one_batch_keeps_them_cur
         "{comparison}"
     );
 }
+
+#[test]
+fn a_disposition_does_not_hide_the_assessments_of_a_hypothesis_from_next() {
+    // bn-1mjz2 (Gemini review, bn-thj4): after `hypothesis dispose H
+    // --lifecycle active`, next and brief said "No current Assessment
+    // interprets evidence against this live Hypothesis" while the
+    // assessments of H were current: the gap rule matched H's exact
+    // revision.
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let source = casework(cwd);
+    let written = json(
+        cwd,
+        &["batch", "-"],
+        Some(&format!(
+            "o1: observation add 'Migration 0042 failed' --source {source} --lines 2 --validity valid --caveat 'One run'\n\
+             h1: hypothesis add 'The migration ran twice' --falsifier 'One run in the log'\n\
+             assessment add @h1 --relation supports --evidence @o1 --reason 'The column existed'\n"
+        )),
+        0,
+    );
+    let hypothesis = written["items"]["h1"].as_str().unwrap().to_owned();
+    let unassessed = |cwd: &Path| {
+        let next = json(cwd, &["next"], None, 0).to_string();
+        let (_, brief) = text(cwd, &["brief"], None);
+        (
+            next.contains("hypothesis.no_assessment"),
+            brief.contains("No current Assessment interprets"),
+        )
+    };
+    assert_eq!(unassessed(cwd), (false, false));
+    json(
+        cwd,
+        &[
+            "hypothesis",
+            "dispose",
+            &hypothesis,
+            "--lifecycle",
+            "active",
+            "--reason",
+            "In play",
+        ],
+        None,
+        0,
+    );
+    assert_eq!(unassessed(cwd), (false, false));
+    // A changed claim is new: the assessment no longer interprets it.
+    json(
+        cwd,
+        &[
+            "hypothesis",
+            "amend",
+            &hypothesis,
+            "--statement",
+            "The migration ran twice in parallel",
+            "--reason",
+            "Sharper",
+        ],
+        None,
+        0,
+    );
+    assert!(unassessed(cwd).0);
+}

@@ -246,10 +246,19 @@ pub(crate) fn case_gaps(state: &State, case_id: Id) -> Result<Vec<Gap>, Failure>
         }
     }
 
-    // Read once: every hypothesis is checked against every assessment.
+    // Read once: every hypothesis is checked against every assessment. An
+    // assessment of an earlier revision still interprets the hypothesis when
+    // every later revision is benign to it, as the freshness index judges it:
+    // a disposition (proposed to active) changes no claim (bn-1mjz2).
     let assessed: BTreeSet<RevisionRef> = assessments
         .iter()
-        .filter_map(|assessment| exact_ref(field(&assessment.body, "subject_ref")))
+        .filter_map(|assessment| {
+            let cited = exact_ref(field(&assessment.body, "subject_ref"))?;
+            Some(
+                crate::freshness::benign_successor_for(state, case_id, cited, assessment)
+                    .map_or(cited, |current| current.reference()),
+            )
+        })
         .collect();
     for hypothesis in &hypotheses {
         if !is_live(hypothesis) {
