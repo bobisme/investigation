@@ -833,6 +833,10 @@ pub(crate) fn validity_repair(
     for detail in &mut failure.error.additional_errors {
         rival_repair(store, envelope, detail);
     }
+    threshold_repair(&mut failure.error);
+    for detail in &mut failure.error.additional_errors {
+        threshold_repair(detail);
+    }
     failure
 }
 
@@ -1095,7 +1099,7 @@ pub(crate) fn build_operation_payload(
                 "preferred_direction": value(shortcut, "direction"),
                 "scale": {"description": value(shortcut, "scale"), "unit": shortcut.values.get("unit"), "anchors": []},
                 "scope": {"kind": "all_options", "question_ref": at.question()?},
-                "threshold": null,
+                "threshold": threshold(shortcut.values.get("threshold").map(String::as_str))?,
                 "overlaps": [],
             }),
             "comparison.add" => json!({
@@ -1394,6 +1398,53 @@ fn rival_repair(
         EXPECTATIONS.join(", "),
         lines.join("; ")
     ));
+}
+
+/// `--threshold` (bn-2ycn): a JSON object as given, or plain text as a
+/// qualitative threshold, the requirement in words.
+fn threshold(given: Option<&str>) -> Result<Value, Failure> {
+    let Some(given) = given.map(str::trim) else {
+        return Ok(Value::Null);
+    };
+    if given.starts_with('{') {
+        return serde_json::from_str(given).map_err(|error| {
+            Failure::new(
+                ErrorCode::InvalidInput,
+                format!(
+                    "--threshold starts with {{ but is not valid JSON ({error}). Give the \
+                     requirement in words, or a measured threshold as JSON."
+                ),
+            )
+            .at("--threshold")
+        });
+    }
+    if given.is_empty() {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            "--threshold is empty; give the requirement in words.",
+        )
+        .at("--threshold"));
+    }
+    Ok(json!({"kind": "qualitative", "requirement": given}))
+}
+
+/// A hard criterion refused for a missing threshold names `--threshold`
+/// (bn-2ycn).
+fn threshold_repair(detail: &mut investigation_core::wire::ErrorDetail) {
+    if detail
+        .path
+        .as_deref()
+        .is_some_and(|path| path.ends_with("/payload/threshold"))
+        && detail
+            .message
+            .contains("hard criterion requires a checkable threshold")
+        && !detail.message.contains("--threshold")
+    {
+        detail.message.push_str(
+            " Pass --threshold 'WHAT AN OPTION MUST MEET', in words, or a measured threshold as \
+             JSON: --threshold '{\"kind\":\"measured\",\"operator\":\"at_most\",\"value\":{\"decimal\":\"10\",\"unit\":\"min\"}}'.",
+        );
+    }
 }
 
 /// `base` with each caveat appended, joined by "; "; none when both are empty.

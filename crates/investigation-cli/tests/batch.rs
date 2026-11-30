@@ -831,3 +831,70 @@ fn an_assessment_compares_its_live_rivals_with_rival_expectation() {
     assert_eq!(exit, 2, "{out}");
     assert!(out.contains("\"likely\" is not an expectation"), "{out}");
 }
+
+#[test]
+fn a_criterion_threshold_in_words_is_qualitative_and_a_hard_one_without_names_the_flag() {
+    // bn-2ycn (Gemini review, bn-thj4): --threshold took only JSON, and a
+    // hard criterion refused for having none did not name the flag.
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    casework(cwd);
+    let criterion = |args: &[&str], exit| {
+        json(
+            cwd,
+            &[
+                &[
+                    "option",
+                    "criterion",
+                    "Rollback",
+                    "--kind",
+                    "hard",
+                    "--direction",
+                    "lower",
+                    "--scale",
+                    "Minutes to roll back",
+                ][..],
+                args,
+            ]
+            .concat(),
+            None,
+            exit,
+        )
+    };
+    let crit = |receipt: &Value| -> String {
+        receipt["created"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|change| change["id"].as_str().unwrap().to_owned())
+            .find(|id| id.starts_with("crit-"))
+            .unwrap()
+    };
+    let refused = criterion(&[], 2);
+    let message = refused["error"]["message"].as_str().unwrap();
+    assert!(message.contains("--threshold"), "{refused:#}");
+
+    let words = criterion(&["--threshold", "Rolls back within ten minutes"], 0);
+    let id = crit(&words);
+    let shown = json(cwd, &["show", &id, "--depth", "full"], None, 0);
+    assert_eq!(
+        shown["record"]["body"]["threshold"],
+        json!({"kind":"qualitative","requirement":"Rolls back within ten minutes"})
+    );
+
+    let measured = criterion(
+        &[
+            "--unit",
+            "min",
+            "--threshold",
+            r#"{"kind":"measured","operator":"at_most","value":{"decimal":"10","unit":"min"}}"#,
+        ],
+        0,
+    );
+    let id = crit(&measured);
+    let shown = json(cwd, &["show", &id, "--depth", "full"], None, 0);
+    assert_eq!(shown["record"]["body"]["threshold"]["kind"], "measured");
+
+    let broken = criterion(&["--threshold", "{oops"], 2);
+    assert_eq!(broken["error"]["path"], "--threshold", "{broken:#}");
+}

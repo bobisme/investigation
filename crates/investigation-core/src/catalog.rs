@@ -762,6 +762,17 @@ const OPTION_CRITERION_ARGS: &[ShortcutArgument] = &[
         false,
     ),
     flag(
+        "threshold",
+        "threshold",
+        "TEXT|JSON",
+        "What an option must meet, in words (a qualitative threshold), or a measured threshold as \
+         JSON: {\"kind\":\"measured\",\"operator\":\"at_most\",\"value\":{\"decimal\":\"10\",\"unit\":\"min\"}}. \
+         A hard criterion needs one.",
+        &["threshold"],
+        false,
+        false,
+    ),
+    flag(
         "question",
         "question",
         "QUESTION_ID",
