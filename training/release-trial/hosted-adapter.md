@@ -223,6 +223,10 @@ The runs used `gpt-6-luna` only, the development split and the command backend, 
 - **What is left.** With 4d, 8 of 24 investigators wrote `review.ready` and `handoff.ready` in the same command. The harness removed the early `handoff.ready`, and the model then ended its turn. 7 of the 8 records show `premature_handoff`. This is how the model reads the task, not a host defect. The adapter does not change it.
 - **Conformance.** The harness check `shell_still_used` fails adapter 2 for `gpt-6-luna`: 3 of 3 tries failed, and 8 of 8 failed in a separate run of the same check. It passes adapter 4 (5 of 5 tries for 4d) and `haiku` on adapter 2 and on build 4b. A later `haiku` check of 4d stopped on an expiring Claude login, before any model call. See [Adapter conformance](protocol.md#adapter-conformance).
 
+## Adapter 4e: fail fast on a host stall (bn-2r5q)
+
+Adapter 4e is adapter 4 (build 4d) with one change, in `adapter-4e/` beside `adapter-4/`, which is left as it was because earlier trials pin its digest. When a turn's host calls stall until the stall retries run out (Claude: 3 attempts of 20 s; Codex: 2 of 60 s), adapter 4 waited for the harness's timeout, so the phase ended `timed_out` after its whole time budget (up to 600 s under `ceilings-2026-11-30`), scored 0 and was not rerun. Adapter 4e raises `HostStall` instead and exits at once with `adapter refused: host_stall: <host> stalled <n> times in a row (cap <s> s each); ...`. The harness records the phase `crashed` with `crash_reason: host_stall` and reruns it once (see protocol.md, Host stalls). A call cut short by the deadline itself still waits for the timeout and ends `timed_out`. `ADAPTER_VERSION` is `4e`, and the metering statement says so. `check_host_stall.py`, next to the adapter, replaces the host turns with stalls and checks both paths: `host_stall` after 3 Claude and 2 Codex attempts with 600 s left, and a wait for the timeout with 10 s left. It fails against adapter 4. Run it with `python3 -I check_host_stall.py`.
+
 ## Metering under the conversation-delta meter (bn-1us6)
 
 The adapter's counts are unchanged: Claude reports `prompt_eval_count = input_tokens + cache_creation_input_tokens` and `prompt_eval_cached_count = cache_read_input_tokens`; Codex reports `prompt_eval_count = input_tokens - cached_input_tokens` and `prompt_eval_cached_count = cached_input_tokens`. Both sum the calls that returned a reply (a format retry adds a second call) and list one `host_usage` entry per summed call; stalled, flagged and shell-claim calls are host overhead and in neither.
@@ -233,6 +237,8 @@ The harness no longer budgets `prompt_eval_count`. It charges each turn the conv
 
 | File | SHA-256 |
 |---|---|
+| `adapter.py` (adapter 4e, bn-2r5q; development only, pending review) | `df8fdc31ab168faa61d8594a42bf5e94935ee64391ce0c74f44ca51add6d9657` |
+| `check_host_stall.py` (adapter 4e) | `f76c48f6303d10228a260a7d59adf670d6f53e74e5d0e32aa39b9bb1a12ea8e7` |
 | `adapter.py` (adapter 4, build 4d, bn-1sc4; pending review) | `b9e8be1989ecdae58febcf11927a3c26082fc817e2525768ae5a53191b9f6dfc` |
 | `adapter.py` (adapter 4, build 4c, development only) | `273f9c1547b780751279eebc4b92f8e34bb71f593465fbbd16aaaeaf0d880ce2` |
 | `adapter.py` (adapter 4, build 4b, development only) | `df511a55b4befaa56b0fa624f2c3ac8faca706f48bff65afe9624fbc5252b3dc` |

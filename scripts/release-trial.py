@@ -1415,7 +1415,8 @@ def session(run, phase, spec):
                 status = "timed_out"
                 break
             except (OSError, ValueError, KeyError, TypeError) as error:
-                record("backend_error", message=str(error))
+                reason = crash_reason(error)
+                record("backend_error", message=str(error), reason=reason)
                 status = "crashed"
                 break
             messages.append(reply)
@@ -1518,6 +1519,7 @@ def session(run, phase, spec):
     for field in ("first_receipt_call", "first_onboard_call", "first_note_call"):
         counters[field] = counters[field] or None
     phase_record = {"session_id": session_id, "role": spec["role"], "status": status, "interruption": interruption,
+                    **({"crash_reason": reason} if status == "crashed" else {}),
                     "nudges": counters.pop("nudges"), "transcript": f"{phase}.jsonl", "prompt_sha256": sha_bytes(spec["prompt"].encode()),
                     "answer_expected": spec["answer"], "cost": run.phase_cost(phase, counters, elapsed, cached_reported)}
     return phase_record, answer
@@ -1724,7 +1726,9 @@ exec bwrap --unshare-all --hostname trial --die-with-parent --new-session {mount
             record["rerun"] = {"attempt": len(self.attempts) + 1, "reason": "infrastructure",
                                "earlier": self.attempts}
         if record.get("status") in INFRASTRUCTURE_STATUSES:
-            record["infrastructure_failure"] = {"backend_errors": backend_errors(self.dir, record)}
+            errors = backend_errors(self.dir, record)
+            record["infrastructure_failure"] = {"backend_errors": errors,
+                                                "crash_reasons": sorted({crash_reason(error) for error in errors})}
         record.setdefault("answer", None)
         record["setup_and_harness_ms"] = round((time.monotonic() - started) * 1000) - sum(
             (phase.get("cost") or {}).get("wall_ms") or 0 for phase in record["phases"].values())
@@ -2171,6 +2175,15 @@ def run_trial(directory, only=(), parallel=1, opened=None, backend_command=None,
 # the same way keeps its status and is reported as an infrastructure failure.
 INFRASTRUCTURE_STATUSES = ("crashed",)
 INFRASTRUCTURE_RERUNS = 1
+# bn-2r5q: why a phase crashed. `host_stall`: the adapter stopped a host call that stalled, tried
+# again until its stall retries ran out, and failed fast with an error naming host_stall (adapter 4e).
+# Before, adapter 4 slept to the phase deadline, so a host stall ended `timed_out` after the whole time
+# budget, scored 0 and was not rerun. Any other backend failure is `backend_error`.
+CRASH_REASONS = ("host_stall", "backend_error")
+
+
+def crash_reason(message):
+    return "host_stall" if "host_stall" in str(message) else "backend_error"
 
 
 def earlier_attempts(trial, assignment):
@@ -2198,9 +2211,10 @@ def backend_errors(run_dir, record):
 
 
 def attempt_summary(trial, path, record):
+    errors = backend_errors(path, record)
     return {"path": relative_to_trial(trial, path), "status": record.get("status"),
             "session_ids": [phase.get("session_id") for phase in (record.get("phases") or {}).values()],
-            "backend_errors": backend_errors(path, record)}
+            "backend_errors": errors, "crash_reasons": sorted({crash_reason(error) for error in errors})}
 
 
 def relative_to_trial(trial, path):
@@ -2214,7 +2228,8 @@ def keep_failed_attempt(trial, assignment, record):
     (trial.dir / "runs" / assignment["id"]).rename(target)
     summary = attempt_summary(trial, target, record)
     trial.deviation("infrastructure_rerun", assignment=assignment["id"], moved_to=summary["path"],
-                    status=record["status"], backend_errors=summary["backend_errors"])
+                    status=record["status"], backend_errors=summary["backend_errors"],
+                    crash_reasons=summary["crash_reasons"])
     return summary
 
 
@@ -2739,16 +2754,39 @@ def fairness_self_test(binary, directory, sandbox, check):
     deviations = [entry for entry in read_calls(trial / "deviations.jsonl") if entry["kind"] == "infrastructure_rerun"]
     check("infrastructure_rerun_deviation", sorted(entry["assignment"] for entry in deviations) ==
           sorted([once["id"], always["id"]]), deviations)
+    # bn-2r5q: an adapter that runs out of stall retries fails fast naming host_stall; the phase ends
+    # crashed with crash_reason host_stall, and the infrastructure rerun covers it.
+    stall = pick("task-8", "inv")
+    with_stub(lambda messages, tools, state: OSError(
+        "adapter exit 1: adapter refused: host_stall: claude stalled 3 times in a row (cap 20 s each)")
+        if state["calls"] == 1 else None, lambda: run_trial(trial, only={stall["id"]}, quiet=True))
+    record = read_json(trial / "runs" / stall["id"] / "run.json")
+    kept = read_json(trial / "reruns" / f"{stall['id']}-1" / "run.json")
+    crashed = [phase for phase in kept["phases"].values() if phase["status"] == "crashed"]
+    check("host_stall_is_a_named_crash", kept["status"] == "crashed" and len(crashed) == 1
+          and crashed[0].get("crash_reason") == "host_stall", kept.get("phases"))
+    check("host_stall_is_rerun", record["status"] != "crashed" and record.get("rerun", {}).get("attempt") == 2
+          and record["rerun"]["earlier"][0]["crash_reasons"] == ["host_stall"]
+          and "infrastructure_failure" not in record, {key: record.get(key) for key in ("status", "rerun")})
+    other = read_json(trial / "reruns" / f"{once['id']}-1" / "run.json")
+    check("other_crash_is_backend_error", [phase.get("crash_reason") for phase in other["phases"].values()
+                                           if phase["status"] == "crashed"] == ["backend_error"], other.get("phases"))
+    deviation = next(entry for entry in read_calls(trial / "deviations.jsonl")
+                     if entry["kind"] == "infrastructure_rerun" and entry["assignment"] == stall["id"])
+    check("host_stall_deviation_names_the_reason", deviation.get("crash_reasons") == ["host_stall"], deviation)
     # A resumed run counts the kept attempt and does not rerun again.
     check("rerun_count_resumes", len(earlier_attempts(Trial(trial, backend=False), always)) == 1)
     schema = read_json(ROOT / "training/release-trial/run-record.schema.json")
-    for target in (bridged, once, always, ends):
+    for target in (bridged, once, always, ends, stall):
         errors = schema_check(read_json(trial / "runs" / target["id"] / "run.json"), schema)
         check(f"fairness_run_record_schema:{target['id']}", not errors, errors[:5])
+    errors = schema_check(read_json(trial / "reruns" / f"{stall['id']}-1" / "run.json"), schema)
+    check("host_stall_record_schema", not errors, errors[:5])
     graded = grade_trial(trial)
     reconcile = graded["reconcile"]
     check("reconcile_lists_infrastructure", reconcile["infrastructure_reruns"] == sorted(
-        [f"{once['id']}-1", f"{always['id']}-1"]) and reconcile["infrastructure_failures"] == [always["id"]], reconcile)
+        [f"{once['id']}-1", f"{always['id']}-1", f"{stall['id']}-1"])
+          and reconcile["infrastructure_failures"] == [always["id"]], reconcile)
     rows = {row["assignment"]["id"]: row for row in read_json(trial / "grades/graded-runs.json")}
     check("graded_rows_mark_reruns", rows[once["id"]]["rerun"] and not rows[once["id"]]["infrastructure_failure"]
           and rows[always["id"]]["infrastructure_failure"], {key: rows[key] for key in (once["id"], always["id"])})

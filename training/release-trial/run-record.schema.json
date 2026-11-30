@@ -94,7 +94,8 @@
       "type": "object",
       "description": "This attempt ended crashed: the backend returned no usable reply. Reported apart from model failures.",
       "required": ["backend_errors"],
-      "properties": {"backend_errors": {"type": "array"}}
+      "properties": {"backend_errors": {"type": "array"},
+                     "crash_reasons": {"type": "array", "items": {"enum": ["host_stall", "backend_error"]}}}
     },
     "setup_and_harness_ms": {"type": "integer"},
     "cost": {
@@ -119,6 +120,7 @@
         "prompt_sha256": {"type": "string"},
         "answer_expected": {"type": "boolean"},
         "nudges": {"type": "integer", "description": "Nudges sent after a turn with no tool call (at most 1)."},
+        "crash_reason": {"enum": ["host_stall", "backend_error"], "description": "Only on a crashed phase: host_stall when the adapter's stall retries ran out, else backend_error."},
         "cost": {"$ref": "#/$defs/cost"}
       }
     },

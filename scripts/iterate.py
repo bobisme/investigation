@@ -368,12 +368,19 @@ def harness_facts(trial, assignment, budgets, role_budgets):
     run_dir = Path(trial) / "runs" / assignment["id"]
     record = read_json(run_dir / "run.json") if (run_dir / "run.json").is_file() else {}
     facts = {"nudges": 0, "rerun": bool(record.get("rerun")), "infrastructure_failure": record.get("status") == "crashed",
-             "exhausted": [], "io_errors": 0, "io_error_runs": 0}
+             "exhausted": [], "io_errors": 0, "io_error_runs": 0, "limits": []}
     for phase in (record.get("phases") or {}).values():
         facts["nudges"] += phase.get("nudges") or 0
         events = investigate["read_jsonl"](run_dir / phase.get("transcript", "missing.jsonl"))
         errors = sum(IO_FAILURE in (event.get("output") or "") for event in events if event.get("event") == "shell")
         facts["io_errors"] += errors
+        if phase.get("status") == "timed_out":
+            facts["limits"].append("time")
+        elif phase.get("status") == "crashed":
+            reason = phase.get("crash_reason") or ("host_stall" if any(
+                "host_stall" in str(event.get("message")) for event in events if event.get("event") == "backend_error")
+                else "backend_error")
+            facts["limits"].append(reason)
         if phase.get("status") != "budget_exhausted":
             continue
         finished = next((event for event in events if event.get("event") == "finished"), {})
@@ -385,6 +392,7 @@ def harness_facts(trial, assignment, budgets, role_budgets):
         if not reached and (last.get("response") or {}).get("done_reason") == "length":
             reached = ["output_tokens"]
         facts["exhausted"].append("+".join(names[name] for name in reached) or "other")
+        facts["limits"].append(facts["exhausted"][-1])
     facts["io_error_runs"] = int(facts["io_errors"] > 0)
     return facts
 
@@ -528,6 +536,7 @@ def summarize(rows):
         "secondary": a["secondary"](secondary)["rows"] if secondary else [],
         "by_task_model_arm": task_table(rows),
         "cost": a["cost_outcome"](primary) if primary else None,
+        "limits": limit_table(rows),
     }
 
 
@@ -726,6 +735,36 @@ def model_arm_table(summary):
     return lines
 
 
+LIMIT_KINDS = ("time", "host_stall", "output", "input", "tools", "backend_error")
+
+
+def limit_table(rows):
+    """Phases that reached a limit or failed, by kind (bn-2r5q), per model and arm over all rows: time
+    (timed_out), host_stall (the adapter's stall retries ran out; crashed and rerun once), an exhausted
+    budget (output, input, tools; joined with + when several), and any other backend_error. Counts
+    are of the final attempt; reruns are in the task table."""
+    table = {}
+    for row in rows:
+        entry = table.setdefault(f"{row['assignment']['model']}/{row['assignment']['arm']}", {"runs": 0, "phases": {}})
+        entry["runs"] += 1
+        for kind in (row.get("harness") or {}).get("limits", []):
+            entry["phases"][kind] = entry["phases"].get(kind, 0) + 1
+    return dict(sorted(table.items()))
+
+
+def limit_lines(table):
+    if not table:
+        return []
+    found = {kind for entry in table.values() for kind in entry["phases"]}
+    kinds = list(LIMIT_KINDS) + sorted(found - set(LIMIT_KINDS))
+    lines = ["", "| limits (phases) | arm | runs | " + " | ".join(kinds) + " |", "|---|---|---|" + "---|" * len(kinds)]
+    for key, entry in table.items():
+        model, arm = key.rsplit("/", 1)
+        lines.append(f"| {model} | {arm} | {entry['runs']} | "
+                     + " | ".join(str(entry["phases"].get(kind, 0)) for kind in kinds) + " |")
+    return lines
+
+
 def cost_lines(cost):
     """Cost as its own outcome (bn-1il0): per model and arm, output and total tokens and wall time per
     run, with the inv/notes ratios of the means; exhaustion is in the statuses."""
@@ -770,6 +809,7 @@ def markdown(report):
              + f"; backend {meta['backend']}" + (f" `{meta['adapter']}`" if meta.get("adapter") else "")
              + f"; {len(meta.get('lanes') or [])} lanes; wall clock {clock(meta.get('times'))}.", ""]
     lines += model_arm_table(summary) + [""] + paired_lines(summary["paired"]) + cost_lines(summary.get("cost"))
+    lines += limit_lines(summary.get("limits"))
     if summary.get("secondary"):
         lines += ["", "| secondary | arm | planned | accuracy | statuses |", "|---|---|---|---|---|"]
         for row in summary["secondary"]:
