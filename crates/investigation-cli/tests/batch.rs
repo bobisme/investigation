@@ -420,7 +420,8 @@ fn a_batch_writes_its_valid_lines_and_lists_the_rest_with_their_dependants() {
          c1: conclusion add 'Migration 0042 broke the deploy' --support @o1 --scope 'The 14:02 deploy' --significance 'Fix it first'\n"
     );
     let (exit, out) = text(cwd, &["batch", "-"], Some(&lines));
-    assert_eq!(exit, 0, "{out}");
+    // Part written, part not: exit 8, distinct from every refusal (bn-22op).
+    assert_eq!(exit, 8, "{out}");
     // The conclusion sums up the batch, so a refused line holds it back.
     assert!(out.contains("Not written: 5 line(s)"), "{out}");
     assert!(
@@ -475,13 +476,50 @@ fn a_batch_writes_its_valid_lines_and_lists_the_rest_with_their_dependants() {
              hypothesis add 'The disk filled'\n"
         )),
     );
-    assert_eq!(exit, 0, "{out}");
+    assert_eq!(exit, 8, "{out}");
     assert!(out.contains("Line 1 (o9:"), "{out}");
     assert!(
         out.contains("Line 2 (conclusion add 'Migration 0042 …) held back: another line"),
         "{out}"
     );
     assert!(ids(&json(cwd, &["conclusion", "list"], None, 0)).is_empty());
+    // The JSON lists each line not written: one refused before commit and
+    // its dependant held back (bn-22op).
+    let partial = json(
+        cwd,
+        &["batch", "-"],
+        Some(
+            "h7: hypothesis add 'The cache was cold'\n\
+             a7: assessment add @h7 --relation sideways --evidence @o1 --reason r\n\
+             note add 'Check later' --on @a7\n",
+        ),
+        8,
+    );
+    assert_eq!(partial["ok"], true, "{partial:#}");
+    assert_eq!(partial["result"], "committed", "{partial:#}");
+    assert!(partial["items"]["h7"].is_string(), "{partial:#}");
+    let refused = partial["refused_lines"].as_array().unwrap();
+    assert_eq!(refused.len(), 2, "{partial:#}");
+    assert_eq!(refused[0]["line"], 2);
+    assert_eq!(refused[0]["label"], "a7");
+    assert_eq!(
+        refused[0]["command"],
+        "a7: assessment add @h7 --relation sideways --evidence @o1 --reason r"
+    );
+    assert!(
+        refused[0]["reason"].as_str().unwrap().contains("sideways"),
+        "{partial:#}"
+    );
+    assert_eq!(refused[1]["line"], 3);
+    assert!(refused[1]["label"].is_null());
+    assert!(
+        refused[1]["reason"]
+            .as_str()
+            .unwrap()
+            .starts_with("held back: it names @a7"),
+        "{partial:#}"
+    );
+    assert_eq!(refused[1]["resend"], "note add 'Check later' --on @a7");
     // A clean batch writes its conclusion.
     let (exit, out) = text(
         cwd,

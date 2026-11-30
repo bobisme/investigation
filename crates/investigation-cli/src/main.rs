@@ -210,7 +210,8 @@ fn root_after_help() -> String {
         tldr::text(),
         "\
 Exit codes: 0 success, 2 invalid input, 3 missing workspace, case or reference, 4 conflict,
-5 gate refused, 6 integrity failure, 7 busy, IO or unknown durability. A failure names its
+5 gate refused, 6 integrity failure, 7 busy, IO or unknown durability, 8 batch partly
+written (refused_lines lists the rest). A failure names its
 cause and the retry that repairs it. Writes print a generated command ID on stderr; reconcile
 a lost response with receipt KEY."
     )
@@ -571,6 +572,10 @@ enum RepairCommand {
     #[command(after_help = journal_repair::AFTER_HELP)]
     Journal(journal_repair::Args),
 }
+
+/// The exit of a batch that wrote some lines and refused others (bn-22op):
+/// distinct from every refusal, which writes nothing.
+pub(crate) const PARTIAL_EXIT: u8 = 8;
 
 pub(crate) struct Output {
     value: Value,

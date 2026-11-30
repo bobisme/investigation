@@ -183,7 +183,8 @@ pub(crate) fn stamp_attribution(output: &mut crate::Output) {
     let Some(attribution) = ATTRIBUTION.with(|used| used.borrow().clone()) else {
         return;
     };
-    if output.exit != 0 {
+    // A partly written batch committed a receipt too (bn-22op).
+    if output.exit != 0 && output.exit != crate::PARTIAL_EXIT {
         return;
     }
     let writing = WRITE_INTENT.with(|intent| intent.borrow().is_some());

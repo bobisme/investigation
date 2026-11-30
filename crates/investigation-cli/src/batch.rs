@@ -86,6 +86,8 @@ Every line is checked first. The valid lines are written in one transaction
 with one receipt; a refused line, and any line that names its item, is listed
 with its repair. A conclusion, decision, disposition or acceptance waits until
 no line is refused. Resend only the lines listed: written items keep their labels.
+A batch that wrote some lines and not others exits 8; its JSON lists each line
+not written in refused_lines (line, label, command, reason, resend).
 --atomic writes nothing unless every line is valid.
 
 Record what decides the question, with its caveats: the observations an answer
@@ -145,6 +147,8 @@ pub(crate) fn run(
     let mut question_wording = None;
     let mut notes_on_case = Vec::new();
     let mut refusals: Vec<ErrorDetail> = Vec::new();
+    // Each refused line, structured, for a partial batch's `refused_lines`.
+    let mut refused: Vec<Value> = Vec::new();
     // Labels and line numbers of lines not written, and why each held line
     // waits: a refused line, or one that names an item a not-written line
     // creates (bn-1a7q).
@@ -256,6 +260,11 @@ pub(crate) fn run(
             Ok(())
         })();
         if let Err(failure) = result {
+            refused.push(refused_entry(
+                line,
+                &failure.error.message,
+                resend_for(&failure.error, line),
+            ));
             refusals.push(at_line(*failure.error, line));
             unwritten_names.extend(own_names(line));
         }
@@ -319,7 +328,7 @@ pub(crate) fn run(
         };
         let failure = shortcuts::validity_repair(store, failure, &envelope, &actor);
         let failure = with_workspace_repair(store.workspace(), failure);
-        let failure = by_line(failure, &line_of, &lines);
+        let (failure, entries) = by_line(failure, &line_of, &lines);
         attempts += 1;
         let refused_lines: BTreeSet<usize> = std::iter::once(&*failure.error)
             .chain(failure.error.additional_errors.iter())
@@ -338,6 +347,7 @@ pub(crate) fn run(
         }
         let mut detail = (*failure.error).clone();
         detail.additional_errors = Vec::new();
+        refused.extend(entries);
         refusals.push(detail);
         refusals.extend(failure.error.additional_errors.iter().cloned());
         // Set aside the refused lines and, transitively, the lines naming
@@ -363,10 +373,13 @@ pub(crate) fn run(
             return Err(refusal(store, refusals, &held, &lines));
         }
     };
-    if !refusals.is_empty() || !held.is_empty() {
+    let partial = !refusals.is_empty() || !held.is_empty();
+    if partial {
         receipt
             .warnings
             .insert(0, not_written(&refusals, &held, &lines));
+        refused.extend(held_entries(&held, &lines));
+        refused.sort_by_key(|entry| entry["line"].as_u64());
     }
     if let Some(wording) = &question_wording {
         receipt.warnings.push(format!(
@@ -403,9 +416,17 @@ pub(crate) fn run(
     }
     if let Some(at) = output.text.rfind("\nNext: ") {
         output.text.truncate(at);
-        output.text.push_str(
-            "\nNext: more writes in another batch, or brief once, when you finish or hand off.",
-        );
+        output.text.push_str(if partial {
+            "\nNext: fix the lines not written and resend only them in another batch."
+        } else {
+            "\nNext: more writes in another batch, or brief once, when you finish or hand off."
+        });
+    }
+    // Part written, part not: a distinct exit (bn-22op), and each line not
+    // written with its reason and the line to resend.
+    if partial {
+        output.value["refused_lines"] = Value::Array(refused);
+        output.exit = crate::PARTIAL_EXIT;
     }
     Ok(output)
 }
@@ -681,44 +702,65 @@ fn command_path(matches: &clap::ArgMatches) -> String {
 
 /// A refusal of one line, with the line named in its message.
 fn at_line(mut detail: ErrorDetail, line: &Line) -> ErrorDetail {
+    let resend = resend_for(&detail, line);
     detail.message = format!(
         "Line {} ({}): {}",
         line.number,
         shorten(&line.text),
         detail.message
     );
-    // A repair that is the same command, fixed, is shown as the batch line
-    // to resend (bn-1a7q); one naming this batch's @ items is not runnable
-    // on its own, so only the line is kept.
-    let Some(argv) = detail
+    if let Some(resend) = resend {
+        detail
+            .message
+            .push_str(&format!("\n    Resend as: {resend}"));
+    }
+    // A repair naming this batch's @ items is not runnable on its own, so
+    // only the line is kept.
+    if detail
         .repair
         .as_ref()
-        .and_then(|repair| repair.argv.clone())
-    else {
-        return detail;
-    };
-    let words = command_words(&argv);
+        .and_then(|repair| repair.argv.as_ref())
+        .is_some_and(|argv| argv.iter().any(|word| word.starts_with('@')))
+    {
+        detail.repair = None;
+    }
+    detail
+}
+
+/// A repair that is the same command, fixed, as the batch line to resend
+/// (bn-1a7q).
+fn resend_for(detail: &ErrorDetail, line: &Line) -> Option<String> {
+    let argv = detail.repair.as_ref()?.argv.as_ref()?;
+    let words = command_words(argv);
     let same = |count: usize| {
         words
             .iter()
             .take(count)
             .eq(line_words(line).iter().take(count))
     };
-    if same(2) && !words.iter().any(|word| word == "--help" || word == "-h") {
-        let mut resend = line
-            .label
-            .as_ref()
-            .map(|label| format!("{label}: "))
-            .unwrap_or_default();
-        resend.push_str(&crate::display_argv(&words));
-        detail
-            .message
-            .push_str(&format!("\n    Resend as: {resend}"));
+    if !same(2) || words.iter().any(|word| word == "--help" || word == "-h") {
+        return None;
     }
-    if argv.iter().any(|word| word.starts_with('@')) {
-        detail.repair = None;
-    }
-    detail
+    let mut resend = line
+        .label
+        .as_ref()
+        .map(|label| format!("{label}: "))
+        .unwrap_or_default();
+    resend.push_str(&crate::display_argv(&words));
+    Some(resend)
+}
+
+/// One `refused_lines` entry of a partial batch (bn-22op): the line, its
+/// label, the command as given, why it was not written, and the line to
+/// resend when the refusal names a fixed one.
+fn refused_entry(line: &Line, reason: &str, resend: Option<String>) -> Value {
+    json!({
+        "line": line.number,
+        "label": line.label,
+        "command": line.text,
+        "reason": reason,
+        "resend": resend,
+    })
 }
 
 /// A repair argv without the program name and the root options a batch
@@ -761,8 +803,9 @@ fn shorten(text: &str) -> String {
 }
 
 /// A commit refusal, with the line of each refused operation named.
-fn by_line(mut failure: Failure, line_of: &[usize], lines: &[Line]) -> Failure {
-    let name = |detail: &mut ErrorDetail| {
+fn by_line(mut failure: Failure, line_of: &[usize], lines: &[Line]) -> (Failure, Vec<Value>) {
+    let mut entries = Vec::new();
+    let mut name = |detail: &mut ErrorDetail| {
         let Some(index) = detail
             .path
             .as_deref()
@@ -785,6 +828,11 @@ fn by_line(mut failure: Failure, line_of: &[usize], lines: &[Line]) -> Failure {
             .get(index)
             .and_then(|number| lines.iter().find(|line| line.number == *number))
         {
+            entries.push(refused_entry(
+                line,
+                &detail.message,
+                resend_for(detail, line),
+            ));
             let named = at_line(detail.clone(), line);
             detail.message = named.message;
         }
@@ -793,7 +841,7 @@ fn by_line(mut failure: Failure, line_of: &[usize], lines: &[Line]) -> Failure {
     for detail in &mut failure.error.additional_errors {
         name(detail);
     }
-    failure
+    (failure, entries)
 }
 
 /// A line's own names: its label and its line number.
@@ -943,6 +991,24 @@ fn held_details(held: &[(usize, String)], lines: &[Line]) -> Vec<ErrorDetail> {
                 detail.message
             );
             Some(*detail)
+        })
+        .collect()
+}
+
+/// The `refused_lines` entries of the lines held back: each is resent as
+/// given, with the line it waits for.
+fn held_entries(held: &[(usize, String)], lines: &[Line]) -> Vec<Value> {
+    let mut held = held.to_vec();
+    held.sort_by_key(|(number, _)| *number);
+    held.dedup_by_key(|(number, _)| *number);
+    held.iter()
+        .filter_map(|(number, reason)| {
+            let line = lines.iter().find(|line| line.number == *number)?;
+            Some(refused_entry(
+                line,
+                &format!("held back: {reason}"),
+                Some(line.text.clone()),
+            ))
         })
         .collect()
 }
