@@ -701,16 +701,17 @@ def markdown(report):
     cost = report.get("cost")
     if cost:
         lines += ["", "## Cost (descriptive, not in the verdict)", "",
-                  "| Group | Arm | Runs | Output tokens p50/p90 | Total tokens p50/p90 | Wall s mean | Exhausted |",
+                  "| Group | Arm | Runs | Output tokens p50/p90 | Total tokens p50/p90 | Wall s p50/p90 | Exhausted |",
                   "|---|---|---|---|---|---|---|"]
         number = lambda value: "n/a" if value is None else f"{value:,.0f}"  # noqa: E731
         for name, entry in [("all", cost["all"])] + list(cost["per_model"].items()):
             for arm in ARMS:
                 e = entry[arm]
-                wall = None if e["wall_ms"]["mean"] is None else e["wall_ms"]["mean"] / 1000
+                wall = "/".join(number(None if e["wall_ms"][key] is None else e["wall_ms"][key] / 1000)
+                                for key in ("p50", "p90"))
                 lines.append(f"| {name} | {arm} | {e['runs']} | {number(e['output_tokens']['p50'])}/"
                              f"{number(e['output_tokens']['p90'])} | {number(e['total_tokens']['p50'])}/"
-                             f"{number(e['total_tokens']['p90'])} | {number(wall)} | {e['budget_exhausted']} |")
+                             f"{number(e['total_tokens']['p90'])} | {wall} | {e['budget_exhausted']} |")
             r = entry["ratio_inv_to_notes"]
             lines.append(f"| {name} | inv/notes (mean) | | {plain(r['output_tokens']['mean'])} | "
                          f"{plain(r['total_tokens']['mean'])} | {plain(r['wall_ms']['mean'])} | |")

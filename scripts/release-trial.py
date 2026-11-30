@@ -95,14 +95,24 @@ DOCS_CONTEXT = "\n\nThe repository's AGENTS.md contains these instructions:\n\n{
 # DEVELOPMENT_BUDGET_SET unless --budget-set names another; a sealed plan must name its set, so a
 # preregistration chooses it on purpose. The plan records the set's name, budgets and per-reply cap, and
 # a trial planned earlier keeps what it pinned (a plan without `per_reply_output_cap` used 2,048).
+# `ceilings-2026-11-30` (owner decision 2026-11-30, bn-1izv) is ceilings-2026-11-29 with the time limits
+# and shell-call limits raised to safety limits too: 600 s and 300 s, 80 and 40 shell calls. Without the
+# output cap, the 210 s limit became the cap that bound, and a timed-out run also scores 0; with 600 s
+# the 28-call limit would bind next (haiku CLI investigators reached 26). The per-call limits (12 s,
+# 12,000 bytes) and the input budgets are unchanged: no phase came within 80% of an input budget. Cost
+# is judged by the wall-time ratio and the cost table.
 PILOT_PER_REPLY_OUTPUT_CAP = 2048
 BUDGET_SETS = {
     "pilot": {"budgets": copy.deepcopy(RUNNER["BUDGETS"]), "per_reply_output_cap": PILOT_PER_REPLY_OUTPUT_CAP},
     "ceilings-2026-11-29": {"budgets": {
         "investigator": dict(RUNNER["BUDGETS"]["investigator"], output_tokens=64_000),
         "successor": dict(RUNNER["BUDGETS"]["successor"], output_tokens=24_000)}, "per_reply_output_cap": None},
+    "ceilings-2026-11-30": {"budgets": {
+        "investigator": dict(RUNNER["BUDGETS"]["investigator"], output_tokens=64_000, seconds=600, tool_calls=80),
+        "successor": dict(RUNNER["BUDGETS"]["successor"], output_tokens=24_000, seconds=300, tool_calls=40)},
+        "per_reply_output_cap": None},
 }
-DEVELOPMENT_BUDGET_SET = "ceilings-2026-11-29"
+DEVELOPMENT_BUDGET_SET = "ceilings-2026-11-30"
 BUDGETS = BUDGET_SETS[DEVELOPMENT_BUDGET_SET]["budgets"]
 
 
@@ -2763,6 +2773,15 @@ def budget_set_self_test(binary, directory, sandbox, check):
     except HarnessError as error:
         check("sealed_plan_must_name_a_budget_set", "--budget-set" in str(error), str(error))
     check("sealed_plan_takes_a_named_set", budget_set_of("sealed", "pilot")[0] == "pilot")
+    c30 = BUDGET_SETS["ceilings-2026-11-30"]["budgets"]
+    check("c30_raises_time_and_shell_calls_over_c29", all(
+        {key: value for key, value in c30[role].items() if key not in ("seconds", "tool_calls")}
+        == {key: value for key, value in ceilings[role].items() if key not in ("seconds", "tool_calls")}
+        for role in ceilings)
+          and c30["investigator"]["seconds"] == 600 and c30["successor"]["seconds"] == 300
+          and c30["investigator"]["tool_calls"] == 80 and c30["successor"]["tool_calls"] == 40
+          and BUDGET_SETS["ceilings-2026-11-30"]["per_reply_output_cap"] is None)
+    ceilings = BUDGET_SETS[DEVELOPMENT_BUDGET_SET]["budgets"]
     args = argparse.Namespace(split="development", bin=binary, binary_commit=git_head(), output=str(directory),
                               model=["dry-run-a"], seed=1405, backend="stub", backend_command=None, opened=None,
                               trial_tasks=None, families_only=True, secondary=[], sandbox=sandbox, trace="none",

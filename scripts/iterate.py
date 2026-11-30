@@ -731,15 +731,16 @@ def cost_lines(cost):
     run, with the inv/notes ratios of the means; exhaustion is in the statuses."""
     if not cost:
         return []
-    lines = ["", "| cost | arm | runs | out tok p50/p90 | total tok p50/p90 | wall s mean | exhausted |",
+    lines = ["", "| cost | arm | runs | out tok p50/p90 | total tok p50/p90 | wall s p50/p90 | exhausted |",
              "|---|---|---|---|---|---|---|"]
     for name, entry in [*cost["per_model"].items(), ("all", cost["all"])]:
         for arm in ARMS:
             e = entry[arm]
-            wall = None if e["wall_ms"]["mean"] is None else e["wall_ms"]["mean"] / 1000
+            wall = {key: None if e["wall_ms"][key] is None else e["wall_ms"][key] / 1000 for key in ("p50", "p90")}
             lines.append(f"| {name} | {arm} | {e['runs']} | {num(e['output_tokens']['p50'], 0)}/"
                          f"{num(e['output_tokens']['p90'], 0)} | {num(e['total_tokens']['p50'], 0)}/"
-                         f"{num(e['total_tokens']['p90'], 0)} | {num(wall, 0)} | {e['budget_exhausted']} |")
+                         f"{num(e['total_tokens']['p90'], 0)} | {num(wall['p50'], 0)}/{num(wall['p90'], 0)} | "
+                         f"{e['budget_exhausted']} |")
         r = entry["ratio_inv_to_notes"]
         lines.append(f"| {name} | inv/notes | | {num(r['output_tokens']['mean'], 2)} | {num(r['total_tokens']['mean'], 2)} "
                      f"| {num(r['wall_ms']['mean'], 2)} | |")
