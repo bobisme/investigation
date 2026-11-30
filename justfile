@@ -9,6 +9,9 @@ check-offline: format lint test boundaries neutrality hygiene devsets (audit "--
 format:
     cargo fmt --all --check
 
+install:
+    cargo install --locked --path crates/investigation-cli
+
 lint:
     cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 
