@@ -277,25 +277,13 @@ pub(crate) fn start(
         // that should follow is published beside it as `next_write`.
         let step =
             crate::first_use::observe_step(store.workspace(), &actor.to_string(), &case, &source);
-        let argv: Vec<String> = step["argv"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|part| part.as_str().map(str::to_owned))
-            .collect();
         // The root help says start prints the case and source IDs; name
-        // them, since the created list above shows them unlabelled
-        // (bn-3dri). The text step leaves out `--format json`: text is the
-        // default, and agents copied the flag into every later call.
-        let shown: Vec<String> = argv
-            .iter()
-            .enumerate()
-            .filter(|(at, part)| !(*part == "--format" || (*at > 0 && argv[at - 1] == "--format")))
-            .map(|(_, part)| part.clone())
-            .collect();
+        // them (bn-3dri), then the batch form to record with (bn-36nm).
+        let mut batch = crate::workspace_argv(store.workspace());
+        batch.extend(["--case".to_owned(), case.to_string(), "batch".to_owned()]);
         out.text.push_str(&format!(
-            "\ncase  {case}\nsource  {source}  (the SOURCE_ID for observation add --source)\nRecord what the source shows, quoting it exactly: {}",
-            crate::display_argv(&shown)
+            "\ncase  {case}\nsource  {source}  (the SOURCE_ID for observation add --source)\n{}",
+            crate::first_use::record_guide(&crate::display_argv(&batch), &source.to_string())
         ));
         out.value["next_write"] = step;
     }

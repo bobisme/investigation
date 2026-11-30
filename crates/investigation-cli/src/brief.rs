@@ -53,8 +53,11 @@ in the workspace's import roots whose bytes the case holds no copy of: regular,
 non-empty, non-hidden files up to 1 MiB. Not retained is a storage fact, not a
 judgement of the file; retain evidence with source add FILE.
 
---level sets depth, not size. compact is an index of outcomes and evidence with
-their status, freshness, caveat and contradiction. standard adds bounded
+--level sets depth, not size. compact (the text default) is an index of
+outcomes and evidence with their status, freshness, caveats, contradiction,
+validity, limitations, confidence and trust level, and cites each verified quote
+once; it leaves out synopses, citation blocks, lineage and the standing limits,
+and shortens the trust limits. standard (the --format json default) adds bounded
 synopses, unresolved questions and inquiries. deep adds the full outcome records.
 These names differ from show --depth (title, summary, full), which reads one
 record: --level full is refused, and the repair retries with --level deep.
@@ -85,9 +88,11 @@ Examples:
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
-    /// How much of the case to include; compact is the shortest.
-    #[arg(long, value_enum, default_value = "standard")]
-    pub(crate) level: BriefLevel,
+    /// How much of the case to include: compact lists each record once with
+    /// its quote, standard adds summaries and lineage, deep the full outcomes.
+    /// Default: compact for text, standard for --format json.
+    #[arg(long, value_enum)]
+    pub(crate) level: Option<BriefLevel>,
     /// Byte budget of the JSON output, including the final newline; text shows the same items.
     #[arg(long, default_value_t = 16_384)]
     pub(crate) max_bytes: usize,
@@ -233,9 +238,10 @@ pub fn brief(
         .iter()
         .map(|record| {
             let effective = effective_of(record);
+            let item = project_record(record, replay, today, ViewDepth::Summary, &effective);
             match level {
-                BriefLevel::Compact => views::index_entry(record, replay, today, Some(&effective)),
-                _ => project_record(record, replay, today, ViewDepth::Summary, &effective),
+                BriefLevel::Compact => views::brief_entry(&item),
+                _ => item,
             }
         })
         .collect::<Vec<_>>();
@@ -259,24 +265,26 @@ pub fn brief(
     } else {
         Vec::new()
     };
-    let evidence = brief_select::evidence(state)
+    // Each evidence item, and the projection its cite line reads: the same
+    // item at standard and deep; at compact (the default) the index entry,
+    // with validity, limitations, caveats, confidence and trust, is shown and
+    // the summary projection only cites (bn-36nm).
+    let (evidence, cited): (Vec<Value>, Vec<Value>) = brief_select::evidence(state)
         .into_iter()
         .map(|record| {
             let effective = effective_of(record);
-            let mut item = match level {
-                BriefLevel::Compact => views::index_entry(record, replay, today, Some(&effective)),
-                _ => project_record(record, replay, today, ViewDepth::Summary, &effective),
-            };
-            // The compact index stays an index; standard and deep cite.
+            let mut item = project_record(record, replay, today, ViewDepth::Summary, &effective);
             if let Some(citation) = inputs.citations.get(&record.header.id)
-                && level != BriefLevel::Compact
                 && item["content_state"] != "restricted"
             {
                 item["citation"] = citation.clone();
             }
-            item
+            match level {
+                BriefLevel::Compact => (views::brief_entry(&item), item),
+                _ => (item.clone(), item),
+            }
         })
-        .collect::<Vec<_>>();
+        .unzip();
     let inquiries = brief_select::active_inquiries(state);
     let inquiries = if level == BriefLevel::Compact {
         Section::by_level("inquiries", inquiries.len())
@@ -369,7 +377,7 @@ pub fn brief(
         "omitted":caps.into_entries(),
     });
     let mut output = output;
-    if evidence.iter().any(|item| item.get("citation").is_some()) {
+    if cited.iter().any(|item| item.get("citation").is_some()) {
         output["citation_guide"] = json!(crate::citation::GUIDE);
     }
     if let Some(label) = &inputs.historical {
@@ -378,7 +386,7 @@ pub fn brief(
     // Citation first among the evidence: every verified quote and its line,
     // after the outcomes and open questions and before the evidence items
     // that carry them, so a budget that cuts evidence keeps them.
-    let citations = crate::citation::section(&evidence);
+    let citations = crate::citation::section(&cited);
     let mut sections = vec![
         Section::new(
             "deeper_read_commands",

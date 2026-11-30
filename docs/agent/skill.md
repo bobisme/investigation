@@ -2,7 +2,7 @@
 name: investigation
 description: Record evidence, rival explanations, options and decisions with the local investigation CLI. Use when a question needs several observations, the explanation of a failure, controlled measurements, a comparison of sources or options, or a handoff to another agent. Skip it for one-shot lookups and ordinary coding tasks.
 ---
-<!-- inv.agent-instructions.v10 -->
+<!-- inv.agent-instructions.v11 -->
 # Investigation
 
 The full instructions are in the binary and work offline:
@@ -30,7 +30,8 @@ The full instructions are in the binary and work offline:
    text. A refused line is listed with its repair; resend only the refused
    lines. For an operation with no command, see
    `investigation schema OP` and `investigation record --input FILE`. A write
-   needs no brief after it; one brief at the end is enough. Read every
+   needs no brief after it: each receipt ends with the case's state, and
+   one brief at the end is enough. Read every
    receipt. After a lost response, reuse the same command ID.
 4. Rank open gaps with `investigation next`. A suggestion never grants
    permission; external tools and people execute actions.

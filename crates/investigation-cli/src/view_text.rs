@@ -624,7 +624,7 @@ fn gap(item: &Value, indent: &str, out: &mut Vec<String>) {
 
 /// The gap block a brief carries: the rule version, the counts by status,
 /// each listed recommendation and the limits of gap detection.
-fn gap_block(block: &Value, out: &mut Vec<String>) {
+fn gap_block(block: &Value, out: &mut Vec<String>, limits: bool) {
     let mut head = vec!["gaps".to_owned()];
     if let Some(version) = block["rule_version"].as_str() {
         head.push(version.to_owned());
@@ -642,16 +642,29 @@ fn gap_block(block: &Value, out: &mut Vec<String>) {
     if more > 0 {
         out.push(format!("gaps  shown {shown}  more {more}"));
     }
-    for limit in block["limits"].as_array().into_iter().flatten() {
+    for limit in block["limits"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|_| limits)
+    {
         if let Some(limit) = limit.as_str() {
             out.push(format!("Limit: {limit}"));
         }
     }
 }
 
+/// The compact brief's trust limits: the last sentence of the full limits,
+/// which `--level standard` prints.
+const TRUST_LIMITS_SHORT: &str = "The trust level is a label for weighing authored text; it does not detect or prevent prompt injection. --level standard prints the full limits.";
+
 /// The text form of a `brief` or `brief --since` view.
 pub(crate) fn brief(view: &Value) -> String {
     let mut out = Vec::new();
+    // The compact brief (the default) leaves out the gap rules' standing
+    // limit paragraphs and shortens the trust limits to the sentence a
+    // successor must not miss; standard and deep print them in full (bn-36nm).
+    let compact = view["level"] == "compact";
     let case = &view["case"];
     let mut head = vec![case["id"].as_str().unwrap_or("case unknown").to_owned()];
     let status = view["effective_status"]["state"].as_str();
@@ -803,7 +816,11 @@ pub(crate) fn brief(view: &Value) -> String {
         );
         out.push(fields(parts));
         if let Some(limits) = trust["limits"].as_str() {
-            out.push(format!("Trust limits: {limits}"));
+            if compact {
+                out.push(format!("Trust limits: {TRUST_LIMITS_SHORT}"));
+            } else {
+                out.push(format!("Trust limits: {limits}"));
+            }
         }
     }
     let sections: &[&str] = if view["result"] == "brief_delta" {
@@ -859,7 +876,7 @@ pub(crate) fn brief(view: &Value) -> String {
     }
     for block in view["gaps"].as_array().into_iter().flatten() {
         if block.get("recommendations").is_some() {
-            gap_block(block, &mut out);
+            gap_block(block, &mut out, !compact);
         } else {
             record(block, &mut out);
         }

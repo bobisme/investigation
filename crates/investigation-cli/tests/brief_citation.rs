@@ -183,7 +183,11 @@ impl FirstUse {
     }
 
     fn brief_text(&self) -> String {
-        ok(&self.root, &self.args(&["brief", "--format", "text"]), None)
+        ok(
+            &self.root,
+            &self.args(&["brief", "--format", "text", "--level", "standard"]),
+            None,
+        )
     }
 }
 
@@ -261,11 +265,12 @@ fn a_successor_brief_gives_each_verified_quote_with_its_source_line() {
     );
     assert_eq!(cites[0]["content_trust"], "untrusted_evidence");
 
-    // The compact index stays an index: no citation and no guide.
+    // The compact index keeps each quote once, in the citations section
+    // (bn-36nm): no citation on the item, the same cite lines and guide.
     let compact = work.brief(&["--level", "compact"]);
     assert!(item(&compact, &decisive).get("citation").is_none());
-    assert!(compact.get("citation_guide").is_none());
-    assert_eq!(compact["citations"], json!([]), "{compact}");
+    assert!(compact.get("citation_guide").is_some());
+    assert_eq!(compact["citations"], brief["citations"], "{compact}");
 
     // The text a successor reads states how to cite, then one cite line per
     // quote, ready to copy, before the evidence; the evidence item keeps its

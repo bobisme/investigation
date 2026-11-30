@@ -779,7 +779,17 @@ fn cold_start(built: &mut Built, variant: &str) -> Bytes {
     let (compact, compact_bytes) = drill.brief(&["--level", "compact"]);
     assert_eq!(compact["level"], "compact");
     assert_eq!(compact["omitted_items"]["outcomes"], 0, "{variant}");
-    assert_eq!(compact["omitted_items"]["evidence"], 0, "{variant}");
+    // Evidence entries keep their validity and limitations (bn-36nm), so on
+    // a case this size the 16 KB default can leave out the last few; the
+    // brief then names the read that returns them all.
+    let evidence_omitted = compact["omitted_items"]["evidence"].as_u64().unwrap();
+    assert!(
+        evidence_omitted <= 2,
+        "{variant}: {evidence_omitted} evidence omitted"
+    );
+    if evidence_omitted > 0 {
+        assert!(compact["complete_read_argv"].is_array(), "{variant}");
+    }
     let indexed = compact["outcomes"].as_array().unwrap();
     assert_eq!(indexed.len(), outcome_ids.len(), "{variant}");
     // Every indexed outcome is pinned below.

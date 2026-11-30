@@ -104,11 +104,17 @@ fn noun_commands_write_what_record_writes() {
     );
     let shown = String::from_utf8(start.stdout).unwrap();
     assert!(shown.contains("\nsource  src-"), "{shown}");
+    // bn-36nm: start prints the batch form to record with, in text.
     let step = shown
         .lines()
-        .find(|line| line.starts_with("Record what"))
+        .find(|line| line.starts_with("Record in batches"))
         .unwrap();
     assert!(!step.contains("--format"), "{shown}");
+    assert!(
+        shown.contains("--lines 12 --validity valid --caveat"),
+        "{shown}"
+    );
+    assert!(shown.contains(" batch FILE"), "{shown}");
 
     let cases = json(cwd, &["case", "list"], 0);
     assert_eq!(cases["cases"].as_array().unwrap().len(), 1, "{cases}");

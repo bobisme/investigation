@@ -1109,9 +1109,88 @@ pub(crate) fn index_entry(
         ViewDepth::Summary,
         effective.unwrap_or(&unknown),
     );
+    Value::Object(entry_from(&projected, effective.is_some()))
+}
+
+/// What a successor must not lose from a record, kept on its compact brief
+/// entry: measurement validity, recorded limitations and caveats, recorded
+/// confidence and inherited trust (bn-36nm). The compact brief drops
+/// repetition (summaries, citation blocks, lineage), never these.
+const BRIEF_KEEP_FIELDS: &[&str] = &[
+    "measurement_validity",
+    "recorded_limitations",
+    "recorded_caveats",
+    "confidence",
+    "inherited_trust",
+];
+
+/// The compact brief's entry for a record with effective state, from its
+/// summary projection: the index entry plus [`BRIEF_KEEP_FIELDS`].
+pub(crate) fn brief_entry(projected: &Value) -> Value {
+    let mut entry = entry_from(projected, true);
+    for key in BRIEF_KEEP_FIELDS {
+        match projected.get(*key) {
+            None | Some(Value::Null) => {}
+            Some(Value::Array(items)) if items.is_empty() => {}
+            // Validity and confidence keep only their state and level, as the
+            // index keeps only a trust level; `show` has the judgments.
+            Some(value) if *key == "measurement_validity" => {
+                entry.insert((*key).into(), json!({"state":value["state"]}));
+            }
+            Some(value) if *key == "confidence" => {
+                entry.insert((*key).into(), json!({"level":value["level"]}));
+            }
+            // The material caveat is already on the entry; keep the others.
+            Some(Value::Array(items)) if *key == "recorded_caveats" => {
+                let strongest = &projected["material_caveat"]["value"];
+                let rest: Vec<&Value> = items.iter().filter(|item| *item != strongest).collect();
+                if !rest.is_empty() {
+                    entry.insert((*key).into(), json!(rest));
+                }
+            }
+            Some(value) => {
+                entry.insert((*key).into(), value.clone());
+            }
+        }
+    }
+    // An observation's entry drops what repeats or says nothing: a freshness
+    // label that the text form rebuilds as `STATUS / FRESHNESS`, a recorded
+    // status equal to the effective one, and a caveat or contradiction in
+    // the unknown state. Outcomes keep their full index fields.
+    if projected["type"] == "obs" {
+        let status = projected["effective_status"]["state"].as_str();
+        let rebuilt = status
+            .zip(projected["freshness"]["state"].as_str())
+            .map(|(status, state)| format!("{status} / {state}"));
+        if let Some(freshness) = entry.get_mut("freshness").and_then(Value::as_object_mut)
+            && rebuilt.is_some()
+            && freshness.get("label").and_then(Value::as_str) == rebuilt.as_deref()
+        {
+            freshness.remove("label");
+        }
+        if let Some(effective) = entry
+            .get_mut("effective_status")
+            .and_then(Value::as_object_mut)
+            && effective.get("recorded").and_then(Value::as_str) == status
+        {
+            effective.remove("recorded");
+        }
+        for key in ["material_caveat", "contradiction"] {
+            if entry
+                .get(key)
+                .is_some_and(|value| value["state"] == "unknown")
+            {
+                entry.remove(key);
+            }
+        }
+    }
+    Value::Object(entry)
+}
+
+fn entry_from(projected: &Value, effective: bool) -> Map<String, Value> {
     let mut entry = Map::new();
     for key in INDEX_FIELDS {
-        if effective.is_none()
+        if !effective
             && matches!(
                 *key,
                 "effective_status" | "material_caveat" | "contradiction"
@@ -1137,7 +1216,7 @@ pub(crate) fn index_entry(
         };
         entry.insert((*key).into(), value);
     }
-    if effective.is_some() {
+    if effective {
         let freshness = &projected["freshness"];
         let mut label = json!({"state":freshness["state"],"label":freshness["label"]});
         let reasons = freshness["reasons"].as_array().map_or(0, Vec::len)
@@ -1147,7 +1226,7 @@ pub(crate) fn index_entry(
         }
         entry.insert("freshness".into(), label);
     }
-    Value::Object(entry)
+    entry
 }
 
 /// Claim-level origin projection for `show`: `claim_origin` on an Observation,

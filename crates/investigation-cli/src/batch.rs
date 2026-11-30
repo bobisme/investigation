@@ -454,14 +454,20 @@ pub(crate) fn run(
             .insert_str(at, &format!("\nItems: {}", listed.join(", ")));
         output.value["items"] = Value::Object(labels);
     }
+    // The case after this batch, in a few lines, so no brief is needed to
+    // see it (bn-36nm: 196 of 298 haiku batch calls chained `&& brief`).
+    let (state_value, state_text) = case_state(&store.case(case)?.state);
     if let Some(at) = output.text.rfind("\nNext: ") {
         output.text.truncate(at);
-        output.text.push_str(if partial {
-            "\nNext: fix the lines not written and resend only them in another batch."
-        } else {
-            "\nNext: more writes in another batch, or brief once, when you finish or hand off."
-        });
     }
+    output.text.push('\n');
+    output.text.push_str(&state_text);
+    output.text.push_str(if partial {
+        "\nNext: fix the lines not written and resend only them in another batch."
+    } else {
+        "\nNext: more writes in another batch; brief once, when you finish or hand off."
+    });
+    output.value["case_state"] = state_value;
     // Part written, part not: a distinct exit (bn-22op), and each line not
     // written with its reason and the line to resend.
     if partial {
@@ -469,6 +475,111 @@ pub(crate) fn run(
         output.exit = crate::PARTIAL_EXIT;
     }
     Ok(output)
+}
+
+/// A few lines of the case: counts of current records, the open questions
+/// and the conclusions with their status, recorded confidence, support and
+/// caveats.
+pub(crate) fn case_state(state: &investigation_core::state::State) -> (Value, String) {
+    use investigation_core::{brief_select, identity::Kind};
+    let short = |text: &str| -> String {
+        let text = text.trim();
+        if text.chars().count() > 90 {
+            format!("{}…", text.chars().take(89).collect::<String>())
+        } else {
+            text.to_owned()
+        }
+    };
+    let observations: Vec<_> = brief_select::evidence(state)
+        .into_iter()
+        .filter(|record| record.header.id.kind() == Kind::Observation)
+        .collect();
+    let valid = observations
+        .iter()
+        .filter(|record| record.body["validity"] == "valid")
+        .count();
+    let live = |kind: Kind| {
+        state
+            .records_of_kind(kind)
+            .filter(|record| {
+                !matches!(
+                    record.body["status"]
+                        .as_str()
+                        .or(record.body["lifecycle"].as_str()),
+                    Some("retracted" | "superseded" | "withdrawn")
+                )
+            })
+            .count()
+    };
+    let mut counts = vec![
+        ("observations", observations.len()),
+        ("hypotheses", live(Kind::Hypothesis)),
+        ("assessments", live(Kind::Assessment)),
+        ("options", live(Kind::Option)),
+        ("conclusions", live(Kind::Conclusion)),
+        ("decisions", live(Kind::Decision)),
+    ];
+    counts.retain(|(name, count)| *count > 0 || matches!(*name, "observations" | "conclusions"));
+    let mut parts: Vec<String> = counts
+        .iter()
+        .map(|(name, count)| format!("{count} {name}"))
+        .collect();
+    if let Some(first) = parts.first_mut() {
+        first.push_str(&format!(" ({valid} valid)"));
+    }
+    let mut lines = vec![format!("Case now: {}", parts.join(", "))];
+    let questions = brief_select::unresolved_questions(state);
+    for question in questions.iter().take(2) {
+        lines.push(format!(
+            "Open question {}: {:?}",
+            question.header.id,
+            short(question.body["wording"].as_str().unwrap_or_default())
+        ));
+    }
+    if questions.len() > 2 {
+        lines.push(format!("  and {} more open questions", questions.len() - 2));
+    }
+    let conclusions: Vec<_> = state
+        .records_of_kind(Kind::Conclusion)
+        .filter(|record| {
+            !matches!(
+                record.body["status"].as_str(),
+                Some("retracted" | "superseded" | "rejected")
+            )
+        })
+        .collect();
+    let mut listed = Vec::new();
+    for conclusion in &conclusions {
+        let body = &conclusion.body;
+        let status = body["status"].as_str().unwrap_or("unknown");
+        let confidence = body["confidence"].as_str().unwrap_or("not recorded");
+        let support = body["support_refs"].as_array().map_or(0, Vec::len);
+        let caveats = body["caveats"].as_array().map_or(0, Vec::len);
+        listed.push(json!({
+            "id": conclusion.header.id, "status": status, "confidence": body["confidence"],
+            "support": support, "caveats": caveats,
+        }));
+        if listed.len() <= 3 {
+            lines.push(format!(
+                "Conclusion {} {status}, confidence {confidence}, {support} support, {caveats} caveat(s): {:?}",
+                conclusion.header.id,
+                short(body["statement"].as_str().unwrap_or_default())
+            ));
+        }
+    }
+    if conclusions.len() > 3 {
+        lines.push(format!(
+            "  and {} more conclusions (conclusion list)",
+            conclusions.len() - 3
+        ));
+    }
+    let value = json!({
+        "counts": counts.iter().map(|(name, count)| (name.to_string(), json!(count))).collect::<serde_json::Map<_, _>>(),
+        "valid_observations": valid,
+        "open_questions": questions.iter().map(|q| json!(q.header.id)).collect::<Vec<_>>(),
+        "conclusions": listed,
+    });
+    (value, lines.join("\n"))
 }
 
 /// The command lines: blank lines and `#` comments skipped, a line ending

@@ -187,13 +187,18 @@ fn scenario_reads(workspace: &Path, case: &str) -> Vec<(String, Vec<String>)> {
         .expect("Scenario A records a measurement Observation");
     let since = sixth_transaction(workspace, case);
     let reads: Vec<(&str, Vec<&str>)> = vec![
-        ("brief", vec!["brief"]),
+        // The JSON default is standard, the text default compact (bn-36nm):
+        // name the level so both forms read the same items.
+        ("brief", vec!["brief", "--level", "standard"]),
         ("brief_compact", vec!["brief", "--level", "compact"]),
         (
             "brief_deep",
             vec!["brief", "--level", "deep", "--max-bytes", "200000"],
         ),
-        ("brief_since", vec!["brief", "--since", &since]),
+        (
+            "brief_since",
+            vec!["brief", "--since", &since, "--level", "standard"],
+        ),
         ("show_case_full", vec!["show", case, "--depth", "full"]),
         (
             "show_outcome_full",
@@ -229,6 +234,19 @@ fn json_views_of_brief_and_full_show_are_unchanged() {
         let output = stdout(&workspace, &args, None).replace(prefix, "<WORKSPACE>");
         actual.insert(name, output);
     }
+    // One text read pinned byte for byte: the default brief, compact, which
+    // keeps each observation's validity and limitations (bn-36nm).
+    let compact_text = stdout(
+        &workspace,
+        &["--case", &case, "brief", "--format", "text"],
+        None,
+    )
+    .replace(prefix, "<WORKSPACE>");
+    assert!(
+        compact_text.contains("  limitation [authored_data]: \"One retained request trace.\""),
+        "{compact_text}"
+    );
+    actual.insert("brief_compact_text".to_owned(), compact_text);
     let path = fixtures::repository().join(GOLDEN);
     let rendered = serde_json::to_string_pretty(&actual).unwrap() + "\n";
     if std::env::var_os("INVESTIGATION_WRITE_JSON_GOLDEN").is_some() {
@@ -243,7 +261,7 @@ fn json_views_of_brief_and_full_show_are_unchanged() {
     for (name, expected) in &golden {
         assert!(
             actual[name] == *expected,
-            "{name}: --format json output changed byte for byte"
+            "{name}: output changed byte for byte"
         );
     }
 }
@@ -286,13 +304,20 @@ fn scenario_a_text_is_id_first_keeps_labels_and_limits_and_ends_with_next() {
                 );
                 assert!(text.contains(&line), "{line} in\n{text}");
             }
+            // The compact text leaves out the standing limit paragraphs.
+            let compact = view["level"] == "compact";
             for block in view["gaps"].as_array().into_iter().flatten() {
                 for limit in block["limits"].as_array().into_iter().flatten() {
-                    assert!(text.contains(&format!("Limit: {}", limit.as_str().unwrap())));
+                    let line = format!("Limit: {}", limit.as_str().unwrap());
+                    assert_eq!(text.contains(&line), !compact, "{line} in\n{text}");
                 }
             }
+            // Trust limits: in full at standard and deep, the short form
+            // at compact (bn-36nm).
             if let Some(limits) = view["inherited_trust"]["limits"].as_str() {
-                assert!(text.contains(&format!("Trust limits: {limits}")), "{text}");
+                let line = format!("Trust limits: {limits}");
+                assert_eq!(text.contains(&line), !compact, "{text}");
+                assert!(text.contains("Trust limits: "), "{text}");
             }
             if let Some(limits) = view["limits"].as_str() {
                 assert!(text.contains(&format!("Limit: {limits}")), "{text}");
@@ -418,7 +443,16 @@ fn a_one_source_brief_is_eleven_id_first_lines() {
     let (directory, case, _) = one_source("What held the connection?");
     let root = directory.path().join("casework");
     let view = json(&root, &["brief"]);
-    let text = text(&root, &["brief"]);
+    let text_default = text(&root, &["brief"]);
+    let text = text(&root, &["brief", "--level", "standard"]);
+    // The text default is compact: the same lines without the limits.
+    assert!(text_default.contains("  level compact\n"), "{text_default}");
+    assert!(!text_default.contains("Limit: "), "{text_default}");
+    assert_eq!(
+        text_default.lines().count() + 3,
+        text.lines().count(),
+        "{text_default}"
+    );
     let hash = view["snapshot"]["head_hash"].as_str().unwrap();
     let workspace = root.canonicalize().unwrap();
     let expected = format!(
@@ -439,6 +473,63 @@ Next: investigation --workspace {workspace} --case {case} show {case} --depth fu
     );
     assert_eq!(text, expected);
     assert_shape(&text, &case);
+}
+
+/// The compact brief, the text default, drops repetition but never what a
+/// successor needs to weigh the evidence (bn-36nm): each observation's
+/// validity and limitations, each conclusion's caveats, confidence and
+/// trust, and the trust limits.
+#[test]
+fn a_compact_brief_keeps_validity_limitations_caveats_confidence_and_trust() {
+    let (directory, case, source) = one_source("What held the connection?");
+    let root = directory.path().join("casework");
+    let batch = format!(
+        "o1: observation add 'The connection stayed checked out during the callback' --source {source} --lines 1 --validity valid --caveat 'One request trace only.'\n\
+         o2: observation add 'A second trace may show the same wait' --source {source} --lines 1 --caveat 'Not yet checked.'\n\
+         c1: conclusion add 'The callback held the connection' --support @o1 --scope 'The traced request' --significance 'Release the connection first' --caveat 'One trace.'\n"
+    );
+    stdout(
+        &root,
+        &["--actor", ACTOR, "--case", &case, "batch", "-"],
+        Some(batch.as_bytes()),
+    );
+    let text_default = text(&root, &["--case", &case, "brief"]);
+    assert!(text_default.contains("  level compact\n"), "{text_default}");
+    for needed in [
+        "validity valid",
+        "validity unknown",
+        "  limitation [authored_data]: \"One request trace only.\"",
+        "  limitation [authored_data]: \"Not yet checked.\"",
+        "  caveat [authored_data]: \"One trace.\"",
+        "confidence not_assessed",
+        "Trust limits: The trust level is a label for weighing authored text; it does not detect or prevent prompt injection.",
+    ] {
+        assert!(
+            text_default.contains(needed),
+            "{needed} missing from\n{text_default}"
+        );
+    }
+    // Still compact: no summaries, citation blocks or lineage.
+    for repeated in ["  summary [", "  citation  ", "  lineage  "] {
+        assert!(
+            !text_default.contains(repeated),
+            "{repeated} in\n{text_default}"
+        );
+    }
+    let view = json(&root, &["--case", &case, "brief", "--level", "compact"]);
+    let mut limitations: Vec<&str> = view["evidence"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|item| item["recorded_limitations"].as_array().unwrap().iter())
+        .map(|value| value.as_str().unwrap())
+        .collect();
+    limitations.sort_unstable();
+    assert_eq!(
+        limitations,
+        ["Not yet checked.", "One request trace only."],
+        "{view}"
+    );
 }
 
 #[test]

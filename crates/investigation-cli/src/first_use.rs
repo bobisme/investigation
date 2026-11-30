@@ -47,6 +47,32 @@ pub(crate) fn start_step(workspace: &str, actor: Option<&Actor>) -> Value {
     })
 }
 
+/// The batch form and the commands a case needs, printed by `init` and
+/// `start` so an agent can record without reading help first (bn-36nm:
+/// help, docs and schema were 37% of the tool output haiku re-sent).
+/// `batch` is the command to run; `source` the source ID.
+pub(crate) fn record_guide(batch: &str, source: &str) -> String {
+    format!(
+        "\
+Record in batches: one command per line in a file, then run
+  {batch} FILE
+A batch file; a label (o1:) names an item, @o1 refers to it in later lines and batches:
+  o1: observation add 'WHAT LINE 12 SHOWS' --source {source} --lines 12 --validity valid --caveat 'LIMIT'
+  h1: hypothesis add 'AN EXPLANATION' --falsifier 'WHAT WOULD RULE IT OUT'
+  assessment add @h1 --relation supports --evidence @o1 --reason 'WHY'
+  c1: conclusion add 'THE ANSWER' --support @o1 --scope 'WHERE IT HOLDS' --significance 'WHY IT MATTERS' --caveat 'LIMIT'
+Another file: s1: source add FILE runs first in its batch; later lines quote it with --source @s1.
+For a choice between options:
+  p1: option add 'AN OPTION' --tradeoff 'ITS COST'
+  k1: option criterion 'A CRITERION' --kind soft --direction lower --scale 'ITS UNIT'
+  option compare @p1 --criterion @k1 --outcome meets --reason 'WHY' --evidence @o1
+--lines takes the line numbers that source read prints (N, N-M); the CLI quotes them.
+Relations: supports, contradicts, non_diagnostic, inconclusive; only a --validity valid
+observation supports or contradicts. Outcomes: meets, fails, partially_meets, unknown.
+Each receipt ends with the case's state; run brief once, at the end."
+    )
+}
+
 /// Text for the two-command start path.
 pub(crate) fn start_text(workspace: &str, init: bool, actor: Option<&Actor>) -> String {
     let actor = actor.map_or(EXAMPLE_ACTOR.to_owned(), ToString::to_string);
@@ -58,7 +84,11 @@ pub(crate) fn start_text(workspace: &str, init: bool, actor: Option<&Actor>) -> 
     }
     text.push_str(&format!(
         "  {PROGRAM_NAME} --workspace {workspace} --actor {actor} start 'QUESTION' --attach FILE --format json\n\
-         Replace QUESTION and FILE. Use your own actor name if you have one. The receipt names the case and the retained source."
+         Replace QUESTION and FILE. Use your own actor name if you have one. The receipt names the case and the retained source.\n"
+    ));
+    text.push_str(&record_guide(
+        &format!("{PROGRAM_NAME} --workspace {workspace} batch"),
+        "SOURCE_ID",
     ));
     text
 }
@@ -264,10 +294,12 @@ pub(crate) fn observe_step(workspace: &Workspace, actor: &str, case: &str, sourc
             "STATEMENT",
             "--source",
             source,
-            "--quote",
-            "EXACT TEXT",
-            "--limitations",
-            "[\"LIMITATION\"]",
+            "--lines",
+            "N",
+            "--validity",
+            "valid",
+            "--caveat",
+            "LIMITATION",
             "--format",
             "json",
         ]
@@ -276,7 +308,7 @@ pub(crate) fn observe_step(workspace: &Workspace, actor: &str, case: &str, sourc
     json!({
         "kind":"record_observation",
         "argv":argv,
-        "unresolved_fields":["STATEMENT", "EXACT TEXT", "LIMITATION"],
+        "unresolved_fields":["STATEMENT", "N", "LIMITATION"],
         "effect":"Records what the source shows. EXACT TEXT must be copied from the source; LIMITATION says what the source cannot show."
     })
 }

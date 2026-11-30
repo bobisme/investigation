@@ -40,9 +40,9 @@ title [authored_data]: "Queue architecture choice"
 mode evaluate
 ...
 outcomes  shown 3
-dec-1rp  proposed / needs_review  revision 1  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"
+dec-1rp  proposed / needs_review  trust untrusted_external  revision 1  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"
 ...
-dec-3t5  superseded / needs_review  revision 3  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"
+dec-3t5  superseded / needs_review  trust untrusted_external  revision 3  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"
 ...
 ```
 

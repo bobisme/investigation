@@ -1020,6 +1020,16 @@ pub(crate) fn show_pinned(
 }
 
 fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output, Failure> {
+    // Text defaults to the compact level (bn-36nm: the standard text
+    // repeated each observation's quote in its summary and citation); JSON
+    // keeps the standard level, its published default.
+    let level = args.level.unwrap_or(
+        if requested_format(&env::args_os().collect::<Vec<_>>()) == Format::Json {
+            brief::BriefLevel::Standard
+        } else {
+            brief::BriefLevel::Compact
+        },
+    );
     let case = selection::select_case(store, global.case.as_deref())?;
     let mut prefix = workspace_argv(store.workspace());
     prefix.extend(["--case".into(), case.to_string()]);
@@ -1112,8 +1122,9 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
         primary_outcome: primary.map(|record| record.header.id),
         historical: pinned.label(),
         read_prefix: prefix.clone(),
-        // Only a standard or deep brief of the case shows citations.
-        citations: if args.since.is_none() && args.level != brief::BriefLevel::Compact {
+        // A brief of the case shows citations at every level (bn-36nm: the
+        // compact default keeps each quote once, in its cite line).
+        citations: if args.since.is_none() {
             citation::citations(store, replay, today)
         } else {
             Default::default()
@@ -1134,9 +1145,9 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
     let view = match &args.since {
         Some(since) => {
             let since = brief_delta::resolve_since(replay, since, &prefix)?;
-            brief_delta::delta(store, replay, today, &since, args.level, budget, &inputs)
+            brief_delta::delta(store, replay, today, &since, level, budget, &inputs)
         }
-        None => brief::brief(replay, today, args.level, budget, &inputs),
+        None => brief::brief(replay, today, level, budget, &inputs),
     }
     .map_err(|error| {
         let mut failure =
@@ -1145,13 +1156,7 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
         failure.error.expected = Some(json!({"minimum_bytes":minimum}));
         failure.error.actual = Some(json!({"requested_bytes":args.max_bytes}));
         let minimum = minimum.to_string();
-        let mut tail = vec![
-            "brief",
-            "--level",
-            args.level.as_str(),
-            "--max-bytes",
-            &minimum,
-        ];
+        let mut tail = vec!["brief", "--level", level.as_str(), "--max-bytes", &minimum];
         if let Some(since) = &args.since {
             tail.extend(["--since", since]);
         }

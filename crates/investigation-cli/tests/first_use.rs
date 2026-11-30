@@ -244,20 +244,20 @@ fn an_existing_workspace_gains_an_import_root_through_the_repair() {
     assert_eq!(step["kind"], "record_observation");
     let template = strings(&step["argv"]);
     assert!(template.contains(&"observation".to_owned()) && template.contains(&"add".to_owned()));
-    for placeholder in ["STATEMENT", "EXACT TEXT"] {
+    // bn-36nm: the template names source lines and a caveat.
+    for placeholder in ["STATEMENT", "--lines", "N", "--caveat", "LIMITATION"] {
         assert!(template.contains(&placeholder.to_owned()), "{template:?}");
     }
-    assert!(template.contains(&r#"["LIMITATION"]"#.to_owned()));
     assert_eq!(
         step["unresolved_fields"],
-        serde_json::json!(["STATEMENT", "EXACT TEXT", "LIMITATION"])
+        serde_json::json!(["STATEMENT", "N", "LIMITATION"])
     );
     let filled: Vec<String> = template
         .into_iter()
         .map(|part| match part.as_str() {
             "STATEMENT" => "Driver 4.2 was installed at 09:12".to_owned(),
-            "EXACT TEXT" => "driver 4.2 installed".to_owned(),
-            r#"["LIMITATION"]"# => r#"["One log only."]"#.to_owned(),
+            "N" => "1".to_owned(),
+            "LIMITATION" => "One log only.".to_owned(),
             _ => part,
         })
         .collect();

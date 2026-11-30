@@ -558,6 +558,34 @@ fn a_batch_writes_its_valid_lines_and_lists_the_rest_with_their_dependants() {
     );
     assert_eq!(exit, 0, "{out}");
     assert_eq!(ids(&json(cwd, &["conclusion", "list"], None, 0)).len(), 1);
+    // The receipt ends with the case's state (bn-36nm), before Next.
+    assert!(
+        out.contains(
+            "\nCase now: 1 observations (1 valid), 3 hypotheses, 1 assessments, 1 conclusions\n"
+        ),
+        "{out}"
+    );
+    assert!(out.contains("\nOpen question q-"), "{out}");
+    assert!(
+        out.contains(
+            "candidate, confidence not recorded, 1 support, 0 caveat(s): \"Migration 0042 broke the deploy\""
+        ),
+        "{out}"
+    );
+    let receipt = json(
+        cwd,
+        &["batch", "-"],
+        Some("hypothesis add 'The disk filled'\n"),
+        0,
+    );
+    assert_eq!(
+        receipt["case_state"]["counts"]["hypotheses"], 4,
+        "{receipt}"
+    );
+    assert_eq!(
+        receipt["case_state"]["conclusions"][0]["status"],
+        "candidate"
+    );
 
     // A list of lines is not one quote: the repair offers both forms.
     let refused = json(

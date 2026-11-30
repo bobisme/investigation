@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v10 -->
+<!-- inv.agent-instructions.v11 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -98,8 +98,10 @@ conclusion add 'Migration 0042 broke the deploy' --support @o1 --scope 'The 14:0
 Every line is checked before anything is written. The valid lines are
 written together; a refused line, and any line that names its item, is listed
 with its repair and is not written. Resend only those lines: the written
-items keep their labels. The receipt lists the ID of each item. A write needs no brief after it: run `investigation brief`
-once, when you finish or hand off.
+items keep their labels. The receipt lists the ID of each item and ends
+with the case's state: counts, open questions and conclusions. A write needs
+no brief after it: run `investigation brief` once, when you finish or hand
+off. `start` prints the batch form, so you can record right after it.
 
 Commands, each with `--help`:
 `investigation observation add 'TEXT' --source SOURCE_ID --lines N`,
