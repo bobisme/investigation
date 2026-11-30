@@ -561,3 +561,79 @@ fn a_batch_writes_its_valid_lines_and_lists_the_rest_with_their_dependants() {
     );
     assert_eq!(exit, 0, "{out}");
 }
+
+#[test]
+fn a_later_line_reads_the_revision_an_earlier_line_writes() {
+    // bn-151c (Gemini review, bn-thj4): a line that revises a committed
+    // record, then a line that cites or revises the same record, in one
+    // batch. The second line read the pre-batch revision and was refused
+    // as stale.
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let source = casework(cwd);
+    let setup = json(
+        cwd,
+        &["batch", "-"],
+        Some(&format!(
+            "o1: observation add 'Migration 0042 failed' --source {source} --lines 2 --validity valid --caveat 'One run'\n\
+             h1: hypothesis add 'The migration ran twice'\n\
+             h2: hypothesis add 'The disk filled'\n\
+             h3: hypothesis add 'A bad image'\n"
+        )),
+        0,
+    );
+    let h1 = setup["items"]["h1"].as_str().unwrap().to_owned();
+    let h2 = setup["items"]["h2"].as_str().unwrap().to_owned();
+
+    let both = json(
+        cwd,
+        &["batch", "-"],
+        Some(&format!(
+            "hypothesis dispose {h1} --lifecycle active --reason 'In play'\n\
+             assessment add @h1 --relation supports --evidence @o1 --reason 'The log shows it'\n\
+             hypothesis dispose {h2} --lifecycle active --reason 'In play'\n\
+             hypothesis amend {h2} --statement 'The data disk filled' --reason 'Sharper'\n"
+        )),
+        0,
+    );
+    let revisions: Vec<(String, u64)> = both["updated"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|change| {
+            (
+                change["id"].as_str().unwrap().to_owned(),
+                change["revision"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert!(revisions.contains(&(h1.clone(), 2)), "{both:#}");
+    assert!(revisions.contains(&(h2.clone(), 3)), "{both:#}");
+    let assessment = both["items"]["2"].as_str().unwrap();
+    let shown = json(cwd, &["show", assessment, "--depth", "full"], None, 0);
+    assert_eq!(shown["freshness"]["state"], "current", "{shown:#}");
+    assert!(
+        shown
+            .to_string()
+            .contains(&format!(r#"{{"id":"{h1}","revision":2}}"#)),
+        "{shown:#}"
+    );
+
+    // When the revising line is refused at commit, the line that reads its
+    // revision is held back with it, and the rest is written.
+    let (exit, out) = text(
+        cwd,
+        &["batch", "-"],
+        Some(
+            "hypothesis dispose @h3 --lifecycle rejected_within_scope --reason 'Ruled out'\n\
+             assessment add @h3 --relation contradicts --evidence @o1 --reason 'The log shows the migration'\n\
+             hypothesis add 'A network fault'\n",
+        ),
+    );
+    assert_eq!(exit, 8, "{out}");
+    assert!(
+        out.contains("Line 2 (assessment add @h3 --relation …) held back: it builds on line 1"),
+        "{out}"
+    );
+    assert!(out.contains("Items: @3 hyp-"), "{out}");
+}

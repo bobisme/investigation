@@ -23,6 +23,7 @@ use std::{
     path::Path,
 };
 
+use investigation_core::identity::Id;
 use investigation_core::{
     PROGRAM_NAME,
     catalog::{ShortcutTarget, shortcuts as shortcut_specs, standard_catalog},
@@ -86,6 +87,8 @@ Every line is checked first. The valid lines are written in one transaction
 with one receipt; a refused line, and any line that names its item, is listed
 with its repair. A conclusion, decision, disposition or acceptance waits until
 no line is refused. Resend only the lines listed: written items keep their labels.
+A line that names a record an earlier line revises (dispose, amend) reads it at
+that new revision, and is held back with that line if it is refused.
 A batch that wrote some lines and not others exits 8; its JSON lists each line
 not written in refused_lines (line, label, command, reason, resend).
 --atomic writes nothing unless every line is valid.
@@ -157,6 +160,9 @@ pub(crate) fn run(
     // The names each line refers to (`@NAME`), for dependants of a refusal
     // at commit.
     let mut uses: BTreeMap<usize, BTreeSet<String>> = BTreeMap::new();
+    // The line that revised each committed record (bn-151c): a later line
+    // reading that revision builds on it.
+    let mut revisers: BTreeMap<Id, (u64, usize)> = BTreeMap::new();
     for line in &lines {
         let names: BTreeSet<String> = line
             .words
@@ -237,6 +243,22 @@ pub(crate) fn run(
             }
             if operation == "annotation.add" && !parsed.values.contains_key("on") {
                 notes_on_case.push(line.number);
+            }
+            // A line that reads a revision an earlier line writes depends on
+            // that line, as if it named its label.
+            let mut read = Vec::new();
+            revision_refs(&built.payload, &mut read);
+            for (id, revision) in read {
+                if let Some((written, by)) = revisers.get(&id)
+                    && *written == revision
+                    && *by != line.number
+                {
+                    uses.entry(line.number).or_default().insert(by.to_string());
+                }
+            }
+            if let Some((id, revision)) = shortcuts::revised_target(operation, &built.payload) {
+                batch.revised.borrow_mut().insert(id, revision);
+                revisers.insert(id, (revision, line.number));
             }
             for precondition in built.preconditions {
                 if !preconditions.contains(&precondition) {
@@ -882,7 +904,37 @@ const SUMMARY_REASON: &str =
     "another line in this batch was refused; resend it with the fixed lines.";
 
 fn names_reason(name: &str) -> String {
+    if name.chars().all(|c| c.is_ascii_digit()) {
+        return format!(
+            "it builds on line {name}, which is not written; resend it with that line."
+        );
+    }
     format!("it names @{name}, which is not written; resend it with that line.")
+}
+
+/// Every `{"id", "revision"}` reference in a payload.
+fn revision_refs(value: &Value, out: &mut Vec<(Id, u64)>) {
+    match value {
+        Value::Object(map) => {
+            if let (Some(id), Some(revision)) = (
+                map.get("id")
+                    .and_then(Value::as_str)
+                    .and_then(|id| id.parse::<Id>().ok()),
+                map.get("revision").and_then(Value::as_u64),
+            ) {
+                out.push((id, revision));
+            }
+            for value in map.values() {
+                revision_refs(value, out);
+            }
+        }
+        Value::Array(items) => {
+            for value in items {
+                revision_refs(value, out);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// Removes the lines `start` and, transitively, the lines naming their

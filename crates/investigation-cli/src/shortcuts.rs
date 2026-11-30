@@ -1462,6 +1462,22 @@ pub(crate) struct BatchRefs {
     pub(crate) committed: BTreeMap<String, Id>,
     /// Whether an earlier line already records the case question.
     pub(crate) question_queued: std::cell::Cell<bool>,
+    /// Each committed record an earlier line revises, with the revision it
+    /// has after that line (bn-151c): a later line reads it there.
+    pub(crate) revised: std::cell::RefCell<BTreeMap<Id, u64>>,
+}
+
+/// The committed record `operation` revises and the revision it then has,
+/// as `payload` names it: a later batch line reads that revision (bn-151c).
+pub(crate) fn revised_target(operation: &str, payload: &Value) -> Option<(Id, u64)> {
+    if !REVISES.contains(&operation) {
+        return None;
+    }
+    let noun = operation.split('.').next()?;
+    let target = payload.get(format!("{noun}_ref"))?;
+    let id = target.get("id")?.as_str()?.parse::<Id>().ok()?;
+    let revision = target.get("revision")?.as_u64()?;
+    Some((id, revision + 1))
 }
 
 /// The labels of the case's batches, each the item its latest batch created
@@ -1549,7 +1565,19 @@ impl Refs<'_> {
                 failure
             })?,
         };
-        Ok(current_ref(self.state, id, self.earlier))
+        Ok(self.current(id))
+    }
+
+    /// `id` at its current revision, or at the one an earlier line of this
+    /// batch gives it (bn-151c).
+    fn current(&self, id: Id) -> Value {
+        match self
+            .batch
+            .and_then(|batch| batch.revised.borrow().get(&id).copied())
+        {
+            Some(revision) => json!({"id": id, "revision": revision}),
+            None => current_ref(self.state, id, self.earlier),
+        }
     }
 
     /// `@LABEL` or `@N`: an item an earlier line of the batch creates.
@@ -1580,7 +1608,7 @@ impl Refs<'_> {
                 )
                 .at(flag));
             }
-            return Ok(current_ref(self.state, id, self.earlier));
+            return Ok(self.current(id));
         }
         let Some((client_ref, created)) = labels.get(label) else {
             let mut known: Vec<String> = labels
