@@ -1001,6 +1001,43 @@ fn ready(state: &State, record: &Record) -> Result<Vec<RevisionRef>, Failure> {
     Ok(basis)
 }
 
+/// The transaction preconditions `conclusion.request_review` requires of
+/// `record`: its exact dependency closure and the conclusion itself, as the
+/// gate checks them (bn-3i61). A CLI command fills these in, so an agent need
+/// not copy them from a refusal.
+pub fn request_review_preconditions(
+    state: &State,
+    record: &Record,
+) -> Result<Vec<RevisionRef>, Failure> {
+    let mut expected = required_read_set(state, record)?;
+    expected.push(record.reference());
+    Ok(expected)
+}
+
+/// The transaction preconditions `conclusion.validate` requires: the
+/// review's read set at the revisions the review still covers (a benign
+/// successor where there is one), the conclusion, and the review when it was
+/// accepted before this transaction (bn-3i61).
+pub fn validate_preconditions(
+    state: &State,
+    record: &Record,
+    review_body: &ValidationReviewBody,
+    review: Option<RevisionRef>,
+) -> Vec<RevisionRef> {
+    let case = record.header.case_id;
+    let mut expected: Vec<RevisionRef> = review_body
+        .read_set
+        .iter()
+        .map(|read| {
+            crate::freshness::benign_successor_for(state, case, *read, record)
+                .map_or(*read, Record::reference)
+        })
+        .collect();
+    expected.push(record.reference());
+    expected.extend(review);
+    expected
+}
+
 fn require_expected(ctx: &OperationContext<'_>, required: &[RevisionRef]) -> Result<(), Failure> {
     if required
         .iter()
@@ -1679,18 +1716,9 @@ fn conclusion_validate(
     // The reviewed revisions as they stand now: a benign successor the review
     // still covers is what the caller pins.
     let case = record.header.case_id;
-    let mut expected: Vec<RevisionRef> = review_body
-        .read_set
-        .iter()
-        .map(|read| {
-            crate::freshness::benign_successor_for(ctx.state(), case, *read, record)
-                .map_or(*read, Record::reference)
-        })
-        .collect();
-    expected.push(payload.conclusion_ref);
-    if review.header.acceptance_sequence != ctx.acceptance_sequence() {
-        expected.push(review_ref);
-    }
+    let earlier =
+        (review.header.acceptance_sequence != ctx.acceptance_sequence()).then_some(review_ref);
+    let expected = validate_preconditions(ctx.state(), record, &review_body, earlier);
     require_expected(ctx, &expected)?;
     let mut body = record.body.clone();
     let id = record.header.id;

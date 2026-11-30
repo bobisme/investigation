@@ -598,6 +598,17 @@ impl Output {
     fn failure(failure: Failure) -> Self {
         let exit = failure.exit_code();
         let mut text = failure.to_string();
+        // The text names what the JSON's error.expected and error.actual hold
+        // (bn-3i61): a refusal's message alone does not say which inputs or
+        // revisions it wanted.
+        for (label, value) in [
+            ("Expected", &failure.error.expected),
+            ("Actual", &failure.error.actual),
+        ] {
+            if let Some(value) = value.as_ref().filter(|value| !value.is_null()) {
+                text.push_str(&format!("\n{label}: {}", bounded_json(value)));
+            }
+        }
         push_repair(&mut text, failure.error.repair.as_ref());
         // Every further refusal of the same attempt, each with its repair.
         let more = &failure.error.additional_errors;
@@ -622,6 +633,17 @@ impl Output {
             ..Self::new(failure, text)
         }
     }
+}
+
+/// A JSON value on one line, at most 600 characters; the JSON form has all of it.
+fn bounded_json(value: &Value) -> String {
+    const LIMIT: usize = 600;
+    let text = value.to_string();
+    if text.chars().count() <= LIMIT {
+        return text;
+    }
+    let cut: String = text.chars().take(LIMIT).collect();
+    format!("{cut}… (truncated; --format json has all of it)")
 }
 
 fn push_repair(text: &mut String, repair: Option<&investigation_core::wire::Repair>) {

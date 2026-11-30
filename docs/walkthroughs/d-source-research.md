@@ -128,6 +128,8 @@ EOF
 
 ```text
 /operations/0/payload/support_refs: The conclusion rests on an absence or equivalence basis that does not support it. Until the missing requirements are recorded it reads as inconclusive.
+Expected: {"absence":["expected_signal","opportunity","instrument"],"equivalence":["margin frozen before results","interval inside the margin"]}
+Actual: {"ceiling":"inconclusive","human_question":"Are detection limits appropriate?","reasons":[{"missing":[{"code":"absence.expected_signal_missing","message":"Name the signal that would have been observed if the effect or fact were present.","requirement":"expected_signal"}],"record_ref":{"id":"assess-3v6","revision":1}},{"missing":[{"code":"absence.claim_without_basis","message":"An absence conclusion needs a supportive assessment in support_refs whose absence block names the expected signal, an adequate opportunity and a valid instrument or justified equivalent.","requirement":"claim_basis"}]}],… (truncated; --format json has all of it)
 Retry or inspect with investigation --workspace <WORKSPACE> show concl-2uw --case case-2n1 --depth full --format json
 See investigation schema assessment.add
 ```

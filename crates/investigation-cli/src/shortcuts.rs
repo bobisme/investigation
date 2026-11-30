@@ -1233,6 +1233,7 @@ pub(crate) fn build_operation_payload(
                 ));
             }
         };
+        preconditions.extend(review_preconditions(state, operation, &payload));
         question = at.new_question.into_inner();
     }
     for (path, value) in &shortcut.payload_overrides {
@@ -1253,6 +1254,49 @@ pub(crate) fn build_operation_payload(
         question,
         preconditions,
     })
+}
+
+/// The transaction preconditions a promotion's gate requires, computed from
+/// the current case as the gate computes them (bn-3i61): `conclusion
+/// request-review` and `conclusion validate` pass as typed. None when a named
+/// record is not current in the snapshot (a batch label, or a stale revision):
+/// the operation then reports its own refusal, with the expected set.
+fn review_preconditions(
+    state: &investigation_core::state::State,
+    operation: &str,
+    payload: &Value,
+) -> Vec<investigation_core::command::RevisionRef> {
+    use investigation_core::review_ops;
+    let current = |field: &str| {
+        let reference: investigation_core::command::RevisionRef =
+            serde_json::from_value(payload.get(field)?.clone()).ok()?;
+        state
+            .current(reference.id)
+            .filter(|record| record.header.revision.0 == reference.revision)
+    };
+    match operation {
+        "conclusion.request_review" => current("conclusion_ref")
+            .and_then(|record| review_ops::request_review_preconditions(state, record).ok())
+            .unwrap_or_default(),
+        "conclusion.validate" => {
+            let (Some(conclusion), Some(review)) =
+                (current("conclusion_ref"), current("review_ref"))
+            else {
+                return Vec::new();
+            };
+            serde_json::from_value::<review_ops::ValidationReviewBody>(review.body.clone())
+                .map(|body| {
+                    review_ops::validate_preconditions(
+                        state,
+                        conclusion,
+                        &body,
+                        Some(review.reference()),
+                    )
+                })
+                .unwrap_or_default()
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// `base` with each caveat appended, joined by "; "; none when both are empty.
