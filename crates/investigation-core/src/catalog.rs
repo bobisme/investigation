@@ -878,6 +878,17 @@ const ASSESSMENT_ADD_ARGS: &[ShortcutArgument] = &[
         false,
         true,
     ),
+    flag(
+        "rival_expectation",
+        "rival-expectation",
+        "HYP:EXPECTATION:REASON",
+        "How expected the evidence is under a live rival of the subject (repeatable, one per rival): \
+         EXPECTATION is more_expected, equally_expected, less_expected or not_assessed. HYP may be \
+         an @item of the batch.",
+        &["rival_expectations"],
+        false,
+        true,
+    ),
 ];
 const ASSESSMENT_RETRACT_ARGS: &[ShortcutArgument] = &[
     pos(

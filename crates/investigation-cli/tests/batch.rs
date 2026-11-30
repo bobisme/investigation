@@ -767,3 +767,67 @@ fn a_disposition_does_not_hide_the_assessments_of_a_hypothesis_from_next() {
     );
     assert!(unassessed(cwd).0);
 }
+
+#[test]
+fn an_assessment_compares_its_live_rivals_with_rival_expectation() {
+    // bn-1vsc (Gemini review, bn-thj4): rival expectations took only a
+    // JSON payload flag without @items, and the refusal for a missing one
+    // named neither the rivals nor a flag.
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let source = casework(cwd);
+    let setup = format!(
+        "o1: observation add 'Migration 0042 failed' --source {source} --lines 2 --validity valid --caveat 'One run'\n\
+         h1: hypothesis add 'The migration ran twice'\n\
+         h2: hypothesis add 'The disk filled' --rival @h1\n"
+    );
+    json(cwd, &["batch", "-"], Some(&setup), 0);
+
+    // Without an expectation for the rival: the refusal names it and the flag.
+    let (exit, out) = text(
+        cwd,
+        &["batch", "-"],
+        Some(
+            "assessment add @h1 --relation supports --evidence @o1 --reason 'The column existed'\n",
+        ),
+    );
+    assert_eq!(exit, 5, "{out}");
+    assert!(out.contains("--rival-expectation hyp-"), "{out}");
+    assert!(out.contains("\"The disk filled\""), "{out}");
+
+    // With one, naming the rival by its batch item; the reason keeps its colon.
+    let written = json(
+        cwd,
+        &["batch", "-"],
+        Some(
+            "assessment add @h1 --relation supports --evidence @o1 --reason 'The column existed' \
+             --rival-expectation '@h2:less_expected:The log names the migration: not the disk'\n",
+        ),
+        0,
+    );
+    let assessment = written["items"]["1"].as_str().unwrap();
+    let shown = json(cwd, &["show", assessment, "--depth", "full"], None, 0);
+    let expectations = &shown["record"]["body"]["rival_expectations"];
+    assert_eq!(expectations[0]["expectation"], "less_expected", "{shown:#}");
+    assert_eq!(
+        expectations[0]["rationale"],
+        "The log names the migration: not the disk"
+    );
+    assert!(
+        expectations[0]["rival_ref"]["id"]
+            .as_str()
+            .unwrap()
+            .starts_with("hyp-")
+    );
+
+    // A word that is not an expectation is refused before anything is sent.
+    let (exit, out) = text(
+        cwd,
+        &["batch", "-"],
+        Some(
+            "assessment add @h1 --relation supports --evidence @o1 --reason r --rival-expectation '@h2:likely:x'\n",
+        ),
+    );
+    assert_eq!(exit, 2, "{out}");
+    assert!(out.contains("\"likely\" is not an expectation"), "{out}");
+}

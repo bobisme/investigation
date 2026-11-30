@@ -757,7 +757,7 @@ const VALIDITY_REASON: &str = "WHY THE READING HOLDS";
 /// judgement, with the cited Observation's ID, as the repair of each such
 /// refusal.
 pub(crate) fn validity_repair(
-    store: &Store,
+    store: &mut Store,
     mut failure: Failure,
     envelope: &Value,
     actor: &Actor,
@@ -828,6 +828,10 @@ pub(crate) fn validity_repair(
     repair(&mut failure.error);
     for detail in &mut failure.error.additional_errors {
         repair(detail);
+    }
+    rival_repair(store, envelope, &mut failure.error);
+    for detail in &mut failure.error.additional_errors {
+        rival_repair(store, envelope, detail);
     }
     failure
 }
@@ -1117,6 +1121,10 @@ pub(crate) fn build_operation_payload(
                 "evidence_refs": at.many("evidence", None)?,
                 "rationale": with_caveats(Some(value(shortcut, "reason").to_owned()), &at.texts("caveat")
                     .iter().map(|caveat| format!("Caveat: {caveat}")).collect::<Vec<_>>()),
+                "rival_expectations": at.texts("rival_expectation")
+                    .iter()
+                    .map(|text| rival_expectation(&at, text))
+                    .collect::<Result<Vec<_>, _>>()?,
             }),
             "assessment.retract" => json!({
                 "assessment_ref": at.one("assessment", Some(Kind::Assessment))?,
@@ -1297,6 +1305,95 @@ fn review_preconditions(
         }
         _ => Vec::new(),
     }
+}
+
+/// The expectations `--rival-expectation` takes, as recorded.
+const EXPECTATIONS: [&str; 4] = [
+    "more_expected",
+    "equally_expected",
+    "less_expected",
+    "not_assessed",
+];
+
+/// One `--rival-expectation HYP:EXPECTATION:REASON` (bn-1vsc): the rival by
+/// ID, prefix or batch `@item`, the expectation, and the reason, which may
+/// hold colons.
+fn rival_expectation(at: &Refs<'_>, text: &str) -> Result<Value, Failure> {
+    let refuse = |message: String| {
+        Err(Failure::new(ErrorCode::InvalidInput, message).at("--rival-expectation"))
+    };
+    let mut parts = text.splitn(3, ':');
+    let (Some(rival), Some(expectation), Some(reason)) = (parts.next(), parts.next(), parts.next())
+    else {
+        return refuse(format!(
+            "--rival-expectation {text:?} needs HYP:EXPECTATION:REASON, for example \
+             hyp-2pi:less_expected:'The log names the disk, not the network'."
+        ));
+    };
+    let expectation = expectation.trim();
+    if !EXPECTATIONS.contains(&expectation) {
+        return refuse(format!(
+            "{expectation:?} is not an expectation. --rival-expectation takes {}.",
+            EXPECTATIONS.join(", ")
+        ));
+    }
+    if reason.trim().is_empty() {
+        return refuse(format!(
+            "--rival-expectation {text:?} names no reason; give why, or not_assessed with why it \
+             was not judged."
+        ));
+    }
+    Ok(json!({
+        "rival_ref": at.resolve(rival.trim(), Some(Kind::Hypothesis), "--rival-expectation")?,
+        "expectation": expectation,
+        "rationale": reason.trim(),
+    }))
+}
+
+/// A refused assessment that does not compare every live rival names them,
+/// each with the `--rival-expectation` that answers it (bn-1vsc).
+fn rival_repair(
+    store: &mut Store,
+    envelope: &Value,
+    detail: &mut investigation_core::wire::ErrorDetail,
+) {
+    if detail.code != ErrorCode::GateFailed
+        || !detail
+            .path
+            .as_deref()
+            .is_some_and(|path| path.ends_with("/rival_expectations"))
+    {
+        return;
+    }
+    let Some(missing) = detail.expected.as_ref().and_then(Value::as_array) else {
+        return;
+    };
+    let state = envelope["case_id"]
+        .as_str()
+        .and_then(|case| case.parse::<Id>().ok())
+        .and_then(|case| store.case(case).ok());
+    let lines: Vec<String> = missing
+        .iter()
+        .filter_map(|expected| expected["rival_ref"]["id"].as_str())
+        .map(|id| {
+            let title = state
+                .as_ref()
+                .and_then(|replay| replay.state.current(id.parse().ok()?))
+                .and_then(|record| record.body["statement"].as_str().map(str::to_owned))
+                .map(|statement| format!(" ({statement:?})"))
+                .unwrap_or_default();
+            format!("--rival-expectation {id}:not_assessed:'WHY'{title}")
+        })
+        .collect();
+    if lines.is_empty() {
+        return;
+    }
+    detail.message.push_str(&format!(
+        " Live rivals not compared: give one --rival-expectation HYP:EXPECTATION:REASON for each \
+         (EXPECTATION is {}): {}.",
+        EXPECTATIONS.join(", "),
+        lines.join("; ")
+    ));
 }
 
 /// `base` with each caveat appended, joined by "; "; none when both are empty.
