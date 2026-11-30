@@ -287,3 +287,196 @@ fn a_gate_refusal_in_text_names_expected_and_actual() {
         "{text}"
     );
 }
+
+/// bn-3suf: `objection raise SUBJECT_ID STATEMENT` and `review submit
+/// SUBJECT_ID`. Review submit fills the subject's current basis
+/// (revision, basis_digest, read set) as `show --depth full` prints it, so
+/// a validation review needs no hand-built JSON. A supporting review still
+/// answers every open objection itself (--answers).
+#[test]
+fn review_submit_fills_the_basis_and_the_review_validates() {
+    let dir = tempfile::tempdir().unwrap();
+    let (case, observation, candidate) = fixture(dir.path());
+    let id = candidate["id"].as_str().unwrap();
+    case.noun(&["conclusion", "request-review", id], ACTOR, 0);
+    let ready = json!({"id":id,"revision":2});
+
+    let review_args = |extra: &[&str]| -> Vec<String> {
+        [
+            &[
+                "review",
+                "submit",
+                id,
+                "--verdict",
+                "supports",
+                "--method",
+                "Read the recorded basis.",
+                "--isolation",
+                "fresh_context_unblinded",
+                "--caveat",
+                "One reading.",
+                "--saw-conclusion",
+                "yes",
+                "--new-evidence",
+                "no",
+                "--dependencies",
+                "shared",
+                "--dependence-basis",
+                "Same recorded data.",
+            ][..],
+            extra,
+        ]
+        .concat()
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
+    };
+
+    // The envelope carries the same basis the JSON route reads from show.
+    let envelope = case.noun(
+        &strs(&review_args(&["--print-envelope"])),
+        "agent:reviewer",
+        0,
+    );
+    let payload = &envelope["operations"][0]["payload"];
+    let basis = case.basis(&ready);
+    assert_eq!(payload["subject_ref"], basis["subject_ref"], "{envelope:#}");
+    assert_eq!(
+        payload["basis_digest"], basis["basis_digest"],
+        "{envelope:#}"
+    );
+    assert_eq!(payload["read_set"], basis["read_set"], "{envelope:#}");
+    assert_eq!(
+        payload["context"]["saw_original_conclusion"],
+        json!({"state":"known","value":true})
+    );
+    assert_eq!(payload["context"]["activity"], "Read the recorded basis.");
+
+    // An open objection: a supporting review that does not answer it is
+    // refused; --answers cites it and adds it to the read set.
+    // Raised with `objection raise`: the subject at its current revision,
+    // --evidence as known evidence refs.
+    let raise = [
+        "objection",
+        "raise",
+        &id[..id.len() - 1],
+        "The reading may be a transcription error.",
+        "--scope",
+        "The recorded reading.",
+        "--severity",
+        "material",
+        "--evidence",
+        observation["id"].as_str().unwrap(),
+    ];
+    let printed = case.noun(&[&raise[..], &["--print-envelope"]].concat(), ACTOR, 0);
+    assert_eq!(
+        printed["operations"][0]["payload"],
+        json!({
+            "subject_ref":ready,"statement":"The reading may be a transcription error.",
+            "scope":"The recorded reading.","severity":"material","review_ref":null,
+            "evidence_refs":{"state":"known","value":[observation]}
+        }),
+        "{printed:#}"
+    );
+    let raised = case.noun(&raise, ACTOR, 0);
+    let objection = json!({"id":raised["created"][0]["id"],"revision":1});
+    let objection_id = objection["id"].as_str().unwrap();
+    let refused = invoke(
+        case.root,
+        &[
+            &["--actor", "agent:reviewer", "--case", case.id.as_str()][..],
+            &strs(&review_args(&[])),
+        ]
+        .concat(),
+        None,
+    );
+    assert_ne!(refused.status.code(), Some(0), "{refused:?}");
+    let text = String::from_utf8_lossy(&refused.stdout).to_string()
+        + &String::from_utf8_lossy(&refused.stderr);
+    assert!(
+        text.contains(&format!(
+            "cite each one it answers: --answers {objection_id}."
+        )),
+        "{text}"
+    );
+
+    let answering = [
+        "--answers",
+        objection_id,
+        "--examined",
+        observation["id"].as_str().unwrap(),
+    ];
+    let mut printed = answering.to_vec();
+    printed.push("--print-envelope");
+    let envelope = case.noun(&strs(&review_args(&printed)), "agent:reviewer", 0);
+    let payload = &envelope["operations"][0]["payload"];
+    assert_eq!(
+        payload["objection_refs"],
+        json!([objection]),
+        "{envelope:#}"
+    );
+    assert_eq!(
+        payload["materials_examined"],
+        json!([observation]),
+        "{envelope:#}"
+    );
+    let read_set = payload["read_set"].as_array().unwrap();
+    assert!(read_set.contains(&objection), "{envelope:#}");
+    assert_eq!(
+        read_set.iter().filter(|r| **r == observation).count(),
+        1,
+        "the examined observation, already in the basis, is listed once: {envelope:#}"
+    );
+    let review = case.noun(&strs(&review_args(&answering)), "agent:reviewer", 0);
+    let review_id = review["created"][0]["id"].as_str().unwrap();
+
+    let validated = case.noun(
+        &["conclusion", "validate", id, "--review", review_id],
+        "agent:validator",
+        0,
+    );
+    assert_eq!(validated["updated"][0]["revision"], 3, "{validated:#}");
+
+    // Wrong subjects and values are refused at their flag, exit 2.
+    let observation_id = observation["id"].as_str().unwrap();
+    for (args, flag) in [
+        (
+            [
+                "review",
+                "submit",
+                observation_id,
+                "--verdict",
+                "supports",
+                "--method",
+                "M",
+                "--isolation",
+                "fresh_context_unblinded",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+            "Conclusion or Decision",
+        ),
+        (
+            review_args(&["--saw-conclusion", "maybe"]),
+            "--saw-conclusion",
+        ),
+    ] {
+        let output = invoke(
+            case.root,
+            &[
+                &["--actor", "agent:reviewer", "--case", case.id.as_str()][..],
+                &strs(&args),
+            ]
+            .concat(),
+            None,
+        );
+        let text = String::from_utf8_lossy(&output.stdout).to_string()
+            + &String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(2), "{text}");
+        assert!(text.contains(flag), "{text}");
+    }
+}
+
+fn strs(args: &[String]) -> Vec<&str> {
+    args.iter().map(String::as_str).collect()
+}

@@ -179,6 +179,14 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
         Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
     ),
     (
+        "review submit",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "objection raise",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
         "case close",
         Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
     ),

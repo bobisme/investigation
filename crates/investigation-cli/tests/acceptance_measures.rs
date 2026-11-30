@@ -434,6 +434,8 @@ const SAME_PATH_AS_FUZZED: &[&str] = &[
     "conclusion validate",
     "decision propose",
     "decision accept",
+    "review submit",
+    "objection raise",
     "case close",
     "case pause",
     "case reopen",

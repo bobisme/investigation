@@ -139,6 +139,7 @@ pub(crate) const GROUPS: &[(&str, &[&str])] = &[
             "assessment",
             "conclusion",
             "decision",
+            "objection",
             "batch",
             "record",
             "schema",

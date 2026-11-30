@@ -834,8 +834,12 @@ pub(crate) fn validity_repair(
         rival_repair(store, envelope, detail);
     }
     threshold_repair(&mut failure.error);
+    answers_repair(&mut failure.error);
+    retrospective_repair(&mut failure.error);
     for detail in &mut failure.error.additional_errors {
         threshold_repair(detail);
+        answers_repair(detail);
+        retrospective_repair(detail);
     }
     failure
 }
@@ -1219,6 +1223,22 @@ pub(crate) fn build_operation_payload(
                     "assumption_refs": [],
                 })
             }
+            "review.submit" => review_submission(&at, &replay, shortcut)?,
+            "objection.raise" => {
+                let evidence = at.many("evidence", None)?;
+                json!({
+                    "subject_ref": at.one("subject", None)?,
+                    "statement": value(shortcut, "statement"),
+                    "scope": value(shortcut, "scope"),
+                    "severity": value(shortcut, "severity"),
+                    "review_ref": at.optional("review", Some(Kind::Review))?,
+                    "evidence_refs": if evidence.is_empty() {
+                        json!({"state": "unknown"})
+                    } else {
+                        json!({"state": "known", "value": evidence})
+                    },
+                })
+            }
             "decision.accept" => json!({
                 "decision_ref": at.one("decision", Some(Kind::Decision))?,
                 "review_ref": at.one("review", Some(Kind::Review))?,
@@ -1227,6 +1247,7 @@ pub(crate) fn build_operation_payload(
                 "outcome": value(shortcut, "outcome"),
                 "reason": value(shortcut, "reason"),
                 "reopen_condition": shortcut.values.get("reopen_condition"),
+                "retrospective_ref": at.optional("retrospective", Some(Kind::Retrospective))?,
                 "retrospective_waived": shortcut.values.get("retrospective_waived"),
                 "unresolved_questions": at.many("unresolved", Some(Kind::Question))?,
             }),
@@ -1273,6 +1294,99 @@ pub(crate) fn build_operation_payload(
 /// request-review` and `conclusion validate` pass as typed. None when a named
 /// record is not current in the snapshot (a batch label, or a stale revision):
 /// the operation then reports its own refusal, with the expected set.
+/// `review submit SUBJECT_ID`: the subject's current basis (as `show
+/// SUBJECT_ID --depth full` prints it) with the reviewer's answers. The read
+/// set is the basis read set plus the examined materials and the answered
+/// objections. Open objections are not cited for the reviewer (ADR 0017).
+fn review_submission(
+    at: &Refs,
+    replay: &investigation_store::journal::CaseReplay,
+    shortcut: &ParsedShortcut,
+) -> Result<Value, Failure> {
+    let subject = at.one("subject", None)?;
+    let record = subject["id"]
+        .as_str()
+        .and_then(|id| id.parse::<Id>().ok())
+        .and_then(|id| at.state.current(id))
+        .ok_or_else(|| {
+            Failure::new(
+                ErrorCode::InvalidInput,
+                "review submit reviews a committed Conclusion or Decision. Commit the subject, \
+                 then submit the review in a later command or batch.",
+            )
+            .at("SUBJECT_ID")
+        })?;
+    let basis = crate::views::review_basis(replay, record).ok_or_else(|| {
+        Failure::new(
+            ErrorCode::InvalidInput,
+            format!(
+                "review submit reviews a Conclusion or Decision; {} is a {:?}.",
+                record.header.id,
+                record.header.id.kind()
+            ),
+        )
+        .at("SUBJECT_ID")
+    })?;
+    if let Some(error) = basis.get("unavailable") {
+        let mut failure = Failure::new(ErrorCode::GateFailed, "");
+        failure.error = serde_json::from_value(error.clone()).map_err(|_| {
+            Failure::new(
+                ErrorCode::IntegrityFailure,
+                "The review basis failure did not parse.",
+            )
+        })?;
+        return Err(failure);
+    }
+    let examined = at.many("examined", None)?;
+    let answers = at.many("answers", Some(Kind::Objection))?;
+    let mut read_set: Vec<Value> = basis["read_set"].as_array().cloned().unwrap_or_default();
+    for reference in examined.iter().chain(&answers) {
+        if !read_set.contains(reference) {
+            read_set.push(reference.clone());
+        }
+    }
+    let knowledge = |flag: &str| -> Result<Value, Failure> {
+        match shortcut.values.get(flag).map_or("unknown", String::as_str) {
+            "yes" => Ok(json!({"state": "known", "value": true})),
+            "no" => Ok(json!({"state": "known", "value": false})),
+            "unknown" => Ok(json!({"state": "unknown"})),
+            other => Err(Failure::new(
+                ErrorCode::InvalidInput,
+                format!(
+                    "--{} takes yes, no or unknown, not {other:?}.",
+                    flag.replace('_', "-")
+                ),
+            )
+            .at(format!("--{}", flag.replace('_', "-")))),
+        }
+    };
+    let method = value(shortcut, "method");
+    Ok(json!({
+        "kind": "validation",
+        "subject_ref": basis["subject_ref"],
+        "basis_digest": basis["basis_digest"],
+        "read_set": read_set,
+        "method": method,
+        "materials_examined": examined,
+        "shared_dependencies": at.texts("shared_dependency"),
+        "objection_refs": answers,
+        "verdict": value(shortcut, "verdict"),
+        "caveats": at.texts("caveat"),
+        "context_isolation": value(shortcut, "isolation"),
+        "context": {
+            "saw_original_conclusion": knowledge("saw_conclusion")?,
+            "gathered_new_evidence": knowledge("new_evidence")?,
+            "method_or_source_changes": [],
+            "activity": shortcut.values.get("activity").map_or(method, String::as_str),
+            "dependencies": shortcut.values.get("dependencies").map_or("unknown", String::as_str),
+            "dependence_basis": shortcut
+                .values
+                .get("dependence_basis")
+                .map_or("Not stated.", String::as_str),
+        },
+    }))
+}
+
 fn review_preconditions(
     state: &investigation_core::state::State,
     operation: &str,
@@ -1444,6 +1558,49 @@ fn threshold_repair(detail: &mut investigation_core::wire::ErrorDetail) {
             " Pass --threshold 'WHAT AN OPTION MUST MEET', in words, or a measured threshold as \
              JSON: --threshold '{\"kind\":\"measured\",\"operator\":\"at_most\",\"value\":{\"decimal\":\"10\",\"unit\":\"min\"}}'.",
         );
+    }
+}
+
+/// A close that needs its retrospective account (bn-3suf): name the flags.
+fn retrospective_repair(detail: &mut investigation_core::wire::ErrorDetail) {
+    if detail
+        .path
+        .as_deref()
+        .is_some_and(|path| path.ends_with("/payload/retrospective_ref"))
+        && !detail.message.contains("--retrospective-ref")
+    {
+        detail.message.push_str(
+            " With case close, pass --retrospective-ref RETRO_ID (record the account from \
+             review retrospective --draft first), or --retrospective-waived 'WHY' for a minor case.",
+        );
+    }
+}
+
+/// A supporting review that leaves an open objection unanswered (bn-3suf):
+/// name the `review submit` flag that cites each one.
+fn answers_repair(detail: &mut investigation_core::wire::ErrorDetail) {
+    if !detail
+        .path
+        .as_deref()
+        .is_some_and(|path| path.ends_with("/payload/objection_refs"))
+        || detail.message.contains("--answers")
+    {
+        return;
+    }
+    let open: Vec<String> = detail
+        .actual
+        .as_ref()
+        .and_then(|actual| actual["open_objections"].as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|open| open["objection_ref"]["id"].as_str())
+        .map(|id| format!("--answers {id}"))
+        .collect();
+    if !open.is_empty() {
+        detail.message.push_str(&format!(
+            " With review submit, cite each one it answers: {}.",
+            open.join(" ")
+        ));
     }
 }
 

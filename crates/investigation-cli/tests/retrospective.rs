@@ -170,4 +170,69 @@ fn draft_digest_is_a_snapshot_bound_read_that_grounds_the_recorded_account() {
     payload["lessons"][0]["support_refs"] = json!([failed]);
     let accepted = record(root, "cited", &case, "retrospective.record", payload, 0);
     assert_eq!(accepted["created"][0]["revision"], 1);
+
+    // bn-3suf: case close cites the account by ID (or prefix) with
+    // --retrospective-ref, not as JSON; a record of another kind is refused
+    // at the flag.
+    let retrospective = accepted["created"][0]["id"].as_str().unwrap();
+    let close = |reference: &str, exit: i32| {
+        run(
+            root,
+            &[
+                "--actor",
+                ACTOR,
+                "--case",
+                case_arg,
+                "case",
+                "close",
+                "--outcome",
+                "inconclusive",
+                "--reason",
+                "The trace run failed.",
+                "--retrospective-ref",
+                reference,
+                "--json",
+            ],
+            None,
+            exit,
+        )
+    };
+    let unnamed = run(
+        root,
+        &[
+            "--actor",
+            ACTOR,
+            "--case",
+            case_arg,
+            "case",
+            "close",
+            "--outcome",
+            "inconclusive",
+            "--reason",
+            "The trace run failed.",
+            "--json",
+        ],
+        None,
+        5,
+    );
+    let message = unnamed["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains("--retrospective-ref RETRO_ID")
+            && message.contains("--retrospective-waived"),
+        "{unnamed:#}"
+    );
+    let refused = close(run_id, 3);
+    assert_eq!(
+        refused["error"]["path"], "--retrospective-ref",
+        "{refused:#}"
+    );
+    let closed = close(&retrospective[..retrospective.len() - 1], 0);
+    assert_eq!(closed["result"], "committed", "{closed:#}");
+    let shown = run(
+        root,
+        &["--case", case_arg, "case", "list", "--json"],
+        None,
+        0,
+    );
+    assert!(shown.to_string().contains("closed"), "{shown:#}");
 }
