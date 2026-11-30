@@ -236,3 +236,132 @@ fn draft_digest_is_a_snapshot_bound_read_that_grounds_the_recorded_account() {
     );
     assert!(shown.to_string().contains("closed"), "{shown:#}");
 }
+
+/// bn-3dld: `retrospective draft` is the digest of `review retrospective
+/// --draft`, and `retrospective record` records the account without JSON:
+/// each step and lesson cites the digest's records, and `--applies-when` and
+/// `--transfer-limits` belong to the `--lesson` before them.
+#[test]
+fn retrospective_record_cites_the_draft_and_closes_the_case() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    run(root, &["init", ".", "--no-vault", "--json"], None, 0);
+    let created = record(
+        root,
+        "case",
+        &Value::Null,
+        "case.create",
+        json!({"title":"Why is the stage slow?","mode":"explain",
+               "expectations":{"expected_answer_or_choice":"The local queue grows.","surprising_outcomes":[]}}),
+        0,
+    );
+    let case = created["created"][0]["id"].as_str().unwrap().to_owned();
+    let failed = record(
+        root,
+        "run",
+        &json!(case),
+        "run.record",
+        json!({"intent":{"kind":"exploration","intent":"Trace one burst."},"producer":"agent:producer",
+               "artifact_refs":[],"execution_status":"failed","evidence_completeness":"missing",
+               "evidence_kind":"observational","variables_changed":[]}),
+        0,
+    )["created"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let at = |args: &[&str], exit: i32| {
+        run(
+            root,
+            &[
+                &["--actor", ACTOR, "--case", case.as_str()][..],
+                args,
+                &["--json"],
+            ]
+            .concat(),
+            None,
+            exit,
+        )
+    };
+    let draft = at(&["retrospective", "draft"], 0);
+    assert_eq!(draft, at(&["review", "retrospective", "--draft"], 0));
+
+    let account = [
+        "retrospective",
+        "record",
+        "--method",
+        "Burst tracing",
+        "--misled",
+        "The trace run failed.",
+        "--costs",
+        "One synthetic session.",
+        "--residual",
+        "The cause of the stall.",
+        "--lesson",
+        "Confirm the tracer attaches before the burst.",
+        "--applies-when",
+        "Short synthetic bursts.",
+        "--lesson",
+        "Keep one failed run as a control.",
+        "--transfer-limits",
+        "Tracer specifics may differ.",
+    ];
+    let envelope = at(&[&account[..], &["--print-envelope"]].concat(), 0);
+    let payload = &envelope["operations"][0]["payload"];
+    assert_eq!(payload["snapshot"], draft["record_template"]["snapshot"]);
+    assert_eq!(payload["case_ref"], draft["record_template"]["case_ref"]);
+    // The digest items and the expectations: the failed run and the case.
+    let cited = json!([failed, case]);
+    assert_eq!(
+        payload["invalid_or_misleading_steps"][0]["support_refs"],
+        cited
+    );
+    assert_eq!(
+        payload["lessons"][0]["applies_when"],
+        "Short synthetic bursts."
+    );
+    assert_eq!(payload["lessons"][0]["support_refs"], cited);
+    assert_eq!(
+        payload["lessons"][1]["transfer_limits"],
+        "Tracer specifics may differ."
+    );
+    assert_eq!(
+        payload["lessons"][1]["applies_when"],
+        "Cases like this one."
+    );
+
+    // A lesson detail before any --lesson is refused at its flag.
+    let refused = at(
+        &[
+            "retrospective",
+            "record",
+            "--costs",
+            "c",
+            "--none-misled",
+            "n",
+            "--applies-when",
+            "x",
+            "--lesson",
+            "L",
+        ],
+        2,
+    );
+    assert_eq!(refused["error"]["path"], "--applies-when", "{refused:#}");
+
+    let recorded = at(&account, 0);
+    let retrospective = recorded["created"][0]["id"].as_str().unwrap();
+    assert!(retrospective.starts_with("retro"), "{recorded:#}");
+    let closed = at(
+        &[
+            "case",
+            "close",
+            "--outcome",
+            "inconclusive",
+            "--reason",
+            "The trace run failed.",
+            "--retrospective-ref",
+            retrospective,
+        ],
+        0,
+    );
+    assert_eq!(closed["result"], "committed", "{closed:#}");
+}

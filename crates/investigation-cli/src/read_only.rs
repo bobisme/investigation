@@ -74,6 +74,11 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
     ("explain", Effect::Read),
     ("review packet", Effect::Read),
     ("review retrospective", Effect::ReadUnlessFlag(&["consult"])),
+    ("retrospective draft", Effect::Read),
+    (
+        "retrospective record",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
     ("review calibration", Effect::Read),
     ("search", Effect::Read),
     ("workspace check", Effect::Read),

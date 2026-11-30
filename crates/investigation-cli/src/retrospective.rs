@@ -16,9 +16,9 @@ use crate::{
 pub(crate) const AFTER_HELP: &str = "\
 Without flags, reads the case's current and superseded Retrospectives with exact
 references, bounded highlights and the review status of each proposed lesson.
---draft computes the process digest: recorded process facts with stable item IDs,
-and recorded expectations beside recorded outcomes. Cite its items in
-retrospective.record support_refs.
+--draft computes the process digest (also retrospective draft): recorded process
+facts with stable item IDs, and recorded expectations beside recorded outcomes.
+retrospective record cites its records; record --input cites them one by one.
 
 A lesson is visible outside its source case only after lesson.admit there.
 --lessons lists the admitted lessons of other cases without their text.
@@ -60,6 +60,44 @@ pub(crate) struct Args {
     include_restricted: bool,
     #[command(flatten)]
     snapshot: SnapshotArgs,
+}
+
+pub(crate) const DRAFT_AFTER_HELP: &str = "\
+The process digest of the case at its head: recorded process facts with stable
+item IDs and the record each cites, and recorded expectations beside recorded
+outcomes. retrospective record cites these records for you; the same digest is
+review retrospective --draft.
+
+Examples:
+  investigation --case <ID> retrospective draft
+  investigation --case <ID> retrospective draft --snapshot 12 --head-hash <DIGEST>
+Next: investigation --case <ID> retrospective record --method 'Log tracing' --worked 'Traced the failing request' --none-misled 'Every step held' --costs 'One hour' --lesson 'Trace before patching'";
+
+/// `retrospective draft` (bn-3dld): `review retrospective --draft`.
+#[derive(clap::Args)]
+pub(crate) struct DraftArgs {
+    #[command(flatten)]
+    snapshot: SnapshotArgs,
+}
+
+pub(crate) fn draft(
+    store: &mut Store,
+    global: &Global,
+    args: DraftArgs,
+) -> Result<Output, Failure> {
+    run(
+        store,
+        global,
+        Args {
+            draft: true,
+            lessons: false,
+            consult: Vec::new(),
+            purpose: None,
+            command_id: None,
+            include_restricted: false,
+            snapshot: args.snapshot,
+        },
+    )
 }
 
 pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Output, Failure> {

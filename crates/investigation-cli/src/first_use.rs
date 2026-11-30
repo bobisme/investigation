@@ -957,7 +957,6 @@ const RENAMED: &[(&[&str], &[&str])] = &[
     (&["blindspots"], &["gaps", "audit"]),
     (&["guide"], &["method", "show"]),
     (&["review-packet"], &["review", "packet"]),
-    (&["retrospective"], &["review", "retrospective"]),
     (&["calibration"], &["review", "calibration"]),
     (&["check"], &["workspace", "check"]),
     (&["exposure"], &["workspace", "exposure"]),

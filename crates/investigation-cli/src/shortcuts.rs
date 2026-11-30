@@ -29,6 +29,9 @@ pub(crate) struct ParsedShortcut {
     pub(crate) values: BTreeMap<String, String>,
     /// The values of each repeatable flag, in order.
     pub(crate) lists: BTreeMap<String, Vec<String>>,
+    /// The command-line position of each value in `lists`, to order the
+    /// values of different flags (`--applies-when` after its `--lesson`).
+    pub(crate) positions: BTreeMap<String, Vec<usize>>,
     pub(crate) payload_overrides: BTreeMap<String, Value>,
     pub(crate) command_id: Option<String>,
     pub(crate) print_envelope: bool,
@@ -547,10 +550,14 @@ pub(crate) fn from_matches(matches: &mut ArgMatches) -> Option<ParsedShortcut> {
     };
     let mut values = BTreeMap::new();
     let mut lists = BTreeMap::new();
+    let mut positions = BTreeMap::new();
     for argument in spec.arguments {
         if argument.multiple {
             if let Some(found) = values_matches.get_many::<String>(argument.id) {
                 lists.insert(argument.id.to_owned(), found.cloned().collect());
+            }
+            if let Some(found) = values_matches.indices_of(argument.id) {
+                positions.insert(argument.id.to_owned(), found.collect());
             }
         } else if let Some(value) = values_matches.get_one::<String>(argument.id) {
             values.insert(argument.id.to_owned(), value.clone());
@@ -577,6 +584,7 @@ pub(crate) fn from_matches(matches: &mut ArgMatches) -> Option<ParsedShortcut> {
         path,
         values,
         lists,
+        positions,
         payload_overrides,
         command_id,
         print_envelope,
@@ -1247,6 +1255,7 @@ pub(crate) fn build_operation_payload(
                 })
             }
             "review.submit" => review_submission(&at, &replay, shortcut)?,
+            "retrospective.record" => retrospective_account(&replay, case, shortcut)?,
             "objection.raise" => {
                 let evidence = at.many("evidence", None)?;
                 json!({
@@ -1317,6 +1326,123 @@ pub(crate) fn build_operation_payload(
 /// request-review` and `conclusion validate` pass as typed. None when a named
 /// record is not current in the snapshot (a batch label, or a stale revision):
 /// the operation then reports its own refusal, with the expected set.
+/// `retrospective record` (bn-3dld): the account bound to the case's head,
+/// each step and lesson citing the records the process digest cites. Finer
+/// citations go through `record --input`.
+fn retrospective_account(
+    replay: &investigation_store::journal::CaseReplay,
+    case: Id,
+    shortcut: &ParsedShortcut,
+) -> Result<Value, Failure> {
+    let digest = investigation_core::retrospective_digest::process_digest(
+        &replay.state,
+        &replay.snapshot,
+        case,
+    )?;
+    let mut support: Vec<Id> = Vec::new();
+    for id in digest
+        .items
+        .iter()
+        .map(|item| item.cite)
+        .chain(digest.expected_versus_actual.iter().map(|entry| entry.cite))
+    {
+        if !support.contains(&id) {
+            support.push(id);
+        }
+    }
+    let list = |id: &str| shortcut.lists.get(id).cloned().unwrap_or_default();
+    let cites = |flag: &str| -> Result<(), Failure> {
+        if support.is_empty() && shortcut.lists.contains_key(flag) {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                format!(
+                    "--{} cites the records of the process digest, and retrospective draft lists \
+                     none for this case. Cite records yourself through record --input \
+                     (schema retrospective.record).",
+                    flag.replace('_', "-")
+                ),
+            )
+            .at(format!("--{}", flag.replace('_', "-"))));
+        }
+        Ok(())
+    };
+    for flag in ["worked", "misled", "lesson"] {
+        cites(flag)?;
+    }
+    let steps = |id: &str| -> Vec<Value> {
+        list(id)
+            .into_iter()
+            .map(|description| json!({"description": description, "support_refs": support}))
+            .collect()
+    };
+    // Each --applies-when and --transfer-limits belongs to the --lesson
+    // before it on the command line.
+    let lessons = list("lesson");
+    let lesson_at = shortcut
+        .positions
+        .get("lesson")
+        .cloned()
+        .unwrap_or_default();
+    let mut details: Vec<[Option<String>; 2]> = vec![[None, None]; lessons.len()];
+    for (slot, flag) in ["applies_when", "transfer_limits"].into_iter().enumerate() {
+        let at = shortcut.positions.get(flag).cloned().unwrap_or_default();
+        for (value, position) in list(flag).into_iter().zip(at) {
+            let Some(owner) = lesson_at.iter().rposition(|lesson| *lesson < position) else {
+                return Err(Failure::new(
+                    ErrorCode::InvalidInput,
+                    format!(
+                        "--{} describes the --lesson before it; put it after a --lesson.",
+                        flag.replace('_', "-")
+                    ),
+                )
+                .at(format!("--{}", flag.replace('_', "-"))));
+            };
+            if details[owner][slot].replace(value).is_some() {
+                return Err(Failure::new(
+                    ErrorCode::InvalidInput,
+                    format!(
+                        "--{} is given twice for the lesson {:?}.",
+                        flag.replace('_', "-"),
+                        lessons[owner]
+                    ),
+                )
+                .at(format!("--{}", flag.replace('_', "-"))));
+            }
+        }
+    }
+    let lessons: Vec<Value> = lessons
+        .into_iter()
+        .zip(details)
+        .map(|(guidance, [applies_when, transfer_limits])| {
+            json!({
+                "guidance": guidance,
+                "applies_when": applies_when.unwrap_or_else(|| "Cases like this one.".to_owned()),
+                "support_refs": support,
+                "transfer_limits": transfer_limits
+                    .unwrap_or_else(|| "Drawn from one case; not checked elsewhere.".to_owned()),
+            })
+        })
+        .collect();
+    let mut payload = json!({
+        "case_ref": digest.record_template["case_ref"],
+        "snapshot": digest.record_template["snapshot"],
+        "methods_attempted": list("method")
+            .into_iter()
+            .map(|name| json!({"name": name, "inquiry_ref": null}))
+            .collect::<Vec<_>>(),
+        "effective_steps": steps("worked"),
+        "invalid_or_misleading_steps": steps("misled"),
+        "none_observed_reason": shortcut.values.get("none_misled"),
+        "costs_or_constraints": list("costs").join("; "),
+        "residual_unknowns": list("residual"),
+        "lessons": lessons,
+    });
+    if let Some(reason) = shortcut.values.get("no_lesson_reason") {
+        payload["no_reusable_lesson_reason"] = json!(reason);
+    }
+    Ok(payload)
+}
+
 /// `review submit SUBJECT_ID`: the subject's current basis (as `show
 /// SUBJECT_ID --depth full` prints it) with the reviewer's answers. The read
 /// set is the basis read set plus the examined materials and the answered

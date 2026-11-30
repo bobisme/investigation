@@ -148,8 +148,18 @@ pub(crate) const GROUPS: &[(&str, &[&str])] = &[
     (
         "Read and hand off",
         &[
-            "brief", "next", "show", "explain", "search", "case", "gaps", "review", "export",
-            "web", "receipt",
+            "brief",
+            "next",
+            "show",
+            "explain",
+            "search",
+            "case",
+            "gaps",
+            "review",
+            "retrospective",
+            "export",
+            "web",
+            "receipt",
         ],
     ),
     ("Methods", &["method"]),
@@ -438,6 +448,9 @@ enum Commands {
     /// Review aids: packet, retrospective, calibration.
     #[command(subcommand)]
     Review(ReviewCommand),
+    /// The case's account of its own process: draft, record.
+    #[command(subcommand)]
+    Retrospective(RetrospectiveCommand),
     /// Find records by text.
     #[command(after_help = search::AFTER_HELP)]
     Search(search::Args),
@@ -512,6 +525,13 @@ enum ReviewCommand {
     /// Brier calibration of resolved likelihoods by self-reported model family.
     #[command(after_help = calibration::AFTER_HELP)]
     Calibration(calibration::Args),
+}
+
+#[derive(Subcommand)]
+enum RetrospectiveCommand {
+    /// Compute the process digest a retrospective cites (review retrospective --draft).
+    #[command(after_help = retrospective::DRAFT_AFTER_HELP)]
+    Draft(retrospective::DraftArgs),
 }
 
 #[derive(Subcommand)]
@@ -793,6 +813,9 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
                 Commands::Search(args) => search::run(&mut store, &global, args),
                 Commands::Review(ReviewCommand::Retrospective(args)) => {
                     retrospective::run(&mut store, &global, args)
+                }
+                Commands::Retrospective(RetrospectiveCommand::Draft(args)) => {
+                    retrospective::draft(&mut store, &global, args)
                 }
                 Commands::Review(ReviewCommand::Calibration(args)) => {
                     calibration::run(&mut store, &global, args)
