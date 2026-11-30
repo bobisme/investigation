@@ -2108,6 +2108,62 @@ mod tests {
         assert_eq!(case.index.overview().freshness, Freshness::Current);
     }
 
+    #[test]
+    fn an_option_disposition_keeps_its_comparisons_current() {
+        // bn-1mjz (Gemini review, bn-thj4): ruling an option out against a
+        // criterion staled the comparison that ruled it out, because every
+        // option disposition was a material revision.
+        let mut case = Case::new();
+        let f = case.fixture();
+        let option = case.one("option.create", json!({
+            "question_ref":f.question,"description":"Batch jobs","dependencies":[],"tradeoff_notes":[]
+        }));
+        let option = case.one(
+            "option.disposition",
+            json!({"option_ref":option,"lifecycle":"eligible","reason":"Feasible"}),
+        );
+        let comparison = case.one("comparison.add", json!({
+            "option_ref":option,"criterion_ref":f.criterion,"outcome":"fails","method":"Benchmark",
+            "value":{"decimal":"40","unit":"ms"},"evidence_refs":[f.observation],"assumption_refs":[],
+            "uncertainty":"One run.","rationale":"Measured p99 is above the limit."
+        }));
+        let ruled_out = case.one(
+            "option.disposition",
+            json!({"option_ref":option,"lifecycle":"ruled_out","reason":"Too slow",
+                "criterion_ref":f.criterion}),
+        );
+        assert_eq!(
+            case.freshness(comparison).freshness,
+            Freshness::Current,
+            "{:#?}",
+            case.freshness(comparison)
+        );
+        assert_eq!(case.freshness(ruled_out).freshness, Freshness::Current);
+        // The fixture's comparison and decision cite another option: unchanged.
+        assert_eq!(case.freshness(f.comparison).freshness, Freshness::Current);
+        assert_eq!(case.freshness(f.decision).freshness, Freshness::Current);
+
+        // Ruling out the option an accepted decision chose still stales the
+        // decision; its comparison stays current.
+        case.one(
+            "option.disposition",
+            json!({"option_ref":f.option,"lifecycle":"ruled_out","reason":"Too slow",
+                "criterion_ref":f.criterion}),
+        );
+        assert_eq!(case.freshness(f.comparison).freshness, Freshness::Current);
+        assert_ne!(case.freshness(f.decision).freshness, Freshness::Current);
+
+        // A changed description is a change in substance.
+        case.one(
+            "option.amend",
+            json!({
+                "option_ref":ruled_out,"reason":"Clarify","description":"Nightly batch jobs",
+                "dependencies":[],"tradeoff_notes":[]
+            }),
+        );
+        assert_ne!(case.freshness(comparison).freshness, Freshness::Current);
+    }
+
     fn snapshot(case: &Case) -> BTreeMap<Id, RecordFreshness> {
         case.index
             .records()

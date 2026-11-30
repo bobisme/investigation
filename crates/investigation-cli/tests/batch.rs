@@ -637,3 +637,70 @@ fn a_later_line_reads_the_revision_an_earlier_line_writes() {
     );
     assert!(out.contains("Items: @3 hyp-"), "{out}");
 }
+
+#[test]
+fn ruling_an_option_out_then_comparing_and_proposing_in_one_batch_keeps_them_current() {
+    // bn-1mjz (Gemini review, bn-thj4): `option dispose @opt --lifecycle
+    // ruled_out`, then `option compare @opt` and `decision propose …
+    // --alternative @opt` in one batch were refused as stale at 157a8b6c
+    // ("Reference is stale"; bn-151c). Ruling the option out must not stale
+    // the comparison that ruled it out, nor the proposal that weighed it.
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let source = casework(cwd);
+    json(
+        cwd,
+        &["batch", "-"],
+        Some(&format!(
+            "o1: observation add 'Migration 0042 failed' --source {source} --lines 2 --validity valid --caveat 'One run'\n\
+             k1: option criterion 'Operator effort' --kind soft --direction lower --scale 'Hours per week' --unit h\n\
+             p1: option add 'Run a cron poller'\n\
+             p2: option add 'Use a queue table'\n"
+        )),
+        0,
+    );
+    let written = json(
+        cwd,
+        &["batch", "-"],
+        Some(
+            "option dispose @p1 --lifecycle eligible --reason Feasible\n\
+             option dispose @p2 --lifecycle eligible --reason Feasible\n\
+             option dispose @p1 --lifecycle ruled_out --reason 'Too much tending' --criterion @k1\n\
+             option compare @p1 --criterion @k1 --outcome fails --reason 'Needs daily tending' --evidence @o1\n\
+             option compare @p2 --criterion @k1 --outcome meets --reason 'No tending' --evidence @o1\n\
+             decision propose @p2 --consequence 'Use the table' --reopen-trigger 'Load grows' --alternative @p1\n",
+        ),
+        0,
+    );
+    for line in ["4", "5", "6"] {
+        let id = written["items"][line].as_str().unwrap();
+        let shown = json(cwd, &["show", id], None, 0);
+        assert_eq!(shown["freshness"]["state"], "current", "{shown:#}");
+    }
+    let comparison = json(
+        cwd,
+        &[
+            "show",
+            written["items"]["4"].as_str().unwrap(),
+            "--depth",
+            "full",
+        ],
+        None,
+        0,
+    )
+    .to_string();
+    // The comparison read the ruled-out revision of the option.
+    let p1 = json(cwd, &["option", "list"], None, 0)["records"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|option| option["title"].to_string().contains("cron poller"))
+        .unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(
+        comparison.contains(&format!(r#"{{"id":"{p1}","revision":3}}"#)),
+        "{comparison}"
+    );
+}
