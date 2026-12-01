@@ -668,6 +668,31 @@ def depth_group(category):
     return category
 
 
+STRACE_ESCAPE = re.compile(r"\\(?:([0-7]{1,3})|x([0-9a-fA-F]{2})|(.))", re.S)
+STRACE_CHARACTERS = {"n": b"\n", "t": b"\t", "r": b"\r", "v": b"\v", "f": b"\f", "a": b"\a", "b": b"\b"}
+
+
+def strace_string(word):
+    """Decode one quoted strace string. strace writes bytes outside printable
+    ASCII as C escapes (octal `\\342\\200\\231` for a UTF-8 ’, or `\\xe2` with -x),
+    which JSON does not accept: decoding them as JSON ended the run as a
+    harness_error (bn-3rqy)."""
+    def byte(match):
+        octal, hexadecimal, character = match.groups()
+        if octal is not None:
+            return bytes([int(octal, 8) & 0xFF])
+        if hexadecimal is not None:
+            return bytes([int(hexadecimal, 16)])
+        return STRACE_CHARACTERS.get(character, character.encode("utf-8"))
+    raw, position = bytearray(), 0
+    for match in STRACE_ESCAPE.finditer(word):
+        raw += word[position:match.start()].encode("utf-8")
+        raw += byte(match)
+        position = match.end()
+    raw += word[position:].encode("utf-8")
+    return raw.decode("utf-8", errors="replace")
+
+
 def calls_from_trace(lines, work):
     """Convert an A-gate participant syscall trace into a call log.
 
@@ -687,7 +712,7 @@ def calls_from_trace(lines, work):
             if match is None or value != 0:
                 invocations.pop(pid, None)
                 continue
-            argv = [json.loads(f'"{word}"') for word in re.findall(r'"((?:[^"\\]|\\.)*)"', match.group(1))]
+            argv = [strace_string(word) for word in re.findall(r'"((?:[^"\\]|\\.)*)"', match.group(1))]
             entry = {"argv": ["investigation", *argv[1:]], "stdout_bytes": 0}
             invocations[pid] = entry
             order.append(entry)
@@ -1048,6 +1073,19 @@ def trace_self_test():
               {"argv": ["investigation", "show", "obs_1", "--depth", "full"], "stdout_bytes": 1200}]
     if calls != wanted:
         raise Failed(f"trace conversion: {calls}")
+    # bn-3rqy: strace writes non-ASCII bytes as octal escapes and truncates
+    # long strings with "..."; main-7c7253b9-4e-tasks-s3 r0062 ended as a
+    # harness_error ("Invalid \escape") on this line.
+    escaped = calls_from_trace([
+        '2952217 execve("/tools/investigation", ["investigation", "--workspace", "/work", "observation", "add", '
+        '"New belt with hot tension within maker band still slipped at 14:00 for 6\\342\\200\\2237 minutes on '
+        'four days; charger FC-1 is plugged into "..., "--source", "src-1n2", "--caveat", '
+        '"FS-3\\342\\200\\231s \\"cable\\" C:\\\\path\\ttab\\x41"], 0x0 /* 6 vars */) = 0'], "/work")
+    if escaped != [{"argv": ["investigation", "--workspace", "/work", "observation", "add",
+                             "New belt with hot tension within maker band still slipped at 14:00 for 6\u20137 "
+                             "minutes on four days; charger FC-1 is plugged into ", "--source", "src-1n2",
+                             "--caveat", "FS-3\u2019s \"cable\" C:\\path\ttabA"], "stdout_bytes": 0}]:
+        raise Failed(f"strace escapes: {escaped}")
     per, groups, sequence = costs(calls, {"raw_files": ["source.txt"]})
     if sequence != ["layered", "raw", "deep"] or groups["raw"] != {"calls": 1, "bytes": 676}:
         raise Failed(f"cost classification: {per} {sequence}")

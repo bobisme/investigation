@@ -13,6 +13,7 @@
     "finished_at": {"type": "string"},
     "status": {"enum": ["completed", "timed_out", "budget_exhausted", "crashed", "harness_error", "harness_refused"]},
     "error": {"type": "string"},
+    "traceback": {"type": "string"},
     "assignment": {
       "type": "object",
       "required": ["id", "sequence", "block", "block_seed", "task_type", "task", "family", "variant", "domain", "twin",

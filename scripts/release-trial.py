@@ -39,6 +39,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import traceback
 import threading
 import time
 import types
@@ -1715,7 +1716,9 @@ exec bwrap --unshare-all --hostname trial --die-with-parent --new-session {mount
             refused = error
             record.update(status="harness_refused", error=str(error))
         except Exception as error:  # noqa: BLE001 - a crashed assignment is kept and reported
-            record.update(status="harness_error", error=f"{type(error).__name__}: {error}")
+            # The traceback names the failing harness line (bn-3rqy).
+            record.update(status="harness_error", error=f"{type(error).__name__}: {error}",
+                          traceback=traceback.format_exc()[-4000:])
         finally:
             if self.bridge is not None:
                 self.bridge.close()
