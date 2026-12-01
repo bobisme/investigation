@@ -472,7 +472,19 @@ pub(crate) fn project_record(
             out.insert(
                 "measurement_validity".into(),
                 measurement_ops::validity_view(&replay.state, record)
-                    .map(|view| json!(view))
+                    .map(|view| {
+                        let mut shown = json!(view);
+                        // A default the recorder did not state (bn-h5r7,
+                        // ADR 0027), while no one has judged it since.
+                        if let Some(default) = record.body.get("validity_default")
+                            && view.state
+                                == investigation_core::evidence::MeasurementValidity::Valid
+                            && view.judgments_kept == 0
+                        {
+                            shown["default"] = default.clone();
+                        }
+                        shown
+                    })
                     .unwrap_or_else(|_| json!({"state":"unknown","basis":"unreadable"})),
             );
             // The displayed selector state: the core's own result, or
@@ -1157,7 +1169,11 @@ pub(crate) fn brief_entry(projected: &Value) -> Value {
             // Validity and confidence keep only their state and level, as the
             // index keeps only a trust level; `show` has the judgments.
             Some(value) if *key == "measurement_validity" => {
-                entry.insert((*key).into(), json!({"state":value["state"]}));
+                let mut kept = json!({"state":value["state"]});
+                if let Some(default) = value.get("default") {
+                    kept["default"] = default.clone();
+                }
+                entry.insert((*key).into(), kept);
             }
             Some(value) if *key == "confidence" => {
                 entry.insert((*key).into(), json!({"level":value["level"]}));

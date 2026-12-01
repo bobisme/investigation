@@ -76,8 +76,10 @@ pub(crate) const AFTER_HELP: &str = "\
 Use a batch for more than one write. One command per line, as you would type it
 after investigation; the case, workspace and actor come from the batch command.
 Start a line with a label (o1:) and refer to that item as @o1 in later lines,
-or in later batches of the same case; @1 names line 1 of this batch. Blank lines
-and lines starting with # are skipped.
+or in later batches of the same case; @1 names line 1 of this batch. A line
+ending in \\ continues on the next line. Blank lines and lines starting with #
+are skipped. A line that starts with a flag joins the command above it, with a
+warning. Line numbers, in @N and in refusals, count commands.
 
 Name source lines with --lines N or --lines N-M (as source read numbers them):
 the CLI records their exact text as the quote, so you need not copy it. Add each
@@ -100,11 +102,19 @@ Record what decides the question, with its caveats: the observations an answer
 rests on, the explanations still in play, and how the evidence bears on them.
 Then run brief once, at the end.
 
-A batch file:
-  o1: observation add 'Migration 0042 failed' --source <SOURCE_ID> --lines 12 --validity valid --caveat 'One run of the log'
-  h1: hypothesis add 'The migration ran twice' --falsifier 'Only one run is logged'
-  assessment add @h1 --relation supports --evidence @o1 --reason 'The column already existed'
-  conclusion add 'Migration 0042 broke the deploy' --support @o1 --scope 'The 14:02 deploy' --significance 'Fix it before redeploying'
+A batch written and run in one command, one per arrival of evidence:
+investigation --workspace ./casework batch - <<'EOF'
+  o1: observation add 'Migration 0042 failed' \\
+      --source <SOURCE_ID> --lines 12 --caveat 'One run of the log'
+  h1: hypothesis add 'The migration ran twice' \\
+      --falsifier 'Only one run is logged'
+  assessment add @h1 --relation supports \\
+      --evidence @o1 --reason 'The column already existed'
+  conclusion add 'Migration 0042 broke the deploy' \\
+      --support @o1 --scope 'The 14:02 deploy'
+EOF
+A file that arrives later goes in the batch that records it: s2: source add ./FILE, then
+--source @s2 in later lines. The receipt ends with the case state; no read-back is needed.
 
 Examples:
   investigation --workspace ./casework batch writes.txt
@@ -133,7 +143,7 @@ pub(crate) fn run(
     let text = String::from_utf8(bytes).map_err(|_| {
         Failure::new(ErrorCode::InvalidInput, "The batch is not UTF-8 text.").at("FILE")
     })?;
-    let lines = lines(&text)?;
+    let (lines, layout_warnings) = lines(&text)?;
     let actor = select_actor(store.workspace(), global.actor.as_ref(), None)?;
     let case = select_case(store, global.case.as_deref())?;
     let generated = command_id.is_none();
@@ -420,6 +430,7 @@ pub(crate) fn run(
         refused.extend(held_entries(&held, &lines));
         refused.sort_by_key(|entry| entry["line"].as_u64());
     }
+    receipt.warnings.extend(layout_warnings);
     if let Some(wording) = &question_wording {
         receipt.warnings.push(format!(
             "The case had no open question, so this batch also recorded one from the case title: {wording:?}. Name another with --question."
@@ -465,7 +476,7 @@ pub(crate) fn run(
     output.text.push_str(if partial {
         "\nNext: fix the lines not written and resend only them in another batch."
     } else {
-        "\nNext: more writes in another batch; brief once, when you finish or hand off."
+        "\nNext: no read-back is needed; this is the case state. Another batch when more evidence arrives; brief > FILE when you write a review or hand off."
     });
     output.value["case_state"] = state_value;
     // Part written, part not: a distinct exit (bn-22op), and each line not
@@ -583,14 +594,26 @@ pub(crate) fn case_state(state: &investigation_core::state::State) -> (Value, St
 }
 
 /// The command lines: blank lines and `#` comments skipped, a line ending
-/// in a backslash joined to the next.
-fn lines(text: &str) -> Result<Vec<Line>, Failure> {
-    let mut out = Vec::new();
+/// in a backslash joined to the next. A line that starts with a flag cannot
+/// be a command: it is the rest of the command above it whose backslash was
+/// lost, and joins it with a warning (bn-h5r7). After a blank line or a
+/// comment there is no command above it, and the batch is refused.
+fn lines(text: &str) -> Result<(Vec<Line>, Vec<String>), Failure> {
+    // Commands as text, each with whether a blank line or comment preceded it.
+    let mut commands: Vec<(String, bool)> = Vec::new();
+    let mut warnings = Vec::new();
     let mut pending = String::new();
+    let mut after_gap = false;
     for raw in text.lines() {
         let raw = raw.trim_end();
+        // A continuation's indent is layout, not text: one space joins it.
+        let raw = if pending.is_empty() {
+            raw
+        } else {
+            raw.trim_start()
+        };
         if let Some(head) = raw.strip_suffix('\\') {
-            pending.push_str(head);
+            pending.push_str(head.trim_end());
             pending.push(' ');
             continue;
         }
@@ -598,8 +621,42 @@ fn lines(text: &str) -> Result<Vec<Line>, Failure> {
         let line = std::mem::take(&mut pending);
         let line = line.trim();
         if line.is_empty() || line.starts_with('#') {
+            after_gap = true;
             continue;
         }
+        if line.starts_with("--") {
+            let flag = line.split_whitespace().next().unwrap_or(line);
+            let above_number = commands.len();
+            match commands.last_mut() {
+                Some((above, _)) if !after_gap => {
+                    warnings.push(format!(
+                        "Line {above_number}: a line below it starts with {flag}, so it was \
+                         joined to line {above_number}. End a line with \\ to continue a \
+                         command.",
+                    ));
+                    above.push(' ');
+                    above.push_str(line);
+                    continue;
+                }
+                _ => {
+                    return Err(Failure::new(
+                        ErrorCode::InvalidInput,
+                        format!(
+                            "A line of the batch starts with the flag {flag}, after a blank \
+                             line, a comment or nothing: it belongs to no command. Put it on \
+                             the command's line, or end the command's last line with \\ and \
+                             continue on the next."
+                        ),
+                    ));
+                }
+            }
+        }
+        commands.push((line.to_owned(), after_gap));
+        after_gap = false;
+    }
+    let mut out = Vec::new();
+    for (line, _) in &commands {
+        let line = line.as_str();
         let number = out.len() + 1;
         let (label, rest) = split_label(line);
         let words = split_words(rest).map_err(|message| {
@@ -634,7 +691,7 @@ fn lines(text: &str) -> Result<Vec<Line>, Failure> {
             ),
         ));
     }
-    Ok(out)
+    Ok((out, warnings))
 }
 
 /// `o1: observation add ...` → (`o1`, `observation add ...`). A label is a
@@ -1029,7 +1086,12 @@ fn parse_shortcut(
         .chain(kept)
         .collect();
     let root = crate::help_teach::command_tree();
-    let mut matches = match root.clone().try_get_matches_from(&args) {
+    let parsed = root.clone().try_get_matches_from(&args).or_else(|error| {
+        shortcuts::spread_record_values(&error, &args)
+            .and_then(|spread| root.clone().try_get_matches_from(spread).ok())
+            .ok_or(error)
+    });
+    let mut matches = match parsed {
         Ok(matches) => matches,
         Err(error) => {
             let os: Vec<std::ffi::OsString> = args.iter().map(Into::into).collect();
@@ -1484,7 +1546,8 @@ mod tests {
     fn labels_and_continuations() {
         let lines =
             lines("# setup\n\no1: observation add 'A' \\\n  --source s\nhypothesis add 'H'\n")
-                .unwrap();
+                .unwrap()
+                .0;
         assert_eq!(lines.len(), 2);
         assert_eq!(lines[0].label.as_deref(), Some("o1"));
         assert_eq!(lines[0].words, ["observation", "add", "A", "--source", "s"]);

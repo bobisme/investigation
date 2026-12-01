@@ -162,6 +162,17 @@ fn a_cold_reader_can_run_every_command_of_the_agent_instructions_in_order() {
         if argv.windows(2).any(|pair| pair == ["source", "add"]) {
             fs::write(cwd.join("FILE"), "retry succeeded after 2 seconds\n").unwrap();
         }
+        // A shell redirect to a file is the shell's, not the command's.
+        if let Some(at) = argv.iter().position(|w| w == ">") {
+            argv.truncate(at);
+        }
+        // A here-document batch (bn-h5r7) reads the same lines from a file.
+        if let Some(at) = argv.iter().position(|w| w == "<<") {
+            argv.truncate(at);
+            if let Some(dash) = argv.iter().position(|w| w == "-") {
+                argv[dash] = "FILE".to_owned();
+            }
+        }
         // A batch reads its lines from FILE: the reader writes one first.
         let batch = argv.iter().any(|w| w == "batch");
         if batch {

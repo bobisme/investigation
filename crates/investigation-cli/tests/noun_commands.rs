@@ -107,14 +107,11 @@ fn noun_commands_write_what_record_writes() {
     // bn-36nm: start prints the batch form to record with, in text.
     let step = shown
         .lines()
-        .find(|line| line.starts_with("Record in batches"))
+        .find(|line| line.starts_with("Record each arrival"))
         .unwrap();
     assert!(!step.contains("--format"), "{shown}");
-    assert!(
-        shown.contains("--lines 12 --validity valid --caveat"),
-        "{shown}"
-    );
-    assert!(shown.contains(" batch FILE"), "{shown}");
+    assert!(shown.contains("--lines 2 --caveat"), "{shown}");
+    assert!(shown.contains(" batch - <<'EOF'"), "{shown}");
 
     let cases = json(cwd, &["case", "list"], 0);
     assert_eq!(cases["cases"].as_array().unwrap().len(), 1, "{cases}");
@@ -422,6 +419,8 @@ fn validity_relation_and_list_repairs() {
             &source,
             "--quote",
             "migration 0042 failed",
+            "--validity",
+            "unknown",
         ],
     );
     let hypothesis = write(
@@ -586,4 +585,300 @@ fn bare_schema_lists_operations() {
     let listed = invoke(cwd_free(), &["schema", "--list"]);
     assert_eq!(bare.status.code(), Some(0), "{bare:?}");
     assert_eq!(bare.stdout, listed.stdout);
+}
+
+/// bn-h5r7: a record-list flag takes several records after one flag
+/// (`--support A B`) or between commas (`--support A,B`), as if repeated.
+/// A word that is the command's own argument stays refused, as before.
+#[test]
+fn record_flags_take_several_values() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    std::fs::write(cwd.join("deploy.log"), "ERROR one\nERROR two\n").unwrap();
+    let init = invoke(
+        cwd,
+        &["init", "casework", "--import-root", ".", "--no-vault"],
+    );
+    assert_eq!(init.status.code(), Some(0), "{init:?}");
+    json(cwd, &["start", "Why?", "--attach", "deploy.log"], 0);
+    let sources = json(cwd, &["source", "list"], 0);
+    let source = sources["sources"][0]["id"].as_str().unwrap().to_owned();
+    let first = write(
+        cwd,
+        "obs-m1",
+        &[
+            "observation",
+            "add",
+            "one",
+            "--source",
+            &source,
+            "--lines",
+            "1",
+        ],
+    );
+    let second = write(
+        cwd,
+        "obs-m2",
+        &[
+            "observation",
+            "add",
+            "two",
+            "--source",
+            &source,
+            "--lines",
+            "2",
+        ],
+    );
+    let refs = |support: &[&str]| {
+        let envelope = json(
+            cwd,
+            &[
+                &[
+                    "conclusion",
+                    "add",
+                    "C",
+                    "--scope",
+                    "s",
+                    "--significance",
+                    "g",
+                ][..],
+                support,
+                &["--print-envelope"],
+            ]
+            .concat(),
+            0,
+        );
+        envelope["operations"][0]["payload"]["support_refs"].clone()
+    };
+    let repeated = refs(&["--support", &first, "--support", &second]);
+    assert_eq!(repeated.as_array().map(Vec::len), Some(2), "{repeated}");
+    assert_eq!(refs(&["--support", &first, &second]), repeated);
+    let joined = format!("{first},{second}");
+    assert_eq!(refs(&["--support", &joined]), repeated);
+
+    // In a batch, labels too.
+    let lines = format!(
+        "o1: observation add 'one again' --source {source} --lines 1\n\
+         c1: conclusion add 'D' --support @o1 {first} {second} --scope s --significance g\n\
+         c2: conclusion add 'E' --support @o1,{first} --scope s --significance g\n"
+    );
+    std::fs::write(cwd.join("lines.txt"), lines).unwrap();
+    let batch = json(cwd, &["batch", "lines.txt"], 0);
+    let text = batch.to_string();
+    assert!(!text.contains("unexpected argument"), "{batch}");
+
+    let hypothesis = write(cwd, "hyp-m", &["hypothesis", "add", "H"]);
+    let output = invoke(
+        cwd,
+        &[
+            "--workspace",
+            "casework",
+            "--actor",
+            ACTOR,
+            "assessment",
+            "add",
+            "--relation",
+            "inconclusive",
+            "--evidence",
+            &first,
+            &second,
+            &hypothesis,
+            "--reason",
+            "r",
+        ],
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    assert!(stderr.contains("unexpected argument"), "{stderr}");
+}
+
+/// bn-h5r7, ADR 0027: an observation quoted by --lines or --quote, with no
+/// --validity, is valid by default and says so; a stated validity wins and
+/// a correction with --validity clears the default; an observation that
+/// quotes only itself stays unknown. A conclusion needs no --significance.
+#[test]
+fn quoted_observations_default_to_valid() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    std::fs::write(cwd.join("deploy.log"), "ERROR one\nretry ok\nthird\n").unwrap();
+    let init = invoke(
+        cwd,
+        &["init", "casework", "--import-root", ".", "--no-vault"],
+    );
+    assert_eq!(init.status.code(), Some(0), "{init:?}");
+    json(cwd, &["start", "Why?", "--attach", "deploy.log"], 0);
+    let sources = json(cwd, &["source", "list"], 0);
+    let source = sources["sources"][0]["id"].as_str().unwrap().to_owned();
+    let add = |key: &str, extra: &[&str]| {
+        write(
+            cwd,
+            key,
+            &[
+                &["observation", "add", "a reading", "--source", &source][..],
+                extra,
+            ]
+            .concat(),
+        )
+    };
+    let lines = add("obs-d1", &["--lines", "1"]);
+    let quoted = add("obs-d2", &["--quote", "retry ok"]);
+    let stated = add("obs-d3", &["--lines", "3", "--validity", "unknown"]);
+    let validity = |id: &str| {
+        let shown = json(cwd, &["show", id, "--depth", "full"], 0);
+        let body = &shown["record"]["body"];
+        (
+            body["validity"].as_str().unwrap_or_default().to_owned(),
+            body["validity_default"].as_str().map(str::to_owned),
+        )
+    };
+    assert_eq!(validity(&lines), ("valid".into(), Some("quoted".into())));
+    assert_eq!(validity(&quoted), ("valid".into(), Some("quoted".into())));
+    assert_eq!(validity(&stated), ("unknown".into(), None));
+
+    let brief = invoke(cwd, &["--workspace", "casework", "brief"]);
+    let text = String::from_utf8_lossy(&brief.stdout);
+    assert!(
+        text.contains(&format!(
+            "{lines}  active / current  use in_use  validity valid (default: quoted)"
+        )),
+        "{text}"
+    );
+
+    json(
+        cwd,
+        &[
+            "observation",
+            "correct",
+            &quoted,
+            "--validity",
+            "partial",
+            "--reason",
+            "checked",
+        ],
+        0,
+    );
+    assert_eq!(validity(&quoted), ("partial".into(), None));
+
+    // The default makes a quoted reading usable as support at once.
+    let hypothesis = write(cwd, "hyp-d", &["hypothesis", "add", "One error"]);
+    write(
+        cwd,
+        "assess-d",
+        &[
+            "assessment",
+            "add",
+            &hypothesis,
+            "--relation",
+            "supports",
+            "--evidence",
+            &lines,
+            "--reason",
+            "r",
+        ],
+    );
+    write(
+        cwd,
+        "concl-d",
+        &[
+            "conclusion",
+            "add",
+            "One error",
+            "--support",
+            &lines,
+            "--scope",
+            "This log",
+        ],
+    );
+}
+
+/// bn-h5r7: a batch command may continue on the next line after a trailing
+/// backslash, with blank lines and # comments between commands. A refusal
+/// names the command's number, not the physical line, and its resend is the
+/// joined command.
+#[test]
+fn batch_lines_continue_after_a_backslash() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    std::fs::write(cwd.join("deploy.log"), "ERROR one\nretry ok\n").unwrap();
+    let init = invoke(
+        cwd,
+        &["init", "casework", "--import-root", ".", "--no-vault"],
+    );
+    assert_eq!(init.status.code(), Some(0), "{init:?}");
+    json(cwd, &["start", "Why?", "--attach", "deploy.log"], 0);
+    let sources = json(cwd, &["source", "list"], 0);
+    let source = sources["sources"][0]["id"].as_str().unwrap().to_owned();
+    let lines = format!(
+        "# first reading\n  o1: observation add 'One error' \\\n      --source {source} --lines 1\n\n  \
+         h1: hypothesis add 'H' \\\n      --falsifier 'F'\n  \
+         a1: assessment add @h1 --relation weakens \\\n      --evidence @o1 --reason 'R'\n"
+    );
+    std::fs::write(cwd.join("lines.txt"), lines).unwrap();
+    let batch = json(cwd, &["batch", "lines.txt"], 8);
+    let refused = &batch["refused_lines"];
+    assert_eq!(refused.as_array().map(Vec::len), Some(1), "{batch}");
+    assert_eq!(refused[0]["line"], json!(3), "{batch}");
+    let resend = refused[0]["resend"].as_str().unwrap_or_default();
+    assert!(
+        resend.contains("--relation contradicts --evidence '@o1' --reason R")
+            && refused[0]["command"]
+                == json!("a1: assessment add @h1 --relation weakens --evidence @o1 --reason 'R'")
+            && !resend.contains('\\')
+            && !resend.contains('\n'),
+        "{batch}"
+    );
+}
+
+/// bn-h5r7: a line that starts with a flag is the rest of the command above
+/// it whose backslash was lost: it joins that command and the receipt says
+/// so. After a blank line it belongs to no command, and the batch is refused.
+#[test]
+fn a_flag_line_joins_the_command_above() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    std::fs::write(cwd.join("deploy.log"), "ERROR one\n").unwrap();
+    let init = invoke(
+        cwd,
+        &["init", "casework", "--import-root", ".", "--no-vault"],
+    );
+    assert_eq!(init.status.code(), Some(0), "{init:?}");
+    json(cwd, &["start", "Why?", "--attach", "deploy.log"], 0);
+    let sources = json(cwd, &["source", "list"], 0);
+    let source = sources["sources"][0]["id"].as_str().unwrap().to_owned();
+    std::fs::write(
+        cwd.join("joined.txt"),
+        format!("  o1: observation add 'One error'\n      --source {source} --lines 1\n"),
+    )
+    .unwrap();
+    let joined = json(cwd, &["batch", "joined.txt"], 0);
+    assert_eq!(
+        joined["items"]["o1"]
+            .as_str()
+            .map(|id| id.starts_with("obs-")),
+        Some(true),
+        "{joined}"
+    );
+    let warned = joined["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|warning| {
+            warning
+                .as_str()
+                .unwrap_or_default()
+                .starts_with("Line 1: a line below it starts with --source")
+        });
+    assert!(warned, "{joined}");
+
+    std::fs::write(
+        cwd.join("orphan.txt"),
+        "hypothesis add 'H'\n\n--falsifier 'F'\n",
+    )
+    .unwrap();
+    let refused = json(cwd, &["batch", "orphan.txt"], 2);
+    let message = refused["error"]["message"].as_str().unwrap_or_default();
+    assert!(
+        message.contains("starts with the flag --falsifier"),
+        "{refused}"
+    );
 }

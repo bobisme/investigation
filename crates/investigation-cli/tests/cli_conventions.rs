@@ -446,9 +446,7 @@ fn prose_in_the_command_position_is_answered_with_the_first_steps() {
         "{message}"
     );
     assert!(
-        message.contains(
-            "investigation init ./casework --actor agent:investigator --no-vault --import-root ."
-        ),
+        message.contains("investigation start 'QUESTION' --attach FILE --actor agent:investigator"),
         "{message}"
     );
     // With no workspace near, the repair is the first step itself (bn-gef3);

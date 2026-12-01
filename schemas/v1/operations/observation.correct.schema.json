@@ -1440,6 +1440,13 @@
         "sequential"
       ],
       "type": "string"
+    },
+    "ValidityDefault": {
+      "description": "Why an Observation's validity was set without the author's judgement\n(bn-h5r7, ADR 0027). `quoted`: the author gave no validity and the\nObservation quotes its source exactly (a verified quote or line range),\nso it records `valid`. The author can still record `unknown`, `invalid`\nor `partial`, which clears the default.",
+      "enum": [
+        "quoted"
+      ],
+      "type": "string"
     }
   },
   "$id": "urn:investigation:schema:v1:operation:observation.correct",
@@ -1518,6 +1525,18 @@
     },
     "validity": {
       "$ref": "#/$defs/MeasurementValidity"
+    },
+    "validity_default": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ValidityDefault"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "See `evidence::ValidityDefault` (bn-h5r7)."
     },
     "value": {
       "$ref": "#/$defs/ObservationValue"

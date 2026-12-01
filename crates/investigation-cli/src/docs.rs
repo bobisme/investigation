@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use crate::Output;
 
 /// Version of the agent instructions (the `agents` snippet and the `skill`).
-pub(crate) const AGENT_INSTRUCTIONS_VERSION: &str = "inv.agent-instructions.v11";
+pub(crate) const AGENT_INSTRUCTIONS_VERSION: &str = "inv.agent-instructions.v14";
 
 /// Version of the producer onboarding page.
 pub(crate) const PRODUCER_ONBOARDING_VERSION: &str = "inv.producer-onboarding.v3";
@@ -350,6 +350,36 @@ mod tests {
             "skill",
             "inv.agent-instructions.v11",
             "sha256:0146be854c908f8691840b1e75a204b335d1e3d9fd71d1efd7f3e45478d6ad46",
+        ),
+        (
+            "agents",
+            "inv.agent-instructions.v12",
+            "sha256:31d24c35fc8599f145f7c6e6347ffe070f7deb03c405af77daae1bd788652475",
+        ),
+        (
+            "skill",
+            "inv.agent-instructions.v12",
+            "sha256:30100d8041c8a360b5e5475e36cb8363a7a1ed64a3859621f8b20f94255dc2d7",
+        ),
+        (
+            "agents",
+            "inv.agent-instructions.v13",
+            "sha256:b3448cbe62e2cabe715b8eb6717a9ede4c467ccd6bd5612621779ba4e3ac147e",
+        ),
+        (
+            "skill",
+            "inv.agent-instructions.v13",
+            "sha256:b9451ae596c88201c289bccf97700ed260971d632e3996954ab315c3687fa0f6",
+        ),
+        (
+            "agents",
+            "inv.agent-instructions.v14",
+            "sha256:33a8d2a3dcd17a3a183038000885535df0d81bdb6ad20532ed697e7fb3d4a24d",
+        ),
+        (
+            "skill",
+            "inv.agent-instructions.v14",
+            "sha256:f8ed47335c0999353d0ff14d11f3bd0ba9613595cc15e5ea115b3cbd843d17e2",
         ),
         (
             "producer",

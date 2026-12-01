@@ -71,6 +71,9 @@ struct ObservationAddPayload {
     /// with state `unknown` is recorded as explicitly unknown.
     #[serde(default)]
     measurement: Option<MeasurementFields>,
+    /// See `evidence::ValidityDefault` (bn-h5r7).
+    #[serde(default)]
+    validity_default: Option<crate::evidence::ValidityDefault>,
 }
 
 impl ObservationAddPayload {
@@ -86,6 +89,7 @@ impl ObservationAddPayload {
             variables_changed: self.variables_changed.clone(),
             observed_at: self.observed_at.clone(),
             measurement: self.measurement.clone(),
+            validity_default: self.validity_default,
         }
     }
 
@@ -102,6 +106,7 @@ impl ObservationAddPayload {
                 variables_changed: self.variables_changed,
                 observed_at: self.observed_at,
                 measurement: self.measurement,
+                validity_default: self.validity_default,
             },
             self.run_ref,
         )
@@ -128,6 +133,9 @@ struct ObservationCorrectPayload {
     /// with state `unknown` is recorded as explicitly unknown.
     #[serde(default)]
     measurement: Option<MeasurementFields>,
+    /// See `evidence::ValidityDefault` (bn-h5r7).
+    #[serde(default)]
+    validity_default: Option<crate::evidence::ValidityDefault>,
 }
 
 impl ObservationCorrectPayload {
@@ -146,6 +154,7 @@ impl ObservationCorrectPayload {
                 variables_changed: self.variables_changed,
                 observed_at: self.observed_at,
                 measurement: self.measurement,
+                validity_default: self.validity_default,
             },
             self.run_ref,
         )
@@ -294,6 +303,7 @@ fn validate_correct(payload: &ObservationCorrectPayload) -> Result<(), Failure> 
         variables_changed: payload.variables_changed.clone(),
         observed_at: payload.observed_at.clone(),
         measurement: payload.measurement.clone(),
+        validity_default: payload.validity_default,
     }
     .validate_shape()
     .map_err(blocker_failure)?;
@@ -716,6 +726,7 @@ mod tests {
             variables_changed: vec![],
             observed_at: None,
             measurement: None,
+            validity_default: None,
         }
     }
 
@@ -838,6 +849,7 @@ mod tests {
             variables_changed: vec![],
             observed_at: None,
             measurement: None,
+            validity_default: None,
         };
         let value = encode(add.into_body(None, None, None, None).unwrap()).unwrap();
         assert!(value.get("support").is_none());

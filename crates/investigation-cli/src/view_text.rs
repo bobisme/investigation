@@ -298,7 +298,10 @@ fn state_fields(item: &Value) -> Vec<String> {
         parts.push(format!("use {state}"));
     }
     if let Some(state) = item["measurement_validity"]["state"].as_str() {
-        parts.push(format!("validity {state}"));
+        match item["measurement_validity"]["default"].as_str() {
+            Some(default) => parts.push(format!("validity {state} (default: {default})")),
+            None => parts.push(format!("validity {state}")),
+        }
     }
     if let Some(state) = item["selector_validation"]["state"].as_str() {
         parts.push(format!("selector {state}"));

@@ -64,6 +64,8 @@ fn example(help: &[String], prefix: &str) -> String {
 /// Run a help line, adding `--format json` when the line has no format, as
 /// the top-level help's examples do not (bn-5giq).
 fn ok(cwd: &Path, line: &str) -> Value {
+    // A redirect to a file is the shell's (bn-h5r7: brief > review.md).
+    let line = line.split(" > ").next().unwrap_or(line);
     let mut argv = args(line);
     if !argv.iter().any(|word| word == "--format") {
         argv.extend(["--format".to_owned(), "json".to_owned()]);
@@ -83,10 +85,9 @@ fn the_core_examples_in_help_run_in_a_fixture_workspace() {
     let cwd = directory.path();
     fs::write(cwd.join("results.log"), "request waited 28 seconds\n").unwrap();
 
-    // init, then start, as the top-level help's quick reference shows them,
-    // with only the two placeholders of start filled.
-    ok(cwd, &example(&root_help(), "init"));
-    let start = example(&root_help(), "--workspace ./casework start 'QUESTION'");
+    // start, which creates ./casework (bn-h5r7), as the top-level help's
+    // quick reference shows it, with only its two placeholders filled.
+    let start = example(&root_help(), "start 'QUESTION'");
     let started = ok(
         cwd,
         &start

@@ -51,7 +51,7 @@ Contract versions that this build reads and writes:
 | Capture protocol | `inv.capture.v1` |
 | Export manifest | `inv.export-manifest.v1` |
 | Producer bundle | `inv.producer-bundle.v1` |
-| Agent instructions and skill (`investigation docs agents`, `docs skill`) | `inv.agent-instructions.v11` |
+| Agent instructions and skill (`investigation docs agents`, `docs skill`) | `inv.agent-instructions.v14` |
 | Producer onboarding (`investigation docs producer`) | `inv.producer-onboarding.v3` |
 | Migration guidance (`investigation docs migration`) | `inv.migration-guidance.v1` |
 | Exposure guidance (`investigation docs exposure`) | `inv.exposure-guidance.v5` |

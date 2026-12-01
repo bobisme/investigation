@@ -181,7 +181,10 @@ fn a_batch_writes_every_line_in_one_transaction() {
     let (exit, out) = text(cwd, &["batch", "-"], Some("n1: hypothesis add 'H2'\n"));
     assert_eq!(exit, 0, "{out}");
     assert!(out.contains("Items: @n1 hyp-"), "{out}");
-    assert!(out.contains("Next: more writes in another batch"), "{out}");
+    assert!(
+        out.contains("Next: no read-back is needed; this is the case state."),
+        "{out}"
+    );
 }
 
 #[test]

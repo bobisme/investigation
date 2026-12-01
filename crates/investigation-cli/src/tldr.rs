@@ -17,14 +17,11 @@ struct Task {
 
 const TASKS: &[Task] = &[
     Task {
-        heading: "Open a workspace beside your files, then a case on one file",
-        commands: &[
-            "investigation init ./casework --actor agent:investigator --no-vault --import-root .",
-            "investigation --workspace ./casework start 'QUESTION' --attach ./FILE",
-        ],
+        heading: "Open a case on one file; with no workspace, start creates ./casework beside your files",
+        commands: &["investigation start 'QUESTION' --attach ./FILE --actor agent:investigator"],
     },
     Task {
-        heading: "Retain one more file in the case",
+        heading: "Retain one more file in the case (or as s2: source add ./FILE in a batch)",
         commands: &["investigation --workspace ./casework source add ./FILE"],
     },
     Task {
@@ -32,13 +29,13 @@ const TASKS: &[Task] = &[
         commands: &["investigation --workspace ./casework source read <SOURCE_ID> --whole"],
     },
     Task {
-        heading: "Write several records in one call: one command per line; o1: labels a line, @o1 names it in later lines and batches",
-        commands: &["investigation --workspace ./casework batch writes.txt"],
+        heading: "Write several records in one call: one command per line after <<'EOF', then EOF; o1: labels a line, @o1 names it later; a trailing \\ continues a command",
+        commands: &["investigation --workspace ./casework batch - <<'EOF'"],
     },
     Task {
-        heading: "Record what source lines show: --lines N[-M] quotes them for you; --validity valid once checked",
+        heading: "Record what source lines show: --lines N[-M] quotes them and records the reading valid; --validity unknown if it may not hold",
         commands: &[
-            "investigation --workspace ./casework observation add 'STATEMENT' --source <SOURCE_ID> --lines 12 --validity valid --caveat 'CAVEAT'",
+            "investigation --workspace ./casework observation add 'STATEMENT' --source <SOURCE_ID> --lines 12 --caveat 'CAVEAT'",
         ],
     },
     Task {
@@ -83,6 +80,21 @@ const TASKS: &[Task] = &[
     },
 ];
 
+/// The lines of a batch written after a here-document command: two-space
+/// indent, each command's flags on continuation lines (bn-h5r7).
+const BATCH_LINES: &str = "  o1: observation add 'WHAT LINE 12 SHOWS' \\
+      --source <SOURCE_ID> --lines 12 --caveat 'CAVEAT'
+  h1: hypothesis add 'AN EXPLANATION' \\
+      --falsifier 'WHAT WOULD RULE IT OUT'
+  assessment add @h1 --relation supports \\
+      --evidence @o1 --reason 'WHY'
+EOF";
+
+/// The batch lines that follow `command`, if it opens a here-document.
+fn here_document(command: &str) -> Option<&'static str> {
+    command.ends_with("<<'EOF'").then_some(BATCH_LINES)
+}
+
 /// The reference as text: a QUICK REFERENCE heading, then each task with its
 /// commands indented under it, in the layout of `bn tldr`.
 pub(crate) fn text() -> String {
@@ -91,6 +103,15 @@ pub(crate) fn text() -> String {
         text.push_str(&format!("\n  {}\n\n", task.heading));
         for command in task.commands {
             text.push_str(&format!("      {command}\n"));
+            // The batch lines keep the reference's indent; EOF does not,
+            // since the shell ends a here-document only at an unindented EOF.
+            for line in here_document(command).into_iter().flat_map(str::lines) {
+                if line == "EOF" {
+                    text.push_str("EOF\n");
+                } else {
+                    text.push_str(&format!("      {line}\n"));
+                }
+            }
         }
     }
     text.pop();
@@ -100,7 +121,13 @@ pub(crate) fn text() -> String {
 pub(crate) fn run() -> Output {
     let tasks: Vec<_> = TASKS
         .iter()
-        .map(|task| json!({"task": task.heading, "commands": task.commands}))
+        .map(|task| {
+            let mut entry = json!({"task": task.heading, "commands": task.commands});
+            if let Some(lines) = task.commands.iter().find_map(|c| here_document(c)) {
+                entry["here_document"] = json!(lines);
+            }
+            entry
+        })
         .collect();
     Output::success("tldr", json!({ "tasks": tasks }), text())
 }

@@ -186,7 +186,9 @@ fn lint(root: &clap::Command, path: &[String]) -> Vec<String> {
                 "`{line}` passes --format json; text is the default"
             ));
         }
-        let argv = crate::docs::words(&placeholders(line));
+        // A here-document (bn-h5r7) is the shell's: the command ends before it.
+        let command = line.split(" <<").next().unwrap_or(line);
+        let argv = crate::docs::words(&placeholders(command));
         if let Err(error) = root.clone().try_get_matches_from(&argv) {
             let reason = error.to_string();
             problems.push(format!(

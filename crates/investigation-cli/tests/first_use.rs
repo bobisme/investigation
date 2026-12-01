@@ -398,3 +398,96 @@ fn the_one_child_workspace_is_used_without_workspace() {
         "{stdout}"
     );
 }
+
+/// With no workspace, start creates ./casework (bn-h5r7): one command from an
+/// ordinary directory to a case, its source and the file's numbered lines;
+/// without an actor nothing is created.
+#[test]
+fn start_creates_the_workspace_when_there_is_none() {
+    let directory = tempfile::tempdir().unwrap();
+    let cwd = directory.path();
+    fs::write(cwd.join("source.txt"), "boot ok\nretry storm at 14:02\n").unwrap();
+
+    let (code, refused, _) = investigation(
+        cwd,
+        &[
+            "start",
+            "Why the storm?",
+            "--attach",
+            "source.txt",
+            "--format",
+            "json",
+        ],
+    );
+    assert_eq!(code, 2, "{refused}");
+    assert_eq!(refused["error"]["path"], "--actor");
+    assert!(!cwd.join("casework").exists());
+
+    let output = Command::new(env!("CARGO_BIN_EXE_investigation"))
+        .current_dir(cwd)
+        .env_remove("AGENT")
+        .args([
+            "start",
+            "Why the storm?",
+            "--attach",
+            "source.txt",
+            "--actor",
+            "agent:investigator",
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(text.starts_with("workspace  created  "), "{text}");
+    assert!(text.contains("  2 | retry storm at 14:02"), "{text}");
+    assert!(text.contains("batch - <<'EOF'"), "{text}");
+    assert!(!text.contains("\nNext: "), "{text}");
+    assert!(cwd.join("casework/investigation.toml").is_file());
+
+    // The created workspace records the actor; a batch needs no --actor, and
+    // a pass/fail criterion and a measured comparison need no JSON.
+    let workspace = cwd.join("casework");
+    let source = text
+        .lines()
+        .find_map(|line| line.strip_prefix("source  "))
+        .and_then(|rest| rest.split_whitespace().next())
+        .unwrap()
+        .to_owned();
+    let lines = format!(
+        "o1: observation add 'Storm at 14:02' --source {source} --lines 2 --validity valid --caveat 'One host'\n\
+         p1: option add 'Fewer retries' --tradeoff 'More errors'\n\
+         k1: option criterion 'No storm' --kind hard --threshold 'No storm in a deploy'\n\
+         k2: option criterion 'Peak rate' --kind soft --direction lower --scale 'Requests' --unit 'req/s'\n\
+         option compare @p1 --criterion @k1 --outcome meets --reason 'Fewer retries' --evidence @o1\n"
+    );
+    fs::write(cwd.join("b1.txt"), lines).unwrap();
+    let (code, receipt, _) = investigation(
+        cwd,
+        &[
+            "--workspace",
+            workspace.to_str().unwrap(),
+            "batch",
+            "b1.txt",
+            "--format",
+            "json",
+        ],
+    );
+    assert_eq!(code, 0, "{receipt}");
+    fs::write(
+        cwd.join("b2.txt"),
+        "option compare @p1 --criterion @k2 --outcome meets --reason 'Measured' --evidence @o1 --value '120 req/s'\n",
+    )
+    .unwrap();
+    let (code, receipt, _) = investigation(
+        cwd,
+        &[
+            "--workspace",
+            workspace.to_str().unwrap(),
+            "batch",
+            "b2.txt",
+            "--format",
+            "json",
+        ],
+    );
+    assert_eq!(code, 0, "{receipt}");
+}

@@ -28,3 +28,4 @@
 | [0024](0024-receipts-name-their-actor.md) | Every write's receipt names its actor and its source in the optional `attribution`, and warns when `AGENT` overrode the actor `init --actor` recorded (bn-2wct) |
 | [0025](0025-investigation-web.md) | `investigation web` is a live, read-only, local case viewer that replaces the vault as the way people read a case; derivations live in one Rust view model, its JSON is private, and the 34 data gaps are sorted (bn-13ul) |
 | [0026](0026-short-record-ids.md) | Record IDs are short `<prefix>-<base36>` terseid hashes, unique in the workspace and with no creation time; order comes from the journal, and ADR 0007's alpha replay no longer holds (bn-3sez) |
+| [0027](0027-fewer-required-fields.md) | An observation quoted by `--lines` or a verified `--quote` is valid by default and records `validity_default: quoted`; a conclusion's `--significance` is optional; a missing falsifier stays allowed (bn-h5r7) |

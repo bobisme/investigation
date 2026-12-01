@@ -172,8 +172,15 @@ fn onboard_workspace(
                     .map(str::to_owned)
                     .to_vec(),
             );
+            let brief = scoped(
+                &store,
+                ["--case", &case_id.to_string(), "brief"]
+                    .map(str::to_owned)
+                    .to_vec(),
+            );
             text.push_str(&first_use::record_guide(
                 &crate::display_argv(&batch),
+                &crate::display_argv(&brief),
                 "SOURCE_ID",
             ));
             text.push_str("\nsource list names the SOURCE_IDs. ");

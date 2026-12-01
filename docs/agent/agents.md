@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v11 -->
+<!-- inv.agent-instructions.v14 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -9,9 +9,9 @@ lookups and ordinary coding tasks. (Some installs add the alias `inv`.)
 Output is text; add `--format json` to a command only when you need one JSON
 object. Start with `investigation onboard`; it prints the next valid command.
 With no workspace yet, run
-`investigation init ./casework --actor agent:NAME --no-vault --import-root .`, then
-`investigation --workspace ./casework --actor agent:NAME start 'QUESTION' --attach FILE`.
-start prints the case ID and the source ID (`src-...`) of the file.
+`investigation start 'QUESTION' --attach FILE --actor agent:NAME`: it creates
+`./casework` (the working directory is its import root, with no vault) and
+prints the case ID, the source ID (`src-...`) and the file's numbered lines.
 Pass `--workspace ./casework` to later commands unless you run them inside
 that directory. Writes need `--actor`, the AGENT variable, or the actor that
 `init --actor` recorded on this machine; a receipt says when it used that one. Resume with
@@ -75,33 +75,47 @@ Main loop (not a mandatory sequence):
     committed facts.
 
 What to record: the observations that decide the question, each with its
-caveats (`--caveat TEXT`, repeatable) and `--validity valid` once you have
-checked the reading; the explanations or options still in play; how the evidence bears
+caveats (`--caveat TEXT`, repeatable), and `--validity unknown` or
+`invalid` when the reading may not hold; the explanations or options still in play; how the evidence bears
 on each; and a bounded conclusion with its scope. The goal is a record a
 successor can resume from, not a transcript of every step.
 
-Write in batches. Put one command per line in a file, as you would type it
-after `investigation`, and run `investigation batch FILE` (or pipe the lines
-to it on stdin). Start a line with a label such as `o1:` and name
+Write in batches, one per arrival of evidence, written and run in one
+command: `investigation --workspace ./casework batch - <<'EOF'`, one command
+per line as you would type it after `investigation`, then `EOF`
+(`investigation batch FILE` reads a file instead). A file that arrives later
+goes in the batch that records it, as `s2: source add FILE`, quoted with
+`--source @s2`. Start a line with a label such as `o1:` and name
 that item in later lines, and in later batches of the case, as `@o1`. Name
 the source lines an observation rests on with `--lines 12` or `--lines 12-14`,
 as `source read` numbers them: the CLI records their exact text as the quote,
 so do not copy it. `--quote` is for a span inside a line:
 
 ```
-o1: observation add 'Migration 0042 failed' --source SOURCE_ID --lines 12 --validity valid --caveat 'One run of the log'
-h1: hypothesis add 'The migration ran twice' --falsifier 'Only one run is logged'
-assessment add @h1 --relation supports --evidence @o1 --reason 'The column already existed'
-conclusion add 'Migration 0042 broke the deploy' --support @o1 --scope 'The 14:02 deploy' --significance 'Fix it before redeploying'
+investigation --workspace ./casework batch - <<'EOF'
+  o1: observation add 'Migration 0042 failed' \
+      --source SOURCE_ID --lines 12 --caveat 'One run of the log'
+  h1: hypothesis add 'The migration ran twice' \
+      --falsifier 'Only one run is logged'
+  assessment add @h1 --relation supports \
+      --evidence @o1 --reason 'The column already existed'
+  conclusion add 'Migration 0042 broke the deploy' \
+      --support @o1 --scope 'The 14:02 deploy'
+EOF
 ```
+
+A line ending in `\` continues on the next; blank lines and `#` comments are
+skipped. Line numbers, in `@N` and in refusals, count commands.
 
 Every line is checked before anything is written. The valid lines are
 written together; a refused line, and any line that names its item, is listed
 with its repair and is not written. Resend only those lines: the written
 items keep their labels. The receipt lists the ID of each item and ends
-with the case's state: counts, open questions and conclusions. A write needs
-no brief after it: run `investigation brief` once, when you finish or hand
-off. `start` prints the batch form, so you can record right after it.
+with the case's state: counts, open questions and conclusions, so no brief,
+next or show is needed after it. Run `investigation brief` once, when you
+finish or hand off; `investigation brief > FILE` saves it as a review or
+handoff file, in the same command as the last batch. `start` prints the batch
+form, so you can record right after it.
 
 Commands, each with `--help`:
 `investigation observation add 'TEXT' --source SOURCE_ID --lines N`,
@@ -112,9 +126,12 @@ Commands, each with `--help`:
 list`, `hypothesis list`, `assessment list` and `conclusion list` print the
 IDs. Relations: supports, contradicts (evidence against the subject),
 non_diagnostic (bears on neither side), inconclusive (cannot tell). An
-observation records validity unknown unless you pass `--validity valid`, and
-only a valid one can support or contradict; record it later with
-`observation correct OBS_ID --validity valid --reason WHY`. Observations,
+observation quoted with `--lines` or `--quote` records validity valid unless
+you pass `--validity unknown`, `invalid` or `partial`; the brief marks it
+`(default: quoted)`. One without a quote records unknown. Only a valid one can
+support or contradict; record a later judgement with
+`observation correct OBS_ID --validity valid --reason WHY`. A conclusion's
+`--significance` is optional; its `--scope` is not. Observations,
 hypotheses, assessments and conclusions each take `--caveat TEXT`. `investigation schema NOUN` lists a noun's operations and
 `investigation schema OP` an operation's fields; an operation with no
 command has a JSON form, `investigation record --input FILE`. Read every receipt.

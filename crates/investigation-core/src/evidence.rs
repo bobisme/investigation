@@ -597,6 +597,17 @@ pub enum MeasurementValidity {
     Partial,
 }
 
+/// Why an Observation's validity was set without the author's judgement
+/// (bn-h5r7, ADR 0027). `quoted`: the author gave no validity and the
+/// Observation quotes its source exactly (a verified quote or line range),
+/// so it records `valid`. The author can still record `unknown`, `invalid`
+/// or `partial`, which clears the default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ValidityDefault {
+    Quoted,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum EvidenceKind {
@@ -695,6 +706,10 @@ pub struct ObservationAdd {
     /// Optional typed measurement fields; see `measurement_fields`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub measurement: Option<crate::measurement_fields::MeasurementFields>,
+    /// Asks for `validity: valid` when the quote is verified; see
+    /// [`ValidityDefault`]. Absent: the author's `validity` stands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub validity_default: Option<ValidityDefault>,
 }
 
 /// Persisted observation domain fields. `basis` stores the core-computed
@@ -713,6 +728,9 @@ pub struct ObservationBody {
     pub observed_at: Option<SourceTime>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub measurement: Option<crate::measurement_fields::MeasurementFields>,
+    /// Present when `validity` is a default, not the author's judgement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub validity_default: Option<ValidityDefault>,
 }
 
 impl ObservationBody {
@@ -730,6 +748,7 @@ impl ObservationBody {
         "variables_changed",
         "observed_at",
         "measurement",
+        "validity_default",
     ];
 
     /// The typed body of a stored Observation, read from [`Self::FIELDS`]
@@ -904,19 +923,37 @@ impl ObservationAdd {
                 }
             }
         };
+        // A default stands only on a verified quote; otherwise the
+        // validity is unknown, as when the author gives none.
+        let (validity, validity_default) = match self.validity_default {
+            Some(default) if basis_quote_verified(&basis) => {
+                (MeasurementValidity::Valid, Some(default))
+            }
+            Some(_) => (MeasurementValidity::Unknown, None),
+            None => (self.validity, None),
+        };
         Ok(ObservationBody {
             value: self.value,
             basis,
             extraction_method: self.extraction_method,
-            validity: self.validity,
+            validity,
             quality: self.quality,
             limitations: self.limitations,
             evidence_kind: self.evidence_kind,
             variables_changed: self.variables_changed,
             observed_at: self.observed_at,
             measurement: self.measurement,
+            validity_default,
         })
     }
+}
+
+/// The basis quotes its source exactly: a verified text quote.
+fn basis_quote_verified(basis: &ObservationBasis) -> bool {
+    matches!(
+        basis,
+        ObservationBasis::Source { text_quote, .. } if text_quote.state == TextQuoteState::Verified
+    )
 }
 
 fn validate_artifact_reference(reference: &Reference) -> Result<(), ObservationBlocker> {

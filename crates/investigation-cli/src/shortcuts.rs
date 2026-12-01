@@ -40,6 +40,73 @@ pub(crate) struct ParsedShortcut {
     pub(crate) allow_duplicate: bool,
 }
 
+/// A repeatable flag that names records (`--evidence`, `--support`,
+/// `--rival`, …): it takes several values, by repeating it, by commas, or
+/// after one flag (bn-h5r7).
+fn is_record_list(argument: &investigation_core::catalog::ShortcutArgument) -> bool {
+    argument.multiple && !argument.positional && argument.value_name.ends_with("ID")
+}
+
+/// The `--NAME` of every record-list flag of every shortcut.
+fn record_list_flags() -> Vec<String> {
+    let mut flags: Vec<String> = shortcut_specs()
+        .iter()
+        .flat_map(|spec| spec.arguments.iter())
+        .filter(|argument| is_record_list(argument))
+        .filter_map(|argument| argument.long.map(|long| format!("--{long}")))
+        .collect();
+    flags.sort();
+    flags.dedup();
+    flags
+}
+
+/// `--evidence @o1 @o2`, refused by the parser at `@o2`, as
+/// `--evidence @o1 --evidence @o2` (bn-h5r7). Each word after the flag's
+/// value up to the next option gets the flag. `None` when the refused word
+/// does not follow such a flag's value. The caller parses the result
+/// again and keeps the first refusal when that parse fails too, as when
+/// the last word was the command's own argument.
+pub(crate) fn spread_record_values(error: &clap::Error, args: &[String]) -> Option<Vec<String>> {
+    use clap::error::{ContextKind, ContextValue, ErrorKind};
+    if error.kind() != ErrorKind::UnknownArgument {
+        return None;
+    }
+    let Some(ContextValue::String(refused)) = error.get(ContextKind::InvalidArg) else {
+        return None;
+    };
+    let flags = record_list_flags();
+    let flag_of = |word: &str| {
+        let name = word.split_once('=').map_or(word, |(name, _)| name);
+        flags.iter().find(|flag| *flag == name).cloned()
+    };
+    let is_value = |word: &str| !word.starts_with('-') || word == "-";
+    let at = args.iter().position(|word| word == refused)?;
+    // Walk back over values to the flag that owns them.
+    let mut start = at;
+    while start > 0 && is_value(&args[start - 1]) {
+        start -= 1;
+    }
+    let owner = start.checked_sub(1)?;
+    let flag = flag_of(&args[owner])?;
+    let first_extra = if args[owner].contains('=') {
+        owner + 1
+    } else {
+        owner + 2
+    };
+    if first_extra > at {
+        return None;
+    }
+    let mut out: Vec<String> = args[..first_extra].to_vec();
+    let mut index = first_extra;
+    while index < args.len() && is_value(&args[index]) {
+        out.push(flag.clone());
+        out.push(args[index].clone());
+        index += 1;
+    }
+    out.extend_from_slice(&args[index..]);
+    Some(out)
+}
+
 /// Add catalog-declared shortcuts to the regular CLI command tree. A parent
 /// the derived tree already has (`source`, `case`) gains the shortcut
 /// leaves; the others are created here.
@@ -150,6 +217,10 @@ fn shortcut_leaf(
             arg = arg.action(ArgAction::Append);
             if argument.positional {
                 arg = arg.num_args(1..);
+            } else if is_record_list(argument) {
+                // `--evidence @o1,@o2` is two records (bn-h5r7); no ID
+                // or label holds a comma.
+                arg = arg.value_delimiter(',');
             }
         }
         if argument.positional && argument.value_name == "TEXT" {
@@ -415,6 +486,10 @@ fn parse_cli_value(input: &str, schema: &Value, root: &Value) -> Result<Value, S
     if kind == Some("string") {
         return Ok(Value::String(input.to_owned()));
     }
+    // A measurement as written, NUMBER UNIT (bn-h5r7): `175 ms`.
+    if let Some(measurement) = measurement_words(input, schema, root) {
+        return Ok(measurement);
+    }
     if is_string_array_schema(root, schema) {
         return serde_json::from_str(input).map_err(|error| {
             format!(
@@ -424,6 +499,37 @@ fn parse_cli_value(input: &str, schema: &Value, root: &Value) -> Result<Value, S
     }
     serde_json::from_str(input)
         .map_err(|error| format!("value must be valid JSON for this catalog field: {error}"))
+}
+
+/// `NUMBER UNIT` for a field whose schema is a measurement (properties
+/// `decimal` and `unit`): `{"decimal":"175","unit":"ms"}`. Anything else,
+/// JSON included, is left to the JSON parser.
+fn measurement_words(input: &str, schema: &Value, root: &Value) -> Option<Value> {
+    let is_measurement = |schema: &Value| {
+        let schema = dereference(root, schema);
+        schema.get("properties").is_some_and(|properties| {
+            properties.get("decimal").is_some() && properties.get("unit").is_some()
+        })
+    };
+    let variants = ["anyOf", "oneOf"]
+        .iter()
+        .filter_map(|key| schema.get(*key).and_then(Value::as_array))
+        .flatten();
+    if !is_measurement(schema) && !variants.into_iter().any(is_measurement) {
+        return None;
+    }
+    let input = input.trim();
+    let split = input
+        .char_indices()
+        .find(|(_, c)| !(c.is_ascii_digit() || *c == '.' || *c == '-'))
+        .map_or(input.len(), |(at, _)| at);
+    let (number, unit) = input.split_at(split);
+    let unit = unit.trim();
+    (!number.is_empty()
+        && number.parse::<f64>().is_ok()
+        && !unit.is_empty()
+        && !unit.starts_with(['{', '"']))
+    .then(|| serde_json::json!({"decimal": number, "unit": unit}))
 }
 
 /// How help and errors show a value for an array-of-strings field.
@@ -944,15 +1050,28 @@ pub(crate) fn build_operation_payload(
             );
         }
         payload = match operation {
-            "observation.add" => json!({
-                "value":{"kind":"text","statement":value(shortcut,"text")},
-                "basis": source_basis(state, value(shortcut, "source"),
-                    &observation_quote(store, &replay, shortcut)?)?,
-                "extraction_method":"direct_read",
-                "validity": shortcut.values.get("validity").map_or("unknown", String::as_str),
-                "quality":[],"limitations": at.texts("caveat"),
-                "evidence_kind":"observational","variables_changed":[],"observed_at":null,"run_ref":null
-            }),
+            "observation.add" => {
+                let mut body = json!({
+                    "value":{"kind":"text","statement":value(shortcut,"text")},
+                    "basis": source_basis(state, value(shortcut, "source"),
+                        &observation_quote(store, &replay, shortcut)?)?,
+                    "extraction_method":"direct_read",
+                    "validity": shortcut.values.get("validity").map_or("unknown", String::as_str),
+                    "quality":[],"limitations": at.texts("caveat"),
+                    "evidence_kind":"observational","variables_changed":[],"observed_at":null,"run_ref":null
+                });
+                // No --validity, and the reading quotes its source by
+                // --lines or --quote: valid by default once the core
+                // verifies the quote (bn-h5r7, ADR 0027). The statement
+                // quoted as itself gets no default.
+                if !shortcut.values.contains_key("validity")
+                    && (shortcut.values.contains_key("lines")
+                        || shortcut.values.contains_key("quote"))
+                {
+                    body["validity_default"] = json!("quoted");
+                }
+                body
+            }
             "observation.correct" => {
                 let target = at.one("observation", Some(Kind::Observation))?;
                 let current = &state
@@ -989,6 +1108,7 @@ pub(crate) fn build_operation_payload(
                 for key in [
                     "extraction_method",
                     "validity",
+                    "validity_default",
                     "quality",
                     "limitations",
                     "evidence_kind",
@@ -1000,8 +1120,12 @@ pub(crate) fn build_operation_payload(
                         body[key] = kept.clone();
                     }
                 }
+                // A stated validity is the author's judgement, not a default.
                 if let Some(validity) = shortcut.values.get("validity") {
                     body["validity"] = json!(validity);
+                    if let Some(object) = body.as_object_mut() {
+                        object.remove("validity_default");
+                    }
                 }
                 // The basis is rebuilt as a request: the stored basis carries
                 // resolved fields the request schema refuses. Same source and
@@ -1131,8 +1255,10 @@ pub(crate) fn build_operation_payload(
             "criterion.create" => json!({
                 "name": value(shortcut, "name"),
                 "kind": value(shortcut, "kind"),
-                "preferred_direction": value(shortcut, "direction"),
-                "scale": {"description": value(shortcut, "scale"), "unit": shortcut.values.get("unit"), "anchors": []},
+                // A pass/fail criterion needs no direction or scale
+                // (bn-h5r7): unordered, measured by its name.
+                "preferred_direction": shortcut.values.get("direction").map_or("unordered", String::as_str),
+                "scale": {"description": shortcut.values.get("scale").map_or_else(|| value(shortcut, "name"), String::as_str), "unit": shortcut.values.get("unit"), "anchors": []},
                 "scope": {"kind": "all_options", "question_ref": at.question()?},
                 "threshold": threshold(shortcut.values.get("threshold").map(String::as_str))?,
                 "overlaps": [],
@@ -1146,7 +1272,12 @@ pub(crate) fn build_operation_payload(
                 "assumption_refs": [],
                 // Without --basis the reason is the qualitative basis, or the
                 // reason nothing is known for outcome unknown.
-                "basis": if value(shortcut, "outcome") == "unknown" {
+                // A measured --value is the basis itself (bn-h5r7).
+                "basis": if shortcut.values.contains_key("value")
+                    || shortcut.payload_overrides.contains_key("value")
+                {
+                    Value::Null
+                } else if value(shortcut, "outcome") == "unknown" {
                     json!({"kind": "unknown", "reason": value(shortcut, "reason")})
                 } else {
                     json!({"kind": "qualitative", "statement": value(shortcut, "reason")})

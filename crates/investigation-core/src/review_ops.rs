@@ -602,7 +602,11 @@ fn shape_conclusion(request: &ConclusionRequest) -> Result<(), Failure> {
     let claim = &request.content;
     text(&claim.statement, "/statement")?;
     text(&claim.scope, "/scope")?;
-    text(&claim.significance, "/significance")?;
+    // Significance is optional (bn-h5r7, ADR 0027): empty means not
+    // stated; whitespace alone is still refused.
+    if !claim.significance.is_empty() {
+        text(&claim.significance, "/significance")?;
+    }
     for (index, caveat) in claim.caveats.iter().enumerate() {
         text(caveat, &format!("/caveats/{index}"))?;
     }

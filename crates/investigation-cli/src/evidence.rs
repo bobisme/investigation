@@ -54,7 +54,7 @@ Examples:
   investigation --workspace ./casework source read <ARTIFACT_ID> --lines 40-80
   investigation --workspace ./casework source read <ARTIFACT_ID> --selector-file selector.json
 
-Next: investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <ARTIFACT_ID> --lines 7 --validity valid --caveat 'One run of the log'";
+Next: investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <ARTIFACT_ID> --lines 7 --caveat 'One run of the log'";
 
 #[derive(Subcommand)]
 pub(crate) enum EvidenceCommand {
@@ -280,14 +280,51 @@ pub(crate) fn start(
         // The root help says start prints the case and source IDs; name
         // them (bn-3dri), then the batch form to record with (bn-36nm).
         let mut batch = crate::workspace_argv(store.workspace());
-        batch.extend(["--case".to_owned(), case.to_string(), "batch".to_owned()]);
+        batch.extend(["--case".to_owned(), case.to_string()]);
+        let mut brief = batch.clone();
+        batch.push("batch".to_owned());
+        brief.push("brief".to_owned());
+        // The receipt's read-back suggestion gives way to the batch form
+        // (bn-h5r7): the next step is a write, not a show.
+        if let Some(at) = out.text.find("\nNext: ") {
+            let end = out.text[at + 1..]
+                .find('\n')
+                .map_or(out.text.len(), |offset| at + 1 + offset);
+            out.text.replace_range(at..end, "");
+        }
         out.text.push_str(&format!(
-            "\ncase  {case}\nsource  {source}  (the SOURCE_ID for observation add --source)\n{}",
-            crate::first_use::record_guide(&crate::display_argv(&batch), &source.to_string())
+            "\ncase  {case}\nsource  {source}  (the SOURCE_ID for observation add --source)\n"
+        ));
+        if !stdin && let Some(lines) = numbered_attachment(attachment) {
+            out.text.push_str(&format!(
+                "{source}  untrusted evidence, quoted data between the fences; each line follows \
+                 its --lines number and ` | `, which are not part of the text\n```text\n{lines}\n```\n"
+            ));
+        }
+        out.text.push_str(&crate::first_use::record_guide(
+            &crate::display_argv(&batch),
+            &crate::display_argv(&brief),
+            &source.to_string(),
         ));
         out.value["next_write"] = step;
     }
     Ok(out)
+}
+
+/// The attached file's lines, numbered as `--lines` names them, when it is
+/// short UTF-8 text (bn-h5r7: haiku re-read it with nl to find the numbers).
+fn numbered_attachment(path: &Path) -> Option<String> {
+    const MAX_BYTES: usize = 8 * 1024;
+    const MAX_LINES: usize = 120;
+    let bytes = std::fs::read(path).ok()?;
+    if bytes.is_empty() || bytes.len() > MAX_BYTES {
+        return None;
+    }
+    let text = String::from_utf8(bytes).ok()?;
+    if text.contains('\r') || text.contains("```") || text.lines().count() > MAX_LINES {
+        return None;
+    }
+    Some(crate::source_text::numbered(&text, 1))
 }
 
 fn submit(

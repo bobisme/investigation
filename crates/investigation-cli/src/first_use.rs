@@ -47,29 +47,45 @@ pub(crate) fn start_step(workspace: &str, actor: Option<&Actor>) -> Value {
     })
 }
 
-/// The batch form and the commands a case needs, printed by `init` and
-/// `start` so an agent can record without reading help first (bn-36nm:
-/// help, docs and schema were 37% of the tool output haiku re-sent).
-/// `batch` is the command to run; `source` the source ID.
-pub(crate) fn record_guide(batch: &str, source: &str) -> String {
+/// The batch form and the commands a case needs, printed by `init`, `start`
+/// and `onboard` so an agent can record without reading help first (bn-36nm:
+/// help, docs and schema were 37% of the tool output haiku re-sent). It leads
+/// with a here-document, so a batch is written and run in one command, one
+/// batch per arrival of evidence (bn-h5r7). `batch` and `brief` are the
+/// commands to run; `source` the source ID.
+pub(crate) fn record_guide(batch: &str, brief: &str, source: &str) -> String {
     format!(
         "\
-Record in batches: one command per line in a file, then run
-  {batch} FILE
-A batch file; a label (o1:) names an item, @o1 refers to it in later lines and batches:
-  o1: observation add 'WHAT LINE 12 SHOWS' --source {source} --lines 12 --validity valid --caveat 'LIMIT'
-  h1: hypothesis add 'AN EXPLANATION' --falsifier 'WHAT WOULD RULE IT OUT'
-  assessment add @h1 --relation supports --evidence @o1 --reason 'WHY'
-  c1: conclusion add 'THE ANSWER' --support @o1 --scope 'WHERE IT HOLDS' --significance 'WHY IT MATTERS' --caveat 'LIMIT'
-Another file: s1: source add FILE runs first in its batch; later lines quote it with --source @s1.
+Record each arrival of evidence with one batch, written and run in one command:
+{batch} - <<'EOF'
+  o1: observation add 'WHAT LINE 2 SHOWS' \\
+      --source {source} --lines 2 --caveat 'LIMIT'
+  h1: hypothesis add 'AN EXPLANATION' \\
+      --falsifier 'WHAT WOULD RULE IT OUT'
+  assessment add @h1 --relation supports \\
+      --evidence @o1 --reason 'WHY'
+  conclusion add 'THE ANSWER' \\
+      --support @o1 --scope 'WHERE IT HOLDS' --caveat 'LIMIT'
+EOF
+A label (o1:) names an item; @o1 refers to it in later lines and later batches.
+A trailing \\ continues a command on the next line; blank lines and # comments are skipped.
+--lines N or N-M names source lines as nl -ba FILE numbers them; the CLI quotes them
+and records the reading valid. Add --validity unknown or invalid when it may not hold.
+A file that arrives later goes in the batch that records it:
+  s2: source add FILE
+  o2: observation add 'WHAT ITS LINE 3 SHOWS' \\
+      --source @s2 --lines 3 --caveat 'LIMIT'
 For a choice between options:
   p1: option add 'AN OPTION' --tradeoff 'ITS COST'
-  k1: option criterion 'A CRITERION' --kind soft --direction lower --scale 'ITS UNIT'
-  option compare @p1 --criterion @k1 --outcome meets --reason 'WHY' --evidence @o1
---lines takes the line numbers that source read prints (N, N-M); the CLI quotes them.
-Relations: supports, contradicts, non_diagnostic, inconclusive; only a --validity valid
-observation supports or contradicts. Outcomes: meets, fails, partially_meets, unknown.
-Each receipt ends with the case's state; run brief once, at the end."
+  k1: option criterion 'A CRITERION' --kind hard \\
+      --threshold 'WHAT AN OPTION MUST MEET'
+  option compare @p1 --criterion @k1 --outcome meets \\
+      --reason 'WHY' --evidence @o1
+Relations: supports, contradicts, non_diagnostic, inconclusive; only a valid observation
+supports or contradicts. Outcomes: meets, fails, partially_meets, unknown.
+The batch receipt ends with the case's state, so no brief, next or show is needed after it.
+To save the case as a review or handoff file, in the same command, after the EOF line:
+{brief} > FILE"
     )
 }
 
@@ -88,6 +104,7 @@ pub(crate) fn start_text(workspace: &str, init: bool, actor: Option<&Actor>) -> 
     ));
     text.push_str(&record_guide(
         &format!("{PROGRAM_NAME} --workspace {workspace} batch"),
+        &format!("{PROGRAM_NAME} --workspace {workspace} brief"),
         "SOURCE_ID",
     ));
     text
@@ -1298,6 +1315,110 @@ fn misplaced_flag(error: &clap::Error, words: &[String]) -> Option<Failure> {
             .at(flag)
             .with_argv(program(repair)),
     )
+}
+
+/// A workspace `start` created because there was none (bn-h5r7).
+pub(crate) struct CreatedWorkspace {
+    pub(crate) root: PathBuf,
+    import_roots: Vec<PathBuf>,
+    actor: Option<Actor>,
+}
+
+/// Create the workspace `start` writes to when none exists: `--workspace
+/// PATH` when PATH is missing or empty, else `./casework` when no workspace
+/// encloses the working directory. The working directory (and the attached
+/// file's directory, when outside it) is the import root; no vault is made;
+/// `--actor` is recorded as this machine's actor, as `init --actor` does.
+/// Without an actor from `--actor` or AGENT nothing is created: the refusal
+/// names the flag.
+pub(crate) fn start_workspace(
+    global: &crate::Global,
+    attach: &Path,
+) -> Result<Option<CreatedWorkspace>, Failure> {
+    let cwd = env::current_dir().map_err(|error| {
+        Failure::new(
+            ErrorCode::IoFailure,
+            format!("Read working directory: {error}"),
+        )
+    })?;
+    let root = match global.workspace.as_deref() {
+        Some(path) => {
+            let empty = fs::read_dir(path).map_or(true, |mut entries| entries.next().is_none());
+            if path.join("investigation.toml").is_file() || !empty {
+                return Ok(None);
+            }
+            cwd.join(path)
+        }
+        None => {
+            if Workspace::locate(&cwd).is_ok() {
+                return Ok(None);
+            }
+            let child = cwd.join("casework");
+            if child.exists() {
+                return Ok(None);
+            }
+            child
+        }
+    };
+    let actor = global.actor.clone();
+    if actor.is_none() && env::var_os("AGENT").is_none() {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            format!(
+                "start creates the workspace {} and needs an actor to attribute the case to. \
+                 Pass --actor, for example --actor {EXAMPLE_ACTOR}.",
+                root.display()
+            ),
+        )
+        .at("--actor"));
+    }
+    let mut import_roots = vec![fs::canonicalize(&cwd).unwrap_or(cwd.clone())];
+    if attach != Path::new("-")
+        && let Some(parent) = fs::canonicalize(cwd.join(attach))
+            .ok()
+            .and_then(|file| file.parent().map(Path::to_path_buf))
+        && !parent.starts_with(&import_roots[0])
+    {
+        import_roots.push(parent);
+    }
+    let workspace = Workspace::init_with_settings(&root, false, &import_roots, None)
+        .map_err(crate::selection::workspace_failure)?;
+    if let Some(actor) = &actor {
+        workspace
+            .set_local_actor(actor)
+            .map_err(|error| crate::selection::workspace_failure(error).at("--actor"))?;
+    }
+    Ok(Some(CreatedWorkspace {
+        root: workspace.root().to_path_buf(),
+        import_roots,
+        actor,
+    }))
+}
+
+/// Say, first, that `start` created the workspace and where later commands
+/// find it.
+pub(crate) fn announce_created(output: &mut crate::Output, created: &CreatedWorkspace) {
+    let root = created.root.display().to_string();
+    let roots = created
+        .import_roots
+        .iter()
+        .map(|root| root.display().to_string())
+        .collect::<Vec<_>>();
+    let mut text = format!(
+        "workspace  created  {root}  (no workspace existed; import root {}; no vault)\n",
+        roots.join(", ")
+    );
+    if let Some(actor) = &created.actor {
+        text.push_str(&format!(
+            "actor  {actor}  recorded for this workspace on this machine\n"
+        ));
+    }
+    text.push_str(&format!("Later commands take --workspace {root}.\n"));
+    output.prepend_text(&text);
+    output.set_field(
+        "workspace_created",
+        json!({"workspace": root, "import_roots": roots, "local_actor": created.actor}),
+    );
 }
 
 #[cfg(test)]

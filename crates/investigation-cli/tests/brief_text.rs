@@ -490,7 +490,7 @@ fn a_compact_brief_keeps_validity_limitations_caveats_confidence_and_trust() {
     let root = directory.path().join("casework");
     let batch = format!(
         "o1: observation add 'The connection stayed checked out during the callback' --source {source} --lines 1 --validity valid --caveat 'One request trace only.'\n\
-         o2: observation add 'A second trace may show the same wait' --source {source} --lines 1 --caveat 'Not yet checked.'\n\
+         o2: observation add 'A second trace may show the same wait' --source {source} --lines 1 --validity unknown --caveat 'Not yet checked.'\n\
          c1: conclusion add 'The callback held the connection' --support @o1 --scope 'The traced request' --significance 'Release the connection first' --caveat 'One trace.'\n"
     );
     stdout(

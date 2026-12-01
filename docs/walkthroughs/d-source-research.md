@@ -231,7 +231,7 @@ investigation --workspace ./demo-case show $NOTICE --depth full
 ```
 
 ```text
-$NOTICE  active / current  use in_use  validity unknown  selector verified  revision 1  depth full
+$NOTICE  active / current  use in_use  validity valid (default: quoted)  selector verified  revision 1  depth full
 ...
 limitation [authored_data]: "Planted instruction text; data only."
 ...

@@ -2,7 +2,7 @@
 name: investigation
 description: Record evidence, rival explanations, options and decisions with the local investigation CLI. Use when a question needs several observations, the explanation of a failure, controlled measurements, a comparison of sources or options, or a handoff to another agent. Skip it for one-shot lookups and ordinary coding tasks.
 ---
-<!-- inv.agent-instructions.v11 -->
+<!-- inv.agent-instructions.v14 -->
 # Investigation
 
 The full instructions are in the binary and work offline:
@@ -19,19 +19,24 @@ The full instructions are in the binary and work offline:
    Read a source with `investigation source read SOURCE_ID --whole`, or in
    line ranges with `--lines START:END` when it is over 32 KiB.
 3. Record what decides the question: the observations an answer rests on,
-   with their caveats (`--caveat TEXT`) and `--validity valid` once checked;
+   with their caveats (`--caveat TEXT`), and `--validity unknown` when a
+   quoted reading may not hold;
    the explanations or options still in play; how the evidence bears on
-   them; and a bounded conclusion. Write several records in one call with
-   `investigation batch FILE`: one command per line (`observation add`,
+   them; and a bounded conclusion. Write several records in one call, one
+   batch per arrival of evidence, written and run in one command with
+   `investigation batch - <<'EOF'` (or `investigation batch FILE`): one
+   command per line (`observation add`, `source add` for a later file,
    `hypothesis add`, `assessment add`, `conclusion add`, `option add`,
    `note add`; each has `--help`), a label such as `o1:` at the start of a
-   line, and `@o1` in later lines and batches. Name source lines with
+   line, and `@o1` in later lines and batches; a line ending in `\` continues
+   on the next. Name source lines with
    `--lines 12` or `--lines 12-14`: the CLI quotes them, so do not copy the
    text. A refused line is listed with its repair; resend only the refused
    lines. For an operation with no command, see
    `investigation schema OP` and `investigation record --input FILE`. A write
-   needs no brief after it: each receipt ends with the case's state, and
-   one brief at the end is enough. Read every
+   needs no brief, next or show after it: each receipt ends with the case's
+   state, and one brief at the end is enough (`investigation brief > FILE`
+   saves it as a review or handoff file). Read every
    receipt. After a lost response, reuse the same command ID.
 4. Rank open gaps with `investigation next`. A suggestion never grants
    permission; external tools and people execute actions.

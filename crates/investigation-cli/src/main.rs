@@ -114,14 +114,20 @@ Record what decides the question, with its caveats, not every step: the observat
 rests on, the explanations still in play, how the evidence bears on them, and a bounded conclusion.
 
 Example: a deploy failed and deploy.log is in the working directory.
-  investigation init ./casework --actor agent:investigator --no-vault --import-root .
-  investigation --workspace ./casework start 'Why did the deploy fail?' --attach ./deploy.log
-start prints the case ID and the source ID (src-...); use the source ID below.
-Write several records in one call: one command per line in a file, labels such as o1: to name
-an item, and @o1 to refer to it later. --lines 12 quotes source line 12 for you. See batch --help.
-  investigation --workspace ./casework batch writes.txt
-A write needs no brief after it; run one at the end:
-  investigation --workspace ./casework brief
+  investigation start 'Why did the deploy fail?' --attach ./deploy.log --actor agent:investigator
+start creates ./casework when there is no workspace, and prints the case ID, the source ID
+(src-...) and the file's numbered lines. Then write and run a batch in one command, one per
+arrival of evidence: labels such as o1: name an item, @o1 refers to it, --lines 12 quotes line 12.
+investigation --workspace ./casework batch - <<'EOF'
+  o1: observation add 'WHAT LINE 12 SHOWS' \\
+      --source SOURCE_ID --lines 12 --caveat 'LIMIT'
+  h1: hypothesis add 'AN EXPLANATION' \\
+      --falsifier 'WHAT WOULD RULE IT OUT'
+  assessment add @h1 --relation supports \\
+      --evidence @o1 --reason 'WHY'
+EOF
+The receipt ends with the case state; no read-back is needed. Save a review or handoff file:
+  investigation --workspace ./casework brief > review.md
 Quick reference: investigation docs tldr, also at the end of this help.";
 
 /// The root commands by job (bn-3dri). clap has no subcommand groups, so the
@@ -369,7 +375,7 @@ enum Commands {
     },
     /// Open a case on a question, with its first file.
     #[command(
-        after_help = "Examples:\n  investigation --workspace ./casework --actor agent:investigator start 'Why did requests time out?' --attach ./results.log\n  investigation --workspace ./casework --actor agent:investigator start 'Why did requests time out?' --attach ./results.log --dry-run\nFILE must lie beneath an import root of the workspace; use - to read the attachment from stdin.\nWithout --actor or AGENT, the case is attributed to the actor init --actor recorded on this machine."
+        after_help = "Examples:\n  investigation start 'Why did requests time out?' --attach ./results.log --actor agent:investigator\n  investigation --workspace ./casework --actor agent:investigator start 'Why did requests time out?' --attach ./results.log --dry-run\nWith no workspace (none encloses the working directory, or --workspace names a missing or\nempty directory), start creates one: ./casework or the --workspace PATH, with the working\ndirectory as its import root, no vault, and --actor recorded as this machine's actor.\nOtherwise FILE must lie beneath an import root of the workspace; use - to read the attachment\nfrom stdin. Without --actor or AGENT, the case is attributed to the actor init --actor recorded\non this machine. start prints the case and source IDs, the file's numbered lines when it is\nshort text, and the batch form to record with."
     )]
     Start {
         /// The question the case investigates.
@@ -609,6 +615,18 @@ pub(crate) struct Output {
 }
 
 impl Output {
+    /// Put `text` before the output's text.
+    pub(crate) fn prepend_text(&mut self, text: &str) {
+        self.text.insert_str(0, text);
+    }
+
+    /// Set a top-level field of the JSON value.
+    pub(crate) fn set_field(&mut self, key: &str, value: Value) {
+        if let Some(object) = self.value.as_object_mut() {
+            object.insert(key.to_owned(), value);
+        }
+    }
+
     pub(crate) fn new(value: impl Serialize, text: String) -> Self {
         Self {
             value: serde_json::to_value(value).expect("CLI response serializes"),
@@ -769,7 +787,31 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
             env!("CARGO_PKG_VERSION")
         ))),
         command => {
-            let mut store = Store::open(open_workspace(global.workspace.as_deref())?);
+            // start creates the workspace when there is none (bn-h5r7), so
+            // a first case is one command.
+            let created = match &command {
+                Commands::Start {
+                    attach, dry_run, ..
+                } if !dry_run => first_use::start_workspace(&global, attach)?,
+                _ => None,
+            };
+            let workspace = match &created {
+                Some(created) => open_workspace(Some(&created.root))?,
+                None => open_workspace(global.workspace.as_deref())?,
+            };
+            let store = Store::open(workspace);
+            let mut output = dispatch_open(store, &global, command)?;
+            if let Some(created) = created {
+                first_use::announce_created(&mut output, &created);
+            }
+            Ok(output)
+        }
+    }
+}
+
+fn dispatch_open(mut store: Store, global: &Global, command: Commands) -> Result<Output, Failure> {
+    {
+        {
             match command {
                 Commands::Batch {
                     input,
@@ -780,7 +822,7 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
                 } => dry_run::run(&mut store, dry_run, |store| {
                     batch::run(
                         store,
-                        &global,
+                        global,
                         &input,
                         command_id.clone(),
                         print_envelope,
@@ -789,17 +831,17 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
                     )
                 }),
                 Commands::Record { input, dry_run } => {
-                    dry_run::run(&mut store, dry_run, |store| record(store, &global, &input))
+                    dry_run::run(&mut store, dry_run, |store| record(store, global, &input))
                 }
                 Commands::Source(SourceCommand::Ingest { input, dry_run }) => {
                     dry_run::run(&mut store, dry_run, |store| {
-                        evidence::ingest(store, &global, &input)
+                        evidence::ingest(store, global, &input)
                     })
                 }
                 Commands::Source(SourceCommand::Read(command)) => {
-                    evidence::read(&mut store, &global, command)
+                    evidence::read(&mut store, global, command)
                 }
-                Commands::Source(SourceCommand::List) => evidence::list(&mut store, &global),
+                Commands::Source(SourceCommand::List) => evidence::list(&mut store, global),
                 Commands::Case(CaseCommand::List) => selection::case_list(&mut store),
                 Commands::Start {
                     question,
@@ -807,49 +849,49 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
                     command_id,
                     dry_run,
                 } => dry_run::run(&mut store, dry_run, |store| {
-                    evidence::start(store, &global, &question, &attach, command_id.as_deref())
+                    evidence::start(store, global, &question, &attach, command_id.as_deref())
                 }),
-                Commands::Capture(command) => capture::run(&mut store, &global, command),
-                Commands::Receipt { key } => lookup_receipt(&mut store, &global, &key),
+                Commands::Capture(command) => capture::run(&mut store, global, command),
+                Commands::Receipt { key } => lookup_receipt(&mut store, global, &key),
                 Commands::Show {
                     id,
                     depth,
                     at,
                     snapshot,
-                } => show(&mut store, &global, &id, depth, at, &snapshot),
-                Commands::Brief(args) => brief(&mut store, &global, args),
-                Commands::Explain(args) => explain::run(&mut store, &global, args),
+                } => show(&mut store, global, &id, depth, at, &snapshot),
+                Commands::Brief(args) => brief(&mut store, global, args),
+                Commands::Explain(args) => explain::run(&mut store, global, args),
                 Commands::Next { limit, snapshot } => {
-                    next::run(&mut store, &global, usize::from(limit), &snapshot)
+                    next::run(&mut store, global, usize::from(limit), &snapshot)
                 }
-                Commands::Gaps(GapsCommand::List(args)) => frontier::run(&mut store, &global, args),
+                Commands::Gaps(GapsCommand::List(args)) => frontier::run(&mut store, global, args),
                 Commands::Gaps(GapsCommand::Audit(args)) => {
-                    blindspots::run(&mut store, &global, args)
+                    blindspots::run(&mut store, global, args)
                 }
-                Commands::Search(args) => search::run(&mut store, &global, args),
+                Commands::Search(args) => search::run(&mut store, global, args),
                 Commands::Review(ReviewCommand::Retrospective(args)) => {
-                    retrospective::run(&mut store, &global, args)
+                    retrospective::run(&mut store, global, args)
                 }
                 Commands::Retrospective(RetrospectiveCommand::Draft(args)) => {
-                    retrospective::draft(&mut store, &global, args)
+                    retrospective::draft(&mut store, global, args)
                 }
                 Commands::Review(ReviewCommand::Calibration(args)) => {
-                    calibration::run(&mut store, &global, args)
+                    calibration::run(&mut store, global, args)
                 }
                 Commands::Review(ReviewCommand::Packet(args)) => {
-                    review_packet::run(&mut store, &global, args)
+                    review_packet::run(&mut store, global, args)
                 }
                 Commands::Workspace(WorkspaceCommand::Check) => check(&mut store),
                 Commands::Workspace(WorkspaceCommand::Exposure(args)) => {
-                    exposure::run(&mut store, &global, args)
+                    exposure::run(&mut store, global, args)
                 }
                 Commands::Workspace(WorkspaceCommand::Retention(command)) => {
-                    retention::run(&mut store, &global, command)
+                    retention::run(&mut store, global, command)
                 }
                 Commands::Vault(VaultTop::Vault(command)) => {
-                    vault::run(&mut store, &global, command)
+                    vault::run(&mut store, global, command)
                 }
-                Commands::Export(args) => export::run(&mut store, &global, args),
+                Commands::Export(args) => export::run(&mut store, global, args),
                 Commands::Workspace(WorkspaceCommand::Migrate(args)) => {
                     migrate::run(&mut store, &args)
                 }
@@ -1841,7 +1883,10 @@ fn main() -> ExitCode {
     let format = requested_format(&args);
     let parser = help_teach::command_tree();
     let help = help_argv(&parser, &args);
-    let parsed = parser.clone().try_get_matches_from(&args);
+    let parsed = parser
+        .clone()
+        .try_get_matches_from(&args)
+        .or_else(|error| spread_and_parse(&parser, &args, error));
     let mut output = match parsed {
         Ok(mut matches) => {
             // `open_workspace` refuses a write this program must not make
@@ -1905,6 +1950,23 @@ fn main() -> ExitCode {
         Err(error) if error.kind() == io::ErrorKind::BrokenPipe => ExitCode::from(output.exit),
         Err(_) => ExitCode::from(ErrorCode::IoFailure.exit_code()),
     }
+}
+
+/// `--evidence A B`: parse again with the flag repeated (bn-h5r7). The
+/// first refusal stands when that parse fails too.
+fn spread_and_parse(
+    parser: &clap::Command,
+    args: &[std::ffi::OsString],
+    error: clap::Error,
+) -> Result<clap::ArgMatches, clap::Error> {
+    let words: Option<Vec<String>> = args
+        .iter()
+        .map(|arg| arg.to_str().map(str::to_owned))
+        .collect();
+    words
+        .and_then(|words| shortcuts::spread_record_values(&error, &words))
+        .and_then(|spread| parser.clone().try_get_matches_from(spread).ok())
+        .ok_or(error)
 }
 
 /// Text output names its follow-up commands without `--format json`: a
@@ -2006,9 +2068,9 @@ Examples:
   investigation --workspace ./casework --case <CASE_ID> show <ID> --depth full";
 
 const ROOT_PROSE_ADVICE: &str = "\
-investigation takes a command first, not free text. To start a case from a local file:
-  investigation init ./casework --actor agent:investigator --no-vault --import-root .
-  investigation --workspace ./casework --actor agent:investigator start 'QUESTION' --attach FILE";
+investigation takes a command first, not free text. To start a case from a local file
+(start creates ./casework when there is no workspace):
+  investigation start 'QUESTION' --attach FILE --actor agent:investigator";
 
 const ROOT_WORD_ADVICE: &str = "\
 investigation --help lists the commands by group. Common writes have their own commands, such as

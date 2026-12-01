@@ -43,8 +43,8 @@ once, when you finish or hand off.";
 /// What each `--relation` means, in the assessment help.
 const RELATIONS: &str = "\
 Relations: supports, contradicts (evidence against the subject), non_diagnostic
-(bears on neither side), inconclusive (cannot tell). Only an observation recorded
---validity valid can support or contradict.
+(bears on neither side), inconclusive (cannot tell). Only a valid observation can
+support or contradict; one quoted by --lines or --quote is valid unless you say otherwise.
 
 Several writes in one call: put one command per line in a file and run batch
 FILE. o1: at the start of a line labels its item, and @o1 names it in later
@@ -53,13 +53,13 @@ once, when you finish or hand off.";
 
 #[rustfmt::skip]
 const TEACH: &[Teach] = &[
-    t!(&[], [], "investigation init ./casework --actor agent:investigator --no-vault --import-root ."),
+    t!(&[], [], "investigation start 'QUESTION' --attach ./FILE --actor agent:investigator"),
     t!(&["init"], [], "investigation --workspace ./casework start 'Why did the deploy fail?' --attach ./deploy.log"),
     t!(&["record"], [], "investigation --workspace ./casework receipt KEY"),
     t!(&["batch"], [], "investigation --workspace ./casework brief"),
-    t!(&["start"], [], "investigation --workspace ./casework observation add 'STATEMENT' --source <SOURCE_ID> --lines 7 --validity valid --caveat 'LIMIT'"),
+    t!(&["start"], [], "investigation --workspace ./casework batch - <<'EOF'"),
     t!(&["source", "ingest"], ["investigation --workspace ./casework source ingest --input manifest.json", "investigation --workspace ./casework source ingest --input ./runs/producer-bundle.json"], "investigation --workspace ./casework source list"),
-    t!(&["source", "read"], ["investigation --workspace ./casework source read <SOURCE_ID> --whole", "investigation --workspace ./casework source read <SOURCE_ID> --lines 1:200"], "investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <SOURCE_ID> --lines 7 --validity valid --caveat 'One run of the log'"),
+    t!(&["source", "read"], ["investigation --workspace ./casework source read <SOURCE_ID> --whole", "investigation --workspace ./casework source read <SOURCE_ID> --lines 1:200"], "investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <SOURCE_ID> --lines 7 --caveat 'One run of the log'"),
     t!(&["source", "add"], ["investigation --workspace ./casework source add ./results.log", "investigation --workspace ./casework source add ./api.log ./db.log"], "investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <SOURCE_ID> --lines 7"),
     t!(&["source", "withdraw"], ["investigation --workspace ./casework source withdraw <SOURCE_ID> --category superseded --reason 'A corrected export replaced it'"], "investigation --workspace ./casework brief"),
     t!(&["capture"], ["investigation --workspace ./casework capture begin --input begin.json"], "investigation --workspace ./casework capture begin --input begin.json"),
@@ -112,8 +112,8 @@ const TEACH: &[Teach] = &[
     t!(&["integration", "apply"], [], "investigation integration inspect"),
     t!(&["integration", "remove"], [], "investigation integration inspect"),
     t!(&["integration", "inspect"], [], "investigation docs agents"),
-    t!(&["observation"], ["investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <SOURCE_ID> --lines 7 --validity valid --caveat 'One run of the log'", "investigation --workspace ./casework observation list"], "investigation --workspace ./casework hypothesis add 'STATEMENT'"),
-    t!(&["observation", "add"], ["investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <SOURCE_ID> --lines 7 --validity valid --caveat 'One run of the log'", "investigation --workspace ./casework observation add 'The run timed out' --source <SOURCE_ID> --lines 7 --quote 'waited 28 seconds'"], "investigation --workspace ./casework hypothesis add 'STATEMENT'", WRITES),
+    t!(&["observation"], ["investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <SOURCE_ID> --lines 7 --caveat 'One run of the log'", "investigation --workspace ./casework observation list"], "investigation --workspace ./casework hypothesis add 'STATEMENT'"),
+    t!(&["observation", "add"], ["investigation --workspace ./casework observation add 'The log reports 28 seconds' --source <SOURCE_ID> --lines 7 --caveat 'One run of the log'", "investigation --workspace ./casework observation add 'The run timed out' --source <SOURCE_ID> --lines 7 --quote 'waited 28 seconds'"], "investigation --workspace ./casework hypothesis add 'STATEMENT'", WRITES),
     t!(&["observation", "correct"], ["investigation --workspace ./casework observation correct <OBS_ID> --validity valid --reason 'Checked the line against the run log'", "investigation --workspace ./casework observation correct <OBS_ID> 'The log reports 29 seconds' --quote 'waited 29 seconds' --reason 'Misread the line'"], "investigation --workspace ./casework assessment add <HYP_ID> --relation supports --evidence <OBS_ID> --reason 'WHY'", WRITES),
     t!(&["observation", "list"], ["investigation --workspace ./casework observation list"], "investigation --workspace ./casework show <OBS_ID>"),
     t!(&["hypothesis", "list"], ["investigation --workspace ./casework hypothesis list"], "investigation --workspace ./casework show <HYP_ID>"),
@@ -140,11 +140,11 @@ const TEACH: &[Teach] = &[
     t!(&["option", "dispose"], ["investigation --workspace ./casework option dispose <OPT_ID> --lifecycle ruled_out --reason 'Too much downtime' --criterion <CRIT_ID>"], "investigation --workspace ./casework next", WRITES),
     t!(&["option", "criterion"], ["investigation --workspace ./casework option criterion 'Downtime' --kind soft --direction lower --scale 'Minutes of downtime' --unit min"], "investigation --workspace ./casework option compare <OPT_ID> --criterion <CRIT_ID> --outcome meets --reason 'WHY'", WRITES),
     t!(&["option", "compare"], ["investigation --workspace ./casework option compare <OPT_ID> --criterion <CRIT_ID> --outcome meets --reason 'Rollback takes two minutes' --evidence <OBS_ID>"], "investigation --workspace ./casework decision propose <OPT_ID> --consequence 'Region data waits for the fix' --reopen-trigger 'The fix ships'", WRITES),
-    t!(&["assessment"], ["investigation --workspace ./casework assessment add <HYP_ID> --relation supports --evidence <OBS_ID> --reason 'The error names the column' --caveat 'One log'", "investigation --workspace ./casework assessment add <HYP_ID> --relation contradicts --evidence <OBS_ID> --reason 'Only one run is logged'"], "investigation --workspace ./casework conclusion add 'ANSWER' --support <OBS_ID> --scope 'SCOPE' --significance 'WHY IT MATTERS'", RELATIONS),
-    t!(&["assessment", "add"], ["investigation --workspace ./casework assessment add <HYP_ID> --relation supports --evidence <OBS_ID> --reason 'The error names the column' --caveat 'One log'", "investigation --workspace ./casework assessment add <HYP_ID> --relation contradicts --evidence <OBS_ID> --reason 'Only one run is logged'"], "investigation --workspace ./casework conclusion add 'ANSWER' --support <OBS_ID> --scope 'SCOPE' --significance 'WHY IT MATTERS'", RELATIONS),
+    t!(&["assessment"], ["investigation --workspace ./casework assessment add <HYP_ID> --relation supports --evidence <OBS_ID> --reason 'The error names the column' --caveat 'One log'", "investigation --workspace ./casework assessment add <HYP_ID> --relation contradicts --evidence <OBS_ID> --reason 'Only one run is logged'"], "investigation --workspace ./casework conclusion add 'ANSWER' --support <OBS_ID> --scope 'SCOPE'", RELATIONS),
+    t!(&["assessment", "add"], ["investigation --workspace ./casework assessment add <HYP_ID> --relation supports --evidence <OBS_ID> --reason 'The error names the column' --caveat 'One log'", "investigation --workspace ./casework assessment add <HYP_ID> --relation contradicts --evidence <OBS_ID> --reason 'Only one run is logged'"], "investigation --workspace ./casework conclusion add 'ANSWER' --support <OBS_ID> --scope 'SCOPE'", RELATIONS),
     t!(&["assessment", "retract"], ["investigation --workspace ./casework assessment retract <ASSESS_ID> --reason 'The observation was retracted'"], "investigation --workspace ./casework next", WRITES),
-    t!(&["conclusion"], ["investigation --workspace ./casework conclusion add 'Migration 0042 broke the deploy' --support <OBS_ID> --scope 'The 14:02 deploy' --significance 'Fix the migration before redeploying'"], "investigation --workspace ./casework conclusion request-review <CONCL_ID>"),
-    t!(&["conclusion", "add"], ["investigation --workspace ./casework conclusion add 'Migration 0042 broke the deploy' --support <OBS_ID> --scope 'The 14:02 deploy' --significance 'Fix the migration before redeploying' --caveat 'One deploy log'"], "investigation --workspace ./casework conclusion request-review <CONCL_ID>", WRITES),
+    t!(&["conclusion"], ["investigation --workspace ./casework conclusion add 'Migration 0042 broke the deploy' --support <OBS_ID> --scope 'The 14:02 deploy'"], "investigation --workspace ./casework conclusion request-review <CONCL_ID>"),
+    t!(&["conclusion", "add"], ["investigation --workspace ./casework conclusion add 'Migration 0042 broke the deploy' --support <OBS_ID> --scope 'The 14:02 deploy' --caveat 'One deploy log'"], "investigation --workspace ./casework conclusion request-review <CONCL_ID>", WRITES),
     t!(&["conclusion", "amend"], ["investigation --workspace ./casework conclusion amend <CONCL_ID> --scope 'The 14:02 deploy only' --reason 'Narrowed to the retained log'"], "investigation --workspace ./casework brief", WRITES),
     t!(&["conclusion", "request-review"], ["investigation --workspace ./casework conclusion request-review <CONCL_ID>"], "investigation --workspace ./casework review packet <CONCL_ID>", WRITES),
     t!(&["conclusion", "validate"], ["investigation --workspace ./casework conclusion validate <CONCL_ID> --review <REV_ID>"], "investigation --workspace ./casework brief", WRITES),

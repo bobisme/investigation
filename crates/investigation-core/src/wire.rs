@@ -232,7 +232,7 @@ impl ActorSource {
             Self::Request => "the request's actor",
             Self::WorkspaceConfig => "investigation.toml",
             Self::Environment => "AGENT",
-            Self::LocalActor => "local/actor.toml, written by init --actor",
+            Self::LocalActor => "local/actor.toml, written by init or start --actor",
         }
     }
 }
