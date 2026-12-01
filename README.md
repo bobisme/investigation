@@ -23,35 +23,33 @@ The built executable is `target/debug/investigation`. Use the pinned Rust toolch
 
 ## Quickstart
 
-Put the executable on `PATH` and run these commands in an empty directory. They create a workspace beside a log file, open a case, record what the log shows in one batch and read the handoff. CI runs them as written. The [full quickstart](docs/quickstart.md) adds JSON output, receipt recovery after a lost response, a rendered vault and an exported report.
+Put the executable on `PATH` and run these commands in an empty directory. They open a case beside a log file, record what the log shows in one batch and read the handoff; `start` creates the workspace. CI runs them as written. The [full quickstart](docs/quickstart.md) adds JSON output, receipt recovery after a lost response, a rendered vault and an exported report.
 
 <!-- quickstart:start -->
 ```sh
 printf '%s\n' '12:00:01 pool: checkout conn-7 for job 41' '12:00:01 job 41: awaiting callback' \
   '12:00:31 pool: wait timeout, 0 free connections' > pool.log
-investigation init casework --actor agent:me --import-root .
-echo 'Checkout timed out at 12:00:31.' | investigation start 'What held the connection?' --attach -
+echo 'Checkout timed out at 12:00:31.' | investigation start 'What held the connection?' --attach - --actor agent:me
 investigation batch - <<'EOF'
   s1: source add pool.log
   o1: observation add 'Job 41 held conn-7 while it awaited a callback' \
-      --source @s1 --lines 1-2 --validity valid
+      --source @s1 --lines 1-2
   o2: observation add 'The pool then ran out of connections' \
-      --source @s1 --lines 3 --validity valid
+      --source @s1 --lines 3
   h1: hypothesis add 'The callback wait held the only connection' \
       --falsifier 'A free connection during the wait'
   assessment add @h1 --relation supports --evidence @o1 --evidence @o2 \
       --reason 'The timeout follows the held checkout'
   conclusion add 'The callback wait held the connection' \
-      --support @o1 --support @o2 --scope 'This log' \
-      --significance 'Release it before waiting'
+      --support @o1 --support @o2 --scope 'This log'
 EOF
 investigation brief
 ```
 <!-- quickstart:end -->
 
-A batch holds one noun command per line, and a line may continue onto the next after a trailing `\`; it commits as one transaction with one receipt. A label such as `o1:` names the item a line creates, and `@o1` refers to it in later lines and later batches of the case. `--lines 1-2` takes the exact quote from the source's numbered lines, which `source read SOURCE_ID --whole` prints; `--quote` remains for a span inside a line. A flag that takes several records is repeated, as in `--evidence @o1 --evidence @o2`. When some lines are refused, the valid ones are still written, the command exits 8, and the receipt lists each refused line with its reason; `--atomic` writes nothing unless every line is valid. Each receipt ends with the case's state, so a brief is needed only at the end or for a handoff. Commands run in the directory that holds the workspace find it there; elsewhere, pass `--workspace PATH`. Every write is also a command of its own, noun then verb, such as `observation add`; the root help lists the groups, and `investigation docs tldr` is a one-page reference. Text is the default output; add `--format json` where a program reads the result.
+A batch holds one noun command per line, and a line may continue onto the next after a trailing `\`; it commits as one transaction with one receipt. A label such as `o1:` names the item a line creates, and `@o1` refers to it in later lines and later batches of the case. `--lines 1-2` takes the exact quote from the source's numbered lines, which `source read SOURCE_ID --whole` prints; `--quote` remains for a span inside a line. A flag that takes several records is repeated, as in `--evidence @o1 --evidence @o2`. An observation quoted by `--lines` or `--quote` counts as valid unless `--validity` says otherwise, and the brief marks it "(default: quoted)"; a conclusion needs `--scope`, and `--significance` is optional. When some lines are refused, the valid ones are still written, the command exits 8, and the receipt lists each refused line with its reason; `--atomic` writes nothing unless every line is valid. Each receipt ends with the case's state, so a brief is needed only at the end or for a handoff. Commands run in the directory that holds the workspace find it there; elsewhere, pass `--workspace PATH`. Every write is also a command of its own, noun then verb, such as `observation add`; the root help lists the groups, and `investigation docs tldr` is a one-page reference. Text is the default output; add `--format json` where a program reads the result.
 
-To retain a file that is already in the working directory, create the workspace with `investigation init ./casework --no-vault --import-root .` and pass `--attach FILE` to `start`. Import roots are read-only inputs; a fresh workspace has none unless `--import-root` names them. Running `init` again on an existing workspace with `--import-root DIR` adds DIR. `init DIR --actor ACTOR` records ACTOR in `DIR/local/actor.toml` as this machine's actor for writes that name none; `--actor`, a request's actor, the `investigation.toml` actor and `AGENT` take precedence. Every write's receipt names the actor it used and where it came from (`attribution`, and an `Actor:` line in text), and warns when `AGENT` overrode the actor `init` recorded.
+When no workspace encloses the working directory, `start` creates `./casework` with the working directory as its import root and no vault, and records `--actor` as this machine's actor. For another layout, create the workspace first with `investigation init DIR --import-root ROOT`. Import roots are read-only inputs; a file passed to `--attach` must lie beneath one. Running `init` again on an existing workspace with `--import-root DIR` adds DIR. `init DIR --actor ACTOR` records ACTOR in `DIR/local/actor.toml` as this machine's actor for writes that name none; `--actor`, a request's actor, the `investigation.toml` actor and `AGENT` take precedence. Every write's receipt names the actor it used and where it came from (`attribution`, and an `Actor:` line in text), and warns when `AGENT` overrode the actor `init` recorded.
 
 To learn on a worked case first, `investigation demo ./demo-case --scenario choice` builds a tutorial workspace with real IDs (scenarios `debug`, `performance`, `research` and `choice`) and prints the tutorial path of plan §17.5, which its help lists too. The same scenario always gives the same bytes, and the workspace marker says it is a demo. The [method walkthroughs](docs/walkthroughs/README.md) explain each scenario step by step; CI runs every command in them.
 
