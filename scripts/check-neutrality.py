@@ -83,10 +83,11 @@ def surfaces(cli, src, work):
     exit; `src` is the tree whose schemas are scanned."""
     found = {}
     help_text = cli("--help")
-    found["default help"] = {"investigation --help": help_text}
-    # The root help lists commands under group headings (bn-3dri), between
-    # the usage line and the options.
-    listing = help_text.split("Usage:", 1)[1].split("\nOptions:", 1)[0]
+    full_help = cli("docs", "help")
+    found["default help"] = {"investigation --help": help_text, "investigation docs help": full_help}
+    # The full root help lists commands under group headings (bn-3dri), between
+    # the usage line and the options; --help is its short index (bn-2138).
+    listing = full_help.split("Usage:", 1)[1].split("\nOptions:", 1)[0]
     commands = re.findall(r"(?m)^  ([a-z][a-z-]*)\s{2,}", listing)
     assert len(commands) > 20, commands
     found["subcommand help"] = {}

@@ -130,8 +130,21 @@ investigation --workspace ./casework batch - <<'EOF'
       --evidence @o1 --reason 'WHY'
 EOF
 The receipt ends with the case state; no read-back is needed. Save a review or handoff file:
-  investigation --workspace ./casework brief > review.md
-Quick reference: investigation docs tldr, also at the end of this help.";
+  investigation --workspace ./casework brief > review.md";
+
+/// The last line of the why/when section in the short root help, which
+/// prints the quick reference between the commands and the options.
+const SHORT_QUICK_POINTER: &str =
+    "Quick reference: investigation docs tldr, also below the commands in this help.";
+
+/// The end of the short root help: where the full help is (bn-2138).
+const SHORT_HELP_POINTER: &str = "\
+What each command does and the exit codes are in the full help:
+  investigation docs help";
+
+/// The last line of the why/when section in the full root help.
+const FULL_HELP_POINTER: &str =
+    "Quick reference: investigation docs tldr, also at the end of this help.";
 
 /// The root commands by job (bn-3dri). clap has no subcommand groups, so the
 /// root help template lists these, each with the one-line description of
@@ -181,32 +194,126 @@ pub(crate) const GROUPS: &[(&str, &[&str])] = &[
     ),
 ];
 
-/// The root help: description, [`WHEN_TO_USE`], usage, the command groups,
-/// the options, then the quick reference and exit codes.
-pub(crate) fn root_template(root: &clap::Command) -> String {
-    let width = GROUPS
-        .iter()
-        .flat_map(|(_, names)| names.iter())
-        .map(|name| name.len())
-        .max()
-        .unwrap_or(0);
+/// The width the short root help's command index wraps at.
+const INDEX_WIDTH: usize = 100;
+
+/// The groups the short root help lists by command name only. Workspace
+/// care is not part of the case loop, and its verbs name a viewer, which the
+/// default help does not (neutrality X3, `scripts/check-neutrality.py`).
+const INDEX_NAMES_ONLY: &[&str] = &["Workspace"];
+
+/// One entry of the short root help's index: the command, and for a noun
+/// its visible verbs, read from the live tree so the index cannot go stale.
+pub(crate) fn index_entry(root: &clap::Command, heading: &str, name: &str) -> String {
+    if INDEX_NAMES_ONLY.contains(&heading) {
+        return name.to_owned();
+    }
+    let mut verbs: Vec<&str> = root
+        .find_subcommand(name)
+        .map(|command| {
+            command
+                .get_subcommands()
+                .filter(|verb| !verb.is_hide_set() && verb.get_name() != "help")
+                .map(clap::Command::get_name)
+                .collect()
+        })
+        .unwrap_or_default();
+    // The writes first and list last, as the descriptions name them; the
+    // list shortcuts join the tree ahead of the writes.
+    verbs.sort_by_key(|verb| *verb == "list");
+    if verbs.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{name} ({})", verbs.join(", "))
+    }
+}
+
+/// The root help (bn-2138, after bn-5giq): description, [`WHEN_TO_USE`],
+/// usage, the commands, the options. The short form, which `--help` prints,
+/// lists each group on a line or two with each noun's verbs, then the quick
+/// reference (bn-5giq: it stays in `--help`), then the options, and names the
+/// full help at its end; the full form (`docs help`) gives each command its
+/// one-line description and ends with the quick reference and exit codes.
+pub(crate) fn root_template(root: &clap::Command, full: bool) -> String {
     let mut groups = String::new();
-    for (heading, names) in GROUPS {
-        groups.push_str(&format!("{heading}:\n"));
-        for name in *names {
-            let about = root
-                .find_subcommand(name)
-                .and_then(clap::Command::get_about)
-                .map(ToString::to_string)
-                .unwrap_or_default();
-            groups.push_str(&format!("  {name:<width$}  {about}\n"));
+    if full {
+        let width = GROUPS
+            .iter()
+            .flat_map(|(_, names)| names.iter())
+            .map(|name| name.len())
+            .max()
+            .unwrap_or(0);
+        for (heading, names) in GROUPS {
+            groups.push_str(&format!("{heading}:\n"));
+            for name in *names {
+                let about = root
+                    .find_subcommand(name)
+                    .and_then(clap::Command::get_about)
+                    .map(ToString::to_string)
+                    .unwrap_or_default();
+                groups.push_str(&format!("  {name:<width$}  {about}\n"));
+            }
+            groups.push('\n');
+        }
+        groups.push_str("Run investigation COMMAND --help for one command.\n\n");
+    } else {
+        groups.push_str(
+            "Commands by job, each noun with its verbs; investigation COMMAND --help for one:\n",
+        );
+        for (heading, names) in GROUPS {
+            let mut line = format!("  {heading}:");
+            let last = names.len() - 1;
+            for (index, name) in names.iter().enumerate() {
+                let mut entry = index_entry(root, heading, name);
+                if index < last {
+                    entry.push(',');
+                }
+                if line.len() + 1 + entry.len() > INDEX_WIDTH {
+                    groups.push_str(&line);
+                    groups.push('\n');
+                    line = format!("    {entry}");
+                } else {
+                    line.push(' ');
+                    line.push_str(&entry);
+                }
+            }
+            groups.push_str(&line);
+            groups.push('\n');
         }
         groups.push('\n');
+        // The template's own placeholders are in braces; the reference has none.
+        let quick = tldr::text();
+        debug_assert!(!quick.contains(['{', '}']));
+        groups.push_str(&quick);
+        groups.push_str("\n\n");
     }
-    groups.push_str("Run investigation COMMAND --help for one command.\n\n");
     format!(
         "{{about-with-newline}}\n{{before-help}}{{usage-heading}} {{usage}}\n\n{groups}Options:\n{{options}}{{after-help}}"
     )
+}
+
+/// The why/when section of the short root help.
+fn root_before_help() -> String {
+    format!("{WHEN_TO_USE}\n{SHORT_QUICK_POINTER}")
+}
+
+/// The full root help, as `docs help` prints it (bn-2138): every command
+/// with its description, the quick reference by task and the exit codes.
+pub(crate) fn full_root() -> clap::Command {
+    let root = help_teach::command_tree();
+    let template = root_template(&root, true);
+    root.help_template(template)
+        .before_help(format!("{WHEN_TO_USE}\n{FULL_HELP_POINTER}"))
+        .after_help(format!(
+            "{}\n\nNext: {}",
+            root_after_help(),
+            help_teach::ROOT_NEXT
+        ))
+}
+
+/// The text of [`full_root`].
+pub(crate) fn full_root_help() -> String {
+    full_root().bin_name(PROGRAM_NAME).render_help().to_string()
 }
 
 const INGEST_HELP: &str = "\
@@ -226,7 +333,7 @@ Examples:
   investigation --workspace ./casework source read <SOURCE_ID> --whole
 Next: investigation --workspace ./casework observation add 'STATEMENT' --source <SOURCE_ID> --lines 12";
 
-/// The end of the root help: the quick reference, then exit codes.
+/// The end of the full root help: the quick reference, then exit codes.
 fn root_after_help() -> String {
     format!(
         "{}\n\n{}",
@@ -245,8 +352,8 @@ a lost response with receipt KEY."
     name = PROGRAM_NAME,
     version,
     about = "Preserve evidence, test explanations, and evaluate options",
-    before_help = WHEN_TO_USE,
-    after_help = root_after_help(),
+    before_help = root_before_help(),
+    after_help = SHORT_HELP_POINTER,
     color = ColorChoice::Never,
     arg_required_else_help = true
 )]

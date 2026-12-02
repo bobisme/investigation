@@ -1,5 +1,6 @@
 //! `investigation docs tldr`: a short command reference by task, also printed at
-//! the end of the root `--help` under QUICK REFERENCE (bn-5giq).
+//! the end of the full root help (`docs help`, which `--help` names; bn-2138)
+//! under QUICK REFERENCE (bn-5giq).
 //!
 //! Each task names one or two commands of the common path. The lines parse
 //! against the live tree (`help_lint`), and the start lines run as written

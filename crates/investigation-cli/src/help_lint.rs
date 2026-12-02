@@ -21,7 +21,10 @@
 //! `tests/noun_commands.rs`.
 //!
 //! The root help also lists every visible command in exactly one group of
-//! `GROUPS`.
+//! `GROUPS`. It is a compact index with the quick reference (bn-5giq),
+//! within a byte budget, and names its full form, `docs help`, which gives
+//! each command its description and the exit codes; the full form passes the
+//! same lint (bn-2138).
 //!
 //! The built-in `help` command is exempt. The core examples also run in a
 //! fixture workspace in `tests/help_examples.rs`.
@@ -247,6 +250,57 @@ fn every_root_command_is_in_one_group() {
             "group names {name}, which is not a visible command"
         );
     }
+}
+
+/// The bytes the short root help may use (bn-2138): every fresh agent
+/// session reads it, so each byte is paid again in every later model call of
+/// that session. It was 8.7 KB before the command descriptions and the exit
+/// codes moved to `docs help`.
+const ROOT_HELP_BUDGET: usize = 6_800;
+
+#[test]
+fn the_root_help_is_a_short_index_that_names_the_full_help() {
+    let short = crate::help_teach::command_tree()
+        .bin_name(PROGRAM_NAME)
+        .render_long_help()
+        .to_string();
+    assert!(
+        short.len() <= ROOT_HELP_BUDGET,
+        "the root help is {} bytes, over its budget of {ROOT_HELP_BUDGET}",
+        short.len()
+    );
+    assert!(
+        short.contains("\n  investigation docs help\n"),
+        "the root help names the full help: {short}"
+    );
+    let full = crate::full_root_help();
+    assert!(full.contains("\nQUICK REFERENCE\n") && full.contains("\nExit codes: "));
+    assert!(short.contains(&format!("\n{}\n", crate::tldr::text())));
+    assert!(!short.contains("\nExit codes: "));
+    let root = crate::help_teach::command_tree();
+    for (heading, name) in crate::GROUPS
+        .iter()
+        .flat_map(|(heading, names)| names.iter().map(move |name| (*heading, *name)))
+    {
+        let index = crate::index_entry(&root, heading, name);
+        assert!(short.contains(&index), "the index lacks {index}");
+        let about = root
+            .find_subcommand(name)
+            .and_then(clap::Command::get_about)
+            .map(ToString::to_string)
+            .unwrap_or_default();
+        assert!(
+            full.lines()
+                .any(|line| line.trim_start().starts_with(name) && line.ends_with(&about)),
+            "the full help lacks the description of {name}"
+        );
+    }
+}
+
+#[test]
+fn the_full_root_help_teaches_its_own_use() {
+    let problems = lint(&crate::full_root(), &[]);
+    assert!(problems.is_empty(), "{problems:#?}");
 }
 
 #[test]

@@ -786,12 +786,21 @@ fn rejection_names_the_exact_repair_and_writes_nothing() {
     );
 }
 
-/// The help: the noun under Reasoning in the root help, and the resolve
-/// help with its defaults and examples.
+/// The help: the noun and its verbs under Reasoning in the root help's
+/// index, its description in the full help (bn-2138), and the resolve help
+/// with its defaults and examples.
 #[test]
 fn help_lists_the_question_noun_and_its_defaults() {
     let dir = tempfile::tempdir().unwrap();
     let (code, root, _) = run(dir.path(), &["--help"], None);
+    assert_eq!(code, 0);
+    let reasoning = root.split("  Reasoning:").nth(1).unwrap();
+    let reasoning = reasoning.split("\n  Read and hand off:").next().unwrap();
+    assert!(
+        reasoning.contains(" question (add, resolve, list),"),
+        "{reasoning}"
+    );
+    let (code, root, _) = run(dir.path(), &["docs", "help"], None);
     assert_eq!(code, 0);
     let reasoning = root.split("Reasoning:\n").nth(1).unwrap();
     let reasoning = reasoning.split("\n\n").next().unwrap();

@@ -98,9 +98,13 @@ lines and later batches of the case. A write needs no brief after it. To finish,
 follow next until the case closes, or say what is left, then run report; brief
 is for a handoff or a review.";
 
+/// The root help's next command, short and full (bn-2138).
+pub(crate) const ROOT_NEXT: &str =
+    "investigation start 'QUESTION' --attach ./FILE --actor agent:investigator";
+
 #[rustfmt::skip]
 const TEACH: &[Teach] = &[
-    t!(&[], [], "investigation start 'QUESTION' --attach ./FILE --actor agent:investigator"),
+    t!(&[], [], ROOT_NEXT),
     t!(&["init"], [], "investigation --workspace ./casework start 'Why did the deploy fail?' --attach ./deploy.log"),
     t!(&["record"], [], "investigation --workspace ./casework receipt KEY"),
     t!(&["batch"], [], "investigation --workspace ./casework brief"),
@@ -261,7 +265,7 @@ pub(crate) fn teach(root: Command) -> Command {
 pub(crate) fn command_tree() -> Command {
     use clap::CommandFactory;
     let root = teach(crate::shortcuts::augment(crate::Cli::command()));
-    let template = crate::root_template(&root);
+    let template = crate::root_template(&root, false);
     root.help_template(template)
 }
 

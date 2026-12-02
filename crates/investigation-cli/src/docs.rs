@@ -118,6 +118,15 @@ pub(crate) fn run(args: Args) -> Result<Output, Failure> {
     if args.page.as_deref() == Some("tldr") {
         return Ok(crate::tldr::run());
     }
+    // `docs help`: the full root help, which --help names (bn-2138).
+    if args.page.as_deref() == Some("help") {
+        let text = crate::full_root_help();
+        return Ok(Output::success(
+            "help",
+            json!({ "page": "help", "help": text.trim_end() }),
+            text,
+        ));
+    }
     let Some(name) = args.page else {
         let pages: Vec<_> = PAGES.iter().map(describe).collect();
         let text = PAGES
@@ -126,8 +135,11 @@ pub(crate) fn run(args: Args) -> Result<Output, Failure> {
             .collect::<Vec<_>>()
             .join("\n")
             + &format!(
-                "\n{:<9} {:<width$}  Quick reference by task, also at the end of --help",
+                "\n{:<9} {:<width$}  Quick reference by task, also at the end of docs help\
+                 \n{:<9} {:<width$}  The full --help: what each command does, the quick reference and exit codes",
                 "tldr",
+                "",
+                "help",
                 "",
                 width = PAGES.first().map_or(0, |page| page.version.len())
             );
