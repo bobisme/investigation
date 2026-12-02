@@ -1,5 +1,5 @@
 ---
-inv_generation: "gen_b77bc76010eaf455a8ede5459506e35ec089be1354d91b65a193d5e3bec513bc"
+inv_generation: "gen_ce42f0cf27954f988621992c499f4b03de873dd19e9afd79f8951f8a9d61ded4"
 ---
 # Start Here
 
@@ -9,12 +9,12 @@ inv_generation: "gen_b77bc76010eaf455a8ede5459506e35ec089be1354d91b65a193d5e3bec
 
 This vault is a read-only view of the Investigation workspace that contains it. The workspace journal is the record; every note here is projected from one verified snapshot of it, and nothing written in the vault changes it. The notes are plain Markdown with wikilinks, and nothing here needs a community plugin.
 
-- Renderer: `inv.vault-renderer.v34`
+- Renderer: `inv.vault-renderer.v35`
 - View audience: `internal`
 
 ## Projection health
 
-- Generation: `gen_b77bc76010eaf455a8ede5459506e35ec089be1354d91b65a193d5e3bec513bc` (the `inv_generation` property of this note)
+- Generation: `gen_ce42f0cf27954f988621992c499f4b03de873dd19e9afd79f8951f8a9d61ded4` (the `inv_generation` property of this note)
 - State: complete. A render publishes this note after every case note, so the notes it links to reflect the case heads listed below.
 - Drift: none identified when this note was written.
 - Each case note names the case head its exact content was rendered at, in `inv_render_sequence` and `inv_snapshot`. A render rewrites only the notes whose content changed, so a note that later commits left unchanged keeps an older sequence than its case's below. While a render runs, notes can briefly mix generations; once it completes, every note is one that render confirmed.

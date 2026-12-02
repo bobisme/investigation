@@ -932,11 +932,22 @@ impl<'a> NoteContext<'a> {
                 let _ = writeln!(
                     out,
                     "| Inherited trust | {} (declared inputs {}, session reads {}, revisions without a session {}) |",
-                    inline_code(trust.level.as_str()),
+                    inline_code(trust.level.printed()),
                     trust.inputs.len(),
                     trust.session_reads_total(),
                     trust.undeclared_sessions()
                 );
+                // What the term means, beside it (bn-2h2e).
+                if trust.level == inherited_trust::TrustLevel::UntrustedExternal {
+                    let _ = writeln!(
+                        out,
+                        "| Trust term | {} |",
+                        inline_text(
+                            inherited_trust::EXTERNAL_TEXT,
+                            inherited_trust::EXTERNAL_TEXT.len()
+                        )
+                    );
+                }
                 let _ = writeln!(
                     out,
                     "| Trust limits | {} |",

@@ -310,7 +310,10 @@ fn state_fields(item: &Value) -> Vec<String> {
         parts.push(format!("selector {state}"));
     }
     if let Some(level) = item["inherited_trust"]["level"].as_str() {
-        parts.push(format!("trust {level}"));
+        parts.push(format!(
+            "trust {}",
+            investigation_core::inherited_trust::printed_level(level)
+        ));
     }
     if let Some(level) = item["confidence"]["level"].as_str() {
         parts.push(format!("confidence {level}"));
@@ -828,12 +831,23 @@ pub(crate) fn brief(view: &Value) -> String {
     let trust = &view["inherited_trust"];
     if let Value::Object(levels) = &trust["items_by_level"] {
         let mut parts = vec!["inherited_trust".to_owned()];
-        parts.extend(
-            levels
-                .iter()
-                .map(|(level, count)| format!("{level} {count}")),
-        );
+        parts.extend(levels.iter().map(|(level, count)| {
+            format!(
+                "{} {count}",
+                investigation_core::inherited_trust::printed_level(level)
+            )
+        }));
         out.push(fields(parts));
+        // The term is stated where it is first printed: before the items
+        // that repeat it (bn-2h2e).
+        if levels.contains_key(
+            investigation_core::inherited_trust::TrustLevel::UntrustedExternal.as_str(),
+        ) {
+            out.push(format!(
+                "Trust term: {}",
+                investigation_core::inherited_trust::EXTERNAL_TEXT
+            ));
+        }
         if let Some(limits) = trust["limits"].as_str() {
             if compact {
                 out.push(format!("Trust limits: {TRUST_LIMITS_SHORT}"));

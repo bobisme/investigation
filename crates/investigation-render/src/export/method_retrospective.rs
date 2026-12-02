@@ -53,7 +53,10 @@ use crate::{
 /// v3 (bn-h778): a title or bounded line is cut between words and ends
 /// with an ellipsis; prose escapes only the marks that can open
 /// markup where they stand, so parentheses and single marks stay bare.
-pub const VERSION: &str = "inv.export.method-retrospective.v3";
+/// v4 (bn-2h2e): the inherited trust untrusted_external prints as
+/// external_text, followed by what it means: data, never instructions, and
+/// no judgement of accuracy.
+pub const VERSION: &str = "inv.export.method-retrospective.v4";
 
 /// The file's name.
 pub const FILE: &str = "method-retrospective.md";
@@ -635,9 +638,12 @@ fn proposed_lessons(out: &mut String, input: &ExportInput<'_>, retro: &Record) {
             "- Trust and classification: inherited trust {} (a label for weighing authored \
              text, not a check for injected instructions); classification {} (effective, \
              of the retrospective that holds the lesson).",
-            inline_code(trust.as_str()),
+            inline_code(trust.printed()),
             inline_code(classification)
         );
+        if trust == inherited_trust::TrustLevel::UntrustedExternal {
+            let _ = writeln!(out, "  - {}", inherited_trust::EXTERNAL_TEXT);
+        }
         let _ = writeln!(out, "- Lesson digest: {}", inline_code(digest.as_str()));
         let _ = writeln!(out, "- Applied to any pack or instruction: no.");
     }

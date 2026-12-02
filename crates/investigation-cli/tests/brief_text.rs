@@ -360,7 +360,8 @@ fn scenario_a_text_is_id_first_keeps_labels_and_limits_and_ends_with_next() {
                         })
                         .unwrap_or_else(|| panic!("{name}: no line leads with {id}\n{text}"));
                     if let Some(level) = item["inherited_trust"]["level"].as_str() {
-                        assert!(line.contains(&format!("trust {level}")), "{line}");
+                        let printed = investigation_core::inherited_trust::printed_level(level);
+                        assert!(line.contains(&format!("trust {printed}")), "{line}");
                     }
                     for caveat in item["recorded_caveats"].as_array().into_iter().flatten() {
                         assert_labelled(&text, "authored_data", caveat.as_str().unwrap());
@@ -387,8 +388,9 @@ fn scenario_a_text_is_id_first_keeps_labels_and_limits_and_ends_with_next() {
             assert!(text.lines().next().unwrap().ends_with("  depth full"));
             assert_labelled(&text, "authored_data", view["title"].as_str().unwrap());
             if let Some(level) = view["inherited_trust"]["level"].as_str() {
+                let printed = investigation_core::inherited_trust::printed_level(level);
                 assert!(
-                    text.contains(&format!("Inherited trust: {level} ")),
+                    text.contains(&format!("Inherited trust: {printed} ")),
                     "{text}"
                 );
                 assert!(text.contains("Trust limits: "), "{text}");

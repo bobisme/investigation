@@ -45,9 +45,9 @@ caveat [authored_data]: "The scheduler may contribute; the incompatible-build tr
 contradiction  known  hyp-3mg@1
 ...
 outcomes  shown 2
-concl-yge  validated / current  trust untrusted_external  confidence not_assessed  revision 3  title [authored_data]: "Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts."
+concl-yge  validated / current  trust external_text  confidence not_assessed  revision 3  title [authored_data]: "Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts."
 ...
-concl-23r  candidate / current  trust untrusted_external  confidence not_assessed  revision 1  title [authored_data]: "Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts."
+concl-23r  candidate / current  trust external_text  confidence not_assessed  revision 1  title [authored_data]: "Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts."
 ...
 ```
 

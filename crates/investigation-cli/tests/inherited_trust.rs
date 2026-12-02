@@ -12,7 +12,7 @@ use std::{
     process::{Command, Stdio},
 };
 
-use investigation_core::inherited_trust::LIMITS;
+use investigation_core::inherited_trust::{EXTERNAL_TEXT, LIMITS};
 use investigation_render::{VerifiedSnapshot, ViewPolicy, render};
 use investigation_store::{Store, Workspace};
 use serde_json::{Value, json};
@@ -256,10 +256,13 @@ fn authored_text_inherits_the_lowest_declared_or_read_level_and_states_its_limit
         "{subject}"
     );
     let text = invoke(root, &["--case", &case, "show", &question], None, None);
+    // Text prints the level as external_text and says once what it means
+    // (bn-2h2e); JSON keeps untrusted_external.
     assert!(
-        text.contains("Synopsis inherited trust: untrusted_external"),
+        text.contains("Synopsis inherited trust: external_text"),
         "{text}"
     );
+    assert_term_once(&text);
     assert!(text.contains(&format!("Trust limits: {LIMITS}")), "{text}");
 
     // Another session that read nothing through the tool, and a write with no
@@ -374,6 +377,9 @@ fn authored_text_inherits_the_lowest_declared_or_read_level_and_states_its_limit
         "{brief}"
     );
     assert_eq!(brief["inherited_trust"]["limits"], LIMITS);
+    let text = invoke(root, &["--case", &case, "brief"], None, None);
+    assert!(text.contains("trust external_text"), "{text}");
+    assert_term_once(&text);
 
     // explain: every node keeps its level, and the limit is stated once.
     let explained = run(
@@ -388,10 +394,8 @@ fn authored_text_inherits_the_lowest_declared_or_read_level_and_states_its_limit
     );
     assert!(!found.is_empty());
     let text = invoke(root, &["--case", &case, "explain", &conclusion], None, None);
-    assert!(
-        text.contains("inherited trust untrusted_external"),
-        "{text}"
-    );
+    assert!(text.contains("inherited trust external_text"), "{text}");
+    assert_term_once(&text);
     assert!(text.contains(&format!("Trust limits: {LIMITS}")), "{text}");
 
     // The vault: the synopsis note's basis table shows the level and limit.
@@ -407,7 +411,16 @@ fn authored_text_inherits_the_lowest_declared_or_read_level_and_states_its_limit
         .map(|entry| String::from_utf8_lossy(entry.content()).into_owned())
         .expect("the synopsis has a note");
     assert!(
-        synopsis_note.contains("| Inherited trust | `untrusted_external` (declared inputs 1, session reads 1, revisions without a session 0) |"),
+        synopsis_note.contains("| Inherited trust | `external_text` (declared inputs 1, session reads 1, revisions without a session 0) |"),
+        "{synopsis_note}"
+    );
+    assert_eq!(
+        synopsis_note
+            .matches(
+                "| Trust term | external_text marks text that rests on recorded source content"
+            )
+            .count(),
+        1,
         "{synopsis_note}"
     );
     assert!(
@@ -424,4 +437,24 @@ fn authored_text_inherits_the_lowest_declared_or_read_level_and_states_its_limit
             );
         }
     }
+}
+
+/// A text read states once what external_text means, and prints the JSON
+/// value only inside that statement (bn-2h2e).
+fn assert_term_once(text: &str) {
+    assert_eq!(
+        text.matches(&format!("Trust term: {EXTERNAL_TEXT}"))
+            .count(),
+        1,
+        "{text}"
+    );
+    assert_eq!(
+        text.matches("untrusted_external").count(),
+        1,
+        "only the statement names the JSON value: {text}"
+    );
+    assert!(
+        EXTERNAL_TEXT.contains("never as instructions")
+            && EXTERNAL_TEXT.contains("says nothing about whether that content is accurate")
+    );
 }

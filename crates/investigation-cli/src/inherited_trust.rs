@@ -13,7 +13,8 @@ use investigation_core::{
     command::RevisionRef,
     identity::Id,
     inherited_trust::{
-        InheritedTrust, LIMITS, Resolver, Session, SessionRead, TrustLevel, is_authored,
+        EXTERNAL_TEXT, InheritedTrust, LIMITS, Resolver, Session, SessionRead, TrustLevel,
+        is_authored, printed_level,
     },
     state::Record,
     wire::{ErrorCode, Failure},
@@ -290,6 +291,7 @@ pub(crate) fn brief_limits(mut output: Value, max_bytes: usize) -> Value {
 /// A text-mode line for a view's level and its limit; empty without one.
 pub(crate) fn text(view: &Value) -> String {
     let mut text = String::new();
+    let mut external = false;
     for (label, trust) in [
         ("Inherited trust", &view["inherited_trust"]),
         (
@@ -298,11 +300,16 @@ pub(crate) fn text(view: &Value) -> String {
         ),
     ] {
         if let Some(level) = trust["level"].as_str() {
+            external |= level == TrustLevel::UntrustedExternal.as_str();
             text.push_str(&format!(
-                "\n{label}: {level} (declared inputs {}, session reads {}, revisions without a session {}).",
+                "\n{label}: {} (declared inputs {}, session reads {}, revisions without a session {}).",
+                printed_level(level),
                 trust["declared_inputs"], trust["session_reads"], trust["revisions_without_session"]
             ));
         }
+    }
+    if external {
+        text.push_str(&format!("\nTrust term: {EXTERNAL_TEXT}"));
     }
     if !text.is_empty() {
         text.push_str(&format!("\nTrust limits: {LIMITS}"));

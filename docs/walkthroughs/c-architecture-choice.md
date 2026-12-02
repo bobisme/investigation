@@ -40,9 +40,9 @@ title [authored_data]: "Queue architecture choice"
 mode evaluate
 ...
 outcomes  shown 3
-dec-1rp  proposed / needs_review  trust untrusted_external  revision 1  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"
+dec-1rp  proposed / needs_review  trust external_text  revision 1  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"
 ...
-dec-3t5  superseded / needs_review  trust untrusted_external  revision 3  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"
+dec-3t5  superseded / needs_review  trust external_text  revision 3  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"
 ...
 ```
 
@@ -132,7 +132,7 @@ investigation --workspace ./demo-case show dec-3t5 --depth full
 ```
 
 ```text
-dec-3t5  superseded / needs_review  trust untrusted_external  revision 3  depth full
+dec-3t5  superseded / needs_review  trust external_text  revision 3  depth full
 ...
 freshness_reason  cause crit-1gb@2  freshness needs_review  path 1  trigger.kind material_revision
 ...
