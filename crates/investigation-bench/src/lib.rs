@@ -164,7 +164,7 @@ pub fn run(config: &Config) -> Result<Value, String> {
             "source": "notes/plan.md §10.5",
             "warm_read_p95_ms": READ_TARGET_MS,
             "warm_mutation_p95_ms": MUTATION_TARGET_MS,
-            "read_target_applies_to": "brief, next (top three), the first page of the gap frontier and of a group drill-down, and retention preview of one Artifact (the holder scan, W11.19)",
+            "read_target_applies_to": "brief, report, next (top three), the first page of the gap frontier and of a group drill-down, and retention preview of one Artifact (the holder scan, W11.19)",
             "mutation_target_applies_to": "one record command with one operation, excluding file ingestion and render",
             "no_target": "index rebuild and vault render are reported without a target",
             "note": "Engineering targets for a documented ordinary workstation, not promises of current performance.",
@@ -410,6 +410,9 @@ fn measure_fixture(
     };
     let mut reads = vec![
         read("brief", &["--case", &case, "brief", "--format", "json"]),
+        // The report for the person the agent answers to (bn-3hne): the
+        // export pipeline of one report kind, printed.
+        read("report", &["--case", &case, "report"]),
         read(
             "next_top_three",
             &["--case", &case, "next", "--format", "json"],

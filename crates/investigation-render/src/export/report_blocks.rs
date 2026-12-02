@@ -119,6 +119,7 @@ mod finding;
 mod plain;
 
 pub(super) use appendix::Appendix;
+pub use appendix::without_appendix;
 
 /// Where the draft banner goes until the report finishes: a line no
 /// recorded text can hold.
@@ -171,8 +172,11 @@ impl<'i, 'a> Report<'i, 'a> {
 
     pub fn finish(mut self) -> String {
         if let Some(status) = self.banner_at.take() {
-            let banner = self.banner_text(&status);
-            self.out = self.out.replacen(&format!("{BANNER_MARK}\n"), &banner, 1);
+            let banner = self.banner_status(&status);
+            self.out = self
+                .out
+                .replacen(&format!("{BANNER_MARK}\n"), &banner.markdown(), 1);
+            self.input.status.set(banner);
         }
         self.out
     }

@@ -24,7 +24,7 @@ use super::{
     plain::{LABELLED, sentence},
     *,
 };
-use crate::export::human_files::Shown;
+use crate::export::{MANIFEST_FILE, human_files::Shown};
 
 /// What a report kind tells the shared appendix.
 pub(in crate::export) struct Appendix<'s> {
@@ -43,18 +43,36 @@ const LIMITS: &str = "this report shows what the case records at this snapshot; 
                       instruction. States were computed on the whole case before anything was \
                       withheld, so withholding a record makes no other read stronger.";
 
+/// The appendix's heading.
+const HEADING: &str = "Appendix: records and verification";
+
+/// A report kind's main file without its appendix, which is always last
+/// (`report --no-appendix`, bn-3hne). The appendix writes every item on one
+/// line, so the last line that holds its heading is the heading itself,
+/// whatever a quoted block above it holds.
+pub fn without_appendix(report: &[u8]) -> &[u8] {
+    let heading = format!("\n\n## {HEADING}\n");
+    report
+        .windows(heading.len())
+        .rposition(|window| window == heading.as_bytes())
+        .map_or(report, |at| &report[..=at])
+}
+
 impl<'a> Report<'_, 'a> {
     /// Write the appendix. Call it last: it says whether the export is
     /// complete, which every omission reported before it decides.
     pub fn appendix(&mut self, appendix: &Appendix<'_>) {
         self.in_appendix.set(true);
-        self.plain_heading("Appendix: records and verification");
+        self.plain_heading(HEADING);
         self.snapshot_line(appendix);
         let complete = match self.input.shortfall().completeness() {
             super::super::Completeness::Complete => "Complete: nothing was withheld or left out.",
             super::super::Completeness::Incomplete => {
-                "Incomplete: something was withheld from this audience or left out; \
-                 export-manifest.json says so."
+                // The same words whether `export` wrote this file beside its
+                // manifest or `report` printed it alone (bn-3hne).
+                "Incomplete: something was withheld from this audience or left out. `export` \
+                 marks this in the manifest it writes beside the report, and lists what was \
+                 withheld in its own output, never in the export."
             }
         };
         let _ = writeln!(
@@ -130,6 +148,20 @@ impl<'a> Report<'_, 'a> {
                 code(&format!(
                     "investigation --case {} brief --snapshot {} --head-hash {}",
                     snapshot.case_id, snapshot.sequence, snapshot.head_hash
+                ))
+            );
+            // `report` prints this file without a manifest; `export` is how
+            // to keep a copy that can be verified (bn-3hne).
+            let _ = writeln!(
+                self.out,
+                "- A verifiable copy: {} writes this report with {MANIFEST_FILE}, which holds the \
+                 digest of every file.",
+                code(&format!(
+                    "investigation --case {} export --kind {} --audience {} --snapshot {} --out DIR",
+                    snapshot.case_id,
+                    appendix.kind,
+                    self.input.audience.as_str(),
+                    snapshot.sequence
                 ))
             );
         }

@@ -343,7 +343,15 @@ impl<'i, 'a> Report<'i, 'a> {
                 .record_time(&case.header.recorded_at.to_string())
                 .map(|time| format!(" on {}", time.chars().take(10).collect::<String>()))
                 .unwrap_or_default();
-            let _ = writeln!(self.out, "**Final.** {how}{day}.");
+            let status = crate::export::ReportStatus {
+                state: crate::export::ReportState::Final,
+                lead: "Final.".to_owned(),
+                rest: format!("{how}{day}."),
+                steps: Vec::new(),
+                next_step: None,
+            };
+            self.out.push_str(&status.markdown());
+            self.input.status.set(status);
             if outcome.as_deref() == Some("inconclusive") {
                 self.line(
                     "\nThis case is inconclusive: the recorded evidence did not settle its \

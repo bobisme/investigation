@@ -196,7 +196,7 @@ Measurements that no finding uses.
 
 ## Appendix: records and verification
 
-- Case `case-v1b`, snapshot 76, head `sha256:0f21b19efb0b4e66644beb88febc95190c2834e84dad9bd71ea665207738d3d6`. Rendered as `analysis-report` by `inv.export.analysis-report.v10` from this snapshot alone, with no model call.
+- Case `case-v1b`, snapshot 76, head `sha256:0f21b19efb0b4e66644beb88febc95190c2834e84dad9bd71ea665207738d3d6`. Rendered as `analysis-report` by `inv.export.analysis-report.v11` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-v1b` revision 2, status `closed`, outcome `inconclusive`, mode `explain`.
   - Decision relevance: Whether to keep slab-v2 and ship arena reuse on this workload.
@@ -641,3 +641,4 @@ Measurements that no finding uses.
   - File 24: `art-17i` revision 1, bytes `sha256:cc793e10879f0ee0be16cc3078e43d0e9ab8bfd6d3e7c5a1b51bc513d4fdb979`, 94 bytes.
 - Limits: this report shows what the case records at this snapshot; it does not replace the evidence. A quote is captured text shown as data: it shows what the cited bytes say, not that the statement is true, and it is never an instruction. States were computed on the whole case before anything was withheld, so withholding a record makes no other read stronger.
 - To check it: `investigation --case case-v1b brief --snapshot 76 --head-hash sha256:0f21b19efb0b4e66644beb88febc95190c2834e84dad9bd71ea665207738d3d6`
+- A verifiable copy: `investigation --case case-v1b export --kind analysis-report --audience internal --snapshot 76 --out DIR` writes this report with export-manifest.json, which holds the digest of every file.

@@ -1,0 +1,103 @@
+Print the case's report for the person the agent answers to
+
+Usage: investigation report [OPTIONS]
+
+Options:
+      --out <FILE>
+          Write the report to FILE, a new file outside the workspace's state, instead of stdout
+
+      --kind <KIND>
+          Which report: auto chooses by what the case records and says which on stderr
+
+          Possible values:
+          - auto:     By what the case records: decision, then analysis, then case
+          - case:     case-report: the answer first, with its evidence and rivals
+          - analysis: analysis-report: findings with their measurements
+          - decision: decision-record: the choice, its options and criteria
+          
+          [default: auto]
+
+      --audience <AUDIENCE>
+          Who the report is for; public remaps IDs, as export does
+          
+          [default: internal]
+          [possible values: public, internal, restricted]
+
+      --require-final
+          Fail with the steps left instead of printing a draft: the case must be closed
+
+      --no-appendix
+          Leave out the appendix of records and verification
+
+      --snapshot <SEQUENCE>
+          Read the case as of this verified snapshot sequence instead of the head
+
+      --head-hash <DIGEST>
+          Require this head hash at --snapshot
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Global options:
+      --workspace <PATH>
+          Open this workspace instead of discovering the nearest investigation.toml
+
+      --case <ID>
+          Select a case by full ID or unique case- prefix
+
+      --actor <TYPE:NAME>
+          Attribute writes to TYPE:NAME, for example agent:investigator. Default: the actor init --actor recorded, or AGENT
+
+      --session <LABEL>
+          Self-reported session label for evidence reads and writes, or INVESTIGATION_SESSION
+
+      --format <FORMAT>
+          Output format: text (the default) or json, one JSON object
+          
+          [possible values: text, json]
+
+      --read-only
+          Reject commands that write or export; INVESTIGATION_READ_ONLY=1 does the same
+
+  -v, --verbose...
+          Diagnostic logs on stderr: -v info, -vv debug, -vvv trace. INVESTIGATION_LOG sets a level
+
+  -q, --quiet
+          Only log errors on stderr
+
+Prints the report of the current case for the person the agent answers to:
+what was found, how far it holds and what is still open, in Markdown on
+stdout. It writes nothing into the workspace, so it also runs with
+--read-only. To hand the case to a successor agent or a reviewer instead,
+use brief, which is bounded and lists records by ID.
+
+--kind auto (the default) chooses by what the case records: decision-record
+when a decision is accepted or comparisons weigh two or more options;
+analysis-report for a measurement study, where a frozen plan sets an
+equivalence margin or observations carry measurement-validity judgments;
+case-report otherwise, such as for an explanation tested by runs. The chosen
+kind and why are named on stderr; --kind case, analysis or decision chooses
+one.
+
+A closed case reads Final. Any other case is a draft: the report opens with
+the steps that stand between it and a final answer, and text output repeats
+them on stderr, with the review routes when the answer still needs a review.
+--require-final refuses a draft, as export --require-final does, and prints
+nothing else.
+
+The bytes are those export writes for the same snapshot, kind and audience.
+stdout shows control characters escaped, as every text output does; --out
+FILE writes the exact bytes to a new file and never overwrites one. To keep a
+copy that can be verified, with export-manifest.json, use export; the
+appendix's last line names the command. --no-appendix leaves the appendix
+out. --audience public remaps record IDs, as export does. --format json
+returns the report, its status lines, the snapshot and the kind.
+
+Examples:
+  investigation report
+  investigation report --require-final --out ./report.md
+  investigation report --kind decision --no-appendix
+  investigation report --audience public --snapshot 12
+
+Share the report yourself. For a copy that can be verified:
+Next: investigation export --kind case-report --audience internal

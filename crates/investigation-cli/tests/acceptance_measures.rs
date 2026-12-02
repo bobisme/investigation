@@ -391,6 +391,10 @@ const NOT_CASE_TARGETED: &[(&str, &str)] = &[
         "writes files outside canonical state and records nothing",
     ),
     (
+        "report",
+        "--out writes one new file outside canonical state and records nothing",
+    ),
+    (
         "workspace migrate",
         "--apply changes the workspace format; case journals, blobs and IDs are never changed",
     ),

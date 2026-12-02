@@ -31,7 +31,9 @@ pub(crate) const LIST_CAP: usize = 8;
 const HISTORICAL_MARGIN: usize = 512;
 
 pub(crate) const AFTER_HELP: &str = "\
-A bounded handoff from one verified snapshot. --max-bytes counts serialized UTF-8
+A bounded handoff from one verified snapshot, for a successor agent or a
+reviewer: records by ID, within a byte budget. For the person the agent
+answers to, print the report instead: investigation report. --max-bytes counts serialized UTF-8
 bytes of the JSON output, including the final newline. As a rough guide only, 4
 bytes of English JSON are about one model token; no tokenizer is promised.
 Text output lists the same items as that bounded JSON, one ID-first line per

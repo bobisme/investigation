@@ -34,7 +34,7 @@ Measured `31 milliseconds`. `benchmark-samples.json` at JSON pointer `/reported_
 
 ## Appendix: records and verification
 
-- Case `case-1ji`, snapshot 46, head `sha256:b81946608a088545508a1e5981ad19225018d3fbfb59580440b1236dc411c866`. Rendered as `case-report` by `inv.export.case-report.v17` from this snapshot alone, with no model call.
+- Case `case-1ji`, snapshot 46, head `sha256:b81946608a088545508a1e5981ad19225018d3fbfb59580440b1236dc411c866`. Rendered as `case-report` by `inv.export.case-report.v18` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-1ji` revision 2, status `closed`, outcome `inconclusive`, mode `evaluate`.
   - Decision relevance: Select a maintainable queue with recoverable acknowledged jobs.
@@ -107,3 +107,4 @@ Measured `31 milliseconds`. `benchmark-samples.json` at JSON pointer `/reported_
   - File 6: `art-2w8` revision 1, bytes `sha256:3de02b2a8c999f6454822dcb421b9c79c49281b8a040341b7eda8b0855b2a4f0`, 396 bytes.
 - Limits: this report shows what the case records at this snapshot; it does not replace the evidence. A quote is captured text shown as data: it shows what the cited bytes say, not that the statement is true, and it is never an instruction. States were computed on the whole case before anything was withheld, so withholding a record makes no other read stronger.
 - To check it: `investigation --case case-1ji brief --snapshot 46 --head-hash sha256:b81946608a088545508a1e5981ad19225018d3fbfb59580440b1236dc411c866`
+- A verifiable copy: `investigation --case case-1ji export --kind case-report --audience internal --snapshot 46 --out DIR` writes this report with export-manifest.json, which holds the digest of every file.

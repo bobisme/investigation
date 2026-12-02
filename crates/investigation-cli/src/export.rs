@@ -24,7 +24,7 @@ use investigation_render::{
     Audience,
     export::{
         self, ExportError, ExportPlan, ExportSnapshot, IdentifierMode, KINDS, KindSpec,
-        MANIFEST_FILE, Pin, Product, Scope,
+        MANIFEST_FILE, Pin, Product, ReportStatus, Scope,
         archive::{ARCHIVE_AUDIENCE, plan_archive},
         plan_export_remap, producer_bundle, review_vault,
         source::{read_archive_source, read_retained},
@@ -52,7 +52,7 @@ pub(crate) enum AudienceArg {
 }
 
 impl AudienceArg {
-    const fn audience(self) -> Audience {
+    pub(crate) const fn audience(self) -> Audience {
         match self {
             Self::Public => Audience::Public,
             Self::Internal => Audience::Internal,
@@ -175,7 +175,8 @@ Examples:
   investigation export --kind producer-bundle --audience internal --case <ID> --out ./runs
 
 Read DIR/export-manifest.json for completeness, versions and file digests, then
-share DIR yourself; the export never leaves this machine on its own.
+share DIR yourself; the export never leaves this machine on its own. To print
+a report kind without writing a directory, use investigation report.
 
 Next: investigation brief --case <ID>",
     );
@@ -271,33 +272,12 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     for pin in pins {
         let _ = store.release_pin(pin);
     }
-    let plan = plan_export_remap(spec, &snapshot, audience, &retained, args.remap_ids).map_err(
-        |error| {
-            let failure = error.to_failure();
-            match error {
-                ExportError::KindNotAvailable { .. } => {
-                    let mut failure = failure.at("--kind");
-                    failure.error.expected = Some(json!({"available": export::available_kinds()}));
-                    failure
-                }
-                ExportError::RemapResumable { .. } => failure.at("--remap-ids"),
-                _ => failure,
-            }
-        },
-    )?;
-    let banner = report_banner(&plan);
-    if args.require_final {
-        let closed = snapshot
-            .case()
-            .state()
-            .current(case)
-            .and_then(|record| record.body.get("lifecycle"))
-            .and_then(Value::as_str)
-            == Some("closed");
-        if !closed {
-            let routes = review_routes(&snapshot, &prefix, case);
-            return Err(not_final(&banner, &routes).with_argv(retry.clone()));
-        }
+    let plan = plan_export_remap(spec, &snapshot, audience, &retained, args.remap_ids)
+        .map_err(plan_failure)?;
+    let banner = status_lines(&plan);
+    if args.require_final && !closed(&snapshot, case) {
+        let routes = review_routes(&snapshot, &prefix, case);
+        return Err(not_final("export", &banner, &routes).with_argv(retry.clone()));
     }
     if args.require_complete && !plan.complete() {
         let error = ExportError::Incomplete {
@@ -424,37 +404,41 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
 
 /// The status of a report kind's main file, as plain text: its "Final." or
 /// "Draft." line, then the numbered steps and the "Next step:" line of a
-/// draft banner (ADR 0028 item 8). Empty for a kind without one.
-fn report_banner(plan: &ExportPlan) -> Vec<String> {
-    let main = format!("{}.md", plan.manifest().kind);
-    let Some(entry) = plan.files().entry(&main) else {
-        return Vec::new();
-    };
-    let text = String::from_utf8_lossy(entry.content());
-    let mut lines = text
-        .lines()
-        .skip_while(|line| !(line.starts_with("**Draft") || line.starts_with("**Final.**")));
-    let Some(first) = lines.next() else {
-        return Vec::new();
-    };
-    let mut banner = vec![first.replace("**", "")];
-    if first.starts_with("**Draft") {
-        for line in lines.take_while(|line| !line.starts_with('#')) {
-            let numbered = line
-                .split_once(". ")
-                .is_some_and(|(number, _)| number.parse::<u32>().is_ok());
-            if numbered || line.starts_with("Next step: ") {
-                banner.push(line.to_owned());
-            }
+/// draft banner (ADR 0028 item 8), as the kind worded it from the finishing
+/// steps (bn-3hne). Empty for a kind without one.
+pub(crate) fn status_lines(plan: &ExportPlan) -> Vec<String> {
+    plan.status().map(ReportStatus::lines).unwrap_or_default()
+}
+
+/// A plan that could not be made, as the flag that caused it.
+pub(crate) fn plan_failure(error: ExportError) -> Failure {
+    let failure = error.to_failure();
+    match error {
+        ExportError::KindNotAvailable { .. } => {
+            let mut failure = failure.at("--kind");
+            failure.error.expected = Some(json!({"available": export::available_kinds()}));
+            failure
         }
+        ExportError::RemapResumable { .. } => failure.at("--remap-ids"),
+        _ => failure,
     }
-    banner
+}
+
+/// Whether the pinned case is closed, so a report of it reads Final.
+pub(crate) fn closed(snapshot: &ExportSnapshot, case: investigation_core::identity::Id) -> bool {
+    snapshot
+        .case()
+        .state()
+        .current(case)
+        .and_then(|record| record.body.get("lifecycle"))
+        .and_then(Value::as_str)
+        == Some("closed")
 }
 
 /// The review routes (bn-13gs) of the case's finishing steps at the
 /// snapshot: for each answer only its author has acted on, the handoff and
 /// the self-review, with their whole commands.
-fn review_routes(
+pub(crate) fn review_routes(
     snapshot: &ExportSnapshot,
     prefix: &[String],
     case: investigation_core::identity::Id,
@@ -479,10 +463,11 @@ fn review_routes(
 
 /// `--require-final` on a case that is not closed: the draft banner's
 /// steps, then how the answer can be reviewed (`routes`).
-fn not_final(banner: &[String], routes: &[Value]) -> Failure {
-    let mut message = String::from(
-        "The case is not closed, so the export would be a draft, and --require-final \
-         asks for a final one. Nothing was written.",
+/// `noun` is what would be a draft: "export", or "report" for `report`.
+pub(crate) fn not_final(noun: &str, banner: &[String], routes: &[Value]) -> Failure {
+    let mut message = format!(
+        "The case is not closed, so the {noun} would be a draft, and --require-final \
+         asks for a final one. Nothing was written."
     );
     for line in banner {
         message.push('\n');
@@ -752,7 +737,7 @@ fn default_name(plan: &ExportPlan) -> String {
 /// An export may go anywhere outside the workspace, or under its
 /// `exports/` folder, but never among its canonical state, cache, vault or
 /// configuration.
-fn refuse_workspace_internals(root: &Path, out: &Path) -> Result<(), Failure> {
+pub(crate) fn refuse_workspace_internals(root: &Path, out: &Path) -> Result<(), Failure> {
     let absolute = if out.is_absolute() {
         out.to_path_buf()
     } else {
@@ -917,7 +902,11 @@ const MAX_PIN_ROUNDS: usize = 4;
 /// copy the reviewed derivatives it may attach, and for a producer bundle
 /// the retained artifacts its Runs name. Each is checked against its digest
 /// when read; the planner copies only those the audience may see.
-fn required_digests(spec: &KindSpec, snapshot: &ExportSnapshot, audience: Audience) -> Vec<Digest> {
+pub(crate) fn required_digests(
+    spec: &KindSpec,
+    snapshot: &ExportSnapshot,
+    audience: Audience,
+) -> Vec<Digest> {
     let mut digests = snapshot_digests(snapshot);
     if spec.product == Product::Review {
         digests.extend(review_vault::attachment_digests(snapshot, audience));

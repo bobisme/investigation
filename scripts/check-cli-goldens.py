@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 GOLDEN = ROOT / "fixtures/development/cli-goldens.json"
 SCOPES = (
     ("init",), ("demo",), ("schema",), ("record",), ("source", "ingest"), ("start",), ("receipt",), ("show",),
-    ("brief",), ("explain",), ("review", "packet"), ("next",), ("gaps", "list"), ("gaps", "audit"), ("review", "retrospective"), ("review", "calibration"), ("search",), ("method", "show"), ("method", "list"), ("onboard",), ("docs",), ("workspace", "check"), ("workspace", "exposure"), ("workspace", "retention", "preview"), ("workspace", "retention", "reclaim"), ("workspace", "repair", "index"), ("workspace", "migrate"), ("workspace", "repair", "staging"), ("workspace", "repair", "journal"), ("source", "read"), ("source", "list"),
+    ("brief",), ("report",), ("explain",), ("review", "packet"), ("next",), ("gaps", "list"), ("gaps", "audit"), ("review", "retrospective"), ("review", "calibration"), ("search",), ("method", "show"), ("method", "list"), ("onboard",), ("docs",), ("workspace", "check"), ("workspace", "exposure"), ("workspace", "retention", "preview"), ("workspace", "retention", "reclaim"), ("workspace", "repair", "index"), ("workspace", "migrate"), ("workspace", "repair", "staging"), ("workspace", "repair", "journal"), ("source", "read"), ("source", "list"),
     ("case", "new"), ("case", "list"), ("case", "close"), ("case", "pause"), ("case", "reopen"), ("source", "add"), ("source", "withdraw"),
     ("observation", "add"), ("observation", "correct"), ("observation", "retract"), ("note", "add"),
     ("hypothesis", "add"), ("hypothesis", "amend"), ("hypothesis", "dispose"),

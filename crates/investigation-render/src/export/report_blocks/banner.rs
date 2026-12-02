@@ -10,25 +10,38 @@
 
 use super::plain::{capital, listed};
 use super::*;
+use crate::export::{ReportState, ReportStatus};
 use investigation_core::finishing::{FinishingStatus, FinishingStep, FinishingStepKind as Step};
 use investigation_view::vocab::{self, Of};
 
 impl<'a> Report<'_, 'a> {
-    /// The banner of a case that is not closed, ending with a newline.
-    pub(super) fn banner_text(&self, status: &str) -> String {
+    /// The banner of a case that is not closed (bn-3hne: as a
+    /// [`ReportStatus`], which the report writes as Markdown and `export`
+    /// and `report` print as plain lines).
+    pub(super) fn banner_status(&self, status: &str) -> ReportStatus {
         let case = self.input.case.case_id();
         let next = format!("`investigation --case {case} next`");
+        let draft = |rest: String, next_step: Option<String>| ReportStatus {
+            state: ReportState::Draft,
+            lead: "Draft.".to_owned(),
+            rest,
+            steps: Vec::new(),
+            next_step,
+        };
         let Some(finishing) = self.input.finishing else {
             let state = vocab::phrase_or_word(Of::Case, status);
-            return format!(
-                "**Draft.** The case is {}; what follows may change.\n",
-                state.trim_end_matches('.').to_lowercase()
+            return draft(
+                format!(
+                    "The case is {}; what follows may change.",
+                    state.trim_end_matches('.').to_lowercase()
+                ),
+                None,
             );
         };
         if finishing.status == FinishingStatus::NoAnswer {
-            return format!(
-                "**Draft.** No answer is recorded yet; what follows may change.\n\nNext step: \
-                 {next} names it.\n"
+            return draft(
+                "No answer is recorded yet; what follows may change.".to_owned(),
+                Some(format!("Next step: {next} names it.")),
             );
         }
         let shown: Vec<&FinishingStep> = finishing
@@ -83,34 +96,33 @@ impl<'a> Report<'_, 'a> {
         };
         // A decision record with no accepted choice says so first (ADR 0028
         // sample, bn-aug0).
-        let head = if record
+        let lead = if record
             && !self
                 .records(&[Kind::Decision])
                 .iter()
                 .any(|decision| text_at(&decision.body, "lifecycle") == Some("accepted"))
         {
-            "**Draft: no accepted choice.**"
+            "Draft: no accepted choice."
         } else {
-            "**Draft.**"
+            "Draft."
         };
-        let mut out = match lines.len() {
-            0 => format!("{head} The case is not closed; what follows may change.\n"),
-            1 => format!("{head} 1 step stands between this and {goal}:\n"),
-            n => format!("{head} {n} steps stand between this and {goal}:\n"),
+        let rest = match lines.len() {
+            0 => "The case is not closed; what follows may change.".to_owned(),
+            1 => format!("1 step stands between this and {goal}:"),
+            n => format!("{n} steps stand between this and {goal}:"),
         };
-        for (index, line) in lines.iter().enumerate() {
-            let _ = writeln!(out, "{}. {line}", index + 1);
-        }
         let first = shown.iter().find(|step| step.ready);
-        match first.and_then(|step| self.next_words(step)) {
-            Some(words) => {
-                let _ = write!(out, "\nNext step: {words}. {next} prints the command.\n");
-            }
-            None => {
-                let _ = write!(out, "\nNext step: {next} names what can be done now.\n");
-            }
+        let next_step = match first.and_then(|step| self.next_words(step)) {
+            Some(words) => format!("Next step: {words}. {next} prints the command."),
+            None => format!("Next step: {next} names what can be done now."),
+        };
+        ReportStatus {
+            state: ReportState::Draft,
+            lead: lead.to_owned(),
+            rest,
+            steps: lines,
+            next_step: Some(next_step),
         }
-        out
     }
 
     /// How the body names an answer or a choice: "the answer" when it is

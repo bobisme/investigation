@@ -127,6 +127,7 @@ mod retained;
 pub mod review_vault;
 mod snapshot;
 pub mod source;
+mod status;
 pub mod verify;
 mod write;
 
@@ -156,8 +157,10 @@ pub use manifest::{
 };
 pub use omission::{Omission, OmissionReason, Omissions, Omitted, Shortfall};
 pub use record_times::RecordTimes;
+pub use report_blocks::without_appendix;
 pub use retained::{DigestMismatch, Retained};
 pub use snapshot::{ExportSnapshot, Pin};
+pub use status::{ReportState, ReportStatus, StatusSlot};
 pub use write::{Written, write_export};
 
 /// Version of the shared pipeline: snapshot pinning, manifest and
@@ -387,6 +390,8 @@ pub struct ExportInput<'a> {
     /// which a report's draft banner words (bn-hs4l); `None` when they
     /// could not be computed.
     pub finishing: Option<&'a investigation_core::finishing::FinishingSteps>,
+    /// Where a report kind leaves the status it opens with (bn-3hne).
+    pub(crate) status: &'a StatusSlot,
 }
 
 impl ExportInput<'_> {
@@ -596,9 +601,17 @@ pub struct ExportPlan {
     omissions: Vec<Omission>,
     caveated: Vec<Caveated>,
     identifiers: Identifiers,
+    status: Option<ReportStatus>,
 }
 
 impl ExportPlan {
+    /// The status a report kind opens with, as its main file says it (IDs
+    /// remapped as the files are); `None` for a kind without one
+    /// (bn-3hne).
+    pub const fn status(&self) -> Option<&ReportStatus> {
+        self.status.as_ref()
+    }
+
     pub const fn kind(&self) -> &'static KindSpec {
         self.kind
     }
@@ -844,6 +857,7 @@ pub fn plan_export_remap(
     let verbatim = Verbatim::new();
     let finishing =
         investigation_core::finishing::case_finishing_steps(case.state(), case.case_id()).ok();
+    let status = StatusSlot::new();
     let input = ExportInput {
         kind,
         audience,
@@ -857,6 +871,7 @@ pub fn plan_export_remap(
         omissions: &omissions,
         verbatim: &verbatim,
         finishing: finishing.as_ref(),
+        status: &status,
     };
     let mut files = PlanBuilder::new(generation.clone());
     renderer.plan(&input, &mut files)?;
@@ -876,8 +891,12 @@ pub fn plan_export_remap(
     let completeness = shortfall.completeness();
     let (sources, supersession) = manifest_parts(case.state(), |record| input.includes(record));
     let parts = remap_parts(&mut remapper, sources, supersession)?;
+    let status = status
+        .take()
+        .map(|status| status.try_map(|line| remapper.line(line)))
+        .transpose()?;
     let snapshot = remapper.exported_snapshot().clone();
-    Ok(finish_plan_identified(
+    let mut plan = finish_plan_identified(
         kind,
         renderer,
         files,
@@ -896,7 +915,9 @@ pub fn plan_export_remap(
             caveated,
         },
         remapper.finish(),
-    ))
+    );
+    plan.status = status;
+    Ok(plan)
 }
 
 /// Every head hash the case's verified journal has had: the pinned chain
@@ -1092,6 +1113,7 @@ fn finish_plan_identified(
         omissions,
         caveated,
         identifiers,
+        status: None,
     }
 }
 

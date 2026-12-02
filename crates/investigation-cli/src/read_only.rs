@@ -69,6 +69,8 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
     ("receipt", Effect::Read),
     ("show", Effect::Read),
     ("brief", Effect::Read),
+    // Prints the report; --out FILE writes it to a new file.
+    ("report", Effect::ReadUnlessFlag(&["out"])),
     // Serves reads on 127.0.0.1; it has no route that writes.
     ("web", Effect::Read),
     ("explain", Effect::Read),

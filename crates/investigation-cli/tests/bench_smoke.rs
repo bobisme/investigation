@@ -63,6 +63,7 @@ fn smoke_run_reports_every_measurement_with_environment_and_targets() {
     for fixture in ["sparse_choice", "large"] {
         for name in [
             "brief",
+            "report",
             "next_top_three",
             "frontier_first_page",
             "retention_preview",

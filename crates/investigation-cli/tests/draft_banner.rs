@@ -308,6 +308,24 @@ fn the_pool_case_report_lists_the_steps_next_lists_at_each_stage() {
             );
         }
         assert_golden(name, &body(&report, &case));
+        // `report` prints the same bytes on stdout, and only them; its
+        // stderr names the kind and repeats the status (bn-3hne).
+        let words = args("casework", &["report"]);
+        let (code, printed, stderr) = run(cwd, &words, None);
+        assert_eq!(code, 0, "{stderr}");
+        assert_eq!(printed, report);
+        assert!(
+            stderr.starts_with("Kind: case-report, because no decision is accepted"),
+            "{stderr}"
+        );
+        let first = stdout
+            .lines()
+            .find(|line| line.starts_with("Final. ") || line.starts_with("Draft"))
+            .unwrap();
+        assert!(
+            stderr.contains(&format!("\n{}", first.split("; Next step").next().unwrap())),
+            "{stderr}"
+        );
         kinds
     };
 
@@ -460,7 +478,8 @@ fn the_pool_case_report_lists_the_steps_next_lists_at_each_stage() {
 }
 
 /// `--require-final` on a draft: exit 5, the steps listed, nothing written,
-/// for every report kind.
+/// for every report kind; `report --require-final` refuses with the same
+/// code and text (bn-3hne).
 #[test]
 fn require_final_refuses_a_draft_and_writes_nothing() {
     let dir = tempfile::tempdir().unwrap();
@@ -485,6 +504,28 @@ fn require_final_refuses_a_draft_and_writes_nothing() {
         assert_eq!(code, 5, "{stdout}\n{stderr}");
         assert!(stdout.is_empty(), "{stdout}");
         assert!(!cwd.join(&out).exists(), "nothing is written");
+        let short = kind.split('-').next().unwrap();
+        let words = args(
+            "casework",
+            &[
+                "report",
+                "--kind",
+                short,
+                "--require-final",
+                "--out",
+                "refused.md",
+            ],
+        );
+        let (report_code, report_stdout, report_stderr) = run(cwd, &words, None);
+        assert_eq!(report_code, 5, "{report_stderr}");
+        assert!(report_stdout.is_empty(), "{report_stdout}");
+        // The same code and text, with only the noun that would be a draft.
+        assert_eq!(
+            report_stderr,
+            stderr.replacen("so the export would be", "so the report would be", 1)
+        );
+        assert!(report_stderr.contains("so the report would be a draft"));
+        assert!(!cwd.join("refused.md").exists(), "nothing is written");
         if kind == "case-report" {
             let workspace = cwd.join("casework");
             let shown = stderr

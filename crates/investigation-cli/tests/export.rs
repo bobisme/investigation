@@ -1172,6 +1172,9 @@ fn public_and_remapped_exports_disclose_no_canonical_identity_over_scenarios_a_c
                         || line.starts_with("- Case `")
                         || line.starts_with("- Bundle ")
                         || line.starts_with("- To check it: ")
+                        // The export command for a verifiable copy, which a
+                        // remapped report leaves out (bn-3hne).
+                        || line.starts_with("- A verifiable copy: ")
                         || line.starts_with("- Retrospective ")
                 };
                 let expected = fs::read_to_string(plain.join(format!("{kind}.md"))).unwrap();

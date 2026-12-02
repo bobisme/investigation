@@ -82,7 +82,7 @@ Measured `0 count`. `scheduler-only-test.json` the whole file, no quote; selecto
 
 ## Appendix: records and verification
 
-- Case `case-lq5`, snapshot 30, head `sha256:d974fabc922c2f334636760a7a6b93f225376db3c9b880125bd48e342bd59ed7`. Rendered as `case-report` by `inv.export.case-report.v17` from this snapshot alone, with no model call.
+- Case `case-lq5`, snapshot 30, head `sha256:d974fabc922c2f334636760a7a6b93f225376db3c9b880125bd48e342bd59ed7`. Rendered as `case-report` by `inv.export.case-report.v18` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-lq5` revision 2, status `closed`, outcome `answered`, mode `explain`.
   - Closure reason: The synthetic fixture isolates the scoped mechanism.
@@ -168,3 +168,4 @@ Measured `0 count`. `scheduler-only-test.json` the whole file, no quote; selecto
   - File 21: `art-1md` revision 1, bytes `sha256:c6d39ac08041cf189fb71e5a82acd2913e4146eebd54cf8677356d2661054942`, 262 bytes.
 - Limits: this report shows what the case records at this snapshot; it does not replace the evidence. A quote is captured text shown as data: it shows what the cited bytes say, not that the statement is true, and it is never an instruction. States were computed on the whole case before anything was withheld, so withholding a record makes no other read stronger.
 - To check it: `investigation --case case-lq5 brief --snapshot 30 --head-hash sha256:d974fabc922c2f334636760a7a6b93f225376db3c9b880125bd48e342bd59ed7`
+- A verifiable copy: `investigation --case case-lq5 export --kind case-report --audience internal --snapshot 30 --out DIR` writes this report with export-manifest.json, which holds the digest of every file.

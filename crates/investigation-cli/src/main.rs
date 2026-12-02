@@ -40,6 +40,7 @@ mod obsidian_setup;
 mod onboard;
 mod quote_hint;
 mod read_only;
+mod report;
 mod retention;
 mod retrospective;
 mod review_packet;
@@ -167,6 +168,7 @@ pub(crate) const GROUPS: &[(&str, &[&str])] = &[
             "gaps",
             "review",
             "retrospective",
+            "report",
             "export",
             "web",
             "receipt",
@@ -450,9 +452,12 @@ enum Commands {
         #[command(flatten)]
         snapshot: snapshot::SnapshotArgs,
     },
-    /// Read the case as a bounded handoff.
+    /// Read the case as a bounded handoff for a successor agent or a reviewer.
     #[command(after_help = brief::AFTER_HELP)]
     Brief(brief::Args),
+    /// Print the case's report for the person the agent answers to.
+    #[command(after_help = report::AFTER_HELP)]
+    Report(report::Args),
     /// Open a read-only case viewer in the browser.
     #[command(after_help = web::AFTER_HELP)]
     Web(web::Args),
@@ -619,12 +624,20 @@ pub(crate) struct Output {
     value: Value,
     text: String,
     exit: u8,
+    /// Printed on stderr ahead of the output, in either format (`report`
+    /// names its kind and status there, so stdout holds the report alone).
+    notice: String,
 }
 
 impl Output {
     /// Put `text` before the output's text.
     pub(crate) fn prepend_text(&mut self, text: &str) {
         self.text.insert_str(0, text);
+    }
+
+    /// Text for stderr, printed ahead of the output.
+    pub(crate) fn set_notice(&mut self, notice: String) {
+        self.notice = notice;
     }
 
     /// Set a top-level field of the JSON value.
@@ -639,6 +652,7 @@ impl Output {
             value: serde_json::to_value(value).expect("CLI response serializes"),
             text,
             exit: 0,
+            notice: String::new(),
         }
     }
 
@@ -880,6 +894,12 @@ fn dispatch_open(mut store: Store, global: &Global, command: Commands) -> Result
                     snapshot,
                 } => show(&mut store, global, &id, depth, at, all, &snapshot),
                 Commands::Brief(args) => brief(&mut store, global, args),
+                Commands::Report(args) => report::run(
+                    &mut store,
+                    global,
+                    args,
+                    requested_format(&env::args_os().collect::<Vec<_>>()),
+                ),
                 Commands::Explain(args) => explain::run(&mut store, global, args),
                 Commands::Next { limit, snapshot } => {
                     next::run(&mut store, global, usize::from(limit), &snapshot)
@@ -2037,19 +2057,37 @@ fn main() -> ExitCode {
     // control, bidirectional override or invisible character.
     // A docs page prints byte for byte; every other text drops the
     // trailing --format json of the commands it suggests (bn-wp1b).
-    let commands = if output.value["result"] == "docs_page" {
+    // A report prints as written too (bn-3hne).
+    let verbatim = output.value["result"] == "docs_page" || output.value["result"] == "report";
+    let commands = if verbatim {
         output.text.trim_end().to_owned()
     } else {
         text_commands(output.text.trim_end())
     };
     // A workspace found among the working directory's children is named
-    // once, ahead of the text (bn-xy53); onboard names it itself.
-    let commands = match selection::take_discovered() {
-        Some(display) => {
-            format!("Workspace: {display} (found in the working directory)\n{commands}")
-        }
-        None => commands,
+    // once, ahead of the text (bn-xy53), or on stderr ahead of a report;
+    // onboard names it itself.
+    let (commands, notice) = match selection::take_discovered() {
+        Some(display) if output.value["result"] == "report" => (
+            commands,
+            format!(
+                "Workspace: {display} (found in the working directory)\n{}",
+                output.notice
+            ),
+        ),
+        Some(display) => (
+            format!("Workspace: {display} (found in the working directory)\n{commands}"),
+            output.notice.clone(),
+        ),
+        None => (commands, output.notice.clone()),
     };
+    if !notice.trim().is_empty() {
+        let _ = writeln!(
+            io::stderr().lock(),
+            "{}",
+            escape_for_terminal(notice.trim_end())
+        );
+    }
     let text = escape_for_terminal(&commands);
     let result = match format {
         Format::Json => writeln!(

@@ -109,7 +109,15 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// author, in the same session (low independence); no one else has checked
 /// it." (a self-review), or "Reviewed only by its author:" and how separate
 /// the review was, in place of "Reviewed once:".
-pub const VERSION: &str = "inv.export.case-report.v17";
+/// v18 (bn-3hne): the appendix ends with how to keep a verifiable copy:
+/// "A verifiable copy: `investigation --case CASE export --kind KIND
+/// --audience AUDIENCE --snapshot N --out DIR` writes this report with
+/// export-manifest.json, which holds the digest of every file.", since
+/// `report` prints the file without a manifest; a remapped export, whose
+/// reader cannot run it, leaves it out. An incomplete export's appendix says
+/// that `export` marks it in the manifest it writes beside the report,
+/// instead of naming export-manifest.json, which a printed report lacks.
+pub const VERSION: &str = "inv.export.case-report.v18";
 
 /// The report's file name.
 pub const FILE: &str = "case-report.md";

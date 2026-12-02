@@ -399,6 +399,26 @@ impl Remapper {
         Ok(builder.finish())
     }
 
+    /// One line of text the kind wrote beside its files, such as a
+    /// report's status (bn-3hne), with the record IDs rewritten as
+    /// [`Self::plan`] rewrote the files'. Unchanged when nothing is
+    /// remapped. Call it after [`Self::plan`].
+    pub(super) fn line(&mut self, line: &str) -> Result<String, ExportError> {
+        if !self.remapped() {
+            return Ok(line.to_owned());
+        }
+        let rewritten = rewrite_ids(line.as_bytes(), |id| {
+            let text = id.to_string();
+            if self.reverse.contains_key(&text)
+                || !(self.known.contains(&id) || id.hash().bytes().any(|b| b.is_ascii_digit()))
+            {
+                return Ok(text);
+            }
+            Ok(self.id(id)?.to_string())
+        })?;
+        Ok(String::from_utf8(rewritten).expect("a rewritten line stays UTF-8"))
+    }
+
     fn text(
         &mut self,
         bytes: &[u8],

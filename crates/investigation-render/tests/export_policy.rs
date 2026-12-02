@@ -890,6 +890,7 @@ fn internal_keeps_canonical_ids_unless_remapping_is_asked_and_restores_exactly()
                 || line.contains("full evidence chain")
                 || line.starts_with("- Case `")
                 || line.starts_with("- To check it: ")
+                || line.starts_with("- A verifiable copy: ")
         };
         let kept: Vec<&str> = restored
             .lines()
