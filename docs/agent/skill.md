@@ -2,7 +2,7 @@
 name: investigation
 description: Record evidence, rival explanations, options and decisions with the local investigation CLI. Use when a question needs several observations, the explanation of a failure, controlled measurements, a comparison of sources or options, or a handoff to another agent. Skip it for one-shot lookups and ordinary coding tasks.
 ---
-<!-- inv.agent-instructions.v14 -->
+<!-- inv.agent-instructions.v15 -->
 # Investigation
 
 The full instructions are in the binary and work offline:
@@ -30,8 +30,9 @@ The full instructions are in the binary and work offline:
    `note add`; each has `--help`), a label such as `o1:` at the start of a
    line, and `@o1` in later lines and batches; a line ending in `\` continues
    on the next. Name source lines with
-   `--lines 12` or `--lines 12-14`: the CLI quotes them, so do not copy the
-   text. A refused line is listed with its repair; resend only the refused
+   `--lines 12` or `--lines 12-14`, and repeat `--lines` for several ranges
+   of one source (`--lines 3 --lines 9-10`): the CLI quotes them, so do not
+   copy the text. A refused line is listed with its repair; resend only the refused
    lines. For an operation with no command, see
    `investigation schema OP` and `investigation record --input FILE`. A write
    needs no brief, next or show after it: each receipt ends with the case's

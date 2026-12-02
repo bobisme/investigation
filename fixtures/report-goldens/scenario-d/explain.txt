@@ -1,51 +1,51 @@
-$ investigation explain concl-2sw
-concl-2sw r1  [candidate / candidate / current]  title [authored_data]: "No further erratum exists."  inherited trust untrusted_external
-  assess-bsq r1 via support_refs (cites)  [current / current / current]  title [authored_data]: "The other registries returned nothing."  relation supports  inherited trust untrusted_external
-    hyp-299 r1 via subject_ref (cites)  [proposed / proposed / current]  title [authored_data]: "No further erratum changes the Edition 3.1 value."  inherited trust unknown
-    obs-210 r1 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-210"
-      cites "search-coverage-input.json" at JSON pointer "/searches/1/result_count" (no quote; selector verified)
-      read: printf '%s' '{"artifact_digest":"sha256:ed8f73dd46d8083b041394322c40a5cefa6caea0ad1fb261be163dd331a060af","schema_version":"inv.selector.v1","selector":{"parser":null,"pointer":"/searches/1/result_count","type":"json_pointer"}}' | investigation --workspace WORKSPACE --case case-201 source read art-2tw --selector-file -
-    obs-1de r1 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-1de"
-      cites "search-coverage-input.json" at JSON pointer "/searches/2/result_count" (no quote; selector verified)
-      read: printf '%s' '{"artifact_digest":"sha256:ed8f73dd46d8083b041394322c40a5cefa6caea0ad1fb261be163dd331a060af","schema_version":"inv.selector.v1","selector":{"parser":null,"pointer":"/searches/2/result_count","type":"json_pointer"}}' | investigation --workspace WORKSPACE --case case-201 source read art-2tw --selector-file -
-    obs-13i r1 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-13i"
-      cites "search-coverage-input.json" at JSON pointer "/searches/3/result_count" (no quote; selector verified)
-      read: printf '%s' '{"artifact_digest":"sha256:ed8f73dd46d8083b041394322c40a5cefa6caea0ad1fb261be163dd331a060af","schema_version":"inv.selector.v1","selector":{"parser":null,"pointer":"/searches/3/result_count","type":"json_pointer"}}' | investigation --workspace WORKSPACE --case case-201 source read art-2tw --selector-file -
-    obs-1z8 r1 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-1z8"
-      cites "search-coverage-input.json" at JSON pointer "/searches/4/result_count" (no quote; selector verified)
-      read: printf '%s' '{"artifact_digest":"sha256:ed8f73dd46d8083b041394322c40a5cefa6caea0ad1fb261be163dd331a060af","schema_version":"inv.selector.v1","selector":{"parser":null,"pointer":"/searches/4/result_count","type":"json_pointer"}}' | investigation --workspace WORKSPACE --case case-201 source read art-2tw --selector-file -
-    run-23u r1 via absence.opportunity.refs (cites)  [recorded / recorded / current]  title [authored_data]: "run run-23u"
-    run-3a4 r1 via absence.opportunity.refs (cites)  [recorded / recorded / current]  title [authored_data]: "run run-3a4"
-    run-3f4 r1 via absence.opportunity.refs (cites)  [recorded / recorded / current]  title [authored_data]: "run run-3f4"
-    run-3m1 r1 via absence.opportunity.refs (cites)  [recorded / recorded / current]  title [authored_data]: "run run-3m1"
-    run-2bu r1 via absence.opportunity.refs (cites)  [recorded / recorded / current]  title [authored_data]: "run run-2bu"
-      art-2tw r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
-        read: investigation --workspace WORKSPACE --case case-201 source read art-2tw --whole
-        src-2ai r1 via source (cites)  [recorded / recorded / current]  title [authored_data]: "search-coverage-input.json"
-Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
-
-$ investigation explain concl-uxe
-concl-uxe r3  [validated / validated / current]  title [authored_data]: "conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with the article bench test as separate…"  inherited trust untrusted_external
+$ investigation explain concl-2d3
+concl-2d3 r3  [validated / validated / current]  title [authored_data]: "conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with the article bench test as separate…"  inherited trust untrusted_external
   Would change it: "A later erratum or a conformance statement for the named build." (from its confidence)
-  assess-37f r1 via contradiction_refs (cites)  [needs_review / current / needs_review]  title [authored_data]: "The specification, a trade article and a blog all state 64 frames."  relation supports  inherited trust untrusted_external
-  assess-3em r1 via support_refs (cites)  [current / current / current]  title [authored_data]: "Erratum for Edition 3.1 sets 48 frames; the bench test stalled above 48 on one unit of another 3.1 build."  relation supports  inherited trust untrusted_external
-  rev-3ad r1 via review_ref (cites)  [submitted / submitted / current]  title [authored_data]: "Re-read every cited passage against its retained source and check which edition the erratum names."  inherited trust untrusted_external
-  rev-3rh r1 via reviewed_by (cited_by)  [submitted / submitted / current]  title [authored_data]: "Read each audit finding against the cited passages and their origins."  inherited trust untrusted_external
-    hyp-24u r1 via subject_ref (cites)  [proposed / proposed / current]  title [authored_data]: "The window at build 3.1.4 is 64 frames."  inherited trust unknown
-    obs-2f1 r2 via evidence_refs (cites)  [active / active / needs_review]  title [authored_data]: "row 4 Maximum unacknowledged frame window .......... 64 frames"
+  assess-1ie r1 via contradiction_refs (cites)  [needs_review / current / needs_review]  title [authored_data]: "The specification, a trade article and a blog all state 64 frames."  relation supports  inherited trust untrusted_external
+  assess-mnw r1 via support_refs (cites)  [current / current / current]  title [authored_data]: "Erratum for Edition 3.1 sets 48 frames; the bench test stalled above 48 on one unit of another 3.1 build."  relation supports  inherited trust untrusted_external
+  rev-miq r1 via review_ref (cites)  [submitted / submitted / current]  title [authored_data]: "Re-read every cited passage against its retained source and check which edition the erratum names."  inherited trust untrusted_external
+  rev-3fm r1 via reviewed_by (cited_by)  [submitted / submitted / current]  title [authored_data]: "Read each audit finding against the cited passages and their origins."  inherited trust untrusted_external
+    hyp-3bk r1 via subject_ref (cites)  [proposed / proposed / current]  title [authored_data]: "The window at build 3.1.4 is 64 frames."  inherited trust unknown
+    obs-bd7 r2 via evidence_refs (cites)  [active / active / needs_review]  title [authored_data]: "row 4 Maximum unacknowledged frame window .......... 64 frames"
       cites "primary-specification.txt" line 14 (quote verified)
-      read: investigation --workspace WORKSPACE --case case-201 source read src-oyo --lines 14
-    obs-3ql r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "the relay accepts a maximum unacknowledged frame window of 64 frames"
+      read: investigation --workspace WORKSPACE --case case-mw9 source read src-3nu --lines 14
+    obs-13y r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "the relay accepts a maximum unacknowledged frame window of 64 frames"
       cites "trade-article.txt" lines 8-9 (quote verified)
-      read: investigation --workspace WORKSPACE --case case-201 source read src-17o --lines 8-9
-    obs-2hu r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "reports that the relay accepts a maximum unacknowledged frame window of 64 frames"
+      read: investigation --workspace WORKSPACE --case case-mw9 source read src-3i0 --lines 8-9
+    obs-1pk r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "reports that the relay accepts a maximum unacknowledged frame window of 64 frames"
       cites "blog-post.txt" lines 5-6 (quote verified)
-      read: investigation --workspace WORKSPACE --case case-201 source read src-2ij --lines 5-6
-    hyp-2eq r1 via subject_ref (cites)  [proposed / proposed / current]  title [authored_data]: "The window at build 3.1.4 is 48 frames."  inherited trust unknown
-    obs-1ba r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "the maximum unacknowledged frame window for Edition 3.1 is 48"
+      read: investigation --workspace WORKSPACE --case case-mw9 source read src-12u --lines 5-6
+    hyp-1a0 r1 via subject_ref (cites)  [proposed / proposed / current]  title [authored_data]: "The window at build 3.1.4 is 48 frames."  inherited trust unknown
+    obs-2hc r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "the maximum unacknowledged frame window for Edition 3.1 is 48"
       cites "first-party-erratum.txt" line 7 (quote verified)
-      read: investigation --workspace WORKSPACE --case case-201 source read src-2d5 --lines 7
+      read: investigation --workspace WORKSPACE --case case-mw9 source read src-2un --lines 7
 Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
-Omitted for budget: 13 node(s). Read all: investigation --workspace WORKSPACE --case case-201 explain concl-uxe --depth 6 --max-nodes 48 --max-bytes 60713 --snapshot 52 --head-hash sha256:d7d4acb07a83cc2721ba75940f0857e2bc6a0e6b0c5d0f008f07a20a54d22539
-Cut: the title of concl-uxe stops at a word (…); investigation --workspace WORKSPACE --case case-201 show concl-uxe --depth full prints the whole text.
+Omitted for budget: 13 node(s). Read all: investigation --workspace WORKSPACE --case case-mw9 explain concl-2d3 --depth 6 --max-nodes 48 --max-bytes 60713 --snapshot 52 --head-hash sha256:ed703cf0e80450b0eea38805281ce86ebdaab9ad5f9c5a6f550e228cc6bd0e97
+Cut: the title of concl-2d3 stops at a word (…); investigation --workspace WORKSPACE --case case-mw9 show concl-2d3 --depth full prints the whole text.
+
+$ investigation explain concl-d2e
+concl-d2e r1  [candidate / candidate / current]  title [authored_data]: "No further erratum exists."  inherited trust untrusted_external
+  assess-1pf r1 via support_refs (cites)  [current / current / current]  title [authored_data]: "The other registries returned nothing."  relation supports  inherited trust untrusted_external
+    hyp-2ov r1 via subject_ref (cites)  [proposed / proposed / current]  title [authored_data]: "No further erratum changes the Edition 3.1 value."  inherited trust unknown
+    obs-3tk r1 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-3tk"
+      cites "search-coverage-input.json" at JSON pointer "/searches/1/result_count" (no quote; selector verified)
+      read: printf '%s' '{"artifact_digest":"sha256:ed8f73dd46d8083b041394322c40a5cefa6caea0ad1fb261be163dd331a060af","schema_version":"inv.selector.v1","selector":{"parser":null,"pointer":"/searches/1/result_count","type":"json_pointer"}}' | investigation --workspace WORKSPACE --case case-mw9 source read art-1p0 --selector-file -
+    obs-2lw r1 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-2lw"
+      cites "search-coverage-input.json" at JSON pointer "/searches/2/result_count" (no quote; selector verified)
+      read: printf '%s' '{"artifact_digest":"sha256:ed8f73dd46d8083b041394322c40a5cefa6caea0ad1fb261be163dd331a060af","schema_version":"inv.selector.v1","selector":{"parser":null,"pointer":"/searches/2/result_count","type":"json_pointer"}}' | investigation --workspace WORKSPACE --case case-mw9 source read art-1p0 --selector-file -
+    obs-3iw r1 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-3iw"
+      cites "search-coverage-input.json" at JSON pointer "/searches/3/result_count" (no quote; selector verified)
+      read: printf '%s' '{"artifact_digest":"sha256:ed8f73dd46d8083b041394322c40a5cefa6caea0ad1fb261be163dd331a060af","schema_version":"inv.selector.v1","selector":{"parser":null,"pointer":"/searches/3/result_count","type":"json_pointer"}}' | investigation --workspace WORKSPACE --case case-mw9 source read art-1p0 --selector-file -
+    obs-2mx r1 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-2mx"
+      cites "search-coverage-input.json" at JSON pointer "/searches/4/result_count" (no quote; selector verified)
+      read: printf '%s' '{"artifact_digest":"sha256:ed8f73dd46d8083b041394322c40a5cefa6caea0ad1fb261be163dd331a060af","schema_version":"inv.selector.v1","selector":{"parser":null,"pointer":"/searches/4/result_count","type":"json_pointer"}}' | investigation --workspace WORKSPACE --case case-mw9 source read art-1p0 --selector-file -
+    run-38k r1 via absence.opportunity.refs (cites)  [recorded / recorded / current]  title [authored_data]: "run run-38k"
+    run-3cz r1 via absence.opportunity.refs (cites)  [recorded / recorded / current]  title [authored_data]: "run run-3cz"
+    run-1eq r1 via absence.opportunity.refs (cites)  [recorded / recorded / current]  title [authored_data]: "run run-1eq"
+    run-2er r1 via absence.opportunity.refs (cites)  [recorded / recorded / current]  title [authored_data]: "run run-2er"
+    run-sjj r1 via absence.opportunity.refs (cites)  [recorded / recorded / current]  title [authored_data]: "run run-sjj"
+      art-1p0 r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
+        read: investigation --workspace WORKSPACE --case case-mw9 source read art-1p0 --whole
+        src-1vd r1 via source (cites)  [recorded / recorded / current]  title [authored_data]: "search-coverage-input.json"
+Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
 

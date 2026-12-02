@@ -749,10 +749,42 @@ fn conclusion_amend(
             "Create a successor to amend a terminal conclusion.",
         ));
     }
+    let stale = supporting_reviews(ctx, previous);
     let mut body = pin_conclusion(payload.replacement, ctx)?;
     body["change_reason"] = json!(payload.reason);
     ctx.update(payload.conclusion_ref, body)?;
+    // Not a refusal (bn-3ski): the amend stands, but a review that supports
+    // the revision it replaces no longer validates it.
+    for review in stale {
+        let concl = payload.conclusion_ref.id;
+        ctx.warn(format!(
+            "{} supports revision {} of {concl}; this amend makes it stale, so {concl} cannot be validated on it. Validate first ({PROGRAM_NAME} conclusion validate {concl} --review {}), or ask for a new review of the amended answer.",
+            review.id, payload.conclusion_ref.revision, review.id
+        ));
+    }
     Ok(())
+}
+
+/// The submitted validation Reviews that support `conclusion`'s current
+/// revision while it is not yet validated: the reviews an amend would make
+/// stale before they are used (bn-3ski).
+fn supporting_reviews(ctx: &OperationContext<'_>, conclusion: &Record) -> Vec<RevisionRef> {
+    if conclusion.body["status"] == "validated" {
+        return Vec::new();
+    }
+    let current = conclusion.reference();
+    ctx.records()
+        .filter(|record| record.header.id.kind() == Kind::Review)
+        .filter(|review| {
+            let body = &review.body;
+            body["kind"] == "validation"
+                && body["status"] == "submitted"
+                && body["verdict"] == "supports"
+                && serde_json::from_value::<RevisionRef>(body["subject_ref"].clone()).ok()
+                    == Some(current)
+        })
+        .map(Record::reference)
+        .collect()
 }
 
 fn qualification(

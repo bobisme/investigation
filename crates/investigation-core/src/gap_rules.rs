@@ -31,7 +31,12 @@ use crate::{
 /// by the same reviewer superseded, and `case.collection_without_consequence`
 /// counts a review or objection that read collected evidence as its
 /// consequence (stall.v2) (bn-1m4q).
-pub const GAP_RULE_VERSION: &str = "slice-gaps.v4";
+/// v5 (bn-3ski): `conclusion.no_recorded_reasoning`,
+/// `conclusion.rivals_unaddressed` and `conclusion.nothing_would_change_it`
+/// stop once a current review supports the answer, as they do once it is
+/// validated: an amend would make that review stale, so validating on it
+/// leads.
+pub const GAP_RULE_VERSION: &str = "slice-gaps.v5";
 
 /// The finishing rules (bn-2p6n, ADR 0031), in the order of the work:
 /// [`crate::finishing`] derives each step and emits these gaps for the steps

@@ -416,6 +416,173 @@ fn next_walks_the_pool_case_from_its_conclusion_to_its_close() {
     assert!(!next.text.contains("Finishing:"));
 }
 
+/// bn-3ski, found in bn-7mpc: a supporting review arrived while the answer
+/// still left a rival unaddressed, the closer amended the answer, the
+/// review went stale and validation was refused. Once a current review
+/// supports the answer, `next` leads with validating on it and no longer
+/// asks for an amend; an amend still goes through, but its receipt and its
+/// dry run say that it makes the review stale and that validate comes
+/// first. Validating first lets the case close.
+#[test]
+fn a_supporting_review_leads_with_validate_and_an_amend_says_it_stales_it() {
+    let review_case = |cwd: &Path| {
+        let (ids, _) = pool(cwd, "--confirms @h1");
+        let c1 = ids["c1"].clone();
+        // The rival is still open: next asks to amend the answer.
+        assert_eq!(Next::read(cwd).first_rule(), Some(RIVALS));
+        text(cwd, &["conclusion", "request-review", &c1]);
+        let review = json_of(
+            cwd,
+            &[
+                "review",
+                "submit",
+                &c1,
+                "--verdict",
+                "supports",
+                "--method",
+                "Re-read the log",
+                "--isolation",
+                "same_session_self_review",
+            ],
+        )["created"][0]["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        (ids, review)
+    };
+
+    // Support, then amend: the amend is not refused, and it warns.
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (ids, review) = review_case(cwd);
+    let c1 = ids["c1"].clone();
+    let next = Next::read(cwd);
+    let finishing: Vec<String> = next.steps().into_iter().map(|(rule, _)| rule).collect();
+    assert!(
+        !finishing.contains(&RIVALS.to_owned()) && !finishing.contains(&WOULD_CHANGE.to_owned()),
+        "no amend is advised over a supporting review: {finishing:?}"
+    );
+    let validate = next.json["finishing"]["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|step| step["rule_id"] == REVIEW_READY)
+        .unwrap_or_else(|| panic!("{:#}", next.json["finishing"]));
+    assert_eq!(validate["ready"], true, "{validate:#}");
+    assert_eq!(
+        strings(&validate["commands"][0]["args"]),
+        v(&["conclusion", "validate", &c1, "--review", &review])
+    );
+    assert!(
+        validate["summary"]
+            .as_str()
+            .unwrap()
+            .contains("before any amend, which would make the review stale"),
+        "{validate:#}"
+    );
+    // The first finishing step `next` names is the validation.
+    let first_finishing = next.json["recommendations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["finishing_step"].is_u64())
+        .unwrap();
+    assert_eq!(first_finishing["rule_id"], REVIEW_READY);
+    let warning = format!(
+        "{review} supports revision 2 of {c1}; this amend makes it stale, so {c1} cannot be validated on it. Validate first (investigation conclusion validate {c1} --review {review}), or ask for a new review of the amended answer."
+    );
+    let amend = [
+        "conclusion",
+        "amend",
+        c1.as_str(),
+        "--rules-out",
+        ids["h2"].as_str(),
+        "--confirms",
+        ids["h1"].as_str(),
+        "--reason",
+        "Name the rival",
+    ];
+    let dry = json_of(cwd, &[&amend[..], &["--dry-run"]].concat());
+    assert!(
+        strings(&dry["warnings"]).contains(&warning),
+        "{:#}",
+        dry["warnings"]
+    );
+    let receipt = json_of(cwd, &amend);
+    assert!(
+        strings(&receipt["warnings"]).contains(&warning),
+        "{:#}",
+        receipt["warnings"]
+    );
+    // The amended answer has no current supporting review: no warning on a
+    // second amend.
+    let again = json_of(
+        cwd,
+        &[
+            "conclusion",
+            "amend",
+            &c1,
+            "--would-change",
+            "A free connection during the wait",
+            "--reason",
+            "Say what would change it",
+        ],
+    );
+    assert!(
+        !strings(&again["warnings"])
+            .iter()
+            .any(|line| line.contains("makes it stale")),
+        "{again:#}"
+    );
+
+    // Support, then validate: the case closes, following `next`.
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (ids, review) = review_case(cwd);
+    let c1 = ids["c1"].clone();
+    text(cwd, &["conclusion", "validate", &c1, "--review", &review]);
+    let mut rules = Vec::new();
+    for _ in 0..8 {
+        let next = Next::read(cwd);
+        let Some(item) = next.json["recommendations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["finishing_step"].is_u64())
+        else {
+            break;
+        };
+        let rule = item["rule_id"].as_str().unwrap().to_owned();
+        let step = item["finishing_step"].as_u64().unwrap() as usize;
+        let commands = &next.json["finishing"]["steps"][step - 1]["commands"];
+        let argv: Vec<Vec<String>> = commands
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|command| strings(&command["args"]))
+            .collect();
+        let fill = [
+            ("TEXT", "The callback wait held conn-7"),
+            ("NAME", "Log tracing"),
+            ("WHY", "Nothing misled; one log"),
+        ];
+        let mut last = Value::Null;
+        for words in &argv {
+            if words[..2] == ["retrospective", "draft"] {
+                continue;
+            }
+            last = follow(cwd, words, &fill);
+        }
+        if rule == RETROSPECTIVE {
+            assert!(last["created"].is_array(), "{last:#}");
+        }
+        rules.push(rule);
+    }
+    assert_eq!(rules.last().map(String::as_str), Some(CLOSE), "{rules:?}");
+    // Closed: nothing is left to finish.
+    assert_eq!(Next::read(cwd).json.get("finishing"), None);
+}
+
 /// A conclusion with no explanation to confirm: the change condition is
 /// asked first, but it does not hold back the review, and validating the
 /// answer settles it.
@@ -580,7 +747,7 @@ fn the_finishing_steps_json_is_ordered_and_complete() {
     let next = json_of(cwd, &["next"]);
     let finishing = &next["finishing"];
     assert_eq!(finishing["schema_version"], "inv.finishing.v1");
-    assert_eq!(finishing["rule_version"], "slice-gaps.v4");
+    assert_eq!(finishing["rule_version"], "slice-gaps.v5");
     assert_eq!(finishing["status"], "draft");
     assert_eq!(finishing["answer_refs"][0]["id"], ids["c1"]);
     let steps = finishing["steps"].as_array().unwrap();

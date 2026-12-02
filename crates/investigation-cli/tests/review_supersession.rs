@@ -338,7 +338,7 @@ fn the_dogfood_sequence_leaves_no_stale_review_and_no_stall() {
     );
     assert_eq!(next["rule_version"], "slice-next.v3");
     let (_, gaps) = json(cwd, LEAD, &["gaps", "list"]);
-    assert_eq!(gaps["rule_version"], "slice-gaps.v4", "{gaps:#}");
+    assert_eq!(gaps["rule_version"], "slice-gaps.v5", "{gaps:#}");
 
     let second = support(cwd, &pool, &objection, &sources);
 

@@ -1,65 +1,65 @@
-$ investigation explain concl-1mg
-concl-1mg r3  [validated / validated / current]  title [authored_data]: "Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts."  inherited trust untrusted_external
-  Confirms: hyp-8vd "A checked-out connection is held during the asynchronous wait." (still open, a causal factor)
+$ investigation explain concl-17i
+concl-17i r3  [validated / validated / current]  title [authored_data]: "Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts."  inherited trust untrusted_external
+  Confirms: hyp-3cz "A checked-out connection is held during the asynchronous wait." (still open, a causal factor)
     Because: no current assessment supports it
-  Named against it, not ruled out: hyp-8aq "Scheduler delay alone accounts for the connection-hold overshoot." (still open)
-  Would change it: "The failure persists with the supposed factor isolated." (falsifier of hyp-8vd)
-  hyp-8aq r1 via contradiction_refs (cites)  [proposed / proposed / current]  title [authored_data]: "Scheduler delay alone accounts for the connection-hold overshoot."  inherited trust unknown
-  hyp-8vd r1 via causal_factors.hypothesis_ref (cites)  [proposed / proposed / current]  title [authored_data]: "A checked-out connection is held during the asynchronous wait."  inherited trust unknown
-  obs-3rs r1 via causal_test.baseline (cites)  [active / active / current]  title [authored_data]: "obs obs-3rs"
+  Named against it, not ruled out: hyp-20y "Scheduler delay alone accounts for the connection-hold overshoot." (still open)
+  Would change it: "The failure persists with the supposed factor isolated." (falsifier of hyp-3cz)
+  hyp-20y r1 via contradiction_refs (cites)  [proposed / proposed / current]  title [authored_data]: "Scheduler delay alone accounts for the connection-hold overshoot."  inherited trust unknown
+  hyp-3cz r1 via causal_factors.hypothesis_ref (cites)  [proposed / proposed / current]  title [authored_data]: "A checked-out connection is held during the asynchronous wait."  inherited trust unknown
+  obs-3ns r1 via causal_test.baseline (cites)  [active / active / current]  title [authored_data]: "obs obs-3ns"
     cites "trace-slow.json" the whole file (no quote; selector verified)
-    read: investigation --workspace WORKSPACE --case case-lq5 source read src-1q3 --whole
-  obs-8vq r1 via causal_test.treatment (cites)  [active / active / current]  title [authored_data]: "obs obs-8vq"
+    read: investigation --workspace WORKSPACE --case case-16x source read src-k2v --whole
+  obs-6c5 r1 via causal_test.treatment (cites)  [active / active / current]  title [authored_data]: "obs obs-6c5"
     cites "reproduction.json" the whole file (no quote; selector verified)
-    read: investigation --workspace WORKSPACE --case case-lq5 source read src-1xh --whole
-  obs-1gt r1 via causal_test.reversal (cites)  [active / active / current]  title [authored_data]: "obs obs-1gt"
+    read: investigation --workspace WORKSPACE --case case-16x source read src-14y --whole
+  obs-11t r1 via causal_test.reversal (cites)  [active / active / current]  title [authored_data]: "obs obs-11t"
     cites "revert-run.json" the whole file (no quote; selector verified)
-    read: investigation --workspace WORKSPACE --case case-lq5 source read src-28p --whole
-  obs-6xs r1 via support_refs (cites)  [active / active / current]  title [authored_data]: "The slow trace records a 28-second callback wait."
+    read: investigation --workspace WORKSPACE --case case-16x source read src-s0i --whole
+  obs-20s r1 via support_refs (cites)  [active / active / current]  title [authored_data]: "The slow trace records a 28-second callback wait."
     cites "trace-slow.json" line 16 (quote verified)
-    read: investigation --workspace WORKSPACE --case case-lq5 source read src-1q3 --lines 16
-  rev-288 r1 via review_ref (cites)  [submitted / submitted / current]  title [authored_data]: "Read the retained captures for the control, toggle, and reversal."  inherited trust untrusted_external
-  rev-1aw r1 via reviewed_by (cited_by)  [submitted / submitted / current]  title [authored_data]: "Read each audit finding against the validated conclusion's captures and their recorded fields."  inherited trust untrusted_external
-    art-15v r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
-      read: investigation --workspace WORKSPACE --case case-lq5 source read art-15v --whole
-    run-37n r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-37n"
-    art-2rk r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
-      read: investigation --workspace WORKSPACE --case case-lq5 source read art-2rk --whole
-    run-11x r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-11x"
-    art-bpx r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
-      read: investigation --workspace WORKSPACE --case case-lq5 source read art-bpx --whole
-    run-277 r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-277"
+    read: investigation --workspace WORKSPACE --case case-16x source read src-k2v --lines 16
+  rev-3js r1 via review_ref (cites)  [submitted / submitted / current]  title [authored_data]: "Read the retained captures for the control, toggle, and reversal."  inherited trust untrusted_external
+  rev-20c r1 via reviewed_by (cited_by)  [submitted / submitted / current]  title [authored_data]: "Read each audit finding against the validated conclusion's captures and their recorded fields."  inherited trust untrusted_external
+    art-256 r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
+      read: investigation --workspace WORKSPACE --case case-16x source read art-256 --whole
+    run-3kg r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-3kg"
+    art-2yd r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
+      read: investigation --workspace WORKSPACE --case case-16x source read art-2yd --whole
+    run-muv r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-muv"
+    art-21e r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
+      read: investigation --workspace WORKSPACE --case case-16x source read art-21e --whole
+    run-1qa r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-1qa"
 Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
-Omitted for budget: 4 node(s). Read all: investigation --workspace WORKSPACE --case case-lq5 explain concl-1mg --depth 6 --max-nodes 48 --max-bytes 38163 --snapshot 30 --head-hash sha256:d974fabc922c2f334636760a7a6b93f225376db3c9b880125bd48e342bd59ed7
+Omitted for budget: 4 node(s). Read all: investigation --workspace WORKSPACE --case case-16x explain concl-17i --depth 6 --max-nodes 48 --max-bytes 38163 --snapshot 30 --head-hash sha256:77a7afc558e213374800f3e1422bdc3ea6776f8903963249d3b67420164407f4
 
-$ investigation explain concl-3d7
-concl-3d7 r1  [candidate / candidate / current]  title [authored_data]: "Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts."  inherited trust untrusted_external
-  Confirms: hyp-8vd "A checked-out connection is held during the asynchronous wait." (still open, a causal factor)
+$ investigation explain concl-6xs
+concl-6xs r1  [candidate / candidate / current]  title [authored_data]: "Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts."  inherited trust untrusted_external
+  Confirms: hyp-3cz "A checked-out connection is held during the asynchronous wait." (still open, a causal factor)
     Because: no current assessment supports it
-  Named against it, not ruled out: hyp-8aq "Scheduler delay alone accounts for the connection-hold overshoot." (still open)
-  Would change it: "The failure persists with the supposed factor isolated." (falsifier of hyp-8vd)
-  hyp-8aq r1 via contradiction_refs (cites)  [proposed / proposed / current]  title [authored_data]: "Scheduler delay alone accounts for the connection-hold overshoot."  inherited trust unknown
-  hyp-8vd r1 via causal_factors.hypothesis_ref (cites)  [proposed / proposed / current]  title [authored_data]: "A checked-out connection is held during the asynchronous wait."  inherited trust unknown
-  obs-3rs r1 via causal_test.baseline (cites)  [active / active / current]  title [authored_data]: "obs obs-3rs"
+  Named against it, not ruled out: hyp-20y "Scheduler delay alone accounts for the connection-hold overshoot." (still open)
+  Would change it: "The failure persists with the supposed factor isolated." (falsifier of hyp-3cz)
+  hyp-20y r1 via contradiction_refs (cites)  [proposed / proposed / current]  title [authored_data]: "Scheduler delay alone accounts for the connection-hold overshoot."  inherited trust unknown
+  hyp-3cz r1 via causal_factors.hypothesis_ref (cites)  [proposed / proposed / current]  title [authored_data]: "A checked-out connection is held during the asynchronous wait."  inherited trust unknown
+  obs-3ns r1 via causal_test.baseline (cites)  [active / active / current]  title [authored_data]: "obs obs-3ns"
     cites "trace-slow.json" the whole file (no quote; selector verified)
-    read: investigation --workspace WORKSPACE --case case-lq5 source read src-1q3 --whole
-  obs-it8 r1 via causal_test.treatment (cites)  [active / active / current]  title [authored_data]: "obs obs-it8"
+    read: investigation --workspace WORKSPACE --case case-16x source read src-k2v --whole
+  obs-3d8 r1 via causal_test.treatment (cites)  [active / active / current]  title [authored_data]: "obs obs-3d8"
     cites "scheduler-only-test.json" the whole file (no quote; selector verified)
-    read: investigation --workspace WORKSPACE --case case-lq5 source read src-sp4 --whole
-  obs-1gt r1 via causal_test.reversal (cites)  [active / active / current]  title [authored_data]: "obs obs-1gt"
+    read: investigation --workspace WORKSPACE --case case-16x source read src-qpu --whole
+  obs-11t r1 via causal_test.reversal (cites)  [active / active / current]  title [authored_data]: "obs obs-11t"
     cites "revert-run.json" the whole file (no quote; selector verified)
-    read: investigation --workspace WORKSPACE --case case-lq5 source read src-28p --whole
-    art-15v r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
-      read: investigation --workspace WORKSPACE --case case-lq5 source read art-15v --whole
-    run-37n r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-37n"
-    art-1jt r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
-      read: investigation --workspace WORKSPACE --case case-lq5 source read art-1jt --whole
-    run-wxp r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-wxp"
-    art-bpx r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
-      read: investigation --workspace WORKSPACE --case case-lq5 source read art-bpx --whole
-    run-277 r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-277"
-      src-1q3 r1 via source (cites)  [recorded / recorded / current]  title [authored_data]: "trace-slow.json"
-      src-sp4 r1 via source (cites)  [recorded / recorded / current]  title [authored_data]: "scheduler-only-test.json"
-      src-28p r1 via source (cites)  [recorded / recorded / current]  title [authored_data]: "revert-run.json"
+    read: investigation --workspace WORKSPACE --case case-16x source read src-s0i --whole
+    art-256 r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
+      read: investigation --workspace WORKSPACE --case case-16x source read art-256 --whole
+    run-3kg r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-3kg"
+    art-1f2 r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
+      read: investigation --workspace WORKSPACE --case case-16x source read art-1f2 --whole
+    run-1vo r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-1vo"
+    art-21e r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
+      read: investigation --workspace WORKSPACE --case case-16x source read art-21e --whole
+    run-1qa r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-1qa"
+      src-k2v r1 via source (cites)  [recorded / recorded / current]  title [authored_data]: "trace-slow.json"
+      src-qpu r1 via source (cites)  [recorded / recorded / current]  title [authored_data]: "scheduler-only-test.json"
+      src-s0i r1 via source (cites)  [recorded / recorded / current]  title [authored_data]: "revert-run.json"
 Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
 

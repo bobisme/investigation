@@ -317,8 +317,9 @@ fn registered_conditions_match_their_constants() {
     // check does not read, so the check keeps its version. slice-gaps.v3
     // (ADR 0031) added the finishing rules and changed none of these three;
     // nor did slice-gaps.v4 (ADR 0033), which changed review.stale_read_set
-    // and the collection stall.
-    assert_eq!(GAP_RULE_VERSION, "slice-gaps.v4");
+    // and the collection stall, nor slice-gaps.v5 (bn-3ski), which stops the
+    // amend steps of an answer a current review supports.
+    assert_eq!(GAP_RULE_VERSION, "slice-gaps.v5");
     assert!(gap_rule(HARD_CELL_MISSING).is_some());
     assert!(gap_rule(HARD_CELL_UNKNOWN).is_some());
     let stall = registry

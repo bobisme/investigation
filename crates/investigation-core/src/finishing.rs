@@ -404,6 +404,11 @@ struct Draft {
 }
 
 impl Draft {
+    /// A ready step that validates an answer on the review that supports it.
+    fn validates_on_review(&self) -> bool {
+        self.ready && self.rule_id == REVIEW_READY && self.operation == "conclusion.validate"
+    }
+
     fn into_step(self, position: usize) -> FinishingStep {
         FinishingStep {
             position,
@@ -808,7 +813,10 @@ impl Plan {
         }
         let mut steps = Vec::new();
         facts.plan(&mut steps);
-        steps.sort_by_key(|a| (a.step, a.sort));
+        // In the order of the work, except that validating an answer on a
+        // current review that supports it leads (bn-3ski): any other step
+        // can wait for it, and an amend first would make the review stale.
+        steps.sort_by_key(|a| (!a.validates_on_review(), a.step, a.sort));
         Self {
             status: FinishingStatus::Draft,
             answers,
@@ -894,11 +902,14 @@ impl Case<'_> {
             let support = refs_of(&conclusion.body, "support_refs");
 
             // 1. An explanation it confirms that no assessment supports.
-            // Steps 1 and 3 are advice on what the answer says: once a review
+            // Steps 1 to 3 are advice on what the answer says: once a review
             // validated it as it stands, amending it would undo that, so they
-            // stop.
+            // stop. So they do once a current review supports it (bn-3ski):
+            // an amend would make that review stale, so validating on it
+            // leads.
             let validated = status_of(conclusion) == "validated";
-            if !validated
+            let supported = validated || self.supporting_review(conclusion).is_some();
+            if !supported
                 && !account.confirmed.is_empty()
                 && account
                     .confirmed
@@ -959,7 +970,7 @@ impl Case<'_> {
             // 2. Live explanations of its question it does not address. A
             // validated answer is not asked to amend (as for 1 and 3); a
             // contradicted rival is still disposed of on its own (2b).
-            let unaddressed: Vec<&Record> = if validated {
+            let unaddressed: Vec<&Record> = if supported {
                 vec![]
             } else if account.confirmed.is_empty() {
                 // No confirmed explanation names the question: when one
@@ -1058,7 +1069,7 @@ impl Case<'_> {
             }
 
             // 3. Nothing would change it.
-            if !validated && account.would_change.is_empty() {
+            if !supported && account.would_change.is_empty() {
                 let concl = id.to_string();
                 steps.push(Draft {
                     review_routes: None,
@@ -1348,7 +1359,7 @@ impl Case<'_> {
                     let (summary, commands) = match &review_id {
                         Some(review) => (
                             format!(
-                                "Conclusion {id} is ready for review and review {review} supports it: validate it on that review."
+                                "Conclusion {id} is ready for review and review {review} supports it: validate it on that review before any amend, which would make the review stale."
                             ),
                             vec![validate(review)],
                         ),

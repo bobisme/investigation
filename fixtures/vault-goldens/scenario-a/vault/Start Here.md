@@ -1,5 +1,5 @@
 ---
-inv_generation: "gen_792d23f6ab3b6d8926b1a520e143b73f0dafac71c2c1a4a7517204570112c523"
+inv_generation: "gen_5233c078195081d3208cbdb8800c2f7729e0e0c6d3dfdceac94dcb14ff2f63c5"
 ---
 # Start Here
 
@@ -14,7 +14,7 @@ This vault is a read-only view of the Investigation workspace that contains it. 
 
 ## Projection health
 
-- Generation: `gen_792d23f6ab3b6d8926b1a520e143b73f0dafac71c2c1a4a7517204570112c523` (the `inv_generation` property of this note)
+- Generation: `gen_5233c078195081d3208cbdb8800c2f7729e0e0c6d3dfdceac94dcb14ff2f63c5` (the `inv_generation` property of this note)
 - State: complete. A render publishes this note after every case note, so the notes it links to reflect the case heads listed below.
 - Drift: none identified when this note was written.
 - Each case note names the case head its exact content was rendered at, in `inv_render_sequence` and `inv_snapshot`. A render rewrites only the notes whose content changed, so a note that later commits left unchanged keeps an older sequence than its case's below. While a render runs, notes can briefly mix generations; once it completes, every note is one that render confirmed.
@@ -41,9 +41,27 @@ Run the commands listed under each case in a terminal, in the workspace folder (
 
 2 cases, in case ID order.
 
-- [[Cases/case-3b8/Overview|Was a matched production sample available?]]
-  - Case ID: `case-3b8`
-  - Last committed snapshot: sequence 2, head `sha256:d75193e0bb31e0a1df2667c7b8a89384069632faa1db34ba168a9fa42f9d3786`
+- [[Cases/case-16x/Overview|Why does the synthetic lookup stall?]]
+  - Case ID: `case-16x`
+  - Last committed snapshot: sequence 30, head `sha256:77a7afc558e213374800f3e1422bdc3ea6776f8903963249d3b67420164407f4`
+  - Current answer: [[Cases/case-16x/Conclusions/concl-17i|Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.]], effective `validated`
+  - Case freshness: `current`
+  - Focus: explanation
+  - Pending questions (2):
+    - [[Cases/case-16x/Questions/q-3lz|Which factor explains the connection-hold overshoot in the retained workload?]]: `open`
+    - [[Cases/case-16x/Questions/q-tnk|Does the scheduler add to the connection hold under a compatible build?]]: `open`
+  - Outstanding reviews: none identified
+  - Unresolved blindspot reviews (1):
+    - [[Cases/case-16x/Reviews/rev-20c|Read each audit finding against the validated conclusion's captures and their recorded fields.]]: verdict `gaps_identified`, freshness `current`
+  - Retrospectives (1):
+    - [[Cases/case-16x/Retrospectives/retro-2ye|Retrospective at sequence 29]]: freshness `current`
+  - Resume:
+    - `investigation --case case-16x brief --format json`
+    - `investigation --case case-16x gaps list --format json`
+
+- [[Cases/case-2b2/Overview|Was a matched production sample available?]]
+  - Case ID: `case-2b2`
+  - Last committed snapshot: sequence 2, head `sha256:8c197c860abdb3a7df68d37e005b82bfbd71c47b5d17e625bf72e5d528eb1d4c`
   - Current answer: no conclusion or decision recorded yet
   - Case freshness: `current`
   - Focus: research
@@ -52,23 +70,5 @@ Run the commands listed under each case in a terminal, in the workspace folder (
   - Unresolved blindspot reviews: none identified
   - Retrospectives: none identified
   - Resume:
-    - `investigation --case case-3b8 brief --format json`
-    - `investigation --case case-3b8 gaps list --format json`
-
-- [[Cases/case-lq5/Overview|Why does the synthetic lookup stall?]]
-  - Case ID: `case-lq5`
-  - Last committed snapshot: sequence 30, head `sha256:d974fabc922c2f334636760a7a6b93f225376db3c9b880125bd48e342bd59ed7`
-  - Current answer: [[Cases/case-lq5/Conclusions/concl-1mg|Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.]], effective `validated`
-  - Case freshness: `current`
-  - Focus: explanation
-  - Pending questions (2):
-    - [[Cases/case-lq5/Questions/q-3e1|Which factor explains the connection-hold overshoot in the retained workload?]]: `open`
-    - [[Cases/case-lq5/Questions/q-6oh|Does the scheduler add to the connection hold under a compatible build?]]: `open`
-  - Outstanding reviews: none identified
-  - Unresolved blindspot reviews (1):
-    - [[Cases/case-lq5/Reviews/rev-1aw|Read each audit finding against the validated conclusion's captures and their recorded fields.]]: verdict `gaps_identified`, freshness `current`
-  - Retrospectives (1):
-    - [[Cases/case-lq5/Retrospectives/retro-12w|Retrospective at sequence 29]]: freshness `current`
-  - Resume:
-    - `investigation --case case-lq5 brief --format json`
-    - `investigation --case case-lq5 gaps list --format json`
+    - `investigation --case case-2b2 brief --format json`
+    - `investigation --case case-2b2 gaps list --format json`

@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v14 -->
+<!-- inv.agent-instructions.v15 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -88,8 +88,9 @@ goes in the batch that records it, as `s2: source add FILE`, quoted with
 `--source @s2`. Start a line with a label such as `o1:` and name
 that item in later lines, and in later batches of the case, as `@o1`. Name
 the source lines an observation rests on with `--lines 12` or `--lines 12-14`,
-as `source read` numbers them: the CLI records their exact text as the quote,
-so do not copy it. `--quote` is for a span inside a line:
+as `source read` numbers them, and repeat `--lines` when it rests on several
+ranges of one source (`--lines 3 --lines 9-10`): the CLI records their exact
+text as the quotes, so do not copy it. `--quote` is for a span inside a line:
 
 ```
 investigation --workspace ./casework batch - <<'EOF'
