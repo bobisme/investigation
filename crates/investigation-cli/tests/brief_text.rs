@@ -140,7 +140,15 @@ fn scenario_a() -> (tempfile::TempDir, PathBuf, String) {
         .unwrap()
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
         .collect();
+    // The case with the most events: the scenario's main case, whatever its
+    // random ID.
     cases.sort();
+    cases.sort_by_key(|case| {
+        std::cmp::Reverse(
+            fs::read_dir(workspace.join("state/cases").join(case).join("events"))
+                .map_or(0, Iterator::count),
+        )
+    });
     (directory, workspace, cases.remove(0))
 }
 

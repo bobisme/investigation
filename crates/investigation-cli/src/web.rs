@@ -845,7 +845,8 @@ pub(crate) fn gather(root: &std::path::Path, case: Id) -> Result<Reads, Failure>
         let id = id.to_string();
         // A record show refuses (a restricted one) is left out, as the page
         // would show nothing of it.
-        if let Ok(shown) = crate::show_pinned(&mut store, &pinned, case, &id, ViewDepth::Full, None)
+        if let Ok(shown) =
+            crate::show_pinned(&mut store, &pinned, case, &id, ViewDepth::Full, None, false)
         {
             records.insert(id, shown.value);
         }
@@ -873,6 +874,7 @@ pub(crate) fn gather(root: &std::path::Path, case: Id) -> Result<Reads, Failure>
                 id,
                 ViewDepth::Full,
                 Some(revision),
+                false,
             ) {
                 history.insert(key, old.value);
             }

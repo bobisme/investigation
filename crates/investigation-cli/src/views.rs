@@ -394,6 +394,35 @@ pub fn show_record_revision(
     Ok(view)
 }
 
+/// Evidence references a view of a Conclusion or Decision lists; the rest
+/// are counted in `omitted_evidence_refs`, and `show ID --depth full --all`
+/// lists them all (bn-1m4q).
+pub(crate) const SHOWN_EVIDENCE: usize = 16;
+
+/// The evidence of a Conclusion or Decision: the exact links of the shown
+/// revision, then its current basis. Current promotion can reject a stale
+/// basis; the exact links still let a reviewer trace its historical evidence.
+pub(crate) fn basis_evidence(replay: &CaseReplay, record: &Record) -> Vec<RevisionRef> {
+    let field = match record.header.id.kind() {
+        Kind::Decision => "evidence_refs",
+        _ => "support_refs",
+    };
+    let recorded = record.body[field].as_array().into_iter().flatten();
+    let current = review_ops::required_read_set(&replay.state, record).unwrap_or_default();
+    let mut seen = std::collections::BTreeSet::new();
+    recorded
+        .filter_map(|value| serde_json::from_value::<RevisionRef>(value.clone()).ok())
+        .chain(current)
+        .filter(|reference| {
+            matches!(
+                reference.id.kind(),
+                Kind::Observation | Kind::Assessment | Kind::Comparison | Kind::Artifact
+            ) && replay.state.revision(*reference).is_some()
+                && seen.insert((reference.id, reference.revision))
+        })
+        .collect()
+}
+
 /// Project one record of `replay`. `today` is the current head for a read
 /// pinned to an earlier snapshot: classification is always today's.
 pub(crate) fn project_record(
@@ -705,34 +734,14 @@ pub(crate) fn project_record(
             );
         }
         if matches!(record.header.id.kind(), Kind::Decision | Kind::Conclusion) {
-            let field = match record.header.id.kind() {
-                Kind::Decision => "evidence_refs",
-                _ => "support_refs",
-            };
-            // Current promotion can reject a stale basis. The exact links of the
-            // displayed revision still let a reviewer trace its historical evidence.
-            let recorded = record.body[field].as_array().into_iter().flatten();
-            let current = review_ops::required_read_set(&replay.state, record).unwrap_or_default();
-            let mut seen = std::collections::BTreeSet::new();
-            let evidence: Vec<_> = recorded
-                .filter_map(|value| serde_json::from_value::<RevisionRef>(value.clone()).ok())
-                .chain(current)
-                .filter(|reference| {
-                    matches!(
-                        reference.id.kind(),
-                        Kind::Observation | Kind::Assessment | Kind::Comparison | Kind::Artifact
-                    ) && replay.state.revision(*reference).is_some()
-                        && seen.insert((reference.id, reference.revision))
-                })
-                .collect();
-            let maximum = 16;
+            let evidence = basis_evidence(replay, record);
             out.insert(
                 "evidence_refs".into(),
-                json!(evidence.iter().take(maximum).collect::<Vec<_>>()),
+                json!(evidence.iter().take(SHOWN_EVIDENCE).collect::<Vec<_>>()),
             );
             out.insert(
                 "omitted_evidence_refs".into(),
-                json!(evidence.len().saturating_sub(maximum)),
+                json!(evidence.len().saturating_sub(SHOWN_EVIDENCE)),
             );
         }
     }

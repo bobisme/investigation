@@ -1,75 +1,75 @@
-$ investigation explain dec-1wd
-dec-1wd r3  [superseded / superseded / needs_review]  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"  inherited trust untrusted_external
-  opt-11q r2 via choice.option_ref (cites)  [eligible / eligible / current]  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"  inherited trust unknown
-  crit-21d r2 via hard_conditions.criterion_ref (cites)  [active / active / current]  title [authored_data]: "Recovery time after acknowledged enqueue"  inherited trust unknown
-  crit-2fy r1 via hard_conditions.criterion_ref (cites)  [active / active / current]  title [authored_data]: "No acknowledged job is lost"  inherited trust unknown
-  asm-2jd r1 via reversal_conditions.assumption_ref (cites)  [unassessed / unassessed / current]  title [authored_data]: "asm asm-2jd"  inherited trust unknown
-  crit-2wm r1 via reversal_conditions.criterion_ref (cites)  [active / active / current]  title [authored_data]: "Operational cost estimate"  inherited trust unknown
-  cmp-1z7 r1 via reversal_conditions.comparison_ref (cites)  [current / recorded / current]  title [authored_data]: "No measured cost"  inherited trust unknown
-  opt-2g3 r2 via reversal_conditions.option_ref (cites)  [eligible / eligible / current]  title [authored_data]: "Adopt managed queue"  inherited trust unknown
-  opt-3ex r2 via compared_alternatives (cites)  [eligible / eligible / current]  title [authored_data]: "Run dedicated broker"  inherited trust unknown
-  cmp-1cu r1 via comparison_refs (cites)  [needs_review / recorded / needs_review]  title [authored_data]: "110 seconds is below the 300-second threshold"  inherited trust untrusted_external
-  cmp-38t r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Do not infer a pass"  inherited trust unknown
-  cmp-1xo r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Author preference is not a measured result"  inherited trust unknown
-  cmp-2cc r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Author preference is not a measured result"  inherited trust unknown
-  cmp-3ag r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Author preference is not a measured result"  inherited trust unknown
-  cmp-2uz r1 via comparison_refs (cites)  [needs_review / recorded / needs_review]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
-  cmp-36w r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
-  cmp-18u r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Estimated cost is not measured cost"  inherited trust unknown
-  cmp-1ip r1 via comparison_refs (cites)  [needs_review / recorded / needs_review]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
-  cmp-3t2 r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
-  cmp-3qd r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Estimated cost is not measured cost"  inherited trust unknown
-  cmp-1uy r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Recorded as a scoped comparison, not a universal ranking"  inherited trust untrusted_external
+$ investigation explain dec-11o
+dec-11o r1  [proposed / proposed / needs_review]  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"  inherited trust untrusted_external
+  opt-3ik r2 via choice.option_ref (cites)  [eligible / eligible / current]  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"  inherited trust unknown
+  crit-vib r2 via hard_conditions.criterion_ref (cites)  [active / active / current]  title [authored_data]: "Recovery time after acknowledged enqueue"  inherited trust unknown
+  crit-1az r1 via hard_conditions.criterion_ref (cites)  [active / active / current]  title [authored_data]: "No acknowledged job is lost"  inherited trust unknown
+  asm-10c r1 via reversal_conditions.assumption_ref (cites)  [unassessed / unassessed / current]  title [authored_data]: "asm asm-10c"  inherited trust unknown
+  crit-fhx r1 via reversal_conditions.criterion_ref (cites)  [active / active / current]  title [authored_data]: "Operational cost estimate"  inherited trust unknown
+  cmp-2oq r1 via reversal_conditions.comparison_ref (cites)  [current / recorded / current]  title [authored_data]: "No measured cost"  inherited trust unknown
+  opt-3os r2 via reversal_conditions.option_ref (cites)  [eligible / eligible / current]  title [authored_data]: "Adopt managed queue"  inherited trust unknown
+  opt-u5f r2 via compared_alternatives (cites)  [eligible / eligible / current]  title [authored_data]: "Run dedicated broker"  inherited trust unknown
+  cmp-2tn r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Do not infer a pass"  inherited trust unknown
+  cmp-76l r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Author preference is not a measured result"  inherited trust unknown
+  cmp-edf r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Author preference is not a measured result"  inherited trust unknown
+  cmp-lj8 r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Author preference is not a measured result"  inherited trust unknown
+  cmp-2ax r1 via comparison_refs (cites)  [needs_review / recorded / needs_review]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
+  cmp-1fk r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
+  cmp-16d r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Estimated cost is not measured cost"  inherited trust unknown
+  cmp-17o r1 via comparison_refs (cites)  [needs_review / recorded / needs_review]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
+  cmp-20r r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
+  cmp-229 r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Estimated cost is not measured cost"  inherited trust unknown
+  cmp-1vv r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Recorded as a scoped comparison, not a universal ranking"  inherited trust untrusted_external
+  cmp-qac r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Recorded as a scoped comparison, not a universal ranking"  inherited trust untrusted_external
 Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
-Omitted for budget: 14 node(s). Read all: investigation --workspace WORKSPACE --case case-cvc explain dec-1wd --depth 6 --max-nodes 48 --max-bytes 59495 --snapshot 46 --head-hash sha256:ea6b05bf351a15d071c648621f34d6f92ea326b8e7115ed7f89340eaff2a3e38
+Omitted for budget: 11 node(s). Read all: investigation --workspace WORKSPACE --case case-1ji explain dec-11o --depth 6 --max-nodes 48 --max-bytes 53454 --snapshot 46 --head-hash sha256:b81946608a088545508a1e5981ad19225018d3fbfb59580440b1236dc411c866
 
-$ investigation explain dec-21j
-dec-21j r1  [proposed / proposed / needs_review]  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"  inherited trust untrusted_external
-  opt-11q r2 via choice.option_ref (cites)  [eligible / eligible / current]  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"  inherited trust unknown
-  asm-2jd r1 via reversal_conditions.assumption_ref (cites)  [unassessed / unassessed / current]  title [authored_data]: "asm asm-2jd"  inherited trust unknown
-  crit-2wm r1 via reversal_conditions.criterion_ref (cites)  [active / active / current]  title [authored_data]: "Operational cost estimate"  inherited trust unknown
-  cmp-1z7 r1 via reversal_conditions.comparison_ref (cites)  [current / recorded / current]  title [authored_data]: "No measured cost"  inherited trust unknown
-  opt-2g3 r2 via reversal_conditions.option_ref (cites)  [eligible / eligible / current]  title [authored_data]: "Adopt managed queue"  inherited trust unknown
-  opt-3ex r2 via compared_alternatives (cites)  [eligible / eligible / current]  title [authored_data]: "Run dedicated broker"  inherited trust unknown
-  cmp-1cu r1 via comparison_refs (cites)  [needs_review / recorded / needs_review]  title [authored_data]: "110 seconds is below the 300-second threshold"  inherited trust untrusted_external
-  cmp-38t r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Do not infer a pass"  inherited trust unknown
-  cmp-1xo r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Author preference is not a measured result"  inherited trust unknown
-  cmp-2cc r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Author preference is not a measured result"  inherited trust unknown
-  cmp-3ag r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Author preference is not a measured result"  inherited trust unknown
-  cmp-2uz r1 via comparison_refs (cites)  [needs_review / recorded / needs_review]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
-  cmp-36w r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
-  cmp-18u r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Estimated cost is not measured cost"  inherited trust unknown
-  cmp-1ip r1 via comparison_refs (cites)  [needs_review / recorded / needs_review]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
-  cmp-3t2 r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
-  cmp-3qd r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Estimated cost is not measured cost"  inherited trust unknown
-  cmp-1uy r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Recorded as a scoped comparison, not a universal ranking"  inherited trust untrusted_external
-  cmp-9nd r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Recorded as a scoped comparison, not a universal ranking"  inherited trust untrusted_external
-  cmp-341 r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Recorded as a scoped comparison, not a universal ranking"  inherited trust untrusted_external
+$ investigation explain dec-37r
+dec-37r r1  [proposed / proposed / needs_review]  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"  inherited trust untrusted_external
+  opt-3ik r2 via choice.option_ref (cites)  [eligible / eligible / current]  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"  inherited trust unknown
+  asm-10c r1 via reversal_conditions.assumption_ref (cites)  [unassessed / unassessed / current]  title [authored_data]: "asm asm-10c"  inherited trust unknown
+  crit-fhx r1 via reversal_conditions.criterion_ref (cites)  [active / active / current]  title [authored_data]: "Operational cost estimate"  inherited trust unknown
+  cmp-2oq r1 via reversal_conditions.comparison_ref (cites)  [current / recorded / current]  title [authored_data]: "No measured cost"  inherited trust unknown
+  opt-3os r2 via reversal_conditions.option_ref (cites)  [eligible / eligible / current]  title [authored_data]: "Adopt managed queue"  inherited trust unknown
+  opt-u5f r2 via compared_alternatives (cites)  [eligible / eligible / current]  title [authored_data]: "Run dedicated broker"  inherited trust unknown
+  cmp-1vl r1 via comparison_refs (cites)  [needs_review / recorded / needs_review]  title [authored_data]: "110 seconds is below the 300-second threshold"  inherited trust untrusted_external
+  cmp-2tn r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Do not infer a pass"  inherited trust unknown
+  cmp-76l r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Author preference is not a measured result"  inherited trust unknown
+  cmp-edf r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Author preference is not a measured result"  inherited trust unknown
+  cmp-lj8 r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Author preference is not a measured result"  inherited trust unknown
+  cmp-2ax r1 via comparison_refs (cites)  [needs_review / recorded / needs_review]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
+  cmp-1fk r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
+  cmp-16d r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Estimated cost is not measured cost"  inherited trust unknown
+  cmp-17o r1 via comparison_refs (cites)  [needs_review / recorded / needs_review]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
+  cmp-20r r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
+  cmp-229 r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Estimated cost is not measured cost"  inherited trust unknown
+  cmp-1vv r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Recorded as a scoped comparison, not a universal ranking"  inherited trust untrusted_external
+  cmp-qac r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Recorded as a scoped comparison, not a universal ranking"  inherited trust untrusted_external
+  cmp-3j6 r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Recorded as a scoped comparison, not a universal ranking"  inherited trust untrusted_external
 Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
-Omitted for budget: 13 node(s). Read all: investigation --workspace WORKSPACE --case case-cvc explain dec-21j --depth 6 --max-nodes 48 --max-bytes 57287 --snapshot 46 --head-hash sha256:ea6b05bf351a15d071c648621f34d6f92ea326b8e7115ed7f89340eaff2a3e38
+Omitted for budget: 13 node(s). Read all: investigation --workspace WORKSPACE --case case-1ji explain dec-37r --depth 6 --max-nodes 48 --max-bytes 57287 --snapshot 46 --head-hash sha256:b81946608a088545508a1e5981ad19225018d3fbfb59580440b1236dc411c866
 
-$ investigation explain dec-2hn
-dec-2hn r1  [proposed / proposed / needs_review]  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"  inherited trust untrusted_external
-  opt-11q r2 via choice.option_ref (cites)  [eligible / eligible / current]  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"  inherited trust unknown
-  crit-21d r2 via hard_conditions.criterion_ref (cites)  [active / active / current]  title [authored_data]: "Recovery time after acknowledged enqueue"  inherited trust unknown
-  crit-2fy r1 via hard_conditions.criterion_ref (cites)  [active / active / current]  title [authored_data]: "No acknowledged job is lost"  inherited trust unknown
-  asm-2jd r1 via reversal_conditions.assumption_ref (cites)  [unassessed / unassessed / current]  title [authored_data]: "asm asm-2jd"  inherited trust unknown
-  crit-2wm r1 via reversal_conditions.criterion_ref (cites)  [active / active / current]  title [authored_data]: "Operational cost estimate"  inherited trust unknown
-  cmp-1z7 r1 via reversal_conditions.comparison_ref (cites)  [current / recorded / current]  title [authored_data]: "No measured cost"  inherited trust unknown
-  opt-2g3 r2 via reversal_conditions.option_ref (cites)  [eligible / eligible / current]  title [authored_data]: "Adopt managed queue"  inherited trust unknown
-  opt-3ex r2 via compared_alternatives (cites)  [eligible / eligible / current]  title [authored_data]: "Run dedicated broker"  inherited trust unknown
-  cmp-38t r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Do not infer a pass"  inherited trust unknown
-  cmp-1xo r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Author preference is not a measured result"  inherited trust unknown
-  cmp-2cc r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Author preference is not a measured result"  inherited trust unknown
-  cmp-3ag r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Author preference is not a measured result"  inherited trust unknown
-  cmp-2uz r1 via comparison_refs (cites)  [needs_review / recorded / needs_review]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
-  cmp-36w r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
-  cmp-18u r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Estimated cost is not measured cost"  inherited trust unknown
-  cmp-1ip r1 via comparison_refs (cites)  [needs_review / recorded / needs_review]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
-  cmp-3t2 r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
-  cmp-3qd r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Estimated cost is not measured cost"  inherited trust unknown
-  cmp-1uy r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Recorded as a scoped comparison, not a universal ranking"  inherited trust untrusted_external
-  cmp-9nd r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Recorded as a scoped comparison, not a universal ranking"  inherited trust untrusted_external
+$ investigation explain dec-ksk
+dec-ksk r3  [superseded / superseded / needs_review]  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"  inherited trust untrusted_external
+  opt-3ik r2 via choice.option_ref (cites)  [eligible / eligible / current]  title [authored_data]: "Retain database-backed queue (do-nothing baseline)"  inherited trust unknown
+  crit-vib r2 via hard_conditions.criterion_ref (cites)  [active / active / current]  title [authored_data]: "Recovery time after acknowledged enqueue"  inherited trust unknown
+  crit-1az r1 via hard_conditions.criterion_ref (cites)  [active / active / current]  title [authored_data]: "No acknowledged job is lost"  inherited trust unknown
+  asm-10c r1 via reversal_conditions.assumption_ref (cites)  [unassessed / unassessed / current]  title [authored_data]: "asm asm-10c"  inherited trust unknown
+  crit-fhx r1 via reversal_conditions.criterion_ref (cites)  [active / active / current]  title [authored_data]: "Operational cost estimate"  inherited trust unknown
+  cmp-2oq r1 via reversal_conditions.comparison_ref (cites)  [current / recorded / current]  title [authored_data]: "No measured cost"  inherited trust unknown
+  opt-3os r2 via reversal_conditions.option_ref (cites)  [eligible / eligible / current]  title [authored_data]: "Adopt managed queue"  inherited trust unknown
+  opt-u5f r2 via compared_alternatives (cites)  [eligible / eligible / current]  title [authored_data]: "Run dedicated broker"  inherited trust unknown
+  cmp-1vl r1 via comparison_refs (cites)  [needs_review / recorded / needs_review]  title [authored_data]: "110 seconds is below the 300-second threshold"  inherited trust untrusted_external
+  cmp-2tn r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Do not infer a pass"  inherited trust unknown
+  cmp-76l r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Author preference is not a measured result"  inherited trust unknown
+  cmp-edf r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Author preference is not a measured result"  inherited trust unknown
+  cmp-lj8 r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Author preference is not a measured result"  inherited trust unknown
+  cmp-2ax r1 via comparison_refs (cites)  [needs_review / recorded / needs_review]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
+  cmp-1fk r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
+  cmp-16d r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Estimated cost is not measured cost"  inherited trust unknown
+  cmp-17o r1 via comparison_refs (cites)  [needs_review / recorded / needs_review]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
+  cmp-20r r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Unknown is not a pass"  inherited trust unknown
+  cmp-229 r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Estimated cost is not measured cost"  inherited trust unknown
+  cmp-1vv r1 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "Recorded as a scoped comparison, not a universal ranking"  inherited trust untrusted_external
 Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
-Omitted for budget: 11 node(s). Read all: investigation --workspace WORKSPACE --case case-cvc explain dec-2hn --depth 6 --max-nodes 48 --max-bytes 53454 --snapshot 46 --head-hash sha256:ea6b05bf351a15d071c648621f34d6f92ea326b8e7115ed7f89340eaff2a3e38
+Omitted for budget: 14 node(s). Read all: investigation --workspace WORKSPACE --case case-1ji explain dec-ksk --depth 6 --max-nodes 48 --max-bytes 59495 --snapshot 46 --head-hash sha256:b81946608a088545508a1e5981ad19225018d3fbfb59580440b1236dc411c866
 

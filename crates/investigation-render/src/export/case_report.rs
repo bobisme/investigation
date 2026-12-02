@@ -102,7 +102,10 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// is one line each with a pointer to the decision record; the banner says
 /// "Both proposals", "Neither proposal" when it names every proposal, and
 /// what changed when a criterion's limit changed.
-pub const VERSION: &str = "inv.export.case-report.v15";
+/// v16 (bn-1m4q): a review that a later review by the same reviewer superseded (ADR
+/// 0033) says "Superseded by REV, a later review by the same reviewer." on
+/// its review line.
+pub const VERSION: &str = "inv.export.case-report.v16";
 
 /// The report's file name.
 pub const FILE: &str = "case-report.md";

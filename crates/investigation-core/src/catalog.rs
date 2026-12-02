@@ -1042,8 +1042,22 @@ const REVIEW_SUBMIT_ARGS: &[ShortcutArgument] = &[
         "examined",
         "examined",
         "ID",
-        "Evidence examined beyond the subject's basis (repeatable); added to the read set.",
+        "A record examined beyond the subject's basis (repeatable); added to the read set: an \
+         observation, assessment, artifact, source, run, comparison or conclusion, or a \
+         hypothesis or option weighed against the subject.",
         &["materials_examined"],
+        false,
+        true,
+    ),
+    flag(
+        "supersedes",
+        "supersedes",
+        "REV_ID",
+        "An earlier review of this subject by the same reviewer that this review replaces \
+         (repeatable). It stays in the case and reads superseded by this review; it raises no \
+         stale-read gap. A review that --answers an objection raised in the reviewer's earlier \
+         review supersedes that review without this flag.",
+        &["supersedes"],
         false,
         true,
     ),

@@ -61,7 +61,10 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError, records::refs};
 /// repeats that; the soft criteria's unknown-cell reasons fold into one
 /// line; an observation's quality and the objective's why it matters are
 /// shown.
-pub const VERSION: &str = "inv.export.decision-record.v10";
+/// v11 (bn-1m4q): a review that a later review by the same reviewer superseded (ADR
+/// 0033) says "Superseded by REV, a later review by the same reviewer." on
+/// its review line.
+pub const VERSION: &str = "inv.export.decision-record.v11";
 
 /// The record's file name.
 pub const FILE: &str = "decision-record.md";

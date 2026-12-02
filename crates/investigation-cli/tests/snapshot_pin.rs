@@ -28,7 +28,7 @@ mod fixtures;
 
 /// A Conclusion of the Scenario A case, cited by Observations of an
 /// Artifact.
-const CONCLUSION: &str = "concl-2sl";
+const CONCLUSION: &str = "concl-3d7";
 
 const BRIEF: &str = "handoff-brief.md";
 const OVERVIEW: &str = "handoff-overview.md";
@@ -90,7 +90,15 @@ fn scenario(root: &Path) -> (PathBuf, String) {
             name.split('.').next().unwrap().to_owned()
         })
         .collect();
+    // The case with the most events: the scenario's main case, whatever its
+    // random ID.
     cases.sort();
+    cases.sort_by_key(|case| {
+        std::cmp::Reverse(
+            fs::read_dir(workspace.join("state/cases").join(case).join("events"))
+                .map_or(0, Iterator::count),
+        )
+    });
     (workspace, cases[0].clone())
 }
 

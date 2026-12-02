@@ -580,7 +580,7 @@ fn the_finishing_steps_json_is_ordered_and_complete() {
     let next = json_of(cwd, &["next"]);
     let finishing = &next["finishing"];
     assert_eq!(finishing["schema_version"], "inv.finishing.v1");
-    assert_eq!(finishing["rule_version"], "slice-gaps.v3");
+    assert_eq!(finishing["rule_version"], "slice-gaps.v4");
     assert_eq!(finishing["status"], "draft");
     assert_eq!(finishing["answer_refs"][0]["id"], ids["c1"]);
     let steps = finishing["steps"].as_array().unwrap();

@@ -241,7 +241,7 @@ fn the_stall_rule_table_is_registered_everywhere_a_rule_must_be() {
     for rule in STALL_RULES {
         let described = gap_rule(rule).unwrap_or_else(|| panic!("{rule} is described"));
         assert_eq!(described.suggested_operation, None);
-        assert!(described.condition.contains("(stall.v1)"), "{rule}");
+        assert!(described.condition.contains("(stall.v2)"), "{rule}");
         assert!(GAP_RULE_TRIGGERS.contains(rule), "{rule}");
     }
     for operation in STALL_MOVE_OPERATIONS {

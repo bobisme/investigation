@@ -53,7 +53,10 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// "Runs that are not evidence"; an observation's quality is shown under
 /// it; the objective says why it matters; the banner wording of v15 of the
 /// case report.
-pub const VERSION: &str = "inv.export.analysis-report.v8";
+/// v9 (bn-1m4q): a review that a later review by the same reviewer superseded (ADR
+/// 0033) says "Superseded by REV, a later review by the same reviewer." on
+/// its review line.
+pub const VERSION: &str = "inv.export.analysis-report.v9";
 
 /// The report's file name.
 pub const FILE: &str = "analysis-report.md";

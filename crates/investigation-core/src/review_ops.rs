@@ -43,6 +43,20 @@ const EVIDENCE: &[Kind] = &[
     Kind::Comparison,
     Kind::Conclusion,
 ];
+/// What a validation review may name in `materials_examined`: the evidence
+/// kinds, and the hypotheses and options it weighed the subject against
+/// (bn-1m4q). Reading the rivals is part of a review.
+const EXAMINED: &[Kind] = &[
+    Kind::Observation,
+    Kind::Assessment,
+    Kind::Artifact,
+    Kind::Source,
+    Kind::Run,
+    Kind::Comparison,
+    Kind::Conclusion,
+    Kind::Hypothesis,
+    Kind::Option,
+];
 const SUBJECTS: &[Kind] = &[
     Kind::Case,
     Kind::Question,
@@ -71,6 +85,10 @@ pub struct ValidationReviewBody {
     pub caveats: Vec<String>,
     pub context_isolation: ContextIsolation,
     pub context: ReviewContext,
+    /// Earlier reviews of the subject by the same actor that this review
+    /// replaces (ADR 0033).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub supersedes: Vec<RevisionRef>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -1322,7 +1340,12 @@ fn normalized_read_set(
     for (index, reference) in supplied.iter().enumerate() {
         let path = format!("/read_set/{index}");
         let record = current(ctx.state(), target.header.case_id, *reference, &path)?;
-        if inactive(record) || by_id.insert(reference.id, *reference).is_some() {
+        // A rival the reviewer examined may have ended: reading a rejected
+        // or retired hypothesis, or a ruled-out option, is part of a review
+        // (bn-1m4q).
+        let ended_rival = matches!(reference.id.kind(), Kind::Hypothesis | Kind::Option)
+            && cited.contains(reference);
+        if (inactive(record) && !ended_rival) || by_id.insert(reference.id, *reference).is_some() {
             return Err(invalid(
                 &path,
                 "Use one current, active revision per record.",
@@ -1372,6 +1395,20 @@ fn normalized_read_set(
     Err(failure)
 }
 
+/// The earlier reviews a submission supersedes (ADR 0033): reviews of the
+/// same subject, recorded by the same actor, not superseded already.
+fn superseded_reviews(
+    ctx: &OperationContext<'_>,
+    named: &[Reference],
+    subject: Id,
+) -> Result<Vec<RevisionRef>, Failure> {
+    let named = refs(ctx, named, &[Kind::Review], "/supersedes")?;
+    let case = ctx.case_id().ok_or_else(integrity)?;
+    crate::review_supersession::check_named(ctx.state(), case, ctx.actor(), subject, &named)
+        .map_err(|(index, message)| gate(&format!("/supersedes/{index}"), &message))?;
+    Ok(named)
+}
+
 fn review_submit(payload: ReviewSubmit, ctx: &mut OperationContext<'_>) -> Result<(), Failure> {
     let detail = blindspot_detail(&payload);
     let independence = match &payload {
@@ -1404,6 +1441,7 @@ fn review_submit(payload: ReviewSubmit, ctx: &mut OperationContext<'_>) -> Resul
             context_isolation,
             context,
             objection_resolution,
+            supersedes,
         } => {
             let subject_ref = resolve(
                 ctx,
@@ -1411,6 +1449,7 @@ fn review_submit(payload: ReviewSubmit, ctx: &mut OperationContext<'_>) -> Resul
                 &[Kind::Conclusion, Kind::Decision, Kind::Comparison],
                 "/subject_ref",
             )?;
+            let supersedes = superseded_reviews(ctx, &supersedes, subject_ref.id)?;
             let target = current(
                 ctx.state(),
                 ctx.case_id().ok_or_else(integrity)?,
@@ -1434,7 +1473,7 @@ fn review_submit(payload: ReviewSubmit, ctx: &mut OperationContext<'_>) -> Resul
             }
             let mut required = required_read_set(ctx.state(), target)?;
             let materials_examined =
-                refs(ctx, &materials_examined, EVIDENCE, "/materials_examined")?;
+                refs(ctx, &materials_examined, EXAMINED, "/materials_examined")?;
             let objection_refs = refs(ctx, &objection_refs, &[Kind::Objection], "/objection_refs")?;
             for reference in &objection_refs {
                 let objection: ObjectionBody =
@@ -1466,8 +1505,15 @@ fn review_submit(payload: ReviewSubmit, ctx: &mut OperationContext<'_>) -> Resul
                 &required,
                 &cited,
             )?;
-            answered = objection_resolution
-                .map(|reason| (reason, objection_refs.clone(), materials_examined.clone()));
+            // The resolution rests on the evidence examined; the hypotheses
+            // and options read beside it are not evidence.
+            let evidence: Vec<RevisionRef> = materials_examined
+                .iter()
+                .filter(|reference| EVIDENCE.contains(&reference.id.kind()))
+                .copied()
+                .collect();
+            answered =
+                objection_resolution.map(|reason| (reason, objection_refs.clone(), evidence));
             encode(ValidationReviewBody {
                 kind: ReviewKind::Validation,
                 status: ReviewStatus::Submitted,
@@ -1483,6 +1529,7 @@ fn review_submit(payload: ReviewSubmit, ctx: &mut OperationContext<'_>) -> Resul
                 caveats,
                 context_isolation,
                 context,
+                supersedes,
             })?
         }
         ReviewSubmit::Blindspot {
@@ -1500,9 +1547,11 @@ fn review_submit(payload: ReviewSubmit, ctx: &mut OperationContext<'_>) -> Resul
             verdict,
             context_isolation,
             context,
+            supersedes,
             ..
         } => {
             let subject_ref = resolve(ctx, &subject_ref, SUBJECTS, "/subject_ref")?;
+            let supersedes = superseded_reviews(ctx, &supersedes, subject_ref.id)?;
             let target = current(
                 ctx.state(),
                 ctx.case_id().ok_or_else(integrity)?,
@@ -1534,13 +1583,17 @@ fn review_submit(payload: ReviewSubmit, ctx: &mut OperationContext<'_>) -> Resul
                 &[],
             )?;
             blindspot = Some(resolved);
-            json!({
+            let mut body = json!({
                 "kind": ReviewKind::Blindspot, "status": ReviewStatus::Submitted, "subject_ref": subject_ref,
                 "audited_snapshot": audited_snapshot, "read_set": read_set, "method": method, "scope_examined": scope_examined,
                 "checks_considered": checks_considered, "gaps": gaps, "no_gap_reason": no_gap_reason, "evidence_refs": evidence_refs,
                 "assumption_refs": assumption_refs, "limitations": limitations, "verdict": verdict, "context_isolation": context_isolation,
                 "context": context,
-            })
+            });
+            if !supersedes.is_empty() {
+                body["supersedes"] = json!(supersedes);
+            }
+            body
         }
     };
     if let Some(resolved) = blindspot {

@@ -66,7 +66,7 @@ pub(super) const CHECKS: &[CheckSpec] = &[
         version: "v2",
         subject_kinds: &[Kind::Criterion],
         reads: &[
-            "gaps of rules decision.hard_criterion_cell_missing, decision.hard_criterion_cell_unknown and comparison.stale_dependency_revision (slice-gaps.v3)",
+            "gaps of rules decision.hard_criterion_cell_missing, decision.hard_criterion_cell_unknown and comparison.stale_dependency_revision (slice-gaps.v4)",
             "kind, lifecycle, question_ref and option_refs of each Criterion, and every revision since the one a Comparison cites",
             "question_ref and lifecycle of each Option",
             "option_ref, criterion_ref, outcome and retracted of each Comparison",
@@ -161,14 +161,17 @@ pub(super) const CHECKS: &[CheckSpec] = &[
     },
     CheckSpec {
         check_id: "case.collection_without_consequence",
-        version: "v1",
+        // v2 (stall.v2, ADR 0033): a review or objection that read collected
+        // evidence is a consequence of it.
+        version: "v2",
         subject_kinds: &[Kind::Case],
         reads: &[
             "acceptance sequence and revision of every record revision in the case",
             "relation of each Assessment, outcome of each Comparison, lifecycle of each Hypothesis and Option, status of each Assumption",
+            "read_set, materials_examined and evidence_refs of each first Review or Objection revision",
             "lifecycle of the Case",
         ],
-        condition: "In an open case, the most recent 4 or more transactions that created an Observation, Run, Source or Artifact have no transaction after or among them that records a consequence: an Assessment that supports or contradicts, a Comparison with a known outcome, any Conclusion or Decision revision, a Hypothesis rejected within scope or retired, an Option ruled out, withdrawn or superseded, or an Assumption assessed. The facts cite each counted transaction by sequence.",
+        condition: "In an open case, the most recent 4 or more transactions that created an Observation, Run, Source or Artifact have no transaction after or among them that records a consequence: an Assessment that supports or contradicts, a Comparison with a known outcome, any Conclusion or Decision revision, a Hypothesis rejected within scope or retired, an Option ruled out, withdrawn or superseded, an Assumption assessed, or a Review or Objection whose read set, examined materials or evidence names an Observation, Run, Source or Artifact. The facts cite each counted transaction by sequence.",
         why: "Evidence keeps being collected while no recorded judgment uses it to separate explanations or move a choice.",
         severity: Severity::Advisory,
         severity_reason: "Collection without consequence may be a stall; stopping with a bounded result is also a valid move.",

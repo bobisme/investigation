@@ -354,8 +354,9 @@ pub enum ReviewSubmit {
         /// `objection_refs`. The subject itself may be left out. One revision per record.
         read_set: Vec<RevisionRef>,
         method: String,
-        /// Evidence the reviewer examined: Observations, Assessments, Artifacts, Sources, Runs,
-        /// Comparisons or Conclusions of this case. Each must also be in `read_set`.
+        /// What the reviewer examined beyond the subject's basis: Observations, Assessments,
+        /// Artifacts, Sources, Runs, Comparisons, Conclusions, and the Hypotheses and Options
+        /// weighed against the subject (bn-1m4q). Each must also be in `read_set`.
         materials_examined: Vec<Reference>,
         shared_dependencies: Vec<String>,
         /// Objections on the subject that the review answers. A `supports` verdict must cite
@@ -372,6 +373,10 @@ pub enum ReviewSubmit {
         /// takes it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         objection_resolution: Option<String>,
+        /// Earlier reviews of the same subject by the same actor that this review replaces
+        /// (ADR 0033). Each stays in the case and reads "superseded by" this review.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        supersedes: Vec<Reference>,
     },
     Blindspot {
         subject_ref: Reference,
@@ -397,6 +402,10 @@ pub enum ReviewSubmit {
         /// Gaps the reviewer identified outside the registered checks.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         novel_gaps: Vec<NovelGap>,
+        /// Earlier reviews of the same subject by the same actor that this review replaces
+        /// (ADR 0033).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        supersedes: Vec<Reference>,
     },
 }
 

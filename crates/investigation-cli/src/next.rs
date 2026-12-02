@@ -122,13 +122,13 @@ pub(crate) fn run(
             ]);
             item["inspect_argv"] = json!(argv);
         }
-        if let Some(operation) = item["schema_operation"].as_str()
-            && catalog.available_operation(operation).is_ok()
+        if let Some(operation) = item["schema_operation"].as_str().map(str::to_owned)
+            && catalog.available_operation(&operation).is_ok()
         {
             let mut schema_argv = workspace.clone();
             schema_argv.extend([
                 "schema".into(),
-                operation.into(),
+                operation.clone(),
                 "--format".into(),
                 "json".into(),
             ]);
@@ -214,6 +214,27 @@ pub(crate) fn run(
             }
         }
     }
+    // An operation a noun command writes is offered as that command, with
+    // the gap's subject filled in, where no finishing step already gives
+    // the commands (bn-1m4q).
+    for item in value["recommendations"]
+        .as_array_mut()
+        .into_iter()
+        .flatten()
+    {
+        let has_commands = item["commands"]
+            .as_array()
+            .is_some_and(|list| !list.is_empty());
+        if let Some(operation) = item["schema_operation"].as_str()
+            && !has_commands
+            && let Some(words) =
+                crate::schema::noun_words(operation, item["subject_refs"][0]["id"].as_str())
+        {
+            let mut argv = case_argv.clone();
+            argv.extend(words);
+            item["commands"] = json!([argv]);
+        }
+    }
     // Text names what each step is about, by title (bn-wp1b); JSON keeps
     // its subject_refs.
     let titles: std::collections::BTreeMap<String, String> = response
@@ -293,8 +314,12 @@ fn render_text(
                 .collect::<Vec<_>>();
             text.push_str(&format!("   Inspect: {}\n", display_argv(&argv)));
         }
-        if let Some(argv) =
-            value["recommendations"][recommendation.rank - 1]["schema_argv"].as_array()
+        let commands = value["recommendations"][recommendation.rank - 1]["commands"]
+            .as_array()
+            .is_some_and(|list| !list.is_empty());
+        if let Some(argv) = value["recommendations"][recommendation.rank - 1]["schema_argv"]
+            .as_array()
+            .filter(|_| !commands)
         {
             let argv = argv
                 .iter()
@@ -352,7 +377,11 @@ fn render_text(
                     stall_move
                         .operation
                         .as_deref()
-                        .map(|operation| format!(" ({operation})"))
+                        .map(|operation| format!(
+                            " ({})",
+                            crate::schema::noun_name(operation)
+                                .unwrap_or_else(|| operation.to_owned())
+                        ))
                         .unwrap_or_default(),
                     stall_move.purpose
                 ));
@@ -417,7 +446,9 @@ fn render_text(
         for alternative in &stop.alternatives {
             text.push_str(&format!(
                 "   {}  {}\n",
-                alternative.operation, alternative.purpose
+                crate::schema::noun_name(&alternative.operation)
+                    .unwrap_or_else(|| alternative.operation.clone()),
+                alternative.purpose
             ));
         }
     }

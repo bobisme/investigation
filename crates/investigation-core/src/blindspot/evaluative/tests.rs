@@ -315,8 +315,10 @@ fn registered_conditions_match_their_constants() {
     // version must revisit the check and bump its version. slice-gaps.v2
     // (ADR 0023) changed only observation.validity_context_missing, which this
     // check does not read, so the check keeps its version. slice-gaps.v3
-    // (ADR 0031) added the finishing rules and changed none of these three.
-    assert_eq!(GAP_RULE_VERSION, "slice-gaps.v3");
+    // (ADR 0031) added the finishing rules and changed none of these three;
+    // nor did slice-gaps.v4 (ADR 0033), which changed review.stale_read_set
+    // and the collection stall.
+    assert_eq!(GAP_RULE_VERSION, "slice-gaps.v4");
     assert!(gap_rule(HARD_CELL_MISSING).is_some());
     assert!(gap_rule(HARD_CELL_UNKNOWN).is_some());
     let stall = registry

@@ -55,6 +55,7 @@ fn entry(n: u8, sequence: u64, read_other: Declared<bool>) -> ReviewEntry {
         low_independence_reasons: Vec::new(),
         dependence_group: "actor:agent:reviewer".into(),
         reviews_read: Vec::new(),
+        standing: crate::review_supersession::ReviewStanding::Current,
     }
 }
 

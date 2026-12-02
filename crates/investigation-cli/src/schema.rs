@@ -241,6 +241,57 @@ pub(crate) fn describe(args: Args, global: &Global) -> Result<Output, Failure> {
     Ok(Output::success("schema", description, report))
 }
 
+/// The words of the first noun command that writes `operation`, as `next`
+/// and `gaps list` print it in place of the operation's schema (bn-1m4q):
+/// the command path, then each required argument. The first required
+/// positional that names a record takes `subject` when it is of that
+/// record's kind; every other required argument is its placeholder.
+/// `None` when no noun command writes the operation.
+pub(crate) fn noun_words(operation: &str, subject: Option<&str>) -> Option<Vec<String>> {
+    let spec = investigation_core::catalog::shortcuts().iter().find(|spec| {
+        matches!(spec.target, investigation_core::catalog::ShortcutTarget::Operation(op) if op == operation)
+    })?;
+    let subject = subject.and_then(|id| {
+        let kind = id.parse::<investigation_core::identity::Id>().ok()?.kind();
+        Some((id, format!("{kind:?}").to_lowercase()))
+    });
+    let mut words: Vec<String> = spec.path.iter().map(|word| (*word).to_owned()).collect();
+    let mut filled = false;
+    for argument in spec.arguments.iter().filter(|argument| argument.required) {
+        let names_subject = argument.positional
+            && !filled
+            && subject.as_ref().is_some_and(|(_, kind)| {
+                // A gap about a Review is not one a review's or objection's
+                // subject_ref takes: the review's own subject is.
+                argument.payload_paths.first().is_some_and(|path| {
+                    (*path == "subject_ref" && kind != "review") || *path == format!("{kind}_ref")
+                })
+            });
+        if let Some(long) = argument.long {
+            words.push(format!("--{long}"));
+        }
+        match (&subject, names_subject) {
+            (Some((id, _)), true) => {
+                filled = true;
+                words.push((*id).to_owned());
+            }
+            _ => words.push(argument.value_name.to_owned()),
+        }
+    }
+    Some(words)
+}
+
+/// The noun command words of `operation` without its arguments, for a line
+/// that names what to record: `question add` for `question.create`.
+pub(crate) fn noun_name(operation: &str) -> Option<String> {
+    investigation_core::catalog::shortcuts()
+        .iter()
+        .find(|spec| {
+            matches!(spec.target, investigation_core::catalog::ShortcutTarget::Operation(op) if op == operation)
+        })
+        .map(|spec| spec.path.join(" "))
+}
+
 /// The noun commands that write `operation`.
 fn commands_for(operation: &str) -> Vec<String> {
     investigation_core::catalog::shortcuts()

@@ -405,7 +405,9 @@ fn packet_help_and_the_review_schema_state_what_a_reviewer_must_cite() {
         "{schema:#}"
     );
     assert!(
-        text.contains("Observations, Assessments, Artifacts, Sources, Runs"),
+        text.contains(
+            "Artifacts, Sources, Runs, Comparisons, Conclusions, and the Hypotheses and Options"
+        ),
         "{schema:#}"
     );
 }

@@ -383,6 +383,20 @@ fn item_value(base: &Base, gap: &Gap) -> Value {
     {
         item["schema_argv"] = json!(argv);
     }
+    // An operation a noun command writes is offered as that command (bn-1m4q).
+    if let Some(words) = gap.suggested_operation.as_deref().and_then(|operation| {
+        crate::schema::noun_words(
+            operation,
+            gap.subject_refs
+                .first()
+                .map(|subject| subject.id.to_string())
+                .as_deref(),
+        )
+    }) {
+        let mut argv = base.prefix();
+        argv.extend(words);
+        item["commands"] = json!([argv]);
+    }
     item["explain_argv"] = json!(base.explain(&gap.gap_id));
     item
 }
@@ -500,7 +514,18 @@ fn render_page(value: &Value, page: &GapPage) -> String {
         {
             text.push_str(&format!("   Show: {route}\n"));
         }
-        if let Some(route) = argv_text(&item["schema_argv"]) {
+        let commands: Vec<String> = item["commands"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(argv_text)
+            .collect();
+        for route in &commands {
+            text.push_str(&format!("   Run: {route}\n"));
+        }
+        if commands.is_empty()
+            && let Some(route) = argv_text(&item["schema_argv"])
+        {
             text.push_str(&format!("   Schema: {route}\n"));
         }
     }

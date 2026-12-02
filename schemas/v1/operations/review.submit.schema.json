@@ -448,7 +448,7 @@
           "type": "string"
         },
         "materials_examined": {
-          "description": "Evidence the reviewer examined: Observations, Assessments, Artifacts, Sources, Runs,\nComparisons or Conclusions of this case. Each must also be in `read_set`.",
+          "description": "What the reviewer examined beyond the subject's basis: Observations, Assessments,\nArtifacts, Sources, Runs, Comparisons, Conclusions, and the Hypotheses and Options\nweighed against the subject (bn-1m4q). Each must also be in `read_set`.",
           "items": {
             "$ref": "#/$defs/Reference"
           },
@@ -487,6 +487,13 @@
         "subject_ref": {
           "$ref": "#/$defs/Reference",
           "description": "The Conclusion, Decision or Comparison reviewed, at its current revision."
+        },
+        "supersedes": {
+          "description": "Earlier reviews of the same subject by the same actor that this review replaces\n(ADR 0033). Each stays in the case and reads \"superseded by\" this review.",
+          "items": {
+            "$ref": "#/$defs/Reference"
+          },
+          "type": "array"
         },
         "verdict": {
           "$ref": "#/$defs/ValidationVerdict"
@@ -599,6 +606,13 @@
         },
         "subject_ref": {
           "$ref": "#/$defs/Reference"
+        },
+        "supersedes": {
+          "description": "Earlier reviews of the same subject by the same actor that this review replaces\n(ADR 0033).",
+          "items": {
+            "$ref": "#/$defs/Reference"
+          },
+          "type": "array"
         },
         "verdict": {
           "$ref": "#/$defs/BlindspotVerdict"

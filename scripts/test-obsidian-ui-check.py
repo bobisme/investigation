@@ -106,7 +106,11 @@ def drop_canvas(vault):
 
 
 def first(vault, pattern):
-    return sorted(p.relative_to(vault).as_posix() for p in vault.rglob(pattern))[0]
+    """The match in the case with the most notes, so a case that holds only
+    its question never stands in for one with rows; ties by path."""
+    found = [(-sum(1 for _ in p.parent.rglob("*.md")), p.relative_to(vault).as_posix())
+             for p in vault.rglob(pattern)]
+    return sorted(found)[0][1]
 
 
 def expectations(prepared):

@@ -38,6 +38,7 @@ use crate::{
     pack_policy::content_authors,
     review::{ContextIsolation, Dependence, ReviewContext, ReviewWorkKind},
     review_ops::{ValidationReviewBody, validation_review_current},
+    review_supersession::ReviewStanding,
     state::{Record, State},
     wire::Failure,
 };
@@ -144,6 +145,21 @@ pub struct ReviewEntry {
     pub dependence_group: String,
     /// Other reviews of the same subject named in this review's read set.
     pub reviews_read: Vec<RevisionRef>,
+    /// Whether it is current, read records that changed since, or was
+    /// superseded by a later review of the same reviewer (ADR 0033).
+    pub standing: ReviewStanding,
+}
+
+/// One review of a subject in one line: its verdict and how it stands now
+/// (bn-1m4q). Listed for every visible review at every depth.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct ReviewLine {
+    pub review_ref: RevisionRef,
+    /// `validation` or `blindspot`.
+    pub kind: String,
+    pub verdict: String,
+    pub recorded_by: Actor,
+    pub standing: ReviewStanding,
 }
 
 /// Reviews whose self-reported descriptors place them in one group.
@@ -206,6 +222,8 @@ pub struct IndependenceSummary {
     pub pairs_with_recorded_read: usize,
     /// Pairs journal order shows were recorded independently.
     pub pairs_recorded_independently: usize,
+    /// Each visible review with its verdict and standing, in journal order.
+    pub reviews: Vec<ReviewLine>,
 }
 
 /// Independence of the reviews of one subject.
@@ -367,6 +385,11 @@ fn entry(state: &State, record: &Record, review: &StoredReview) -> ReviewEntry {
         dependence_group: group_of(record).0,
         reviews_read,
         declarations,
+        standing: crate::review_supersession::standing(
+            state,
+            &crate::review_supersession::superseded(state, record.header.case_id),
+            record,
+        ),
     }
 }
 
@@ -560,6 +583,16 @@ fn view(
             .iter()
             .filter(|pair| pair.recorded_independently)
             .count(),
+        reviews: entries
+            .iter()
+            .map(|entry| ReviewLine {
+                review_ref: entry.review_ref,
+                kind: entry.kind.clone(),
+                verdict: entry.verdict.clone(),
+                recorded_by: entry.recorded_by.clone(),
+                standing: entry.standing.clone(),
+            })
+            .collect(),
     };
     let omitted = pairs.len().saturating_sub(MAX_PAIRS);
     pairs.truncate(MAX_PAIRS);
@@ -632,9 +665,51 @@ pub fn projection(
     subject_view(state, record, full, visible).and_then(|view| serde_json::to_value(view).ok())
 }
 
-/// One line for text output, or empty.
+/// How one review stands, in words: `current`, `stale: obs-1 changed since
+/// revision 1`, `superseded by rev-2 (it answers an objection raised here)`.
+pub fn standing_words(standing: &Value) -> String {
+    let id = |value: &Value| value["id"].as_str().unwrap_or("?").to_owned();
+    match standing["state"].as_str() {
+        Some("superseded") => {
+            let how = match standing["how"].as_str() {
+                Some("answered_objection") => " (it answers an objection raised in this review)",
+                _ => "",
+            };
+            format!("superseded by {}{how}", id(&standing["by"]))
+        }
+        Some("stale") => {
+            let changed: Vec<String> = standing["changed"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|reference| {
+                    format!(
+                        "{} changed since revision {}",
+                        id(reference),
+                        reference["revision"]
+                    )
+                })
+                .collect();
+            format!("stale: {}", changed.join(", "))
+        }
+        Some(word) => word.to_owned(),
+        None => "unknown".to_owned(),
+    }
+}
+
+/// The summary line and one line per review, or empty. A Review's own view
+/// says when it was superseded.
 pub fn text(view: &Value) -> String {
-    let summary = &view["review_independence"]["summary"];
+    let independence = &view["review_independence"];
+    if independence["standing"].is_object() {
+        let words = standing_words(&independence["standing"]);
+        return if independence["standing"]["state"] == "superseded" {
+            format!("\nStanding: {words}; it stays in the case with its verdict")
+        } else {
+            format!("\nStanding: {words}")
+        };
+    }
+    let summary = &independence["summary"];
     let Some(count) = summary["review_count"].as_u64() else {
         return String::new();
     };
@@ -649,6 +724,16 @@ pub fn text(view: &Value) -> String {
         .unwrap_or_default();
     if low > 0 {
         line.push_str(&format!("; {low} low-independence"));
+    }
+    for review in summary["reviews"].as_array().into_iter().flatten() {
+        line.push_str(&format!(
+            "\n  {}  {} {}  by {}  {}",
+            review["review_ref"]["id"].as_str().unwrap_or("?"),
+            review["kind"].as_str().unwrap_or("?"),
+            review["verdict"].as_str().unwrap_or("?"),
+            review["recorded_by"].as_str().unwrap_or("?"),
+            standing_words(&review["standing"])
+        ));
     }
     line
 }

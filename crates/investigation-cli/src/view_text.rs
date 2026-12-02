@@ -60,6 +60,7 @@ const HANDLED: &[&str] = &[
     "account",
     "evidence_refs",
     "omitted_evidence_refs",
+    "omitted_evidence_argv",
     "evidence_reference_ids",
     "source_ref",
     "source_title",
@@ -428,6 +429,14 @@ fn details(item: &Value, out: &mut Vec<String>, skip: &[&str]) {
         let mut text = format!("evidence  {}", evidence.join(" "));
         if let Some(more) = item["omitted_evidence_refs"].as_u64().filter(|n| *n > 0) {
             text.push_str(&format!("  omitted {more}"));
+            if let Some(argv) = item["omitted_evidence_argv"].as_array() {
+                let argv: Vec<String> = argv
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect();
+                text.push_str(&format!("; all: {}", display_argv(&argv)));
+            }
         }
         line(out, text);
     }

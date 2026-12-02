@@ -420,6 +420,9 @@ impl<'a> Report<'_, 'a> {
         if !state.is_empty() {
             let _ = write!(line, " The review: {state}");
         }
+        if let Some(words) = self.superseded_words(review) {
+            let _ = write!(line, " {words}");
+        }
         Some(line)
     }
 
@@ -1068,10 +1071,25 @@ impl<'a> Report<'_, 'a> {
             if !state.is_empty() {
                 let _ = write!(line, " {state}");
             }
+            if let Some(words) = self.superseded_words(review) {
+                let _ = write!(line, " {words}");
+            }
             let _ = writeln!(self.out, "{line}");
             self.caveats(review, "  ");
         }
         more(&mut self.out, "", reviews.len(), MAX_ITEMS);
+    }
+
+    /// "Superseded by REV, a later review by the same reviewer." for a review
+    /// another review replaced (ADR 0033); `None` otherwise.
+    pub(super) fn superseded_words(&self, review: &Record) -> Option<String> {
+        let (by, _) = investigation_core::review_supersession::superseded_by(self.state(), review)?;
+        let later = self
+            .shown(by.id)
+            .map_or_else(|| "a later review".to_owned(), |record| self.label(record));
+        Some(format!(
+            "Superseded by {later}, a later review by the same reviewer."
+        ))
     }
 
     /// `Earlier answers`: each superseded, retracted or rejected conclusion

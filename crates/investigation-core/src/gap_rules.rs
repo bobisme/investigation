@@ -27,7 +27,11 @@ use crate::{
 /// the retrospective instead of on an extension flag; also
 /// `hypothesis.no_assessment` counts an assessment of an earlier revision
 /// that a benign successor still covers (bn-iu8a, bn-1kgm).
-pub const GAP_RULE_VERSION: &str = "slice-gaps.v3";
+/// v4 (ADR 0033): `review.stale_read_set` skips a review that a later review
+/// by the same reviewer superseded, and `case.collection_without_consequence`
+/// counts a review or objection that read collected evidence as its
+/// consequence (stall.v2) (bn-1m4q).
+pub const GAP_RULE_VERSION: &str = "slice-gaps.v4";
 
 /// The finishing rules (bn-2p6n, ADR 0031), in the order of the work:
 /// [`crate::finishing`] derives each step and emits these gaps for the steps
@@ -649,26 +653,18 @@ pub(crate) fn case_gaps(state: &State, case_id: Id) -> Result<Vec<Gap>, Failure>
     );
     gaps.extend(cell_gaps);
 
+    // A review a later review by the same reviewer superseded raises no gap
+    // (ADR 0033): the later review is the one that answers for the subject.
+    let superseded = crate::review_supersession::superseded(state, case_id);
     for review in &reviews {
         let review_ref = reference(review);
-        let mut stale = Vec::new();
-        if let Some(read_set) = field(&review.body, "read_set").and_then(Value::as_array) {
-            for value in read_set {
-                // The freshness index's predicate for the review's own edge:
-                // a benign later revision, such as a valid measurement
-                // judgment or a question answered with the reviewed subject,
-                // leaves the read current.
-                if let Some(reference) = exact_ref(Some(value))
-                    && state
-                        .current(reference.id)
-                        .is_some_and(|current| current.reference() != reference)
-                    && crate::freshness::benign_successor_for(state, case_id, reference, review)
-                        .is_none()
-                {
-                    stale.push(reference);
-                }
-            }
+        if superseded.contains_key(&review.header.id) {
+            continue;
         }
+        // The freshness index's predicate for the review's own edge: a benign
+        // later revision, such as a valid measurement judgment or a question
+        // answered with the reviewed subject, leaves the read current.
+        let stale = crate::review_supersession::stale_reads(state, case_id, review);
         if !stale.is_empty() {
             gaps.push(make_gap(GapFields {
                 rule_id: "review.stale_read_set",
@@ -679,7 +675,7 @@ pub(crate) fn case_gaps(state: &State, case_id: Id) -> Result<Vec<Gap>, Failure>
                 prerequisites: vec![prerequisite(
                     "current_read_set",
                     PrerequisiteState::Unmet,
-                    "Recheck the changed records and submit a fresh scoped review.",
+                    "Recheck the changed records and submit a fresh scoped review; the same reviewer's fresh review names this one with --supersedes, which ends this gap.",
                     stale.clone(),
                 )],
                 suggested_operation: Some("review.submit"),

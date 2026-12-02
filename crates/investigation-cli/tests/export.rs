@@ -109,6 +109,14 @@ fn cases(workspace: &Path) -> Vec<String> {
         .collect();
     cases.sort();
     cases.dedup();
+    // The case with the most events first: a scenario's main case, never
+    // one that holds only its question, whatever its random ID.
+    cases.sort_by_key(|case| {
+        std::cmp::Reverse(
+            fs::read_dir(workspace.join("state/cases").join(case).join("events"))
+                .map_or(0, Iterator::count),
+        )
+    });
     cases
 }
 

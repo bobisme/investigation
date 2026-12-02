@@ -2089,6 +2089,7 @@ fn review_submission(
     }
     let examined = at.many("examined", None)?;
     let answers = at.many("answers", Some(Kind::Objection))?;
+    let supersedes = at.many("supersedes", Some(Kind::Review))?;
     let mut read_set: Vec<Value> = basis["read_set"].as_array().cloned().unwrap_or_default();
     for reference in examined.iter().chain(&answers) {
         if !read_set.contains(reference) {
@@ -2154,6 +2155,9 @@ fn review_submission(
     });
     if let Some(resolution) = resolution {
         body["objection_resolution"] = json!(resolution);
+    }
+    if !supersedes.is_empty() {
+        body["supersedes"] = json!(supersedes);
     }
     review_declarations(at, shortcut, record, &mut body["context"])?;
     Ok(body)

@@ -30,7 +30,7 @@ use crate::{
 };
 
 /// Version of the stall patterns, thresholds and moves in this module.
-pub const STALL_RULE_VERSION: &str = "stall.v1";
+pub const STALL_RULE_VERSION: &str = "stall.v2";
 
 /// Collection transactions in a row, with no consequence between them, that
 /// make `case.collection_without_consequence` report.
@@ -172,10 +172,14 @@ fn text<'a>(record: &'a Record, key: &str) -> Option<&'a str> {
 /// Whether one revision records a consequence of collected evidence: a
 /// discriminating assessment, a known comparison outcome, a conclusion or
 /// decision, a hypothesis rejected or retired, an option ruled out, withdrawn
-/// or superseded, or an assumption assessed. Activating a hypothesis or making
+/// or superseded, an assumption assessed, or a review or objection that read
+/// collected evidence (stall.v2, bn-1m4q). Activating a hypothesis or making
 /// an option eligible is not a consequence of evidence.
 pub(crate) fn records_consequence(revision: &Record) -> bool {
     match revision.header.id.kind() {
+        Kind::Review | Kind::Objection => {
+            revision.header.revision.0 == 1 && reads_collected_evidence(revision)
+        }
         Kind::Assessment => matches!(text(revision, "relation"), Some("supports" | "contradicts")),
         Kind::Comparison => text(revision, "outcome").is_some_and(|outcome| outcome != "unknown"),
         Kind::Conclusion | Kind::Decision => true,
@@ -202,6 +206,33 @@ pub(crate) fn records_consequence(revision: &Record) -> bool {
         }
         _ => false,
     }
+}
+
+/// Whether a review or objection names, in its read set, the materials it
+/// examined or its evidence, a record that collecting creates: an
+/// Observation, Run, Source or Artifact. A review that read the evidence is
+/// what follows from it, as a judgment of the evidence is.
+fn reads_collected_evidence(revision: &Record) -> bool {
+    let body = &revision.body;
+    ["read_set", "materials_examined", "evidence_refs"]
+        .into_iter()
+        .flat_map(|key| {
+            let value = &body[key];
+            // An objection's evidence is a Knowledge: `{"state":"known","value":[...]}`.
+            value
+                .as_array()
+                .or_else(|| value["value"].as_array())
+                .into_iter()
+                .flatten()
+        })
+        .filter_map(|value| value["id"].as_str())
+        .filter_map(|id| id.parse::<Id>().ok())
+        .any(|id| {
+            matches!(
+                id.kind(),
+                Kind::Observation | Kind::Run | Kind::Source | Kind::Artifact
+            )
+        })
 }
 
 /// Whether one revision creates evidence: the first revision of an
@@ -606,7 +637,7 @@ fn collection(context: &Case<'_>, journal: &Journal<'_>) -> Option<StallFinding>
         .map(|(sequence, refs)| item(state, *sequence, "collection_transaction", refs.clone()))
         .collect();
     let reason = format!(
-        "The last {} transactions that created an Observation, Run, Source or Artifact (sequences {}) are followed by no recorded consequence: no discriminating Assessment, known Comparison outcome, Conclusion, Decision, rejected or retired Hypothesis, ruled-out Option or assessed Assumption.",
+        "The last {} transactions that created an Observation, Run, Source or Artifact (sequences {}) are followed by no recorded consequence: no discriminating Assessment, known Comparison outcome, Conclusion, Decision, rejected or retired Hypothesis, ruled-out Option, assessed Assumption, or Review or Objection that read collected evidence.",
         items.len(),
         sequences(&items)
     );

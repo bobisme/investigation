@@ -442,6 +442,10 @@ enum Commands {
         /// Inspect an exact historical revision.
         #[arg(long, value_name = "REVISION")]
         at: Option<u64>,
+        /// List every evidence reference of a conclusion or decision; without
+        /// it the first 16 are listed and the rest counted.
+        #[arg(long)]
+        all: bool,
         #[command(flatten)]
         snapshot: snapshot::SnapshotArgs,
     },
@@ -871,8 +875,9 @@ fn dispatch_open(mut store: Store, global: &Global, command: Commands) -> Result
                     id,
                     depth,
                     at,
+                    all,
                     snapshot,
-                } => show(&mut store, global, &id, depth, at, &snapshot),
+                } => show(&mut store, global, &id, depth, at, all, &snapshot),
                 Commands::Brief(args) => brief(&mut store, global, args),
                 Commands::Explain(args) => explain::run(&mut store, global, args),
                 Commands::Next { limit, snapshot } => {
@@ -949,6 +954,7 @@ fn show(
     selector: &str,
     depth: ViewDepth,
     at: Option<u64>,
+    all: bool,
     pin: &snapshot::SnapshotArgs,
 ) -> Result<Output, Failure> {
     let case = selection::select_case_for(store, global.case.as_deref(), selector)?;
@@ -962,7 +968,7 @@ fn show(
         "json".into(),
     ]);
     let pinned = snapshot::resolve(store.case(case)?, pin, retry)?;
-    show_pinned(store, &pinned, case, selector, depth, at)
+    show_pinned(store, &pinned, case, selector, depth, at, all)
 }
 
 /// `show` of one record of `case` at the snapshot `pinned` already resolved,
@@ -974,6 +980,7 @@ pub(crate) fn show_pinned(
     selector: &str,
     depth: ViewDepth,
     at: Option<u64>,
+    all: bool,
 ) -> Result<Output, Failure> {
     let replay = pinned.read();
     let today = pinned.today();
@@ -1013,6 +1020,31 @@ pub(crate) fn show_pinned(
         .map_err(|error| Failure::new(ErrorCode::UnknownReference, error.to_string()))?;
     if let Some(label) = pinned.label() {
         view["historical_read"] = label;
+    }
+    // A bounded evidence list names the read that lists it whole (bn-1m4q).
+    if let Some(record) = record
+        && view["omitted_evidence_refs"].as_u64().is_some()
+    {
+        if all {
+            view["evidence_refs"] = json!(views::basis_evidence(replay, record));
+            view["omitted_evidence_refs"] = json!(0);
+        } else if view["omitted_evidence_refs"]
+            .as_u64()
+            .is_some_and(|n| n > 0)
+        {
+            let mut argv = prefix.clone();
+            argv.extend(["show".into(), id.to_string()]);
+            if let Some(revision) = at {
+                argv.extend(["--at".into(), revision.to_string()]);
+            }
+            argv.extend(
+                snapshot::pin_argv(&replay.snapshot)
+                    .into_iter()
+                    .filter(|_| pinned.label().is_some()),
+            );
+            argv.extend(["--depth".into(), "full".into(), "--all".into()]);
+            view["omitted_evidence_argv"] = json!(argv);
+        }
     }
     if view["content_state"] != "restricted"
         && let Some((key, origins)) =

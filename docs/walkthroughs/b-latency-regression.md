@@ -300,7 +300,7 @@ investigation --workspace ./demo-case record --dry-run --input - <<'EOF'
  "operations": [
   {"op": "retrospective.record", "client_ref": "account", "payload": {
     "case_ref": {"id": "case-2b0", "revision": 1},
-    "snapshot": {"sequence": 75, "head_hash": "sha256:64b9d2325bdb63b51b2e76be02f4a3c4eb69a9896ff93b0228fb3de1b127b2dd"},
+    "snapshot": {"sequence": 75, "head_hash": "sha256:df460828510d66ed59e9e124ba3093c602f469826c3b89e3e36d539e19c86cae"},
     "methods_attempted": [{"name": "Interleaved control and treatment captures with typed measurement fields"},
                           {"name": "Externally supplied intervals against a margin frozen in advance"}],
     "effective_steps": [{"description": "The matched pair showed the regression on this workload.",
