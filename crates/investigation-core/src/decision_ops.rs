@@ -866,7 +866,7 @@ fn current_review(s: &State, target: &Record, r: RevisionRef) -> Result<(), Fail
     if b.verdict != ValidationVerdict::Supports {
         return Err(fail("/review_ref", "A supporting review is required."));
     }
-    validation_review_current(s, target, &b)
+    validation_review_current(s, target, r.id, &b)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

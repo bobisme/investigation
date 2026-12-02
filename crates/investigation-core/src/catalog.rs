@@ -995,8 +995,8 @@ const REVIEW_SUBMIT_ARGS: &[ShortcutArgument] = &[
         "verdict",
         "verdict",
         "VERDICT",
-        "The review's finding. A supporting review answers every open objection on the \
-         subject (--answers).",
+        "The review's finding. A supporting review must answer every open objection on the \
+         subject (--answers), and resolves each one it answers.",
         &["verdict"],
         true,
         false,
@@ -1042,10 +1042,21 @@ const REVIEW_SUBMIT_ARGS: &[ShortcutArgument] = &[
         "answers",
         "OBJ_ID",
         "An open objection on the subject that the review answers (repeatable); added to the \
-         read set.",
+         read set. With --verdict supports the objection is resolved, with this review as its \
+         basis.",
         &["objection_refs"],
         false,
         true,
+    ),
+    flag(
+        "resolution",
+        "resolution",
+        "TEXT",
+        "How a supporting review answers the objections it --answers; recorded as their \
+         resolution reason. Default: \"Answered by a supporting review: \" and the method.",
+        &["objection_resolution"],
+        false,
+        false,
     ),
     flag(
         "saw_conclusion",
@@ -1245,6 +1256,126 @@ const OBJECTION_RAISE_ARGS: &[ShortcutArgument] = &[
         &["review_ref"],
         false,
         false,
+    ),
+];
+const OBJECTION_RESOLVE_ARGS: &[ShortcutArgument] = &[
+    pos(
+        "objection",
+        "OBJ_ID",
+        "The open objection to resolve.",
+        &["objection_ref"],
+        true,
+    ),
+    flag(
+        "reason",
+        "reason",
+        "TEXT",
+        "How the objection is answered.",
+        &["reason"],
+        true,
+        false,
+    ),
+    flag(
+        "review",
+        "review",
+        "REV_ID",
+        "A review of the disputed subject that answered it (ID, prefix or batch @item); with \
+         one, --evidence is optional.",
+        &["review_ref"],
+        false,
+        false,
+    ),
+    flag(
+        "evidence",
+        "evidence",
+        "ID",
+        "A record that answers it (repeatable); needed without --review.",
+        &["evidence_refs"],
+        false,
+        true,
+    ),
+];
+const OBJECTION_WITHDRAW_ARGS: &[ShortcutArgument] = &[
+    pos(
+        "objection",
+        "OBJ_ID",
+        "The open objection to withdraw; its history stays.",
+        &["objection_ref"],
+        true,
+    ),
+    flag(
+        "reason",
+        "reason",
+        "TEXT",
+        "Why it no longer applies.",
+        &["reason"],
+        true,
+        false,
+    ),
+];
+const ASSESSMENT_SUPERSEDE_ARGS: &[ShortcutArgument] = &[
+    pos(
+        "assessment",
+        "ASSESS_ID",
+        "Assessment to replace; it is marked superseded and its history stays.",
+        &["assessment_ref"],
+        true,
+    ),
+    flag(
+        "relation",
+        "relation",
+        "RELATION",
+        "How the evidence bears on the subject: contradicts is evidence against it, \
+         non_diagnostic bears on neither side, inconclusive cannot tell.",
+        &["replacement.relation"],
+        true,
+        false,
+    ),
+    flag(
+        "evidence",
+        "evidence",
+        "ID",
+        "Evidence weighed, usually an observation (repeatable).",
+        &["replacement.evidence_refs"],
+        true,
+        true,
+    ),
+    flag(
+        "reason",
+        "reason",
+        "TEXT",
+        "Why the evidence bears on the subject so.",
+        &["replacement.rationale"],
+        true,
+        false,
+    ),
+    flag(
+        "why",
+        "why",
+        "TEXT",
+        "Why the earlier assessment is replaced; default: the evidence it cited changed.",
+        &["rationale"],
+        false,
+        false,
+    ),
+    flag(
+        "caveat",
+        "caveat",
+        "TEXT",
+        "A caveat on the judgement (repeatable), added to the reason.",
+        &[],
+        false,
+        true,
+    ),
+    flag(
+        "rival_expectation",
+        "rival-expectation",
+        "HYP:EXPECTATION:REASON",
+        "How expected the evidence is under a live rival of the subject (repeatable, one per \
+         rival): EXPECTATION is more_expected, equally_expected, less_expected or not_assessed.",
+        &["replacement.rival_expectations"],
+        false,
+        true,
     ),
 ];
 const ASSESSMENT_RETRACT_ARGS: &[ShortcutArgument] = &[
@@ -1787,6 +1918,12 @@ const SHORTCUTS: &[ShortcutDescriptor] = &[
         ASSESSMENT_ADD_ARGS,
     ),
     op(
+        &["assessment", "supersede"],
+        "assessment.supersede",
+        "Replace an assessment with a new judgment of the same subject",
+        ASSESSMENT_SUPERSEDE_ARGS,
+    ),
+    op(
         &["assessment", "retract"],
         "assessment.retract",
         "Retract an assessment; its history stays",
@@ -1839,6 +1976,18 @@ const SHORTCUTS: &[ShortcutDescriptor] = &[
         "objection.raise",
         "Record an open objection to a conclusion, decision or other record",
         OBJECTION_RAISE_ARGS,
+    ),
+    op(
+        &["objection", "resolve"],
+        "objection.resolve",
+        "Resolve an open objection with the review or evidence that answers it",
+        OBJECTION_RESOLVE_ARGS,
+    ),
+    op(
+        &["objection", "withdraw"],
+        "objection.withdraw",
+        "Withdraw an open objection; its history stays",
+        OBJECTION_WITHDRAW_ARGS,
     ),
     op(
         &["comparison", "revise"],
@@ -1912,7 +2061,7 @@ pub const SHORTCUT_PARENTS: &[(&str, &str)] = &[
     ),
     (
         "assessment",
-        "Weigh evidence for or against a record: add, retract, list",
+        "Weigh evidence for or against a record: add, supersede, retract, list",
     ),
     (
         "conclusion",
@@ -1929,7 +2078,7 @@ pub const SHORTCUT_PARENTS: &[(&str, &str)] = &[
     ),
     (
         "objection",
-        "Concerns about a record that a review must answer: raise",
+        "Concerns about a record that a review must answer: raise, resolve, withdraw, list",
     ),
     (
         "retrospective",

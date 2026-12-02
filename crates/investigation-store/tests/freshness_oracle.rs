@@ -154,6 +154,9 @@ enum Edit {
     },
     SubmitReview {
         subject: u8,
+        /// A supporting review that cites open objections resolves them in
+        /// the same operation (ADR 0030).
+        resolve: bool,
     },
     Annotate {
         target: u8,
@@ -245,7 +248,12 @@ fn edit_strategy() -> impl Strategy<Value = Edit> {
         3 => (n(), any::<u8>()).prop_map(|(comparison, evidence)| Edit::Relink { comparison, evidence }),
         1 => n().prop_map(|comparison| Edit::RetractComparison { comparison }),
         2 => (n(), 0u8..3).prop_map(|(option, lifecycle)| Edit::DisposeOption { option, lifecycle }),
-        3 => any::<u8>().prop_map(|subject| Edit::SubmitReview { subject }),
+        3 => any::<u8>().prop_map(|subject| Edit::SubmitReview {
+            subject,
+            // The high bit, so the generated stream (and the coverage the
+            // seeds reach) is the one before ADR 0030.
+            resolve: subject & 0x80 != 0,
+        }),
         2 => any::<u8>().prop_map(|target| Edit::Annotate { target }),
         1 => Just(Edit::UnrelatedQuestion),
     ]
@@ -1121,9 +1129,9 @@ impl Run {
                     vec![criterion],
                 )
             }
-            Edit::SubmitReview { subject } => {
+            Edit::SubmitReview { subject, resolve } => {
                 let subject = Self::pick(&self.review_subjects(), *subject)?;
-                let payload = match self.validation_review(self.cur(subject)) {
+                let mut payload = match self.validation_review(self.cur(subject)) {
                     Ok(payload) => payload,
                     Err(message) => {
                         if std::env::var("INV_FRESHNESS_DEBUG").is_ok() {
@@ -1140,10 +1148,28 @@ impl Run {
                         .iter()
                         .map(|r| serde_json::from_value::<RevisionRef>(r.clone()).unwrap().id),
                 );
+                let answered: Vec<Id> = payload["objection_refs"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|r| serde_json::from_value::<RevisionRef>(r.clone()).unwrap().id)
+                    .collect();
+                let resolving = *resolve && !answered.is_empty();
+                if resolving {
+                    payload["objection_resolution"] = json!("The review answers it.");
+                }
                 planned(
-                    format!("review.submit validation of {}", self.name(subject)),
+                    format!(
+                        "review.submit validation of {}{}",
+                        self.name(subject),
+                        if resolving {
+                            " resolving its objections"
+                        } else {
+                            ""
+                        }
+                    ),
                     op("review.submit", payload),
-                    vec![],
+                    if resolving { answered } else { vec![] },
                     reads,
                 )
             }
@@ -1845,10 +1871,33 @@ fn curated() -> Vec<Vec<Step>> {
                 target: 0,
                 critical: false,
             }),
-            Step::One(Edit::SubmitReview { subject: 0 }),
+            Step::One(Edit::SubmitReview {
+                subject: 0,
+                resolve: false,
+            }),
             Step::One(Edit::CloseObjection {
                 objection: 0,
                 withdraw: false,
+            }),
+        ],
+        // ADR 0030: a supporting review resolves the objection it answers,
+        // and stays current; an earlier review that saw it open does not.
+        vec![
+            Step::One(Edit::RaiseObjection {
+                target: 0,
+                critical: false,
+            }),
+            Step::One(Edit::SubmitReview {
+                subject: 0,
+                resolve: false,
+            }),
+            Step::One(Edit::SubmitReview {
+                subject: 0,
+                resolve: true,
+            }),
+            Step::One(Edit::RaiseObjection {
+                target: 0,
+                critical: false,
             }),
         ],
     ]
@@ -2235,7 +2284,10 @@ fn basis_expansion_is_caught_behind_a_rejected_assumption() {
 #[test]
 fn a_changed_subject_keeps_objections_raised_after_its_review() {
     let steps = [
-        Step::One(Edit::SubmitReview { subject: 2 }),
+        Step::One(Edit::SubmitReview {
+            subject: 2,
+            resolve: false,
+        }),
         Step::One(Edit::RaiseObjection {
             target: COMPARISON_0,
             critical: false,

@@ -367,7 +367,7 @@ fn benign_judgments_keep_dependents_current_and_promotable() {
     let review: crate::review_ops::ValidationReviewBody =
         serde_json::from_value(review.body.clone()).unwrap();
     let conclusion = case.state.current(f.conclusion.id).unwrap();
-    validation_review_current(&case.state, conclusion, &review).unwrap();
+    validation_review_current(&case.state, conclusion, f.conclusion_review.id, &review).unwrap();
 
     // A second assessor disagrees; the concern is raised, not averaged away.
     let disputed = apply_as(
@@ -393,7 +393,9 @@ fn benign_judgments_keep_dependents_current_and_promotable() {
         )
     );
     let conclusion = case.state.current(f.conclusion.id).unwrap();
-    let refused = validation_review_current(&case.state, conclusion, &review).unwrap_err();
+    let refused =
+        validation_review_current(&case.state, conclusion, f.conclusion_review.id, &review)
+            .unwrap_err();
     assert_eq!(refused.error.code, ErrorCode::GateFailed);
     let shown = standing(case.state.current(f.source.id).unwrap()).unwrap();
     assert!(shown.dimensions[3].disagreement);
@@ -541,7 +543,7 @@ fn records_read_after_a_partial_withdrawal_stay_current_until_the_source_changes
     );
     let body: crate::review_ops::ValidationReviewBody =
         serde_json::from_value(case.state.current(review.id).unwrap().body.clone()).unwrap();
-    validation_review_current(&case.state, record, &body).unwrap();
+    validation_review_current(&case.state, record, review.id, &body).unwrap();
     assert!(!gap_subjects(&case, "freshness.needs_review").contains(&conclusion.id));
     let stale_reads = gap_subjects(&case, "review.stale_read_set");
     assert!(!stale_reads.contains(&review.id));

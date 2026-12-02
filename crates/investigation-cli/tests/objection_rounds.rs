@@ -1,0 +1,532 @@
+//! bn-2zzv (ADR 0030): an objection round costs one supporting review. In
+//! the notes-drop dogfood a supporting review with `--answers OBJ` left the
+//! objection open; nothing but a hand-written transaction closed it, and that
+//! resolution staled the review, so a third review was needed to validate.
+//! Every step here is a noun command or a batch line; no JSON transaction.
+//! Each step logs its command, exit code and output; `cargo test --
+//! --nocapture` shows them.
+
+use std::{
+    path::Path,
+    process::{Command, Stdio},
+};
+
+use serde_json::Value;
+
+const ACTOR: &str = "agent:investigator";
+const REVIEWER: &str = "agent:reviewer";
+
+const POOL_LOG: &str = "\
+12:00:01 pool: checkout conn-7 for job 41
+12:00:01 job 41: awaiting callback
+12:00:31 pool: wait timeout, 0 free connections
+12:00:45 job 41: callback received, conn-7 released
+";
+
+/// One logged run of the binary in `cwd`.
+fn run(cwd: &Path, args: &[&str], stdin: Option<&str>) -> (i32, String, String) {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_investigation"))
+        .current_dir(cwd)
+        .env_remove("AGENT")
+        .env_remove("FORMAT")
+        .env_remove("INVESTIGATION_SESSION")
+        .args(args)
+        .stdin(if stdin.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    if let Some(text) = stdin {
+        use std::io::Write as _;
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(text.as_bytes())
+            .unwrap();
+    }
+    let output = child.wait_with_output().unwrap();
+    let code = output.status.code().unwrap_or(-1);
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    println!("$ investigation {}", args.join(" "));
+    if let Some(text) = stdin {
+        println!("  stdin:\n{}", indent(text));
+    }
+    println!("  exit {code}");
+    if !stdout.trim().is_empty() {
+        println!("  stdout:\n{}", indent(&stdout));
+    }
+    if !stderr.trim().is_empty() {
+        println!("  stderr:\n{}", indent(&stderr));
+    }
+    (code, stdout, stderr)
+}
+
+fn indent(text: &str) -> String {
+    text.trim_end()
+        .lines()
+        .map(|line| format!("    {line}"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// `args` in the case workspace, as text; asserts success.
+fn text(cwd: &Path, args: &[&str]) -> String {
+    text_as(cwd, ACTOR, args)
+}
+
+fn text_as(cwd: &Path, actor: &str, args: &[&str]) -> String {
+    let args = [&["--workspace", "casework", "--actor", actor], args].concat();
+    let (code, stdout, stderr) = run(cwd, &args, None);
+    assert_eq!(code, 0, "{args:?}\n{stdout}\n{stderr}");
+    format!("{stdout}{stderr}")
+}
+
+/// `args` in the case workspace, as JSON; asserts success.
+fn json_of(cwd: &Path, args: &[&str]) -> Value {
+    json_as(cwd, ACTOR, args)
+}
+
+fn json_as(cwd: &Path, actor: &str, args: &[&str]) -> Value {
+    let args = [
+        &[
+            "--workspace",
+            "casework",
+            "--actor",
+            actor,
+            "--format",
+            "json",
+        ],
+        args,
+    ]
+    .concat();
+    let (code, stdout, stderr) = run(cwd, &args, None);
+    assert_eq!(code, 0, "{args:?}\n{stdout}\n{stderr}");
+    serde_json::from_str(&stdout).unwrap_or_else(|error| panic!("{error}: {stdout}"))
+}
+
+fn batch(cwd: &Path, lines: &str) -> String {
+    let args = ["--workspace", "casework", "--actor", ACTOR, "batch", "-"];
+    let (code, stdout, stderr) = run(cwd, &args, Some(lines));
+    assert_eq!(code, 0, "{lines}\n{stdout}\n{stderr}");
+    format!("{stdout}{stderr}")
+}
+
+/// The brief's first line and its overview.
+fn state(cwd: &Path) -> (String, Value) {
+    let brief = text(cwd, &["brief"]);
+    let head = brief.lines().next().unwrap().to_owned();
+    let overview = json_of(cwd, &["brief"])["freshness"]["overview"].clone();
+    println!("  state: {head}\n  overview: {overview}");
+    (head, overview)
+}
+
+fn assert_current(cwd: &Path, step: &str) {
+    let (head, overview) = state(cwd);
+    assert!(head.contains("/ current"), "after {step}: {head}");
+    assert_eq!(overview["needs_review"], 0, "after {step}: {overview}");
+    assert_eq!(overview["disputed"], 0, "after {step}: {overview}");
+    assert_eq!(overview["affected"], serde_json::json!([]), "{overview}");
+}
+
+/// The pool case with its conclusion ready for review.
+fn pool_case(cwd: &Path) {
+    std::fs::write(cwd.join("pool.log"), POOL_LOG).unwrap();
+    let (code, stdout, stderr) = run(
+        cwd,
+        &[
+            "start",
+            "What held the connection?",
+            "--attach",
+            "./pool.log",
+            "--actor",
+            ACTOR,
+        ],
+        None,
+    );
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let source = json_of(cwd, &["source", "list"])["sources"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    batch(
+        cwd,
+        &format!(
+            "\
+o1: observation add 'Job 41 checked out conn-7 and waited for a callback' --source {source} --lines 1-2
+o2: observation add 'The pool timed out with 0 free connections' --source {source} --lines 3
+o3: observation add 'The callback released conn-7 at 12:00:45' --source {source} --lines 4
+h1: hypothesis add 'The callback wait held the only connection' \\
+    --falsifier 'conn-7 is released before the timeout'
+h2: hypothesis add 'A leak elsewhere exhausted the pool' --rival @h1
+assessment add @h1 --relation supports --evidence @o1 --evidence @o2 --evidence @o3 \\
+    --reason 'The timeout falls inside the held checkout' \\
+    --rival-expectation @h2:less_expected:'A leak would not release conn-7'
+assessment add @h2 --relation contradicts --evidence @o3 \\
+    --reason 'conn-7 came back when the callback arrived' \\
+    --rival-expectation @h1:more_expected:'The callback released it'
+c1: conclusion add 'The callback wait held the connection for the whole pool' \\
+    --support @o1 --support @o2 --support @o3 --scope 'This log' --caveat 'One job in one log'
+"
+        ),
+    );
+}
+
+fn created(receipt: &Value) -> String {
+    receipt["created"][0]["id"].as_str().unwrap().to_owned()
+}
+
+/// The objection's current body.
+fn objection(cwd: &Path, id: &str) -> Value {
+    json_of(cwd, &["show", id, "--depth", "full"])["record"]["body"].clone()
+}
+
+fn review(cwd: &Path, verdict: &str, method: &str, extra: &[&str]) -> Value {
+    json_as(
+        cwd,
+        REVIEWER,
+        &[
+            &[
+                "review",
+                "submit",
+                "@c1",
+                "--verdict",
+                verdict,
+                "--method",
+                method,
+                "--isolation",
+                "fresh_context_unblinded",
+            ],
+            extra,
+        ]
+        .concat(),
+    )
+}
+
+/// The dogfood round: an objecting review raises a material objection, the
+/// investigator amends the conclusion, one supporting review answers the
+/// objection, and the conclusion validates on that review.
+#[test]
+fn an_objection_round_validates_on_the_one_review_that_answers_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    pool_case(cwd);
+    text(cwd, &["conclusion", "request-review", "@c1"]);
+    let objecting = created(&review(cwd, "objects", "Read pool.log", &[]));
+    let raised = json_as(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "raise",
+            "@c1",
+            "The log shows one job, not the whole pool",
+            "--scope",
+            "Statement",
+            "--severity",
+            "material",
+            "--review",
+            &objecting,
+        ],
+    );
+    let raised = created(&raised);
+    text(
+        cwd,
+        &[
+            "conclusion",
+            "amend",
+            "@c1",
+            "--statement",
+            "The callback wait held the only free connection",
+            "--reason",
+            "The reviewer objected to the whole-pool claim",
+        ],
+    );
+    text(cwd, &["conclusion", "request-review", "@c1"]);
+    let receipt = review(
+        cwd,
+        "supports",
+        "Re-read the log against the amended statement",
+        &["--answers", &raised],
+    );
+    let answering = created(&receipt);
+    // One write: the review and the objection's resolution.
+    assert_eq!(receipt["updated"][0]["id"], raised.as_str(), "{receipt}");
+    let body = objection(cwd, &raised);
+    assert_eq!(body["status"], "resolved", "{body}");
+    assert_eq!(body["resolution_review_ref"]["id"], answering.as_str());
+    assert_eq!(
+        body["resolution_reason"],
+        "Answered by a supporting review: Re-read the log against the amended statement"
+    );
+    let listed = text(cwd, &["objection", "list"]);
+    assert!(
+        listed.contains(&format!("{raised}  status resolved  severity material")),
+        "{listed}"
+    );
+    // The answering review stays current, and validation accepts it.
+    let shown = json_of(cwd, &["show", &answering, "--depth", "full"]);
+    assert_eq!(shown["freshness"]["effective"], "current", "{shown}");
+    text(
+        cwd,
+        &["conclusion", "validate", "@c1", "--review", &answering],
+    );
+    let id = json_of(cwd, &["conclusion", "list"])["records"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let conclusion = json_of(cwd, &["show", &id, "--depth", "full"])["record"]["body"].clone();
+    assert_eq!(conclusion["status"], "validated");
+    assert_eq!(conclusion["review_ref"]["id"], answering.as_str());
+    // The objecting review judged an earlier revision: history now, out of
+    // the overview (rules version 9); the case reads current.
+    assert_eq!(body["review_ref"]["id"], objecting.as_str());
+    assert_current(cwd, "validation on the answering review");
+}
+
+/// Genuine staleness: an objection raised after the answering review still
+/// disputes it, and validation refuses it.
+#[test]
+fn an_objection_raised_after_the_answer_still_disputes_the_review() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    pool_case(cwd);
+    text(cwd, &["conclusion", "request-review", "@c1"]);
+    let first = json_as(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "raise",
+            "@c1",
+            "One job is thin",
+            "--scope",
+            "Statement",
+            "--severity",
+            "material",
+        ],
+    );
+    let first = created(&first);
+    let answering = created(&review(
+        cwd,
+        "supports",
+        "Checked the scope",
+        &[
+            "--answers",
+            &first,
+            "--resolution",
+            "The scope names this log",
+        ],
+    ));
+    assert_eq!(
+        objection(cwd, &first)["resolution_reason"],
+        "The scope names this log"
+    );
+    json_as(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "raise",
+            "@c1",
+            "The warm-up is excluded",
+            "--scope",
+            "Statement",
+            "--severity",
+            "material",
+        ],
+    );
+    let shown = json_of(cwd, &["show", &answering, "--depth", "full"]);
+    assert_eq!(shown["freshness"]["effective"], "disputed", "{shown}");
+    let args = [
+        "--workspace",
+        "casework",
+        "--actor",
+        ACTOR,
+        "conclusion",
+        "validate",
+        "@c1",
+        "--review",
+        &answering,
+    ];
+    let (code, _, _) = run(cwd, &args, None);
+    assert_ne!(code, 0);
+}
+
+/// Genuine staleness: a review that cited the objection without resolving
+/// it needs review once another settles it.
+#[test]
+fn a_resolution_by_another_hand_still_stales_the_review() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    pool_case(cwd);
+    text(cwd, &["conclusion", "request-review", "@c1"]);
+    let raised = created(&json_as(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "raise",
+            "@c1",
+            "One job is thin",
+            "--scope",
+            "Statement",
+            "--severity",
+            "material",
+        ],
+    ));
+    // An inconclusive review cites the objection and leaves it open.
+    let citing = created(&review(
+        cwd,
+        "inconclusive",
+        "Could not tell",
+        &["--answers", &raised],
+    ));
+    assert_eq!(objection(cwd, &raised)["status"], "open");
+    text(
+        cwd,
+        &[
+            "objection",
+            "resolve",
+            &raised,
+            "--reason",
+            "The release line settles it",
+            "--evidence",
+            "@o3",
+        ],
+    );
+    let shown = json_of(cwd, &["show", &citing, "--depth", "full"]);
+    assert_eq!(shown["freshness"]["effective"], "needs_review", "{shown}");
+}
+
+/// `objection resolve`, `objection withdraw`, `objection list` and
+/// `assessment supersede` as noun commands, with their refusals.
+#[test]
+fn objections_and_assessments_are_settled_by_noun_commands() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    pool_case(cwd);
+    let raise = |statement: &str| {
+        created(&json_of(
+            cwd,
+            &[
+                "objection",
+                "raise",
+                "@c1",
+                statement,
+                "--scope",
+                "Statement",
+                "--severity",
+                "material",
+            ],
+        ))
+    };
+    let resolved = raise("One job is thin");
+    let withdrawn = raise("The clock may drift");
+    // A resolution needs evidence or the review that answered it.
+    let args = [
+        "--workspace",
+        "casework",
+        "--actor",
+        ACTOR,
+        "objection",
+        "resolve",
+        &resolved,
+        "--reason",
+        "Settled",
+    ];
+    let (code, stdout, stderr) = run(cwd, &args, None);
+    assert_ne!(code, 0);
+    assert!(
+        format!("{stdout}{stderr}").contains("review that answered it"),
+        "{stdout}{stderr}"
+    );
+    text(
+        cwd,
+        &[
+            "objection",
+            "resolve",
+            &resolved,
+            "--reason",
+            "The scope names this log",
+            "--evidence",
+            "@o3",
+        ],
+    );
+    text(
+        cwd,
+        &[
+            "objection",
+            "withdraw",
+            &withdrawn,
+            "--reason",
+            "Both lines come from one clock",
+        ],
+    );
+    let listed = text(cwd, &["objection", "list"]);
+    assert!(
+        listed.contains(&format!("{resolved}  status resolved")),
+        "{listed}"
+    );
+    assert!(
+        listed.contains(&format!("{withdrawn}  status withdrawn")),
+        "{listed}"
+    );
+    // --resolution belongs to a supporting review that answers objections.
+    let args = [
+        "--workspace",
+        "casework",
+        "--actor",
+        REVIEWER,
+        "review",
+        "submit",
+        "@c1",
+        "--verdict",
+        "objects",
+        "--method",
+        "Read it",
+        "--isolation",
+        "fresh_context_unblinded",
+        "--resolution",
+        "Answered",
+    ];
+    let (code, stdout, stderr) = run(cwd, &args, None);
+    assert_ne!(code, 0);
+    assert!(format!("{stdout}{stderr}").contains("--resolution"));
+
+    // assessment supersede: the replacement weighs the same subject.
+    let assessments = json_of(cwd, &["assessment", "list"]);
+    let old = assessments["records"][0]["id"].as_str().unwrap().to_owned();
+    let receipt = json_of(
+        cwd,
+        &[
+            "assessment",
+            "supersede",
+            &old,
+            "--relation",
+            "supports",
+            "--evidence",
+            "@o1",
+            "--evidence",
+            "@o3",
+            "--reason",
+            "The release line still falls after the timeout",
+            "--rival-expectation",
+            "@h2:less_expected:A leak would not release conn-7",
+            "--why",
+            "Narrowed to the two lines that bear on it",
+        ],
+    );
+    let new = created(&receipt);
+    assert_eq!(receipt["updated"][0]["id"], old.as_str(), "{receipt}");
+    let old_body = json_of(cwd, &["show", &old, "--depth", "full"])["record"]["body"].clone();
+    let new_body = json_of(cwd, &["show", &new, "--depth", "full"])["record"]["body"].clone();
+    assert_eq!(old_body["status"], "superseded", "{old_body}");
+    assert_eq!(new_body["subject_ref"]["id"], old_body["subject_ref"]["id"]);
+    assert_eq!(new_body["evidence_refs"].as_array().unwrap().len(), 2);
+}

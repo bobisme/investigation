@@ -365,6 +365,13 @@ pub enum ReviewSubmit {
         caveats: Vec<String>,
         context_isolation: ContextIsolation,
         context: ReviewContext,
+        /// Why this review answers the objections it cites. With verdict `supports`, each
+        /// Objection in `objection_refs` is resolved in the same operation: this text is its
+        /// `resolution_reason`, this review its `resolution_review_ref` and `materials_examined`
+        /// its resolution evidence (ADR 0030). Only a supporting review that cites an objection
+        /// takes it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        objection_resolution: Option<String>,
     },
     Blindspot {
         subject_ref: Reference,

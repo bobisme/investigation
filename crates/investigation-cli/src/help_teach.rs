@@ -66,6 +66,20 @@ FILE. o1: at the start of a line labels its item, and @o1 names it in later
 lines and later batches of the case. A write needs no brief after it; run brief
 once, when you finish or hand off.";
 
+/// How an objection is answered (bn-2zzv, ADR 0030).
+const OBJECTIONS: &str = "\
+A supporting review that answers an objection resolves it: review submit
+--verdict supports --answers OBJ_ID records the review and resolves the
+objection in one write, and that review stays current for conclusion validate.
+--resolution TEXT gives the reason; the default names the review's method. To settle
+an objection otherwise, objection resolve cites the review or evidence that
+answers it, and objection withdraw drops it with a reason.
+
+Several writes in one call: put one command per line in a file and run batch
+FILE. o1: at the start of a line labels its item, and @o1 names it in later
+lines and later batches of the case. A write needs no brief after it; run brief
+once, when you finish or hand off.";
+
 /// How `question resolve` picks its question and fills its fields (bn-2mp3).
 const QUESTION_RESOLVE: &str = "\
 Without Q_ID it resolves the case's only open question; with several open, name
@@ -119,8 +133,11 @@ const TEACH: &[Teach] = &[
     t!(&["review", "calibration"], [], "investigation --workspace ./casework brief"),
     t!(&["comparison"], ["investigation --workspace ./casework comparison revise <CMP_ID> --reason 'The poller now self-heals' --outcome meets --rationale 'Weekly tending only'"], "investigation --workspace ./casework decision propose <OPT_ID> --consequence 'Use the poller' --reopen-trigger 'Tending grows'"),
     t!(&["comparison", "revise"], ["investigation --workspace ./casework comparison revise <CMP_ID> --reason 'The poller now self-heals' --outcome meets --rationale 'Weekly tending only'", "investigation --workspace ./casework comparison revise <CMP_ID> --reason 'A second log' --evidence <OBS_ID> --evidence <OBS_ID>"], "investigation --workspace ./casework decision propose <OPT_ID> --consequence 'Use the poller' --reopen-trigger 'Tending grows' --comparison <CMP_ID>", WRITES),
-    t!(&["objection"], ["investigation --workspace ./casework objection raise <CONCL_ID> 'The log covers one region only' --scope 'Region coverage' --severity material"], "investigation --workspace ./casework review submit <CONCL_ID> --verdict objects --method 'Checked region coverage' --isolation fresh_context_unblinded --answers <OBJ_ID>"),
-    t!(&["objection", "raise"], ["investigation --workspace ./casework objection raise <CONCL_ID> 'The log covers one region only' --scope 'Region coverage' --severity material --evidence <OBS_ID>"], "investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Checked region coverage' --isolation fresh_context_unblinded --answers <OBJ_ID>", WRITES),
+    t!(&["objection"], ["investigation --workspace ./casework objection raise <CONCL_ID> 'The log covers one region only' --scope 'Region coverage' --severity material", "investigation --workspace ./casework objection list"], "investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Checked region coverage' --isolation fresh_context_unblinded --answers <OBJ_ID>", OBJECTIONS),
+    t!(&["objection", "raise"], ["investigation --workspace ./casework objection raise <CONCL_ID> 'The log covers one region only' --scope 'Region coverage' --severity material --evidence <OBS_ID>"], "investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Checked region coverage' --isolation fresh_context_unblinded --answers <OBJ_ID>", OBJECTIONS),
+    t!(&["objection", "resolve"], ["investigation --workspace ./casework objection resolve <OBJ_ID> --reason 'The amended scope names the eu region only' --review <REV_ID>", "investigation --workspace ./casework objection resolve <OBJ_ID> --reason 'The second region log shows the same error' --evidence <OBS_ID>"], "investigation --workspace ./casework brief", OBJECTIONS),
+    t!(&["objection", "withdraw"], ["investigation --workspace ./casework objection withdraw <OBJ_ID> --reason 'It concerned an earlier statement'"], "investigation --workspace ./casework brief", WRITES),
+    t!(&["objection", "list"], ["investigation --workspace ./casework objection list"], "investigation --workspace ./casework show <OBJ_ID>"),
     t!(&["review", "submit"], ["investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Re-read the cited log lines' --isolation fresh_context_unblinded --caveat 'One log source' --saw-conclusion yes --new-evidence no", "investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Checked the objection against the log' --isolation fresh_context_unblinded --answers <OBJ_ID>"], "investigation --workspace ./casework conclusion validate <CONCL_ID> --review <REV_ID>", WRITES),
     t!(&["search"], [], "investigation --workspace ./casework show <ID>"),
     t!(&["workspace"], ["investigation --workspace ./casework workspace check", "investigation --workspace ./casework workspace doctor"], "investigation --workspace ./casework workspace check"),
@@ -170,6 +187,7 @@ const TEACH: &[Teach] = &[
     t!(&["option", "compare"], ["investigation --workspace ./casework option compare <OPT_ID> --criterion <CRIT_ID> --outcome meets --reason 'Rollback takes two minutes' --evidence <OBS_ID>"], "investigation --workspace ./casework decision propose <OPT_ID> --consequence 'Region data waits for the fix' --reopen-trigger 'The fix ships'", WRITES),
     t!(&["assessment"], ["investigation --workspace ./casework assessment add <HYP_ID> --relation supports --evidence <OBS_ID> --reason 'The error names the column' --caveat 'One log'", "investigation --workspace ./casework assessment add <HYP_ID> --relation contradicts --evidence <OBS_ID> --reason 'Only one run is logged'"], "investigation --workspace ./casework conclusion add 'ANSWER' --support <OBS_ID> --scope 'SCOPE'", RELATIONS),
     t!(&["assessment", "add"], ["investigation --workspace ./casework assessment add <HYP_ID> --relation supports --evidence <OBS_ID> --reason 'The error names the column' --caveat 'One log'", "investigation --workspace ./casework assessment add <HYP_ID> --relation contradicts --evidence <OBS_ID> --reason 'Only one run is logged'"], "investigation --workspace ./casework conclusion add 'ANSWER' --support <OBS_ID> --scope 'SCOPE'", RELATIONS),
+    t!(&["assessment", "supersede"], ["investigation --workspace ./casework assessment supersede <ASSESS_ID> --relation supports --evidence <OBS_ID> --reason 'The corrected log still names the column' --why 'The observation was corrected'"], "investigation --workspace ./casework next", WRITES),
     t!(&["assessment", "retract"], ["investigation --workspace ./casework assessment retract <ASSESS_ID> --reason 'The observation was retracted'"], "investigation --workspace ./casework next", WRITES),
     t!(&["conclusion"], ["investigation --workspace ./casework conclusion add 'Migration 0042 broke the deploy' --support <OBS_ID> --scope 'The 14:02 deploy' --confirms <HYP_ID> --rules-out <RIVAL_HYP_ID>"], "investigation --workspace ./casework conclusion request-review <CONCL_ID>"),
     t!(&["conclusion", "add"], ["investigation --workspace ./casework conclusion add 'Migration 0042 broke the deploy' --support <OBS_ID> --scope 'The 14:02 deploy' --caveat 'One deploy log' --confirms <HYP_ID> --rules-out <RIVAL_HYP_ID> --would-change 'A failed deploy without migration 0042'"], "investigation --workspace ./casework conclusion request-review <CONCL_ID>", CONCLUSION),

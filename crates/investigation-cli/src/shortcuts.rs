@@ -1309,6 +1309,27 @@ pub(crate) fn build_operation_payload(
                     .map(|text| rival_expectation(&at, text))
                     .collect::<Result<Vec<_>, _>>()?,
             }),
+            "assessment.supersede" => {
+                let assessment = at.one("assessment", Some(Kind::Assessment))?;
+                json!({
+                    "assessment_ref": assessment,
+                    "replacement": {
+                        "subject_ref": superseded_subject(state, &assessment)?,
+                        "relation": value(shortcut, "relation"),
+                        "evidence_refs": at.many("evidence", None)?,
+                        "rationale": with_caveats(Some(value(shortcut, "reason").to_owned()), &at.texts("caveat")
+                            .iter().map(|caveat| format!("Caveat: {caveat}")).collect::<Vec<_>>()),
+                        "rival_expectations": at.texts("rival_expectation")
+                            .iter()
+                            .map(|text| rival_expectation(&at, text))
+                            .collect::<Result<Vec<_>, _>>()?,
+                    },
+                    "rationale": shortcut.values.get("why").map_or(
+                        "The evidence or subject it weighed changed; the judgment is restated.",
+                        String::as_str,
+                    ),
+                })
+            }
             "assessment.retract" => json!({
                 "assessment_ref": at.one("assessment", Some(Kind::Assessment))?,
                 "rationale": value(shortcut, "reason"),
@@ -1506,6 +1527,23 @@ pub(crate) fn build_operation_payload(
                     },
                 })
             }
+            "objection.resolve" => {
+                let review = at.optional("review", Some(Kind::Review))?;
+                let mut body = json!({
+                    "objection_ref": at.one("objection", Some(Kind::Objection))?,
+                    "reason": value(shortcut, "reason"),
+                    "evidence_refs": at.many("evidence", None)?,
+                });
+                if let Some(review) = review {
+                    body["review_ref"] = review;
+                }
+                body
+            }
+            "objection.withdraw" => json!({
+                "objection_ref": at.one("objection", Some(Kind::Objection))?,
+                "reason": value(shortcut, "reason"),
+                "evidence_refs": [],
+            }),
             "decision.accept" => json!({
                 "decision_ref": at.one("decision", Some(Kind::Decision))?,
                 "review_ref": at.one("review", Some(Kind::Review))?,
@@ -1947,7 +1985,24 @@ fn review_submission(
         }
     };
     let method = value(shortcut, "method");
-    Ok(json!({
+    // A supporting review resolves the objections it answers (ADR 0030).
+    let resolution = (value(shortcut, "verdict") == "supports" && !answers.is_empty()).then(|| {
+        shortcut
+            .values
+            .get("resolution")
+            .cloned()
+            .unwrap_or_else(|| format!("Answered by a supporting review: {method}"))
+    });
+    if resolution.is_none() && shortcut.values.contains_key("resolution") {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            "--resolution records how a supporting review answers the objections it --answers; \
+             give --verdict supports and --answers OBJ_ID, or resolve the objection later with \
+             objection resolve.",
+        )
+        .at("--resolution"));
+    }
+    let mut body = json!({
         "kind": "validation",
         "subject_ref": basis["subject_ref"],
         "basis_digest": basis["basis_digest"],
@@ -1970,7 +2025,38 @@ fn review_submission(
                 .get("dependence_basis")
                 .map_or("Not stated.", String::as_str),
         },
-    }))
+    });
+    if let Some(resolution) = resolution {
+        body["objection_resolution"] = json!(resolution);
+    }
+    Ok(body)
+}
+
+/// `assessment supersede`: the replacement weighs the superseded
+/// assessment's subject, at its current revision.
+fn superseded_subject(
+    state: &investigation_core::state::State,
+    assessment: &Value,
+) -> Result<Value, Failure> {
+    let subject = assessment["id"]
+        .as_str()
+        .and_then(|id| id.parse::<Id>().ok())
+        .and_then(|id| state.current(id))
+        .and_then(|record| {
+            record.body["subject_ref"]["id"]
+                .as_str()?
+                .parse::<Id>()
+                .ok()
+        })
+        .and_then(|id| state.current(id))
+        .ok_or_else(|| {
+            Failure::new(
+                ErrorCode::InvalidInput,
+                "The assessment's subject is not in this case; weigh it with assessment add.",
+            )
+            .at("ASSESS_ID")
+        })?;
+    Ok(json!(subject.reference()))
 }
 
 fn review_preconditions(
@@ -2426,6 +2512,9 @@ const REVISES: &[&str] = &[
     "decision.accept",
     "source.withdraw",
     "question.resolve",
+    "objection.resolve",
+    "objection.withdraw",
+    "assessment.supersede",
 ];
 
 /// What an earlier commit of the same command ID created and revised.

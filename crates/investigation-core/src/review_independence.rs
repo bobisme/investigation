@@ -607,8 +607,9 @@ pub fn isolated_reviews(state: &State, subject: &Record) -> Result<Vec<RevisionR
     for (record, review) in reviews_of(state, subject.header.id) {
         let current = match review.kind.as_str() {
             "blindspot" => blindspot.contains(&record.reference()),
-            _ => serde_json::from_value::<ValidationReviewBody>(record.body.clone())
-                .is_ok_and(|body| validation_review_current(state, subject, &body).is_ok()),
+            _ => serde_json::from_value::<ValidationReviewBody>(record.body.clone()).is_ok_and(
+                |body| validation_review_current(state, subject, record.header.id, &body).is_ok(),
+            ),
         };
         if current && !entry(state, record, &review).low_independence {
             isolated.push(record.reference());

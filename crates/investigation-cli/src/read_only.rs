@@ -196,6 +196,18 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
         Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
     ),
     (
+        "objection resolve",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "objection withdraw",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "assessment supersede",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
         "question add",
         Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
     ),
@@ -232,6 +244,7 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
     ("observation list", Effect::Read),
     ("hypothesis list", Effect::Read),
     ("assessment list", Effect::Read),
+    ("objection list", Effect::Read),
     ("conclusion list", Effect::Read),
     ("option list", Effect::Read),
     ("decision list", Effect::Read),

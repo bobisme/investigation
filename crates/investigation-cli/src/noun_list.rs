@@ -1,5 +1,6 @@
 //! `observation list`, `hypothesis list`, `assessment list`, `conclusion list`,
-//! `option list`, `decision list` (bn-3dri) and `question list` (bn-2mp3): the case's current records of
+//! `option list`, `decision list` (bn-3dri), `question list` (bn-2mp3) and
+//! `objection list` (bn-2zzv): the case's current records of
 //! one kind, one line each. In the first 48-family run of the restructured
 //! tree, agents ran `observation list` and its kin, which did not exist, to
 //! find the IDs their next write needed.
@@ -25,10 +26,18 @@ pub(crate) const LISTED: &[(&str, Kind, &str)] = &[
     ("option", Kind::Option, "options"),
     ("decision", Kind::Decision, "decisions"),
     ("question", Kind::Question, "questions"),
+    ("objection", Kind::Objection, "objections"),
 ];
 
 /// The body fields a line shows beside the ID, when they hold a string.
-const STATE_FIELDS: &[&str] = &["lifecycle", "status", "relation", "validity", "disposition"];
+const STATE_FIELDS: &[&str] = &[
+    "lifecycle",
+    "status",
+    "relation",
+    "validity",
+    "disposition",
+    "severity",
+];
 
 /// The `list` leaf of `noun`.
 pub(crate) fn leaf(noun: &str) -> Option<Command> {

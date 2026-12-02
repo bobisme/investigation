@@ -1234,9 +1234,25 @@ fn context_shape(context: &ReviewContext) -> Result<(), Failure> {
 fn review_shape(payload: &ReviewSubmit) -> Result<(), Failure> {
     match payload {
         ReviewSubmit::Validation {
-            method, context, ..
+            method,
+            context,
+            objection_resolution,
+            verdict,
+            objection_refs,
+            ..
         } => {
             text(method, "/method")?;
+            if let Some(resolution) = objection_resolution {
+                text(resolution, "/objection_resolution")?;
+                if *verdict != ValidationVerdict::Supports || objection_refs.is_empty() {
+                    return Err(invalid(
+                        "/objection_resolution",
+                        "Only a supporting review that cites objections in objection_refs \
+                         resolves them. Leave objection_resolution out, or resolve the objection \
+                         with objection.resolve.",
+                    ));
+                }
+            }
             context_shape(context)
         }
         ReviewSubmit::Blindspot {
@@ -1360,6 +1376,9 @@ fn review_submit(payload: ReviewSubmit, ctx: &mut OperationContext<'_>) -> Resul
         } => crate::review_independence::submission_warnings(*context_isolation, context),
     };
     let mut blindspot = None;
+    // Objections a supporting review resolves (ADR 0030): the rationale, the
+    // cited objections and the resolution evidence.
+    let mut answered = None;
     let mut body = match payload.clone() {
         ReviewSubmit::Validation {
             subject_ref,
@@ -1373,6 +1392,7 @@ fn review_submit(payload: ReviewSubmit, ctx: &mut OperationContext<'_>) -> Resul
             caveats,
             context_isolation,
             context,
+            objection_resolution,
         } => {
             let subject_ref = resolve(
                 ctx,
@@ -1435,6 +1455,8 @@ fn review_submit(payload: ReviewSubmit, ctx: &mut OperationContext<'_>) -> Resul
                 &required,
                 &cited,
             )?;
+            answered = objection_resolution
+                .map(|reason| (reason, objection_refs.clone(), materials_examined.clone()));
             encode(ValidationReviewBody {
                 kind: ReviewKind::Validation,
                 status: ReviewStatus::Submitted,
@@ -1513,7 +1535,12 @@ fn review_submit(payload: ReviewSubmit, ctx: &mut OperationContext<'_>) -> Resul
     if let Some(resolved) = blindspot {
         resolved.store(&mut body, ctx);
     }
-    ctx.create(Kind::Review, body)?;
+    let review = ctx.create(Kind::Review, body)?;
+    if let Some((reason, objections, evidence)) = answered {
+        for objection in objections {
+            resolve_answered(ctx, objection, review, &reason, &evidence)?;
+        }
+    }
     independence
         .into_iter()
         .for_each(|warning| ctx.warn(warning));
@@ -1641,6 +1668,7 @@ fn enforce_no_critical(
 pub fn validation_review_current(
     state: &State,
     target: &Record,
+    review_id: Id,
     review: &ValidationReviewBody,
 ) -> Result<(), Failure> {
     let case = target.header.case_id;
@@ -1651,7 +1679,13 @@ pub fn validation_review_current(
         || state
             .revision(review.subject_ref)
             .is_none_or(|prior| prior.header.case_id != case)
-        || promotion_memberships(state, target)? != review.memberships
+        || promotion_memberships(state, target)?
+            != recorded_memberships(
+                state,
+                review_id,
+                &review.memberships,
+                &review.objection_refs,
+            )?
     {
         return Err(gate(
             "/review_ref",
@@ -1748,7 +1782,7 @@ fn conclusion_validate(
             "The validation review must support the scoped conclusion.",
         ));
     }
-    validation_review_current(ctx.state(), record, &review_body)?;
+    validation_review_current(ctx.state(), record, review_ref.id, &review_body)?;
     // The reviewed revisions as they stand now: a benign successor the review
     // still covers is what the caller pins.
     let case = record.header.case_id;
@@ -1781,7 +1815,7 @@ fn conclusion_validate(
             ));
         }
         current(state, case, review_ref, "/review_ref")?;
-        validation_review_current(state, final_record, &review_body)?;
+        validation_review_current(state, final_record, review_ref.id, &review_body)?;
         let reads = ready(state, final_record)?;
         enforce_no_critical(state, final_record, &reads)
     });
@@ -1887,6 +1921,72 @@ fn objection_raise(payload: ObjectionRaise, ctx: &mut OperationContext<'_>) -> R
     Ok(())
 }
 
+/// A supporting review resolves an objection it answered, in the same
+/// operation (ADR 0030): the review is the resolution's basis, and the
+/// evidence it examined is the resolution's evidence. The objection keeps its
+/// statement, scope, severity and evidence.
+fn resolve_answered(
+    ctx: &mut OperationContext<'_>,
+    objection: RevisionRef,
+    review: RevisionRef,
+    reason: &str,
+    evidence: &[RevisionRef],
+) -> Result<(), Failure> {
+    let record = ctx.exact(objection).ok_or_else(integrity)?;
+    let mut body: ObjectionBody = decode(&record.body)?;
+    if body.status != ObjectionStatus::Open {
+        return Err(gate(
+            "/objection_refs",
+            "The objection is no longer open: leave objection_resolution out, or cite only open \
+             objections.",
+        ));
+    }
+    body.status = ObjectionStatus::Resolved;
+    body.resolution_reason = Some(reason.to_owned());
+    body.resolution_evidence_refs = evidence.to_vec();
+    body.resolution_review_ref = Some(review);
+    ctx.update(objection, encode(body)?)?;
+    Ok(())
+}
+
+/// Objections a validation review cited and that are now resolved on that
+/// very review (ADR 0030): the change to its open-objection set that the
+/// review itself made.
+fn resolved_by(state: &State, review: Id, cited: &[RevisionRef]) -> BTreeSet<Id> {
+    cited
+        .iter()
+        .filter_map(|reference| state.current(reference.id))
+        .filter(|objection| {
+            objection.body["status"] == "resolved"
+                && decode::<RevisionRef>(&objection.body["resolution_review_ref"])
+                    .is_ok_and(|resolved| resolved.id == review)
+        })
+        .map(|objection| objection.header.id)
+        .collect()
+}
+
+/// The scoped sets a validation review recorded, as they stand once the
+/// objections it answered and resolved itself are left out (ADR 0030). The
+/// promotion gate and the freshness index compare these with the sets now.
+pub(crate) fn recorded_memberships(
+    state: &State,
+    review: Id,
+    stored: &[MembershipBasis],
+    cited: &[RevisionRef],
+) -> Result<Vec<MembershipBasis>, Failure> {
+    let resolved = resolved_by(state, review, cited);
+    stored
+        .iter()
+        .map(|membership| {
+            if membership.rule == MembershipRule::OpenObjections && !resolved.is_empty() {
+                membership.without(&resolved)
+            } else {
+                Ok(membership.clone())
+            }
+        })
+        .collect()
+}
+
 fn objection_change(
     payload: ObjectionChange,
     status: ObjectionStatus,
@@ -1911,17 +2011,19 @@ fn objection_change(
             "/evidence_refs",
         )?;
     }
-    if status == ObjectionStatus::Resolved && evidence.is_empty() {
-        return Err(gate(
-            "/evidence_refs",
-            "Cite the evidence that resolves this objection, or withdraw it with a reason.",
-        ));
-    }
     let review_ref = payload
         .review_ref
         .as_ref()
         .map(|entry| resolve(ctx, entry, &[Kind::Review], "/review_ref"))
         .transpose()?;
+    // A review that answered the objection is a basis of its own (ADR 0030).
+    if status == ObjectionStatus::Resolved && evidence.is_empty() && review_ref.is_none() {
+        return Err(gate(
+            "/evidence_refs",
+            "Cite the evidence that resolves this objection, or the review that answered it \
+             (review_ref), or withdraw it with a reason.",
+        ));
+    }
     if let Some(review_ref) = review_ref {
         let review = current(
             ctx.state(),

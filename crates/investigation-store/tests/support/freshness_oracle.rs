@@ -44,6 +44,12 @@
 //!    (The version 9 rules for questions and retrospectives concern records
 //!    this harness does not generate.)
 //!
+//! 6. An answered objection (rules version 10, ADR 0030): an objection a
+//!    review cites and that now stands resolved with that review as its
+//!    resolution review is a change the review made, so rule 4 leaves it out
+//!    of the set the review saw. A resolution on another review, a withdrawal
+//!    or a later objection still counts.
+//!
 //! Three readings were once open questions where the index differed; rules
 //! version 6 adopted the plain reading of each (W10.05e): an objection's
 //! resolution rests on its `resolution_evidence_refs`, an option's
@@ -389,7 +395,23 @@ impl<'a> Oracle<'a> {
                 })
                 .collect()
         };
-        let opened_then: BTreeSet<Id> = seen("open_objections").into_keys().collect();
+        let mut opened_then: BTreeSet<Id> = seen("open_objections").into_keys().collect();
+        // Rule 6 (rules version 10, ADR 0030): an objection the review cited
+        // and that now stands resolved on this very review closed by the
+        // review's own hand; the review did not miss that change.
+        for cited in review.body["objection_refs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(ref_id)
+        {
+            if self.current(cited).is_some_and(|objection| {
+                objection.body["status"] == "resolved"
+                    && ref_id(&objection.body["resolution_review_ref"]) == Some(review.header.id)
+            }) {
+                opened_then.remove(&cited);
+            }
+        }
         let opened_now = self.open_objections(subject);
         for raised in opened_now.difference(&opened_then) {
             verdict.dispute(*raised, "objection_raised_after_review", String::new());
@@ -564,6 +586,9 @@ fn role(kind: Kind, path: &str) -> (Role, bool) {
         (Kind::Objection, "review_ref") => return (Context, false),
         // A resolution rests on the evidence it cites (§14.3).
         (Kind::Objection, "resolution_evidence_refs") => return (Basis, false),
+        // The review that answered it is not a basis the resolution reads: the
+        // review cites the objection, and its own freshness is its own (ADR 0030).
+        (Kind::Objection, "resolution_review_ref") => Ignored,
         (Kind::Annotation, "subject_refs" | "content.artifact_ref") => return (Basis, false),
         (Kind::Question, "parent") => Context,
         (Kind::Question, "evidence_refs") => Basis,

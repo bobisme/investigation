@@ -87,6 +87,22 @@ pub struct MembershipBasis {
     pub digest: Digest,
 }
 
+impl MembershipBasis {
+    /// This set without the named members, its digest computed as for a set
+    /// that never held them.
+    pub fn without(&self, ids: &std::collections::BTreeSet<Id>) -> Result<Self, Failure> {
+        finish(
+            self.rule,
+            self.scope.clone(),
+            self.members
+                .iter()
+                .filter(|member| !ids.contains(&member.id))
+                .cloned()
+                .collect(),
+        )
+    }
+}
+
 fn failure(message: &str) -> Failure {
     Failure::new(ErrorCode::IntegrityFailure, message)
 }

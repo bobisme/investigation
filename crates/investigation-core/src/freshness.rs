@@ -27,7 +27,7 @@ use crate::{
     evidence::MeasurementValidity,
     identity::{Id, Kind},
     measurement_ops::{MEASUREMENT_ASSESSMENT_KEY, effective_validity, validity_rank},
-    review_ops::{promotion_memberships, required_reads},
+    review_ops::{promotion_memberships, recorded_memberships, required_reads},
     state::{Record, State},
     wire::{ErrorCode, Failure},
 };
@@ -66,7 +66,13 @@ use crate::{
 /// a settled (resolved or withdrawn) Objection is not staled by later
 /// revisions of its subject; and a validation review whose subject now names
 /// another review is history, out of the case overview.
-pub const FRESHNESS_RULES_VERSION: u32 = 9;
+/// Version 10 (bn-2zzv, ADR 0030): a validation review's open-objection set
+/// leaves out each objection the review cited and that is now resolved with
+/// the review as its `resolution_review_ref`: the review answered it, so the
+/// change is its own. A resolution on another review, a withdrawal or an
+/// objection raised later still counts, and an objection that closed since
+/// the review now needs review even when another was raised after it.
+pub const FRESHNESS_RULES_VERSION: u32 = 10;
 
 /// Change-only fields naming what a record judges or predicts about: ending
 /// the named record does not make the judgment `needs_review`.
@@ -1247,11 +1253,17 @@ fn review_basis(state: &State, case: Id, record: &Record) -> Vec<FreshnessReason
             Vec::new(),
         )]
     };
-    let (Ok(subject), Ok(stored), Ok(read_set)) = (
+    let (Ok(subject), Ok(stored), Ok(read_set), Ok(answered)) = (
         crate::input::decode::<RevisionRef>(&body["subject_ref"]),
         crate::input::decode::<Vec<MembershipBasis>>(&body["memberships"]),
         crate::input::decode::<Vec<RevisionRef>>(&body["read_set"]),
+        crate::input::decode::<Vec<RevisionRef>>(&body["objection_refs"]),
     ) else {
+        return unreadable();
+    };
+    // An objection this review answered and resolved itself is a change the
+    // review made, not one it missed (rules version 10, ADR 0030).
+    let Ok(stored) = recorded_memberships(state, record.header.id, &stored, &answered) else {
         return unreadable();
     };
     let Some(target) = state
@@ -1298,6 +1310,22 @@ fn review_basis(state: &State, case: Id, record: &Record) -> Vec<FreshnessReason
                         Vec::new(),
                     )
                 }));
+                // An objection the review saw open and that has closed since
+                // is a change of its own (rules version 10), beside the
+                // dispute: the review read a different set.
+                if before
+                    .members
+                    .iter()
+                    .any(|old| !after.members.iter().any(|member| member.id == old.id))
+                {
+                    reasons.push(FreshnessReason::local(
+                        Trigger::MembershipChanged {
+                            rule: MembershipRule::OpenObjections,
+                        },
+                        target.reference(),
+                        Vec::new(),
+                    ));
+                }
                 continue;
             }
         }
@@ -1882,6 +1910,7 @@ impl FreshnessIndex {
 
 #[cfg(test)]
 mod tests {
+    mod answered;
     mod availability;
     mod blindspot_review;
     mod finishing;

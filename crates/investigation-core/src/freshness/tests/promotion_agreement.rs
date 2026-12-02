@@ -133,10 +133,11 @@ pub(super) fn reviews_current(case: &Case, f: &Fixture) -> [Result<(), Failure>;
         (f.decision, f.decision_review),
     ]
     .map(|(subject, review)| {
+        let review_id = review.id;
         let subject = case.state.current(subject.id).unwrap();
         let review: ValidationReviewBody =
             serde_json::from_value(case.state.current(review.id).unwrap().body.clone()).unwrap();
-        validation_review_current(&case.state, subject, &review)
+        validation_review_current(&case.state, subject, review_id, &review)
     })
 }
 
