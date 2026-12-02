@@ -9,7 +9,7 @@ This case is inconclusive: the recorded evidence did not settle its question, an
 ## Answer 1
 
 **The slab-v2 allocator change causes the p99 regression.** Candidate: put forward as an answer, not yet reviewed.
-- Answers: After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…
+- Answers: After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression, and does optimization A (arena reuse) improve p99 meaningfully?
 - Scope: ledgerd-mixed-requests, read90-write10, open-loop steady load on fixture-host-1, one interleaved capture per build. Significance: Would justify reverting the allocator.
 
 ### Why
@@ -195,7 +195,7 @@ Measured `10.0 ms`. `tidepool-bench run missing-outcome-timeout-capture ./output
 
 ## Appendix: records and verification
 
-- Case `case-166`, snapshot 76, head `sha256:70531f4cced90a3a0ea3f2329a7d78d659d80855f1160b7f0820a432262abe83`. Rendered as `case-report` by `inv.export.case-report.v12` from this snapshot alone, with no model call.
+- Case `case-166`, snapshot 76, head `sha256:70531f4cced90a3a0ea3f2329a7d78d659d80855f1160b7f0820a432262abe83`. Rendered as `case-report` by `inv.export.case-report.v13` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-166` revision 2, status `closed`, outcome `inconclusive`, mode `explain`.
   - Decision relevance: Whether to keep slab-v2 and ship arena reuse on this workload.

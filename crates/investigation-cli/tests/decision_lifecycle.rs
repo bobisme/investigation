@@ -364,12 +364,24 @@ fn the_decision_record_leads_with_the_accepted_decision() {
     );
     assert_eq!(exit, 0, "{exported:#}");
     let text = std::fs::read_to_string(out.join("decision-record.md")).unwrap();
-    let first = text.find("## Decision 1: ").unwrap();
-    let second = text.find("## Decision 2: ").unwrap();
-    let accepted_at = text.find(&later).unwrap();
-    let proposed_at = text.find(&choice.decision).unwrap();
-    assert!(first < accepted_at && accepted_at < second, "{text}");
-    assert!(second < proposed_at, "{text}");
+    // The accepted decision is Choice 1 and the proposal Choice 2; the
+    // appendix gives each label its record.
+    assert!(text.contains("\n## Choice 1\n"), "{text}");
+    assert!(text.contains("\n## Choice 2\n"), "{text}");
+    assert!(
+        text.contains(&format!("- Choice 1: `{later}` revision ")),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!("- Choice 2: `{}` revision ", choice.decision)),
+        "{text}"
+    );
+    let first = text.find("\n## Choice 1\n").unwrap();
+    let second = text.find("\n## Choice 2\n").unwrap();
+    assert!(
+        text[first..second].contains(" Accepted"),
+        "the accepted one leads\n{text}"
+    );
 }
 
 /// What a blinded Decision packet supports, and review.submit's read_set and

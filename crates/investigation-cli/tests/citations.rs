@@ -553,11 +553,14 @@ fn every_surface_cites_the_file_and_lines_of_each_quote() {
     // The other report kinds cite the same way.
     let analysis = case.export("analysis-report", "internal");
     assert!(
-        analysis.contains(": Job 41 held conn-7 while it awaited a callback; cites `pool.log` lines 1\u{2013}2 (quote verified)"),
+        analysis.contains(
+            "\nJob 41 held conn-7 while it awaited a callback. `pool.log` lines 1\u{2013}2, quote \
+             verified:\n```text\n"
+        ),
         "{analysis}"
     );
     assert!(
-        analysis.contains("- Cites `blob.bin` bytes 4\u{2013}14 (no quote; selector verified)"),
+        analysis.contains(" `blob.bin` bytes 4\u{2013}14, no quote; selector verified."),
         "{analysis}"
     );
 }
@@ -914,7 +917,10 @@ fn cases(workspace: &Path) -> Vec<String> {
 // --------------------------------------------------------------- Goldens
 
 /// The case-report of every case and `explain` of every conclusion and
-/// decision of the four demo scenarios match `fixtures/report-goldens/`.
+/// decision of the four demo scenarios match `fixtures/report-goldens/`, and
+/// so do the analysis report of `demo --scenario performance` (Scenario B)
+/// and the decision record of `demo --scenario choice` (Scenario C), the
+/// kinds ADR 0028's samples show for them (bn-3m2y).
 #[test]
 fn demo_scenario_reports_and_explains_match_their_goldens() {
     let bless = std::env::var_os(BLESS).is_some();
@@ -925,33 +931,38 @@ fn demo_scenario_reports_and_explains_match_their_goldens() {
         let path = fixtures::workspace(scenario, &dir.path().join("ws"), false);
         let workspace = path.to_str().unwrap();
         let mut explains = String::new();
+        let kinds: &[&str] = match scenario {
+            "scenario-b" => &["case-report", "analysis-report"],
+            "scenario-c" => &["case-report", "decision-record"],
+            _ => &["case-report"],
+        };
         for case_id in cases(&path) {
-            let out = dir.path().join(format!("report-{case_id}"));
-            ok(
-                dir.path(),
-                &[
-                    "--workspace",
-                    workspace,
-                    "--case",
-                    &case_id,
-                    "export",
-                    "--kind",
-                    "case-report",
-                    "--audience",
-                    "internal",
-                    "--out",
-                    out.to_str().unwrap(),
-                ],
-                None,
-            );
-            let report = fs::read_to_string(out.join("case-report.md")).unwrap();
-            stale.extend(compare(
-                &goldens
-                    .join(scenario)
-                    .join(format!("{case_id}.case-report.md")),
-                &report,
-                bless,
-            ));
+            for kind in kinds {
+                let out = dir.path().join(format!("{kind}-{case_id}"));
+                ok(
+                    dir.path(),
+                    &[
+                        "--workspace",
+                        workspace,
+                        "--case",
+                        &case_id,
+                        "export",
+                        "--kind",
+                        kind,
+                        "--audience",
+                        "internal",
+                        "--out",
+                        out.to_str().unwrap(),
+                    ],
+                    None,
+                );
+                let report = fs::read_to_string(out.join(format!("{kind}.md"))).unwrap();
+                stale.extend(compare(
+                    &goldens.join(scenario).join(format!("{case_id}.{kind}.md")),
+                    &report,
+                    bless,
+                ));
+            }
             let brief = json_of(
                 dir.path(),
                 &[

@@ -54,17 +54,31 @@ const CASE_SECTIONS: &[&str] = &[
     "Human files relied on",
     "Appendix: records and verification",
 ];
+/// The sections of a finding-first analysis report, in order (ADR 0028,
+/// bn-3m2y); "Finding" stands for "Finding N" too.
 const ANALYSIS_SECTIONS: &[&str] = &[
-    "Basis",
-    "Status and outcome",
-    "Question",
-    "Reproduction conditions",
-    "Baselines",
-    "Runs and controls",
-    "Uncertainty",
-    "Root-cause or measurement assessment",
-    "Limits",
-    "Open issues",
+    "Finding",
+    "Earlier findings",
+    "What is known",
+    "Live explanations",
+    "Ruled out",
+    "Runs that are not evidence",
+    "Other measurements",
+    "Other observations",
+    "Decisions",
+    "Open questions",
+    "Appendix: records and verification",
+];
+/// The parts of an answer or finding, `##` sections of their own when the
+/// report has one.
+const PARTS: &[&str] = &[
+    "Why",
+    "Evidence",
+    "Measurements",
+    "Alternatives considered",
+    "Reproduce",
+    "Caveats and what would change this",
+    "Uncertainty and what would change this",
 ];
 
 // ------------------------------------------------------------- Scenarios
@@ -216,7 +230,7 @@ fn labelled(report: &str, id: &str) -> String {
     let label = label_of(report, id);
     let body = body(report);
     let heading = format!("\n## {label}\n");
-    if body.contains(&heading) || (label == "Answer 1" && body.contains("\n## Answer\n")) {
+    if body.contains(&heading) || single(body, &label) {
         return answer_text(body, &label);
     }
     block(body, &format!("- {label}: "))
@@ -229,18 +243,32 @@ fn answer_text(body: &str, label: &str) -> String {
     let start = body
         .find(&format!("\n## {label}\n"))
         .or_else(|| {
-            (label == "Answer 1")
-                .then(|| body.find("\n## Answer\n"))
-                .flatten()
+            label
+                .strip_suffix(" 1")
+                .and_then(|word| body.find(&format!("\n## {word}\n")))
         })
         .unwrap_or_else(|| panic!("{label} not in\n{body}"));
     let rest = &body[start + 1..];
-    let end = rest[1..]
-        .find("\n## Answer")
-        .or_else(|| rest[1..].find("\n## Earlier answers"))
-        .or_else(|| rest[1..].find("\n## Other results"))
-        .map_or(rest.len(), |end| end + 1);
+    // The next `##` heading that is not one of the block's own parts.
+    let mut end = rest.len();
+    let mut at = 1;
+    while let Some(next) = rest[at..].find("\n## ") {
+        let heading = rest[at + next + 4..].lines().next().unwrap_or_default();
+        if !PARTS.contains(&heading) {
+            end = at + next + 1;
+            break;
+        }
+        at += next + 1;
+    }
     rest[..end].to_owned()
+}
+
+/// Whether `label` ("Answer 1", "Finding 1") is the report's only block,
+/// headed by its word alone.
+fn single(body: &str, label: &str) -> bool {
+    label
+        .strip_suffix(" 1")
+        .is_some_and(|word| body.contains(&format!("\n## {word}\n")))
 }
 
 /// Every ID of the case's records, from the appendix lines that name them.
@@ -266,46 +294,39 @@ fn appendix_ids(report: &str) -> Vec<String> {
 
 fn assert_shape(plan: &ExportPlan, label: &str) {
     let report = text(plan);
-    if plan.kind().name == "case-report" {
-        let mut shown: Vec<&str> = sections(&report)
-            .into_iter()
-            .map(|section| {
-                if section.starts_with("Answer") {
-                    "Answer"
-                } else {
-                    section
-                }
-            })
-            .collect();
-        shown.dedup();
-        // A single answer's parts are `##` sections of their own.
-        shown.retain(|section| {
-            ![
-                "Why",
-                "Evidence",
-                "Alternatives considered",
-                "Caveats and what would change this",
-            ]
-            .contains(section)
-        });
-        let mut order = CASE_SECTIONS.iter();
-        for section in &shown {
-            assert!(
-                order.any(|known| known == section),
-                "{label}: {section} out of order in {shown:?}"
-            );
-        }
-        assert_eq!(shown.last(), Some(&"Appendix: records and verification"));
-        assert_plain(&report, label);
+    let (word, known) = if plan.kind().name == "case-report" {
+        ("Answer", CASE_SECTIONS)
     } else {
-        assert_eq!(sections(&report), ANALYSIS_SECTIONS, "{label}");
+        ("Finding", ANALYSIS_SECTIONS)
+    };
+    let mut shown: Vec<&str> = sections(&report)
+        .into_iter()
+        .map(|section| {
+            if section.starts_with(word) && !section.starts_with("Findings") {
+                word
+            } else {
+                section
+            }
+        })
+        .collect();
+    shown.dedup();
+    // A single block's parts are `##` sections of their own.
+    shown.retain(|section| !PARTS.contains(section));
+    let mut order = known.iter();
+    for section in &shown {
+        assert!(
+            order.any(|known| known == section),
+            "{label}: {section} out of order in {shown:?}"
+        );
     }
+    assert_eq!(shown.last(), Some(&"Appendix: records and verification"));
+    assert_plain(&report, label);
     assert!(report.starts_with("# "), "{label}");
     assert_eq!(
         plan.manifest().versions.renderer,
         match plan.kind().name {
-            "case-report" => "inv.export.case-report.v12",
-            _ => "inv.export.analysis-report.v5",
+            "case-report" => "inv.export.case-report.v13",
+            _ => "inv.export.analysis-report.v6",
         }
     );
     // Confidence and likelihood never share a line, let alone a sentence.
@@ -347,8 +368,7 @@ fn assert_plain(report: &str, label: &str) {
         };
         for word in ["validated", "accepted"] {
             if detail.contains(&format!("recorded `{word}`, effective `")) {
-                let heading = body.contains(&format!("\n## {name}\n"))
-                    || (name == "Answer 1" && body.contains("\n## Answer\n"));
+                let heading = body.contains(&format!("\n## {name}\n")) || single(body, name);
                 let item = if heading {
                     answer_text(body, name)
                 } else {
@@ -635,6 +655,9 @@ fn scenario_a_case_report_contains_every_required_element() {
     assert!(retrospective.contains("  - No reusable lesson: "));
 }
 
+/// Plan 15.4, item by item, for the analysis report: reproduction
+/// conditions, baselines, runs and controls, uncertainty, and the
+/// root-cause or measurement assessment (bn-3m2y).
 #[test]
 fn scenario_a_analysis_report_contains_every_required_element() {
     let reports = exported("scenario-a", "analysis-report");
@@ -643,64 +666,194 @@ fn scenario_a_analysis_report_contains_every_required_element() {
         .find(|(_, text)| text.contains("synthetic lookup stall"))
         .unwrap()
         .1;
-    let conditions = main.split("## Reproduction conditions").nth(1).unwrap();
-    assert!(conditions.contains("`inq-32y`"));
-    assert!(conditions.contains("- Run environment: Unaligned wall clock (runs `run-19e`)"));
-    assert!(conditions.contains("- Variable changed: release_before_await (runs "));
-    let baselines = main.split("## Baselines").nth(1).unwrap();
-    assert!(baselines.contains(
-        "- `obs-eoz` Measured 28007 ms: baseline of the causal \
-         test of `release_before_await`"
-    ));
-    assert!(baselines.contains("- Runs that record no changed variable:"));
-    let runs = main.split("## Runs and controls").nth(1).unwrap();
-    let invalid = block(runs, "- `run-19e`");
-    for element in [
-        "  - Execution status: `completed`",
-        "  - Evidence completeness: `complete`",
-        "  - Evidence validity: `invalid`; its results must not ground claims",
-        "  - Evidence kind: `observational`",
-        "  - Observations from this run: none listed",
+    let finding = labelled(main, "concl-s1z");
+    // A part is `###` under "Finding N", `##` under a single "Finding".
+    let part = |name: &str| -> String {
+        finding
+            .split(&format!("## {name}\n"))
+            .nth(1)
+            .unwrap_or_else(|| panic!("{name} missing\n{finding}"))
+            .split("\n#")
+            .next()
+            .unwrap()
+            .to_owned()
+    };
+    for (element, found) in [
+        // Repro conditions: the run environment, and the plan in the
+        // appendix with its method, controls and limits.
+        (
+            "repro conditions",
+            part("Reproduce").contains(
+                "- Environment, Measure the slow capture: Synthetic build family build-7c2a, \
+                 burst-3-40-concurrent",
+            ),
+        ),
+        (
+            "repro conditions: the plan",
+            ["  - Method: ", "  - Control: ", "  - Limit: "]
+                .iter()
+                .all(|element| block(main, "- Plan 1: `inq-32y`").contains(element)),
+        ),
+        // Baselines: the baseline row first, then what each run changed.
+        (
+            "baselines",
+            part("Measurements").contains(
+                "| Measure the slow capture | nothing (baseline) | `28007 ms` | valid | not \
+                 recorded |\n| Enable release before await | `release_before_await` | `102 ms` |",
+            ),
+        ),
+        // Runs and controls: the measurement table with validity, and the
+        // invalid run listed as not evidence, never as support.
+        (
+            "runs",
+            part("Measurements")
+                .trim_start()
+                .starts_with("| Run | Changed | Value | Validity | Window |\n"),
+        ),
+        (
+            "an invalid run is not evidence",
+            body(main)
+                .split("\n## Runs that are not evidence\n")
+                .nth(1)
+                .is_some_and(|rest| {
+                    rest.contains("- Inspect trace with an unmapped, jumping clock: invalid.")
+                }),
+        ),
+        (
+            "controls: what each run changed",
+            block(main, ": `run-7tp` revision")
+                .contains("  - Variables changed: `release_before_await`."),
+        ),
+        // Uncertainty, and what would change the finding.
+        (
+            "uncertainty",
+            part("Uncertainty and what would change this").contains(
+                "- Caveat: The scheduler may contribute; the incompatible-build trial cannot \
+                 isolate its effect.",
+            ),
+        ),
+        (
+            "what would change it",
+            part("Uncertainty and what would change this").contains(
+                "- Would change it: The failure persists with the supposed factor isolated.",
+            ),
+        ),
+        // The root-cause assessment: the finding, its confirmed
+        // explanation and causal test, and the rival it leaves open.
+        (
+            "root-cause assessment",
+            finding.starts_with(
+                "## Finding 1\n\n**Holding the database connection across the asynchronous wait \
+                 explains the overshoot in these recorded attempts.** Validated:",
+            ),
+        ),
+        (
+            "causal account",
+            part("Why").contains(
+                "- Causal test of `release_before_await`: `28007 ms` before the change, `102 ms` \
+                 with it, `28104 ms` when it was undone.",
+            ),
+        ),
+        (
+            "alternatives",
+            part("Alternatives considered")
+                .contains("Scheduler delay alone accounts for the connection-hold overshoot."),
+        ),
+        // How each value was read stays in the appendix too (Scenario A
+        // records no typed measurement fields; Scenario B's test checks
+        // them).
+        (
+            "how each value was read",
+            block(main, ": `obs-eoz` revision").contains("  - Extraction method: "),
+        ),
     ] {
-        assert!(invalid.contains(element), "{element}\n{invalid}");
+        assert!(found, "{element}\n{main}");
     }
-    let treatment = block(runs, "- `run-7tp`");
-    assert!(treatment.contains("  - Variables changed: release_before_await"));
-    assert!(treatment.contains("    - `obs-30t` Measured 102 ms"));
-    let uncertainty = main.split("## Uncertainty").nth(1).unwrap();
-    assert!(uncertainty.contains("`run-19e`"));
-    let assessment = main
-        .split("## Root-cause or measurement assessment")
-        .nth(1)
-        .unwrap();
-    assert!(assessment.contains("### Hypotheses"));
-    let validated = block(assessment, "- `concl-s1z`");
-    for element in [
-        "Baseline: `obs-eoz`",
-        "Treatment: `obs-30t`",
-        "Reversal: `obs-3l4`",
-        "- Uncertainty:",
-        "- Validating review: `rev-2eg`",
+}
+
+/// Plan 15.4, item by item, for the decision record of Scenario C: context,
+/// options, hard constraints, criteria, evidence, choice, tradeoffs,
+/// consequences, revisit trigger and the unresolved blindspot and criterion
+/// warnings (bn-3m2y). A decision is never worded as a validated finding
+/// (plan 15.3).
+#[test]
+fn scenario_c_decision_record_contains_every_required_element() {
+    let reports = exported("scenario-c", "decision-record");
+    let main = &reports[0].1;
+    let shown = body(main);
+    for (element, needle) in [
+        (
+            "context",
+            "- Objective: Choose a queue for the synthetic application.\n",
+        ),
+        (
+            "context: the question",
+            "- Answers: Which queue design should the application use?\n",
+        ),
+        (
+            "options",
+            "\n### Options considered\n\nAll three options are eligible",
+        ),
+        ("hard constraints", " (hard, at most 60 seconds) |"),
+        (
+            "hard constraints to verify",
+            "- Condition to verify, Recovery time after acknowledged enqueue: ",
+        ),
+        (
+            "criteria",
+            "| Option | Recovery time after acknowledged enqueue (hard, at most 60 seconds) | ",
+        ),
+        ("criteria: soft and weighted", " (soft, weight 2) |"),
+        (
+            "evidence",
+            "\n### Evidence\n\nMeasured `110 seconds`. `recovery-tests.json`",
+        ),
+        (
+            "choice",
+            "\n## Choice 1\n\n**Retain database-backed queue (do-nothing baseline).** Proposed, not accepted.",
+        ),
+        (
+            "tradeoffs",
+            "- Trade-off: The benchmark suggests higher enqueue latency; costs are estimates.\n",
+        ),
+        (
+            "consequences",
+            "- Consequence: Retain the existing database queue pending the hard-condition check.\n",
+        ),
+        (
+            "revisit trigger",
+            "- Reopen when: Retest recovery if the threshold changes or traffic exceeds 2500000 jobs/day.\n",
+        ),
+        (
+            "criterion warning",
+            "- Out of date: the comparisons against Recovery time after acknowledged enqueue",
+        ),
+        (
+            "blindspot warning",
+            "- A challenge to the earlier decision found gaps: ",
+        ),
+        ("unknown hard cell", "| unknown |"),
+        (
+            "earlier decision",
+            "\n## Earlier decisions\n\n- Retain database-backed queue (do-nothing baseline): accepted on two conditions, then replaced by Choice 1.",
+        ),
     ] {
-        assert!(validated.contains(element), "{element}\n{validated}");
+        assert!(shown.contains(needle), "{element}: {needle}\n{main}");
     }
+    let words = shown.to_lowercase();
+    assert!(
+        !words
+            .split(|c: char| !c.is_alphabetic())
+            .any(|word| word == "validated"),
+        "{main}"
+    );
 }
 
 #[test]
 fn an_inconclusive_case_says_so_with_its_reopen_condition() {
     for report in KINDS {
-        // The case-report says it under its status line (bn-ug5e); the
-        // analysis-report keeps its "Status and outcome" section.
-        let status_of = |text: &str| -> String {
-            if report == "case-report" {
-                body(text).to_owned()
-            } else {
-                text.split("## Status and outcome")
-                    .nth(1)
-                    .unwrap()
-                    .to_owned()
-            }
-        };
+        // Both kinds say it under their status line (bn-ug5e, bn-3m2y).
+        let status_of = |text: &str| -> String { body(text).to_owned() };
         let a = exported("scenario-a", report);
         let sample = &a
             .iter()
@@ -709,10 +862,9 @@ fn an_inconclusive_case_says_so_with_its_reopen_condition() {
             .1;
         let status = status_of(sample);
         assert!(
-            status.contains("- Outcome: `inconclusive`. This case is inconclusive")
-                || status.contains(
-                    "**Final.** Closed as inconclusive on 2026-12-02.\n\nThis case is inconclusive"
-                ),
+            status.contains(
+                "**Final.** Closed as inconclusive on 2026-12-02.\n\nThis case is inconclusive"
+            ),
             "{status}"
         );
         assert!(sample.contains("- Reopen condition: A compatible sample is supplied."));
@@ -741,8 +893,7 @@ fn an_inconclusive_case_says_so_with_its_reopen_condition() {
             .id;
         let open = text(&plan(&mut store, open, report, Audience::Internal));
         assert!(
-            open.contains("- Outcome: none yet. The case is not closed")
-                || open.contains("**Draft.** The case is open; what follows may change."),
+            open.contains("**Draft.** The case is open; what follows may change."),
             "{open}"
         );
     }
@@ -1290,53 +1441,39 @@ fn a_stale_reviewed_conclusion_is_never_printed_as_simply_validated() {
             assert_shape(&plan, report);
             let text = text(&plan);
             let retracted = fixture.retracted.to_string();
-            let open = text.split("## Open issues").nth(1).unwrap_or_default();
-            if report == "case-report" {
-                let validated = labelled(&text, &fixture.validated.to_string());
-                let first = validated
-                    .lines()
-                    .find(|line| line.starts_with("**"))
-                    .unwrap();
-                assert!(
-                    first.contains(" Validated, but needs review now: "),
-                    "{first}"
-                );
-                assert!(
-                    !first.contains("Validated: a review accepted it"),
-                    "{first}"
-                );
-                assert!(
-                    validated.contains(". The review: Needs review: "),
-                    "{validated}"
-                );
-                // The retracted support is annotated where it is quoted.
-                assert!(label_of(&text, &retracted).starts_with("Observation "));
-                assert!(
-                    validated
-                        .split("Evidence\n")
-                        .nth(1)
-                        .is_some_and(|evidence| evidence.contains(" Retracted.")),
-                    "{validated}"
-                );
-                continue;
-            }
-            let validated = block(&text, &format!("- `{}`", fixture.validated));
-            let first = validated.lines().next().unwrap();
+            let validated = labelled(&text, &fixture.validated.to_string());
+            let first = validated
+                .lines()
+                .find(|line| line.starts_with("**"))
+                .unwrap();
             assert!(
-                first.ends_with(
-                    "effective `needs_review` (recorded `validated`, which does not hold as it \
-                     stands at this snapshot)"
-                ),
+                first.contains(" Validated, but needs review now: "),
                 "{first}"
             );
-            assert!(!text.contains("effective `validated`"), "{report}");
-            assert!(validated.contains("review state `stale`"), "{validated}");
-            let cited = validated
-                .lines()
-                .find(|line| line.contains(&retracted))
-                .unwrap();
-            assert!(cited.contains("annotated: recorded `retracted`"), "{cited}");
-            assert!(open.contains(&fixture.validated.to_string()));
+            assert!(
+                !first.contains("Validated: a review accepted it"),
+                "{first}"
+            );
+            assert!(
+                validated.contains(". The review: Needs review: "),
+                "{validated}"
+            );
+            // The retracted support is annotated where it is cited: beside
+            // its quote, or in its table row.
+            assert!(label_of(&text, &retracted).starts_with("Observation "));
+            let part = if report == "case-report" {
+                "Evidence\n"
+            } else {
+                "Measurements\n"
+            };
+            assert!(
+                validated
+                    .split(part)
+                    .nth(1)
+                    .is_some_and(|evidence| evidence.contains("Retracted.")
+                        || evidence.contains("; retracted |")),
+                "{validated}"
+            );
         }
     }
 }
@@ -1347,17 +1484,12 @@ fn confidence_and_likelihood_are_shown_on_separate_lines() {
     for report in KINDS {
         let text = text(&causal_plan(&mut fixture, report, Audience::Internal));
         let judged = fixture.judged.to_string();
-        // The case-report keeps them in its appendix (bn-ug5e).
-        let (judged, body_block) = if report == "case-report" {
-            let label = label_of(&text, &judged);
-            (
-                block(&text, &format!("- {label}: `{judged}`")),
-                labelled(&text, &judged),
-            )
-        } else {
-            let block = block(&text, &format!("- `{judged}`"));
-            (block.clone(), block)
-        };
+        // Both kinds keep them in the appendix (bn-ug5e, bn-3m2y).
+        let label = label_of(&text, &judged);
+        let (judged, body_block) = (
+            block(&text, &format!("- {label}: `{judged}`")),
+            labelled(&text, &judged),
+        );
         let confidence = judged
             .lines()
             .find(|line| line.contains("- Confidence: `low`."))
@@ -1370,8 +1502,7 @@ fn confidence_and_likelihood_are_shown_on_separate_lines() {
         assert!(!confidence.contains("ikelihood") && !likelihood.contains("onfidence"));
         assert!(judged.contains("Resolved when: The next rerun repeats it."));
         assert!(
-            body_block.contains("- What would invalidate it:\n    - A second build.")
-                || body_block.contains("\n- Would change it: A second build."),
+            body_block.contains("\n- Would change it: A second build."),
             "{body_block}"
         );
     }
@@ -1385,13 +1516,10 @@ fn the_analysis_report_shows_runs_measurements_flags_and_repetition() {
         "analysis-report",
         Audience::Restricted,
     ));
-    let runs = text
-        .split("## Runs and controls")
-        .nth(1)
-        .unwrap()
-        .split("\n## ")
-        .next()
+    let (shown, appendix) = text
+        .split_once("\n## Appendix: records and verification\n")
         .unwrap();
+    // Every typed field, as recorded, is in the appendix.
     for element in [
         "    - Workload: read90-write10",
         "    - Sample count, as stated: `95`",
@@ -1399,15 +1527,17 @@ fn the_analysis_report_shows_runs_measurements_flags_and_repetition() {
         "    - Trial order: `sequential`",
         "    - Attempts `started`: `100` (Requests sent.)",
         "    - Attempts `observed`: `95` (Requests that finished.)",
-        "  - Repetition series: `warm-path`",
-        "  - Evidence completeness: `partial`",
+        ", evidence completeness `partial`",
     ] {
-        assert!(runs.contains(element), "{element}\n{runs}");
+        assert!(appendix.contains(element), "{element}\n{appendix}");
     }
+    // The repetition series, counted, where the finding says how to
+    // reproduce it.
     assert!(
-        runs.contains(
+        shown.contains(
             "- Series `warm-path`: 1 of 2 repeats completed with complete, valid evidence"
-        )
+        ),
+        "{shown}"
     );
     // Every advisory flag the rules raise on an included record is named.
     let state = fixture.store.case(fixture.case).unwrap().state;
@@ -1421,15 +1551,21 @@ fn the_analysis_report_shows_runs_measurements_flags_and_repetition() {
             flag.flag_id
         );
     }
-    let baselines = text.split("## Baselines").nth(1).unwrap();
-    assert!(baselines.contains("baseline of the causal test of `old_allocator`"));
-    let uncertainty = text.split("## Uncertainty").nth(1).unwrap();
-    assert!(uncertainty.contains("evidence completeness `partial`"));
-    let assessment = text
-        .split("## Root-cause or measurement assessment")
+    // The causal test names its variable and its failure boundary; the
+    // partial run is listed as not evidence.
+    assert!(
+        shown.contains("- Causal test of `old_allocator`: "),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("The failure boundary is at least `30 ms`."),
+        "{shown}"
+    );
+    let set_aside = shown
+        .split("\n## Runs that are not evidence\n")
         .nth(1)
         .unwrap();
-    assert!(assessment.contains("      - Failure boundary: `at_least` `30` `ms`"));
+    assert!(set_aside.contains("evidence partial"), "{set_aside}");
 }
 
 #[test]
@@ -1446,27 +1582,18 @@ fn withheld_material_never_reaches_either_report() {
         let internal = causal_plan(&mut fixture, report, Audience::Internal);
         assert!(!internal.complete());
         let shown = text(&internal);
-        let resting = if report == "case-report" {
-            labelled(&shown, &fixture.resting.to_string())
+        let resting = labelled(&shown, &fixture.resting.to_string());
+        assert!(
+            resting.contains(".**")
+                && resting.contains(&format!("\n- Caveat: {}\n", Caveat::BasisWithheld.text())),
+            "{resting}"
+        );
+        let none = if report == "case-report" {
+            "\nNo evidence is cited.\n"
         } else {
-            block(&shown, &format!("- `{}`", fixture.resting))
+            "\nNo measurement is cited.\n"
         };
-        if report == "case-report" {
-            assert!(
-                resting.contains(".**")
-                    && resting.contains(&format!("\n- Caveat: {}\n", Caveat::BasisWithheld.text())),
-                "{resting}"
-            );
-            assert!(resting.contains("\nNo evidence is cited.\n"), "{resting}");
-        } else {
-            assert!(
-                resting.lines().nth(1).is_some_and(
-                    |line| line == format!("  - Caveat: {}", Caveat::BasisWithheld.text())
-                ),
-                "{resting}"
-            );
-            assert!(resting.contains("  - Evidence: none listed"), "{resting}");
-        }
+        assert!(resting.contains(none), "{resting}");
         // Only the fixed caveat texts appear as policy caveats: in the
         // appendix, where no recorded caveat is listed.
         let listed = shown
@@ -1565,109 +1692,109 @@ fn remapped_reports_name_the_bundle_and_show_no_sequence_or_head() {
     assert!(retrospectives > 0, "a retrospective was checked");
 }
 
-/// Scenario B as recorded (W14.11): the latency-regression case. Its
-/// changed variables are recorded on the observations, so the baselines are
-/// the control captures alone; measurement fields, advisory flags and every
-/// measurement judgment are shown as recorded, and the measurements judged
-/// `invalid` or `partial` are listed under uncertainty. B records no
-/// repetition series, causal test or retraction; those stay covered by the
-/// synthetic [`causal`] fixture.
+/// Scenario B as recorded (W14.11), the `demo --scenario performance` case,
+/// in the shape of ADR 0028's sample (bn-3m2y): each finding's measurements
+/// in one table, baseline first, with validity; a finding resting only on
+/// invalid captures says so in bold; every invalid run is listed as not
+/// evidence, cited or not; the measurements no finding uses stay visible;
+/// the typed fields, judgments and advisory flags are in the appendix.
 #[test]
 fn scenario_b_analysis_report_shows_its_recorded_measurement_evidence() {
     let reports = exported("scenario-b", "analysis-report");
     assert_eq!(reports.len(), 1);
     let main = &reports[0].1;
-    let section = |heading: &str| -> String {
-        main.split(&format!("## {heading}\n"))
-            .nth(1)
-            .unwrap()
-            .split("\n## ")
-            .next()
-            .unwrap()
-            .to_owned()
-    };
-    let control = "`run-15h` control latency capture";
-    let treatment = "`run-8rc` treatment latency capture";
-    let debug = "`run-3o4`";
-
-    let outcome = section("Status and outcome");
-    assert!(outcome.contains("- Outcome: `inconclusive`. This case is inconclusive"));
-    assert!(outcome.contains(
+    let shown = body(main);
+    assert!(main.contains("**Final.** Closed as inconclusive on "));
+    assert!(main.contains(
         "- Reopen condition: Run the frozen confirmatory repeat plan with the allocator reverted \
          alone."
     ));
-
-    let conditions = section("Reproduction conditions");
-    assert!(conditions.contains("- Variable changed: allocator (runs "));
-    assert!(conditions.contains(&format!("- Variable changed: debug_logging (runs {debug})")));
-
-    // Baselines: the controls, never a capture whose observations record a
-    // changed variable.
-    let baselines = section("Baselines");
-    assert!(baselines.contains(control), "{baselines}");
-    assert!(!baselines.contains(treatment), "{baselines}");
-    assert!(!baselines.contains(debug), "{baselines}");
-
-    let runs = section("Runs and controls");
-    let treated = block(&runs, treatment);
-    assert!(
-        treated.contains(
-            "  - Variables changed, as its observations record them: allocator; revision; runtime"
-        ),
-        "{treated}"
-    );
-    assert!(treated.contains("  - Evidence completeness: `complete`"));
-    assert!(treated.contains("  - Evidence validity: `unknown`"));
-    // The debug-logging capture: the field as recorded, its judgment and
-    // the advisory flag, each under the observation it belongs to.
-    let logged = block(&runs, debug);
+    let first = labelled(main, "concl-f84");
     for element in [
-        "`obs-20c` Measured 79.1 ms",
-        "        - Instrumentation changed: `true`",
-        "      - Measurement validity: effective `invalid` (recorded with the observation `unknown`)",
-        "        - Judgment `invalid` by `agent:scenario-b`",
-        "      - Advisory flags, rule version `measurement-flags.v1`; a flag never changes validity:",
-        "        - `measurement.instrumentation_changed`: Instrumentation changed relative to the \
+        "**The slab-v2 allocator change causes the p99 regression.** Candidate: put forward as an \
+         answer, not yet reviewed.",
+        "| control latency capture | nothing (baseline) | `28.8 ms` | valid | 300 samples in 120 s |\n\
+         | treatment latency capture | `runtime`, `allocator`, `revision` | `55.3 ms` | valid | \
+         300 samples in 120 s |\n",
+        "- Environment: fixture-host-1, ledgerd-mixed-requests, read90-write10, 30 s warm-up; \
+         revision `marlin-1.8` for control latency capture, `marlin-1.9` for treatment latency \
+         capture.",
+        "- Plan: Three interleaved repeat pairs, then the allocator alone reverted on marlin-1.9. \
+         Controls: Same workload and read90-write10 mix; ",
+        "## Uncertainty and what would change this\n\n- Caveat: The runtime and the allocator \
+         changed together between these builds.",
+    ] {
+        assert!(first.contains(element), "{element}\n{first}");
+    }
+    // A finding whose captures are all invalid rests on nothing valid.
+    assert!(
+        shown.contains(
+            "| control-short latency capture | nothing (baseline) | `22.6 ms` | **invalid** | 40 \
+             samples in 8 s |"
+        ),
+        "{shown}"
+    );
+    assert!(
+        shown.contains(
+            "\n**Neither measurement is evidence for or against this finding.** Both are invalid: \
+             monitor self-check failed; capture stopped early; 8 s observed of 300 s planned. The \
+             finding rests on nothing valid.\n"
+        ),
+        "{shown}"
+    );
+    // Every invalid run, cited or not, is listed as not evidence.
+    let set_aside = shown
+        .split("\n## Runs that are not evidence\n")
+        .nth(1)
+        .unwrap()
+        .split("\n## ")
+        .next()
+        .unwrap();
+    for line in [
+        "- treatment-debug-logging latency capture: `79.1 ms`, invalid.",
+        "- control-short latency capture: `22.6 ms`, invalid.",
+    ] {
+        assert!(set_aside.contains(line), "{line}\n{set_aside}");
+    }
+    assert!(set_aside.contains(" Cited by "), "{set_aside}");
+    let other = shown.split("\n## Other measurements\n").nth(1).unwrap();
+    assert!(
+        other.contains("- optimization-a latency capture: `40.4 ms`."),
+        "{other}"
+    );
+    assert!(
+        !other.contains("79.1 ms"),
+        "an invalid run is not listed as a measurement"
+    );
+    // The debug-logging capture's field, judgment and flag, in the
+    // appendix under its observation.
+    let appendix = main
+        .split("\n## Appendix: records and verification\n")
+        .nth(1)
+        .unwrap();
+    let logged = block(appendix, ": `obs-20c` revision");
+    for element in [
+        "    - Instrumentation changed: `true`",
+        "  - Measurement validity: effective `invalid` (recorded with the observation `unknown`)",
+        "    - Judgment `invalid` by `agent:scenario-b`",
+        "  - Advisory flags, rule version `measurement-flags.v1`; a flag never changes validity:",
+        "    - `measurement.instrumentation_changed`: Instrumentation changed relative to the \
          compared runs",
     ] {
         assert!(logged.contains(element), "{element}\n{logged}");
     }
-    // Sample-count, order, closed-loop and completion-only flags appear as
-    // recorded on the captures that raised them.
     for flag in [
         "measurement.quantile_below_order_statistic_bound",
         "measurement.sequential_trial_order",
         "measurement.closed_loop_without_intended_send_timing",
         "measurement.completion_only_statistic",
     ] {
-        assert!(runs.contains(&format!("- `{flag}`: ")), "{flag}");
+        assert!(appendix.contains(&format!("- `{flag}`: ")), "{flag}");
     }
-    assert!(runs.contains("- No repetition series is recorded."));
-
-    let uncertainty = section("Uncertainty");
-    let judged = block(
-        &uncertainty,
-        "- Measurements whose effective measurement validity, from their judgments, is not",
-    );
-    for (observation, validity) in [
-        ("obs-20c", "invalid"),
-        ("obs-2mz", "invalid"),
-        ("obs-2uc", "invalid"),
-        ("obs-1ws", "partial"),
-    ] {
-        assert!(
-            judged.lines().any(|line| line.contains(observation)
-                && line.contains(&format!("effective measurement validity `{validity}`"))),
-            "{observation}\n{judged}"
-        );
-    }
-    // A capture judged valid is not listed as uncertain on that account.
-    assert!(!judged.contains("obs-1x6"));
-
-    let assessment = section("Root-cause or measurement assessment");
-    assert!(assessment.contains(
-        "`concl-f84` The slab-v2 allocator change causes the p99 \
-         regression.: effective `candidate` (recorded `candidate`)"
+    let decisions = shown.split("\n## Decisions\n").nth(1).unwrap();
+    assert!(decisions.contains(
+        ": Keep the Marlin 1.9 build with slab-v2. Proposed, not accepted. The decision record \
+         gives the choice in full."
     ));
 }
 

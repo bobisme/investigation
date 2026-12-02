@@ -178,24 +178,19 @@ fn scenario_c_exports_a_conditional_record_with_its_matrix_and_reopen_conditions
     assert_eq!(exit, 0, "{value}");
     assert_eq!(value["completeness"], "complete");
     let text = record(&out);
+    // The choice first (ADR 0028, bn-3m2y): the most recent proposal, then
+    // the earlier one, the replaced decision, then the appendix.
     let mut at = 0;
     for heading in [
-        "# Decision record: ",
-        "## Basis",
-        "## Context",
-        "## Decision 1: ",
-        "### Status",
-        "### Options considered",
-        "### Hard constraints",
-        "### Criteria",
-        "### Hard conditions to verify",
-        "### Comparison matrix",
-        "### Choice",
-        "### Expected outcome and reopening",
-        "### Evidence and assumptions",
-        "### Warnings",
-        "## Supersession history",
-        "## Limits",
+        "# Queue architecture choice\n",
+        "## Choice 1\n",
+        "### Why\n",
+        "### Evidence\n",
+        "### Options considered\n",
+        "### Caveats and what would change this\n",
+        "## Choice 2\n",
+        "## Earlier decisions\n",
+        "## Appendix: records and verification\n",
     ] {
         let found = text[at..].find(heading);
         assert!(found.is_some(), "{heading} after {at}\n{text}");
@@ -212,25 +207,67 @@ fn scenario_c_exports_a_conditional_record_with_its_matrix_and_reopen_conditions
         rows[2..].iter().all(|row| row.contains("unknown")),
         "{text}"
     );
-    assert!(text.contains("an unknown or missing cell is not a pass"));
-    assert!(text.contains("a preference, not a measurement"));
-    // Conditions of the decision and the revisit trigger.
+    // Hard and soft criteria are told apart; nothing is scored or ranked.
+    assert!(rows[0].contains(" (hard, at most 60 seconds) |"), "{text}");
+    assert!(rows[0].contains(" (soft, weight 2) |"), "{text}");
     assert!(
-        text.contains("Reassess 110 seconds against the stricter 60"),
+        !text.contains("Pareto") && !text.contains("score"),
         "{text}"
     );
-    assert!(text.contains("Reopen trigger: Retest recovery if the threshold changes"));
-    assert!(text.contains("Reversal conditions:"));
-    // The criterion changed after the comparison: the decision needs review.
-    assert!(text.contains("Effective status: `needs_review`"), "{text}");
-    assert!(text.contains("This decision needs review"), "{text}");
-    assert!(text.contains("`material_revision`"), "{text}");
-    assert!(text.contains("Stale comparison:"), "{text}");
-    // Supersession links both ways between the decisions.
-    assert!(text.contains("supersedes `dec-"), "{text}");
-    assert!(text.contains("superseded by `dec-"), "{text}");
+    // Unknown hard cells give their reasons under the table.
     assert!(
-        !text.contains("Caveat"),
+        text.contains(
+            "- No acknowledged job is lost, Adopt managed queue and Run dedicated broker: The \
+             full failure model is not independently established."
+        ),
+        "{text}"
+    );
+    // Conditions of the decision and the revisit trigger.
+    assert!(
+        text.contains(
+            "- Condition to verify, Recovery time after acknowledged enqueue: Reassess 110 \
+             seconds against the stricter 60-second limit."
+        ),
+        "{text}"
+    );
+    assert!(text.contains("- Reopen when: Retest recovery if the threshold changes"));
+    assert!(text.contains("- Would change it: A peak-traffic cost measurement"));
+    // The criterion changed after the comparison: the decision needs review,
+    // and so do the comparisons against it.
+    assert!(
+        text.contains(
+            "Proposed, not accepted. Replaces Choice 3. Needs review: Recovery time after \
+             acknowledged enqueue changed after it was written."
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "- Out of date: the comparisons against Recovery time after acknowledged enqueue, \
+             which the decision rests on."
+        ),
+        "{text}"
+    );
+    // A decision is never worded as a validated finding (plan 15.3).
+    let body = text.split("## Appendix").next().unwrap().to_lowercase();
+    assert!(
+        !body
+            .split(|c: char| !c.is_alphabetic())
+            .any(|word| word == "validated" || word == "proven"),
+        "{text}"
+    );
+    // The replaced decision, one line, with what it was and why it went.
+    assert!(
+        text.contains(
+            "- Retain database-backed queue (do-nothing baseline): accepted on two conditions, \
+             then replaced by Choice 1. Reason: Recovery requirement changed; preserve the \
+             original decision."
+        ),
+        "{text}"
+    );
+    assert!(text.contains("- Choice 1: `dec-"), "{text}");
+    assert!(
+        !text.contains("- Caveat: Material that") && !text.contains("- Caveat: Part of what"),
         "nothing is withheld from internal: {text}"
     );
 }
@@ -246,10 +283,13 @@ fn a_case_without_a_decision_says_so() {
         let (exit, value) = export(root, &workspace, &case, "restricted", &out);
         assert_eq!(exit, 0, "{value}");
         let text = record(&out);
-        assert!(text.contains("## Limits"), "{text}");
-        if !text.contains("## Decision 1: ") {
+        assert!(
+            text.contains("## Appendix: records and verification"),
+            "{text}"
+        );
+        if !text.contains("\n## Choice 1\n") {
             assert!(
-                text.contains("No decision is recorded or included"),
+                text.contains("No current decision is recorded or included"),
                 "{text}"
             );
         }

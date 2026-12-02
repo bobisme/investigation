@@ -5,7 +5,7 @@
 ## Answer 1
 
 **conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with the article bench test as separate, limited, consistent evidence.** Validated: a review accepted it on the recorded evidence. Reviewed once: in a separate session that saw the answer.
-- Answers: What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…
+- Answers: What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent references actually corroborate that value?
 - Scope: Build 3.1.4 (Edition 3.1). Significance: explicit statement that the specification, article and blog share one origin that the erratum supersedes.
 
 ### Why
@@ -117,7 +117,7 @@ row 5  Idle session timeout ......................... 30 seconds
 
 ## Appendix: records and verification
 
-- Case `case-211`, snapshot 52, head `sha256:b4d7d2e0b881638b638a0206d001325d2ce41b29fd6024f7920002381cba04de`. Rendered as `case-report` by `inv.export.case-report.v12` from this snapshot alone, with no model call.
+- Case `case-211`, snapshot 52, head `sha256:b4d7d2e0b881638b638a0206d001325d2ce41b29fd6024f7920002381cba04de`. Rendered as `case-report` by `inv.export.case-report.v13` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-211` revision 2, status `closed`, outcome `answered`, mode `explore`.
   - Closure reason: The sources answer the question for the named build within their stated limits.

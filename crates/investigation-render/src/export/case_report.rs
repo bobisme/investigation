@@ -90,7 +90,9 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// v12 (bn-1ela): cites a file by its name alone when its source carries the title `start --attach` gives, "Initial attachment";
 /// a ruled-out rival's assessment is not printed when it only restates
 /// the ruling (its evidence is still cited).
-pub const VERSION: &str = "inv.export.case-report.v12";
+/// v13 (bn-3m2y): a question is printed with its whole wording, never cut
+/// to a title, wherever the body names it ("Answers", Open questions).
+pub const VERSION: &str = "inv.export.case-report.v13";
 
 /// The report's file name.
 pub const FILE: &str = "case-report.md";

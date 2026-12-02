@@ -58,8 +58,17 @@ fn earlier(record: &Record) -> bool {
 }
 
 /// `text` without its final full stop, for a sentence that goes on.
-fn open_ended(text: &str) -> &str {
+pub(super) fn open_ended(text: &str) -> &str {
     text.trim_end().trim_end_matches('.')
+}
+
+/// A running-text citation split into its place and its quote state:
+/// ("`pool.log` lines 1–2", "quote verified").
+pub(super) fn quoted_place(cite: &str) -> (String, String) {
+    match cite.rfind(", ") {
+        Some(at) => (cite[..at].to_owned(), cite[at + 2..].to_owned()),
+        None => (cite.to_owned(), String::new()),
+    }
 }
 
 /// One sub-block of an answer, kept as text so a later block can say it is
@@ -72,6 +81,8 @@ struct Block {
     why: String,
     evidence: String,
     alternatives: String,
+    /// An analysis report's `Reproduce`; empty in a case report.
+    reproduce: String,
     caveats: String,
 }
 
@@ -92,9 +103,16 @@ impl<'a> Report<'_, 'a> {
                 self.write_block(conclusion, block, several, &mut blocks);
             }
             self.earlier_answers(&conclusions);
-            self.other_results(&current);
+            if !self.findings {
+                self.other_results(&current);
+            }
         }
-        self.plain_decisions();
+        if self.findings {
+            self.beyond_findings(&current);
+            self.decisions_in_brief();
+        } else {
+            self.plain_decisions();
+        }
         self.open_questions(title);
     }
 
@@ -127,14 +145,15 @@ impl<'a> Report<'_, 'a> {
             return;
         };
         let rest = all.iter().filter(|record| earlier(record));
+        let word = if self.findings { "Finding" } else { "Answer" };
         for (index, record) in current.iter().chain(rest).enumerate() {
-            labels.insert(record.header.id, format!("Answer {}", index + 1));
+            labels.insert(record.header.id, format!("{word} {}", index + 1));
         }
     }
 
     /// The question a conclusion answers: the question of an explanation it
     /// confirms, else a shown question whose answer cites it.
-    fn question_of(&self, conclusion: &Record) -> Option<Id> {
+    pub(super) fn question_of(&self, conclusion: &Record) -> Option<Id> {
         let account = self.account(conclusion).unwrap_or_default();
         account
             .questions
@@ -163,7 +182,11 @@ impl<'a> Report<'_, 'a> {
         written: &mut Vec<(String, Block)>,
     ) {
         let label = self.label(conclusion);
-        let heading = if several { label.as_str() } else { "Answer" };
+        let heading = match (several, self.findings) {
+            (true, _) => label.as_str(),
+            (false, true) => "Finding",
+            (false, false) => "Answer",
+        };
         self.plain_heading(heading);
         self.out.push_str(&block.head);
         let mut same: Vec<(&str, String)> = Vec::new();
@@ -191,40 +214,81 @@ impl<'a> Report<'_, 'a> {
         for text in fields {
             self.out.push_str(text);
         }
-        // Evidence is never said to be the same: a quote shown above is
-        // named, not repeated, so its text differs block to block anyway.
-        let sections = [
-            ("Why", "why", &block.why),
-            ("Evidence", "evidence", &block.evidence),
-            (
-                "Alternatives considered",
-                "alternatives considered",
-                &block.alternatives,
-            ),
-            (
-                "Caveats and what would change this",
-                "caveats and what would change it",
-                &block.caveats,
-            ),
-        ];
-        let mut parts: Vec<(&str, &String)> = Vec::new();
-        for (title, words, text) in sections {
-            let earlier = written.iter().find(|(_, other)| {
-                let theirs = match words {
-                    "why" => &other.why,
-                    "evidence" => return false,
-                    "alternatives considered" => &other.alternatives,
-                    _ => &other.caveats,
-                };
-                theirs == text
-            });
+        // An analysis report's finding has Measurements, Reproduce and
+        // Uncertainty parts in place of Evidence and Caveats.
+        let titles: [(&str, &str); 5] = if self.findings {
+            [
+                ("Why", "why"),
+                ("Measurements", "measurements"),
+                ("Alternatives considered", "alternatives considered"),
+                ("Reproduce", "how to reproduce it"),
+                (
+                    "Uncertainty and what would change this",
+                    "uncertainty and what would change it",
+                ),
+            ]
+        } else {
+            [
+                ("Why", "why"),
+                ("Evidence", "evidence"),
+                ("Alternatives considered", "alternatives considered"),
+                ("Reproduce", "how to reproduce it"),
+                (
+                    "Caveats and what would change this",
+                    "caveats and what would change it",
+                ),
+            ]
+        };
+        let texts = |block: &Block| -> [String; 5] {
+            [
+                block.why.clone(),
+                block.evidence.clone(),
+                block.alternatives.clone(),
+                block.reproduce.clone(),
+                block.caveats.clone(),
+            ]
+        };
+        let mine = texts(&block);
+        let mut parts: Vec<(&str, String)> = Vec::new();
+        for (index, (title, words)) in titles.into_iter().enumerate() {
+            let text = mine[index].clone();
+            if text.is_empty() {
+                continue;
+            }
+            // Quoted evidence is never said to be the same: a quote shown
+            // above is named, not repeated, so its text differs block to
+            // block anyway. A measurement table can be the same.
+            let earlier = if index == 1 && !self.findings {
+                None
+            } else {
+                written
+                    .iter()
+                    .find(|(_, other)| texts(other)[index] == text)
+            };
+            // A finding that rests on no measurement quotes its evidence.
+            let title = if index == 1 && self.findings && !text.starts_with("| Run |") {
+                "Evidence"
+            } else {
+                title
+            };
             match earlier {
                 Some((name, _)) => same.push((words, name.clone())),
                 None => parts.push((title, text)),
             }
         }
-        if let Some((_, name)) = same.first() {
-            let fields: Vec<String> = same.iter().map(|(words, _)| (*words).to_owned()).collect();
+        // One line per earlier block the parts are the same as.
+        let mut names: Vec<&String> = Vec::new();
+        for (_, name) in &same {
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        for name in names {
+            let fields: Vec<String> = same
+                .iter()
+                .filter(|(_, of)| of == name)
+                .map(|(words, _)| (*words).to_owned())
+                .collect();
             let _ = writeln!(
                 self.out,
                 "- {}: the same as {name}.",
@@ -239,13 +303,13 @@ impl<'a> Report<'_, 'a> {
             } else {
                 self.plain_heading(title);
             }
-            self.out.push_str(text);
+            self.out.push_str(&text);
         }
         written.push((label, block));
     }
 
     /// Run `write` with an empty buffer and return what it wrote.
-    fn captured(&mut self, write: impl FnOnce(&mut Self)) -> String {
+    pub(super) fn captured(&mut self, write: impl FnOnce(&mut Self)) -> String {
         let saved = std::mem::take(&mut self.out);
         write(self);
         std::mem::replace(&mut self.out, saved)
@@ -265,7 +329,17 @@ impl<'a> Report<'_, 'a> {
             self.captured(|report| report.answer_question(conclusion, title, one_question));
         let scope = self.captured(|report| report.answer_scope(conclusion));
         let why = self.captured(|report| report.why(conclusion, &account));
-        let evidence = self.captured(|report| report.evidence(conclusion));
+        let (evidence, reproduce) = if self.findings {
+            (
+                self.captured(|report| report.measurements(conclusion)),
+                self.captured(|report| report.reproduce(conclusion)),
+            )
+        } else {
+            (
+                self.captured(|report| report.evidence(conclusion)),
+                String::new(),
+            )
+        };
         let alternatives = self.captured(|report| report.alternatives_considered(&account));
         let caveats =
             self.captured(|report| report.caveats_and_changes(conclusion, &account, first));
@@ -276,6 +350,7 @@ impl<'a> Report<'_, 'a> {
             why,
             evidence,
             alternatives,
+            reproduce,
             caveats,
         }
     }
@@ -305,9 +380,9 @@ impl<'a> Report<'_, 'a> {
     /// question and the title asks it.
     fn answer_question(&mut self, conclusion: &Record, title: &str, one_question: bool) {
         if let Some(question) = self.question_of(conclusion).and_then(|id| self.shown(id)) {
-            let wording = self.title_sentence(question);
-            if !(one_question && open_ended(&wording) == open_ended(title)) {
-                let _ = writeln!(self.out, "- Answers: {wording}");
+            let shown = self.title_sentence(question);
+            if !(one_question && open_ended(&shown) == open_ended(title)) {
+                let _ = writeln!(self.out, "- Answers: {}", self.wording(question));
             }
         }
     }
@@ -325,7 +400,7 @@ impl<'a> Report<'_, 'a> {
 
     /// "Reviewed once: a self-review in the same session (low
     /// independence)." for the review that validated or accepted it.
-    fn review_sentence(&self, record: &Record) -> Option<String> {
+    pub(super) fn review_sentence(&self, record: &Record) -> Option<String> {
         let reference = refs(record.body.get("review_ref")).first().copied()?;
         let review = self.shown(reference.id)?;
         let body = &review.body;
@@ -488,7 +563,7 @@ impl<'a> Report<'_, 'a> {
 
     /// The citation in running text: "`pool.log` lines 1–2, quote
     /// verified".
-    fn cited_at(&self, record: &Record) -> String {
+    pub(super) fn cited_at(&self, record: &Record) -> String {
         let cite = self.cite(record);
         cite.strip_suffix(')')
             .and_then(|open| open.rfind(" (").map(|at| (open, at)))
@@ -566,7 +641,7 @@ impl<'a> Report<'_, 'a> {
     /// One observation as evidence: its statement and citation, then its
     /// quote the first time it is shown (item 6), its limitations and how
     /// it was read when it has no quote.
-    fn quoted_observation(&mut self, record: &'a Record) {
+    pub(super) fn quoted_observation(&mut self, record: &'a Record) {
         self.paragraph_break();
         self.evidenced.insert(record.header.id);
         let Some(body) = observation_body(record) else {
@@ -652,7 +727,7 @@ impl<'a> Report<'_, 'a> {
 
     /// A blank line before a paragraph that follows a list item; Markdown
     /// would otherwise read the paragraph as part of the item.
-    fn paragraph_break(&mut self) {
+    pub(super) fn paragraph_break(&mut self) {
         let last = self
             .out
             .trim_end_matches('\n')
@@ -918,7 +993,7 @@ impl<'a> Report<'_, 'a> {
 
     /// Each included open objection on the answer or what it rests on,
     /// critical first, one line each.
-    fn open_objections(&mut self, record: &Record) {
+    pub(super) fn open_objections(&mut self, record: &Record) {
         let mut open =
             objection_policy::relevant_open_objections(self.state(), record).unwrap_or_default();
         open.retain(|objection| self.shown(objection.objection_ref.id).is_some());
@@ -956,7 +1031,7 @@ impl<'a> Report<'_, 'a> {
 
     /// Included reviews of the answer other than the one that validated
     /// it, one line each: a challenge that found gaps, a dissent.
-    fn other_reviews(&mut self, record: &Record) {
+    pub(super) fn other_reviews(&mut self, record: &Record) {
         let validating = refs(record.body.get("review_ref")).first().map(|r| r.id);
         let reviews: Vec<&'a Record> = self
             .input
@@ -996,7 +1071,11 @@ impl<'a> Report<'_, 'a> {
         if earlier.is_empty() {
             return;
         }
-        self.plain_heading("Earlier answers");
+        self.plain_heading(if self.findings {
+            "Earlier findings"
+        } else {
+            "Earlier answers"
+        });
         for record in earlier.iter().take(MAX_LISTED) {
             let claim = text_at(&record.body, "statement")
                 .filter(|text| !text.trim().is_empty())
@@ -1096,7 +1175,11 @@ impl<'a> Report<'_, 'a> {
     fn no_answer_yet(&mut self) {
         let kept = self.out.trim_end_matches('\n').len();
         self.out.truncate(kept);
-        self.out.push_str("\n\n**No answer yet.**\n");
+        self.out.push_str(if self.findings {
+            "\n\n**No finding yet.**\n"
+        } else {
+            "\n\n**No answer yet.**\n"
+        });
         let observations = self.records(&[Kind::Observation]);
         let assessed: BTreeSet<Id> = self
             .records(&[Kind::Assessment])
@@ -1204,7 +1287,7 @@ impl<'a> Report<'_, 'a> {
 
     /// `Open questions`, while the case is open: each open question, except
     /// one the title already asks that an answer above addresses.
-    fn open_questions(&mut self, title: &str) {
+    pub(super) fn open_questions(&mut self, title: &str) {
         let closed = self
             .case_record()
             .and_then(lifecycle)
@@ -1230,7 +1313,7 @@ impl<'a> Report<'_, 'a> {
         }
         self.plain_heading("Open questions");
         for question in open.iter().take(MAX_LISTED) {
-            let mut line = format!("- {}", self.title_sentence(question));
+            let mut line = format!("- {}", self.wording(question));
             let state = self.state_words(question);
             if !state.is_empty() {
                 let _ = write!(line, " {state}");

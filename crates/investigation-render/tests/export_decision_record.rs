@@ -347,8 +347,10 @@ fn shown(plan: &ExportPlan, id: Id) -> String {
         .to_owned()
 }
 
+/// The rows of the option-by-criterion table under "Options considered"
+/// (ADR 0028, bn-3m2y).
 fn matrix_rows(record: &str) -> Vec<&str> {
-    let start = record.find("### Comparison matrix").unwrap();
+    let start = record.find("Options considered\n").unwrap();
     record[start..]
         .lines()
         .skip_while(|line| !line.starts_with('|'))
@@ -367,22 +369,15 @@ fn every_audience_gets_the_adr_sections_in_order_and_the_same_bytes_twice() {
         assert_eq!(record(&first), record(&second));
         let text = record(&first);
         let mut at = 0;
+        // The choice first (ADR 0028), then the appendix of records.
         for heading in [
-            "# Decision record: ",
-            "## Basis",
-            "## Context",
-            "## Decision 1: ",
-            "### Status",
-            "### Options considered",
-            "### Hard constraints",
-            "### Criteria",
-            "### Hard conditions to verify",
-            "### Comparison matrix",
-            "### Choice",
-            "### Expected outcome and reopening",
-            "### Evidence and assumptions",
-            "### Warnings",
-            "## Limits",
+            "# ",
+            "## Choice\n",
+            "## Why\n",
+            "## Evidence\n",
+            "## Options considered\n",
+            "## Caveats and what would change this\n",
+            "## Appendix: records and verification\n",
         ] {
             let found = text[at..].find(heading);
             assert!(
@@ -391,8 +386,11 @@ fn every_audience_gets_the_adr_sections_in_order_and_the_same_bytes_twice() {
             );
             at += found.unwrap();
         }
-        assert!(text.contains(&format!("{PUBLIC} reopen trigger")), "{text}");
-        assert!(text.contains("preference"), "soft criteria are labelled");
+        assert!(
+            text.contains(&format!("- Reopen when: {PUBLIC} reopen trigger")),
+            "{text}"
+        );
+        assert!(text.contains(" (soft"), "soft criteria are labelled");
         assert!(!text.contains("overall score:"), "no score is computed");
         let rows = matrix_rows(&text);
         assert_eq!(
@@ -400,10 +398,8 @@ fn every_audience_gets_the_adr_sections_in_order_and_the_same_bytes_twice() {
             2,
             "{audience:?}: both options are shown\n{text}"
         );
-        assert!(
-            text.contains("Pareto status"),
-            "{audience:?}: whole matrix shown"
-        );
+        // No Pareto status, score or ranking is shown (bn-3m2y).
+        assert!(!text.contains("Pareto"), "{audience:?}");
     }
 }
 
@@ -451,15 +447,17 @@ fn every_capped_list_says_how_many_it_leaves_out() {
         }),
     );
     clear(s, "clear-capped-decision", case, decision);
-    let left = over - 16;
     let text = record(&plan(&mut fixture, Audience::Internal));
-    for line in [
-        format!("    - and {left} more\n"),
-        format!("  - and {left} more reversal conditions\n"),
-    ] {
-        assert!(text.contains(&line), "{line:?} missing\n{text}");
-    }
-    assert!(!text.contains(&format!("{PUBLIC} reverse 16")), "{text}");
+    let shown = text
+        .matches(&format!("- Would change it: {PUBLIC} reverse "))
+        .count();
+    assert!(shown < over, "{text}");
+    let line = format!("- \u{2026} and {} more\n", over - shown);
+    assert!(text.contains(&line), "{line:?} missing\n{text}");
+    assert!(
+        !text.contains(&format!("{PUBLIC} reverse {shown}.")),
+        "{text}"
+    );
 }
 
 #[test]
@@ -473,20 +471,10 @@ fn a_withheld_option_has_no_row_for_the_public_and_no_pareto_status() {
     assert!(!plan.complete());
     assert_eq!(matrix_rows(&text).len(), 1, "{text}");
     assert!(!text.contains("Pareto status ("), "{text}");
-    assert!(!text.contains("Caveat"), "{text}");
-    // The withheld option is an exclusion, not an omission; the Pareto
-    // status left out because of it is reported for the publisher.
-    assert_eq!(
-        omitted(&plan),
-        [(
-            Omitted::ParetoStatus,
-            OmissionReason::RestsOnWithheld,
-            Some(fixture.question),
-            None
-        )],
-        "{:?}",
-        plan.omissions()
-    );
+    assert!(!text.contains("- Caveat: "), "{text}");
+    // The withheld option is an exclusion, not an omission; no Pareto
+    // status is shown for any audience, so none is left out (bn-3m2y).
+    assert!(omitted(&plan).is_empty(), "{:?}", plan.omissions());
     let everything = everything(&plan);
     for withheld in [
         shown(&plan, fixture.option_b),
@@ -523,20 +511,12 @@ fn a_withheld_comparison_drops_its_row_for_the_public_and_reads_not_shown_for_in
     // Option A is shown elsewhere, so its dropped row is an omission.
     assert_eq!(
         omitted(&public),
-        [
-            (
-                Omitted::MatrixRow,
-                OmissionReason::RestsOnWithheld,
-                Some(fixture.option_a),
-                Some(fixture.question.to_string())
-            ),
-            (
-                Omitted::ParetoStatus,
-                OmissionReason::RestsOnWithheld,
-                Some(fixture.question),
-                None
-            ),
-        ],
+        [(
+            Omitted::MatrixRow,
+            OmissionReason::RestsOnWithheld,
+            Some(fixture.option_a),
+            Some(fixture.question.to_string())
+        ),],
     );
     assert!(!public.complete());
 
@@ -557,27 +537,19 @@ fn a_withheld_comparison_drops_its_row_for_the_public_and_reads_not_shown_for_in
     assert!(!text.contains("Pareto status ("));
     assert_eq!(
         omitted(&internal),
-        [
-            (
-                Omitted::MatrixCell,
-                OmissionReason::RestsOnWithheld,
-                Some(fixture.option_a),
-                Some(fixture.soft.to_string())
-            ),
-            (
-                Omitted::ParetoStatus,
-                OmissionReason::RestsOnWithheld,
-                Some(fixture.question),
-                None
-            ),
-        ],
+        [(
+            Omitted::MatrixCell,
+            OmissionReason::RestsOnWithheld,
+            Some(fixture.option_a),
+            Some(fixture.soft.to_string())
+        ),],
     );
     // The restricted audience sees the cell.
     let restricted = plan(&mut fixture, Audience::Restricted);
     let text = record(&restricted);
     assert!(text.contains(&hidden), "{text}");
     assert!(!text.contains("not shown"));
-    assert!(text.contains("Pareto status ("));
+    assert!(!text.contains("Pareto"));
     assert!(restricted.omissions().is_empty() && restricted.complete());
 }
 
@@ -621,8 +593,17 @@ fn a_restricted_option_has_no_row_for_internal_and_leaves_the_decision_uncaveate
         internal.caveated()
     );
     // B's comparisons rest on B: they carry the caveat wherever they show,
-    // here in the notes under the matrix, while B's row is not shown.
-    assert!(!text.contains("- Caveat: "), "{text}");
+    // here in the appendix, while B's row is not shown in the body.
+    let (body, appendix) = text.split_once("## Appendix").unwrap();
+    assert!(!body.contains("- Caveat: "), "{text}");
+    let mut under = "";
+    for line in appendix.lines() {
+        if line.trim_start().starts_with("- Caveat: ") {
+            assert!(under.starts_with("- Comparison "), "{under}\n{line}");
+        } else {
+            under = line;
+        }
+    }
 }
 
 #[test]
@@ -635,10 +616,15 @@ fn comparisons_resting_on_withheld_evidence_carry_the_caveat_or_vanish() {
     let internal = plan(&mut fixture, Audience::Internal);
     let text = record(&internal);
     assert_eq!(matrix_rows(&text).len(), 2, "{text}");
-    let notes = text.split("Caveats on cells:").nth(1).unwrap();
-    let notes = notes.split("Hard failures:").next().unwrap();
-    assert_eq!(notes.matches("  - Caveat: ").count(), 4, "{notes}");
-    assert!(notes.contains(Caveat::BasisWithheld.text()), "{notes}");
+    // Each caveated comparison's caveat is said under the table, beside
+    // its criterion and option.
+    let body = text.split("## Appendix").next().unwrap();
+    let notes = body.split("Options considered\n").nth(1).unwrap();
+    assert_eq!(
+        notes.matches(Caveat::BasisWithheld.text()).count(),
+        4,
+        "{notes}"
+    );
     assert!(
         matrix_rows(&text)
             .iter()
@@ -651,9 +637,93 @@ fn comparisons_resting_on_withheld_evidence_carry_the_caveat_or_vanish() {
     let public = plan(&mut fixture, Audience::Public);
     let text = record(&public);
     assert!(matrix_rows(&text).is_empty(), "{text}");
-    assert!(!text.contains("Caveat"), "{text}");
+    assert!(!text.contains("- Caveat: "), "{text}");
     for (_, _, comparison) in &fixture.cells {
         assert!(!everything(&public).contains(&shown(&public, *comparison)));
     }
     assert!(text.contains(&shown(&public, fixture.decision)));
+}
+
+/// bn-3m2y: supersession across the audience line. The accepted disclosure
+/// (bn-3aa9): a public decision replaced by a withheld one reads "replaced
+/// by a later decision" and names nothing of it. A replacement whose
+/// earlier decision is withheld stands alone: no "Replaces", no earlier
+/// decision, and nothing of the withheld one in any byte.
+#[test]
+fn a_supersession_across_the_audience_line_names_only_what_is_shown() {
+    let mut fixture = fixture(Hold::default());
+    let case = fixture.case;
+    let question_ref = current(&mut fixture.store, case, fixture.question);
+    let option_ref = current(&mut fixture.store, case, fixture.option_a);
+    let decision_ref = current(&mut fixture.store, case, fixture.decision);
+    let replacement = submit_as(
+        &mut fixture.store,
+        "supersede",
+        ACTOR,
+        case,
+        "decision.supersede",
+        json!({"decision_ref":decision_ref, "reason":format!("{PUBLIC} change reason"),
+        "replacement":{
+            "question_ref":question_ref,
+            "choice":{"kind":"select", "option_ref":option_ref},
+            "compared_alternatives":[option_ref],
+            "comparison_refs":[], "hard_conditions":[], "evidence_refs":[],
+            "assumption_refs":[], "tradeoffs":[format!("{INTERNAL} later tradeoff")],
+            "consequences":[format!("{INTERNAL} later consequence")],
+            "reopen_trigger":format!("{INTERNAL} later trigger"), "reversal_conditions":[]
+        }}),
+    )
+    .created[0]
+        .id;
+    assert_ne!(replacement, fixture.decision);
+    // Superseding writes a new revision of the earlier decision; it is
+    // cleared again.
+    clear(
+        &mut fixture.store,
+        "clear-superseded",
+        case,
+        fixture.decision,
+    );
+
+    // The successor stays internal: the public sees the earlier decision
+    // replaced by a later one it is not shown.
+    let public = plan(&mut fixture, Audience::Public);
+    let text = record(&public);
+    let body = text.split("## Appendix").next().unwrap();
+    assert!(
+        body.contains("No current decision is recorded or included for this audience."),
+        "{text}"
+    );
+    assert!(
+        body.contains(&format!(
+            "\n## Earlier decisions\n\n- {PUBLIC} option A: proposed, then replaced by a later \
+             decision. Reason: {PUBLIC} change reason.\n"
+        )),
+        "{text}"
+    );
+    let all = everything(&public);
+    assert!(!all.contains(INTERNAL), "{all}");
+    assert!(!all.contains(&replacement.to_string()));
+
+    // Cleared for the public, with the earlier one raised to restricted:
+    // the replacement stands alone for the internal audience.
+    clear(&mut fixture.store, "clear-replacement", case, replacement);
+    raise(&mut fixture.store, "raise-earlier", case, fixture.decision);
+    let internal = plan(&mut fixture, Audience::Internal);
+    assert!(!internal.complete());
+    let text = record(&internal);
+    let body = text.split("## Appendix").next().unwrap();
+    assert!(
+        body.contains(&format!(
+            "\n## Choice\n\n**{PUBLIC} option A.** Proposed, not accepted."
+        )),
+        "{text}"
+    );
+    assert!(body.contains(&format!("- Trade-off: {INTERNAL} later tradeoff.")));
+    assert!(!body.contains("Replaces"), "{text}");
+    assert!(!body.contains("Earlier decisions"), "{text}");
+    let all = everything(&internal);
+    assert!(!all.contains(&fixture.decision.to_string()), "{all}");
+    assert!(!all.contains(&format!("{PUBLIC} change reason")), "{all}");
+    assert!(!all.contains(&format!("{PUBLIC} reopen trigger")), "{all}");
 }

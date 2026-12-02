@@ -441,6 +441,31 @@ impl<'a> Report<'_, 'a> {
         if record.header.id.kind() == Kind::Retrospective {
             self.retrospective_account(record);
         }
+        // An analysis report keeps every typed measurement field, judgment
+        // and advisory flag here, and what each run changed (plan 15.4).
+        if self.findings {
+            match record.header.id.kind() {
+                Kind::Observation => {
+                    self.measurement("  ", record);
+                    self.judgments("  ", record);
+                    self.flags("  ", record);
+                }
+                Kind::Run => {
+                    let changed: Vec<String> = self
+                        .changed_variables(record)
+                        .iter()
+                        .map(|variable| code(variable))
+                        .collect();
+                    if !changed.is_empty() {
+                        let _ =
+                            writeln!(self.out, "  - Variables changed: {}.", changed.join(", "));
+                    }
+                    self.measurement("  ", record);
+                    self.flags("  ", record);
+                }
+                _ => {}
+            }
+        }
         if record.header.id.kind() == Kind::Source {
             let files: Vec<&'a Record> = self
                 .records(&[Kind::Artifact])

@@ -150,6 +150,20 @@ impl<'i, 'a> Report<'i, 'a> {
         )
     }
 
+    /// What a record says, whole: a question's wording is part of what an
+    /// answer to it means, so it is never cut (bn-h778, bn-3m2y). Other
+    /// records read as their shown title.
+    pub(super) fn wording(&self, record: &Record) -> String {
+        if record.header.id.kind() == Kind::Question
+            && self.input.includes(record)
+            && let Some(text) =
+                text_at(&record.body, "wording").filter(|text| !text.trim().is_empty())
+        {
+            return sentence(&prose(text));
+        }
+        self.title_sentence(record)
+    }
+
     // ------------------------------------------------------------ States
 
     /// Why the record needs review, in words: the first freshness reason,

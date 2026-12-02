@@ -40,6 +40,14 @@ fn export_planner_sources_have_no_filesystem_clock_or_randomness() {
             include_str!("report_blocks/answer.rs"),
         ),
         (
+            "export/report_blocks/choice.rs",
+            include_str!("report_blocks/choice.rs"),
+        ),
+        (
+            "export/report_blocks/finding.rs",
+            include_str!("report_blocks/finding.rs"),
+        ),
+        (
             "export/producer_bundle.rs",
             include_str!("producer_bundle.rs"),
         ),
@@ -86,6 +94,10 @@ fn no_export_source_reaches_the_network_a_process_or_a_model() {
         ("export/case_report.rs", include_str!("case_report.rs")),
         ("export/handoff.rs", include_str!("handoff.rs")),
         (
+            "export/decision_record.rs",
+            include_str!("decision_record.rs"),
+        ),
+        (
             "export/analysis_report.rs",
             include_str!("analysis_report.rs"),
         ),
@@ -101,6 +113,14 @@ fn no_export_source_reaches_the_network_a_process_or_a_model() {
         (
             "export/report_blocks/answer.rs",
             include_str!("report_blocks/answer.rs"),
+        ),
+        (
+            "export/report_blocks/choice.rs",
+            include_str!("report_blocks/choice.rs"),
+        ),
+        (
+            "export/report_blocks/finding.rs",
+            include_str!("report_blocks/finding.rs"),
         ),
         ("export/snapshot.rs", include_str!("snapshot.rs")),
         ("export/write.rs", include_str!("write.rs")),

@@ -82,7 +82,8 @@ adversarial variant of this scenario.
 
 ## Step 3: every cell, and unknown stays unknown
 
-The decision record export includes the comparison matrix. It computes no
+The decision record export puts the choice first, then a table of each
+option against each criterion under "Options considered". It computes no
 score and no ranking:
 
 ```sh
@@ -90,34 +91,36 @@ investigation --workspace ./demo-case export --kind decision-record --audience i
 ```
 
 ```text
-exported  decision-record  complete  exports/decision-record-case-2ro-45-e51fd667728f
+exported  decision-record  complete  exports/decision-record-case-2ro-45-ec623a52fbf7
 ...
 ```
 
 ```sh
-cat ./demo-case/exports/decision-record-case-2ro-45-e51fd667728f/decision-record.md
+cat ./demo-case/exports/decision-record-case-2ro-45-ec623a52fbf7/decision-record.md
 ```
 
 ```text
-# Decision record: Queue architecture choice
+# Queue architecture choice
 ...
-### Comparison matrix
+### Options considered
 
-Each cell is what is recorded for one option against one criterion at this snapshot. This matrix computes no overall score and no ranking; an unknown or missing cell is not a pass.
+All three options are eligible: nothing recorded rules any of them out.
 
-| Option | Recovery time after acknowledged enqueue (hard) | No acknowledged job is lost (hard) | Operational cost estimate (soft preference) | Enqueue latency (small synthetic benchmark) (soft preference) | Team implementation effort (soft preference) |
+| Option | Recovery time after acknowledged enqueue (hard, at most 60 seconds) | No acknowledged job is lost (hard) | Operational cost estimate (soft) | Enqueue latency (small synthetic benchmark) (soft, weight 2) | Team implementation effort (soft, weight 3) |
 |---|---|---|---|---|---|
-| Retain database-backed queue (do-nothing baseline) | needs review: comparison is out of date: outcome `meets`, `110` `seconds`, 1 evidence (`cmp-1h3`) | unknown: outcome `unknown`, because "Independent verification of loss is missing" ...
-| Adopt managed queue | needs review: comparison is out of date: outcome `unknown`, because "managed queue lacks the required recovery measurement" ...
-| Run dedicated broker | needs review: comparison is out of date: outcome `unknown`, because "dedicated broker lacks the required recovery measurement" ...
+| **Retain database-backed queue (do-nothing baseline)**, chosen | meets: 110 seconds; needs review | unknown | unknown | partly meets: 42 milliseconds; its evidence is not verified | unknown |
+| Adopt managed queue | unknown; needs review | unknown | unknown | partly meets: 35 milliseconds; its evidence is not verified | unknown |
+| Run dedicated broker | unknown; needs review | unknown | unknown | partly meets: 31 milliseconds; its evidence is not verified | unknown |
+
+- Recovery time after acknowledged enqueue, Adopt managed queue: managed queue lacks the required recovery measurement.
 ...
 ```
 
-Most cells are `unknown`, each with its reason. A cell nobody measured is
-not a pass, and the matrix does not fill it in. The baseline's recovery cell
-says `meets` at 110 seconds, which was true against 300 seconds and is false
-against 60. The matrix marks it out of date instead of keeping the old
-answer.
+Most cells are `unknown`, and the reasons are listed under the table. A cell
+nobody measured is not a pass, and the table does not fill it in. The
+baseline's recovery cell says `meets` at 110 seconds. That was true against
+300 seconds and is false against 60. The table marks the cell as needing
+review instead of keeping the old answer.
 
 ## Step 4: what could reverse the choice
 

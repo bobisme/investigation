@@ -238,15 +238,15 @@ fn plan_tutorial_path_runs_as_written_and_ends_with_a_decision_record() {
         .expect("a decision record");
     let record = String::from_utf8(record.clone()).unwrap();
     assert!(
-        record.starts_with("# Decision record: Queue architecture choice"),
+        record.starts_with("# Queue architecture choice\n"),
         "{record}"
     );
-    assert!(record.contains("## Decision 1: Chosen option:"), "{record}");
-    assert!(record.contains("### Comparison matrix"), "{record}");
+    assert!(record.contains("\n## Choice 1\n"), "{record}");
+    assert!(record.contains("Options considered\n"), "{record}");
     // The decision that rests on the changed hard threshold is not presented
     // as accepted and current.
     assert!(
-        record.contains("Effective status: `needs_review`"),
+        record.contains(" Needs review: Recovery time after acknowledged enqueue changed"),
         "{record}"
     );
 }

@@ -227,7 +227,7 @@ fn report_body(cwd: &Path, out: &str) -> String {
         0,
     );
     let report = std::fs::read_to_string(cwd.join(out).join("case-report.md")).unwrap();
-    assert!(report.contains("inv.export.case-report.v12"), "{report}");
+    assert!(report.contains("inv.export.case-report.v13"), "{report}");
     let body = report
         .split("\n## Appendix: records and verification\n")
         .next()
