@@ -4,7 +4,7 @@ inv_kind: "hypothesis"
 inv_case_id: "case-dyt"
 inv_case: "[[Cases/case-dyt/Overview]]"
 inv_status: "proposed"
-inv_effective: "needs_review"
+inv_effective: "current"
 inv_open_gaps: 0
 inv_revision: 1
 inv_render_sequence: 52
@@ -39,8 +39,8 @@ tags:
 
 - Claim: No further erratum changes the Edition 3.1 value.
 - Applicability: not recorded
-- Effective state: `needs_review` (recorded lifecycle `proposed`)
-- Caveat: `needs_review` because of `material_revision` at [[Cases/case-dyt/Questions/q-1w5|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] revision 2, reached through `question_ref` (1 step)
+- Effective state: `current` (recorded lifecycle `proposed`)
+- Caveat: none recorded
 
 ## Standing
 
@@ -87,4 +87,4 @@ This record cites no evidence selector.
 
 ## Next action or blocker
 
-- Blocker: the effective state is `needs_review`; review the caveats above before relying on this record.
+No open gap or reviewer blocker names this record at this snapshot.

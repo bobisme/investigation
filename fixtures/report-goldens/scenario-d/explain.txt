@@ -1,7 +1,7 @@
 $ investigation explain concl-24f
 concl-24f r1  [candidate / candidate / current]  title [authored_data]: "No further erratum exists."  inherited trust untrusted_external
   assess-279 r1 via support_refs (cites)  [current / current / current]  title [authored_data]: "The other registries returned nothing."  relation supports  inherited trust untrusted_external
-    hyp-38b r1 via subject_ref (cites)  [proposed / proposed / needs_review]  title [authored_data]: "No further erratum changes the Edition 3.1 value."  inherited trust unknown
+    hyp-38b r1 via subject_ref (cites)  [proposed / proposed / current]  title [authored_data]: "No further erratum changes the Edition 3.1 value."  inherited trust unknown
     obs-1a6 r1 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-1a6"
       cites "search-coverage-input.json" at JSON pointer "/searches/1/result_count" (no quote; selector verified)
       read: printf '%s' '{"artifact_digest":"sha256:ed8f73dd46d8083b041394322c40a5cefa6caea0ad1fb261be163dd331a060af","schema_version":"inv.selector.v1","selector":{"parser":null,"pointer":"/searches/1/result_count","type":"json_pointer"}}' | investigation --workspace WORKSPACE --case case-dyt source read art-32z --selector-file -

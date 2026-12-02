@@ -37,6 +37,13 @@
 //!    record in it) that the review did not read. These checks hold whether
 //!    or not the subject changed since the review.
 //!
+//! 5. Finishing steps (rules version 9): a resolved or withdrawn objection is
+//!    settled, so a later revision of its subject is not a change to it; a
+//!    validation review whose subject now rests on another review
+//!    (`review_ref`) is history of an earlier round and leaves the overview.
+//!    (The version 9 rules for questions and retrospectives concern records
+//!    this harness does not generate.)
+//!
 //! Three readings were once open questions where the index differed; rules
 //! version 6 adopted the plain reading of each (W10.05e): an objection's
 //! resolution rests on its `resolution_evidence_refs`, an option's
@@ -150,6 +157,15 @@ impl<'a> Oracle<'a> {
         if ended(record).is_some() {
             return false;
         }
+        // Rule 5: a review of an earlier round.
+        if record.header.id.kind() == Kind::Review
+            && record.body["kind"] == "validation"
+            && let Some(subject) =
+                ref_id(&record.body["subject_ref"]).and_then(|id| self.current(id))
+            && ref_id(&subject.body["review_ref"]).is_some_and(|review| review != record.header.id)
+        {
+            return false;
+        }
         if record.header.id.kind() == Kind::Artifact
             && let Some(source) = ref_id(&record.body["source"]).and_then(|id| self.current(id))
             && source.body["status"] == "withdrawn"
@@ -183,8 +199,13 @@ impl<'a> Oracle<'a> {
         // When this revision's author read what it cites.
         let read_at = record.header.acceptance_sequence;
         let mine = own_option(record);
+        let settled = record.header.id.kind() == Kind::Objection && record.body["status"] != "open";
         for citation in self.citations(record) {
             if citation.role == Role::Ignored {
+                continue;
+            }
+            // Rule 5: a settled objection is done with its subject.
+            if settled && citation.path == "subject_ref" {
                 continue;
             }
             let Some(now) = self.current(citation.target.id) else {

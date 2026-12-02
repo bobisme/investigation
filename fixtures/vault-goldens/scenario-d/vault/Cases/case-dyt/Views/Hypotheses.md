@@ -23,5 +23,5 @@ Each explanation's standing, its rivals and how the assessed evidence bears on i
 | Hypothesis | Standing | Rival explanations | Contradicting, supporting, non-diagnostic | Assumptions |
 |---|---|---|---|---|
 | [[Cases/case-dyt/Hypotheses/hyp-2as\|The window at build 3.1.4 is 64 frames.]] | `proposed` | 2 rivals | 0 contradicting, 1 supporting, 0 non-diagnostic, 0 other | none recorded |
-| [[Cases/case-dyt/Hypotheses/hyp-38b\|No further erratum changes the Edition 3.1 value.]] | `proposed`, effective `needs_review` | 2 rivals | 0 contradicting, 1 supporting, 0 non-diagnostic, 0 other | none recorded |
+| [[Cases/case-dyt/Hypotheses/hyp-38b\|No further erratum changes the Edition 3.1 value.]] | `proposed` | 2 rivals | 0 contradicting, 1 supporting, 0 non-diagnostic, 0 other | none recorded |
 | [[Cases/case-dyt/Hypotheses/hyp-13w\|The window at build 3.1.4 is 48 frames.]] | `proposed` | 2 rivals | 0 contradicting, 1 supporting, 0 non-diagnostic, 0 other | none recorded |

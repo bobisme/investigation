@@ -58,7 +58,15 @@ use crate::{
 /// of the hypothesis, and the rivals an assessment's `rival_expectations` or
 /// a confirmatory plan's predictions name are judged like a subject, so ending
 /// them does not make the judgment `needs_review`; a changed claim still does.
-pub const FRESHNESS_RULES_VERSION: u32 = 8;
+/// Version 9 stops finishing steps from staling the records they finish
+/// (bn-2lrc): a record that addresses a Question (`question_ref`, or a
+/// sub-question's `parent`) reads its framing only, so a resolution is not a
+/// change to it ([`addresses_question`]); a Retrospective acknowledges every
+/// cause accepted at or before it, since it was written with them in effect;
+/// a settled (resolved or withdrawn) Objection is not staled by later
+/// revisions of its subject; and a validation review whose subject now names
+/// another review is history, out of the case overview.
+pub const FRESHNESS_RULES_VERSION: u32 = 9;
 
 /// Change-only fields naming what a record judges or predicts about: ending
 /// the named record does not make the judgment `needs_review`.
@@ -277,6 +285,11 @@ pub struct FreshnessReason {
     /// reason. `None` for every other trigger.
     #[serde(skip)]
     since: Option<u64>,
+    /// Acceptance sequence of the `cause` revision, when it exists: a
+    /// Retrospective accepted at or after it acknowledges the reason (rules
+    /// version 9). `None` for a missing, circular or unreadable basis.
+    #[serde(skip)]
+    cause_at: Option<u64>,
 }
 
 type ReasonKey = (Id, u64, String);
@@ -289,6 +302,7 @@ impl FreshnessReason {
             cause,
             path,
             since: None,
+            cause_at: None,
         }
     }
 
@@ -296,6 +310,16 @@ impl FreshnessReason {
     /// the cause with this change already in effect.
     fn acknowledged_at(&self, read_at: u64) -> bool {
         self.since.is_some_and(|since| since <= read_at)
+    }
+
+    /// Whether the cause was accepted at or before `read_at`: an account
+    /// written then was written with it in effect (rules version 9). An
+    /// integrity problem is never acknowledged.
+    fn accepted_by(&self, read_at: u64) -> bool {
+        !matches!(
+            self.trigger,
+            Trigger::MissingDependency | Trigger::CircularBasis | Trigger::UnreadableBasis
+        ) && self.cause_at.is_some_and(|at| at <= read_at)
     }
 
     fn key(&self) -> ReasonKey {
@@ -783,6 +807,38 @@ fn source_withdrawn(state: &State, case: Id, record: &Record) -> bool {
             })
 }
 
+/// A validation review whose subject's current revision rests on a different
+/// review (`review_ref`): the subject was validated or accepted on that one,
+/// so this review is history of an earlier round, out of evidentiary use
+/// like a superseded record (rules version 9). Its own freshness is still
+/// computed and shown; the case overview does not count it.
+fn review_superseded(state: &State, case: Id, record: &Record) -> bool {
+    if record.header.id.kind() != Kind::Review || record.body["kind"] != "validation" {
+        return false;
+    }
+    crate::input::decode::<RevisionRef>(&record.body["subject_ref"])
+        .ok()
+        .and_then(|subject| state.current(subject.id))
+        .filter(|subject| subject.header.case_id == case)
+        .and_then(|subject| crate::input::decode::<RevisionRef>(&subject.body["review_ref"]).ok())
+        .is_some_and(|review| review.id != record.header.id)
+}
+
+/// A resolved or withdrawn Objection.
+fn settled_objection(record: &Record) -> bool {
+    record.header.id.kind() == Kind::Objection
+        && record.body["status"]
+            .as_str()
+            .is_some_and(|status| status != "open")
+}
+
+/// When the revision `reference` was accepted, if it exists.
+fn accepted_at(state: &State, reference: RevisionRef) -> Option<u64> {
+    state
+        .revision(reference)
+        .map(|record| record.header.acceptance_sequence)
+}
+
 fn out_of_use(record: &Record) -> bool {
     end_state(record).is_some()
         || (record.header.id.kind() == Kind::Annotation
@@ -900,6 +956,13 @@ fn edge_change(
     let (Some(current), Some(cited)) = (current, state.revision(edge.target)) else {
         return Some((Change::from(Trigger::MissingDependency), edge.target));
     };
+    // A record that addresses a question relies on what it asks, not on how
+    // it was answered (rules version 9).
+    if addresses_question(edge) {
+        return (current.header.revision != cited.header.revision
+            && question_framing(cited) != question_framing(current))
+        .then(|| (Change::from(Trigger::MaterialRevision), current.reference()));
+    }
     // A judgment about a subject stays a record of that subject when the
     // subject is later rejected or superseded; only its claim matters. The
     // same holds for the rivals a judgment or a frozen plan names (rules
@@ -909,6 +972,31 @@ fn edge_change(
         edge.propagation == Propagation::ChangeOnly && JUDGED_FIELDS.contains(&edge.field);
     revision_change(state, cited, current, scope, subject, Some(reader))
         .map(|change| (change, current.reference()))
+}
+
+/// An edge by which a record addresses a Question: a hypothesis, inquiry,
+/// option, criterion or decision names the question it works on
+/// (`question_ref`), and a sub-question names its `parent`. Such a record
+/// relies on the question's framing (wording, context, scope, importance,
+/// parent), not on its resolution: answering the question completes the work
+/// the record took part in and is not a change to it (rules version 9). A
+/// live alternative left undisposed by an answer is a finishing gap, not
+/// staleness. Records that read the question with its answer, such as a
+/// review's read set, keep the resolution rule of version 7.
+fn addresses_question(edge: &DependencyEdge) -> bool {
+    edge.propagation == Propagation::ChangeOnly
+        && edge.target.id.kind() == Kind::Question
+        && matches!(edge.field, "question_ref" | "parent")
+}
+
+/// What a Question asks: its substance without the answer evidence. The
+/// disposition, answer text and reason are lifecycle fields already.
+fn question_framing(record: &Record) -> Value {
+    let mut record = record.clone();
+    if let Some(body) = record.body.as_object_mut() {
+        body.remove("evidence_refs");
+    }
+    substantive(&record, None)
 }
 
 /// A trigger and, for an evidentiary-use change, when it happened.
@@ -1059,14 +1147,7 @@ fn resolution_only(state: &State, cited: &Record, current: &Record, reader: &Rec
     let (Some(before), Some(after)) = (answer_evidence(cited), answer_evidence(current)) else {
         return false;
     };
-    let framing = |record: &Record| {
-        let mut record = record.clone();
-        if let Some(body) = record.body.as_object_mut() {
-            body.remove("evidence_refs");
-        }
-        substantive(&record, None)
-    };
-    if framing(cited) != framing(current) {
+    if question_framing(cited) != question_framing(current) {
         return false;
     }
     let readers = reader_ids(reader);
@@ -1289,6 +1370,9 @@ struct Node {
     /// Acceptance sequence of the assessed revision: when its author read
     /// what it cites.
     read_at: u64,
+    /// A Retrospective: an account of the case as it stood at `read_at`,
+    /// which acknowledges every cause accepted by then (rules version 9).
+    account: bool,
     lifecycle: Option<String>,
     inactive: bool,
     targets: BTreeSet<Id>,
@@ -1310,11 +1394,19 @@ impl Node {
         let mut inherit = Vec::new();
         let mut targets = BTreeSet::new();
         let read_at = record.header.acceptance_sequence;
+        let account = record.header.id.kind() == Kind::Retrospective;
+        let settled = settled_objection(record);
         match dependency_edges(record) {
             Ok(edges) => {
                 let scope = scope_option(record);
                 for mut edge in edges {
                     targets.insert(edge.target.id);
+                    // A settled objection concerned the revision it named;
+                    // later revisions of its subject are not its business
+                    // (rules version 9).
+                    if settled && edge.field == "subject_ref" {
+                        continue;
+                    }
                     // No inheritance through a question answered with the
                     // reader's own downstream (rules version 7).
                     if edge.propagation == Propagation::Inherit
@@ -1330,6 +1422,7 @@ impl Node {
                         Some((change, cause)) => {
                             let reason = FreshnessReason {
                                 since: change.since,
+                                cause_at: accepted_at(state, cause),
                                 ..FreshnessReason::local(
                                     change.trigger,
                                     cause,
@@ -1340,9 +1433,10 @@ impl Node {
                                     }],
                                 )
                             };
-                            // An acknowledged use change leaves the cited
+                            // An acknowledged change leaves the cited
                             // record's own basis to judge.
-                            if reason.acknowledged_at(read_at)
+                            if (reason.acknowledged_at(read_at)
+                                || (account && reason.accepted_by(read_at)))
                                 && edge.propagation == Propagation::Inherit
                             {
                                 inherit.push((edge.field, edge.target));
@@ -1377,11 +1471,19 @@ impl Node {
                 Vec::new(),
             ));
         }
+        for reason in &mut local {
+            if reason.cause_at.is_none() {
+                reason.cause_at = accepted_at(state, reason.cause);
+            }
+        }
         Self {
             reference: record.reference(),
             read_at,
+            account,
             lifecycle: lifecycle(record),
-            inactive: out_of_use(record) || source_withdrawn(state, case, record),
+            inactive: out_of_use(record)
+                || source_withdrawn(state, case, record)
+                || review_superseded(state, case, record),
             targets,
             local,
             inherit,
@@ -1517,9 +1619,9 @@ fn resolve(
             );
         }
     }
-    let (acknowledged, reasons): (Vec<_>, Vec<_>) = reasons
-        .into_values()
-        .partition(|reason| reason.acknowledged_at(node.read_at));
+    let (acknowledged, reasons): (Vec<_>, Vec<_>) = reasons.into_values().partition(|reason| {
+        reason.acknowledged_at(node.read_at) || (node.account && reason.accepted_by(node.read_at))
+    });
     RecordFreshness {
         record: node.reference,
         lifecycle: node.lifecycle.clone(),
@@ -1782,6 +1884,7 @@ impl FreshnessIndex {
 mod tests {
     mod availability;
     mod blindspot_review;
+    mod finishing;
     mod judgments;
     mod promotion_agreement;
     mod resolution;

@@ -102,7 +102,10 @@ use crate::{
 /// markup (`? , ; ' " /` stay bare, `:` unless doubled, `. - +` except at
 /// the start), and a source identity `NAME / PATH` names its file once when
 /// the path is the name or ends with it.
-pub const RENDERER_VERSION: &str = "inv.vault-renderer.v30";
+/// v31 (bn-2lrc): no new layout; freshness rules version 9 keeps records
+/// that address an answered question current, so effective states and
+/// annotations in case notes change for the same snapshot.
+pub const RENDERER_VERSION: &str = "inv.vault-renderer.v31";
 
 const MAX_PATH_BYTES: usize = 1024;
 const MAX_COMPONENT_BYTES: usize = 255;

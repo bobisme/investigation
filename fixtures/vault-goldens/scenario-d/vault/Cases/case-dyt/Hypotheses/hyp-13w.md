@@ -54,7 +54,7 @@ tags:
 ### Rival explanations
 
 - [[Cases/case-dyt/Hypotheses/hyp-2as|The window at build 3.1.4 is 64 frames.]], `proposed` (effective `current`)
-- [[Cases/case-dyt/Hypotheses/hyp-38b|No further erratum changes the Edition 3.1 value.]], `proposed` (effective `needs_review`)
+- [[Cases/case-dyt/Hypotheses/hyp-38b|No further erratum changes the Edition 3.1 value.]], `proposed` (effective `current`)
 
 ### Evidence assessed against it
 

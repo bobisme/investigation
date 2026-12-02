@@ -204,7 +204,7 @@ Each observation is cited by its source file and the lines its quote occupies (o
 - `hyp-2as` The window at build 3.1.4 is 64 frames.: hypothesis; status `proposed`
   - Possible falsifier: A first-party erratum for Edition 3.1 changes the value.
   - `assess-19v` The specification, a trade article and a blog all state 64 frames.: assessment, relation `supports`; effective `needs_review` (recorded `current`): The specification, a trade article and a blog all state 64 frames.
-- `hyp-38b` No further erratum changes the Edition 3.1 value.: hypothesis; status `proposed`; annotated: effective `needs_review`
+- `hyp-38b` No further erratum changes the Edition 3.1 value.: hypothesis; status `proposed`
   - Possible falsifier: A registry lists a further erratum.
   - `assess-279` The other registries returned nothing.: assessment, relation `supports`; effective `current` (recorded `current`): The other registries returned nothing.
 - `hyp-13w` The window at build 3.1.4 is 48 frames.: hypothesis; status `proposed`

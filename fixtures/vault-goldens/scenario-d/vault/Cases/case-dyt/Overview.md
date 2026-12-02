@@ -47,7 +47,7 @@ We are investigating [[Cases/case-dyt/Questions/q-1w5|What is the maximum unackn
 - Strongest outstanding objection: none open on the answer or its basis
 - Material caveat: recorded caveat: erratum applicability tied to edition
 - Contradiction: contradicting records [[Cases/case-dyt/Assessments/assess-19v|The specification, a trade article and a blog all state 64 frames.]] revision 1
-- Freshness: `stale` (effective `needs_review`; of 57 records in evidentiary use, 8 need review and 0 are disputed)
+- Freshness: `stale` (effective `needs_review`; of 57 records in evidentiary use, 7 need review and 0 are disputed)
 - Summary: `summary_current` for [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with th]] revision 3: the deterministic projection of typed fields, conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with th
 
 ## Closure
@@ -102,7 +102,7 @@ No review names the case itself.
 ### Rival hypotheses
 
 - [[Cases/case-dyt/Hypotheses/hyp-2as|The window at build 3.1.4 is 64 frames.]], `proposed` (effective `current`); assessments: 0 contradicting, 1 supporting, 0 non-diagnostic
-- [[Cases/case-dyt/Hypotheses/hyp-38b|No further erratum changes the Edition 3.1 value.]], `proposed` (effective `needs_review`); assessments: 0 contradicting, 1 supporting, 0 non-diagnostic
+- [[Cases/case-dyt/Hypotheses/hyp-38b|No further erratum changes the Edition 3.1 value.]], `proposed` (effective `current`); assessments: 0 contradicting, 1 supporting, 0 non-diagnostic
 - [[Cases/case-dyt/Hypotheses/hyp-13w|The window at build 3.1.4 is 48 frames.]], `proposed` (effective `current`); assessments: 0 contradicting, 1 supporting, 0 non-diagnostic
 
 ### Decisive and non-diagnostic observations

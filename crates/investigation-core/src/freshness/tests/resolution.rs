@@ -63,10 +63,13 @@ fn a_question_answered_with_its_reader_is_unchanged_to_that_reader() {
         "{:#?}",
         case.freshness(f.question)
     );
-    // A reader the answer does not rest on sees new evidence about the
-    // question: the hypothesis and the criterion scoped to the other option.
-    material(&case, f.hypothesis, resolved);
-    material(&case, f.other_criterion, resolved);
+    // Records that only address the question read its framing (rules
+    // version 9): the hypothesis and the criterion scoped to the other
+    // option, which the answer does not rest on, stay current too.
+    for reference in [f.hypothesis, f.other_criterion] {
+        let result = case.freshness(reference);
+        assert_eq!(result.freshness, Freshness::Current, "{result:#?}");
+    }
     // Without a reader the predicate stays conservative.
     assert_eq!(
         successor_change(&case.state, case.case, f.question),
@@ -112,8 +115,14 @@ fn a_resolution_citing_other_evidence_is_material_to_every_reader() {
     let f = case.fixture();
     let resolved = resolve(&mut case, f.question, &[f.decision, f.observation]);
 
-    // The observation is not downstream of the decision.
+    // The observation is not downstream of the decision. The decision reads
+    // the question's framing only (rules version 9); it sees the resolution
+    // through the review that read the question for it.
     material(&case, f.decision, resolved);
+    assert_eq!(
+        only_reason(case.freshness(f.decision)).path[0].field,
+        "review_ref"
+    );
     let result = case.freshness(f.decision_review);
     assert!(
         result.reasons.iter().any(|reason| {
