@@ -927,7 +927,10 @@ fn demo_scenario_reports_and_explains_match_their_goldens() {
     let goldens = fixtures::repository().join("fixtures/report-goldens");
     let mut stale = Vec::new();
     for scenario in fixtures::SCENARIOS {
-        let dir = tempfile::tempdir().unwrap();
+        // In /tmp whatever TMPDIR says: explain's byte budget counts the
+        // absolute workspace path it prints, so a longer path leaves room
+        // for fewer nodes than the goldens were blessed with (bn-32on).
+        let dir = tempfile::tempdir_in("/tmp").unwrap();
         let path = fixtures::workspace(scenario, &dir.path().join("ws"), false);
         let workspace = path.to_str().unwrap();
         let mut explains = String::new();
