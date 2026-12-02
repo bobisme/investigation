@@ -782,3 +782,111 @@ proptest! {
         }
     }
 }
+
+/// bn-1ytb: a conclusion that names its relations goes through review,
+/// validation and the clean finish. Its basis digest refused the three fields,
+/// so `conclusion request-review` failed with "Record contains an
+/// unclassified basis field".
+#[test]
+fn a_conclusion_with_relations_is_reviewed_validated_and_closed() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (pool, _) = pool_case(
+        cwd,
+        "--confirms @h1 --rules-out @h2 --would-change 'A free connection during the wait'",
+    );
+    let conclusion = pool.id("c1");
+    text(cwd, &["conclusion", "request-review", &conclusion], 0);
+    let review = json_of(
+        cwd,
+        &[
+            "review",
+            "submit",
+            &conclusion,
+            "--verdict",
+            "supports",
+            "--method",
+            "Re-read pool.log lines 1-4 against each cited observation",
+            "--isolation",
+            "same_session_self_review",
+        ],
+        0,
+    );
+    let review = review["created"][0]["id"].as_str().unwrap().to_owned();
+    text(
+        cwd,
+        &["conclusion", "validate", &conclusion, "--review", &review],
+        0,
+    );
+    let validated = body(cwd, &conclusion);
+    assert_eq!(validated["status"], "validated", "{validated}");
+    assert!(validated["confirmed_refs"].is_array(), "{validated}");
+    text(
+        cwd,
+        &[
+            "hypothesis",
+            "dispose",
+            &pool.id("h2"),
+            "--lifecycle",
+            "rejected_within_scope",
+            "--reason",
+            "conn-7 came back when the callback arrived",
+            "--evidence",
+            &pool.id("o3"),
+        ],
+        0,
+    );
+    text(
+        cwd,
+        &[
+            "question",
+            "resolve",
+            "--answer",
+            "The callback wait held conn-7",
+            "--evidence",
+            &conclusion,
+        ],
+        0,
+    );
+    let retrospective = json_of(
+        cwd,
+        &[
+            "retrospective",
+            "record",
+            "--method",
+            "Log tracing",
+            "--worked",
+            "Rejected the leak on the release line",
+            "--none-misled",
+            "Every step held",
+            "--costs",
+            "Ten minutes",
+            "--no-lesson-reason",
+            "One log of one job",
+        ],
+        0,
+    );
+    let retrospective = retrospective["created"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    text(
+        cwd,
+        &[
+            "case",
+            "close",
+            "--outcome",
+            "answered",
+            "--reason",
+            "The callback wait held the connection",
+            "--retrospective-ref",
+            &retrospective,
+        ],
+        0,
+    );
+    let brief = text(cwd, &["brief"], 0);
+    assert!(
+        brief.lines().next().unwrap().contains("closed / current"),
+        "{brief}"
+    );
+}

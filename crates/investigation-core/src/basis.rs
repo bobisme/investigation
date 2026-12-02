@@ -128,7 +128,58 @@ fn hash(value: &Value) -> Result<Digest, Failure> {
 /// Hash only the explicitly classified substantive fields. Do not include CAS
 /// revision, timestamps, review pointers or lifecycle-only metadata.
 pub fn basis_digest(record: &Record) -> Result<Digest, Failure> {
-    let (substantive, lifecycle): (&[&str], &[&str]) = match record.header.id.kind() {
+    let (substantive, lifecycle) = basis_fields(record.header.id.kind())
+        .ok_or_else(|| failure("Record kind has no defined substantive basis."))?;
+    let object = record
+        .body
+        .as_object()
+        .ok_or_else(|| failure("Record body is not an object."))?;
+    if object
+        .keys()
+        .any(|k| !substantive.contains(&k.as_str()) && !lifecycle.contains(&k.as_str()))
+    {
+        return Err(failure("Record contains an unclassified basis field."));
+    }
+    for key in substantive {
+        let optional = matches!(
+            (record.header.id.kind(), *key),
+            (Kind::Assumption, "rationale" | "evidence_refs")
+                | (
+                    Kind::Conclusion,
+                    "causal_test"
+                        | "claim_form"
+                        | "confirmed_refs"
+                        | "ruled_out_refs"
+                        | "would_change"
+                )
+                | (Kind::Assessment, "frozen_basis" | "absence" | "equivalence")
+                | (Kind::Comparison, "absence")
+                | (Kind::Criterion, "weight" | "overlaps")
+        );
+        if !object.contains_key(*key) && !optional {
+            return Err(failure("Record is missing a substantive basis field."));
+        }
+    }
+    let mut selected: BTreeMap<_, _> = substantive
+        .iter()
+        .filter_map(|key| object.get(*key).map(|v| ((*key).to_owned(), v.clone())))
+        .collect();
+    // A stated likelihood never satisfies or blocks a gate (§5.7), so adding,
+    // changing or removing one leaves the reviewed basis as it was. The field
+    // stays hashed as null so digests of records without one are unchanged.
+    if let Some(likelihood) = selected.get_mut("likelihood") {
+        *likelihood = Value::Null;
+    }
+    hash(&json!({"version":1,"kind":record.header.id.kind().prefix(),"fields":selected}))
+}
+
+/// The substantive and lifecycle body fields of a kind with a defined basis.
+/// Every stored field must be one or the other, or `basis_digest` refuses the
+/// record (bn-1ytb).
+pub(crate) fn basis_fields(
+    kind: Kind,
+) -> Option<(&'static [&'static str], &'static [&'static str])> {
+    let fields: (&'static [&'static str], &'static [&'static str]) = match kind {
         Kind::Option => (
             &[
                 "question_ref",
@@ -245,6 +296,12 @@ pub fn basis_digest(record: &Record) -> Result<Digest, Failure> {
                 "confidence",
                 "likelihood",
                 "claim_form",
+                // What the conclusion confirms, rules out and what would
+                // change it (ADR 0029) are part of its claim: a reviewer
+                // judges them. Absent when empty, so other digests keep.
+                "confirmed_refs",
+                "ruled_out_refs",
+                "would_change",
             ],
             &[
                 "status",
@@ -288,42 +345,9 @@ pub fn basis_digest(record: &Record) -> Result<Digest, Failure> {
                 "gate_policy",
             ],
         ),
-        _ => return Err(failure("Record kind has no defined substantive basis.")),
+        _ => return None,
     };
-    let object = record
-        .body
-        .as_object()
-        .ok_or_else(|| failure("Record body is not an object."))?;
-    if object
-        .keys()
-        .any(|k| !substantive.contains(&k.as_str()) && !lifecycle.contains(&k.as_str()))
-    {
-        return Err(failure("Record contains an unclassified basis field."));
-    }
-    for key in substantive {
-        let optional = matches!(
-            (record.header.id.kind(), *key),
-            (Kind::Assumption, "rationale" | "evidence_refs")
-                | (Kind::Conclusion, "causal_test" | "claim_form")
-                | (Kind::Assessment, "frozen_basis" | "absence" | "equivalence")
-                | (Kind::Comparison, "absence")
-                | (Kind::Criterion, "weight" | "overlaps")
-        );
-        if !object.contains_key(*key) && !optional {
-            return Err(failure("Record is missing a substantive basis field."));
-        }
-    }
-    let mut selected: BTreeMap<_, _> = substantive
-        .iter()
-        .filter_map(|key| object.get(*key).map(|v| ((*key).to_owned(), v.clone())))
-        .collect();
-    // A stated likelihood never satisfies or blocks a gate (§5.7), so adding,
-    // changing or removing one leaves the reviewed basis as it was. The field
-    // stays hashed as null so digests of records without one are unchanged.
-    if let Some(likelihood) = selected.get_mut("likelihood") {
-        *likelihood = Value::Null;
-    }
-    hash(&json!({"version":1,"kind":record.header.id.kind().prefix(),"fields":selected}))
+    Some(fields)
 }
 fn read<T: serde::de::DeserializeOwned>(r: &Record) -> Result<T, Failure> {
     serde_json::from_value(r.body.clone())
@@ -885,6 +909,79 @@ mod tests {
         r.body["scope"] = json!("test workload");
         r.body["support_refs"] = json!([{"id":id("obs",9),"revision":1}]);
         assert_ne!(original, basis_digest(&r).unwrap());
+    }
+    /// bn-1ytb: the relations of ADR 0029 are part of a conclusion's review
+    /// basis, and a conclusion without them keeps the digest it had.
+    #[test]
+    fn conclusion_relations_are_in_the_review_basis_and_absent_ones_keep_the_digest() {
+        let case = id("case", 1);
+        let mut r = record(
+            id("concl", 8),
+            case,
+            1,
+            json!({
+                "statement":"Observed a wait", "scope":"test workload", "significance":"investigate",
+                "support_refs":[], "contradiction_refs":[], "caveats":["one sample"],
+                "causal_factors":[], "confidence":null, "likelihood":null, "status":"candidate"
+            }),
+        );
+        let original = basis_digest(&r).unwrap();
+        assert_eq!(
+            original.as_str(),
+            "sha256:aad5f34ded6af4a4c8ab8321e244423f7f08d97353d72551276c5789358917ed"
+        );
+        for (field, value) in [
+            ("confirmed_refs", json!([{"id":id("hyp",9),"revision":1}])),
+            ("ruled_out_refs", json!([{"id":id("hyp",10),"revision":1}])),
+            ("would_change", json!(["A free connection during the wait"])),
+        ] {
+            let mut related = r.clone();
+            related.body[field] = value;
+            let digest = basis_digest(&related).unwrap();
+            assert_ne!(original, digest, "{field}");
+        }
+        r.body["status"] = json!("validated");
+        assert_eq!(original, basis_digest(&r).unwrap());
+    }
+    /// bn-1ytb guard: every field `conclusion.create` and the replacement of
+    /// `conclusion.amend` accept is stored on the Conclusion, so each must be
+    /// classified for its basis. A new field missing here would make every
+    /// conclusion that uses it unreviewable.
+    #[test]
+    fn every_conclusion_request_field_is_classified_for_the_basis() {
+        let catalog = crate::catalog::standard_catalog();
+        let schema = |name: &str| {
+            serde_json::to_value(
+                catalog
+                    .get(name)
+                    .and_then(|descriptor| descriptor.payload_schema())
+                    .unwrap_or_else(|| panic!("{name} has a payload schema")),
+            )
+            .unwrap()
+        };
+        let create = schema("conclusion.create");
+        let amend = schema("conclusion.amend");
+        let replacement = amend["properties"]["replacement"]["$ref"]
+            .as_str()
+            .and_then(|pointer| pointer.strip_prefix('#'))
+            .and_then(|pointer| amend.pointer(pointer))
+            .expect("the amend replacement is a $defs reference");
+        let (substantive, lifecycle) = basis_fields(Kind::Conclusion).unwrap();
+        let mut checked = 0;
+        for (name, properties) in [
+            ("conclusion.create", &create["properties"]),
+            ("conclusion.amend replacement", &replacement["properties"]),
+        ] {
+            let properties = properties.as_object().expect("properties");
+            for field in properties.keys() {
+                assert!(
+                    substantive.contains(&field.as_str()) || lifecycle.contains(&field.as_str()),
+                    "{name} field {field:?} is not classified in basis::basis_fields"
+                );
+                checked += 1;
+            }
+        }
+        assert!(checked > 20, "{checked}");
     }
     #[test]
     fn likelihood_and_its_outcome_stay_outside_the_review_basis() {
