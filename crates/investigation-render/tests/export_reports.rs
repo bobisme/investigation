@@ -304,8 +304,8 @@ fn assert_shape(plan: &ExportPlan, label: &str) {
     assert_eq!(
         plan.manifest().versions.renderer,
         match plan.kind().name {
-            "case-report" => "inv.export.case-report.v11",
-            _ => "inv.export.analysis-report.v4",
+            "case-report" => "inv.export.case-report.v12",
+            _ => "inv.export.analysis-report.v5",
         }
     );
     // Confidence and likelihood never share a line, let alone a sentence.

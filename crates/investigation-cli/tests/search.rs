@@ -231,10 +231,7 @@ fn matches_are_labelled_and_only_recorded_evidence_counts_as_a_source_hit() {
         observed["source_lineage"]["artifact"]["ref"]["id"],
         case.derivative.as_str()
     );
-    assert_eq!(
-        observed["source_lineage"]["source"]["title"],
-        "Initial attachment / trace.log"
-    );
+    assert_eq!(observed["source_lineage"]["source"]["title"], "trace.log");
 
     for id in [case.id.as_str(), note.as_str()] {
         let authored = result(&found, id);

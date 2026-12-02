@@ -241,10 +241,7 @@ fn a_successor_brief_gives_each_verified_quote_with_its_source_line() {
     assert_eq!(citation["lines"], json!({"start":4,"end":4}));
     assert!(source_line(4).contains(citation["quote"].as_str().unwrap()));
     // The source to cite is the item's own source title.
-    assert_eq!(
-        item(&brief, &decisive)["source_title"],
-        "Initial attachment / source.txt"
-    );
+    assert_eq!(item(&brief, &decisive)["source_title"], "source.txt");
     let citation = &item(&brief, &spanning)["citation"];
     assert_eq!(citation["quote"], passage);
     assert_eq!(citation["lines"], json!({"start":6,"end":7}));
@@ -254,7 +251,7 @@ fn a_successor_brief_gives_each_verified_quote_with_its_source_line() {
     assert_eq!(cites[0]["observation"], decisive.as_str());
     assert_eq!(
         cites[0]["cite"],
-        "\"Initial attachment / source.txt\" line 4 \"2024  6.1  (new site, provisional; data not yet quality checked)\""
+        "\"source.txt\" line 4 \"2024  6.1  (new site, provisional; data not yet quality checked)\""
     );
     assert_eq!(cites[1]["lines"], json!({"start":6,"end":7}));
     assert!(
@@ -278,7 +275,7 @@ fn a_successor_brief_gives_each_verified_quote_with_its_source_line() {
     let text = work.brief_text();
     assert!(text.contains(guide), "{text}");
     let cite = format!(
-        "cite {decisive} [untrusted_evidence]: \"Initial attachment / source.txt\" line 4 \"2024  6.1  (new site, provisional; data not yet quality checked)\""
+        "cite {decisive} [untrusted_evidence]: \"source.txt\" line 4 \"2024  6.1  (new site, provisional; data not yet quality checked)\""
     );
     let at = |needle: &str| {
         text.find(needle)
@@ -288,7 +285,7 @@ fn a_successor_brief_gives_each_verified_quote_with_its_source_line() {
     let lines = text_of(&text, &decisive);
     assert!(
         lines.contains(
-            &"  citation  quote verified  line 4  source [authored_data]: \"Initial attachment / source.txt\""
+            &"  citation  quote verified  line 4  source [authored_data]: \"source.txt\""
                 .to_owned()
         ),
         "{lines:#?}"
@@ -306,7 +303,7 @@ fn a_successor_brief_gives_each_verified_quote_with_its_source_line() {
     );
     assert!(
         text.contains(&format!(
-            "cite {spanning} [untrusted_evidence]: \"Initial attachment / source.txt\" lines 6-7 \"can change after quality checks.\\nWe do not describe a reading\""
+            "cite {spanning} [untrusted_evidence]: \"source.txt\" lines 6-7 \"can change after quality checks.\\nWe do not describe a reading\""
         )),
         "{text}"
     );
@@ -395,7 +392,7 @@ fn a_verified_line_selector_without_a_quote_gives_its_own_lines() {
     assert_eq!(
         brief["citations"],
         json!([{"observation":measured,"lines":{"start":4,"end":4},
-            "cite":"\"Initial attachment / source.txt\" line 4","content_trust":"untrusted_evidence"}])
+            "cite":"\"source.txt\" line 4","content_trust":"untrusted_evidence"}])
     );
     let lines = text_of(&work.brief_text(), &measured);
     assert!(
@@ -524,7 +521,7 @@ fn a_budget_that_cuts_evidence_keeps_every_cite_line() {
         // One file, one line and one quote per cite, never a merged range.
         assert_eq!(
             cite["cite"],
-            format!("\"Initial attachment / source.txt\" line {line} \"{quote}\"")
+            format!("\"source.txt\" line {line} \"{quote}\"")
         );
     }
 }

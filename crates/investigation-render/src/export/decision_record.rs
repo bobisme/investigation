@@ -80,7 +80,8 @@ use crate::{
 /// v6 (bn-h778): a title or bounded line is cut between words and ends
 /// with an ellipsis; prose escapes only the marks that can open
 /// markup where they stand, so parentheses and single marks stay bare.
-pub const VERSION: &str = "inv.export.decision-record.v6";
+/// v7 (bn-1ela): cites a file by its name alone when its source carries the title `start --attach` gives, "Initial attachment".
+pub const VERSION: &str = "inv.export.decision-record.v7";
 
 /// The record's file name.
 pub const FILE: &str = "decision-record.md";

@@ -1489,9 +1489,10 @@ mod tests {
     fn a_source_identity_names_its_file_once() {
         assert_eq!(source_name("vendor.txt / vendor.txt"), "vendor.txt");
         assert_eq!(source_name("app.log / b/app.log"), "b/app.log");
+        assert_eq!(source_name("Initial attachment / a/app.log"), "a/app.log");
         assert_eq!(
-            source_name("Initial attachment / a/app.log"),
-            "Initial attachment / a/app.log"
+            source_name("Vendor drop / a/app.log"),
+            "Vendor drop / a/app.log"
         );
         assert_eq!(source_name("log / catalog"), "log / catalog");
         assert_eq!(source_name("plain"), "plain");

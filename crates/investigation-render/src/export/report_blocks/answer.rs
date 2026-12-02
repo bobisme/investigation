@@ -709,6 +709,9 @@ impl<'a> Report<'_, 'a> {
         self.paragraph_break();
         let mut line = sentence(&statement(&explanation.statement));
         let mut evidence: Vec<String> = Vec::new();
+        // The ruling's reason when it is printed: an assessment that only
+        // restates it is not printed again (bn-1ela).
+        let mut ruling_reason: Option<&str> = None;
         match (rival, explanation.disposition.as_ref()) {
             (Rival::RuledOut, Some(disposition)) if !explanation.live() => {
                 let ruling = match explanation.lifecycle.as_str() {
@@ -720,6 +723,7 @@ impl<'a> Report<'_, 'a> {
                     " {ruling} {}",
                     sentence(&or_not_recorded(Some(&disposition.reason)))
                 );
+                ruling_reason = Some(disposition.reason.as_str());
                 evidence.extend(disposition.evidence.iter().cloned());
             }
             (Rival::RuledOut, _) if !explanation.live() => {
@@ -766,12 +770,15 @@ impl<'a> Report<'_, 'a> {
             }
             many => {
                 for reasoning in many.iter().take(MAX_ITEMS) {
+                    evidence.extend(reasoning.evidence.iter().cloned());
+                    if ruling_reason.is_some_and(|ruling| restates(&reasoning.reason, ruling)) {
+                        continue;
+                    }
                     let _ = write!(
                         line,
                         " Against it: {}",
                         sentence(&or_not_recorded(Some(&reasoning.reason)))
                     );
-                    evidence.extend(reasoning.evidence.iter().cloned());
                 }
             }
         }
@@ -1235,6 +1242,30 @@ impl<'a> Report<'_, 'a> {
     }
 }
 
+/// Whether `reason` says no more than `ruling`: one contains the other, or
+/// their words nearly coincide (at least 80% shared), case and punctuation
+/// aside (bn-1ela).
+fn restates(reason: &str, ruling: &str) -> bool {
+    let words = |text: &str| -> Vec<String> {
+        text.split(|c: char| !c.is_alphanumeric() && c != '-')
+            .filter(|word| !word.is_empty())
+            .map(str::to_lowercase)
+            .collect()
+    };
+    let (reason, ruling) = (words(reason), words(ruling));
+    if reason.is_empty() || ruling.is_empty() {
+        return false;
+    }
+    let (joined_reason, joined_ruling) = (reason.join(" "), ruling.join(" "));
+    if joined_reason.contains(&joined_ruling) || joined_ruling.contains(&joined_reason) {
+        return true;
+    }
+    let left: BTreeSet<&String> = reason.iter().collect();
+    let right: BTreeSet<&String> = ruling.iter().collect();
+    let shared = left.intersection(&right).count();
+    shared * 5 >= left.union(&right).count() * 4
+}
+
 /// A recorded quote as inert blocks (ADR 0028 item 6); see [`Report::quote`].
 /// `start` is the first line the quote occupies in its file, when known.
 fn quote_blocks(exact: &str, start: Option<u64>) -> String {
@@ -1298,6 +1329,28 @@ enum Rival {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_reason_that_restates_the_ruling_is_told_apart_from_one_that_adds() {
+        let ruling = "conn-7 came back when the callback arrived";
+        assert!(restates(
+            "conn-7 came back when the callback arrived, so nothing leaked",
+            ruling
+        ));
+        assert!(restates(
+            "Conn-7 came back when the callback arrived.",
+            ruling
+        ));
+        assert!(restates(
+            "conn-7 came back when the callback had arrived",
+            ruling
+        ));
+        assert!(!restates(
+            "The pool logged a free connection at 12:00:20",
+            ruling
+        ));
+        assert!(!restates("", ruling));
+    }
 
     #[test]
     fn a_short_quote_is_whole_in_one_inert_block() {

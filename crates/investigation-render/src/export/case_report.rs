@@ -87,7 +87,10 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// considered and Caveats and what would change this; Earlier answers, Other
 /// results, Decisions and Open questions after; "No answer yet." when no
 /// conclusion is current. The case's closure facts move to the appendix.
-pub const VERSION: &str = "inv.export.case-report.v11";
+/// v12 (bn-1ela): cites a file by its name alone when its source carries the title `start --attach` gives, "Initial attachment";
+/// a ruled-out rival's assessment is not printed when it only restates
+/// the ruling (its evidence is still cited).
+pub const VERSION: &str = "inv.export.case-report.v12";
 
 /// The report's file name.
 pub const FILE: &str = "case-report.md";

@@ -50,7 +50,8 @@ use crate::{
 /// `contradiction_refs` is "Recorded against it"; "What would invalidate
 /// it" adds the conclusion's own `would_change` and the falsifiers of the
 /// explanations it confirms.
-pub const VERSION: &str = "inv.export.analysis-report.v4";
+/// v5 (bn-1ela): cites a file by its name alone when its source carries the title `start --attach` gives, "Initial attachment".
+pub const VERSION: &str = "inv.export.analysis-report.v5";
 
 /// The report's file name.
 pub const FILE: &str = "analysis-report.md";

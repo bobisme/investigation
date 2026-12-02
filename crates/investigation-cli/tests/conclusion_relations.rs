@@ -227,7 +227,7 @@ fn report_body(cwd: &Path, out: &str) -> String {
         0,
     );
     let report = std::fs::read_to_string(cwd.join(out).join("case-report.md")).unwrap();
-    assert!(report.contains("inv.export.case-report.v11"), "{report}");
+    assert!(report.contains("inv.export.case-report.v12"), "{report}");
     let body = report
         .split("\n## Appendix: records and verification\n")
         .next()
@@ -828,6 +828,51 @@ proptest! {
 /// validation and the clean finish. Its basis digest refused the three fields,
 /// so `conclusion request-review` failed with "Record contains an
 /// unclassified basis field".
+/// A rival's ruling and the assessment against it are both printed when
+/// they say different things, and the assessment is dropped when it only
+/// restates the ruling; its evidence is cited either way (bn-1ela).
+#[test]
+fn a_ruled_out_rival_prints_an_assessment_only_when_it_adds_to_the_ruling() {
+    for (reason, both) in [
+        ("No other job held a connection during the wait", true),
+        ("conn-7 came back when the callback arrived", false),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let cwd = dir.path();
+        let (pool, _) = pool_case(cwd, "--confirms @h1 --rules-out @h2");
+        text(
+            cwd,
+            &[
+                "hypothesis",
+                "dispose",
+                &pool.id("h2"),
+                "--lifecycle",
+                "rejected_within_scope",
+                "--reason",
+                reason,
+                "--evidence",
+                &pool.id("o3"),
+            ],
+            0,
+        );
+        let body = report_body(cwd, "out");
+        let rival = body
+            .lines()
+            .find(|line| line.starts_with("A leak elsewhere exhausted the pool."))
+            .unwrap_or_else(|| panic!("{body}"));
+        let against = "Against it: conn-7 came back when the callback arrived, so nothing leaked.";
+        assert!(
+            rival.contains(&format!("**Ruled out** within this scope: {reason}.")),
+            "{rival}"
+        );
+        assert_eq!(rival.contains(against), both, "{rival}");
+        assert!(
+            rival.ends_with("Evidence: `pool.log` line 4, quoted above."),
+            "{rival}"
+        );
+    }
+}
+
 #[test]
 fn a_conclusion_with_relations_is_reviewed_validated_and_closed() {
     let dir = tempfile::tempdir().unwrap();

@@ -138,15 +138,22 @@ impl Style {
     }
 }
 
+/// The title `start --attach` gives the source it ingests. No one chose
+/// it, so a citation names the file alone (bn-1ela).
+pub const ATTACHMENT_TITLE: &str = "Initial attachment";
+
 /// The name a source identity gives a file. Ingest records a source's
 /// identity as `TITLE / PATH`; it names its file once when the path is the
 /// title or ends with it (bn-wp1b): `vendor.txt / vendor.txt` reads
-/// `vendor.txt`, `app.log / b/app.log` reads `b/app.log`. Anything else is
-/// kept whole.
+/// `vendor.txt`, `app.log / b/app.log` reads `b/app.log`. The title
+/// `start --attach` gives is dropped (bn-1ela): `Initial attachment /
+/// pool.log` reads `pool.log`. A title someone chose is kept whole. Two
+/// sources that end up with one name are told apart by ID where cited.
 pub fn source_name(identity: &str) -> &str {
     match identity.split_once(" / ") {
         Some((title, path))
-            if path == title
+            if title == ATTACHMENT_TITLE
+                || path == title
                 || path
                     .strip_suffix(title)
                     .is_some_and(|parent| parent.ends_with('/')) =>
@@ -659,9 +666,10 @@ mod tests {
     fn source_name_names_the_file_once() {
         assert_eq!(source_name("pool.log / pool.log"), "pool.log");
         assert_eq!(source_name("app.log / b/app.log"), "b/app.log");
+        assert_eq!(source_name("Initial attachment / source.txt"), "source.txt");
         assert_eq!(
-            source_name("Initial attachment / source.txt"),
-            "Initial attachment / source.txt"
+            source_name("Vendor drop / source.txt"),
+            "Vendor drop / source.txt"
         );
         assert_eq!(source_name("trace"), "trace");
     }

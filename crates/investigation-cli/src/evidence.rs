@@ -246,11 +246,12 @@ pub(crate) fn start(
         "command_id":command_id,
         "actor":actor,
         "new_case":{"title":question,"mode":"explore","objective":question},
-        "source":{"title":"Initial attachment"},
+        "source":{"title":investigation_view::citation::ATTACHMENT_TITLE},
         "extract_text":true,
     });
     if stdin {
-        manifest["content"] = json!({"kind":"stdin","name":"Initial attachment"});
+        manifest["content"] =
+            json!({"kind":"stdin","name":investigation_view::citation::ATTACHMENT_TITLE});
     } else {
         manifest["paths"] = json!([attachment]);
     }

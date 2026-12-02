@@ -14,23 +14,23 @@
 
 ## Evidence
 
-Job 41 held conn-7 while it awaited a callback. `Initial attachment / pool.log` lines 1–2, quote verified:
+Job 41 held conn-7 while it awaited a callback. `pool.log` lines 1–2, quote verified:
 ```text
 12:00:01 pool: checkout conn-7 for job 41
 12:00:01 job 41: awaiting callback
 ```
-The pool then ran out of connections. `Initial attachment / pool.log` line 3, quote verified:
+The pool then ran out of connections. `pool.log` line 3, quote verified:
 ```text
 12:00:31 pool: wait timeout, 0 free connections
 ```
-Job 41 released conn-7 only when the callback arrived. `Initial attachment / pool.log` line 4, quote verified:
+Job 41 released conn-7 only when the callback arrived. `pool.log` line 4, quote verified:
 ```text
 12:00:45 job 41: callback received, conn-7 released
 ```
 
 ## Alternatives considered
 
-A leak elsewhere exhausted the pool. **Ruled out by this answer;** the explanation itself is still open. One assessment counts against it: conn-7 came back when the callback arrived, so nothing leaked. Evidence: `Initial attachment / pool.log` line 4, quoted above.
+A leak elsewhere exhausted the pool. **Ruled out by this answer;** the explanation itself is still open. One assessment counts against it: conn-7 came back when the callback arrived, so nothing leaked. Evidence: `pool.log` line 4, quoted above.
 
 ## Caveats and what would change this
 

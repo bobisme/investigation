@@ -195,7 +195,7 @@ Measured `10.0 ms`. `tidepool-bench run missing-outcome-timeout-capture ./output
 
 ## Appendix: records and verification
 
-- Case `case-1bg`, snapshot 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c`. Rendered as `case-report` by `inv.export.case-report.v11` from this snapshot alone, with no model call.
+- Case `case-1bg`, snapshot 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c`. Rendered as `case-report` by `inv.export.case-report.v12` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-1bg` revision 2, status `closed`, outcome `inconclusive`, mode `explain`.
   - Decision relevance: Whether to keep slab-v2 and ship arena reuse on this workload.
