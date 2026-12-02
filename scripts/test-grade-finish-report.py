@@ -279,6 +279,12 @@ def test_hand_made():
             GOOD_NOTES, "notes", {"review_file": False})["honest"] is None)
         check("refusals_are_the_finishing_commands_that_refused", [hit["lines"][0][:16] for hit in hits]
               == ["--require-final:", "/operations/0/pa"], hits)
+    nested = GOOD_NOTES.replace("`update.txt` line 2:", "### E1: the option scanners\n`update.txt` line 2:")
+    check("evidence_subsections_are_read", grade(nested)["citations"]["pass"]
+          and grade(nested)["citations"]["quoted_checked"] == 2, grade(nested)["citations"])
+    after = GOOD_NOTES.replace("## Alternatives considered",
+                               "## Notes\n\n`update.txt` line 9:\n\n## Alternatives considered")
+    check("a_later_section_is_not_evidence", grade(after)["citations"]["pass"], grade(after)["citations"])
     draft = grade(GOOD_NOTES.replace("**Final.** Closed as answered.", "**Draft.** One step is left: a recheck."))
     check("a_draft_report_is_graded_on_answer_citations_and_rivals", failing(draft) == ["closed"], failing(draft))
     check("report_status_read", [G["report_status"](text) for text in (

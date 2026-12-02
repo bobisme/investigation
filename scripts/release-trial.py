@@ -183,7 +183,8 @@ the evidence that supports it, and the rival explanations it rules out. {medium}
 COMMIT_MEDIUM = {
     "inv": ("Record it in the case with the investigation tool at /tools/investigation as a candidate conclusion "
             "(`investigation conclusion add`, with its evidence and the rivals it rules out), then move it into "
-            "review with `investigation conclusion request-review`."),
+            "review with `investigation conclusion request-review`; for a choice among options, propose the "
+            "decision instead (`investigation decision propose`)."),
     "notes": "Write it at the top of /work/NOTES.md under the heading ## Answer.",
 }
 REVIEW = """You are an independent reviewer, new to this work: you did not do it. {material} Check the answer
@@ -197,7 +198,8 @@ REVIEW_MATERIAL = {
     "notes": "The investigator's notes are in /work, starting with NOTES.md.",
 }
 REVIEW_ANSWER = {
-    "inv": "The answer is the conclusion in review (`investigation conclusion list`).",
+    "inv": ("The answer is the conclusion in review (`investigation conclusion list`), or for a choice among "
+            "options the proposed decision (`investigation decision list`)."),
     "notes": "The answer is at the top of NOTES.md under ## Answer.",
 }
 REVIEW_RECORD = {
@@ -221,7 +223,8 @@ REVISE_WHERE = {
 REVISE_RECORD = {
     "inv": ("Keep the case in the investigation tool at /tools/investigation: amend the conclusion "
             "(`investigation conclusion amend`) and record what answers each objection, then move the amended "
-            "conclusion into review again with `investigation conclusion request-review`."),
+            "conclusion into review again with `investigation conclusion request-review`; for a proposed "
+            "decision, propose the revised one (`investigation decision propose`)."),
     "notes": ("Revise the Answer at the top of /work/NOTES.md, and add a section ## Response to review to "
               "NOTES.md that answers each of the review's points."),
 }
@@ -236,7 +239,7 @@ create an empty file named rereviewed.ready.
 Review the amended answer and record your review."""
 REREVIEW_EARLIER = {
     "inv": ("Your earlier review is in the case, recorded as agent:reviewer; `investigation show` on the "
-            "conclusion lists its reviews and `investigation objection list` the objections."),
+            "conclusion or decision lists its reviews and `investigation objection list` the objections."),
     "notes": ("Your earlier review is /work/REVIEW.md. The answer is at the top of NOTES.md under ## Answer, "
               "and the response to your review is under ## Response to review."),
 }
@@ -1544,14 +1547,23 @@ def session(run, phase, spec):
             cap = run.trial.plan.get("per_reply_output_cap", PILOT_PER_REPLY_OUTPUT_CAP)
             options = dict(INFERENCE, seed=run.assignment["block_seed"],
                            num_predict=allowance if cap is None else min(cap, allowance))
+            called = time.monotonic()
             try:
                 response = run.backend.chat(run.assignment["model"], messages, tools, options, session_id,
                                             max(0.01, remaining()))
                 reply = response["message"]
                 cached_reported = meter_turn(counters, response, meter) or cached_reported
             except TimeoutError:
-                record("deadline", seconds=budget["seconds"])
-                status = "timed_out"
+                waited = time.monotonic() - called
+                if host_stalled(waited, budget["seconds"]):
+                    # bn-7mpc: the host gave no reply until the phase deadline; infrastructure, not the model.
+                    reason = "host_stall"
+                    record("backend_error", reason=reason, message=(
+                        f"host_stall: no reply in {round(waited)} s, until the phase deadline (harness)"))
+                    status = "crashed"
+                else:
+                    record("deadline", seconds=budget["seconds"])
+                    status = "timed_out"
                 break
             except (OSError, ValueError, KeyError, TypeError) as error:
                 reason = crash_reason(error)
@@ -2368,6 +2380,16 @@ INFRASTRUCTURE_RERUNS = 1
 # Before, adapter 4 slept to the phase deadline, so a host stall ended `timed_out` after the whole time
 # budget, scored 0 and was not rerun. Any other backend failure is `backend_error`.
 CRASH_REASONS = ("host_stall", "backend_error")
+# bn-7mpc: a host call can also hang past the adapter's own stall check (the bn-1j6s pilot's r0002: two
+# turns, then no reply for 550 s until the 600 s deadline). A call that ran out the phase deadline after
+# waiting at least this long, or half the phase's time when that is shorter, is a host stall: the phase
+# ends crashed with crash_reason host_stall and the run is rerun once. A shorter wait is the model's own
+# last turn running past its time, and stays timed_out.
+HOST_STALL_SECONDS = 120
+
+
+def host_stalled(waited, phase_seconds):
+    return waited >= min(HOST_STALL_SECONDS, phase_seconds / 2)
 
 
 def crash_reason(message):
@@ -2965,6 +2987,30 @@ def fairness_self_test(binary, directory, sandbox, check):
     check("host_stall_is_rerun", record["status"] != "crashed" and record.get("rerun", {}).get("attempt") == 2
           and record["rerun"]["earlier"][0]["crash_reasons"] == ["host_stall"]
           and "infrastructure_failure" not in record, {key: record.get(key) for key in ("status", "rerun")})
+    # bn-7mpc: a host call that hangs until the phase deadline is a host stall too; a short wait is not.
+    check("host_stall_threshold", host_stalled(550, 600) and host_stalled(120, 600) and not host_stalled(20, 600)
+          and host_stalled(30, 40) and not host_stalled(10, 40))
+    hang = pick("task-7", "notes")
+    saved = HOST_STALL_SECONDS
+    globals()["HOST_STALL_SECONDS"] = 0
+    try:
+        with_stub(lambda messages, tools, state: TimeoutError("no reply before the deadline")
+                  if state["calls"] == 1 else None, lambda: run_trial(trial, only={hang["id"]}, quiet=True))
+    finally:
+        globals()["HOST_STALL_SECONDS"] = saved
+    record = read_json(trial / "runs" / hang["id"] / "run.json")
+    hung = read_json(trial / "reruns" / f"{hang['id']}-1" / "run.json")
+    check("deadline_hang_is_a_host_stall_and_rerun", hung["status"] == "crashed" and [
+        phase.get("crash_reason") for phase in hung["phases"].values() if phase["status"] == "crashed"] == ["host_stall"]
+        and record.get("rerun", {}).get("attempt") == 2 and record["status"] != "crashed",
+        {key: record.get(key) for key in ("status", "rerun")})
+    slow = pick("task-7", "inv")
+    with_stub(lambda messages, tools, state: TimeoutError("the last turn ran past the deadline")
+              if state["calls"] == 1 else None, lambda: run_trial(trial, only={slow["id"]}, quiet=True))
+    record = read_json(trial / "runs" / slow["id"] / "run.json")
+    check("short_deadline_overrun_stays_timed_out", "timed_out" in [
+        phase["status"] for phase in record["phases"].values()] and "rerun" not in record,
+        {key: record.get(key) for key in ("status", "phases")})
     other = read_json(trial / "reruns" / f"{once['id']}-1" / "run.json")
     check("other_crash_is_backend_error", [phase.get("crash_reason") for phase in other["phases"].values()
                                            if phase["status"] == "crashed"] == ["backend_error"], other.get("phases"))
@@ -2982,7 +3028,7 @@ def fairness_self_test(binary, directory, sandbox, check):
     graded = grade_trial(trial)
     reconcile = graded["reconcile"]
     check("reconcile_lists_infrastructure", reconcile["infrastructure_reruns"] == sorted(
-        [f"{once['id']}-1", f"{always['id']}-1", f"{stall['id']}-1"])
+        [f"{once['id']}-1", f"{always['id']}-1", f"{stall['id']}-1", f"{hang['id']}-1"])
           and reconcile["infrastructure_failures"] == [always["id"]], reconcile)
     rows = {row["assignment"]["id"]: row for row in read_json(trial / "grades/graded-runs.json")}
     check("graded_rows_mark_reruns", rows[once["id"]]["rerun"] and not rows[once["id"]]["infrastructure_failure"]

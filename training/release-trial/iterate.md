@@ -125,7 +125,7 @@ No family task asks an agent to close a case. The family runs therefore never ex
 The first phase is the family task's investigator. Every later phase is a fresh session with the investigator's budget, no answer tool and an end marker.
 
 In `finish`, the investigator's prompt adds one step before `handoff.ready`: commit the answer for an independent reviewer, with its evidence and the rivals it rules out, in the arm's own medium. The plan records the prompt as `investigate_finish`. `finish-solo` keeps the family prompt unchanged.
-- The CLI arm records a candidate conclusion with `investigation conclusion add` and moves it into review with `investigation conclusion request-review`.
+- The CLI arm records a candidate conclusion with `investigation conclusion add` and moves it into review with `investigation conclusion request-review`. For a choice among options (the architecture families), it proposes a decision with `investigation decision propose` instead (bn-7mpc); the reviser proposes the revised decision, and the reviewers are told the answer may be a decision.
 - The notes arm writes the answer at the top of `NOTES.md` under `## Answer`.
 
 The first pilot without this step (bn-2ode) left the CLI reviewers nothing to review: `review submit` needs a conclusion or decision, and neither investigator had recorded one.
@@ -172,7 +172,8 @@ The results are in `grades/mechanics/<run>.json`, and `graded-runs.json` gives `
 
 Limits:
 - The rival rules match words, so they miss a rival named in other words.
-- The choice families (architecture) record options and decisions. The grader has not been checked on their reports.
+- The choice families (architecture) record options and decisions. The grader read the 6-family run's four architecture reports (bn-7mpc) as it reads the others. A key whose answer is a tie ("either is acceptable") still holds only one rival: the held rival is the top scorer on the key's clauses, with ties broken by the stems a rival shares with the expected answer. So the other tied option counts as a rival that must be ruled out. Of the planned development keys, architecture-14 is such a tie. Scoring the clauses alone would hold every tied rival, but it would also over-hold in 15 other keys, debugging-04 among them, so the rule is unchanged.
+- A citation is read in an Evidence section and in its subsections (`### E1 ...`, bn-7mpc). A citation of lines that are not one range ("lines 7 and 9") is read as its first range. A quote that carries line numbers separated by a single space is not taken for a gutter.
 
 ## Known limits
 

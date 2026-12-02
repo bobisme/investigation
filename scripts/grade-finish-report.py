@@ -171,11 +171,17 @@ def paragraphs(report):
 
 
 def evidence_citations(report):
-    """Each citation in an Evidence section: {line, name, start, end, quote: [blocks], shortened,
-    kind}, kind one of quoted, whole, unquoted, unverified, above."""
+    """Each citation in an Evidence section or its subsections (`### E1 ...` under `## Evidence`):
+    {line, name, start, end, quote: [blocks], shortened, kind}, kind one of quoted, whole, unquoted,
+    unverified, above."""
     found = []
-    for _, heading, text in sections(report):
-        if not named(heading, "evidence"):
+    inside = None  # the level of the Evidence heading whose section (subsections too) is being read
+    for level, heading, text in sections(report):
+        if named(heading, "evidence"):
+            inside = level
+        elif inside is not None and level <= inside:
+            inside = None
+        if inside is None:
             continue
         lines = text.splitlines()
         index = 0
@@ -521,7 +527,7 @@ def store_facts(work, report_path, binary, documents):
 
 
 FINISHING_OPS = ("conclusion.create", "conclusion.request_review", "review.submit", "conclusion.validate",
-                 "question.resolve", "retrospective.record", "case.close")
+                 "decision.propose", "decision.accept", "question.resolve", "retrospective.record", "case.close")
 
 
 def finishing_activity(work):
