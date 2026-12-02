@@ -3,7 +3,7 @@
   "form": "explanatory",
   "title": "A semantic gap outside rule coverage: a fresh reviewer proposes a rival explanation",
   "plan": "notes/plan.md §17.7 drill 4, §8.5, §20.1",
-  "description": "A small timeout case built from the Scenario A slow trace. A validated conclusion rests on a checked quote, and both recorded hypotheses are assessed, so the audit is clean and the frontier is empty. A scripted fresh reviewer proposes retry-driven pool exhaustion, which no check could know about. The review records it as a rival Hypothesis plus a material Objection, cited as a novel gap. The rival then appears in next and frontier, the conclusion reads as disputed, and the clean audit replays unchanged at its own snapshot.",
+  "description": "A small timeout case built from the Scenario A slow trace. A validated conclusion rests on a checked quote, and both recorded hypotheses are assessed, so the audit is clean and the frontier holds only the finishing step that resolves the answered question (ADR 0031). A scripted fresh reviewer proposes retry-driven pool exhaustion, which no check could know about. The review records it as a rival Hypothesis plus a material Objection, cited as a novel gap. The rival then appears in next and frontier, the conclusion reads as disputed, and the clean audit replays unchanged at its own snapshot.",
   "base": {
     "init": true,
     "sources": [{"from": "fixtures/development/scenario-a-timeout/baseline/sources/trace-slow.json", "as": "trace-slow.json"}]
@@ -104,7 +104,8 @@
      "bind": {"explanation": "/updated/0"}},
     {"audit": {}, "as": "clean",
      "expect": {"outcome": "no_structural_gap_identified_under_checks", "check_ids": []}},
-    {"surface": "frontier", "expect": {"count": 0}},
+    {"surface": "frontier", "expect": {"count": 1, "contains": [
+      {"rule_id": "question.answer_recorded_but_open", "subject": {"$": "question/id"}}]}},
     {"cli": ["--case", {"$": "case/id"}, "show", {"$": "explanation/id"}, "--depth", "full"],
      "expect": {"/record/body/status": "validated", "/effective_status/state": "validated"}},
     {"record": {

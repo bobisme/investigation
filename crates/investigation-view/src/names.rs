@@ -35,20 +35,29 @@ pub const WORDED_GAP_RULES: &[&str] = &[
     "case.blockers_unchanged",
     "case.collection_without_consequence",
     "case.planned_inquiries_exhausted",
+    "case.answered_not_closed",
     "case.preserve_declared_time_sensitive_source",
     "case.ready_to_close_without_retrospective",
     "comparison.stale_dependency_revision",
+    "conclusion.candidate_not_in_review",
     "conclusion.causal_claim_without_rival_account",
     "conclusion.disputed",
+    "conclusion.no_recorded_reasoning",
+    "conclusion.nothing_would_change_it",
+    "conclusion.review_ready_not_validated",
+    "conclusion.rivals_unaddressed",
     "decision.accepted_with_unresolved_hard_cell",
     "decision.hard_criterion_cell_missing",
     "decision.hard_criterion_cell_unknown",
     "decision.option_criterion_cell_missing",
+    "decision.proposed_not_accepted",
     "freshness.needs_review",
+    "hypothesis.contradicted_still_live",
     "hypothesis.no_assessment",
     "inquiry.confirmatory_plan_unfrozen",
     "observation.invalid_or_missing_source_match",
     "observation.validity_context_missing",
+    "question.answer_recorded_but_open",
     "review.stale_read_set",
     "run.outcome_incomplete_or_unknown",
     "run.repeated_same_failure",
@@ -131,6 +140,26 @@ fn changed_dependency(g: &Value, subject: Option<&String>) -> Option<(String, Op
         })
         .filter(|n| !n.is_empty());
     Some((id, revision))
+}
+
+/// The quoted titles of the subjects whose ID starts with one of
+/// `prefixes`, such as `concl-` (a gap lists its subjects by kind, so a
+/// position does not say which record is which).
+fn names_of(c: &Case, subjects: &[String], prefixes: &[&str]) -> String {
+    subjects
+        .iter()
+        .filter(|s| prefixes.iter().any(|prefix| s.starts_with(prefix)))
+        .map(|s| format!("“{}”", c.short_title(s)))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The short name of the first subject whose ID starts with `prefix`.
+fn first_of(c: &Case, subjects: &[String], prefix: &str) -> String {
+    subjects
+        .iter()
+        .find(|s| s.starts_with(prefix))
+        .map_or_else(|| "it".to_owned(), |s| short_name(c, s).0)
 }
 
 fn lower_kind(rid: &str) -> String {
@@ -229,7 +258,38 @@ pub(crate) fn plain_gap(c: &Case, g: &Value) -> String {
         "case.collection_without_consequence" => "Several recent steps added evidence, but none recorded what follows from it. Weigh what was collected before collecting more.".into(),
         "case.planned_inquiries_exhausted" => "Every planned check has failed, been blocked or settled nothing. Plan a different check, defer, or close with an honest inconclusive result.".into(),
         "case.preserve_declared_time_sensitive_source" => "The case says a source will not stay available. Retain it before it is lost.".into(),
-        "case.ready_to_close_without_retrospective" => "The case is marked ready to close but has no retrospective. Record what was learned first.".into(),
+        "case.ready_to_close_without_retrospective" => "The case is answered and every question is resolved, but no retrospective covers its work. Record what was tried and what is still unknown before closing.".into(),
+        "case.answered_not_closed" => "The case is answered and every question is resolved, but it is not closed. Close it.".into(),
+        "conclusion.no_recorded_reasoning" => format!(
+            "The conclusion {} confirms {}, which no assessment supports. Record why the evidence supports it.",
+            names_of(c, &subj, &["concl-"]),
+            names_of(c, &subj, &["hyp-"])
+        ),
+        "conclusion.rivals_unaddressed" => format!(
+            "The conclusion {} neither confirms nor rules out {}. Say which it rules out, or keep each open with a reason.",
+            names_of(c, &subj, &["concl-"]),
+            names_of(c, &subj, &["hyp-"])
+        ),
+        "conclusion.nothing_would_change_it" => format!(
+            "The conclusion {names} records nothing that would change it. Say what observation would."
+        ),
+        "conclusion.candidate_not_in_review" => format!(
+            "The conclusion {names} has not been reviewed. Request a review, then check and validate it."
+        ),
+        "conclusion.review_ready_not_validated" => format!(
+            "The conclusion {names} is ready for review but not validated. Review it, then validate it on the review."
+        ),
+        "decision.proposed_not_accepted" => format!(
+            "The decision {names} is proposed, not accepted. Review it, then accept it on the review."
+        ),
+        "hypothesis.contradicted_still_live" => format!(
+            "Every assessment of the explanation {names} contradicts it, yet it is still open. Rule it out with that evidence."
+        ),
+        "question.answer_recorded_but_open" => format!(
+            "The question {} is still open although {} answers it. Resolve it with that answer.",
+            names_of(c, &subj, &["q-"]),
+            names_of(c, &subj, &["concl-", "dec-"])
+        ),
         "comparison.stale_dependency_revision" => format!(
             "The comparison {names} was made against an older version of its option or criterion. Check whether its result still holds."
         ),
@@ -719,6 +779,24 @@ pub(crate) fn gap_heading(c: &Case, g: &Value) -> Option<String> {
         "case.ready_to_close_without_retrospective" => {
             "Record a retrospective before closing".into()
         }
+        "case.answered_not_closed" => "Close the answered case".into(),
+        "conclusion.no_recorded_reasoning" => {
+            format!(
+                "Record the reasoning behind {}",
+                first_of(c, &subj, "concl-")
+            )
+        }
+        "conclusion.rivals_unaddressed" => format!(
+            "Settle the alternatives {} leaves open",
+            first_of(c, &subj, "concl-")
+        ),
+        "conclusion.nothing_would_change_it" => format!("Say what would change {}", name(0)),
+        "conclusion.candidate_not_in_review" | "conclusion.review_ready_not_validated" => {
+            format!("Review and validate {}", name(0))
+        }
+        "decision.proposed_not_accepted" => format!("Review and accept {}", name(0)),
+        "hypothesis.contradicted_still_live" => format!("Rule out {}", name(0)),
+        "question.answer_recorded_but_open" => format!("Resolve {} with its answer", name(0)),
         "comparison.stale_dependency_revision" => match subj.first() {
             Some(s) if c.rec(s).is_some() => {
                 format!("Recheck the comparison of {}", comparison_name(c, s))

@@ -139,7 +139,7 @@ fn next_groups_repeated_cells_and_every_query_path_stays_on_its_snapshot() {
         );
     }
     let next = fixture.next();
-    assert_eq!(next["rule_version"], "slice-next.v2");
+    assert_eq!(next["rule_version"], "slice-next.v3");
     assert!(next.get("stop_or_defer").is_none(), "{next}");
 
     // Three missing cells on one criterion are one grouped recommendation.

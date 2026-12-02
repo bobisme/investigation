@@ -1,0 +1,1 @@
+{"actor":"agent:scenario-d","case_id":"case-211","command_id":"scenario-d-collect-4","extract_text":true,"paths":["first-party-erratum.txt"],"schema_version":"inv.ingest.v1","source":{"format":"text/plain","title":"first-party-erratum.txt"}}

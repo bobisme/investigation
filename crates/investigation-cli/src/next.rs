@@ -184,6 +184,36 @@ pub(crate) fn run(
             "This route reads recorded state only; it does not execute or validate an external action."
         );
     }
+    // Each finishing command in full, with the workspace and case, and on
+    // the recommendation of each ready step its commands (ADR 0031).
+    let case_argv = {
+        let mut argv = workspace.clone();
+        argv.extend(["--case".into(), case_id.to_string()]);
+        argv
+    };
+    if let Some(finishing) = &response.finishing {
+        for (index, step) in finishing.steps.iter().enumerate() {
+            for (number, command) in step.commands.iter().enumerate() {
+                value["finishing"]["steps"][index]["commands"][number]["argv"] =
+                    json!(finishing_argv(&case_argv, &command.args));
+            }
+        }
+        for (index, recommendation) in response.recommendations.iter().enumerate() {
+            if let Some(step) = finishing
+                .steps
+                .iter()
+                .find(|step| step.gap_id.as_deref() == Some(recommendation.gap_id.as_str()))
+            {
+                value["recommendations"][index]["finishing_step"] = json!(step.position);
+                value["recommendations"][index]["commands"] = json!(
+                    step.commands
+                        .iter()
+                        .map(|command| finishing_argv(&case_argv, &command.args))
+                        .collect::<Vec<_>>()
+                );
+            }
+        }
+    }
     // Text names what each step is about, by title (bn-wp1b); JSON keeps
     // its subject_refs.
     let titles: std::collections::BTreeMap<String, String> = response
@@ -198,6 +228,14 @@ pub(crate) fn run(
     let text = render_text(&value, &response, &titles);
     investigation_store::store::free_later(inventory);
     Ok(Output::new(value, text))
+}
+
+/// A finishing command in full: the program, workspace and case, then its
+/// words.
+fn finishing_argv(case_argv: &[String], words: &[String]) -> Vec<String> {
+    let mut argv = case_argv.to_vec();
+    argv.extend(words.iter().cloned());
+    argv
 }
 
 fn argv_text(value: &Value) -> Option<String> {
@@ -264,6 +302,15 @@ fn render_text(
                 .map(str::to_owned)
                 .collect::<Vec<_>>();
             text.push_str(&format!("   Schema: {}\n", display_argv(&argv)));
+        }
+        for argv in value["recommendations"][recommendation.rank - 1]["commands"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            if let Some(command) = argv_text(argv) {
+                text.push_str(&format!("   Run: {command}\n"));
+            }
         }
         let guide = &value["recommendations"][recommendation.rank - 1]["guide"];
         if let (Some(card), Some(pack), Some(summary)) = (
@@ -374,6 +421,9 @@ fn render_text(
             ));
         }
     }
+    if let Some(finishing) = &response.finishing {
+        text.push_str(&finishing_text(finishing));
+    }
     text.push_str(&format!(
         "Counts: source {}, external {}, quality-blocked {}, stale {}, deferred {}\n",
         response.counts.requires_source,
@@ -419,6 +469,61 @@ fn render_text(
     text
 }
 
+/// The finishing steps, one line each, in the order of the work: what can
+/// be done now, and what waits for which earlier step.
+pub(crate) fn finishing_text(finishing: &investigation_core::finishing::FinishingSteps) -> String {
+    let count = finishing.steps.len();
+    let mut text = format!(
+        "Finishing: {count} step{} between this case and a final answer:\n",
+        if count == 1 { "" } else { "s" }
+    );
+    for step in &finishing.steps {
+        let when = if step.ready {
+            if step.gap_status == Some(investigation_core::gap_rules::GapStatus::Deferred) {
+                "deferred".to_owned()
+            } else {
+                "now".to_owned()
+            }
+        } else if let Some(position) = step.waits_for.and_then(|kind| {
+            // The earlier step of that kind on one of this step's records,
+            // else the first of that kind.
+            let shares = |earlier: &&investigation_core::finishing::FinishingStep| {
+                earlier
+                    .subject_refs
+                    .iter()
+                    .any(|reference| step.subject_refs.iter().any(|own| own.id == reference.id))
+            };
+            let of_kind = || {
+                finishing
+                    .steps
+                    .iter()
+                    .filter(|earlier| earlier.step == kind)
+            };
+            of_kind()
+                .find(shares)
+                .or_else(|| of_kind().next())
+                .map(|earlier| earlier.position)
+        }) {
+            format!("after step {position}")
+        } else if !step.open_inquiry_refs.is_empty() {
+            format!(
+                "after inquiry {}",
+                step.open_inquiry_refs
+                    .iter()
+                    .map(|reference| reference.id.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        } else {
+            // Not ready and waiting on nothing recorded: the question has no
+            // answer yet, which the rest of `next` works toward.
+            "once answered".to_owned()
+        };
+        text.push_str(&format!("  {}. {when}: {}\n", step.position, step.summary));
+    }
+    text
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -450,6 +555,7 @@ mod tests {
             not_ranked: vec![],
             withheld: vec![],
             stop_or_defer: None,
+            finishing: None,
             limits: vec![],
         };
         let rendered = render_text(

@@ -298,9 +298,22 @@ fn audits_are_bounded_deterministic_pinned_and_schema_valid() {
         json!(pre),
     );
     let validated = json!({"id":candidate["id"],"revision":3});
+    // slice-gaps.v3 (ADR 0031): the answer is validated and the case records
+    // material work, so it is ready to close and needs a retrospective first.
+    // That finishing gap is the audit's only finding.
+    let answered = case.audit(&[]);
+    assert_eq!(answered["outcome"], "gaps_identified_in_recorded_structure");
+    let detected: Vec<&str> = answered["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|finding| finding["state"] == "gap_detected_in_recorded_structure")
+        .map(|finding| finding["check_id"].as_str().unwrap())
+        .collect();
     assert_eq!(
-        case.audit(&[])["outcome"],
-        "no_structural_gap_identified_under_checks"
+        detected,
+        ["case.ready_to_close_without_retrospective"],
+        "{answered:#}"
     );
 
     // An unrelated flagged measurement: advisory findings keep the frontier's gap IDs.

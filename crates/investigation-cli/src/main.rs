@@ -1171,18 +1171,48 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
         effective.material_caveat = overlay.material_caveat.clone();
         effective.contradiction = overlay.contradiction.clone();
     }
+    // A gap that names a record the brief's default audience may not see is
+    // left out, as `show` leaves out such a record (ADR 0029 item 3).
+    let classifier =
+        investigation_core::classification::Classifier::new(today.unwrap_or(&replay.state));
+    let policy = investigation_core::classification::AudiencePolicy::default();
+    let shown = |item: &&investigation_core::next_rank::Recommendation| {
+        item.subject_refs.iter().all(|reference| {
+            replay.state.current(reference.id).is_none_or(|record| {
+                classifier.may_show(
+                    record,
+                    investigation_core::classification::Field::Title,
+                    &policy,
+                )
+            })
+        })
+    };
+    // The brief is a hand-off within a byte budget: it names a finishing
+    // step (ADR 0031) only when that step is the first thing to do, and then
+    // only that one; `next` lists the rest.
+    let visible: Vec<_> = next.recommendations.iter().filter(shown).collect();
+    let recommendations: Vec<_> = visible
+        .iter()
+        .copied()
+        .enumerate()
+        .filter(|(index, item)| {
+            *index == 0 || investigation_core::finishing::finishing_rank(&item.rule_id) == 0
+        })
+        .map(|(_, item)| item)
+        .collect();
+    let left_out = visible.len() - recommendations.len();
     effective.gaps.push(json!({
         "snapshot":next.snapshot,
         "rule_version":next.rule_version,
         "counts":next.counts,
-        "recommendations":next.recommendations.iter().map(|item| json!({
+        "recommendations":recommendations.iter().map(|item| json!({
             "action_id":item.action_id,"gap_id":item.gap_id,"rule_id":item.rule_id,
             "subject_refs":item.subject_refs,"purpose":item.purpose,
             "status_prerequisites":item.prerequisites,"unresolved_fields":item.unresolved_fields,
             "schema_operation":item.schema_operation,"external_effects":item.external_effects,
             "outcome_branches":item.outcome_branches,"deferral_alternative":item.deferral_alternative
         })).collect::<Vec<_>>(),
-        "remaining_recommendations":next.remaining_recommendations,
+        "remaining_recommendations":next.remaining_recommendations + left_out,
         "limits":next.limits
     }));
     let inputs = BriefInputs {

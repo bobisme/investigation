@@ -1,5 +1,5 @@
 ---
-inv_generation: "gen_9a56548c69be52e6c1be5738bb0e21ea4bddcd31bf67d5f2450ec8ec6c984225"
+inv_generation: "gen_9f4a752ae1fdee99531e51c0901e10aa276296f46196c624aecc516cf6893a88"
 ---
 # Start Here
 
@@ -9,12 +9,12 @@ inv_generation: "gen_9a56548c69be52e6c1be5738bb0e21ea4bddcd31bf67d5f2450ec8ec6c9
 
 This vault is a read-only view of the Investigation workspace that contains it. The workspace journal is the record; every note here is projected from one verified snapshot of it, and nothing written in the vault changes it. The notes are plain Markdown with wikilinks, and nothing here needs a community plugin.
 
-- Renderer: `inv.vault-renderer.v32`
+- Renderer: `inv.vault-renderer.v33`
 - View audience: `internal`
 
 ## Projection health
 
-- Generation: `gen_9a56548c69be52e6c1be5738bb0e21ea4bddcd31bf67d5f2450ec8ec6c984225` (the `inv_generation` property of this note)
+- Generation: `gen_9f4a752ae1fdee99531e51c0901e10aa276296f46196c624aecc516cf6893a88` (the `inv_generation` property of this note)
 - State: complete. A render publishes this note after every case note, so the notes it links to reflect the case heads listed below.
 - Drift: none identified when this note was written.
 - Each case note names the case head its exact content was rendered at, in `inv_render_sequence` and `inv_snapshot`. A render rewrites only the notes whose content changed, so a note that later commits left unchanged keeps an older sequence than its case's below. While a render runs, notes can briefly mix generations; once it completes, every note is one that render confirmed.
@@ -41,19 +41,19 @@ Run the commands listed under each case in a terminal, in the workspace folder (
 
 One case.
 
-- [[Cases/case-dyt/Overview|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]]
-  - Case ID: `case-dyt`
-  - Last committed snapshot: sequence 52, head `sha256:8c49e74a16bc39d3aea62216e698a0a26767aa66798fba8e9a643e7cb5d53b64`
-  - Current answer: [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with…]], effective `validated`
+- [[Cases/case-211/Overview|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]]
+  - Case ID: `case-211`
+  - Last committed snapshot: sequence 52, head `sha256:b4d7d2e0b881638b638a0206d001325d2ce41b29fd6024f7920002381cba04de`
+  - Current answer: [[Cases/case-211/Conclusions/concl-q9v|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with…]], effective `validated`
   - Case freshness: `stale`
   - Focus: explanation
   - Pending questions (1):
-    - [[Cases/case-dyt/Questions/q-3gk|Has the frame limit been measured on a build of the named edition?]]: `open`
+    - [[Cases/case-211/Questions/q-3pp|Has the frame limit been measured on a build of the named edition?]]: `open`
   - Outstanding reviews: none identified
   - Unresolved blindspot reviews (1):
-    - [[Cases/case-dyt/Reviews/rev-9c5|Read each audit finding against the cited passages and their origins.]]: verdict `gaps_identified`, freshness `current`
+    - [[Cases/case-211/Reviews/rev-144|Read each audit finding against the cited passages and their origins.]]: verdict `gaps_identified`, freshness `current`
   - Retrospectives (1):
-    - [[Cases/case-dyt/Retrospectives/retro-g37|Retrospective at sequence 51]]: freshness `current`
+    - [[Cases/case-211/Retrospectives/retro-2v2|Retrospective at sequence 51]]: freshness `current`
   - Resume:
-    - `investigation --case case-dyt brief --format json`
-    - `investigation --case case-dyt gaps list --format json`
+    - `investigation --case case-211 brief --format json`
+    - `investigation --case case-211 gaps list --format json`

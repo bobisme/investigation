@@ -21,7 +21,31 @@ use crate::{
 
 /// v2 (ADR 0023): `observation.validity_context_missing` reads only
 /// Observations that record a measurement, not quotes or code readings.
-pub const GAP_RULE_VERSION: &str = "slice-gaps.v2";
+/// v3 (ADR 0031): the finishing rules of [`FINISHING_RULES`] lead a case
+/// from a recorded answer to its close, and
+/// `case.ready_to_close_without_retrospective` fires when that path reaches
+/// the retrospective instead of on an extension flag; also
+/// `hypothesis.no_assessment` counts an assessment of an earlier revision
+/// that a benign successor still covers (bn-iu8a, bn-1kgm).
+pub const GAP_RULE_VERSION: &str = "slice-gaps.v3";
+
+/// The finishing rules (bn-2p6n, ADR 0031), in the order of the work:
+/// [`crate::finishing`] derives each step and emits these gaps for the steps
+/// that can be taken now. They appear only once the case records a live
+/// Conclusion or a Decision, never on a closed case, and `next` ranks them
+/// after every other gap.
+pub const FINISHING_RULES: &[&str] = &[
+    "conclusion.no_recorded_reasoning",
+    "conclusion.rivals_unaddressed",
+    "hypothesis.contradicted_still_live",
+    "conclusion.nothing_would_change_it",
+    "conclusion.candidate_not_in_review",
+    "conclusion.review_ready_not_validated",
+    "decision.proposed_not_accepted",
+    "question.answer_recorded_but_open",
+    "case.ready_to_close_without_retrospective",
+    "case.answered_not_closed",
+];
 
 /// Gap rules that report a stalled investigation (plan §7.4), in rule ID
 /// order. `stall::StallPattern` indexes this table; the patterns, thresholds
@@ -179,7 +203,6 @@ pub(crate) fn case_gaps(state: &State, case_id: Id) -> Result<Vec<Gap>, Failure>
     let comparisons = by_kind(Kind::Comparison);
     let reviews = by_kind(Kind::Review);
     let objections = by_kind(Kind::Objection);
-    let retrospectives = by_kind(Kind::Retrospective);
     let mut gaps = Vec::new();
     let case_ref = reference(case);
 
@@ -675,25 +698,6 @@ pub(crate) fn case_gaps(state: &State, case_id: Id) -> Result<Vec<Gap>, Failure>
 
     freshness_gaps(state, case_id, &records, &mut gaps);
 
-    let closure_ready =
-        extension_true(case, "inv.closure_ready") || extension_true(case, "inv.ready_to_close");
-    if closure_ready && retrospectives.is_empty() {
-        gaps.push(make_gap(GapFields {
-    rule_id: "case.ready_to_close_without_retrospective",
-    subject_refs: vec![case_ref],
-    read_set: vec![case_ref],
-    status: GapStatus::ReadyToAnalyze,
-    reason: "The case explicitly marks itself ready to close but has no recorded Retrospective.",
-    prerequisites: vec![prerequisite("retrospective", PrerequisiteState::Unmet, "Record bounded methods, limits, residual uncertainty, and lessons or an allowed waiver.", vec![case_ref])],
-    suggested_operation: Some("retrospective.record"),
-    unresolved_fields: vec!["methods_attempted".into(), "residual_unknowns".into(), "lessons_or_waiver".into()],
-    outcome_branches: vec![],
-    decision_effect: "context_only",
-    time_sensitive: false,
-    creation_sequence: case.header.acceptance_sequence,
-}));
-    }
-
     // Older accepted Decisions should surface any unresolved active hard cell
     // in the same question, but the engine never chooses among options.
     let unresolved_hard = gaps
@@ -732,6 +736,7 @@ pub(crate) fn case_gaps(state: &State, case_id: Id) -> Result<Vec<Gap>, Failure>
 
     measurement_flag_gaps(state, case_id, &mut gaps);
     stall_gaps(state, case_id, &mut gaps);
+    finishing_gaps(state, case_id, &mut gaps);
     // Subjects, and so gap IDs, by kind and then in creation order, and the
     // gaps by rule and then by their subjects in that order (ADR 0026).
     for gap in &mut gaps {
@@ -991,6 +996,33 @@ fn is_time_sensitive(record: &Record) -> bool {
             .is_some_and(|value| !value.is_null())
 }
 
+/// One gap per finishing step that can be taken now (ADR 0031). The steps
+/// read the gaps of the other rules, which are all in `gaps` by now.
+fn finishing_gaps(state: &State, case_id: Id, gaps: &mut Vec<Gap>) {
+    for step in crate::finishing::ready_finishing_steps(state, case_id, gaps) {
+        let subject = step.subject_refs[0];
+        gaps.push(make_gap(GapFields {
+            rule_id: step.rule_id,
+            subject_refs: step.subject_refs.clone(),
+            read_set: step.subject_refs,
+            status: GapStatus::ReadyToAnalyze,
+            reason: &step.reason,
+            prerequisites: vec![prerequisite(
+                "finishing_step",
+                PrerequisiteState::Unknown,
+                "Advice, not a gate: take the step with the command next prints, or leave it and say why.",
+                vec![subject],
+            )],
+            suggested_operation: Some(step.operation),
+            unresolved_fields: step.unresolved_fields,
+            outcome_branches: vec![],
+            decision_effect: "context_only",
+            time_sensitive: false,
+            creation_sequence: step.creation_sequence,
+        }));
+    }
+}
+
 /// One advisory gap per measurement flag, keyed by the flag ID and the records
 /// it is about. These never block; they point at fields worth recording.
 fn measurement_flag_gaps(state: &State, case_id: Id, gaps: &mut Vec<Gap>) {
@@ -1071,14 +1103,26 @@ pub(crate) fn in_creation_order(state: &State, gap: &mut Gap) {
     for prerequisite in &mut gap.prerequisites {
         prerequisite.subject_refs.sort_by_key(key);
     }
-    let mut gap_id = format!("gap:{}:", gap.rule_id);
-    for (index, reference) in gap.subject_refs.iter().enumerate() {
+    gap.gap_id = spell_gap_id(&gap.rule_id, &gap.subject_refs);
+}
+
+/// The gap ID a rule gives these subjects, as [`in_creation_order`] spells it.
+pub(crate) fn gap_id_for(state: &State, rule_id: &str, subjects: &[RevisionRef]) -> String {
+    let mut subjects = subjects.to_vec();
+    subjects.sort_by_key(|reference| (state.creation_key(reference.id), reference.revision));
+    subjects.dedup();
+    spell_gap_id(rule_id, &subjects)
+}
+
+fn spell_gap_id(rule_id: &str, subjects: &[RevisionRef]) -> String {
+    let mut gap_id = format!("gap:{rule_id}:");
+    for (index, reference) in subjects.iter().enumerate() {
         if index > 0 {
             gap_id.push('+');
         }
         write!(gap_id, "{}", reference.id).expect("writing to a String cannot fail");
     }
-    gap.gap_id = gap_id;
+    gap_id
 }
 
 /// Keep the first emitted gap of each gap ID, ordered by `key` and then gap

@@ -33,7 +33,10 @@
       ]
     },
     "frontier_rules": {
+      "conclusion.candidate_not_in_review": 1,
+      "conclusion.nothing_would_change_it": 1,
       "decision.hard_criterion_cell_missing": 1,
+      "decision.proposed_not_accepted": 1,
       "observation.validity_context_missing": 12
     },
     "outcomes": [

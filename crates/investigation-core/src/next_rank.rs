@@ -33,7 +33,11 @@ use crate::{
     wire::Snapshot,
 };
 
-pub const NEXT_RULE_VERSION: &str = "slice-next.v2";
+/// v3 (ADR 0031): the finishing rules rank after every other gap, in the
+/// order of the work; a stop or deferral is not offered when only finishing
+/// steps are ranked, since they lead to the stop; and the response carries
+/// the case's finishing steps.
+pub const NEXT_RULE_VERSION: &str = "slice-next.v3";
 pub const DEFAULT_NEXT_LIMIT: usize = 3;
 
 const FLIP: &str = "could_flip_choice";
@@ -291,6 +295,10 @@ pub struct NextResponse {
     pub withheld: Vec<WithheldGaps>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stop_or_defer: Option<StopOrDefer>,
+    /// What stands between the case and a final answer, in the order of
+    /// the work, while the case records an answer and is not closed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub finishing: Option<crate::finishing::FinishingSteps>,
     pub limits: Vec<String>,
 }
 
@@ -349,6 +357,25 @@ pub fn rank_next(state: &State, inventory: &GapInventory, requested_limit: usize
     // The key ends with the gap ID, so ties keep the order a sort of full
     // analyses had.
     ranked.sort_by(|a, b| a.key.cmp(&b.key));
+    // The finishing gaps rank last (their key's finishing component is not
+    // 0); among them, the order is the finishing steps' own, so `next` names
+    // the same step first as `finishing` does (ADR 0031).
+    let finishing = crate::finishing::finishing_steps(state, inventory.case_id, &inventory.gaps);
+    let positions: BTreeMap<&str, usize> = finishing
+        .steps
+        .iter()
+        .filter_map(|step| Some((step.gap_id.as_deref()?, step.position)))
+        .collect();
+    let tail = ranked
+        .iter()
+        .position(|item| item.key.2 != 0)
+        .unwrap_or(ranked.len());
+    ranked[tail..].sort_by_key(|item| {
+        positions
+            .get(item.gap.gap_id.as_str())
+            .copied()
+            .unwrap_or(usize::MAX)
+    });
 
     let mut seen_groups = BTreeSet::new();
     let mut representatives = Vec::new();
@@ -379,7 +406,13 @@ pub fn rank_next(state: &State, inventory: &GapInventory, requested_limit: usize
         })
         .collect();
 
-    let ranked_effects: Vec<&str> = ranked.iter().map(|item| item.effect).collect();
+    // Finishing steps lead to a stop themselves, so they never prompt the
+    // offer of one.
+    let ranked_effects: Vec<&str> = ranked
+        .iter()
+        .filter(|item| crate::finishing::finishing_rank(&item.gap.rule_id) == 0)
+        .map(|item| item.effect)
+        .collect();
     let stalls: Vec<&str> = ranked
         .iter()
         .filter(|item| item.stall)
@@ -398,6 +431,7 @@ pub fn rank_next(state: &State, inventory: &GapInventory, requested_limit: usize
         not_ranked: not_ranked(&inventory.gaps),
         withheld: withheld.into_values().collect(),
         stop_or_defer,
+        finishing: Some(finishing).filter(|finishing| !finishing.steps.is_empty()),
         limits: inventory.limits.clone(),
     }
 }
@@ -676,12 +710,15 @@ impl<'a> Valued<'a> {
     }
 }
 
-type RankKey<'a> = (u8, u8, u8, u8, u8, u8, u8, u64, &'a str);
+type RankKey<'a> = (u8, u8, u8, u8, u8, u8, u8, u8, u64, &'a str);
 
 impl<'a> Analysis<'a> {
     fn key(&self, gap: &'a Gap) -> RankKey<'a> {
         let integrity = u8::from(!gap.rule_id.starts_with("store.integrity."));
         let preservation = u8::from(!gap.time_sensitive);
+        // 0 for every gap but a finishing step, which ranks after them all
+        // in the order of the work (ADR 0031).
+        let finishing = crate::finishing::finishing_rank(&gap.rule_id);
         let effect = self.effect;
         let consequential =
             u8::from(!self.stall && (self.advisory || !matches!(effect, FLIP | DISCRIMINATE)));
@@ -696,6 +733,7 @@ impl<'a> Analysis<'a> {
         (
             integrity,
             preservation,
+            finishing,
             consequential,
             decision_value,
             self.applicability.key,
@@ -1523,7 +1561,7 @@ fn recommendation(
         },
         RankReason {
             factor: RankFactor::ConsequentialBlocker,
-            priority: if key.2 == 0 {
+            priority: if key.3 == 0 {
                 OrdinalPriority::High
             } else {
                 OrdinalPriority::NotApplicable
@@ -1538,12 +1576,17 @@ fn recommendation(
                     "stall rule {}: recorded work repeated with no consequence, so more of the same step is unlikely to change the picture",
                     gap.rule_id
                 )
+            } else if key.2 > 0 {
+                format!(
+                    "finishing rule {}: a step from the recorded answer to a closed case, ranked after every other gap, as step {} of 9 in the order of the work",
+                    gap.rule_id, key.2
+                )
             } else {
                 format!("rule {} with decision effect {effect}", gap.rule_id)
             },
             source_refs: if analysis.stall {
                 gap.subject_refs.clone()
-            } else if key.2 == 0 {
+            } else if key.3 == 0 {
                 value.basis_refs.clone()
             } else {
                 vec![]
@@ -1551,7 +1594,7 @@ fn recommendation(
         },
         RankReason {
             factor: RankFactor::DecisionChangingValue,
-            priority: match key.3 {
+            priority: match key.4 {
                 0 => OrdinalPriority::High,
                 1 => OrdinalPriority::Medium,
                 2 => OrdinalPriority::Low,
@@ -2259,8 +2302,8 @@ mod tests {
         assert!(flag_value.basis.contains(&eligible.to_string()));
         assert!(flag.advisory && flag_value.basis.contains("Advisory"));
         // Same decision value, but an advisory flag is never a consequential blocker.
-        assert_eq!(fresh.key(&inventory.gaps[0]).2, 0);
-        assert_eq!(flag.key(&inventory.gaps[1]).2, 1);
+        assert_eq!(fresh.key(&inventory.gaps[0]).3, 0);
+        assert_eq!(flag.key(&inventory.gaps[1]).3, 1);
         let next = rank_next(&table.state, &inventory, DEFAULT_NEXT_LIMIT);
         assert_eq!(next.recommendations[0].rule_id, FRESHNESS);
         let blocker = &next.recommendations[1].rank_reasons[2];

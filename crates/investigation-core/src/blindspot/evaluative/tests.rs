@@ -314,8 +314,9 @@ fn registered_conditions_match_their_constants() {
     // The hard-cell check groups these rules of this rule version; a new rule
     // version must revisit the check and bump its version. slice-gaps.v2
     // (ADR 0023) changed only observation.validity_context_missing, which this
-    // check does not read, so the check keeps its version.
-    assert_eq!(GAP_RULE_VERSION, "slice-gaps.v2");
+    // check does not read, so the check keeps its version. slice-gaps.v3
+    // (ADR 0031) added the finishing rules and changed none of these three.
+    assert_eq!(GAP_RULE_VERSION, "slice-gaps.v3");
     assert!(gap_rule(HARD_CELL_MISSING).is_some());
     assert!(gap_rule(HARD_CELL_UNKNOWN).is_some());
     let stall = registry

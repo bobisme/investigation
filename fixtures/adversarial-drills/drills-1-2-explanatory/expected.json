@@ -35,6 +35,7 @@
       ]
     },
     "frontier_rules": {
+      "conclusion.nothing_would_change_it": 5,
       "hypothesis.no_assessment": 1
     },
     "outcomes": [

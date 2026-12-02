@@ -164,7 +164,7 @@ investigation --workspace ./demo-case next
 ```
 
 ```text
-case case-2n1  snapshot 51  rules slice-next.v2
+case case-2n1  snapshot 51  rules slice-next.v3
 1. Effective freshness is current / needs_review: withdrawn: src-3qy r3 via assess-18b evidence_refs -> obs-1jn basis.artifact_ref -> art-37q source.
 ...
 ```
@@ -259,7 +259,7 @@ investigation --workspace ./demo-case next
 ```
 
 ```text
-case case-2n1  snapshot 53  rules slice-next.v2
+case case-2n1  snapshot 53  rules slice-next.v3
 1. Effective freshness is current / needs_review: withdrawn: src-3qy r3 via assess-18b evidence_refs -> obs-1jn basis.artifact_ref -> art-37q source.
 ...
 ```

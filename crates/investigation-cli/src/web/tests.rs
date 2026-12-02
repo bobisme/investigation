@@ -694,7 +694,23 @@ fn wording_problem(text: &str) -> Option<String> {
     if text.contains("0 hits") {
         return Some("a raw zero count".into());
     }
-    let words: Vec<String> = text
+    // Quoted authored text (“…”) is the author's wording, not a derived
+    // phrase: "Optimization A and the treatment" is not a dangling article.
+    let mut derived = String::new();
+    let mut quoted = false;
+    for ch in text.chars() {
+        match ch {
+            '“' => quoted = true,
+            '”' => {
+                quoted = false;
+                // Numbered, so two quotes in a row are not a doubled word.
+                derived.push_str(&format!(" quote{} ", derived.len()));
+            }
+            _ if !quoted => derived.push(ch),
+            _ => {}
+        }
+    }
+    let words: Vec<String> = derived
         .split(|ch: char| !(ch.is_alphanumeric() || ch == '\'' || ch == '-'))
         .filter(|w| !w.is_empty())
         .map(str::to_lowercase)
@@ -722,6 +738,7 @@ fn derived_names_and_headings_in_every_scenario_read_as_plain_phrases() {
     assert!(wording_problem("Check the 0 hits Search Corvin edition index").is_some());
     assert!(wording_problem("Check the and bypassed callback queue reading").is_some());
     assert!(wording_problem("Check the empty search of the Corvin edition index").is_none());
+    assert!(wording_problem("Say what would change “Optimization A and the treatment…”").is_none());
     for name in ["debug", "performance", "research", "choice"] {
         let s = scenario(name);
         let summary = &s.view.summary;

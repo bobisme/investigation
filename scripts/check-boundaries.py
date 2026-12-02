@@ -8,7 +8,9 @@ import tempfile
 from pathlib import Path
 
 ALLOWED = {
-    "investigation-core": set(),
+    # The finishing gap rules read what a conclusion confirms and rules out from the view
+    # model's account (ADR 0029, bn-2p6n); the view model depends on nothing, so no cycle.
+    "investigation-core": {"investigation-view"},
     "investigation-store": {"investigation-core"},
     "investigation-recording": {"investigation-core", "investigation-store"},
     # The renderer reads verified snapshots; frontends drive it, never the reverse. It words

@@ -3,7 +3,7 @@
   "form": "evaluative",
   "title": "A semantic gap outside rule coverage: a fresh reviewer proposes an alternative no one compared",
   "plan": "notes/plan.md §17.7 drill 4, §8.5, §20.1",
-  "description": "A small queue choice built from the Scenario C recovery trials. Two options meet the hard criterion that no acknowledged job is lost, and the reviewed choice of the database queue is accepted. A second question stays open, so the audit is clean and the frontier is empty. A scripted fresh reviewer proposes an append-only log, an alternative no check could know about. The review records it as a new Option plus a material Objection, cited as a novel gap. The new option's hard cell then appears in next and frontier, the accepted choice reads as disputed, and the clean audit replays unchanged at its own snapshot.",
+  "description": "A small queue choice built from the Scenario C recovery trials. Two options meet the hard criterion that no acknowledged job is lost, and the reviewed choice of the database queue is accepted. A second question stays open, so the audit is clean and the frontier holds only the finishing step that resolves the answered question (ADR 0031). A scripted fresh reviewer proposes an append-only log, an alternative no check could know about. The review records it as a new Option plus a material Objection, cited as a novel gap. The new option's hard cell then appears in next and frontier, the accepted choice reads as disputed, and the clean audit replays unchanged at its own snapshot.",
   "base": {
     "init": true,
     "sources": [{"from": "fixtures/development/scenario-c-architecture-choice/baseline/sources/recovery-tests.json", "as": "recovery-tests.json"}]
@@ -137,7 +137,8 @@
      "bind": {"choice": "/updated/0"}},
     {"audit": {}, "as": "clean",
      "expect": {"outcome": "no_structural_gap_identified_under_checks", "check_ids": []}},
-    {"surface": "frontier", "expect": {"count": 0}},
+    {"surface": "frontier", "expect": {"count": 1, "contains": [
+      {"rule_id": "question.answer_recorded_but_open", "subject": {"$": "question/id"}}]}},
     {"cli": ["--case", {"$": "case/id"}, "show", {"$": "choice/id"}, "--depth", "full"],
      "expect": {"/record/body/lifecycle": "accepted", "/effective_status/state": "accepted"}},
     {"record": {

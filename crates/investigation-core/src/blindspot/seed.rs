@@ -87,15 +87,17 @@ pub(super) const CHECKS: &[CheckSpec] = &[
     },
     CheckSpec {
         check_id: "case.ready_to_close_without_retrospective",
-        version: "v1",
+        // v2 (ADR 0031): the gap rule fires when the finishing path reaches
+        // the retrospective, not on an extension flag.
+        version: "v2",
         subject_kinds: &[Kind::Case],
         reads: &[
-            "header.extensions.inv.closure_ready",
-            "header.extensions.inv.ready_to_close",
-            "retrospective records in the case",
+            "status of each Conclusion and lifecycle of each Decision",
+            "disposition of each Question and lifecycle of each Inquiry",
+            "material work and the status and snapshot of each Retrospective",
         ],
         condition: "The gap rule case.ready_to_close_without_retrospective emits a gap.",
-        why: "The case is marked ready to close and has no recorded Retrospective.",
+        why: "The case records an answer, every question is resolved, and its material work has no current Retrospective.",
         severity: Severity::Advisory,
         severity_reason: "What the methods cost and what remains unknown would be lost at closure.",
         suggested_schema: Some("retrospective.record"),

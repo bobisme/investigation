@@ -1,0 +1,1488 @@
+//! The finishing steps of a case (bn-2p6n, ADR 0031): what stands between a
+//! recorded answer and a closed case, in the order of the work, each with the
+//! command that takes it and the case's real IDs filled in.
+//!
+//! Plan §7 makes `next` the advisor for the next useful step. Recording an
+//! answer is not the end of an investigation: the answer names its reasoning
+//! and rivals, a review checks it, its question is resolved, a retrospective
+//! records what the work taught, and the case closes. This module derives
+//! those steps from recorded fields only, once, for every surface:
+//!
+//! - the gap rules emit one gap for each step that can be taken now (the
+//!   finishing rules of [`crate::gap_rules::FINISHING_RULES`]), so `next`,
+//!   `frontier` and `gaps explain` show them;
+//! - `next` ranks those gaps below every other gap, in the order of the work;
+//! - [`FinishingSteps`] lists every step, the ones that wait on an earlier
+//!   step too, for the draft banner of a report (ADR 0028 item 8, bn-hs4l)
+//!   and the closing `Next:` line of a batch receipt.
+//!
+//! Nothing here is a gate: a step is advice, and every command it names is an
+//! ordinary write that keeps its own checks. Steps appear only once the case
+//! records an answer (a live Conclusion or a Decision), so an exploring case
+//! is not asked to finish, and never on a closed case.
+//!
+//! What a conclusion confirms, rules out and leaves open is read from
+//! `investigation_view::account` (ADR 0029), the derivation every read
+//! surface shares, so a step and the report cannot disagree about a rival.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use schemars::JsonSchema;
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::{
+    command::RevisionRef,
+    gap_rules::{
+        GAP_RULE_VERSION, Gap, GapStatus, content, exact_ref, field, is_live, is_retracted,
+    },
+    identity::{Id, Kind},
+    state::{Record, State},
+    wire::Failure,
+};
+
+pub const FINISHING_VERSION: &str = "inv.finishing.v1";
+
+/// One kind of finishing step. The variants are in the order of the work
+/// (ADR 0028 item 8), and [`FinishingStepKind::order`] numbers them.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FinishingStepKind {
+    /// An answer confirms an explanation that no current assessment supports.
+    ReasoningMissing,
+    /// An explanation of the answered question is still open: the answer
+    /// neither confirms nor rules it out, or every current assessment
+    /// contradicts it and it is still proposed or active.
+    AlternativeOpen,
+    /// An answer records nothing that would change it.
+    ChangeConditionMissing,
+    /// An answer needs review or is disputed.
+    AnswerNeedsReview,
+    /// An accepted choice has an unresolved hard-criterion cell.
+    HardCriterionUnknown,
+    /// An answer is not validated, or a choice is not accepted.
+    AnswerNotReviewed,
+    /// A question is still open.
+    QuestionOpen,
+    /// The case's material work has no current retrospective.
+    RetrospectiveMissing,
+    /// The case is not closed.
+    CaseNotClosed,
+}
+
+impl FinishingStepKind {
+    /// 1 to 9, the position of the kind in the order of the work.
+    pub fn order(self) -> u8 {
+        self as u8 + 1
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::ReasoningMissing => "reasoning_missing",
+            Self::AlternativeOpen => "alternative_open",
+            Self::ChangeConditionMissing => "change_condition_missing",
+            Self::AnswerNeedsReview => "answer_needs_review",
+            Self::HardCriterionUnknown => "hard_criterion_unknown",
+            Self::AnswerNotReviewed => "answer_not_reviewed",
+            Self::QuestionOpen => "question_open",
+            Self::RetrospectiveMissing => "retrospective_missing",
+            Self::CaseNotClosed => "case_not_closed",
+        }
+    }
+}
+
+/// The finishing step kind of a gap rule, for a rule this module emits or
+/// maps; `None` for any other rule.
+pub fn step_kind(rule_id: &str) -> Option<FinishingStepKind> {
+    Some(match rule_id {
+        REASONING => FinishingStepKind::ReasoningMissing,
+        RIVALS | CONTRADICTED => FinishingStepKind::AlternativeOpen,
+        NOTHING_WOULD_CHANGE => FinishingStepKind::ChangeConditionMissing,
+        "freshness.needs_review" | "conclusion.disputed" => FinishingStepKind::AnswerNeedsReview,
+        "decision.accepted_with_unresolved_hard_cell" => FinishingStepKind::HardCriterionUnknown,
+        CANDIDATE | REVIEW_READY | DECISION_PROPOSED => FinishingStepKind::AnswerNotReviewed,
+        QUESTION_OPEN => FinishingStepKind::QuestionOpen,
+        RETROSPECTIVE => FinishingStepKind::RetrospectiveMissing,
+        CLOSE => FinishingStepKind::CaseNotClosed,
+        _ => return None,
+    })
+}
+
+/// The rank of a finishing rule in `next`: 0 for every other rule, else
+/// 1 + the order of its step. `next` puts every other gap first.
+pub fn finishing_rank(rule_id: &str) -> u8 {
+    if !crate::gap_rules::FINISHING_RULES.contains(&rule_id) {
+        return 0;
+    }
+    step_kind(rule_id).map_or(0, FinishingStepKind::order)
+}
+
+const REASONING: &str = "conclusion.no_recorded_reasoning";
+const RIVALS: &str = "conclusion.rivals_unaddressed";
+const CONTRADICTED: &str = "hypothesis.contradicted_still_live";
+const NOTHING_WOULD_CHANGE: &str = "conclusion.nothing_would_change_it";
+const CANDIDATE: &str = "conclusion.candidate_not_in_review";
+const REVIEW_READY: &str = "conclusion.review_ready_not_validated";
+const DECISION_PROPOSED: &str = "decision.proposed_not_accepted";
+const QUESTION_OPEN: &str = "question.answer_recorded_but_open";
+const RETROSPECTIVE: &str = "case.ready_to_close_without_retrospective";
+const CLOSE: &str = "case.answered_not_closed";
+
+/// Where a case stands on the way to a final answer.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FinishingStatus {
+    /// No live Conclusion or Decision is recorded: nothing to finish yet.
+    NoAnswer,
+    /// An answer is recorded and the case is not closed.
+    Draft,
+    /// The case is closed, with whatever outcome.
+    Final,
+}
+
+/// One command of a step: the words after the program and its global
+/// `--workspace` and `--case` flags. Real record IDs are filled in; each
+/// word of `fill` is a placeholder the caller replaces with its own text or
+/// choice (a reason, a verdict, the review a previous command created).
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FinishingCommand {
+    pub args: Vec<String>,
+    pub fill: Vec<String>,
+    pub purpose: String,
+}
+
+/// One step between the case and a final answer.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FinishingStep {
+    /// 1-based position in [`FinishingSteps::steps`].
+    pub position: usize,
+    pub step: FinishingStepKind,
+    /// The gap rule that reports this step.
+    pub rule_id: String,
+    /// True when the step can be taken now; the gap rules then emit
+    /// `gap_id`. False when it waits for an earlier step (`waits_for`) or
+    /// an open inquiry (`open_inquiry_refs`).
+    pub ready: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gap_id: Option<String>,
+    /// The emitted gap's status: `deferred` when advice feedback deferred it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gap_status: Option<GapStatus>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub waits_for: Option<FinishingStepKind>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub open_inquiry_refs: Vec<RevisionRef>,
+    /// The answer, hypothesis, question or case the step is about first,
+    /// then the records it names.
+    pub subject_refs: Vec<RevisionRef>,
+    /// One sentence that names the records by ID.
+    pub summary: String,
+    /// The commands that take the step, in order.
+    pub commands: Vec<FinishingCommand>,
+}
+
+/// Every finishing step of one case, in the order of the work.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FinishingSteps {
+    pub schema_version: String,
+    /// The gap rule version whose finishing rules these steps follow.
+    pub rule_version: String,
+    pub case_id: Id,
+    pub status: FinishingStatus,
+    /// The live Conclusions and Decisions the steps finish.
+    pub answer_refs: Vec<RevisionRef>,
+    pub steps: Vec<FinishingStep>,
+}
+
+impl FinishingSteps {
+    /// The first step that can be taken now.
+    pub fn next_step(&self) -> Option<&FinishingStep> {
+        self.steps.iter().find(|step| step.ready)
+    }
+}
+
+/// The finishing steps of `case_id` in `state`. `gaps` is the case's gap
+/// inventory from the same state: steps that existing rules already report
+/// (an answer that needs review, a disputed one, an accepted choice with an
+/// unresolved hard cell) are taken from it, and each ready step names its
+/// gap and that gap's status.
+pub fn finishing_steps(state: &State, case_id: Id, gaps: &[Gap]) -> FinishingSteps {
+    let plan = Plan::build(state, case_id, gaps);
+    let steps = plan
+        .steps
+        .into_iter()
+        .enumerate()
+        .map(|(index, draft)| {
+            let gap_id = draft
+                .ready
+                .then(|| crate::gap_rules::gap_id_for(state, draft.rule_id, &draft.gap_subjects));
+            let gap_status = gap_id
+                .as_ref()
+                .and_then(|id| gaps.iter().find(|gap| &gap.gap_id == id))
+                .map(|gap| gap.status);
+            let mut step = draft.into_step(index + 1);
+            step.gap_id = gap_id;
+            step.gap_status = gap_status;
+            step
+        })
+        .collect();
+    FinishingSteps {
+        schema_version: FINISHING_VERSION.into(),
+        rule_version: GAP_RULE_VERSION.into(),
+        case_id,
+        status: plan.status,
+        answer_refs: plan.answers,
+        steps,
+    }
+}
+
+/// The finishing steps of `case_id` as the state stands, for a surface that
+/// has no gap inventory at hand, such as a batch receipt. The gap rules run
+/// only when the case records an answer and is not closed.
+pub fn case_finishing_steps(state: &State, case_id: Id) -> Result<FinishingSteps, Failure> {
+    let open_with_answer = state
+        .current(case_id)
+        .is_some_and(|case| lifecycle_of(case) != "closed")
+        && state.records().any(|record| {
+            record.header.case_id == case_id
+                && match record.header.id.kind() {
+                    Kind::Conclusion => live_conclusion(record),
+                    Kind::Decision => live_decision(record),
+                    _ => false,
+                }
+        });
+    let gaps = if open_with_answer {
+        crate::gap_rules::case_gaps(state, case_id)?
+    } else {
+        Vec::new()
+    };
+    Ok(finishing_steps(state, case_id, &gaps))
+}
+
+/// The ready steps of the finishing rules, as the gap rules emit them. The
+/// steps mapped from other rules are not returned: those rules emit their
+/// own gaps.
+pub(crate) fn ready_finishing_steps(state: &State, case_id: Id, gaps: &[Gap]) -> Vec<ReadyStep> {
+    Plan::build(state, case_id, gaps)
+        .steps
+        .into_iter()
+        .filter(|step| step.ready && !step.mapped)
+        .map(|step| ReadyStep {
+            rule_id: step.rule_id,
+            subject_refs: step.gap_subjects,
+            reason: step.reason,
+            operation: step.operation,
+            unresolved_fields: step.unresolved,
+            creation_sequence: step.creation_sequence,
+        })
+        .collect()
+}
+
+/// A ready finishing step, as a gap rule emits it.
+pub(crate) struct ReadyStep {
+    pub(crate) rule_id: &'static str,
+    pub(crate) subject_refs: Vec<RevisionRef>,
+    pub(crate) reason: String,
+    pub(crate) operation: &'static str,
+    pub(crate) unresolved_fields: Vec<String>,
+    pub(crate) creation_sequence: u64,
+}
+
+/// A step while the plan is built.
+struct Draft {
+    step: FinishingStepKind,
+    rule_id: &'static str,
+    /// Reported by another rule, which emits its own gap.
+    mapped: bool,
+    ready: bool,
+    waits_for: Option<FinishingStepKind>,
+    open_inquiries: Vec<RevisionRef>,
+    subject_refs: Vec<RevisionRef>,
+    /// The subjects of the gap the step emits, which name its gap ID.
+    gap_subjects: Vec<RevisionRef>,
+    summary: String,
+    /// The gap's reason: why the step matters, in one or two sentences.
+    reason: String,
+    operation: &'static str,
+    unresolved: Vec<String>,
+    commands: Vec<FinishingCommand>,
+    creation_sequence: u64,
+    /// Order within one kind: the creation key of the first subject.
+    sort: (Kind, usize, Id),
+}
+
+impl Draft {
+    fn into_step(self, position: usize) -> FinishingStep {
+        FinishingStep {
+            position,
+            step: self.step,
+            rule_id: self.rule_id.into(),
+            ready: self.ready,
+            gap_id: None,
+            gap_status: None,
+            waits_for: self.waits_for,
+            open_inquiry_refs: self.open_inquiries,
+            subject_refs: self.subject_refs,
+            summary: self.summary,
+            commands: self.commands,
+        }
+    }
+}
+
+struct Plan {
+    status: FinishingStatus,
+    answers: Vec<RevisionRef>,
+    steps: Vec<Draft>,
+}
+
+/// Placeholders, as the commands' help spells their values.
+const TEXT: &str = "TEXT";
+const WHY: &str = "WHY";
+const VERDICT: &str = "VERDICT";
+const ISOLATION: &str = "ISOLATION";
+const REV_ID: &str = "REV_ID";
+const RETRO_ID: &str = "RETRO_ID";
+const NAME: &str = "NAME";
+const DISPOSITION: &str = "DISPOSITION";
+
+fn command(argv: &[&str], purpose: &str) -> FinishingCommand {
+    let placeholders = [
+        TEXT,
+        WHY,
+        VERDICT,
+        ISOLATION,
+        REV_ID,
+        RETRO_ID,
+        NAME,
+        DISPOSITION,
+    ];
+    let mut fill = Vec::new();
+    for word in argv {
+        if placeholders.contains(word) && !fill.iter().any(|seen: &String| seen == word) {
+            fill.push((*word).to_owned());
+        }
+    }
+    FinishingCommand {
+        args: argv.iter().map(|word| (*word).to_owned()).collect(),
+        fill,
+        purpose: purpose.into(),
+    }
+}
+
+fn status_of(record: &Record) -> &str {
+    field(&record.body, "status")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+}
+
+fn lifecycle_of(record: &Record) -> &str {
+    field(&record.body, "lifecycle")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+}
+
+fn refs_of(body: &Value, key: &str) -> Vec<RevisionRef> {
+    field(body, key)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|value| exact_ref(Some(value)))
+        .collect()
+}
+
+fn ids_text(refs: &[RevisionRef]) -> String {
+    refs.iter()
+        .map(|reference| reference.id.to_string())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// IDs as alternatives: "a", "a or b", "a, b or c".
+fn alternatives_text(refs: &[RevisionRef]) -> String {
+    let ids: Vec<String> = refs
+        .iter()
+        .map(|reference| reference.id.to_string())
+        .collect();
+    match ids.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
+        _ => ids.join(""),
+    }
+}
+
+/// A Conclusion that can still answer: not rejected, retracted or superseded.
+fn live_conclusion(record: &Record) -> bool {
+    matches!(
+        status_of(record),
+        "candidate" | "review_ready" | "validated"
+    ) && is_live(record)
+}
+
+/// A Decision that can still answer: proposed or accepted.
+fn live_decision(record: &Record) -> bool {
+    matches!(lifecycle_of(record), "proposed" | "accepted") && !is_retracted(&record.body)
+}
+
+/// The facts of the case that every step reads, gathered once.
+struct Case<'a> {
+    state: &'a State,
+    case: &'a Record,
+    records: Vec<&'a Record>,
+    questions: Vec<&'a Record>,
+    conclusions: Vec<&'a Record>,
+    decisions: Vec<&'a Record>,
+    hypotheses: Vec<&'a Record>,
+    /// Current assessments by the hypothesis they are about.
+    assessments: BTreeMap<Id, Vec<&'a Record>>,
+    /// Open inquiries with the questions each concerns; an empty set
+    /// concerns every question of the case.
+    open_inquiries: Vec<(RevisionRef, BTreeSet<Id>)>,
+    /// Gaps of other rules by (rule, first subject).
+    mapped: BTreeMap<(&'a str, Id), &'a Gap>,
+}
+
+impl<'a> Case<'a> {
+    fn new(state: &'a State, case: &'a Record, gaps: &'a [Gap]) -> Self {
+        let case_id = case.header.id;
+        let mut records: Vec<&Record> = state
+            .records()
+            .filter(|record| record.header.case_id == case_id)
+            .collect();
+        records.sort_by_key(|record| state.order_key(record));
+        let of = |kind| {
+            records
+                .iter()
+                .copied()
+                .filter(|record| record.header.id.kind() == kind)
+                .collect::<Vec<_>>()
+        };
+        let questions = of(Kind::Question)
+            .into_iter()
+            .filter(|question| {
+                field(content(&question.body), "disposition").and_then(Value::as_str)
+                    != Some("superseded")
+            })
+            .collect();
+        let conclusions = of(Kind::Conclusion)
+            .into_iter()
+            .filter(|record| live_conclusion(record))
+            .collect();
+        let decisions = of(Kind::Decision)
+            .into_iter()
+            .filter(|record| live_decision(record))
+            .collect();
+        let hypotheses = of(Kind::Hypothesis);
+        let mut assessments: BTreeMap<Id, Vec<&Record>> = BTreeMap::new();
+        for assessment in of(Kind::Assessment) {
+            // A retracted or superseded assessment no longer reasons, as the
+            // account reads it.
+            if status_of(assessment) != "current" || is_retracted(&assessment.body) {
+                continue;
+            }
+            if let Some(subject) = exact_ref(field(&assessment.body, "subject_ref")) {
+                assessments.entry(subject.id).or_default().push(assessment);
+            }
+        }
+        let mut finished_plans = BTreeSet::new();
+        for run in of(Kind::Run) {
+            let terminal = matches!(
+                field(&run.body, "execution_status").and_then(Value::as_str),
+                Some("completed" | "failed" | "cancelled" | "blocked")
+            );
+            let plan = field(&run.body, "intent")
+                .filter(|intent| intent.get("kind").and_then(Value::as_str) == Some("plan"))
+                .and_then(|intent| exact_ref(intent.get("plan_ref")));
+            if terminal && let Some(plan) = plan {
+                finished_plans.insert(plan.id);
+            }
+        }
+        let open_inquiries = of(Kind::Inquiry)
+            .into_iter()
+            .filter(|inquiry| {
+                lifecycle_of(inquiry) != "retired" && !finished_plans.contains(&inquiry.header.id)
+            })
+            .map(|inquiry| {
+                let questions = predicted_rivals(inquiry)
+                    .into_iter()
+                    .filter_map(|rival| state.current(rival.id))
+                    .filter_map(|rival| exact_ref(field(content(&rival.body), "question_ref")))
+                    .map(|question| question.id)
+                    .collect();
+                (inquiry.reference(), questions)
+            })
+            .collect();
+        let mapped = gaps
+            .iter()
+            .filter(|gap| {
+                !crate::gap_rules::FINISHING_RULES.contains(&gap.rule_id.as_str())
+                    && step_kind(&gap.rule_id).is_some()
+            })
+            .filter_map(|gap| Some(((gap.rule_id.as_str(), gap.subject_refs.first()?.id), gap)))
+            .collect();
+        Self {
+            state,
+            case,
+            records,
+            questions,
+            conclusions,
+            decisions,
+            hypotheses,
+            assessments,
+            open_inquiries,
+            mapped,
+        }
+    }
+
+    fn key(&self, id: Id) -> (Kind, usize, Id) {
+        self.state.creation_key(id)
+    }
+
+    /// The open inquiries that concern any of `questions`; with no question
+    /// known, every open inquiry.
+    fn inquiries_on(&self, questions: &BTreeSet<Id>) -> Vec<RevisionRef> {
+        self.open_inquiries
+            .iter()
+            .filter(|(_, on)| on.is_empty() || questions.is_empty() || !on.is_disjoint(questions))
+            .map(|(inquiry, _)| *inquiry)
+            .collect()
+    }
+
+    /// The submitted, supporting validation review of `subject` at its
+    /// current revision, the latest first.
+    fn supporting_review(&self, subject: &Record) -> Option<RevisionRef> {
+        self.records
+            .iter()
+            .rev()
+            .filter(|review| review.header.id.kind() == Kind::Review)
+            .find(|review| {
+                let body = &review.body;
+                field(body, "kind").and_then(Value::as_str) == Some("validation")
+                    && field(body, "status").and_then(Value::as_str) == Some("submitted")
+                    && field(body, "verdict").and_then(Value::as_str) == Some("supports")
+                    && exact_ref(field(body, "subject_ref")) == Some(subject.reference())
+            })
+            .map(|review| review.reference())
+    }
+}
+
+impl Plan {
+    fn build(state: &State, case_id: Id, gaps: &[Gap]) -> Self {
+        let Some(case) = state
+            .current(case_id)
+            .filter(|record| record.header.case_id == case_id)
+        else {
+            return Self {
+                status: FinishingStatus::NoAnswer,
+                answers: Vec::new(),
+                steps: Vec::new(),
+            };
+        };
+        let facts = Case::new(state, case, gaps);
+        let answers: Vec<RevisionRef> = facts
+            .conclusions
+            .iter()
+            .chain(&facts.decisions)
+            .map(|record| record.reference())
+            .collect();
+        if lifecycle_of(case) == "closed" {
+            return Self {
+                status: FinishingStatus::Final,
+                answers,
+                steps: Vec::new(),
+            };
+        }
+        if answers.is_empty() {
+            return Self {
+                status: FinishingStatus::NoAnswer,
+                answers,
+                steps: Vec::new(),
+            };
+        }
+        let mut steps = Vec::new();
+        facts.plan(&mut steps);
+        steps.sort_by_key(|a| (a.step, a.sort));
+        Self {
+            status: FinishingStatus::Draft,
+            answers,
+            steps,
+        }
+    }
+}
+
+/// What one answer of the case answers and leaves open.
+struct Answer<'a> {
+    record: &'a Record,
+    /// The questions it answers.
+    questions: BTreeSet<Id>,
+    /// Hypotheses it names: confirmed, ruled out or named against it.
+    named: BTreeSet<Id>,
+    /// Validated, or accepted.
+    promoted: bool,
+}
+
+impl Case<'_> {
+    fn plan(&self, steps: &mut Vec<Draft>) {
+        let account_records: Vec<(String, &Record)> = self
+            .records
+            .iter()
+            .map(|record| (record.header.id.to_string(), *record))
+            .collect();
+        let accounts = investigation_view::account::Records::new(account_records.iter().map(
+            |(id, record)| investigation_view::account::Record {
+                id,
+                revision: record.header.revision.0,
+                body: &record.body,
+                visible: true,
+            },
+        ));
+        // Hypotheses some answer leaves unaddressed: the conclusion step names
+        // them, so the hypothesis step does not name them a second time.
+        let mut unaddressed_anywhere = BTreeSet::new();
+        let mut answers = Vec::new();
+        // Steps 1 to 4 on each answer, by answer ID: they come first.
+        let mut earlier: BTreeMap<Id, FinishingStepKind> = BTreeMap::new();
+        for conclusion in &self.conclusions {
+            let id = conclusion.header.id;
+            let account = accounts.account(&id.to_string()).unwrap_or_default();
+            let parse = |ids: &[String]| -> BTreeSet<Id> {
+                ids.iter().filter_map(|id| id.parse().ok()).collect()
+            };
+            let confirmed: Vec<Id> = account
+                .confirmed
+                .iter()
+                .filter_map(|explanation| explanation.id.parse().ok())
+                .collect();
+            let ruled_out: Vec<Id> = account
+                .ruled_out
+                .iter()
+                .filter_map(|explanation| explanation.id.parse().ok())
+                .collect();
+            let mut named: BTreeSet<Id> = confirmed.iter().chain(&ruled_out).copied().collect();
+            named.extend(
+                account
+                    .named_against
+                    .iter()
+                    .filter_map(|explanation| explanation.id.parse::<Id>().ok()),
+            );
+            let mut questions = parse(&account.questions);
+            if questions.is_empty() {
+                questions = self
+                    .questions
+                    .iter()
+                    .filter(|question| {
+                        refs_of(content(&question.body), "evidence_refs")
+                            .iter()
+                            .any(|reference| reference.id == id)
+                    })
+                    .map(|question| question.header.id)
+                    .collect();
+            }
+            if questions.is_empty() && self.questions.len() == 1 {
+                questions.insert(self.questions[0].header.id);
+            }
+            let subject = conclusion.reference();
+            let sort = self.key(id);
+            let sequence = conclusion.header.acceptance_sequence;
+            let support = refs_of(&conclusion.body, "support_refs");
+
+            // 1. An explanation it confirms that no assessment supports.
+            // Steps 1 and 3 are advice on what the answer says: once a review
+            // validated it as it stands, amending it would undo that, so they
+            // stop.
+            let validated = status_of(conclusion) == "validated";
+            if !validated
+                && !account.confirmed.is_empty()
+                && account
+                    .confirmed
+                    .iter()
+                    .all(|explanation| explanation.support.is_empty())
+            {
+                let hypotheses: Vec<RevisionRef> = confirmed
+                    .iter()
+                    .filter_map(|id| self.state.current(*id).map(Record::reference))
+                    .collect();
+                let mut gap_subjects = vec![subject];
+                gap_subjects.extend(hypotheses.iter().copied());
+                let commands = hypotheses
+                    .iter()
+                    .map(|hypothesis| {
+                        let hypothesis = hypothesis.id.to_string();
+                        let evidence: Vec<String> = support
+                            .iter()
+                            .map(|reference| reference.id.to_string())
+                            .collect();
+                        let mut argv =
+                            vec!["assessment", "add", &hypothesis, "--relation", "supports"];
+                        for evidence in &evidence {
+                            argv.extend(["--evidence", evidence.as_str()]);
+                        }
+                        argv.extend(["--reason", TEXT]);
+                        command(
+                            &argv,
+                            "Record why the evidence supports the explanation the answer confirms.",
+                        )
+                    })
+                    .collect();
+                // Advice on the answer's content: it ranks first but does
+                // not hold back the review, so declining it locks nothing.
+                steps.push(Draft {
+                    step: FinishingStepKind::ReasoningMissing,
+                    rule_id: REASONING,
+                    mapped: false,
+                    ready: true,
+                    waits_for: None,
+                    open_inquiries: vec![],
+                    subject_refs: gap_subjects.clone(),
+                    gap_subjects,
+                    summary: format!(
+                        "Conclusion {id} confirms {} but no current assessment supports it: record the reasoning.",
+                        ids_text(&hypotheses)
+                    ),
+                    reason: "The answer confirms an explanation, but no current Assessment records why the evidence supports it, so the answer has no recorded reasoning.".into(),
+                    operation: "assessment.add",
+                    unresolved: vec!["evidence_refs".into(), "rationale".into()],
+                    commands,
+                    creation_sequence: sequence,
+                    sort,
+                });
+            }
+
+            // 2. Live explanations of its question it does not address. A
+            // validated answer is not asked to amend (as for 1 and 3); a
+            // contradicted rival is still disposed of on its own (2b).
+            let unaddressed: Vec<&Record> = if validated {
+                vec![]
+            } else if account.confirmed.is_empty() {
+                // No confirmed explanation names the question: when one
+                // question is known, every live hypothesis on it that the
+                // answer does not name is open.
+                match questions.iter().collect::<Vec<_>>().as_slice() {
+                    [question] => self
+                        .hypotheses
+                        .iter()
+                        .copied()
+                        .filter(|hypothesis| {
+                            is_live(hypothesis)
+                                && !named.contains(&hypothesis.header.id)
+                                && exact_ref(field(content(&hypothesis.body), "question_ref"))
+                                    .is_some_and(|reference| reference.id == **question)
+                        })
+                        .collect(),
+                    _ => vec![],
+                }
+            } else {
+                account
+                    .unaddressed
+                    .iter()
+                    .filter_map(|explanation| explanation.id.parse::<Id>().ok())
+                    .filter_map(|id| self.state.current(id))
+                    .collect()
+            };
+            if !unaddressed.is_empty() {
+                unaddressed_anywhere.extend(unaddressed.iter().map(|record| record.header.id));
+                // `--confirms` and `--rules-out` replace their lists, so the
+                // command names what the answer already names too.
+                let supported_only = |hypothesis: &Record| {
+                    let relations: Vec<&str> = self
+                        .assessments
+                        .get(&hypothesis.header.id)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|assessment| {
+                            field(&assessment.body, "relation").and_then(Value::as_str)
+                        })
+                        .collect();
+                    relations.contains(&"supports") && !relations.contains(&"contradicts")
+                };
+                let mut confirms: Vec<String> = confirmed.iter().map(Id::to_string).collect();
+                let mut rules_out: Vec<String> = ruled_out.iter().map(Id::to_string).collect();
+                for hypothesis in &unaddressed {
+                    let id = hypothesis.header.id.to_string();
+                    if account.confirmed.is_empty() && supported_only(hypothesis) {
+                        confirms.push(id);
+                    } else {
+                        rules_out.push(id);
+                    }
+                }
+                let concl = id.to_string();
+                let mut argv = vec!["conclusion", "amend", concl.as_str()];
+                for hypothesis in &confirms {
+                    argv.extend(["--confirms", hypothesis.as_str()]);
+                }
+                for hypothesis in &rules_out {
+                    argv.extend(["--rules-out", hypothesis.as_str()]);
+                }
+                argv.extend(["--reason", TEXT]);
+                let open: Vec<RevisionRef> = unaddressed
+                    .iter()
+                    .map(|record| record.reference())
+                    .collect();
+                let mut gap_subjects = vec![subject];
+                gap_subjects.extend(open.iter().copied());
+                earlier
+                    .entry(id)
+                    .or_insert(FinishingStepKind::AlternativeOpen);
+                steps.push(Draft {
+                    step: FinishingStepKind::AlternativeOpen,
+                    rule_id: RIVALS,
+                    mapped: false,
+                    ready: true,
+                    waits_for: None,
+                    open_inquiries: vec![],
+                    subject_refs: gap_subjects.clone(),
+                    gap_subjects,
+                    summary: format!(
+                        "Conclusion {id} neither confirms nor rules out {}: name what it rules out, or keep each open with an assessment or a caveat.",
+                        ids_text(&open)
+                    ),
+                    reason: "The answer leaves live explanations of its question unaddressed: it neither confirms nor rules them out, so a reader cannot tell what it set aside.".into(),
+                    operation: "conclusion.amend",
+                    unresolved: vec!["ruled_out_refs".into(), "reason".into()],
+                    commands: vec![command(
+                        &argv,
+                        "Name the explanations the answer confirms and the rivals it rules out (each flag replaces its list, so it repeats what the answer names now).",
+                    )],
+                    creation_sequence: sequence,
+                    sort,
+                });
+            }
+
+            // 3. Nothing would change it.
+            if !validated && account.would_change.is_empty() {
+                let concl = id.to_string();
+                steps.push(Draft {
+                    step: FinishingStepKind::ChangeConditionMissing,
+                    rule_id: NOTHING_WOULD_CHANGE,
+                    mapped: false,
+                    ready: true,
+                    waits_for: None,
+                    open_inquiries: vec![],
+                    subject_refs: vec![subject],
+                    gap_subjects: vec![subject],
+                    summary: format!(
+                        "Conclusion {id} records nothing that would change it: say what observation would."
+                    ),
+                    reason: "The answer records nothing that would change it: no would_change, no confidence.what_would_change_it, and no falsifier on an explanation it confirms.".into(),
+                    operation: "conclusion.amend",
+                    unresolved: vec!["would_change".into(), "reason".into()],
+                    commands: vec![command(
+                        &[
+                            "conclusion",
+                            "amend",
+                            &concl,
+                            "--would-change",
+                            TEXT,
+                            "--reason",
+                            TEXT,
+                        ],
+                        "Record what observation would change the answer.",
+                    )],
+                    creation_sequence: sequence,
+                    sort,
+                });
+            }
+
+            self.needs_review_step(conclusion, steps, &mut earlier);
+            answers.push(Answer {
+                record: conclusion,
+                questions,
+                named,
+                promoted: status_of(conclusion) == "validated",
+            });
+        }
+        for decision in &self.decisions {
+            self.needs_review_step(decision, steps, &mut earlier);
+            if let Some(gap) = self.mapped.get(&(
+                "decision.accepted_with_unresolved_hard_cell",
+                decision.header.id,
+            )) {
+                earlier
+                    .entry(decision.header.id)
+                    .or_insert(FinishingStepKind::HardCriterionUnknown);
+                steps.push(mapped_step(
+                    FinishingStepKind::HardCriterionUnknown,
+                    gap,
+                    decision,
+                    format!(
+                        "Decision {} was accepted with a hard-criterion cell still missing or unknown: record the comparison or keep the choice conditional.",
+                        decision.header.id
+                    ),
+                    vec![],
+                    self.key(decision.header.id),
+                ));
+            }
+            let questions = exact_ref(field(content(&decision.body), "question_ref"))
+                .map(|reference| reference.id)
+                .into_iter()
+                .collect();
+            answers.push(Answer {
+                record: decision,
+                questions,
+                named: BTreeSet::new(),
+                promoted: lifecycle_of(decision) == "accepted",
+            });
+        }
+
+        // 2. Hypotheses every current assessment contradicts, still live.
+        // An answer that names one waits for it: disposing it after review
+        // would change what the review read.
+        for hypothesis in &self.hypotheses {
+            let id = hypothesis.header.id;
+            if !matches!(lifecycle_of(hypothesis), "proposed" | "active")
+                || unaddressed_anywhere.contains(&id)
+            {
+                continue;
+            }
+            let current = self.assessments.get(&id).map(Vec::as_slice).unwrap_or(&[]);
+            if current.is_empty()
+                || !current.iter().all(|assessment| {
+                    field(&assessment.body, "relation").and_then(Value::as_str)
+                        == Some("contradicts")
+                })
+            {
+                continue;
+            }
+            let mut evidence: Vec<RevisionRef> = Vec::new();
+            for assessment in current {
+                for reference in refs_of(&assessment.body, "evidence_refs") {
+                    if !evidence.iter().any(|seen| seen.id == reference.id) {
+                        evidence.push(reference);
+                    }
+                }
+            }
+            for answer in &answers {
+                if answer.named.contains(&id) {
+                    earlier
+                        .entry(answer.record.header.id)
+                        .or_insert(FinishingStepKind::AlternativeOpen);
+                }
+            }
+            let hyp = id.to_string();
+            let evidence_ids: Vec<String> = evidence.iter().map(|r| r.id.to_string()).collect();
+            let mut argv = vec![
+                "hypothesis",
+                "dispose",
+                hyp.as_str(),
+                "--lifecycle",
+                "rejected_within_scope",
+                "--reason",
+                TEXT,
+            ];
+            for evidence in &evidence_ids {
+                argv.extend(["--evidence", evidence.as_str()]);
+            }
+            let subject = hypothesis.reference();
+            let assessments: Vec<RevisionRef> = current.iter().map(|a| a.reference()).collect();
+            let mut subject_refs = vec![subject];
+            subject_refs.extend(assessments.iter().copied());
+            steps.push(Draft {
+                step: FinishingStepKind::AlternativeOpen,
+                rule_id: CONTRADICTED,
+                mapped: false,
+                ready: true,
+                waits_for: None,
+                open_inquiries: vec![],
+                subject_refs,
+                gap_subjects: vec![subject],
+                summary: format!(
+                    "Hypothesis {id} is still {} although every current assessment of it ({}) contradicts it: rule it out with that evidence.",
+                    lifecycle_of(hypothesis),
+                    ids_text(&assessments)
+                ),
+                reason: "Every current Assessment of this live Hypothesis contradicts it, yet it is still proposed or active, so the case still reads it as an open explanation.".into(),
+                operation: "hypothesis.disposition",
+                unresolved: vec!["rationale".into()],
+                commands: vec![command(
+                    &argv,
+                    "Rule the hypothesis out within this scope, citing the evidence that contradicts it.",
+                )],
+                creation_sequence: hypothesis.header.acceptance_sequence,
+                sort: self.key(id),
+            });
+        }
+
+        // 6. Answers not yet validated or accepted.
+        for answer in &answers {
+            let record = answer.record;
+            let id = record.header.id;
+            if answer.promoted {
+                continue;
+            }
+            let inquiries = self.inquiries_on(&answer.questions);
+            let waits_for = earlier.get(&id).copied();
+            let ready = waits_for.is_none() && inquiries.is_empty();
+            let subject = record.reference();
+            let sort = self.key(id);
+            let sequence = record.header.acceptance_sequence;
+            let target = id.to_string();
+            let review = self.supporting_review(record);
+            let review_id = review.map(|review| review.id.to_string());
+            let submit = command(
+                &[
+                    "review",
+                    "submit",
+                    &target,
+                    "--verdict",
+                    VERDICT,
+                    "--method",
+                    TEXT,
+                    "--isolation",
+                    ISOLATION,
+                ],
+                "Review the answer against its cited evidence (verdict supports, objects or inconclusive; isolation says how independent the review is).",
+            );
+            let draft = |rule_id, operation, summary: String, reason: &str, commands| Draft {
+                step: FinishingStepKind::AnswerNotReviewed,
+                rule_id,
+                mapped: false,
+                ready,
+                waits_for,
+                open_inquiries: inquiries.clone(),
+                subject_refs: std::iter::once(subject).chain(review).collect(),
+                gap_subjects: vec![subject],
+                summary,
+                reason: reason.into(),
+                operation,
+                unresolved: vec![],
+                commands,
+                creation_sequence: sequence,
+                sort,
+            };
+            if id.kind() == Kind::Decision {
+                let accept = |review: &str| {
+                    command(
+                        &["decision", "accept", &target, "--review", review],
+                        "Accept the choice on the review.",
+                    )
+                };
+                let commands = match &review_id {
+                    Some(review) => vec![accept(review)],
+                    None => vec![submit.clone(), accept(REV_ID)],
+                };
+                steps.push(draft(
+                    DECISION_PROPOSED,
+                    "decision.accept",
+                    format!("Decision {id} is proposed, not accepted: review it, then accept it on the review."),
+                    "The choice is proposed but not accepted: no review has accepted it on the recorded comparisons.",
+                    commands,
+                ));
+                continue;
+            }
+            match status_of(record) {
+                "candidate" => {
+                    if refs_of(&record.body, "support_refs").is_empty() {
+                        continue;
+                    }
+                    // Review needs a caveat (a promotion input): say so first.
+                    let uncaveated = field(&record.body, "caveats")
+                        .and_then(Value::as_array)
+                        .is_none_or(Vec::is_empty);
+                    let mut commands = Vec::new();
+                    if uncaveated {
+                        commands.push(command(
+                            &[
+                                "conclusion",
+                                "amend",
+                                &target,
+                                "--caveat",
+                                TEXT,
+                                "--reason",
+                                TEXT,
+                            ],
+                            "Record the answer's caveat: a review needs at least one limit stated.",
+                        ));
+                    }
+                    commands.extend([
+                        command(
+                            &["conclusion", "request-review", &target],
+                            "Put the answer up for review.",
+                        ),
+                        submit,
+                        command(
+                            &["conclusion", "validate", &target, "--review", REV_ID],
+                            "Validate the answer on the review the previous command created.",
+                        ),
+                    ]);
+                    steps.push(draft(
+                        CANDIDATE,
+                        if uncaveated {
+                            "conclusion.amend"
+                        } else {
+                            "conclusion.request_review"
+                        },
+                        if uncaveated {
+                            format!("Conclusion {id} is a candidate, not reviewed, and states no caveat: add one, request a review, review it and validate it.")
+                        } else {
+                            format!("Conclusion {id} is a candidate, not reviewed: request a review, review it and validate it.")
+                        },
+                        "The answer is a candidate with recorded support and nothing left to collect on its question, but no review has checked it.",
+                        commands,
+                    ));
+                }
+                _ => {
+                    let validate = |review: &str| {
+                        command(
+                            &["conclusion", "validate", &target, "--review", review],
+                            "Validate the answer on the review.",
+                        )
+                    };
+                    let (summary, commands) = match &review_id {
+                        Some(review) => (
+                            format!(
+                                "Conclusion {id} is ready for review and review {review} supports it: validate it on that review."
+                            ),
+                            vec![validate(review)],
+                        ),
+                        None => (
+                            format!(
+                                "Conclusion {id} is ready for review and has no supporting review: review it, then validate it."
+                            ),
+                            vec![submit, validate(REV_ID)],
+                        ),
+                    };
+                    steps.push(draft(
+                        REVIEW_READY,
+                        if review.is_some() {
+                            "conclusion.validate"
+                        } else {
+                            "review.submit"
+                        },
+                        summary,
+                        "The answer is ready for review but not validated.",
+                        commands,
+                    ));
+                }
+            }
+        }
+
+        // 7. Open questions.
+        let mut open_questions = Vec::new();
+        for question in &self.questions {
+            let id = question.header.id;
+            if field(content(&question.body), "disposition").and_then(Value::as_str) != Some("open")
+            {
+                continue;
+            }
+            open_questions.push(question.reference());
+            let on: Vec<&Answer> = answers
+                .iter()
+                .filter(|answer| answer.questions.contains(&id))
+                .collect();
+            let settled: Vec<&Answer> = on
+                .iter()
+                .copied()
+                .filter(|answer| answer.promoted && !earlier.contains_key(&answer.record.header.id))
+                .collect();
+            let inquiries = self.inquiries_on(&BTreeSet::from([id]));
+            let subject = question.reference();
+            let target = id.to_string();
+            let cited: Vec<&Answer> = if settled.is_empty() {
+                on.clone()
+            } else {
+                settled.clone()
+            };
+            let cited_refs: Vec<RevisionRef> = cited
+                .iter()
+                .map(|answer| answer.record.reference())
+                .collect();
+            let cited_ids: Vec<String> = cited_refs.iter().map(|r| r.id.to_string()).collect();
+            let mut argv = vec!["question", "resolve", target.as_str()];
+            let commands = if cited.is_empty() {
+                argv.extend(["--disposition", DISPOSITION, "--reason", TEXT]);
+                vec![command(
+                    &argv,
+                    "Resolve the question as inconclusive, deferred or superseded, with the reason.",
+                )]
+            } else {
+                argv.extend(["--answer", TEXT]);
+                for answer in &cited_ids {
+                    argv.extend(["--evidence", answer.as_str()]);
+                }
+                vec![command(
+                    &argv,
+                    "Resolve the question with the answer, citing it.",
+                )]
+            };
+            let ready = !settled.is_empty() && inquiries.is_empty();
+            // An answer not yet validated waits for its review, which waits
+            // for anything earlier; a validated one only for what is left on it.
+            let waits_for = if ready || on.is_empty() {
+                None
+            } else if on.iter().any(|answer| !answer.promoted) {
+                Some(FinishingStepKind::AnswerNotReviewed)
+            } else {
+                on.iter()
+                    .filter_map(|answer| earlier.get(&answer.record.header.id).copied())
+                    .min()
+            };
+            let mut gap_subjects = vec![subject];
+            gap_subjects.extend(cited_refs.iter().copied());
+            steps.push(Draft {
+                step: FinishingStepKind::QuestionOpen,
+                rule_id: QUESTION_OPEN,
+                mapped: false,
+                ready,
+                waits_for,
+                open_inquiries: inquiries.clone(),
+                subject_refs: gap_subjects.clone(),
+                gap_subjects,
+                summary: if settled.is_empty() && cited.is_empty() {
+                    format!("Question {id} is still open and no answer addresses it: resolve it as inconclusive, deferred or superseded, or record an answer.")
+                } else if settled.is_empty() {
+                    format!(
+                        "Question {id} is still open: once {} is validated or accepted, resolve it with that answer.",
+                        alternatives_text(&cited_refs)
+                    )
+                } else {
+                    format!(
+                        "Question {id} is still open although {} answers it: resolve it with that answer.",
+                        ids_text(&cited_refs)
+                    )
+                },
+                reason: "A validated Conclusion or accepted Decision answers this Question, but the Question is still open.".into(),
+                operation: "question.resolve",
+                unresolved: vec!["answer".into()],
+                commands,
+                creation_sequence: question.header.acceptance_sequence,
+                sort: self.key(id),
+            });
+        }
+
+        // 8 and 9. The retrospective and the close.
+        let case_id = self.case.header.id;
+        let case_ref = self.case.reference();
+        let inquiries = self.inquiries_on(&BTreeSet::new());
+        // An answer that needs review or is not yet reviewed, and an open
+        // question, come before the close; the latest of them is named.
+        let pending = |kind| steps.iter().any(|step: &Draft| step.step == kind);
+        let before_close = if !open_questions.is_empty() {
+            Some(FinishingStepKind::QuestionOpen)
+        } else if pending(FinishingStepKind::AnswerNotReviewed) {
+            Some(FinishingStepKind::AnswerNotReviewed)
+        } else if pending(FinishingStepKind::AnswerNeedsReview) {
+            Some(FinishingStepKind::AnswerNeedsReview)
+        } else {
+            None
+        };
+        let closable = before_close.is_none() && inquiries.is_empty();
+        let material =
+            !crate::retrospective_ops::material_revisions(self.state, case_id).is_empty();
+        let retrospective = self
+            .records
+            .iter()
+            .rev()
+            .filter(|record| {
+                record.header.id.kind() == Kind::Retrospective && status_of(record) == "recorded"
+            })
+            .find(|record| {
+                crate::retrospective_ops::check_retrospective(
+                    self.state,
+                    case_id,
+                    record.reference(),
+                )
+                .is_ok()
+            })
+            .map(|record| record.reference());
+        let needs_retrospective = material && retrospective.is_none();
+        let sequence = self.case.header.acceptance_sequence;
+        if needs_retrospective {
+            steps.push(Draft {
+                step: FinishingStepKind::RetrospectiveMissing,
+                rule_id: RETROSPECTIVE,
+                mapped: false,
+                ready: closable,
+                waits_for: before_close,
+                open_inquiries: inquiries.clone(),
+                subject_refs: vec![case_ref],
+                gap_subjects: vec![case_ref],
+                summary: format!(
+                    "Case {case_id} has material work and no current retrospective: take the draft and record the account."
+                ),
+                reason: "Every question is resolved and the case records material work, but no current Retrospective records what was tried, what misled and what is still unknown; closing needs one.".into(),
+                operation: "retrospective.record",
+                unresolved: vec![
+                    "methods_attempted".into(),
+                    "residual_unknowns".into(),
+                    "lessons_or_reason".into(),
+                ],
+                commands: vec![
+                    command(
+                        &["retrospective", "draft"],
+                        "Print the process digest the account cites.",
+                    ),
+                    command(
+                        &[
+                            "retrospective",
+                            "record",
+                            "--method",
+                            NAME,
+                            "--worked",
+                            TEXT,
+                            "--none-misled",
+                            WHY,
+                            "--residual",
+                            TEXT,
+                            "--costs",
+                            TEXT,
+                            "--no-lesson-reason",
+                            WHY,
+                        ],
+                        "Record the account: methods, what worked, what misled (or why nothing did), what is still unknown, the cost, and a lesson or why there is none.",
+                    ),
+                ],
+                creation_sequence: sequence,
+                sort: self.key(case_id),
+            });
+        }
+        let outcome = if self.conclusions.is_empty() {
+            "chosen"
+        } else {
+            "answered"
+        };
+        let retrospective_id = retrospective.map(|reference| reference.id.to_string());
+        let mut argv = vec!["case", "close", "--outcome", outcome, "--reason", TEXT];
+        let mode = field(&self.case.body, "mode").and_then(Value::as_str);
+        if let Some(retrospective) = &retrospective_id {
+            argv.extend(["--retrospective-ref", retrospective.as_str()]);
+        } else if needs_retrospective {
+            argv.extend(["--retrospective-ref", RETRO_ID]);
+        } else if mode != Some("record") {
+            argv.extend(["--retrospective-waived", WHY]);
+        }
+        let mut subject_refs = vec![case_ref];
+        subject_refs.extend(retrospective);
+        steps.push(Draft {
+            step: FinishingStepKind::CaseNotClosed,
+            rule_id: CLOSE,
+            mapped: false,
+            ready: closable && !needs_retrospective,
+            waits_for: if needs_retrospective {
+                Some(FinishingStepKind::RetrospectiveMissing)
+            } else {
+                before_close
+            },
+            open_inquiries: inquiries,
+            subject_refs,
+            gap_subjects: vec![case_ref],
+            summary: format!("Case {case_id} is answered and not closed: close it."),
+            reason: "An answer is recorded, every question is resolved and nothing planned is still open, but the case is not closed.".into(),
+            operation: "case.close",
+            unresolved: vec!["reason".into()],
+            commands: vec![command(
+                &argv,
+                &format!("Close the case as {outcome}."),
+            )],
+            creation_sequence: sequence,
+            sort: self.key(case_id),
+        });
+    }
+
+    /// Step 4 on `record`, from the freshness and dispute gaps.
+    fn needs_review_step(
+        &self,
+        record: &Record,
+        steps: &mut Vec<Draft>,
+        earlier: &mut BTreeMap<Id, FinishingStepKind>,
+    ) {
+        let id = record.header.id;
+        for rule in ["conclusion.disputed", "freshness.needs_review"] {
+            let Some(gap) = self.mapped.get(&(rule, id)) else {
+                continue;
+            };
+            earlier
+                .entry(id)
+                .or_insert(FinishingStepKind::AnswerNeedsReview);
+            let target = id.to_string();
+            let what = if rule == "conclusion.disputed" {
+                "is disputed"
+            } else {
+                "needs review"
+            };
+            steps.push(mapped_step(
+                FinishingStepKind::AnswerNeedsReview,
+                gap,
+                record,
+                format!(
+                    "{} {id} {what}: review it again against what changed.",
+                    kind_word(id)
+                ),
+                vec![command(
+                    &[
+                        "review",
+                        "submit",
+                        &target,
+                        "--verdict",
+                        VERDICT,
+                        "--method",
+                        TEXT,
+                        "--isolation",
+                        ISOLATION,
+                    ],
+                    "Review it against what changed or what the objection says.",
+                )],
+                self.key(id),
+            ));
+            // One step per answer: a disputed answer is reviewed once.
+            break;
+        }
+    }
+}
+
+/// The hypotheses a confirmatory plan predicts an outcome for, live or not.
+fn predicted_rivals(inquiry: &Record) -> Vec<RevisionRef> {
+    field(content(&inquiry.body), "inquiry")
+        .and_then(|mode| mode.get("confirmatory"))
+        .and_then(|plan| plan.get("predictions"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|prediction| exact_ref(prediction.get("rival_ref")))
+        .collect()
+}
+
+fn kind_word(id: Id) -> &'static str {
+    match id.kind() {
+        Kind::Decision => "Decision",
+        _ => "Conclusion",
+    }
+}
+
+/// A step another rule reports.
+fn mapped_step(
+    step: FinishingStepKind,
+    gap: &Gap,
+    record: &Record,
+    summary: String,
+    commands: Vec<FinishingCommand>,
+    sort: (Kind, usize, Id),
+) -> Draft {
+    let rule_id = match gap.rule_id.as_str() {
+        "conclusion.disputed" => "conclusion.disputed",
+        "decision.accepted_with_unresolved_hard_cell" => {
+            "decision.accepted_with_unresolved_hard_cell"
+        }
+        _ => "freshness.needs_review",
+    };
+    Draft {
+        step,
+        rule_id,
+        mapped: true,
+        ready: true,
+        waits_for: None,
+        open_inquiries: vec![],
+        subject_refs: gap.subject_refs.clone(),
+        gap_subjects: gap.subject_refs.clone(),
+        summary,
+        reason: gap.reason.clone(),
+        operation: "review.submit",
+        unresolved: vec![],
+        commands,
+        creation_sequence: record.header.acceptance_sequence,
+        sort,
+    }
+}
+
+#[cfg(test)]
+mod tests;

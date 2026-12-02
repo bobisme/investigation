@@ -474,11 +474,48 @@ pub(crate) fn run(
     }
     output.text.push('\n');
     output.text.push_str(&state_text);
-    output.text.push_str(if partial {
-        "\nNext: fix the lines not written and resend only them in another batch."
+    // Once the case records an answer, the first finishing step that can be
+    // taken now, with its command (ADR 0031).
+    let finishing = if partial {
+        None
     } else {
-        "\nNext: no read-back is needed; this is the case state. Another batch when more evidence arrives; brief > FILE when you write a review or hand off."
-    });
+        let state = &store.case(case)?.state;
+        investigation_core::finishing::case_finishing_steps(state, case)?
+            .next_step()
+            .cloned()
+    };
+    if partial {
+        output
+            .text
+            .push_str("\nNext: fix the lines not written and resend only them in another batch.");
+    } else if let Some(step) = &finishing {
+        let mut case_argv = crate::selection::workspace_argv(store.workspace());
+        case_argv.extend(["--case".into(), case.to_string()]);
+        let mut argv = case_argv.clone();
+        if let Some(command) = step.commands.first() {
+            argv.extend(command.args.iter().cloned());
+        }
+        let more = if step.commands.len() > 1 {
+            " (next prints the rest of the step)"
+        } else {
+            ""
+        };
+        output.text.push_str(&format!(
+            "\nNext: {} Run: {}{more}",
+            step.summary,
+            crate::display_argv(&argv)
+        ));
+        let mut value = serde_json::to_value(step).expect("a step serializes");
+        // As in `next`: each command also spelled in full, ready to run.
+        for (number, command) in step.commands.iter().enumerate() {
+            let mut full = case_argv.clone();
+            full.extend(command.args.iter().cloned());
+            value["commands"][number]["argv"] = serde_json::json!(full);
+        }
+        output.value["next_finishing_step"] = value;
+    } else {
+        output.text.push_str("\nNext: no read-back is needed; this is the case state. Another batch when more evidence arrives; brief > FILE when you write a review or hand off.");
+    }
     output.value["case_state"] = state_value;
     // Part written, part not: a distinct exit (bn-22op), and each line not
     // written with its reason and the line to resend.

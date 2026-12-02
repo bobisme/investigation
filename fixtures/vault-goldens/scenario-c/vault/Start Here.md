@@ -1,5 +1,5 @@
 ---
-inv_generation: "gen_6104d44c2d1878d6d12163c09d4343f85f32929b3579239fd48d643fb3ad2e20"
+inv_generation: "gen_8742bd17819bf27302c1643faef12535a63db6afb813a9a29d1b6b1a90f2cec6"
 ---
 # Start Here
 
@@ -9,12 +9,12 @@ inv_generation: "gen_6104d44c2d1878d6d12163c09d4343f85f32929b3579239fd48d643fb3a
 
 This vault is a read-only view of the Investigation workspace that contains it. The workspace journal is the record; every note here is projected from one verified snapshot of it, and nothing written in the vault changes it. The notes are plain Markdown with wikilinks, and nothing here needs a community plugin.
 
-- Renderer: `inv.vault-renderer.v32`
+- Renderer: `inv.vault-renderer.v33`
 - View audience: `internal`
 
 ## Projection health
 
-- Generation: `gen_6104d44c2d1878d6d12163c09d4343f85f32929b3579239fd48d643fb3ad2e20` (the `inv_generation` property of this note)
+- Generation: `gen_8742bd17819bf27302c1643faef12535a63db6afb813a9a29d1b6b1a90f2cec6` (the `inv_generation` property of this note)
 - State: complete. A render publishes this note after every case note, so the notes it links to reflect the case heads listed below.
 - Drift: none identified when this note was written.
 - Each case note names the case head its exact content was rendered at, in `inv_render_sequence` and `inv_snapshot`. A render rewrites only the notes whose content changed, so a note that later commits left unchanged keeps an older sequence than its case's below. While a render runs, notes can briefly mix generations; once it completes, every note is one that render confirmed.
@@ -41,23 +41,23 @@ Run the commands listed under each case in a terminal, in the workspace folder (
 
 One case.
 
-- [[Cases/case-19v/Overview|Queue architecture choice]]
-  - Case ID: `case-19v`
-  - Last committed snapshot: sequence 46, head `sha256:a55dbac2575d97dd2519ade966fe846aac2af479ed4fa1978cc38aa259138514`
-  - Current answer: [[Cases/case-19v/Decisions/dec-1au|Chosen option: Retain database-backed queue (do-nothing baseline)]], effective `proposed`
+- [[Cases/case-cvc/Overview|Queue architecture choice]]
+  - Case ID: `case-cvc`
+  - Last committed snapshot: sequence 46, head `sha256:ea6b05bf351a15d071c648621f34d6f92ea326b8e7115ed7f89340eaff2a3e38`
+  - Current answer: [[Cases/case-cvc/Decisions/dec-2hn|Chosen option: Retain database-backed queue (do-nothing baseline)]], effective `proposed`
   - Case freshness: `stale`
   - Focus: evaluation
   - Pending questions (2):
-    - [[Cases/case-19v/Questions/q-1a9|Which queue design should the application use?]]: `open`
-    - [[Cases/case-19v/Questions/q-b4n|How fast do the alternatives recover under the trial's failure model?]]: `open`
+    - [[Cases/case-cvc/Questions/q-97s|Which queue design should the application use?]]: `open`
+    - [[Cases/case-cvc/Questions/q-uek|How fast do the alternatives recover under the trial's failure model?]]: `open`
   - Outstanding reviews (3):
-    - [[Cases/case-19v/Reviews/rev-1an|Inspect the synthetic recovery evidence and unresolved constraints]]: review is `stale`
-    - [[Cases/case-19v/Reviews/rev-3by|Inspect the synthetic recovery evidence and unresolved constraints]]: review is `stale`
-    - [[Cases/case-19v/Reviews/rev-r09|Read each audit finding against the accepted decision's comparisons and conditions.]]: review is `stale`
+    - [[Cases/case-cvc/Reviews/rev-2l3|Inspect the synthetic recovery evidence and unresolved constraints]]: review is `stale`
+    - [[Cases/case-cvc/Reviews/rev-3pn|Inspect the synthetic recovery evidence and unresolved constraints]]: review is `stale`
+    - [[Cases/case-cvc/Reviews/rev-3ib|Read each audit finding against the accepted decision's comparisons and conditions.]]: review is `stale`
   - Unresolved blindspot reviews (1):
-    - [[Cases/case-19v/Reviews/rev-r09|Read each audit finding against the accepted decision's comparisons and conditions.]]: verdict `gaps_identified`, freshness `stale`
+    - [[Cases/case-cvc/Reviews/rev-3ib|Read each audit finding against the accepted decision's comparisons and conditions.]]: verdict `gaps_identified`, freshness `stale`
   - Retrospectives (1):
-    - [[Cases/case-19v/Retrospectives/retro-34s|Retrospective at sequence 45]]: freshness `current`
+    - [[Cases/case-cvc/Retrospectives/retro-o2d|Retrospective at sequence 45]]: freshness `current`
   - Resume:
-    - `investigation --case case-19v brief --format json`
-    - `investigation --case case-19v gaps list --format json`
+    - `investigation --case case-cvc brief --format json`
+    - `investigation --case case-cvc gaps list --format json`

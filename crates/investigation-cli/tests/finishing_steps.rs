@@ -1,0 +1,627 @@
+//! bn-2p6n (ADR 0031): `next` leads a case from a recorded conclusion to its
+//! close. Each finishing step is a gap (slice-gaps.v3) with a runnable
+//! command that names the case's real IDs; `next` names exactly one step at a
+//! time, in the order of the work, and nothing once the case is closed. The
+//! batch receipt's closing `Next:` line names the first step, and `next
+//! --format json` carries every step as `finishing`, the order the draft
+//! banner of ADR 0028 reads. Each run logs its command and output; `cargo
+//! test --test finishing_steps -- --nocapture` shows the walk.
+
+use std::{
+    collections::BTreeMap,
+    path::Path,
+    process::{Command, Stdio},
+};
+
+use serde_json::Value;
+
+const ACTOR: &str = "agent:investigator";
+
+const POOL_LOG: &str = "\
+12:00:01 pool: checkout conn-7 for job 41
+12:00:01 job 41: awaiting callback
+12:00:31 pool: wait timeout, 0 free connections
+12:00:45 job 41: callback received, conn-7 released
+";
+
+fn run(cwd: &Path, args: &[&str], stdin: Option<&str>) -> (i32, String, String) {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_investigation"))
+        .current_dir(cwd)
+        .env_remove("AGENT")
+        .env_remove("FORMAT")
+        .env_remove("INVESTIGATION_SESSION")
+        .args(args)
+        .stdin(if stdin.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    if let Some(text) = stdin {
+        use std::io::Write as _;
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(text.as_bytes())
+            .unwrap();
+    }
+    let output = child.wait_with_output().unwrap();
+    let code = output.status.code().unwrap_or(-1);
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    println!("$ investigation {}", args.join(" "));
+    println!("  exit {code}");
+    for line in stdout.lines().chain(stderr.lines()) {
+        println!("    {line}");
+    }
+    (code, stdout, stderr)
+}
+
+fn text(cwd: &Path, args: &[&str]) -> String {
+    let args = [&["--workspace", "casework", "--actor", ACTOR], args].concat();
+    let (code, stdout, stderr) = run(cwd, &args, None);
+    assert_eq!(code, 0, "{args:?}\n{stdout}\n{stderr}");
+    stdout
+}
+
+fn json_of(cwd: &Path, args: &[&str]) -> Value {
+    let args = [
+        &[
+            "--workspace",
+            "casework",
+            "--actor",
+            ACTOR,
+            "--format",
+            "json",
+        ],
+        args,
+    ]
+    .concat();
+    let (code, stdout, stderr) = run(cwd, &args, None);
+    assert_eq!(code, 0, "{args:?}\n{stdout}\n{stderr}");
+    serde_json::from_str(&stdout).unwrap_or_else(|error| panic!("{error}: {stdout}"))
+}
+
+fn batch(cwd: &Path, lines: &str) -> (Value, String) {
+    let args = [
+        "--workspace",
+        "casework",
+        "--actor",
+        ACTOR,
+        "--format",
+        "json",
+        "batch",
+        "-",
+    ];
+    let (code, stdout, stderr) = run(cwd, &args, Some(lines));
+    assert_eq!(code, 0, "{lines}\n{stdout}\n{stderr}");
+    (serde_json::from_str(&stdout).unwrap(), stderr)
+}
+
+fn start(cwd: &Path) -> String {
+    std::fs::write(cwd.join("pool.log"), POOL_LOG).unwrap();
+    let (code, stdout, stderr) = run(
+        cwd,
+        &[
+            "start",
+            "What held the connection?",
+            "--attach",
+            "./pool.log",
+            "--actor",
+            ACTOR,
+        ],
+        None,
+    );
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    json_of(cwd, &["source", "list"])["sources"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+fn ids(receipt: &Value) -> BTreeMap<String, String> {
+    receipt["items"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(label, id)| (label.clone(), id.as_str().unwrap().to_owned()))
+        .collect()
+}
+
+fn strings(value: &Value) -> Vec<String> {
+    value
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|word| word.as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// One `next`: its first recommendation's rule, the commands it gives, and
+/// the finishing steps (rule, ready) in order.
+struct Next {
+    json: Value,
+    text: String,
+}
+
+impl Next {
+    fn read(cwd: &Path) -> Self {
+        Self {
+            json: json_of(cwd, &["next"]),
+            text: text(cwd, &["next"]),
+        }
+    }
+
+    fn first_rule(&self) -> Option<&str> {
+        self.json["recommendations"][0]["rule_id"].as_str()
+    }
+
+    /// The first recommendation's commands, as argv without the workspace.
+    fn commands(&self) -> Vec<Vec<String>> {
+        let recommendation = &self.json["recommendations"][0];
+        let step = recommendation["finishing_step"].as_u64().unwrap() as usize;
+        let finishing = &self.json["finishing"]["steps"][step - 1];
+        assert_eq!(finishing["rule_id"], recommendation["rule_id"]);
+        finishing["commands"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|command| strings(&command["args"]))
+            .collect()
+    }
+
+    fn steps(&self) -> Vec<(String, bool)> {
+        self.json["finishing"]["steps"]
+            .as_array()
+            .map(|steps| {
+                steps
+                    .iter()
+                    .map(|step| {
+                        (
+                            step["rule_id"].as_str().unwrap().to_owned(),
+                            step["ready"].as_bool().unwrap(),
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+}
+
+/// Run an advised command, filling its placeholders.
+fn follow(cwd: &Path, argv: &[String], fill: &[(&str, &str)]) -> Value {
+    let words: Vec<String> = argv
+        .iter()
+        .map(|word| {
+            fill.iter()
+                .find(|(placeholder, _)| placeholder == word)
+                .map_or_else(|| word.clone(), |(_, value)| (*value).to_owned())
+        })
+        .collect();
+    for word in &words {
+        assert!(
+            ![
+                "TEXT",
+                "WHY",
+                "VERDICT",
+                "ISOLATION",
+                "REV_ID",
+                "RETRO_ID",
+                "NAME"
+            ]
+            .contains(&word.as_str()),
+            "unfilled {word} in {words:?}"
+        );
+    }
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    json_of(cwd, &words)
+}
+
+fn v(words: &[&str]) -> Vec<String> {
+    words.iter().map(|word| (*word).to_owned()).collect()
+}
+
+const RIVALS: &str = "conclusion.rivals_unaddressed";
+const CONTRADICTED: &str = "hypothesis.contradicted_still_live";
+const CANDIDATE: &str = "conclusion.candidate_not_in_review";
+const REVIEW_READY: &str = "conclusion.review_ready_not_validated";
+const WOULD_CHANGE: &str = "conclusion.nothing_would_change_it";
+const QUESTION: &str = "question.answer_recorded_but_open";
+const RETROSPECTIVE: &str = "case.ready_to_close_without_retrospective";
+const CLOSE: &str = "case.answered_not_closed";
+
+fn pool(cwd: &Path, relations: &str) -> (BTreeMap<String, String>, Value) {
+    let source = start(cwd);
+    let (receipt, _) = batch(
+        cwd,
+        &format!(
+            "\
+o1: observation add 'Job 41 held conn-7 while it awaited a callback' --source {source} --lines 1-2
+o2: observation add 'The pool then ran out of connections' --source {source} --lines 3
+o3: observation add 'Job 41 released conn-7 only when the callback arrived' --source {source} --lines 4
+h1: hypothesis add 'The callback wait held the only connection' \\
+    --falsifier 'A free connection during the wait'
+h2: hypothesis add 'A leak elsewhere exhausted the pool'
+a1: assessment add @h1 --relation supports --evidence @o1 --evidence @o2 --evidence @o3 \\
+    --reason 'The timeout falls inside the held checkout'
+a2: assessment add @h2 --relation contradicts --evidence @o3 \\
+    --reason 'conn-7 came back when the callback arrived, so nothing leaked'
+"
+        ),
+    );
+    let mut ids = ids(&receipt);
+    let before = Next::read(cwd);
+    assert_eq!(
+        before.json.get("finishing"),
+        None,
+        "no answer, no finishing"
+    );
+    assert!(
+        before.steps().is_empty()
+            && !before.json["recommendations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|item| item["finishing_step"].is_u64())
+    );
+    let (receipt, _) = batch(
+        cwd,
+        &format!(
+            "c1: conclusion add 'The callback wait held the connection' \\
+    --support @o1 --support @o2 --support @o3 --scope 'This log' --caveat 'One job in one log' {relations}\n"
+        ),
+    );
+    ids.extend(self::ids(&receipt));
+    (ids, receipt)
+}
+
+/// The pool case walked from its conclusion to its close, doing exactly what
+/// `next` names each time. Its conclusion confirms h1 and leaves h2 open.
+#[test]
+fn next_walks_the_pool_case_from_its_conclusion_to_its_close() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (ids, receipt) = pool(cwd, "--confirms @h1");
+    let id = |label: &str| ids[label].clone();
+    let (c1, h1, h2, o3) = (id("c1"), id("h1"), id("h2"), id("o3"));
+
+    // The receipt names the first step.
+    let step = &receipt["next_finishing_step"];
+    assert_eq!(step["rule_id"], RIVALS);
+    assert_eq!(step["position"], 1);
+    assert_eq!(
+        strings(&step["commands"][0]["args"]),
+        v(&[
+            "conclusion",
+            "amend",
+            &c1,
+            "--confirms",
+            &h1,
+            "--rules-out",
+            &h2,
+            "--reason",
+            "TEXT"
+        ])
+    );
+    let full = strings(&step["commands"][0]["argv"]);
+    assert_eq!(full[0], "investigation");
+    assert!(full.ends_with(&strings(&step["commands"][0]["args"])));
+
+    // 1. Name the rival it sets aside.
+    let next = Next::read(cwd);
+    assert_eq!(next.first_rule(), Some(RIVALS));
+    assert_eq!(
+        next.steps(),
+        [
+            (RIVALS.into(), true),
+            (CANDIDATE.into(), false),
+            (QUESTION.into(), false),
+            (CLOSE.into(), false)
+        ]
+    );
+    assert!(
+        next.text
+            .contains("Finishing: 4 steps between this case and a final answer:")
+    );
+    follow(
+        cwd,
+        &next.commands()[0],
+        &[("TEXT", "The release line rules out the leak")],
+    );
+
+    // 2. Rule the contradicted rival out.
+    let next = Next::read(cwd);
+    assert_eq!(next.first_rule(), Some(CONTRADICTED));
+    assert_eq!(
+        next.commands(),
+        [v(&[
+            "hypothesis",
+            "dispose",
+            &h2,
+            "--lifecycle",
+            "rejected_within_scope",
+            "--reason",
+            "TEXT",
+            "--evidence",
+            &o3
+        ])]
+    );
+    follow(cwd, &next.commands()[0], &[("TEXT", "conn-7 came back")]);
+
+    // 3. Review the answer: request, review, validate.
+    let next = Next::read(cwd);
+    assert_eq!(next.first_rule(), Some(CANDIDATE));
+    let commands = next.commands();
+    assert_eq!(commands.len(), 3);
+    follow(cwd, &commands[0], &[]);
+    let next = Next::read(cwd);
+    assert_eq!(next.first_rule(), Some(REVIEW_READY));
+    let review = follow(
+        cwd,
+        &next.commands()[0],
+        &[
+            ("VERDICT", "supports"),
+            ("TEXT", "Re-read the log"),
+            ("ISOLATION", "same_session_self_review"),
+        ],
+    );
+    let review = review["created"][0]["id"].as_str().unwrap().to_owned();
+    let next = Next::read(cwd);
+    assert_eq!(next.first_rule(), Some(REVIEW_READY));
+    assert_eq!(
+        next.commands(),
+        [v(&["conclusion", "validate", &c1, "--review", &review])],
+        "the review's real ID"
+    );
+    follow(cwd, &next.commands()[0], &[]);
+
+    // 4. Resolve the question with the answer.
+    let next = Next::read(cwd);
+    assert_eq!(next.first_rule(), Some(QUESTION));
+    follow(
+        cwd,
+        &next.commands()[0],
+        &[("TEXT", "The callback wait held conn-7")],
+    );
+
+    // 5. Record the retrospective.
+    let next = Next::read(cwd);
+    assert_eq!(next.first_rule(), Some(RETROSPECTIVE));
+    assert_eq!(next.commands()[0], v(&["retrospective", "draft"]));
+    follow(
+        cwd,
+        &next.commands()[1],
+        &[
+            ("NAME", "Log tracing"),
+            ("TEXT", "Read the log line by line"),
+            ("WHY", "Nothing misled; one log"),
+        ],
+    );
+
+    // 6. Close.
+    let next = Next::read(cwd);
+    assert_eq!(next.first_rule(), Some(CLOSE));
+    assert_eq!(next.steps(), [(CLOSE.into(), true)]);
+    follow(cwd, &next.commands()[0], &[("TEXT", "Answered")]);
+
+    // Closed: nothing.
+    let next = Next::read(cwd);
+    assert_eq!(next.first_rule(), None);
+    assert_eq!(next.json.get("finishing"), None);
+    assert!(!next.text.contains("Finishing:"));
+}
+
+/// A conclusion with no explanation to confirm: the change condition is
+/// asked first, but it does not hold back the review, and validating the
+/// answer settles it.
+#[test]
+fn an_answer_without_rivals_is_reviewed_resolved_and_closed() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let lines = |source: &str| {
+        format!(
+            "q1: question add 'What held the connection?'\n\
+             o1: observation add 'Job 41 held conn-7 while it awaited a callback' --source {source} --lines 1-2\n\
+             c1: conclusion add 'The callback wait held the connection' --support @o1 --scope 'This log' --caveat 'One log'\n"
+        )
+    };
+    let source = start(cwd);
+    let (receipt, _) = batch(cwd, &lines(&source));
+    let c1 = ids(&receipt)["c1"].clone();
+    assert_eq!(receipt["next_finishing_step"]["rule_id"], WOULD_CHANGE);
+
+    // The text receipt's closing line names the same step, with its command.
+    let other = tempfile::tempdir().unwrap();
+    let source = start(other.path());
+    let (code, stdout, stderr) = run(
+        other.path(),
+        &["--workspace", "casework", "--actor", ACTOR, "batch", "-"],
+        Some(&lines(&source)),
+    );
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let output = format!("{stdout}{stderr}");
+    let next_line = output
+        .lines()
+        .rev()
+        .find(|line| line.starts_with("Next: "))
+        .unwrap();
+    assert!(
+        next_line.starts_with("Next: Conclusion concl-")
+            && next_line.contains(" records nothing that would change it: say what observation would. Run: investigation --workspace ")
+            && next_line.contains(" conclusion amend concl-")
+            && next_line.ends_with(" --would-change TEXT --reason TEXT"),
+        "{next_line}"
+    );
+
+    let next = Next::read(cwd);
+    assert_eq!(next.first_rule(), Some(WOULD_CHANGE));
+    assert_eq!(
+        next.steps(),
+        [
+            (WOULD_CHANGE.into(), true),
+            (CANDIDATE.into(), true),
+            (QUESTION.into(), false),
+            (CLOSE.into(), false)
+        ]
+    );
+    let review = &next.json["recommendations"][1];
+    assert_eq!(review["rule_id"], CANDIDATE);
+
+    json_of(cwd, &["conclusion", "request-review", &c1]);
+    let created = json_of(
+        cwd,
+        &[
+            "review",
+            "submit",
+            &c1,
+            "--verdict",
+            "supports",
+            "--method",
+            "Re-read",
+            "--isolation",
+            "same_session_self_review",
+        ],
+    );
+    let rev = created["created"][0]["id"].as_str().unwrap();
+    json_of(cwd, &["conclusion", "validate", &c1, "--review", rev]);
+
+    let next = Next::read(cwd);
+    assert_eq!(next.first_rule(), Some(QUESTION));
+    assert!(
+        !next.steps().iter().any(|(rule, _)| rule == WOULD_CHANGE),
+        "validated: not asked to amend"
+    );
+    follow(cwd, &next.commands()[0], &[("TEXT", "The callback wait")]);
+    let next = Next::read(cwd);
+    assert_eq!(next.first_rule(), Some(RETROSPECTIVE));
+    follow(
+        cwd,
+        &next.commands()[1],
+        &[
+            ("NAME", "Log tracing"),
+            ("TEXT", "Read the log"),
+            ("WHY", "One log"),
+        ],
+    );
+    let next = Next::read(cwd);
+    assert_eq!(next.first_rule(), Some(CLOSE));
+    follow(cwd, &next.commands()[0], &[("TEXT", "Answered")]);
+    assert_eq!(Next::read(cwd).first_rule(), None);
+}
+
+/// The dogfood shape: one explanation confirmed, three rivals ruled out on
+/// contradicting evidence but still proposed. Each is disposed in turn, in
+/// creation order, before the review is offered.
+#[test]
+fn several_ruled_out_rivals_are_disposed_one_at_a_time_before_review() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let source = start(cwd);
+    let (receipt, _) = batch(
+        cwd,
+        &format!(
+            "\
+o1: observation add 'Job 41 held conn-7 while it awaited a callback' --source {source} --lines 1-2
+o2: observation add 'Job 41 released conn-7 only when the callback arrived' --source {source} --lines 4
+h1: hypothesis add 'The callback wait held the only connection' --falsifier 'A free connection during the wait'
+h2: hypothesis add 'A leak elsewhere exhausted the pool'
+h3: hypothesis add 'The pool was sized at zero'
+h4: hypothesis add 'The database refused connections'
+a1: assessment add @h1 --relation supports --evidence @o1 --reason 'The wait spans the timeout'
+a2: assessment add @h2 --relation contradicts --evidence @o2 --reason 'conn-7 came back'
+a3: assessment add @h3 --relation contradicts --evidence @o1 --reason 'conn-7 was checked out'
+a4: assessment add @h4 --relation contradicts --evidence @o1 --reason 'The checkout succeeded'
+c1: conclusion add 'The callback wait held the connection' --support @o1 --support @o2 \\
+    --scope 'This log' --caveat 'One log' --confirms @h1 --rules-out @h2 --rules-out @h3 --rules-out @h4
+"
+        ),
+    );
+    let ids = ids(&receipt);
+    assert_eq!(receipt["next_finishing_step"]["rule_id"], CONTRADICTED);
+    for rival in ["h2", "h3", "h4"] {
+        let next = Next::read(cwd);
+        assert_eq!(next.first_rule(), Some(CONTRADICTED), "{rival}");
+        let disposing: Vec<_> = next.json["recommendations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|item| item["rule_id"] == CONTRADICTED)
+            .map(|item| item["subject_refs"][0]["id"].as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(disposing[0], ids[rival], "creation order");
+        assert!(
+            next.steps()
+                .iter()
+                .any(|(rule, ready)| rule == CANDIDATE && !ready),
+            "the review waits"
+        );
+        follow(
+            cwd,
+            &next.commands()[0],
+            &[("TEXT", "Ruled out by the log")],
+        );
+    }
+    let next = Next::read(cwd);
+    assert_eq!(next.first_rule(), Some(CANDIDATE));
+}
+
+/// The JSON shape the draft banner reads.
+#[test]
+fn the_finishing_steps_json_is_ordered_and_complete() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (ids, _) = pool(cwd, "--confirms @h1");
+    let next = json_of(cwd, &["next"]);
+    let finishing = &next["finishing"];
+    assert_eq!(finishing["schema_version"], "inv.finishing.v1");
+    assert_eq!(finishing["rule_version"], "slice-gaps.v3");
+    assert_eq!(finishing["status"], "draft");
+    assert_eq!(finishing["answer_refs"][0]["id"], ids["c1"]);
+    let steps = finishing["steps"].as_array().unwrap();
+    for (index, step) in steps.iter().enumerate() {
+        assert_eq!(step["position"], index + 1);
+        for key in [
+            "step",
+            "rule_id",
+            "ready",
+            "subject_refs",
+            "summary",
+            "commands",
+        ] {
+            assert!(step.get(key).is_some(), "{key} in {step}");
+        }
+        for command in step["commands"].as_array().unwrap() {
+            for key in ["args", "argv", "fill", "purpose"] {
+                assert!(command.get(key).is_some(), "{key} in {command}");
+            }
+        }
+        if step["ready"] == true {
+            assert!(step["gap_id"].as_str().unwrap().starts_with("gap:"));
+        } else {
+            assert!(
+                step["waits_for"].is_string()
+                    || step["open_inquiry_refs"]
+                        .as_array()
+                        .is_some_and(|refs| !refs.is_empty())
+            );
+        }
+    }
+    let kinds: Vec<_> = steps
+        .iter()
+        .map(|step| step["step"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "alternative_open",
+            "answer_not_reviewed",
+            "question_open",
+            "case_not_closed"
+        ]
+    );
+    assert_eq!(next["rule_version"], "slice-next.v3");
+}

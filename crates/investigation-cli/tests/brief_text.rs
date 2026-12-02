@@ -468,7 +468,7 @@ mode explore
 caveat  unknown
 contradiction  unknown
 freshness  current 5  needs_review 0  disputed 0
-gaps  slice-next.v2  blocked_by_quality 0  deferred 0  ready_to_analyze 0  requires_external_action 0  requires_source 0  resolved 0  stale_due_to_revision 0
+gaps  slice-next.v3  blocked_by_quality 0  deferred 0  ready_to_analyze 0  requires_external_action 0  requires_source 0  resolved 0  stale_due_to_revision 0
 Limit: A detected structural gap is not proof that an unrecorded explanation exists.
 Limit: Zero detected gaps means no gap was emitted by this rule version; it does not mean the investigation is complete.
 Limit: Rules inspect committed typed fields only and never emit tests, scores, shell commands, or external execution.
