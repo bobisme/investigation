@@ -395,6 +395,58 @@ fn bearing(state: &State, record: &Record, (all, objections): &Challenges) -> Be
     for member in basis.iter().flatten() {
         challenges.extend(objections.get(member).into_iter().flatten().copied());
     }
+    // What a conclusion's account shows (ADR 0029) bears on it as a challenge
+    // does: the hypotheses it confirms (or names as causal factors) and rules
+    // out, the live hypotheses of the same question, and the assessments of
+    // each. Withheld, they are never named, and the answer carries the fixed
+    // caveat (or, where caveats are not approved, is withheld too).
+    if id.kind() == Kind::Conclusion {
+        let named = |value: Option<&Value>| -> Vec<Id> {
+            value
+                .and_then(|refs| serde_json::from_value::<Vec<RevisionRef>>(refs.clone()).ok())
+                .unwrap_or_default()
+                .into_iter()
+                .map(|reference| reference.id)
+                .collect()
+        };
+        let mut confirmed = named(record.body.get("confirmed_refs"));
+        for factor in record
+            .body
+            .get("causal_factors")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            confirmed.extend(
+                serde_json::from_value::<RevisionRef>(factor["hypothesis_ref"].clone())
+                    .ok()
+                    .map(|reference| reference.id),
+            );
+        }
+        let question_of = |hypothesis: Id| {
+            state
+                .current(hypothesis)
+                .and_then(|record| record.body.get("question_ref"))
+                .and_then(|question| serde_json::from_value::<RevisionRef>(question.clone()).ok())
+                .map(|question| question.id)
+        };
+        let questions: BTreeSet<Id> = confirmed.iter().copied().filter_map(question_of).collect();
+        let rivals = state.records_of_kind(Kind::Hypothesis).filter(|rival| {
+            matches!(
+                rival.body.get("lifecycle").and_then(Value::as_str),
+                Some("proposed" | "active")
+            ) && question_of(rival.header.id).is_some_and(|question| questions.contains(&question))
+        });
+        let hypotheses: BTreeSet<Id> = confirmed
+            .into_iter()
+            .chain(named(record.body.get("ruled_out_refs")))
+            .chain(rivals.map(|rival| rival.header.id))
+            .collect();
+        for hypothesis in hypotheses {
+            challenges.insert(hypothesis);
+            challenges.extend(all.get(&hypothesis).into_iter().flatten().copied());
+        }
+    }
     challenges.remove(&id);
     Bearing { challenges, basis }
 }

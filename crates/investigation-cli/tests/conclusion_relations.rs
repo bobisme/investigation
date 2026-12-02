@@ -1,0 +1,782 @@
+//! bn-1amh (ADR 0029): a conclusion names what it confirms (`--confirms`),
+//! the rivals it rules out (`--rules-out`) and what would change it
+//! (`--would-change`). `show`, `explain`, the brief and the case report then
+//! give the confirmed explanation with its reasons, each ruled-out rival
+//! with what counts against it, and the falsifiers that would change the
+//! answer. A receipt warns of live rivals left unaddressed, and of a rival
+//! ruled out on nothing. Each step logs its command, exit code and output;
+//! `cargo test --test conclusion_relations -- --nocapture` shows them, so
+//! this file is also the executable example of `docs/schema-v1.md`
+//! ("What a conclusion confirms and rules out").
+
+use std::{
+    path::Path,
+    process::{Command, Stdio},
+};
+
+use proptest::prelude::*;
+use serde_json::{Value, json};
+
+const ACTOR: &str = "agent:investigator";
+
+const POOL_LOG: &str = "\
+12:00:01 pool: checkout conn-7 for job 41
+12:00:01 job 41: awaiting callback
+12:00:31 pool: wait timeout, 0 free connections
+12:00:45 job 41: callback received, conn-7 released
+";
+
+/// One logged run of the binary in `cwd`: the command, its exit code, its
+/// stdout and its stderr.
+fn run(cwd: &Path, args: &[&str], stdin: Option<&str>) -> (i32, String, String) {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_investigation"))
+        .current_dir(cwd)
+        .env_remove("AGENT")
+        .env_remove("FORMAT")
+        .env_remove("INVESTIGATION_SESSION")
+        .args(args)
+        .stdin(if stdin.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    if let Some(text) = stdin {
+        use std::io::Write as _;
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(text.as_bytes())
+            .unwrap();
+    }
+    let output = child.wait_with_output().unwrap();
+    let code = output.status.code().unwrap_or(-1);
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    println!("$ investigation {}", shown(args));
+    if let Some(text) = stdin {
+        println!("  stdin:\n{}", indent(text));
+    }
+    println!("  exit {code}");
+    if !stdout.trim().is_empty() {
+        println!("  stdout:\n{}", indent(&stdout));
+    }
+    if !stderr.trim().is_empty() {
+        println!("  stderr:\n{}", indent(&stderr));
+    }
+    (code, stdout, stderr)
+}
+
+fn shown(args: &[&str]) -> String {
+    args.iter()
+        .map(|arg| {
+            if arg
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_.:/@".contains(c))
+            {
+                (*arg).to_owned()
+            } else {
+                format!("'{arg}'")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn indent(text: &str) -> String {
+    text.trim_end()
+        .lines()
+        .map(|line| format!("    {line}"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// `args` in the case workspace, as text; asserts the exit code.
+fn text(cwd: &Path, args: &[&str], exit: i32) -> String {
+    let args = [&["--workspace", "casework", "--actor", ACTOR], args].concat();
+    let (code, stdout, stderr) = run(cwd, &args, None);
+    assert_eq!(code, exit, "{args:?}\n{stdout}\n{stderr}");
+    format!("{stdout}{stderr}")
+}
+
+/// `args` in the case workspace, as JSON; asserts the exit code.
+fn json_of(cwd: &Path, args: &[&str], exit: i32) -> Value {
+    let args = [
+        &[
+            "--workspace",
+            "casework",
+            "--actor",
+            ACTOR,
+            "--format",
+            "json",
+        ],
+        args,
+    ]
+    .concat();
+    let (code, stdout, stderr) = run(cwd, &args, None);
+    assert_eq!(code, exit, "{args:?}\n{stdout}\n{stderr}");
+    serde_json::from_str(&stdout).unwrap_or_else(|error| panic!("{error}: {stdout}"))
+}
+
+/// One batch as JSON; asserts the exit code.
+fn batch(cwd: &Path, lines: &str, exit: i32) -> Value {
+    let args = [
+        "--workspace",
+        "casework",
+        "--actor",
+        ACTOR,
+        "--format",
+        "json",
+        "batch",
+        "-",
+    ];
+    let (code, stdout, stderr) = run(cwd, &args, Some(lines));
+    assert_eq!(code, exit, "{lines}\n{stdout}\n{stderr}");
+    serde_json::from_str(&stdout).unwrap_or_else(|error| panic!("{error}: {stdout}"))
+}
+
+fn warnings(receipt: &Value) -> Vec<String> {
+    receipt["warnings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|warning| warning.as_str().map(str::to_owned))
+        .collect()
+}
+
+/// The pool case's IDs, by batch label.
+struct Pool {
+    ids: Value,
+}
+
+impl Pool {
+    fn id(&self, label: &str) -> String {
+        self.ids[label]
+            .as_str()
+            .unwrap_or_else(|| panic!("no @{label} in {}", self.ids))
+            .to_owned()
+    }
+}
+
+/// The pool case of bn-3n92: `start`, then one evidence batch with three
+/// observations, a hypothesis with a falsifier and its rival, an assessment
+/// of each, and a conclusion `@c1` whose line ends with `relations`.
+fn pool_case(cwd: &Path, relations: &str) -> (Pool, Value) {
+    std::fs::write(cwd.join("pool.log"), POOL_LOG).unwrap();
+    let (code, stdout, stderr) = run(
+        cwd,
+        &[
+            "start",
+            "What held the connection?",
+            "--attach",
+            "./pool.log",
+            "--actor",
+            ACTOR,
+        ],
+        None,
+    );
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let sources = json_of(cwd, &["source", "list"], 0);
+    let source = sources["sources"][0]["id"].as_str().unwrap().to_owned();
+    let receipt = batch(
+        cwd,
+        &format!(
+            "\
+o1: observation add 'Job 41 held conn-7 while it awaited a callback' --source {source} --lines 1-2
+o2: observation add 'The pool then ran out of connections' --source {source} --lines 3
+o3: observation add 'Job 41 released conn-7 only when the callback arrived' --source {source} --lines 4
+h1: hypothesis add 'The callback wait held the only connection' \\
+    --falsifier 'A free connection during the wait'
+h2: hypothesis add 'A leak elsewhere exhausted the pool'
+a1: assessment add @h1 --relation supports --evidence @o1 --evidence @o2 --evidence @o3 \\
+    --reason 'The timeout falls inside the held checkout'
+a2: assessment add @h2 --relation contradicts --evidence @o3 \\
+    --reason 'conn-7 came back when the callback arrived, so nothing leaked'
+c1: conclusion add 'The callback wait held the connection' \\
+    --support @o1 --support @o2 --support @o3 --scope 'This log' --caveat 'One job in one log' {relations}
+"
+        ),
+        0,
+    );
+    (
+        Pool {
+            ids: receipt["items"].clone(),
+        },
+        receipt,
+    )
+}
+
+fn body(cwd: &Path, id: &str) -> Value {
+    json_of(cwd, &["show", id, "--depth", "full"], 0)["record"]["body"].clone()
+}
+
+/// `text` with each of the pool's IDs replaced by its label, as `<H1>`.
+fn labelled(pool: &Pool, text: &str) -> String {
+    let mut out = text.to_owned();
+    for label in ["o1", "o2", "o3", "h1", "h2", "a1", "a2", "c1"] {
+        out = out.replace(&pool.id(label), &format!("<{}>", label.to_uppercase()));
+    }
+    out
+}
+
+/// The lines of `text` from the first `Confirms:` up to the last relation
+/// line, labelled.
+fn relation_lines(pool: &Pool, text: &str) -> Vec<String> {
+    let starts = [
+        "Confirms:",
+        "Because",
+        "Rules out:",
+        "Set aside because:",
+        "Against it",
+        "Named against it",
+        "Would change it:",
+        "Not addressed:",
+        "Concern:",
+        "Withheld:",
+    ];
+    labelled(pool, text)
+        .lines()
+        .map(str::trim)
+        .filter(|line| starts.iter().any(|start| line.starts_with(start)))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// DONE WHEN of bn-1amh: on the pool case, `conclusion add ... --confirms @h1
+/// --rules-out @h2` makes `show CONCL` print the confirmed explanation with
+/// its reason, the ruled-out rival with the evidence against it, and h1's
+/// falsifier as what would change it; `explain`, the brief and the case
+/// report say the same.
+#[test]
+fn pool_case_show_and_explain_name_what_the_answer_confirms_and_rules_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (pool, receipt) = pool_case(cwd, "--confirms @h1 --rules-out @h2");
+    assert!(
+        warnings(&receipt)
+            .iter()
+            .all(|warning| !warning.contains("not addressed")),
+        "every rival is addressed: {receipt:#}"
+    );
+    let conclusion = pool.id("c1");
+    let stored = body(cwd, &conclusion);
+    assert_eq!(stored["confirmed_refs"][0]["id"], pool.id("h1"));
+    assert_eq!(stored["ruled_out_refs"][0]["id"], pool.id("h2"));
+    assert!(
+        stored["causal_factors"].as_array().unwrap().is_empty(),
+        "--confirms is not a causal claim"
+    );
+
+    let expected = [
+        "Confirms: <H1> \"The callback wait held the only connection\" (still open)",
+        "Because (<A1>): \"The timeout falls inside the held checkout\"; evidence <O1>, <O2>, <O3>",
+        "Rules out: <H2> \"A leak elsewhere exhausted the pool\" (the hypothesis itself is still open)",
+        "Against it (<A2>): \"conn-7 came back when the callback arrived, so nothing leaked\"; evidence <O3>",
+        "Would change it: \"A free connection during the wait\" (falsifier of <H1>)",
+    ];
+    let show = text(cwd, &["show", &conclusion], 0);
+    assert_eq!(relation_lines(&pool, &show), expected, "{show}");
+    // The documented example is this output.
+    let doc = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/schema-v1.md"),
+    )
+    .unwrap();
+    let section = doc
+        .split("## What a conclusion confirms and rules out")
+        .nth(1)
+        .expect("the schema document has the section");
+    let block = section
+        .split("```text\n")
+        .nth(1)
+        .and_then(|rest| rest.split("```").next())
+        .expect("the section quotes show's output");
+    let quoted: Vec<&str> = block.lines().map(str::trim).collect();
+    assert_eq!(
+        quoted, expected,
+        "docs/schema-v1.md quotes show as it prints"
+    );
+
+    let account = &json_of(cwd, &["show", &conclusion], 0)["account"];
+    assert_eq!(account["confirmed"][0]["id"], pool.id("h1"));
+    assert_eq!(
+        account["confirmed"][0]["support"][0]["reason"],
+        "The timeout falls inside the held checkout"
+    );
+    assert_eq!(
+        account["ruled_out"][0]["against"][0]["evidence"],
+        json!([pool.id("o3")])
+    );
+    assert_eq!(
+        account["would_change"][0],
+        json!({"text": "A free connection during the wait",
+            "source": {"kind": "falsifier", "hypothesis": pool.id("h1")}})
+    );
+
+    let explain = text(cwd, &["explain", &conclusion], 0);
+    assert_eq!(relation_lines(&pool, &explain), expected, "{explain}");
+    let walked = labelled(&pool, &explain);
+    assert!(
+        walked.contains("<H1> r1 via confirmed_refs (cites)"),
+        "{walked}"
+    );
+    assert!(
+        walked.contains("<H2> r1 via ruled_out_refs (cites)"),
+        "{walked}"
+    );
+    assert!(
+        walked.contains("<A2> r1 via assessed_by (cited_by)"),
+        "{walked}"
+    );
+
+    let brief = text(cwd, &["brief"], 0);
+    assert_eq!(relation_lines(&pool, &brief), expected, "{brief}");
+
+    // The case report names the rival with why under "Alternatives
+    // addressed", and the falsifier under "What would invalidate it".
+    text(
+        cwd,
+        &[
+            "export",
+            "--kind",
+            "case-report",
+            "--audience",
+            "internal",
+            "--out",
+            "report",
+        ],
+        0,
+    );
+    let report = labelled(
+        &pool,
+        &std::fs::read_to_string(cwd.join("report/case-report.md")).unwrap(),
+    );
+    println!("case-report.md:\n{}", indent(&report));
+    for line in [
+        "  - Alternatives addressed:",
+        "    - Ruled out: `<H2>` revision 1: A leak elsewhere exhausted the pool; status `proposed`",
+        "      - Against it (`<A2>`): conn-7 came back when the callback arrived, so nothing leaked. Evidence: `<O3>`",
+        "  - Recorded against it: none listed",
+        "  - What would invalidate it:",
+        "    - A free connection during the wait (falsifier of `<H1>`)",
+    ] {
+        assert!(
+            report.lines().any(|shown| shown == line),
+            "{line}\n{report}"
+        );
+    }
+    assert!(report.contains("inv.export.case-report.v9"));
+}
+
+/// Relations take labels from an earlier batch, on a batch line and on the
+/// noun command; amend replaces only the lists it is given. A conclusion
+/// that confirms one explanation while a rival stays live and unaddressed
+/// earns a warning with the flag to add; nothing is added silently.
+#[test]
+fn relations_take_earlier_labels_and_unaddressed_rivals_are_warned_not_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (pool, receipt) = pool_case(cwd, "");
+    // Without a confirmed explanation the question is unknown: nothing is
+    // asked of an answer that names no hypothesis (plan §1.2).
+    assert!(
+        warnings(&receipt)
+            .iter()
+            .all(|warning| !warning.contains("not addressed")),
+        "{receipt:#}"
+    );
+    let conclusion = pool.id("c1");
+    let before = body(cwd, &conclusion);
+
+    let receipt = batch(
+        cwd,
+        "conclusion amend @c1 --confirms @h1 --reason 'Names its explanation'\n",
+        0,
+    );
+    let h2 = pool.id("h2");
+    let expected = format!(
+        "1 other explanation of the same question is not addressed: {h2} \"A leak elsewhere \
+         exhausted the pool\". If the evidence rules it out, add --rules-out {h2}; if it stays \
+         open, leave it and say so in a caveat."
+    );
+    assert!(warnings(&receipt).contains(&expected), "{receipt:#}");
+    let amended = body(cwd, &conclusion);
+    assert_eq!(
+        amended["ruled_out_refs"],
+        Value::Null,
+        "nothing is ruled out silently"
+    );
+    assert_eq!(amended["confirmed_refs"][0]["id"], pool.id("h1"));
+
+    // The noun command takes a label from the first batch too.
+    let receipt = json_of(
+        cwd,
+        &[
+            "conclusion",
+            "amend",
+            "@c1",
+            "--rules-out",
+            "@h2",
+            "--would-change",
+            "Another job timed out while conn-7 was free",
+            "--reason",
+            "The release rules out a leak",
+        ],
+        0,
+    );
+    assert!(
+        warnings(&receipt)
+            .iter()
+            .all(|warning| !warning.contains("not addressed")),
+        "{receipt:#}"
+    );
+    let amended = body(cwd, &conclusion);
+    assert_eq!(amended["confirmed_refs"][0]["id"], pool.id("h1"), "kept");
+    assert_eq!(amended["ruled_out_refs"][0]["id"], h2);
+    assert_eq!(
+        amended["would_change"],
+        json!(["Another job timed out while conn-7 was free"])
+    );
+    for field in [
+        "statement",
+        "scope",
+        "significance",
+        "support_refs",
+        "caveats",
+        "contradiction_refs",
+    ] {
+        assert_eq!(amended[field], before[field], "{field} is kept");
+    }
+    let show = text(cwd, &["show", &conclusion], 0);
+    let lines = relation_lines(&pool, &show);
+    assert_eq!(
+        lines
+            .iter()
+            .filter(|line| line.starts_with("Would change it:"))
+            .collect::<Vec<_>>(),
+        [
+            "Would change it: \"Another job timed out while conn-7 was free\"",
+            "Would change it: \"A free connection during the wait\" (falsifier of <H1>)",
+        ]
+    );
+}
+
+/// ADR 0029, item 5: ruling out a rival that nothing on record counts
+/// against is written, with a warning that names the step that would back
+/// it; a rival disposed with evidence needs no assessment.
+#[test]
+fn ruling_out_a_rival_with_nothing_against_it_warns_and_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (pool, _) = pool_case(cwd, "--confirms @h1 --rules-out @h2");
+    let receipt = batch(
+        cwd,
+        "\
+h3: hypothesis add 'Thermal throttling slowed the pool'
+conclusion amend @c1 --rules-out @h2 --rules-out @h3 --reason 'Also rules out throttling'
+",
+        0,
+    );
+    let h3 = receipt["items"]["h3"].as_str().unwrap().to_owned();
+    let warned: Vec<String> = warnings(&receipt);
+    assert!(
+        warned
+            .iter()
+            .any(|warning| warning.starts_with(&format!("Nothing on record counts against {h3}"))),
+        "{warned:?}"
+    );
+    let show = text(cwd, &["show", &pool.id("c1")], 0);
+    assert!(
+        show.contains(&format!("Concern: Nothing on record counts against {h3}")),
+        "{show}"
+    );
+
+    // Disposing it with evidence backs the rule-out: no concern remains.
+    text(
+        cwd,
+        &[
+            "hypothesis",
+            "dispose",
+            &h3,
+            "--lifecycle",
+            "rejected_within_scope",
+            "--reason",
+            "The timestamps show no slowdown",
+            "--evidence",
+            &pool.id("o2"),
+        ],
+        0,
+    );
+    let show = text(cwd, &["show", &pool.id("c1")], 0);
+    assert!(!show.contains("Concern:"), "{show}");
+    assert!(
+        show.contains(&format!(
+            "Rules out: {h3} \"Thermal throttling slowed the pool\" (ruled out within this scope)"
+        )),
+        "{show}"
+    );
+    assert!(
+        show.contains(&format!(
+            "Set aside because: \"The timestamps show no slowdown\"; evidence {}",
+            pool.id("o2")
+        )),
+        "{show}"
+    );
+}
+
+/// A conclusion cannot confirm and rule out the same hypothesis, and only a
+/// hypothesis can be named either way.
+#[test]
+fn a_hypothesis_is_named_on_one_side_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (pool, _) = pool_case(cwd, "--confirms @h1");
+    let refused = json_of(
+        cwd,
+        &[
+            "conclusion",
+            "amend",
+            &pool.id("c1"),
+            "--rules-out",
+            &pool.id("h1"),
+            "--reason",
+            "Both ways",
+        ],
+        2,
+    );
+    assert_eq!(refused["error"]["code"], "INVALID_INPUT", "{refused:#}");
+    assert!(
+        refused["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("cannot confirm and rule out the same hypothesis"),
+        "{refused:#}"
+    );
+    let refused = json_of(
+        cwd,
+        &[
+            "conclusion",
+            "amend",
+            &pool.id("c1"),
+            "--confirms",
+            &pool.id("o1"),
+            "--reason",
+            "Wrong kind",
+        ],
+        3,
+    );
+    assert_eq!(refused["error"]["code"], "UNKNOWN_REFERENCE", "{refused:#}");
+    assert_eq!(refused["error"]["path"], "--confirms", "{refused:#}");
+}
+
+/// A rival the reader may not see is never named, counted or quoted: not
+/// by `show`, not by the brief, not by the case report for a lower
+/// audience. The answer says that something was withheld.
+#[test]
+fn a_withheld_rival_is_never_named_to_a_lower_audience() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (pool, _) = pool_case(cwd, "--confirms @h1 --rules-out @h2");
+    let h2 = pool.id("h2");
+    let current = json_of(cwd, &["show", &h2], 0);
+    let case = current["record"]["header"]["case_id"]
+        .as_str()
+        .map(str::to_owned)
+        .unwrap_or_else(|| {
+            json_of(cwd, &["case", "list"], 0)["cases"][0]["id"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        });
+    let command = json!({
+        "schema_version": "inv.command.v1", "command_id": "raise-h2", "case_id": case,
+        "actor": ACTOR, "preconditions": [], "operations": [{"op": "classification.raise",
+            "payload": {"subject_ref": {"id": h2, "revision": 1}, "level": "restricted",
+                "reason": "The leak theory names a customer"}}]
+    });
+    let (code, stdout, stderr) = run(
+        cwd,
+        &["--workspace", "casework", "record", "--input", "-"],
+        Some(&command.to_string()),
+    );
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+
+    let secret = ["A leak elsewhere", "nothing leaked"];
+    let show = text(cwd, &["show", &pool.id("c1")], 0);
+    let shown_json = json_of(cwd, &["show", &pool.id("c1")], 0)["account"].to_string();
+    let brief = text(cwd, &["brief"], 0);
+    for (surface, output) in [
+        ("show", &show),
+        ("show json", &shown_json),
+        ("brief", &brief),
+    ] {
+        for words in secret.iter().copied().chain([h2.as_str()]) {
+            assert!(
+                !output.contains(words),
+                "{surface} names {words}:\n{output}"
+            );
+        }
+    }
+    assert!(
+        show.contains("Withheld: material bearing on these relations"),
+        "{show}"
+    );
+
+    text(
+        cwd,
+        &[
+            "export",
+            "--kind",
+            "case-report",
+            "--audience",
+            "internal",
+            "--out",
+            "internal",
+        ],
+        0,
+    );
+    let report = std::fs::read_to_string(cwd.join("internal/case-report.md")).unwrap();
+    println!("internal case-report.md:\n{}", indent(&report));
+    for words in secret.iter().copied().chain([h2.as_str()]) {
+        assert!(!report.contains(words), "the internal report names {words}");
+    }
+    assert!(
+        report.contains("Material that challenges or reviews this record is withheld"),
+        "{report}"
+    );
+}
+
+/// The help of `conclusion add` and `conclusion amend`, as printed, is the
+/// golden `fixtures/development/conclusion-help.txt`.
+/// `INVESTIGATION_BLESS_HELP=1` rewrites it for review as a git diff.
+#[test]
+fn conclusion_help_teaches_the_relations() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut actual = String::new();
+    for command in ["add", "amend"] {
+        let (code, stdout, stderr) = run(dir.path(), &["conclusion", command, "--help"], None);
+        assert_eq!(code, 0, "{stderr}");
+        // Each flag is listed, and an example uses it.
+        for taught in [
+            "--confirms <HYP_ID>",
+            "--rules-out <HYP_ID>",
+            "--would-change <TEXT>",
+            if command == "add" {
+                "--confirms <HYP_ID> --rules-out <RIVAL_HYP_ID> --would-change"
+            } else {
+                "--rules-out <RIVAL_HYP_ID> --reason"
+            },
+        ] {
+            assert!(
+                stdout.contains(taught),
+                "{taught} in conclusion {command} --help"
+            );
+        }
+        actual.push_str(&format!(
+            "$ investigation conclusion {command} --help\n{stdout}\n"
+        ));
+    }
+    let golden = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/development/conclusion-help.txt");
+    if std::env::var_os("INVESTIGATION_BLESS_HELP").is_some() {
+        std::fs::write(&golden, &actual).unwrap();
+    }
+    assert_eq!(
+        std::fs::read_to_string(&golden).unwrap_or_default(),
+        actual,
+        "conclusion help changed; INVESTIGATION_BLESS_HELP=1 rewrites the golden"
+    );
+}
+
+/// One field of a conclusion and the `conclusion amend` flags that set it.
+struct Field {
+    key: &'static str,
+    flag: &'static str,
+}
+
+const FIELDS: &[Field] = &[
+    Field {
+        key: "statement",
+        flag: "--statement",
+    },
+    Field {
+        key: "scope",
+        flag: "--scope",
+    },
+    Field {
+        key: "significance",
+        flag: "--significance",
+    },
+    Field {
+        key: "caveats",
+        flag: "--caveat",
+    },
+    Field {
+        key: "would_change",
+        flag: "--would-change",
+    },
+    Field {
+        key: "confirmed_refs",
+        flag: "--confirms",
+    },
+    Field {
+        key: "ruled_out_refs",
+        flag: "--rules-out",
+    },
+    Field {
+        key: "support_refs",
+        flag: "--support",
+    },
+    Field {
+        key: "contradiction_refs",
+        flag: "--contradiction",
+    },
+];
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 6, failure_persistence: None, ..ProptestConfig::default() })]
+
+    /// `conclusion amend` changes the fields it is given and keeps every
+    /// other field of the conclusion as it stood, whichever flags are given.
+    #[test]
+    fn amend_keeps_every_field_it_is_not_given(mask in 1u16..(1 << 9), round in 0u32..1000) {
+        let dir = tempfile::tempdir().unwrap();
+        let cwd = dir.path();
+        let (pool, _) = pool_case(cwd, "--confirms @h1 --rules-out @h2 --would-change 'A second log'");
+        let conclusion = pool.id("c1");
+        let before = body(cwd, &conclusion);
+        let mut args: Vec<String> = vec!["conclusion".into(), "amend".into(), conclusion.clone()];
+        let mut given = Vec::new();
+        for (index, field) in FIELDS.iter().enumerate() {
+            if mask & (1 << index) == 0 {
+                continue;
+            }
+            given.push(field.key);
+            let value = match field.key {
+                "confirmed_refs" => pool.id("h1"),
+                "ruled_out_refs" => pool.id("h2"),
+                "support_refs" => pool.id("o1"),
+                "contradiction_refs" => pool.id("o3"),
+                key => format!("{key} {round}"),
+            };
+            args.extend([field.flag.to_owned(), value]);
+        }
+        args.extend(["--reason".to_owned(), format!("Round {round}")]);
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        text(cwd, &args, 0);
+        let after = body(cwd, &conclusion);
+        for field in FIELDS {
+            if given.contains(&field.key) {
+                prop_assert_ne!(&after[field.key], &Value::Null, "{} was given", field.key);
+            } else {
+                prop_assert_eq!(&after[field.key], &before[field.key], "{} is kept", field.key);
+            }
+        }
+        for key in ["causal_factors", "confidence", "likelihood", "status"] {
+            prop_assert_eq!(&after[key], &before[key], "{} is kept", key);
+        }
+    }
+}

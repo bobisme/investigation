@@ -1070,6 +1070,12 @@ pub(crate) fn show_pinned(
         text.push('\n');
         text.push_str(&line);
     }
+    // What a conclusion confirms, rules out and what would change it (ADR
+    // 0029), in plain words.
+    for line in views::account_lines(&view["account"]) {
+        text.push('\n');
+        text.push_str(&line);
+    }
     text.push_str(&views::challenges_text(&view));
     text.push_str(&views::rivals_text(&view));
     text.push_str(&synopsis::text_line(&view));

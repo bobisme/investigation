@@ -873,6 +873,12 @@ fn run_operation(
             question["wording"]
         ));
     }
+    if matches!(operation, "conclusion.create" | "conclusion.amend")
+        && let Some(case) = request.case_id
+    {
+        let warnings = crate::views::account_warnings(&store.case(case)?.state, &receipt);
+        receipt.warnings.extend(warnings);
+    }
     let mut output = receipt_output(store.workspace(), receipt);
     // The receipt's own next step is a `show` of what was written. In the
     // first 48-family run (bn-3dri), investigators followed it, or ran a brief,
@@ -1307,14 +1313,30 @@ pub(crate) fn build_operation_payload(
                 "assessment_ref": at.one("assessment", Some(Kind::Assessment))?,
                 "rationale": value(shortcut, "reason"),
             }),
-            "conclusion.create" => json!({
-                "statement": value(shortcut, "statement"),
-                "support_refs": at.many("support", None)?,
-                "scope": value(shortcut, "scope"),
-                "significance": value(shortcut, "significance"),
-                "caveats": caveats(shortcut),
-                "contradiction_refs": at.many("contradiction", None)?,
-            }),
+            "conclusion.create" => {
+                let mut payload = json!({
+                    "statement": value(shortcut, "statement"),
+                    "support_refs": at.many("support", None)?,
+                    "scope": value(shortcut, "scope"),
+                    "significance": value(shortcut, "significance"),
+                    "caveats": caveats(shortcut),
+                    "contradiction_refs": at.many("contradiction", None)?,
+                });
+                // ADR 0029: each relation only when given, as the stored
+                // body keeps it, so a request without one is unchanged.
+                for (flag, key) in [
+                    ("confirms", "confirmed_refs"),
+                    ("rules_out", "ruled_out_refs"),
+                ] {
+                    if shortcut.lists.contains_key(flag) {
+                        payload[key] = json!(at.many(flag, Some(Kind::Hypothesis))?);
+                    }
+                }
+                if shortcut.lists.contains_key("would_change") {
+                    payload["would_change"] = json!(at.texts("would_change"));
+                }
+                payload
+            }
             "conclusion.amend" => {
                 let target = at.one("conclusion", Some(Kind::Conclusion))?;
                 let current = at.body(&target);
@@ -1325,12 +1347,15 @@ pub(crate) fn build_operation_payload(
                     "caveats",
                     "claim_form",
                     "confidence",
+                    "confirmed_refs",
                     "contradiction_refs",
                     "likelihood",
+                    "ruled_out_refs",
                     "scope",
                     "significance",
                     "statement",
                     "support_refs",
+                    "would_change",
                 ] {
                     if let Some(field) = current.get(key) {
                         replacement[key] = field.clone();
@@ -1346,6 +1371,19 @@ pub(crate) fn build_operation_payload(
                 }
                 if shortcut.lists.contains_key("contradiction") {
                     replacement["contradiction_refs"] = json!(at.many("contradiction", None)?);
+                }
+                // ADR 0029: each given list replaces the stored one; a list
+                // not given is kept as it stands.
+                if shortcut.lists.contains_key("confirms") {
+                    replacement["confirmed_refs"] =
+                        json!(at.many("confirms", Some(Kind::Hypothesis))?);
+                }
+                if shortcut.lists.contains_key("rules_out") {
+                    replacement["ruled_out_refs"] =
+                        json!(at.many("rules_out", Some(Kind::Hypothesis))?);
+                }
+                if shortcut.lists.contains_key("would_change") {
+                    replacement["would_change"] = json!(at.texts("would_change"));
                 }
                 if shortcut.lists.contains_key("caveat")
                     || shortcut.values.contains_key("limitations")

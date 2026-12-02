@@ -31,6 +31,8 @@ tracing-subscriber.workspace = true
 # The benchmark harness, for its smoke test against this binary.
 investigation-bench = { path = "../investigation-bench" }
 jsonschema = { version = "=0.28.3", default-features = false }
+# Draws the flag sets of the conclusion amend property test (bn-1amh).
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
 # Parses rendered vault notes in the scenario vault tests.
 pulldown-cmark = { version = "=0.13.6", default-features = false }
 # Parses generated native Base files and note frontmatter in the vault tests.

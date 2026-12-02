@@ -10,7 +10,7 @@
 | Case | `case-19v` |
 | Snapshot | sequence 46, head `sha256:a55dbac2575d97dd2519ade966fe846aac2af479ed4fa1978cc38aa259138514` |
 | Audience | `internal` |
-| Renderer | `inv.export.case-report.v8` |
+| Renderer | `inv.export.case-report.v9` |
 
 ## Status and outcome
 

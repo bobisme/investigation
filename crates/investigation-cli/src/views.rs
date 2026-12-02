@@ -625,6 +625,19 @@ pub(crate) fn project_record(
         "evidence_reference_ids".into(),
         json!(record.header.provenance.references),
     );
+    // What a conclusion confirms, rules out and what would change it (ADR
+    // 0029), when it names any of these; read at the current revisions.
+    if depth != ViewDepth::Title
+        && replay
+            .state
+            .current(record.header.id)
+            .map(Record::reference)
+            == Some(record.reference())
+        && let Some(account) = conclusion_account(&replay.state, today, record)
+        && !account.is_empty()
+    {
+        out.insert("account".into(), json!(account));
+    }
     if depth != ViewDepth::Title {
         out.insert("summary".into(), json!(summary));
         out.insert(
@@ -778,6 +791,73 @@ pub fn authored_text_lines(view: &mut Value) -> String {
     }
     view["content_trust"] = Value::Object(trust);
     text
+}
+
+/// What a Conclusion confirms, rules out and what would change it (ADR
+/// 0029), derived by `investigation_view::account` from the current records
+/// of its case in `state`. A record the default audience may not see (by
+/// `today`'s classification) is not named. `None` for any other kind.
+pub(crate) fn conclusion_account(
+    state: &State,
+    today: Option<&State>,
+    record: &Record,
+) -> Option<investigation_view::account::ConclusionAccount> {
+    if record.header.id.kind() != Kind::Conclusion {
+        return None;
+    }
+    let classifier = Classifier::new(today.unwrap_or(state));
+    let policy = AudiencePolicy::default();
+    let case = record.header.case_id;
+    let ids: Vec<(String, &Record)> = state
+        .records()
+        .filter(|other| other.header.case_id == case)
+        .map(|other| (other.header.id.to_string(), other))
+        .collect();
+    let records = investigation_view::account::Records::new(ids.iter().map(|(id, other)| {
+        investigation_view::account::Record {
+            id,
+            revision: other.header.revision.0,
+            body: &other.body,
+            visible: classifier.may_show(other, Field::Title, &policy),
+        }
+    }));
+    records.account(&record.header.id.to_string())
+}
+
+/// The receipt warnings of the Conclusions a write created or revised (ADR
+/// 0029, items 4 and 5), read from the state after the write: live rivals
+/// of the same question each leaves unaddressed, with the flag that rules
+/// each out, and ruled-out rivals that nothing on record counts against.
+/// Advice only; nothing is refused.
+pub(crate) fn account_warnings(
+    state: &State,
+    receipt: &investigation_core::wire::Receipt,
+) -> Vec<String> {
+    let mut warnings = Vec::new();
+    for change in receipt.created.iter().chain(&receipt.updated) {
+        if change.id.kind() != Kind::Conclusion {
+            continue;
+        }
+        let Some(record) = state.current(change.id) else {
+            continue;
+        };
+        if let Some(account) = conclusion_account(state, None, record) {
+            for warning in account.receipt_warnings(&investigation_core::authored_text::quote) {
+                if !warnings.contains(&warning) {
+                    warnings.push(warning);
+                }
+            }
+        }
+    }
+    warnings
+}
+
+/// The text lines of a Conclusion's account, its authored text quoted for a
+/// terminal; empty when it names nothing.
+pub(crate) fn account_lines(account: &Value) -> Vec<String> {
+    serde_json::from_value::<investigation_view::account::ConclusionAccount>(account.clone())
+        .map(|account| account.text_lines(&investigation_core::authored_text::quote))
+        .unwrap_or_default()
 }
 
 /// Text lines naming open objections and what an accepted decision was
@@ -1230,6 +1310,7 @@ const BRIEF_KEEP_FIELDS: &[&str] = &[
     "recorded_caveats",
     "confidence",
     "inherited_trust",
+    "account",
 ];
 
 /// The compact brief's entry for a record with effective state, from its

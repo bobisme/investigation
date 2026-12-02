@@ -46,6 +46,12 @@ const TASKS: &[Task] = &[
         ],
     },
     Task {
+        heading: "Answer: name the explanation it confirms, each rival it rules out and what would change it",
+        commands: &[
+            "investigation --workspace ./casework conclusion add 'ANSWER' --support <OBS_ID> --scope 'SCOPE' --confirms <HYP_ID> --rules-out <RIVAL_HYP_ID> --would-change 'WHAT WOULD CHANGE IT'",
+        ],
+    },
+    Task {
         heading: "Add a note to a record",
         commands: &["investigation --workspace ./casework note add 'TEXT' --on <RECORD_ID>"],
     },

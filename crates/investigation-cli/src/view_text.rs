@@ -57,6 +57,7 @@ const HANDLED: &[&str] = &[
     "recorded_limitations",
     "contradiction",
     "recorded_contradiction_refs",
+    "account",
     "evidence_refs",
     "omitted_evidence_refs",
     "evidence_reference_ids",
@@ -416,6 +417,11 @@ fn details(item: &Value, out: &mut Vec<String>, skip: &[&str]) {
             out,
             format!("recorded_contradiction  {}", recorded.join(" ")),
         );
+    }
+    // What a conclusion confirms, rules out and what would change it (ADR
+    // 0029), in plain words.
+    for account in crate::views::account_lines(&item["account"]) {
+        line(out, account);
     }
     let evidence = references(&item["evidence_refs"]);
     if !evidence.is_empty() {
@@ -958,6 +964,7 @@ const SHOW_STATED: &[&str] = &[
     "authored_synopsis",
     "synopsis_binding",
     "rivals",
+    "account",
 ];
 
 /// The argv that reads the same full view as JSON, pinned to `snapshot`.
@@ -1020,6 +1027,8 @@ pub(crate) fn show_full(view: &Value, head: &str, next: &[String]) -> String {
         let mut stated = view.clone();
         if let Value::Object(object) = &mut stated {
             object.remove("citation");
+            // So does a conclusion's account (ADR 0029).
+            object.remove("account");
         }
         details(&stated, &mut lines, &skip);
         out.extend(

@@ -62,7 +62,13 @@ use crate::{
 /// title cuts its statement shows the statement too; prose escapes only the
 /// marks that can open markup where they stand, so parentheses and single
 /// marks stay bare.
-pub const VERSION: &str = "inv.export.case-report.v8";
+/// v9 (bn-1amh, ADR 0029): "Alternatives addressed" lists the rivals a
+/// conclusion rules out, with why, the rivals it names against itself and
+/// the live rivals of its question it leaves unaddressed; the rest of
+/// `contradiction_refs` is "Recorded against it"; "What would invalidate
+/// it" adds the conclusion's own `would_change` and the falsifiers of the
+/// explanations it confirms.
+pub const VERSION: &str = "inv.export.case-report.v9";
 
 /// The report's file name.
 pub const FILE: &str = "case-report.md";

@@ -118,6 +118,13 @@
             }
           ]
         },
+        "confirmed_refs": {
+          "description": "Hypotheses this conclusion affirms: its explanation (ADR 0029). A\nnon-causal relation: unlike `causal_factors`, it asks for no causal\ntest. Absent when empty.",
+          "items": {
+            "$ref": "#/$defs/Reference"
+          },
+          "type": "array"
+        },
         "contradiction_refs": {
           "items": {
             "$ref": "#/$defs/Reference"
@@ -134,6 +141,13 @@
             }
           ]
         },
+        "ruled_out_refs": {
+          "description": "Rival hypotheses this conclusion rejects (ADR 0029). Evidence against\nthe claim, and rivals it leaves standing, stay in\n`contradiction_refs`. Absent when empty.",
+          "items": {
+            "$ref": "#/$defs/Reference"
+          },
+          "type": "array"
+        },
         "scope": {
           "type": "string"
         },
@@ -146,6 +160,13 @@
         "support_refs": {
           "items": {
             "$ref": "#/$defs/Reference"
+          },
+          "type": "array"
+        },
+        "would_change": {
+          "description": "Observations that would change the answer, in the author's words\n(ADR 0029). Needs no confidence judgement. Absent when empty.",
+          "items": {
+            "type": "string"
           },
           "type": "array"
         }

@@ -10,7 +10,7 @@
 | Case | `case-1bf` |
 | Snapshot | sequence 30, head `sha256:02d8a71c5f1c3570d7be6531ff3f05b4e4e468e1e7a7c9346dcc9b6ebe88342f` |
 | Audience | `internal` |
-| Renderer | `inv.export.case-report.v8` |
+| Renderer | `inv.export.case-report.v9` |
 
 ## Status and outcome
 
@@ -116,8 +116,9 @@ Each conclusion shows its effective disposition beside its recorded status. Nega
   - Evidence:
     - `obs-1yi` revision 1: Measured 28007 ms; value `28007` `ms`; cites `trace-slow.json` the whole file (no quote; selector verified)
   - Alternatives addressed:
-    - `hyp-57y` revision 1: Scheduler delay alone accounts for the connection-hold overshoot.; status `proposed`
-  - Strongest contradiction: the recorded alternative `hyp-57y` Scheduler delay alone accounts for the connection-hold overshoot.; status `proposed`
+    - Named against it, not ruled out: `hyp-57y` revision 1: Scheduler delay alone accounts for the connection-hold overshoot.; status `proposed`
+  - Recorded against it: none listed
+  - Strongest contradiction: `hyp-57y` Scheduler delay alone accounts for the connection-hold overshoot.; status `proposed`
   - Uncertainty:
     - Recorded caveat: The scheduler may contribute; the incompatible-build trial cannot isolate its effect.
     - Recorded caveat: These synthetic captures do not establish release behavior in production.
@@ -142,8 +143,9 @@ Each conclusion shows its effective disposition beside its recorded status. Nega
     - `obs-aav` revision 1: Measured 102 ms; value `102` `ms`; cites `reproduction.json` the whole file (no quote; selector verified)
     - `obs-lw7` revision 1: Measured 28104 ms; value `28104` `ms`; cites `revert-run.json` the whole file (no quote; selector verified)
   - Alternatives addressed:
-    - `hyp-57y` revision 1: Scheduler delay alone accounts for the connection-hold overshoot.; status `proposed`
-  - Strongest contradiction: the recorded alternative `hyp-57y` Scheduler delay alone accounts for the connection-hold overshoot.; status `proposed`
+    - Named against it, not ruled out: `hyp-57y` revision 1: Scheduler delay alone accounts for the connection-hold overshoot.; status `proposed`
+  - Recorded against it: none listed
+  - Strongest contradiction: `hyp-57y` Scheduler delay alone accounts for the connection-hold overshoot.; status `proposed`
   - Uncertainty:
     - Recorded caveat: The scheduler may contribute; the incompatible-build trial cannot isolate its effect.
     - Recorded caveat: These synthetic captures do not establish release behavior in production.

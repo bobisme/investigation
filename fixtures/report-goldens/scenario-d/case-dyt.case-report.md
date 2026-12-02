@@ -10,7 +10,7 @@
 | Case | `case-dyt` |
 | Snapshot | sequence 52, head `sha256:8c49e74a16bc39d3aea62216e698a0a26767aa66798fba8e9a643e7cb5d53b64` |
 | Audience | `internal` |
-| Renderer | `inv.export.case-report.v8` |
+| Renderer | `inv.export.case-report.v9` |
 
 ## Status and outcome
 
@@ -223,6 +223,7 @@ Each conclusion shows its effective disposition beside its recorded status. Nega
   - Evidence:
     - `assess-279` revision 1: The other registries returned nothing.
   - Alternatives addressed: none listed
+  - Recorded against it: none listed
   - Strongest contradiction: none listed
   - Uncertainty:
     - Recorded caveat: Only the listed registries were searched.
@@ -235,9 +236,10 @@ Each conclusion shows its effective disposition beside its recorded status. Nega
   - Significance: explicit statement that the specification, article and blog share one origin that the erratum supersedes
   - Evidence:
     - `assess-3oo` revision 1: Erratum for Edition 3.1 sets 48 frames; the bench test stalled above 48 on one unit of another 3.1 build.
-  - Alternatives addressed:
+  - Alternatives addressed: none listed
+  - Recorded against it:
     - `assess-19v` revision 1: The specification, a trade article and a blog all state 64 frames.; status `current`; annotated: effective `needs_review`
-  - Strongest contradiction: the recorded alternative `assess-19v` The specification, a trade article and a blog all state 64 frames.; effective `needs_review` (recorded `current`)
+  - Strongest contradiction: `assess-19v` The specification, a trade article and a blog all state 64 frames.; effective `needs_review` (recorded `current`)
   - Uncertainty:
     - Recorded caveat: erratum applicability tied to edition
     - Recorded caveat: build to edition mapping

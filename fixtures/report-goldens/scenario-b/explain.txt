@@ -67,6 +67,13 @@ Trust limits: Only inputs that records declare and evidence reads made through i
 
 $ investigation explain concl-35g
 concl-35g r1  [candidate / candidate / current]  title [authored_data]: "The slab-v2 allocator change causes the p99 regression."  inherited trust untrusted_external
+  Confirms: hyp-2y9 "The slab-v2 allocator change raises Ledgerd p99 on this workload." (still open, a causal factor)
+    Because (assess-qld): "Interleaved captures with matched conditions show the 1.9 build's p99 above the 1.8 build's."; evidence obs-37u, obs-24b
+    Because (assess-8ay): "Run B's p99 is above run A's."; evidence obs-306, obs-2wj
+    Because (assess-1hz): "Re-read the existing pair under the frozen plan."; evidence obs-37u, obs-24b
+  Would change it: "The p99 gap does not appear in comparable interleaved captures." (falsifier of hyp-2y9)
+  Not addressed: hyp-2uh "A Marlin 1.9 change other than the allocator raises p99 on this workload." (still open), another explanation of the same question
+  Not addressed: hyp-3ej "Optimization A (arena reuse) lowers p99 by a decision-relevant amount on the 1.9 build." (still open), another explanation of the same question
   hyp-2y9 r1 via causal_factors.hypothesis_ref (cites)  [proposed / proposed / current]  title [authored_data]: "The slab-v2 allocator change raises Ledgerd p99 on this workload."  inherited trust unknown
   assess-qld r1 via support_refs (cites)  [current / current / current]  title [authored_data]: "Interleaved captures with matched conditions show the 1.9 build's p99 above the 1.8 build's."  relation supports  inherited trust untrusted_external
     assess-8ay r1 via assessed_by (cited_by)  [current / current / current]  title [authored_data]: "Run B's p99 is above run A's."  relation supports  inherited trust untrusted_external
@@ -78,12 +85,9 @@ concl-35g r1  [candidate / candidate / current]  title [authored_data]: "The sla
     obs-24b r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-24b"
       cites "tidepool-bench run baseline-treatment ./output.json" the whole file (no quote; selector verified)
       read: investigation --workspace WORKSPACE --case case-1bg source read art-q8d --whole
-      obs-306 r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-306"
-        cites "tidepool-bench run sequential-order-a-first-control ./output.json" the whole file (no quote; selector verified)
-        read: investigation --workspace WORKSPACE --case case-1bg source read art-2is --whole
 More: 10 record(s) beyond the walk bounds; each entry in more has an argv.
 Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
-Omitted for budget: 38 node(s). Read all: investigation --workspace WORKSPACE --case case-1bg explain concl-35g --depth 6 --max-nodes 48 --max-bytes 128781 --snapshot 76 --head-hash sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c
+Omitted for budget: 39 node(s). Read all: investigation --workspace WORKSPACE --case case-1bg explain concl-35g --depth 6 --max-nodes 48 --max-bytes 130515 --snapshot 76 --head-hash sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c
 
 $ investigation explain concl-sc8
 concl-sc8 r3  [review_ready / review_ready / current]  title [authored_data]: "On this workload the marlin-1.9/slab-v2 build's p99 is higher than the marlin-1.8/slab-v1 build's."  inherited trust untrusted_external

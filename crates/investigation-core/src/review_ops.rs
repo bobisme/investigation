@@ -610,6 +610,9 @@ fn shape_conclusion(request: &ConclusionRequest) -> Result<(), Failure> {
     for (index, caveat) in claim.caveats.iter().enumerate() {
         text(caveat, &format!("/caveats/{index}"))?;
     }
+    for (index, change) in claim.would_change.iter().enumerate() {
+        text(change, &format!("/would_change/{index}"))?;
+    }
     if let Some(test) = &request.causal_test {
         text(&test.variable, "/causal_test/variable")?;
         text(
@@ -638,6 +641,31 @@ fn pin_conclusion(
         .into_iter()
         .map(Reference::Existing)
         .collect();
+    // What the conclusion confirms and rules out (ADR 0029): hypotheses of
+    // this case, once each, and never on both sides.
+    let confirmed = refs(
+        ctx,
+        &claim.confirmed_refs,
+        &[Kind::Hypothesis],
+        "/confirmed_refs",
+    )?;
+    let ruled_out = refs(
+        ctx,
+        &claim.ruled_out_refs,
+        &[Kind::Hypothesis],
+        "/ruled_out_refs",
+    )?;
+    if let Some(index) = ruled_out
+        .iter()
+        .position(|rival| confirmed.iter().any(|named| named.id == rival.id))
+    {
+        return Err(invalid(
+            &format!("/ruled_out_refs/{index}"),
+            "A conclusion cannot confirm and rule out the same hypothesis. Name it on one side.",
+        ));
+    }
+    claim.confirmed_refs = confirmed.into_iter().map(Reference::Existing).collect();
+    claim.ruled_out_refs = ruled_out.into_iter().map(Reference::Existing).collect();
     let mut factors = BTreeSet::new();
     for (index, factor) in claim.causal_factors.iter_mut().enumerate() {
         let path = format!("/causal_factors/{index}/hypothesis_ref");
@@ -979,6 +1007,10 @@ fn ready(state: &State, record: &Record) -> Result<Vec<RevisionRef>, Failure> {
     let rivals = causal_rivals(state, record)?;
     if !rivals.is_empty() {
         let mut addressed: Vec<RevisionRef> = decode(&record.body["contradiction_refs"])?;
+        // A rival the conclusion rules out is exposed too (ADR 0029, item 7).
+        if let Some(ruled_out) = record.body.get("ruled_out_refs") {
+            addressed.extend(decode::<Vec<RevisionRef>>(ruled_out)?);
+        }
         for reference in &basis {
             if reference.id.kind() == Kind::Assessment {
                 let assessment = current(state, case, *reference, "/contradiction_refs")?;
@@ -2609,6 +2641,14 @@ mod tests {
         let unqualified = s.one("conclusion.create", draft.clone());
         let missing = ready(&s.state, s.get(unqualified)).unwrap_err();
         assert_eq!(missing.error.expected, Some(json!([rival])));
+        // A rival the conclusion rules out is exposed too (ADR 0029, item 7).
+        let mut ruling = draft.clone();
+        ruling["ruled_out_refs"] = json!([rival]);
+        let ruled = s.one("conclusion.create", ruling);
+        assert!(
+            ready(&s.state, s.get(ruled)).is_ok(),
+            "a ruled-out rival is an addressed rival"
+        );
         draft["contradiction_refs"] = json!([rival]);
         let candidate = s.one("conclusion.create", draft);
         let ready = s.prepare(candidate);
@@ -2618,6 +2658,93 @@ mod tests {
             .transact("agent:investigator", vec![promote], &expected)
             .unwrap();
         assert_eq!(accepted.records[0].body["status"], "validated");
+    }
+
+    /// ADR 0029: `confirmed_refs` and `ruled_out_refs` pin hypotheses of the
+    /// case at exact revisions and never name one on both sides;
+    /// `would_change` follows the caveat rule; a conclusion that names none
+    /// stores none of the three.
+    #[test]
+    fn conclusion_relations_pin_hypotheses_and_refuse_one_on_both_sides() {
+        let mut s = Scenario::new();
+        let question = s.one(
+            "question.create",
+            json!({"importance":"normal","wording":"What held the connection?"}),
+        );
+        let hypothesis = |s: &mut Scenario, statement: &str| {
+            s.one(
+                "hypothesis.create",
+                json!({"question_ref":question,"statement":statement,
+                    "possible_falsifiers":[],"rival_refs":[],"assumption_refs":[]}),
+            )
+        };
+        let held = hypothesis(&mut s, "The callback wait held the only connection.");
+        let leak = hypothesis(&mut s, "A leak elsewhere exhausted the pool.");
+        let observation = s.observation("1", None, false);
+
+        let plain = s.conclusion(Some(observation));
+        for field in ["confirmed_refs", "ruled_out_refs", "would_change"] {
+            assert!(
+                s.get(plain).body.get(field).is_none(),
+                "{field} is absent when empty"
+            );
+        }
+
+        let mut draft = claim(Some(observation));
+        draft["confirmed_refs"] = json!([held]);
+        draft["ruled_out_refs"] = json!([leak]);
+        draft["would_change"] = json!(["A free connection during the wait"]);
+        let named = s.one("conclusion.create", draft.clone());
+        let body = &s.get(named).body;
+        assert_eq!(body["confirmed_refs"], json!([held]));
+        assert_eq!(body["ruled_out_refs"], json!([leak]));
+        assert_eq!(
+            body["would_change"],
+            json!(["A free connection during the wait"])
+        );
+        assert!(
+            body["causal_factors"].as_array().unwrap().is_empty(),
+            "no causal claim"
+        );
+        // Not a causal claim: the causal gate does not apply.
+        assert!(causal_gate(&s.state, s.get(named)).is_ok());
+
+        let refused = |s: &mut Scenario, draft: Value| {
+            s.transact(
+                "agent:investigator",
+                vec![json!({"op":"conclusion.create","payload":draft})],
+                &[],
+            )
+            .unwrap_err()
+        };
+        let mut both = draft.clone();
+        both["ruled_out_refs"] = json!([leak, held]);
+        let failure = refused(&mut s, both);
+        assert_eq!(failure.error.code, ErrorCode::InvalidInput);
+        assert_eq!(
+            failure.error.path.as_deref(),
+            Some("/operations/0/payload/ruled_out_refs/1")
+        );
+        let mut wrong_kind = draft.clone();
+        wrong_kind["ruled_out_refs"] = json!([observation]);
+        let failure = refused(&mut s, wrong_kind);
+        assert_eq!(failure.error.code, ErrorCode::InvalidInput);
+        assert_eq!(
+            failure.error.path.as_deref(),
+            Some("/operations/0/payload/ruled_out_refs/0")
+        );
+        let mut twice = draft.clone();
+        twice["confirmed_refs"] = json!([held, held]);
+        assert_eq!(
+            refused(&mut s, twice).error.path.as_deref(),
+            Some("/operations/0/payload/confirmed_refs/1")
+        );
+        let mut blank = draft;
+        blank["would_change"] = json!(["  "]);
+        assert_eq!(
+            refused(&mut s, blank).error.path.as_deref(),
+            Some("/operations/0/payload/would_change/0")
+        );
     }
 
     /// A validation review payload over an explicit basis.

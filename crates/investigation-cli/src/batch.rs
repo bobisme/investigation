@@ -439,6 +439,9 @@ pub(crate) fn run(
             "Line {number}: --on was omitted, so the note is on the case {case}."
         ));
     }
+    // What each written conclusion leaves unaddressed (ADR 0029).
+    let warnings = crate::views::account_warnings(&store.case(case)?.state, &receipt);
+    receipt.warnings.extend(warnings);
     let labels: serde_json::Map<String, Value> = receipt
         .created
         .iter()

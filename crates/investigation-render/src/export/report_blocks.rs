@@ -45,6 +45,10 @@ use investigation_core::{
 };
 use serde_json::Value;
 
+use investigation_view::account::{
+    ChangeSource, ConclusionAccount, Explanation, Record as AccountRecord, Records,
+};
+
 use super::{ExportInput, Omission, Omitted, dependent_rule};
 use crate::{
     citation::Style,
@@ -972,17 +976,137 @@ impl<'i, 'a> Report<'i, 'a> {
         self.cited_list(i, "Evidence", body.get("support_refs"), |report, cited| {
             report.evidence_note(cited)
         });
+        // What it confirms, rules out and what would change it (ADR 0029),
+        // derived once by `investigation_view::account` from what this
+        // audience may see.
+        let account = self.account(record).unwrap_or_default();
+        self.alternatives(i, &account);
+        // `contradiction_refs` means "recorded against this claim"; a rival
+        // named there is listed with the alternatives above.
+        let against: Vec<Value> = body
+            .get("contradiction_refs")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter(|reference| {
+                refs(Some(*reference))
+                    .first()
+                    .is_none_or(|reference| reference.id.kind() != Kind::Hypothesis)
+            })
+            .cloned()
+            .collect();
         self.cited_list(
             i,
-            "Alternatives addressed",
-            body.get("contradiction_refs"),
+            "Recorded against it",
+            Some(&Value::Array(against)),
             |report, cited| report.status(cited),
         );
         self.strongest_contradiction(i, record);
         self.uncertainty(i, record);
         self.review(i, record);
-        self.invalidation(i, record);
+        self.invalidation(i, &account);
         self.causal(i, record);
+    }
+
+    /// The account of an included conclusion over the included records of
+    /// its case (ADR 0029).
+    fn account(&self, record: &Record) -> Option<ConclusionAccount> {
+        let case = self.input.case.case_id();
+        let rows: Vec<(String, &Record)> = self
+            .state()
+            .records()
+            .filter(|other| other.header.case_id == case)
+            .map(|other| (other.header.id.to_string(), other))
+            .collect();
+        Records::new(rows.iter().map(|(id, other)| AccountRecord {
+            id,
+            revision: other.header.revision.0,
+            body: &other.body,
+            visible: self.input.includes(other),
+        }))
+        .account(&record.header.id.to_string())
+    }
+
+    /// `- label: `id` revision N: title; status `lifecycle`` for one
+    /// hypothesis of an account, with its caveats.
+    fn explanation_line(&mut self, indent: &str, label: &str, explanation: &Explanation) {
+        let Some(hypothesis) = explanation
+            .id
+            .parse::<Id>()
+            .ok()
+            .and_then(|id| self.shown(id))
+        else {
+            return;
+        };
+        let title = self
+            .input
+            .title(hypothesis)
+            .unwrap_or_else(|| "untitled".to_owned());
+        let _ = writeln!(
+            self.out,
+            "{indent}- {label}: {} revision {}: {title}; status {}",
+            code(&explanation.id),
+            explanation.revision,
+            code(&explanation.lifecycle)
+        );
+        self.caveats(hypothesis, &format!("{indent}  "));
+    }
+
+    /// `- label: reason. Evidence: `a`, `b`` for one reasoning.
+    fn reasoning_line(&mut self, indent: &str, label: &str, reason: &str, evidence: &[String]) {
+        let mut line = format!("{indent}- {label}: {}", or_not_recorded(Some(reason)));
+        if !evidence.is_empty() {
+            let ids: Vec<String> = evidence.iter().map(|id| code(id)).collect();
+            let _ = write!(line, ". Evidence: {}", ids.join(", "));
+        }
+        let _ = writeln!(self.out, "{line}");
+    }
+
+    /// The rivals the conclusion rules out, with why; the rivals it names
+    /// against itself; and live rivals of the same question it leaves
+    /// unaddressed. A withheld rival is left out: the export policy gives
+    /// the conclusion its fixed caveat (`inclusion`).
+    fn alternatives(&mut self, indent: &str, account: &ConclusionAccount) {
+        let rows: Vec<(&str, &Explanation)> = account
+            .ruled_out
+            .iter()
+            .map(|explanation| ("Ruled out", explanation))
+            .chain(
+                account
+                    .named_against
+                    .iter()
+                    .map(|explanation| ("Named against it, not ruled out", explanation)),
+            )
+            .chain(
+                account
+                    .unaddressed
+                    .iter()
+                    .map(|explanation| ("Not addressed", explanation)),
+            )
+            .collect();
+        if rows.is_empty() {
+            let _ = writeln!(self.out, "{indent}- Alternatives addressed: none listed");
+        } else {
+            let _ = writeln!(self.out, "{indent}- Alternatives addressed:");
+            let inner = format!("{indent}  ");
+            let deeper = format!("{inner}  ");
+            for (label, explanation) in rows.iter().take(MAX_ITEMS) {
+                self.explanation_line(&inner, label, explanation);
+                if let Some(disposition) = &explanation.disposition {
+                    self.reasoning_line(
+                        &deeper,
+                        "Set aside because",
+                        &disposition.reason,
+                        &disposition.evidence,
+                    );
+                }
+                for reasoning in explanation.against.iter().take(MAX_ITEMS) {
+                    let label = format!("Against it ({})", code(&reasoning.assessment));
+                    self.reasoning_line(&deeper, &label, &reasoning.reason, &reasoning.evidence);
+                }
+            }
+            more(&mut self.out, &inner, rows.len(), MAX_ITEMS);
+        }
     }
 
     /// One decision: its standing and supersession, the choice, tradeoffs,
@@ -1088,7 +1212,7 @@ impl<'i, 'a> Report<'i, 'a> {
         match contradicting.and_then(|reference| self.shown(reference.id)) {
             Some(other) => {
                 let line = format!(
-                    "{indent}- Strongest contradiction: the recorded alternative {}; {}",
+                    "{indent}- Strongest contradiction: {}; {}",
                     self.name(other),
                     self.standing(other)
                 );
@@ -1252,34 +1376,24 @@ impl<'i, 'a> Report<'i, 'a> {
         }
     }
 
-    /// What would invalidate the claim: what would change its confidence,
-    /// and the falsifiers of the included hypotheses it names as factors.
-    fn invalidation(&mut self, indent: &str, record: &Record) {
-        let body = &record.body;
-        let mut items: Vec<String> = Vec::new();
-        if let Some(change) = text_at(body, "confidence.what_would_change_it") {
-            items.push(prose(change));
-        }
-        for factor in body
-            .get("causal_factors")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-        {
-            let Some(reference) = refs(factor.get("hypothesis_ref")).first().copied() else {
-                continue;
-            };
-            let Some(hypothesis) = self.shown(reference.id) else {
-                continue;
-            };
-            for falsifier in strings(hypothesis.body.get("possible_falsifiers")) {
-                items.push(format!(
-                    "{} (falsifier of {})",
-                    prose(falsifier),
-                    code(&reference.id.to_string())
-                ));
-            }
-        }
+    /// What would invalidate the claim (ADR 0029): what the conclusion says
+    /// would change it, what would change its confidence, and the
+    /// falsifiers of the included explanations it confirms.
+    fn invalidation(&mut self, indent: &str, account: &ConclusionAccount) {
+        let items: Vec<String> = account
+            .would_change
+            .iter()
+            .map(|change| match &change.source {
+                ChangeSource::Falsifier { hypothesis } => {
+                    format!(
+                        "{} (falsifier of {})",
+                        prose(&change.text),
+                        code(hypothesis)
+                    )
+                }
+                _ => prose(&change.text),
+            })
+            .collect();
         if items.is_empty() {
             let _ = writeln!(self.out, "{indent}- What would invalidate it: not recorded");
             return;

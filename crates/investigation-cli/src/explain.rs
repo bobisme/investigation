@@ -297,6 +297,25 @@ impl<'a> Walker<'a> {
                 },
             })
             .collect();
+        // The hypotheses a conclusion confirms and rules out (ADR 0029) are
+        // context, not its basis: walked, so their assessments are reached,
+        // but never part of a justification cycle.
+        if kind == Kind::Conclusion {
+            for (field, priority) in [("confirmed_refs", 1), ("ruled_out_refs", 1)] {
+                for value in record.body[field].as_array().into_iter().flatten() {
+                    if let Some(target) = decode_ref(value) {
+                        links.push(Link {
+                            field,
+                            direction: Direction::Cites,
+                            target,
+                            justification: false,
+                            priority,
+                            walk: true,
+                        });
+                    }
+                }
+            }
+        }
         links.extend(
             self.reverse
                 .get(&record.header.id)
@@ -515,6 +534,8 @@ const PROJECTED: &[&str] = &[
     "choice",
     "objection",
     "inherited_trust",
+    // What a conclusion confirms, rules out and what would change it (ADR 0029).
+    "account",
 ];
 
 /// Small enumerated body fields recorded on the node, as stored.
@@ -1024,13 +1045,31 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
                 .to_string(),
         ])
     };
-    let view = brief::fill(
-        output,
-        vec![brief::Section::new("nodes", rest)],
-        budget,
-        complete,
-    )
-    .map_err(|error| {
+    // Room for the trust limit first (bn-1amh): a conclusion's account can
+    // take the slack the limit used to fit in, and the levels would go.
+    let reserve =
+        crate::inherited_trust::brief_reserve(std::iter::once(&output["subject"]).chain(&rest));
+    let reserved = (reserve > 0)
+        .then(|| {
+            brief::fill(
+                output.clone(),
+                vec![brief::Section::new("nodes", rest.clone())],
+                budget.saturating_sub(reserve),
+                complete,
+            )
+            .ok()
+        })
+        .flatten();
+    let filled = match reserved {
+        Some(view) => Ok(view),
+        None => brief::fill(
+            output,
+            vec![brief::Section::new("nodes", rest)],
+            budget,
+            complete,
+        ),
+    };
+    let view = filled.map_err(|error| {
         let minimum = error.minimum_bytes + 1;
         let mut failure =
             Failure::new(ErrorCode::BudgetTooSmall, error.to_string()).at("/max_bytes");
@@ -1120,6 +1159,13 @@ fn text(view: &Value) -> String {
     for node in view["nodes"].as_array().into_iter().flatten() {
         line(node);
     }
+    // The subject conclusion's relations, in plain words, under its line
+    // (ADR 0029).
+    let account: Vec<String> = views::account_lines(&view["subject"]["account"])
+        .into_iter()
+        .map(|account| format!("  {account}"))
+        .collect();
+    lines.splice(1..1, account);
     for cycle in view["cycles"].as_array().into_iter().flatten() {
         let ids: Vec<&str> = cycle
             .as_array()

@@ -794,6 +794,51 @@ impl<'a> Model<'a> {
             true,
             Some("No contradiction is recorded."),
         ));
+        // What it confirms, rules out and what would change it (ADR 0029),
+        // from the one derivation every surface uses.
+        if let Some(account) = self.account(rid).filter(|account| !account.is_empty()) {
+            let reasons = |explanation: &crate::account::Explanation, words: &str| -> Value {
+                let mut parts = vec![capitalize(words)];
+                if let Some(disposition) = &explanation.disposition {
+                    parts.push(format!("set aside because: {}", disposition.reason));
+                }
+                for reasoning in explanation.support.iter().chain(&explanation.against) {
+                    parts.push(reasoning.reason.clone());
+                }
+                json!(parts.join(" · "))
+            };
+            for (h, list, empty) in [
+                ("What it confirms", &account.confirmed, None),
+                ("What it rules out", &account.ruled_out, None),
+                (
+                    "Other explanations it leaves open",
+                    &account.unaddressed,
+                    None::<&str>,
+                ),
+            ] {
+                let ids: Vec<String> = list.iter().map(|e| e.id.clone()).collect();
+                let roles: Vec<Value> = list
+                    .iter()
+                    .map(|e| reasons(e, crate::account::lifecycle_words(&e.lifecycle)))
+                    .collect();
+                bl.push(self.refs(Some(h), some(&ids), Some(roles), false, empty));
+            }
+            bl.push(items(
+                "What would change it",
+                account
+                    .would_change
+                    .iter()
+                    .map(|change| match &change.source {
+                        crate::account::ChangeSource::Falsifier { hypothesis } => json!(format!(
+                            "{} (what would rule out {})",
+                            change.text,
+                            c.short_title(hypothesis)
+                        )),
+                        _ => json!(change.text),
+                    })
+                    .collect(),
+            ));
+        }
         bl.push(items_of("Caveats", b.at("caveats")));
         let conf = rec.at("confidence");
         let level = match conf.get("level") {
@@ -821,6 +866,27 @@ impl<'a> Model<'a> {
             vec![("Walk its evidence chain".into(), c.cmd(&["explain", rid]))]
         ));
         "conclusions"
+    }
+
+    /// The account of conclusion `rid` over the records of this case
+    /// (ADR 0029). A restricted record carries no body and is not named.
+    fn account(&self, rid: &str) -> Option<crate::account::ConclusionAccount> {
+        let c = &self.c;
+        let mut ids: Vec<&String> = c.recs.keys().collect();
+        ids.sort_by_key(|id| (c.seq(id), (*id).clone()));
+        let records = crate::account::Records::new(ids.into_iter().map(|id| {
+            let rec = c.rec(id);
+            crate::account::Record {
+                id,
+                revision: crate::case::header(rec)
+                    .at("revision")
+                    .as_u64()
+                    .unwrap_or_default(),
+                body: c.body(id),
+                visible: rec.is_some_and(|rec| rec.at("content_state") != "restricted"),
+            }
+        }));
+        records.account(rid)
     }
 
     fn incoming_reviews(&self, rid: &str) -> Vec<String> {

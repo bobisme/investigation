@@ -130,6 +130,7 @@ For `public`, where caveats are not approved, the answer is withheld too (§16.3
 
 - *Goldens.* The samples become the first goldens of bn-2n8v (blocks), bn-ug5e (wording and appendix) and bn-hs4l (banner). Their IDs come from these workspaces. The goldens rebuild the same cases from fixtures.
 - *Compatibility.* The export kinds, the manifest schema and the v1 contracts do not change. The renderer versions change: `case-report.v7` and `decision-record.v5`. A report is not a v1 contract.
+- *Version numbers taken since (2026-12-01).* Other changes shipped first and took the planned number and the next ones: `case-report.v7` (bn-1sob, citations), `case-report.v8` and `analysis-report.v3` (bn-h778, statements never cut), `case-report.v9` and `analysis-report.v4` (bn-1amh, ADR 0029). The restructure takes the next free number when it lands; where this ADR says v7, read that number.
 - *Verification.* Every citation in the body names a file and lines, a byte range, a JSON pointer or the whole file. bn-2e7u checks that each one resolves to the quoted bytes.
 - *Risk.* A shorter report shows less on its first screen. Everything that leaves the body is kept in the appendix, and nothing is dropped.
 

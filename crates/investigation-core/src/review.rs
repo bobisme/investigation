@@ -246,6 +246,20 @@ pub struct ConclusionCreate {
     /// needs a supportive assessment whose basis holds. See `absence_gate`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub claim_form: Option<crate::absence_gate::ClaimForm>,
+    /// Hypotheses this conclusion affirms: its explanation (ADR 0029). A
+    /// non-causal relation: unlike `causal_factors`, it asks for no causal
+    /// test. Absent when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub confirmed_refs: Vec<Reference>,
+    /// Rival hypotheses this conclusion rejects (ADR 0029). Evidence against
+    /// the claim, and rivals it leaves standing, stay in
+    /// `contradiction_refs`. Absent when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ruled_out_refs: Vec<Reference>,
+    /// Observations that would change the answer, in the author's words
+    /// (ADR 0029). Needs no confidence judgement. Absent when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub would_change: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

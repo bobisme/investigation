@@ -238,6 +238,25 @@ fn items(output: &mut Value) -> impl Iterator<Item = &mut Value> {
         })
 }
 
+/// The bytes [`brief_limits`] adds to an output whose items are among
+/// `items`: an upper bound, since the kept items are a subset. Zero when no
+/// item shows a level. A caller that fills to its budget less this keeps the
+/// levels and their limit instead of losing them to the last item it fits.
+pub(crate) fn brief_reserve<'a>(items: impl IntoIterator<Item = &'a Value>) -> usize {
+    let mut counts: BTreeMap<String, u64> = BTreeMap::new();
+    for item in items {
+        if let Some(level) = item["inherited_trust"]["level"].as_str() {
+            *counts.entry(level.to_owned()).or_default() += 1;
+        }
+    }
+    if counts.is_empty() {
+        return 0;
+    }
+    let field = json!({ BRIEF_FIELD: {"items_by_level":counts,"limits":LIMITS} });
+    // The field's own bytes, without the enclosing braces, plus a comma.
+    serde_json::to_vec(&field).map_or(0, |bytes| bytes.len())
+}
+
 /// Brief, after filling: when kept items show a level, state the count per
 /// level and the limit once in `inherited_trust`. A level is never shown
 /// without its limit: when the statement does not fit the budget, the items'

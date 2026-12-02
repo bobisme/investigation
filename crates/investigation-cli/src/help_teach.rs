@@ -51,6 +51,21 @@ FILE. o1: at the start of a line labels its item, and @o1 names it in later
 lines and later batches of the case. A write needs no brief after it; run brief
 once, when you finish or hand off.";
 
+/// What a conclusion names besides its support (bn-1amh, ADR 0029).
+const CONCLUSION: &str = "\
+Name what the answer means: --confirms HYP for the explanation it affirms (the
+reasons of the assessments that support it become the answer's reasoning),
+--rules-out HYP for each rival the evidence rejects (what contradicts it is shown
+as why), and --would-change TEXT for what would change the answer (the confirmed
+explanation's falsifiers are added). A live rival of the same question that you
+leave out is named in a warning. --contradiction is for records against the claim
+that it leaves standing. show CONCL_ID prints all three in plain words.
+
+Several writes in one call: put one command per line in a file and run batch
+FILE. o1: at the start of a line labels its item, and @o1 names it in later
+lines and later batches of the case. A write needs no brief after it; run brief
+once, when you finish or hand off.";
+
 /// How `question resolve` picks its question and fills its fields (bn-2mp3).
 const QUESTION_RESOLVE: &str = "\
 Without Q_ID it resolves the case's only open question; with several open, name
@@ -156,9 +171,9 @@ const TEACH: &[Teach] = &[
     t!(&["assessment"], ["investigation --workspace ./casework assessment add <HYP_ID> --relation supports --evidence <OBS_ID> --reason 'The error names the column' --caveat 'One log'", "investigation --workspace ./casework assessment add <HYP_ID> --relation contradicts --evidence <OBS_ID> --reason 'Only one run is logged'"], "investigation --workspace ./casework conclusion add 'ANSWER' --support <OBS_ID> --scope 'SCOPE'", RELATIONS),
     t!(&["assessment", "add"], ["investigation --workspace ./casework assessment add <HYP_ID> --relation supports --evidence <OBS_ID> --reason 'The error names the column' --caveat 'One log'", "investigation --workspace ./casework assessment add <HYP_ID> --relation contradicts --evidence <OBS_ID> --reason 'Only one run is logged'"], "investigation --workspace ./casework conclusion add 'ANSWER' --support <OBS_ID> --scope 'SCOPE'", RELATIONS),
     t!(&["assessment", "retract"], ["investigation --workspace ./casework assessment retract <ASSESS_ID> --reason 'The observation was retracted'"], "investigation --workspace ./casework next", WRITES),
-    t!(&["conclusion"], ["investigation --workspace ./casework conclusion add 'Migration 0042 broke the deploy' --support <OBS_ID> --scope 'The 14:02 deploy'"], "investigation --workspace ./casework conclusion request-review <CONCL_ID>"),
-    t!(&["conclusion", "add"], ["investigation --workspace ./casework conclusion add 'Migration 0042 broke the deploy' --support <OBS_ID> --scope 'The 14:02 deploy' --caveat 'One deploy log'"], "investigation --workspace ./casework conclusion request-review <CONCL_ID>", WRITES),
-    t!(&["conclusion", "amend"], ["investigation --workspace ./casework conclusion amend <CONCL_ID> --scope 'The 14:02 deploy only' --reason 'Narrowed to the retained log'"], "investigation --workspace ./casework brief", WRITES),
+    t!(&["conclusion"], ["investigation --workspace ./casework conclusion add 'Migration 0042 broke the deploy' --support <OBS_ID> --scope 'The 14:02 deploy' --confirms <HYP_ID> --rules-out <RIVAL_HYP_ID>"], "investigation --workspace ./casework conclusion request-review <CONCL_ID>"),
+    t!(&["conclusion", "add"], ["investigation --workspace ./casework conclusion add 'Migration 0042 broke the deploy' --support <OBS_ID> --scope 'The 14:02 deploy' --caveat 'One deploy log' --confirms <HYP_ID> --rules-out <RIVAL_HYP_ID> --would-change 'A failed deploy without migration 0042'"], "investigation --workspace ./casework conclusion request-review <CONCL_ID>", CONCLUSION),
+    t!(&["conclusion", "amend"], ["investigation --workspace ./casework conclusion amend <CONCL_ID> --scope 'The 14:02 deploy only' --reason 'Narrowed to the retained log'", "investigation --workspace ./casework conclusion amend <CONCL_ID> --rules-out <RIVAL_HYP_ID> --reason 'The rerun rules out the cache'"], "investigation --workspace ./casework brief", CONCLUSION),
     t!(&["conclusion", "request-review"], ["investigation --workspace ./casework conclusion request-review <CONCL_ID>"], "investigation --workspace ./casework review packet <CONCL_ID>", WRITES),
     t!(&["conclusion", "validate"], ["investigation --workspace ./casework conclusion validate <CONCL_ID> --review <REV_ID>"], "investigation --workspace ./casework brief", WRITES),
     t!(&["question"], ["investigation --workspace ./casework question resolve --answer 'Migration 0042 broke the deploy' --evidence <CONCL_ID>", "investigation --workspace ./casework question list"], "investigation --workspace ./casework retrospective draft"),

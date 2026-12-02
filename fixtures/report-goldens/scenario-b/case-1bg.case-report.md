@@ -10,7 +10,7 @@
 | Case | `case-1bg` |
 | Snapshot | sequence 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c` |
 | Audience | `internal` |
-| Renderer | `inv.export.case-report.v8` |
+| Renderer | `inv.export.case-report.v9` |
 
 ## Status and outcome
 
@@ -279,6 +279,7 @@ Each conclusion shows its effective disposition beside its recorded status. Nega
   - Evidence:
     - `assess-qld` revision 1: Interleaved captures with matched conditions show the 1.9 build's p99 above the 1.8 build's.
   - Alternatives addressed: none listed
+  - Recorded against it: none listed
   - Strongest contradiction: none listed
   - Uncertainty:
     - Recorded caveat: The runtime and the allocator changed together between these builds.
@@ -295,7 +296,10 @@ Each conclusion shows its effective disposition beside its recorded status. Nega
   - Significance: Would justify reverting the allocator.
   - Evidence:
     - `assess-qld` revision 1: Interleaved captures with matched conditions show the 1.9 build's p99 above the 1.8 build's.
-  - Alternatives addressed: none listed
+  - Alternatives addressed:
+    - Not addressed: `hyp-2uh` revision 1: A Marlin 1.9 change other than the allocator raises p99 on this workload.; status `proposed`
+    - Not addressed: `hyp-3ej` revision 1: Optimization A (arena reuse) lowers p99 by a decision-relevant amount on the 1.9 build.; status `proposed`
+  - Recorded against it: none listed
   - Strongest contradiction: none listed
   - Uncertainty:
     - Recorded caveat: The runtime and the allocator changed together between these builds.
@@ -313,6 +317,7 @@ Each conclusion shows its effective disposition beside its recorded status. Nega
   - Evidence:
     - `obs-367` revision 2: Measured 10.0 ms; value `10.0` `ms`; cites `tidepool-bench run closed-loop-omission-closed-loop-capture ./output.json` the whole file (no quote; selector verified)
   - Alternatives addressed: none listed
+  - Recorded against it: none listed
   - Strongest contradiction: none listed
   - Uncertainty:
     - Recorded caveat: Timed from actual send.
@@ -327,6 +332,7 @@ Each conclusion shows its effective disposition beside its recorded status. Nega
   - Evidence:
     - `assess-1ps` revision 1: No improvement was detected, under a failed monitor and a cut-short window.
   - Alternatives addressed: none listed
+  - Recorded against it: none listed
   - Strongest contradiction: none listed
   - Uncertainty:
     - Recorded caveat: Captures stopped early under a failed monitor.
@@ -341,6 +347,7 @@ Each conclusion shows its effective disposition beside its recorded status. Nega
   - Evidence:
     - `assess-3o5` revision 1: Read the supplied interval against the frozen margin.
   - Alternatives addressed: none listed
+  - Recorded against it: none listed
   - Strongest contradiction: none listed
   - Uncertainty:
     - Recorded caveat: The interval was computed outside Investigation; its method is not stated.
@@ -355,6 +362,7 @@ Each conclusion shows its effective disposition beside its recorded status. Nega
   - Evidence:
     - `assess-3lb` revision 1: Read the supplied interval against the frozen margin.
   - Alternatives addressed: none listed
+  - Recorded against it: none listed
   - Strongest contradiction: none listed
   - Uncertainty:
     - Recorded caveat: The interval was computed outside Investigation; its method is not stated.

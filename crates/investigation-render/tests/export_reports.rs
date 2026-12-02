@@ -201,8 +201,8 @@ fn assert_shape(plan: &ExportPlan, label: &str) {
     assert_eq!(
         plan.manifest().versions.renderer,
         match plan.kind().name {
-            "case-report" => "inv.export.case-report.v8",
-            _ => "inv.export.analysis-report.v3",
+            "case-report" => "inv.export.case-report.v9",
+            _ => "inv.export.analysis-report.v4",
         }
     );
     // Confidence and likelihood never share a line, let alone a sentence.
@@ -424,8 +424,12 @@ fn scenario_a_case_report_contains_every_required_element() {
         "  - Significance: ",
         "  - Evidence:\n",
         "; cites `trace-slow.json` line 16 (quote verified)",
-        "  - Alternatives addressed:\n    - `hyp-57y` revision 1",
-        "  - Strongest contradiction: the recorded alternative `hyp-57y`",
+        // ADR 0029: a rival in `contradiction_refs` is named against the
+        // claim, not ruled out; the rest of the field is "Recorded against it".
+        "  - Alternatives addressed:\n    - Named against it, not ruled out: `hyp-57y` revision 1",
+        "  - Recorded against it: none listed",
+        "  - Strongest contradiction: `hyp-57y`",
+        "  - What would invalidate it:\n    - The failure persists with the supposed factor isolated. (falsifier of `hyp-c0d`)",
         "  - Uncertainty:\n    - Recorded caveat: ",
         "  - Validating review: `rev-1zi` revision 1, review state `current`",
         "  - Dissent and other reviews:",

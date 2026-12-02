@@ -376,6 +376,49 @@ Guarded writes check the revisions they rely on, as plan §10.3 requires for edi
 
 `show` and `brief` include a `confidence` view for Assessments and Conclusions at summary and full depth. It shows the recorded label (`not_assessed` when absent), whether reasons are named, each reason's recorded judgment beside `computed` concern codes, and advisories. Computed concerns are read from recorded facts and listed with their source and records: `measurement_invalid` and `measurement_partial` (validity), advisory measurement flags (validity, directness or precision), `single_origin`, `independence_unknown`, `origins_dependent` and `recorded_contradiction` (consistency), and search coverage without stated bounds, with unexamined hits or with stated exclusions (completeness). Advisory `recorded_ok_with_computed_concern` flags a recorded `ok` that a computed concern contradicts. `label_above_named_concerns` flags a label above its GRADE-style ceiling, one level down per reason with a concern. Advisories never gate and never change the recorded label. Full depth adds the rationale, limitations and what would change it. Confidence is never shown as a number and never combined across records.
 
+## What a conclusion confirms and rules out
+
+ADR 0029. `conclusion.create`, the `replacement` of `conclusion.amend` and the stored Conclusion take three optional fields, each absent when empty:
+
+- `confirmed_refs`: exact revisions of the hypotheses the answer affirms (`--confirms HYP`).
+- `ruled_out_refs`: exact revisions of the rival hypotheses it rejects (`--rules-out HYP`).
+- `would_change`: sentences naming what would change the answer (`--would-change TEXT`).
+
+The flags repeat and take a batch `@label` from the same or an earlier batch. A reference must name a Hypothesis of the case, once per list and never in both lists (`INVALID_INPUT`). Any lifecycle is accepted. `--confirms` is not a causal claim: it writes no `causal_factors` and raises no causal gate. `contradiction_refs` keeps its meaning, the records against the claim; a rival named there is acknowledged, not ruled out. The causal gate counts a ruled-out rival as exposed.
+
+Nothing new is stored beyond the three fields. `investigation_view::account` derives a `ConclusionAccount` at read time from the current records of the case. `show` and `explain` (JSON `account`, at summary and full depth, for the current revision) and the brief's outcomes carry it:
+
+- `confirmed`: `confirmed_refs`, then the hypotheses of `causal_factors`, each with its lifecycle, its falsifiers and the current assessments that support it (`support`: assessment, reason, evidence).
+- `ruled_out`: each rival with its lifecycle, its disposition (`rationale` and `evidence_refs`, when it was rejected or retired) and the current assessments that contradict it (`against`).
+- `named_against`: the hypotheses of `contradiction_refs` that are not ruled out.
+- `unaddressed`: live hypotheses of a confirmed explanation's question that the answer does not name. Empty when nothing is confirmed.
+- `would_change`: `would_change`, then `confidence.what_would_change_it`, then each falsifier of a confirmed explanation, each with its `source` (`conclusion`, `confidence` or `falsifier` with the hypothesis). A sentence is listed once.
+- `concerns`: a confirmed explanation since ruled out or set aside (`confirmed_not_live`), or a rival ruled out on nothing on record (`ruled_out_without_evidence`).
+- `withheld`: true when a hypothesis, assessment or evidence record the reader may not see bears on the account. It is never named or counted.
+
+The receipt of `conclusion add`, `conclusion amend` and their batch lines warns of each unaddressed rival, with the `--rules-out` flag to add, and of each rival ruled out on nothing. It never adds a relation and never refuses. The references are not dependency edges: they do not change the review read set, the promotion closure or freshness. `explain` walks them as context links (`via confirmed_refs`, `via ruled_out_refs`).
+
+`case-report` (`inv.export.case-report.v9`) and `analysis-report` (`inv.export.analysis-report.v4`) list, per conclusion, "Alternatives addressed" (ruled out, with why and what counts against it; named against it, not ruled out; not addressed), "Recorded against it" (the other records of `contradiction_refs`) and, under "What would invalidate it", the `would_change` sentences. The account's hypotheses and their assessments bear on the conclusion for the export policy: when one is withheld, the conclusion carries the fixed caveat that material challenging it is withheld.
+
+Example, the pool case of `crates/investigation-cli/tests/conclusion_relations.rs` (IDs shown as labels). After `h1: hypothesis add 'The callback wait held the only connection' --falsifier 'A free connection during the wait'`, `h2: hypothesis add 'A leak elsewhere exhausted the pool'`, an assessment `a1` that supports `@h1` and an assessment `a2` that contradicts `@h2`, the batch line
+
+```sh
+c1: conclusion add 'The callback wait held the connection' --support @o1 --support @o2 --support @o3 \
+    --scope 'This log' --caveat 'One job in one log' --confirms @h1 --rules-out @h2
+```
+
+makes `show <C1>` and `explain <C1>` print:
+
+```text
+Confirms: <H1> "The callback wait held the only connection" (still open)
+  Because (<A1>): "The timeout falls inside the held checkout"; evidence <O1>, <O2>, <O3>
+Rules out: <H2> "A leak elsewhere exhausted the pool" (the hypothesis itself is still open)
+  Against it (<A2>): "conn-7 came back when the callback arrived, so nothing leaked"; evidence <O3>
+Would change it: "A free connection during the wait" (falsifier of <H1>)
+```
+
+Without `--rules-out @h2`, the receipt warns: `1 other explanation of the same question is not addressed: <H2> "A leak elsewhere exhausted the pool". If the evidence rules it out, add --rules-out <H2>; if it stays open, leave it and say so in a caveat.` `cargo test -p investigation-cli --test conclusion_relations -- --nocapture` runs the case and logs each command, its exit code and its output; the test fails when this output differs.
+
 ## Likelihood and calibration
 
 `likelihood` on an Assessment or Conclusion is a separate optional field: an `estimate` that is a number in [0, 1] or one of the seven ICD 203 terms (`almost_no_chance`, `very_unlikely`, `unlikely`, `roughly_even_chance`, `likely`, `very_likely`, `almost_certain`), and a nonblank `resolution_condition` that names what will settle the claim. A likelihood without a resolution condition is rejected with `INVALID_INPUT` at `.../likelihood/resolution_condition`; `expected.or_confidence` shows the confidence shape to state instead. Terms are stored as terms. For scoring only, mapping `icd203-midpoint.v1` uses the midpoint of each published range (01-05%, 05-20%, 20-45%, 45-55%, 55-80%, 80-95%, 95-99%).
@@ -516,7 +559,7 @@ Record times, the times this workspace stamped on a record (`recorded_at`, `crea
 - `archive.json` (`inv.workspace-archive.v1`) lists the versions, each case head with its genesis digest and record count, every blob digest and size, the Artifacts recorded without retained bytes (reference-only `external`, `partial`, `missing`, `intentionally_removed`), the human notes and the areas left out with the reason: `cache/` (disposable, rebuilt), `local/` (machine-local), `state/tmp/`, `state/staging/`, lock files, generated vault notes (re-rendered), `exports/` and `README.txt`.
 - `export-manifest.json`, written last, lists every other file with its digest and size.
 
-The `case-report` (`inv.export.case-report.v7`) and `decision-record` (`inv.export.decision-record.v5`) kinds list the human-file snapshots the audience may see under "Human files relied on": path, role (`human_note_snapshot`, `human_board_snapshot` or `inbox_draft_snapshot`), owner `human`, SHA-256, size, the annotation and the included records relying on it. The captured bytes are copied to `human/sha256/<hex>` beside the report and listed in the manifest. The live file is never read for an export, so a later edit does not change what an export of the same snapshot shows. A snapshot appears only when its annotation, its Artifact and that Artifact's Source are all included; a snapshot captured at `restricted` leaves no path, digest, bytes or count in an `internal` or `public` export. A remapped export (`public`, or `--remap-ids`) rewrites identifiers in every file, so captured bytes that may hold one (a UUID or a run of 32 or more hex digits) are listed with their digest but not copied, and every copy is exactly the captured bytes.
+The `case-report` (`inv.export.case-report.v9`) and `decision-record` (`inv.export.decision-record.v5`) kinds list the human-file snapshots the audience may see under "Human files relied on": path, role (`human_note_snapshot`, `human_board_snapshot` or `inbox_draft_snapshot`), owner `human`, SHA-256, size, the annotation and the included records relying on it. The captured bytes are copied to `human/sha256/<hex>` beside the report and listed in the manifest. The live file is never read for an export, so a later edit does not change what an export of the same snapshot shows. A snapshot appears only when its annotation, its Artifact and that Artifact's Source are all included; a snapshot captured at `restricted` leaves no path, digest, bytes or count in an `internal` or `public` export. A remapped export (`public`, or `--remap-ids`) rewrites identifiers in every file, so captured bytes that may hold one (a UUID or a run of 32 or more hex digits) are listed with their digest but not copied, and every copy is exactly the captured bytes.
 
 An archive holds every journal event and retained byte. A hash chain cannot leave an event out, so the archive is all or nothing: it is made only for the `restricted` audience, includes restricted records and blobs, and is refused rather than written incomplete if the inclusion rule withholds any record or would show one only with a caveat. Under policy `inv.export-policy.v2` neither can happen at `restricted`: nothing is above it, and a caveat only marks a record bearing on withheld material. The archive asks the same inclusion decisions as every other kind, so a later policy that withheld anything there would refuse the archive (`GATE_FAILED`) rather than misdescribe it. It is not encrypted; files are owner-only. Encrypt it with a reviewed external tool before it leaves the machine. An archive is refused (`GATE_FAILED`) while capture staging holds evidence the journal does not reference yet; finalize or recover the capture first.
 

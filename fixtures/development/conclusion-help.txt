@@ -1,0 +1,110 @@
+$ investigation conclusion add --help
+Record a bounded claim with its support
+
+Usage: investigation conclusion add [OPTIONS] --support <ID> --scope <TEXT> <STATEMENT>
+
+Arguments:
+  <STATEMENT>  The bounded claim
+
+Options:
+      --command-id <KEY>         Stable idempotency key; generated if omitted
+      --print-envelope           Print the exact one-operation request without submitting it
+      --dry-run                  Validate against the current snapshot and print the would-be receipt; commit nothing
+      --support <ID>             A record that supports it, usually an observation (repeatable)
+      --scope <TEXT>             Where the claim holds
+      --significance <TEXT>      What follows from it; optional
+      --caveat <TEXT>            A caveat (repeatable)
+      --limitations <JSON|TEXT>  Caveats as observation add takes its limitations: a JSON array of strings, or one text; added to --caveat
+      --contradiction <ID>       A record against it: evidence, or a rival it leaves open (repeatable)
+      --confirms <HYP_ID>        The explanation it affirms; its supporting assessments' reasons become the answer's reasoning (repeatable)
+      --rules-out <HYP_ID>       A rival explanation it rejects; what contradicts that rival is shown as why (repeatable)
+      --would-change <TEXT>      An observation that would change the answer (repeatable); the falsifiers of --confirms hypotheses are added when read
+      --causal-factors <VALUE>   Catalog payload field causal_factors (structured values use JSON)
+      --causal-test <VALUE>      Catalog payload field causal_test (structured values use JSON)
+      --claim-form <VALUE>       Catalog payload field claim_form. Choices: absence, equivalence
+      --confidence <VALUE>       Catalog payload field confidence (structured values use JSON)
+      --likelihood <VALUE>       Catalog payload field likelihood (structured values use JSON)
+  -h, --help                     Print help
+
+Global options:
+      --workspace <PATH>   Open this workspace instead of discovering the nearest investigation.toml
+      --case <ID>          Select a case by full ID or unique case- prefix
+      --actor <TYPE:NAME>  Attribute writes to TYPE:NAME, for example agent:investigator. Default: the actor init --actor recorded, or AGENT
+      --session <LABEL>    Self-reported session label for evidence reads and writes, or INVESTIGATION_SESSION
+      --format <FORMAT>    Output format: text (the default) or json, one JSON object [possible values: text, json]
+      --read-only          Reject commands that write or export; INVESTIGATION_READ_ONLY=1 does the same
+  -v, --verbose...         Diagnostic logs on stderr: -v info, -vv debug, -vvv trace. INVESTIGATION_LOG sets a level
+  -q, --quiet              Only log errors on stderr
+
+Name what the answer means: --confirms HYP for the explanation it affirms (the
+reasons of the assessments that support it become the answer's reasoning),
+--rules-out HYP for each rival the evidence rejects (what contradicts it is shown
+as why), and --would-change TEXT for what would change the answer (the confirmed
+explanation's falsifiers are added). A live rival of the same question that you
+leave out is named in a warning. --contradiction is for records against the claim
+that it leaves standing. show CONCL_ID prints all three in plain words.
+
+Several writes in one call: put one command per line in a file and run batch
+FILE. o1: at the start of a line labels its item, and @o1 names it in later
+lines and later batches of the case. A write needs no brief after it; run brief
+once, when you finish or hand off.
+
+Examples:
+  investigation --workspace ./casework conclusion add 'Migration 0042 broke the deploy' --support <OBS_ID> --scope 'The 14:02 deploy' --caveat 'One deploy log' --confirms <HYP_ID> --rules-out <RIVAL_HYP_ID> --would-change 'A failed deploy without migration 0042'
+
+Next: investigation --workspace ./casework conclusion request-review <CONCL_ID>
+
+$ investigation conclusion amend --help
+Revise a conclusion: its claim, scope, support or caveats
+
+Usage: investigation conclusion amend [OPTIONS] --reason <TEXT> <CONCL_ID>
+
+Arguments:
+  <CONCL_ID>  Conclusion to revise; unchanged fields are kept
+
+Options:
+      --command-id <KEY>         Stable idempotency key; generated if omitted
+      --print-envelope           Print the exact one-operation request without submitting it
+      --dry-run                  Validate against the current snapshot and print the would-be receipt; commit nothing
+      --reason <TEXT>            Why it is revised
+      --statement <TEXT>         The new claim
+      --support <ID>             Replace the supporting records (repeatable)
+      --scope <TEXT>             Where the claim holds
+      --significance <TEXT>      What follows from it
+      --caveat <TEXT>            Replace the caveats (repeatable)
+      --limitations <JSON|TEXT>  Caveats as a JSON array of strings, or one text; with --caveat, added to them
+      --contradiction <ID>       Replace the records against it (repeatable)
+      --confirms <HYP_ID>        Replace the explanations it affirms (repeatable)
+      --rules-out <HYP_ID>       Replace the rivals it rejects (repeatable)
+      --would-change <TEXT>      Replace what would change the answer (repeatable)
+  -h, --help                     Print help
+
+Global options:
+      --workspace <PATH>   Open this workspace instead of discovering the nearest investigation.toml
+      --case <ID>          Select a case by full ID or unique case- prefix
+      --actor <TYPE:NAME>  Attribute writes to TYPE:NAME, for example agent:investigator. Default: the actor init --actor recorded, or AGENT
+      --session <LABEL>    Self-reported session label for evidence reads and writes, or INVESTIGATION_SESSION
+      --format <FORMAT>    Output format: text (the default) or json, one JSON object [possible values: text, json]
+      --read-only          Reject commands that write or export; INVESTIGATION_READ_ONLY=1 does the same
+  -v, --verbose...         Diagnostic logs on stderr: -v info, -vv debug, -vvv trace. INVESTIGATION_LOG sets a level
+  -q, --quiet              Only log errors on stderr
+
+Name what the answer means: --confirms HYP for the explanation it affirms (the
+reasons of the assessments that support it become the answer's reasoning),
+--rules-out HYP for each rival the evidence rejects (what contradicts it is shown
+as why), and --would-change TEXT for what would change the answer (the confirmed
+explanation's falsifiers are added). A live rival of the same question that you
+leave out is named in a warning. --contradiction is for records against the claim
+that it leaves standing. show CONCL_ID prints all three in plain words.
+
+Several writes in one call: put one command per line in a file and run batch
+FILE. o1: at the start of a line labels its item, and @o1 names it in later
+lines and later batches of the case. A write needs no brief after it; run brief
+once, when you finish or hand off.
+
+Examples:
+  investigation --workspace ./casework conclusion amend <CONCL_ID> --scope 'The 14:02 deploy only' --reason 'Narrowed to the retained log'
+  investigation --workspace ./casework conclusion amend <CONCL_ID> --rules-out <RIVAL_HYP_ID> --reason 'The rerun rules out the cache'
+
+Next: investigation --workspace ./casework brief
+

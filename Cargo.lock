@@ -594,6 +594,7 @@ dependencies = [
  "investigation-store",
  "investigation-view",
  "jsonschema",
+ "proptest",
  "pulldown-cmark",
  "schemars",
  "serde",
