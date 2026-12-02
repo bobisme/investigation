@@ -182,6 +182,9 @@ impl<'a> Report<'_, 'a> {
         written: &mut Vec<(String, Block)>,
     ) {
         let label = self.label(conclusion);
+        if !several {
+            self.lone.insert(conclusion.header.id);
+        }
         let heading = match (several, self.findings) {
             (true, _) => label.as_str(),
             (false, true) => "Finding",

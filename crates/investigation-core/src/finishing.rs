@@ -56,9 +56,11 @@ pub enum FinishingStepKind {
     AlternativeOpen,
     /// An answer records nothing that would change it.
     ChangeConditionMissing,
-    /// An answer needs review or is disputed.
+    /// An answer or a choice needs review or is disputed.
     AnswerNeedsReview,
-    /// An accepted choice has an unresolved hard-criterion cell.
+    /// An accepted choice has an unresolved hard-criterion cell, or a
+    /// proposed one answers a question where a hard criterion is unknown
+    /// for every option.
     HardCriterionUnknown,
     /// An answer is not validated, or a choice is not accepted.
     AnswerNotReviewed,
@@ -91,6 +93,14 @@ impl FinishingStepKind {
     }
 }
 
+/// The case's material work: the revisions whose presence makes `case
+/// close` ask for a retrospective, and so step 8. A report counts step 8
+/// only when its audience sees some of them, or an answer still to review
+/// (bn-hs4l).
+pub fn material_work(state: &State, case_id: Id) -> Vec<RevisionRef> {
+    crate::retrospective_ops::material_revisions(state, case_id)
+}
+
 /// The finishing step kind of a gap rule, for a rule this module emits or
 /// maps; `None` for any other rule.
 pub fn step_kind(rule_id: &str) -> Option<FinishingStepKind> {
@@ -99,7 +109,9 @@ pub fn step_kind(rule_id: &str) -> Option<FinishingStepKind> {
         RIVALS | CONTRADICTED => FinishingStepKind::AlternativeOpen,
         NOTHING_WOULD_CHANGE => FinishingStepKind::ChangeConditionMissing,
         "freshness.needs_review" | "conclusion.disputed" => FinishingStepKind::AnswerNeedsReview,
-        "decision.accepted_with_unresolved_hard_cell" => FinishingStepKind::HardCriterionUnknown,
+        "decision.accepted_with_unresolved_hard_cell" | HARD_CELL_UNKNOWN | HARD_CELL_MISSING => {
+            FinishingStepKind::HardCriterionUnknown
+        }
         CANDIDATE | REVIEW_READY | DECISION_PROPOSED => FinishingStepKind::AnswerNotReviewed,
         QUESTION_OPEN => FinishingStepKind::QuestionOpen,
         RETROSPECTIVE => FinishingStepKind::RetrospectiveMissing,
@@ -127,6 +139,8 @@ const DECISION_PROPOSED: &str = "decision.proposed_not_accepted";
 const QUESTION_OPEN: &str = "question.answer_recorded_but_open";
 const RETROSPECTIVE: &str = "case.ready_to_close_without_retrospective";
 const CLOSE: &str = "case.answered_not_closed";
+const HARD_CELL_UNKNOWN: &str = "decision.hard_criterion_cell_unknown";
+const HARD_CELL_MISSING: &str = "decision.hard_criterion_cell_missing";
 
 /// Where a case stands on the way to a final answer.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, JsonSchema)]
@@ -382,6 +396,9 @@ pub const REV_ID: &str = "REV_ID";
 pub const RETRO_ID: &str = "RETRO_ID";
 const NAME: &str = "NAME";
 const DISPOSITION: &str = "DISPOSITION";
+/// How an option fares against a criterion: meets, fails, partially_meets,
+/// unknown or not_applicable.
+const OUTCOME: &str = "OUTCOME";
 
 fn command(argv: &[&str], purpose: &str) -> FinishingCommand {
     let placeholders = [
@@ -393,6 +410,7 @@ fn command(argv: &[&str], purpose: &str) -> FinishingCommand {
         RETRO_ID,
         NAME,
         DISPOSITION,
+        OUTCOME,
     ];
     let mut fill = Vec::new();
     for word in argv {
@@ -476,6 +494,8 @@ struct Case<'a> {
     open_inquiries: Vec<(RevisionRef, BTreeSet<Id>)>,
     /// Gaps of other rules by (rule, first subject).
     mapped: BTreeMap<(&'a str, Id), &'a Gap>,
+    /// The hard-criterion cells the gap rules report as missing or unknown.
+    hard_cells: Vec<&'a Gap>,
 }
 
 impl<'a> Case<'a> {
@@ -556,6 +576,10 @@ impl<'a> Case<'a> {
             })
             .filter_map(|gap| Some(((gap.rule_id.as_str(), gap.subject_refs.first()?.id), gap)))
             .collect();
+        let hard_cells = gaps
+            .iter()
+            .filter(|gap| matches!(gap.rule_id.as_str(), HARD_CELL_UNKNOWN | HARD_CELL_MISSING))
+            .collect();
         Self {
             state,
             case,
@@ -567,6 +591,7 @@ impl<'a> Case<'a> {
             assessments,
             open_inquiries,
             mapped,
+            hard_cells,
         }
     }
 
@@ -959,6 +984,7 @@ impl Case<'_> {
                 promoted: lifecycle_of(decision) == "accepted",
             });
         }
+        self.hard_unknown_steps(steps);
 
         // 2. Hypotheses every current assessment contradicts, still live.
         // An answer that names one waits for it: disposing it after review
@@ -1425,6 +1451,177 @@ impl Case<'_> {
         });
     }
 
+    /// Step 5 for proposed choices: a hard criterion that no option is
+    /// known to meet or fail, on a question a proposed decision answers.
+    /// One step per criterion, naming the decisions it holds up; it maps
+    /// the cell gaps the comparison rules already emit, so it adds no gap.
+    /// The decision's acceptance does not wait for it: a choice may be
+    /// accepted on conditions, and the accepted one then has its own step.
+    fn hard_unknown_steps(&self, steps: &mut Vec<Draft>) {
+        let proposed: Vec<&Record> = self
+            .decisions
+            .iter()
+            .copied()
+            .filter(|decision| lifecycle_of(decision) == "proposed")
+            .collect();
+        if proposed.is_empty() {
+            return;
+        }
+        // Each unresolved cell by criterion: its option, its comparison
+        // when one is recorded, and the gap that reports it.
+        let mut by_criterion: BTreeMap<Id, Vec<Cell<'_>>> = BTreeMap::new();
+        for gap in &self.hard_cells {
+            let (criterion, option, comparison) = if gap.rule_id == HARD_CELL_UNKNOWN {
+                let Some(comparison) = gap
+                    .subject_refs
+                    .first()
+                    .and_then(|reference| self.state.current(reference.id))
+                else {
+                    continue;
+                };
+                let (Some(option), Some(criterion)) = (
+                    exact_ref(field(&comparison.body, "option_ref")),
+                    exact_ref(field(&comparison.body, "criterion_ref")),
+                ) else {
+                    continue;
+                };
+                (criterion, option, Some(comparison.reference()))
+            } else {
+                let [option, criterion] = gap.subject_refs[..] else {
+                    continue;
+                };
+                (criterion, option, None)
+            };
+            by_criterion
+                .entry(criterion.id)
+                .or_default()
+                .push((option, comparison, gap));
+        }
+        for (criterion_id, cells) in by_criterion {
+            let Some(criterion) = self.state.current(criterion_id) else {
+                continue;
+            };
+            // Some option known to meet or fail it settles nothing for the
+            // others, but the criterion is then not unknown for every option.
+            let known = self.records.iter().any(|record| {
+                record.header.id.kind() == Kind::Comparison
+                    && !is_retracted(&record.body)
+                    && exact_ref(field(&record.body, "criterion_ref"))
+                        .is_some_and(|reference| reference.id == criterion_id)
+                    && field(&record.body, "outcome").and_then(Value::as_str) != Some("unknown")
+                    && exact_ref(field(&record.body, "option_ref"))
+                        .and_then(|reference| self.state.current(reference.id))
+                        .is_some_and(|option| {
+                            !matches!(
+                                lifecycle_of(option),
+                                "ruled_out" | "withdrawn" | "superseded"
+                            )
+                        })
+            });
+            if known {
+                continue;
+            }
+            let body = content(&criterion.body);
+            let question = exact_ref(field(body, "question_ref"))
+                .or_else(|| {
+                    field(body, "scope").and_then(|scope| exact_ref(field(scope, "question_ref")))
+                })
+                .map(|reference| reference.id);
+            let held: Vec<RevisionRef> = proposed
+                .iter()
+                .filter(|decision| {
+                    question.is_none()
+                        || exact_ref(field(content(&decision.body), "question_ref"))
+                            .map(|reference| reference.id)
+                            == question
+                })
+                .map(|decision| decision.reference())
+                .collect();
+            if held.is_empty() {
+                continue;
+            }
+            let target = criterion_id.to_string();
+            let commands = cells
+                .iter()
+                .map(|(option, comparison, _)| {
+                    let option = option.id.to_string();
+                    match comparison {
+                        Some(comparison) => command(
+                            &[
+                                "comparison",
+                                "revise",
+                                &comparison.id.to_string(),
+                                "--reason",
+                                WHY,
+                                "--outcome",
+                                OUTCOME,
+                                "--rationale",
+                                TEXT,
+                            ],
+                            &format!(
+                                "Record how option {option} fares against hard criterion {target}: \
+                                 add `--evidence` with the observation that measures it, or judge \
+                                 the option on what is recorded."
+                            ),
+                        ),
+                        None => command(
+                            &[
+                                "option",
+                                "compare",
+                                &option,
+                                "--criterion",
+                                &target,
+                                "--outcome",
+                                OUTCOME,
+                                "--reason",
+                                WHY,
+                            ],
+                            &format!(
+                                "Compare option {option} against hard criterion {target}: add \
+                                 `--evidence` with the observation that measures it, or judge the \
+                                 option on what is recorded."
+                            ),
+                        ),
+                    }
+                })
+                .collect();
+            let (_, _, first) = cells[0];
+            let rule_id = if first.rule_id == HARD_CELL_UNKNOWN {
+                HARD_CELL_UNKNOWN
+            } else {
+                HARD_CELL_MISSING
+            };
+            let mut subject_refs = vec![criterion.reference()];
+            subject_refs.extend(held.iter().copied());
+            steps.push(Draft {
+                step: FinishingStepKind::HardCriterionUnknown,
+                rule_id,
+                mapped: true,
+                ready: true,
+                waits_for: None,
+                open_inquiries: vec![],
+                subject_refs,
+                gap_subjects: first.subject_refs.clone(),
+                summary: format!(
+                    "Hard criterion {target} is unknown for every option of {}: an unknown result \
+                     is not a pass. Record the measurement each option needs, or judge each \
+                     option against it.",
+                    alternatives_text(&held)
+                ),
+                reason: first.reason.clone(),
+                operation: if comparison_recorded(&cells) {
+                    "comparison.revise"
+                } else {
+                    "comparison.add"
+                },
+                unresolved: vec![],
+                commands,
+                creation_sequence: criterion.header.acceptance_sequence,
+                sort: self.key(criterion_id),
+            });
+        }
+    }
+
     /// Step 4 on `record`, from the freshness and dispute gaps.
     fn needs_review_step(
         &self,
@@ -1493,6 +1690,17 @@ fn kind_word(id: Id) -> &'static str {
         Kind::Decision => "Decision",
         _ => "Conclusion",
     }
+}
+
+/// One unresolved hard-criterion cell: its option, its comparison when one
+/// is recorded, and the gap that reports it.
+type Cell<'g> = (RevisionRef, Option<RevisionRef>, &'g Gap);
+
+/// Whether the first unresolved cell has a comparison to revise.
+fn comparison_recorded(cells: &[Cell<'_>]) -> bool {
+    cells
+        .first()
+        .is_some_and(|(_, comparison, _)| comparison.is_some())
 }
 
 /// A step another rule reports.

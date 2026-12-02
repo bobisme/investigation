@@ -1,0 +1,9 @@
+--require-final: The case is not closed, so the export would be a draft, and --require-final asks for a final one. Nothing was written.
+Draft. 5 steps stand between this and a final answer:
+1. One alternative is still open: A leak elsewhere exhausted the pool.
+2. The answer has not been reviewed.
+3. The question is still open.
+4. No retrospective is recorded.
+5. The case is not closed.
+Next step: settle the open alternative, by ruling it out with its evidence or keeping it with a reason. `investigation --case CASE next` prints the command.
+Retry or inspect with investigation --workspace WORKSPACE --case CASE export --kind case-report --audience internal

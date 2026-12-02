@@ -92,7 +92,12 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// the ruling (its evidence is still cited).
 /// v13 (bn-3m2y): a question is printed with its whole wording, never cut
 /// to a title, wherever the body names it ("Answers", Open questions).
-pub const VERSION: &str = "inv.export.case-report.v13";
+/// v14: the draft banner (bn-hs4l, ADR 0028 item 8): a case that is
+/// not closed opens with "**Draft.** N steps stand between this and a final
+/// answer:", one numbered line per kind of finishing step `next` lists for
+/// the snapshot, and "Next step:"; a step about a withheld record is not
+/// counted.
+pub const VERSION: &str = "inv.export.case-report.v14";
 
 /// The report's file name.
 pub const FILE: &str = "case-report.md";

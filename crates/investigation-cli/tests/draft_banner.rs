@@ -1,0 +1,701 @@
+//! bn-hs4l (ADR 0028 item 8): a report states its own readiness. A case that
+//! is not closed opens with "**Draft.** N steps stand between this and a
+//! final answer:", one numbered line per kind of step `next` lists for the
+//! same snapshot, and "Next step:"; a closed case reads "**Final.**", with
+//! whatever outcome. A step about a record the audience may not see is
+//! neither counted nor listed. `export` prints the status on stdout, and
+//! `--require-final` refuses a draft and writes nothing. Each run logs its
+//! command and output; `cargo test --test draft_banner -- --nocapture` shows
+//! them.
+
+use std::{
+    collections::BTreeMap,
+    path::Path,
+    process::{Command, Stdio},
+};
+
+use serde_json::{Value, json};
+
+const ACTOR: &str = "agent:investigator";
+
+const POOL_LOG: &str = "\
+12:00:01 pool: checkout conn-7 for job 41
+12:00:01 job 41: awaiting callback
+12:00:31 pool: wait timeout, 0 free connections
+12:00:45 job 41: callback received, conn-7 released
+";
+
+fn run(cwd: &Path, args: &[&str], stdin: Option<&str>) -> (i32, String, String) {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_investigation"))
+        .current_dir(cwd)
+        .env_remove("AGENT")
+        .env_remove("FORMAT")
+        .env_remove("INVESTIGATION_SESSION")
+        .args(args)
+        .stdin(if stdin.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    if let Some(text) = stdin {
+        use std::io::Write as _;
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(text.as_bytes())
+            .unwrap();
+    }
+    let output = child.wait_with_output().unwrap();
+    let code = output.status.code().unwrap_or(-1);
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    println!("$ investigation {}", args.join(" "));
+    println!("  exit {code}");
+    for line in stdout.lines().chain(stderr.lines()) {
+        println!("  {line}");
+    }
+    (code, stdout, stderr)
+}
+
+fn args<'a>(workspace: &'a str, args: &[&'a str]) -> Vec<&'a str> {
+    [&["--workspace", workspace, "--actor", ACTOR], args].concat()
+}
+
+fn text(cwd: &Path, workspace: &str, words: &[&str]) -> String {
+    let words = args(workspace, words);
+    let (code, stdout, stderr) = run(cwd, &words, None);
+    assert_eq!(code, 0, "{words:?}\n{stdout}\n{stderr}");
+    stdout
+}
+
+fn json_of(cwd: &Path, workspace: &str, words: &[&str]) -> Value {
+    let mut words = args(workspace, words);
+    words.extend(["--format", "json"]);
+    let (code, stdout, stderr) = run(cwd, &words, None);
+    assert_eq!(code, 0, "{words:?}\n{stdout}\n{stderr}");
+    serde_json::from_str(&stdout).unwrap_or_else(|error| panic!("{error}: {stdout}"))
+}
+
+fn batch(cwd: &Path, lines: &str) -> Value {
+    let words = args("casework", &["--format", "json", "batch", "-"]);
+    let (code, stdout, stderr) = run(cwd, &words, Some(lines));
+    assert_eq!(code, 0, "{lines}\n{stdout}\n{stderr}");
+    serde_json::from_str(&stdout).unwrap()
+}
+
+fn ids(receipt: &Value) -> BTreeMap<String, String> {
+    receipt["items"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(label, id)| (label.clone(), id.as_str().unwrap().to_owned()))
+        .collect()
+}
+
+/// The pool case of bn-3n92 with a conclusion that confirms h1 and leaves
+/// h2 to be named: the IDs by label, and the case ID.
+fn pool(cwd: &Path) -> (BTreeMap<String, String>, String) {
+    std::fs::write(cwd.join("pool.log"), POOL_LOG).unwrap();
+    let (code, stdout, stderr) = run(
+        cwd,
+        &[
+            "start",
+            "What held the connection?",
+            "--attach",
+            "./pool.log",
+            "--actor",
+            ACTOR,
+        ],
+        None,
+    );
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let source = json_of(cwd, "casework", &["source", "list"])["sources"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let receipt = batch(
+        cwd,
+        &format!(
+            "\
+o1: observation add 'Job 41 held conn-7 while it awaited a callback' --source {source} --lines 1-2
+o2: observation add 'The pool then ran out of connections' --source {source} --lines 3
+o3: observation add 'Job 41 released conn-7 only when the callback arrived' --source {source} --lines 4
+h1: hypothesis add 'The callback wait held the only connection' \\
+    --falsifier 'A free connection during the wait'
+h2: hypothesis add 'A leak elsewhere exhausted the pool'
+a1: assessment add @h1 --relation supports --evidence @o1 --evidence @o2 --evidence @o3 \\
+    --reason 'The timeout falls inside the held checkout'
+a2: assessment add @h2 --relation contradicts --evidence @o3 \\
+    --reason 'conn-7 came back when the callback arrived, so nothing leaked'
+c1: conclusion add 'The callback wait held the connection' \\
+    --support @o1 --support @o2 --support @o3 --scope 'This log' --caveat 'One job in one log' \\
+    --confirms @h1
+"
+        ),
+    );
+    let case = json_of(cwd, "casework", &["brief"])["case"]["id"]
+        .as_str()
+        .map(str::to_owned)
+        .unwrap_or_else(|| receipt["case_id"].as_str().unwrap().to_owned());
+    (ids(&receipt), case)
+}
+
+/// The kinds of `next`'s finishing steps, each once, in order.
+fn next_kinds(cwd: &Path, workspace: &str) -> Vec<String> {
+    let next = json_of(cwd, workspace, &["next"]);
+    let mut kinds: Vec<String> = next["finishing"]["steps"]
+        .as_array()
+        .map(|steps| {
+            steps
+                .iter()
+                .map(|step| step["step"].as_str().unwrap().to_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    kinds.dedup();
+    kinds
+}
+
+/// Words the banner line of each kind of step contains.
+fn words_of(kind: &str) -> &'static [&'static str] {
+    match kind {
+        "reasoning_missing" => &["no recorded reasoning"],
+        "alternative_open" => &["still open: "],
+        "change_condition_missing" => &["nothing that would change"],
+        "answer_needs_review" => &["need", "review", "disputed"],
+        "hard_criterion_unknown" => &["hard criteri", "unknown"],
+        "answer_not_reviewed" => &["not been reviewed", "not accepted"],
+        "question_open" => &["question", "still open."],
+        "retrospective_missing" => &["No retrospective is recorded."],
+        "case_not_closed" => &["The case is not closed."],
+        other => panic!("unknown step kind {other}"),
+    }
+}
+
+/// The numbered lines of a report's draft banner.
+fn banner(report: &str) -> Vec<String> {
+    report
+        .lines()
+        .skip_while(|line| !line.starts_with("**Draft.**"))
+        .skip(1)
+        .take_while(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The banner of `report` lists exactly the kinds of step `next` lists, one
+/// line each, in the same order.
+fn assert_banner_is_next(report: &str, kinds: &[String]) {
+    let lines = banner(report);
+    assert_eq!(lines.len(), kinds.len(), "{kinds:?}\n{}", lines.join("\n"));
+    let head = report
+        .lines()
+        .find(|line| line.starts_with("**Draft.**"))
+        .unwrap();
+    let count = kinds.len();
+    assert!(
+        head.starts_with(&format!(
+            "**Draft.** {count} step{} {} between this and a final ",
+            if count == 1 { "" } else { "s" },
+            if count == 1 { "stands" } else { "stand" }
+        )),
+        "{head}"
+    );
+    for (index, (line, kind)) in lines.iter().zip(kinds).enumerate() {
+        assert!(line.starts_with(&format!("{}. ", index + 1)), "{line}");
+        assert!(
+            words_of(kind).iter().any(|words| line.contains(words)),
+            "{kind}: {line}"
+        );
+    }
+}
+
+fn export(cwd: &Path, workspace: &str, kind: &str, audience: &str, out: &str) -> (String, String) {
+    let stdout = text(
+        cwd,
+        workspace,
+        &[
+            "export",
+            "--kind",
+            kind,
+            "--audience",
+            audience,
+            "--out",
+            out,
+        ],
+    );
+    let report = std::fs::read_to_string(cwd.join(out).join(format!("{kind}.md"))).unwrap();
+    (report, stdout)
+}
+
+/// The body before the appendix, with the case ID as `CASE` and the
+/// closing day as `DAY`.
+fn body(report: &str, case: &str) -> String {
+    let body = report
+        .split("\n## Appendix: records and verification\n")
+        .next()
+        .unwrap()
+        .replace(case, "CASE");
+    let mut shown = String::new();
+    for line in body.lines() {
+        match line.split_once(" on 20") {
+            Some((head, _)) if line.starts_with("**Final.** ") => {
+                shown.push_str(head);
+                shown.push_str(" on DAY.");
+            }
+            _ => shown.push_str(line),
+        }
+        shown.push('\n');
+    }
+    shown
+}
+
+/// `text` equals the golden `name` under `fixtures/report-goldens/pool/`.
+/// `INVESTIGATION_BLESS_REPORT_GOLDENS=1` rewrites it.
+fn assert_golden(name: &str, text: &str) {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/report-goldens/pool")
+        .join(name);
+    if std::env::var_os("INVESTIGATION_BLESS_REPORT_GOLDENS").is_some() {
+        std::fs::write(&path, text).unwrap();
+        return;
+    }
+    let expected = std::fs::read_to_string(&path)
+        .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    assert_eq!(
+        expected,
+        text,
+        "{} differs; INVESTIGATION_BLESS_REPORT_GOLDENS=1 rewrites it",
+        path.display()
+    );
+}
+
+/// DONE WHEN of bn-hs4l: the pool case's draft report lists exactly the
+/// steps `next` lists at each stage (conclusion only, reviewed, question
+/// resolved), and the closed one reads Final. Each stage's report body is a
+/// golden.
+#[test]
+fn the_pool_case_report_lists_the_steps_next_lists_at_each_stage() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (ids, case) = pool(cwd);
+    let id = |label: &str| ids[label].clone();
+    let stage = |name: &str, out: &str| {
+        let kinds = next_kinds(cwd, "casework");
+        let (report, stdout) = export(cwd, "casework", "case-report", "internal", out);
+        if kinds.is_empty() {
+            assert!(report.contains("\n**Final.** "), "{report}");
+            assert!(stdout.contains("\nFinal. "), "{stdout}");
+        } else {
+            assert_banner_is_next(&report, &kinds);
+            let head = report
+                .lines()
+                .find(|line| line.starts_with("**Draft.**"))
+                .unwrap();
+            assert!(
+                stdout.contains(&format!(
+                    "\n{}",
+                    head.replace("**", "").trim_end_matches(':')
+                )),
+                "{stdout}"
+            );
+        }
+        assert_golden(name, &body(&report, &case));
+        kinds
+    };
+
+    // 1. The conclusion alone.
+    let kinds = stage("stage-1-conclusion.case-report-body.md", "report-1");
+    assert_eq!(
+        kinds,
+        [
+            "alternative_open",
+            "answer_not_reviewed",
+            "question_open",
+            "retrospective_missing",
+            "case_not_closed"
+        ]
+    );
+
+    // 2. Rival named and ruled out, the answer reviewed and validated.
+    text(
+        cwd,
+        "casework",
+        &[
+            "conclusion",
+            "amend",
+            &id("c1"),
+            "--confirms",
+            &id("h1"),
+            "--rules-out",
+            &id("h2"),
+            "--reason",
+            "The release line rules out the leak",
+        ],
+    );
+    text(
+        cwd,
+        "casework",
+        &[
+            "hypothesis",
+            "dispose",
+            &id("h2"),
+            "--lifecycle",
+            "rejected_within_scope",
+            "--reason",
+            "conn-7 came back",
+            "--evidence",
+            &id("o3"),
+        ],
+    );
+    text(
+        cwd,
+        "casework",
+        &["conclusion", "request-review", &id("c1")],
+    );
+    let review = json_of(
+        cwd,
+        "casework",
+        &[
+            "review",
+            "submit",
+            &id("c1"),
+            "--verdict",
+            "supports",
+            "--method",
+            "Re-read the log",
+            "--isolation",
+            "same_session_self_review",
+        ],
+    );
+    let review = review["created"][0]["id"].as_str().unwrap().to_owned();
+    text(
+        cwd,
+        "casework",
+        &["conclusion", "validate", &id("c1"), "--review", &review],
+    );
+    let kinds = stage("stage-2-reviewed.case-report-body.md", "report-2");
+    assert_eq!(
+        kinds,
+        ["question_open", "retrospective_missing", "case_not_closed"]
+    );
+
+    // 3. The question resolved with the answer.
+    text(
+        cwd,
+        "casework",
+        &[
+            "question",
+            "resolve",
+            "--answer",
+            "The callback wait held conn-7",
+            "--evidence",
+            &id("c1"),
+        ],
+    );
+    let kinds = stage("stage-3-resolved.case-report-body.md", "report-3");
+    assert_eq!(kinds, ["retrospective_missing", "case_not_closed"]);
+
+    // 4. Closed: Final, and --require-final writes it.
+    let retrospective = json_of(
+        cwd,
+        "casework",
+        &[
+            "retrospective",
+            "record",
+            "--method",
+            "Log tracing",
+            "--worked",
+            "Read the log line by line",
+            "--none-misled",
+            "Nothing misled; one log",
+            "--costs",
+            "Ten minutes",
+            "--no-lesson-reason",
+            "One log of one job",
+        ],
+    );
+    let retrospective = retrospective["created"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    text(
+        cwd,
+        "casework",
+        &[
+            "case",
+            "close",
+            "--outcome",
+            "answered",
+            "--reason",
+            "The callback wait held the connection",
+            "--retrospective-ref",
+            &retrospective,
+        ],
+    );
+    let kinds = stage("stage-4-closed.case-report-body.md", "report-4");
+    assert!(kinds.is_empty());
+    text(
+        cwd,
+        "casework",
+        &[
+            "export",
+            "--kind",
+            "case-report",
+            "--audience",
+            "internal",
+            "--out",
+            "final",
+            "--require-final",
+        ],
+    );
+    assert!(cwd.join("final/case-report.md").is_file());
+}
+
+/// `--require-final` on a draft: exit 5, the steps listed, nothing written,
+/// for every report kind.
+#[test]
+fn require_final_refuses_a_draft_and_writes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (_, case) = pool(cwd);
+    for kind in ["case-report", "analysis-report", "decision-record"] {
+        let out = format!("refused-{kind}");
+        let words = args(
+            "casework",
+            &[
+                "export",
+                "--kind",
+                kind,
+                "--audience",
+                "internal",
+                "--out",
+                &out,
+                "--require-final",
+            ],
+        );
+        let (code, stdout, stderr) = run(cwd, &words, None);
+        assert_eq!(code, 5, "{stdout}\n{stderr}");
+        assert!(stdout.is_empty(), "{stdout}");
+        assert!(!cwd.join(&out).exists(), "nothing is written");
+        if kind == "case-report" {
+            let workspace = cwd.join("casework");
+            let shown = stderr
+                .replace(&workspace.to_string_lossy().into_owned(), "WORKSPACE")
+                .replace(&case, "CASE");
+            assert_golden("require-final-refusal.txt", &shown);
+        }
+        assert!(
+            stderr.starts_with(
+                "--require-final: The case is not closed, so the export would be a draft, and \
+                 --require-final asks for a final one. Nothing was written.\nDraft. 5 steps \
+                 stand between this and a final "
+            ),
+            "{stderr}"
+        );
+    }
+}
+
+/// A case closed as inconclusive or abandoned reads Final with that
+/// outcome, not Draft.
+#[test]
+fn an_inconclusive_or_abandoned_close_reads_final() {
+    for outcome in ["inconclusive", "abandoned"] {
+        let dir = tempfile::tempdir().unwrap();
+        let cwd = dir.path();
+        let _ = pool(cwd);
+        let retrospective = json_of(
+            cwd,
+            "casework",
+            &[
+                "retrospective",
+                "record",
+                "--method",
+                "Log tracing",
+                "--worked",
+                "Little",
+                "--none-misled",
+                "Nothing misled",
+                "--costs",
+                "Ten minutes",
+                "--no-lesson-reason",
+                "A test case",
+            ],
+        );
+        let retrospective = retrospective["created"][0]["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        text(
+            cwd,
+            "casework",
+            &[
+                "case",
+                "close",
+                "--outcome",
+                outcome,
+                "--reason",
+                "Stopped here",
+                "--reopen-condition",
+                "A second log of the same job",
+                "--retrospective-ref",
+                &retrospective,
+            ],
+        );
+        for kind in ["case-report", "analysis-report", "decision-record"] {
+            let (report, _) = export(cwd, "casework", kind, "internal", &format!("{kind}-out"));
+            let phrase = if outcome == "inconclusive" {
+                "**Final.** Closed as inconclusive on "
+            } else {
+                "**Final.** Closed as abandoned on "
+            };
+            assert!(report.contains(phrase), "{outcome} {kind}:\n{report}");
+            assert!(!report.contains("**Draft."), "{report}");
+        }
+    }
+}
+
+/// A step about a record the audience may not see is neither counted nor
+/// listed: with the open rival restricted, the internal report drops its
+/// line and counts one step fewer; the restricted report keeps it.
+#[test]
+fn a_step_about_a_withheld_record_is_neither_counted_nor_listed() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (ids, case) = pool(cwd);
+    let rival = "A leak elsewhere exhausted the pool";
+    let (before, _) = export(cwd, "casework", "case-report", "internal", "before");
+    assert!(before.contains(&format!("One alternative is still open: {rival}")));
+    let command = json!({
+        "schema_version": "inv.command.v1",
+        "command_id": "raise-h2",
+        "case_id": case,
+        "actor": ACTOR,
+        "preconditions": [],
+        "operations": [{"op": "classification.raise", "payload": {
+            "subject_ref": {"id": ids["h2"], "revision": 1},
+            "level": "restricted",
+            "reason": "Names a customer's service."}}]
+    })
+    .to_string();
+    let words = args("casework", &["record", "--input", "-", "--format", "json"]);
+    let (code, stdout, stderr) = run(cwd, &words, Some(&command));
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+
+    let (internal, _) = export(cwd, "casework", "case-report", "internal", "internal");
+    assert!(!internal.contains(rival), "{internal}");
+    assert!(
+        internal.contains("**Draft.** 4 steps stand between this and a final answer:"),
+        "{internal}"
+    );
+    let (restricted, _) = export(cwd, "casework", "case-report", "restricted", "restricted");
+    assert!(
+        restricted.contains(&format!("One alternative is still open: {rival}")),
+        "{restricted}"
+    );
+    assert!(
+        restricted.contains("**Draft.** 5 steps stand between this and a final answer:"),
+        "{restricted}"
+    );
+}
+
+/// Every demo's reports list the kinds of step `next` lists; the choice
+/// demo's proposals, with a hard criterion unknown for every option, list
+/// that criterion (bn-hs4l, item 5).
+#[test]
+fn every_demo_report_lists_the_steps_next_lists() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    for scenario in ["debug", "performance", "research", "choice"] {
+        let (code, stdout, stderr) = run(cwd, &["demo", "--scenario", scenario, scenario], None);
+        assert_eq!(code, 0, "{stdout}\n{stderr}");
+        let kinds = next_kinds(cwd, scenario);
+        assert!(!kinds.is_empty(), "{scenario}");
+        for kind in ["case-report", "analysis-report", "decision-record"] {
+            let (report, _) = export(
+                cwd,
+                scenario,
+                kind,
+                "internal",
+                &format!("{scenario}-{kind}"),
+            );
+            assert_banner_is_next(&report, &kinds);
+            assert!(
+                report.contains("\nNext step: ") && report.contains(" next` prints the command."),
+                "{report}"
+            );
+        }
+        if scenario == "choice" {
+            assert!(kinds.contains(&"hard_criterion_unknown".to_owned()));
+            let (report, _) = export(cwd, scenario, "decision-record", "internal", "choice-again");
+            assert!(
+                report.contains(
+                    "A hard criterion is unknown for every option: No acknowledged job is lost. \
+                     An unknown result is not a pass."
+                ),
+                "{report}"
+            );
+            assert!(
+                report.contains(" steps stand between this and a final decision:"),
+                "{report}"
+            );
+            // The step gives one command per option; once one option is
+            // known to meet the criterion, it is no longer unknown for every
+            // option and the step goes.
+            let next = json_of(cwd, scenario, &["next"]);
+            let step = next["finishing"]["steps"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|step| step["step"] == "hard_criterion_unknown")
+                .unwrap()
+                .clone();
+            assert_eq!(
+                step["rule_id"], "decision.hard_criterion_cell_unknown",
+                "{step}"
+            );
+            let commands = step["commands"].as_array().unwrap();
+            assert_eq!(commands.len(), 3, "{step}");
+            let first: Vec<&str> = commands[0]["args"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|word| word.as_str().unwrap())
+                .collect();
+            assert_eq!(&first[..2], ["comparison", "revise"]);
+            assert_eq!(
+                commands[0]["fill"],
+                json!(["WHY", "OUTCOME", "TEXT"]),
+                "{step}"
+            );
+            let observations = json_of(cwd, scenario, &["observation", "list"]);
+            let observation = observations["records"][0]["id"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            text(
+                cwd,
+                scenario,
+                &[
+                    "comparison",
+                    "revise",
+                    first[2],
+                    "--evidence",
+                    &observation,
+                    "--reason",
+                    "A crash test showed no lost job",
+                    "--outcome",
+                    "meets",
+                    "--rationale",
+                    "Every acknowledged job survived the crash test",
+                ],
+            );
+            assert!(!next_kinds(cwd, scenario).contains(&"hard_criterion_unknown".to_owned()));
+        }
+    }
+}

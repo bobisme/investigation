@@ -16,6 +16,7 @@ Accepted with bn-2p6n, 2026-12-01. Carries the v3 rule-version bump that bn-1kgm
    | 3 | `change_condition_missing` | `conclusion.nothing_would_change_it` | `conclusion amend C --would-change …` |
    | 4 | `answer_needs_review` | `freshness.needs_review`, `conclusion.disputed` (existing) | `review submit` |
    | 5 | `hard_criterion_unknown` | `decision.accepted_with_unresolved_hard_cell` (existing) | the existing gap's command |
+   | 5 | `hard_criterion_unknown` | `decision.hard_criterion_cell_unknown`, `decision.hard_criterion_cell_missing` (existing), for a proposed decision on a question where a hard criterion is unknown for every option (bn-hs4l) | `comparison revise CMP --outcome OUTCOME …` or `option compare OPT --criterion CRIT --outcome OUTCOME …`, one per option |
    | 6 | `answer_not_reviewed` | `conclusion.candidate_not_in_review`, `conclusion.review_ready_not_validated`, `decision.proposed_not_accepted` | request review, `review submit`, `conclusion validate` / `decision accept` |
    | 7 | `question_open` | `question.answer_recorded_but_open` | `question resolve Q --answer … --evidence C` |
    | 8 | `retrospective_missing` | `case.ready_to_close_without_retrospective` | `retrospective draft`, `retrospective record …` |
@@ -46,4 +47,4 @@ Accepted with bn-2p6n, 2026-12-01. Carries the v3 rule-version bump that bn-1kgm
 - The vault renderer is `inv.vault-renderer.v33` (no new layout).
 - Method packs may trigger on the finishing rules (`GAP_RULE_TRIGGERS`).
 - `investigation-view`'s plain gap wording (`names.rs`) gains the new rules.
-- The draft banner (bn-hs4l) reads `finishing.steps` and needs no rules of its own.
+- The draft banner (bn-hs4l) reads `finishing.steps` and needs no rules of its own. It added one case to step 5 (2026-12-02): a proposed decision on a question where a hard criterion is unknown for every option is held up by that criterion, as ADR 0028 item 8 lists it. The step maps the existing cell gaps, so the gap inventory and `slice-gaps.v3` do not change, and the decision's acceptance does not wait for it: a choice may be accepted on conditions, and an accepted one keeps its own step.

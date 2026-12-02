@@ -1,0 +1,38 @@
+# What held the connection?
+
+**Final.** Closed as answered on DAY.
+
+## Answer
+
+**The callback wait held the connection.** Validated: a review accepted it on the recorded evidence. Reviewed once: a self-review in the same session (low independence).
+- Scope: This log. Significance: not recorded.
+
+## Why
+
+- Confirmed explanation: The callback wait held the only connection.
+- Reasoning: The timeout falls inside the held checkout.
+
+## Evidence
+
+Job 41 held conn-7 while it awaited a callback. `pool.log` lines 1–2, quote verified:
+```text
+12:00:01 pool: checkout conn-7 for job 41
+12:00:01 job 41: awaiting callback
+```
+The pool then ran out of connections. `pool.log` line 3, quote verified:
+```text
+12:00:31 pool: wait timeout, 0 free connections
+```
+Job 41 released conn-7 only when the callback arrived. `pool.log` line 4, quote verified:
+```text
+12:00:45 job 41: callback received, conn-7 released
+```
+
+## Alternatives considered
+
+A leak elsewhere exhausted the pool. **Ruled out** within this scope: conn-7 came back. Evidence: `pool.log` line 4, quoted above.
+
+## Caveats and what would change this
+
+- Caveat: One job in one log.
+- Would change it: A free connection during the wait.

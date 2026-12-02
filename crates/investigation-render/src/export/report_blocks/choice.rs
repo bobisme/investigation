@@ -132,6 +132,9 @@ impl<'a> Report<'_, 'a> {
     /// repeated: one line says which parts are the same as which choice.
     fn choice_block(&mut self, decision: &'a Record, several: bool, written: &mut Vec<Parts>) {
         let label = self.label(decision);
+        if !several {
+            self.lone.insert(decision.header.id);
+        }
         self.plain_heading(if several { &label } else { "Choice" });
         self.choice_head(decision);
         let question = question_of(decision).and_then(|id| self.shown(id));
@@ -289,7 +292,7 @@ impl<'a> Report<'_, 'a> {
 
     /// Why a decision needs review, in words, when it does: "Recovery time
     /// after acknowledged enqueue changed after it was written".
-    fn stale_cause(&self, decision: &Record) -> Option<String> {
+    pub(super) fn stale_cause(&self, decision: &Record) -> Option<String> {
         let effective = self.input.notes.effective(decision)?;
         if effective.freshness == Freshness::Current {
             return None;

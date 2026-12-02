@@ -383,6 +383,10 @@ pub struct ExportInput<'a> {
     pub(crate) omissions: &'a Omissions,
     /// The files the kind copied byte for byte; see [`Self::copied_verbatim`].
     pub(crate) verbatim: &'a Verbatim,
+    /// `next`'s finishing steps on the pinned snapshot (`inv.finishing.v1`),
+    /// which a report's draft banner words (bn-hs4l); `None` when they
+    /// could not be computed.
+    pub finishing: Option<&'a investigation_core::finishing::FinishingSteps>,
 }
 
 impl ExportInput<'_> {
@@ -838,6 +842,8 @@ pub fn plan_export_remap(
     let identity = remapper.identity();
     let omissions = Omissions::new();
     let verbatim = Verbatim::new();
+    let finishing =
+        investigation_core::finishing::case_finishing_steps(case.state(), case.case_id()).ok();
     let input = ExportInput {
         kind,
         audience,
@@ -850,6 +856,7 @@ pub fn plan_export_remap(
         citations: snapshot.citations(),
         omissions: &omissions,
         verbatim: &verbatim,
+        finishing: finishing.as_ref(),
     };
     let mut files = PlanBuilder::new(generation.clone());
     renderer.plan(&input, &mut files)?;

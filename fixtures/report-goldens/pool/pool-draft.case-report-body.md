@@ -1,6 +1,13 @@
 # What held the connection?
 
-**Draft.** The case is open; what follows may change.
+**Draft.** 5 steps stand between this and a final answer:
+1. One alternative is still open: A leak elsewhere exhausted the pool.
+2. The answer has not been reviewed.
+3. The question is still open.
+4. No retrospective is recorded.
+5. The case is not closed.
+
+Next step: settle the open alternative, by ruling it out with its evidence or keeping it with a reason. `investigation --case CASE next` prints the command.
 
 ## Answer
 

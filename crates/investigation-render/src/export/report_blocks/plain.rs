@@ -405,19 +405,13 @@ impl<'i, 'a> Report<'i, 'a> {
         }
     }
 
-    /// The status line of a case that is not closed.
-    ///
-    /// Hook for bn-hs4l: the draft banner of ADR 0028 item 8 ("**Draft.** N
-    /// steps stand between this and a final answer:", the numbered steps
-    /// from the finishing rules of bn-2p6n, and "Next step:") replaces this
-    /// one line. Everything after the status line stays as it is.
+    /// The status line of a case that is not closed: the draft banner of
+    /// ADR 0028 item 8 (bn-hs4l; see `banner.rs`). It is written when the
+    /// report finishes, so it names answers and choices by their labels.
     pub fn draft_banner(&mut self, status: &str) {
-        let state = vocab::phrase_or_word(Of::Case, status);
-        let _ = writeln!(
-            self.out,
-            "**Draft.** The case is {}; what follows may change.",
-            state.trim_end_matches('.').to_lowercase()
-        );
+        self.banner_at = Some(status.to_owned());
+        self.out.push_str(BANNER_MARK);
+        self.out.push('\n');
     }
 
     /// The case's own facts that are not its answer: decision relevance,

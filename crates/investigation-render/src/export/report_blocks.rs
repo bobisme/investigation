@@ -113,11 +113,16 @@ fn knowledge<T>(value: &Knowledge<T>, shown: impl Fn(&T) -> String) -> String {
 
 mod answer;
 mod appendix;
+mod banner;
 mod choice;
 mod finding;
 mod plain;
 
 pub(super) use appendix::Appendix;
+
+/// Where the draft banner goes until the report finishes: a line no
+/// recorded text can hold.
+const BANNER_MARK: &str = "\u{0}draft-banner\u{0}";
 
 /// One report being written: the input it may show and the text so far.
 pub(super) struct Report<'i, 'a> {
@@ -140,6 +145,13 @@ pub(super) struct Report<'i, 'a> {
     /// Whether the body is an analysis report's: "Finding" blocks with
     /// Measurements, Reproduce and Uncertainty parts (bn-3m2y).
     findings: bool,
+    /// The answers and choices shown under an unnumbered heading, which the
+    /// banner calls "the answer" or "the choice".
+    lone: BTreeSet<Id>,
+    /// The case's status word when a draft banner is to be written at
+    /// [`BANNER_MARK`], once the body has labelled every answer and choice
+    /// (bn-hs4l).
+    banner_at: Option<String>,
 }
 
 impl<'i, 'a> Report<'i, 'a> {
@@ -152,10 +164,16 @@ impl<'i, 'a> Report<'i, 'a> {
             quoted: BTreeSet::new(),
             evidenced: BTreeSet::new(),
             findings: false,
+            lone: BTreeSet::new(),
+            banner_at: None,
         }
     }
 
-    pub fn finish(self) -> String {
+    pub fn finish(mut self) -> String {
+        if let Some(status) = self.banner_at.take() {
+            let banner = self.banner_text(&status);
+            self.out = self.out.replacen(&format!("{BANNER_MARK}\n"), &banner, 1);
+        }
         self.out
     }
 

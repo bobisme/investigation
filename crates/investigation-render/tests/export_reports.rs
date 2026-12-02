@@ -325,8 +325,8 @@ fn assert_shape(plan: &ExportPlan, label: &str) {
     assert_eq!(
         plan.manifest().versions.renderer,
         match plan.kind().name {
-            "case-report" => "inv.export.case-report.v13",
-            _ => "inv.export.analysis-report.v6",
+            "case-report" => "inv.export.case-report.v14",
+            _ => "inv.export.analysis-report.v7",
         }
     );
     // Confidence and likelihood never share a line, let alone a sentence.
@@ -354,10 +354,17 @@ fn assert_shape(plan: &ExportPlan, label: &str) {
 /// recorded validation or acceptance that no longer holds is never shown
 /// on its own (bn-ug5e).
 fn assert_plain(report: &str, label: &str) {
-    let body = body(report);
+    // The draft banner's "Next step:" names the case in the `next` command
+    // it gives (ADR 0028 item 8); no other line names a record.
+    let named: String = body(report)
+        .lines()
+        .filter(|line| !line.starts_with("Next step: "))
+        .collect::<Vec<_>>()
+        .join("\n");
     for id in appendix_ids(report) {
-        assert!(!body.contains(&id), "{label}: the body names {id}");
+        assert!(!named.contains(&id), "{label}: the body names {id}");
     }
+    let body = body(report);
     assert!(!body.contains("sha256:"), "{label}: a digest in the body");
     for line in report.lines() {
         let Some(rest) = line.strip_prefix("- ") else {
@@ -891,9 +898,15 @@ fn an_inconclusive_case_says_so_with_its_reopen_condition() {
         )
         .created[0]
             .id;
+        let open_id = open.to_string();
         let open = text(&plan(&mut store, open, report, Audience::Internal));
+        // With no answer yet, the draft banner (bn-hs4l) says so and points
+        // at `next`.
         assert!(
-            open.contains("**Draft.** The case is open; what follows may change."),
+            open.contains(&format!(
+                "**Draft.** No answer is recorded yet; what follows may change.\n\nNext step: \
+                 `investigation --case {open_id} next` names it.\n"
+            )),
             "{open}"
         );
     }

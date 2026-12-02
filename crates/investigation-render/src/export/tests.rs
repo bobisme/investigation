@@ -48,6 +48,10 @@ fn export_planner_sources_have_no_filesystem_clock_or_randomness() {
             include_str!("report_blocks/finding.rs"),
         ),
         (
+            "export/report_blocks/banner.rs",
+            include_str!("report_blocks/banner.rs"),
+        ),
+        (
             "export/producer_bundle.rs",
             include_str!("producer_bundle.rs"),
         ),
@@ -121,6 +125,10 @@ fn no_export_source_reaches_the_network_a_process_or_a_model() {
         (
             "export/report_blocks/finding.rs",
             include_str!("report_blocks/finding.rs"),
+        ),
+        (
+            "export/report_blocks/banner.rs",
+            include_str!("report_blocks/banner.rs"),
         ),
         ("export/snapshot.rs", include_str!("snapshot.rs")),
         ("export/write.rs", include_str!("write.rs")),

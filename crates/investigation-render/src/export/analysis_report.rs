@@ -44,7 +44,12 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// measurements, Decisions in one line each and Open questions. Record IDs,
 /// typed fields and the snapshot move to the shared appendix. A question is
 /// printed with its whole wording.
-pub const VERSION: &str = "inv.export.analysis-report.v6";
+/// v7: the draft banner (bn-hs4l, ADR 0028 item 8): a case that is
+/// not closed opens with "**Draft.** N steps stand between this and a final
+/// answer:", one numbered line per kind of finishing step `next` lists for
+/// the snapshot, and "Next step:"; a step about a withheld record is not
+/// counted.
+pub const VERSION: &str = "inv.export.analysis-report.v7";
 
 /// The report's file name.
 pub const FILE: &str = "analysis-report.md";

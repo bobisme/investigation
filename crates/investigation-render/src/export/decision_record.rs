@@ -50,7 +50,12 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError, records::refs};
 /// cells under it, and Caveats and what would change this; then Earlier
 /// decisions and Open questions. Record IDs, revisions and the snapshot
 /// move to the shared appendix. No Pareto status is shown.
-pub const VERSION: &str = "inv.export.decision-record.v8";
+/// v9: the draft banner (bn-hs4l, ADR 0028 item 8): a case that is
+/// not closed opens with "**Draft.** N steps stand between this and a final
+/// decision:", one numbered line per kind of finishing step `next` lists for
+/// the snapshot, and "Next step:"; a step about a withheld record is not
+/// counted.
+pub const VERSION: &str = "inv.export.decision-record.v9";
 
 /// The record's file name.
 pub const FILE: &str = "decision-record.md";

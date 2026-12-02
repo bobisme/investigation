@@ -75,6 +75,9 @@ pub(crate) struct Args {
     /// Fail with the exact exclusions instead of writing an incomplete export.
     #[arg(long)]
     require_complete: bool,
+    /// Fail with the steps left instead of writing a draft: the case must be closed.
+    #[arg(long)]
+    require_final: bool,
     /// Replace record IDs and the snapshot with opaque ones for this export; always on for public.
     #[arg(long)]
     remap_ids: bool,
@@ -100,6 +103,12 @@ audiences and is left out for public. The exact records left out or caveated
 are listed only in this command's output, never in the export.
 --require-complete refuses instead. --snapshot pins an earlier verified head;
 disclosure still follows today's classifications.
+
+A case-report, analysis-report or decision-record opens with its status: a
+closed case reads Final, any other Draft with the steps that stand
+between it and a final answer, the steps `next` names, and the output's
+first lines repeat it. --require-final refuses a case that is not closed
+and lists those steps instead of writing anything.
 
 Record IDs are short and carry no time, but they are the case's own, and a
 journal sequence tells how many events a case holds. A public export, and any
@@ -276,6 +285,19 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
             }
         },
     )?;
+    let banner = report_banner(&plan);
+    if args.require_final {
+        let closed = snapshot
+            .case()
+            .state()
+            .current(case)
+            .and_then(|record| record.body.get("lifecycle"))
+            .and_then(Value::as_str)
+            == Some("closed");
+        if !closed {
+            return Err(not_final(&banner).with_argv(retry.clone()));
+        }
+    }
     if args.require_complete && !plan.complete() {
         let error = ExportError::Incomplete {
             exclusions: plan.exclusions().to_vec(),
@@ -335,6 +357,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         "latest_snapshot": snapshot.latest(),
         "publisher_receipt": receipt_json(&plan),
         "id_map": args.id_map.as_deref().map(|file| file.to_string_lossy().into_owned()),
+        "status": banner.first(),
         "next": [{"kind": "local_read", "argv": next_argv}],
     });
     let canonical = plan.identifiers().canonical_snapshot();
@@ -347,6 +370,12 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         canonical.sequence,
         written.files
     );
+    if let Some(status) = banner.first() {
+        let _ = write!(text, "\n{}", status.trim_end_matches(':'));
+        if let Some(next) = banner.iter().find(|line| line.starts_with("Next step: ")) {
+            let _ = write!(text, "; {next}");
+        }
+    }
     if plan.identifiers().mode() == IdentifierMode::Remapped {
         let _ = write!(
             text,
@@ -390,6 +419,48 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         display_argv(&next_argv)
     );
     Ok(Output::success("exported", value, text))
+}
+
+/// The status of a report kind's main file, as plain text: its "Final." or
+/// "Draft." line, then the numbered steps and the "Next step:" line of a
+/// draft banner (ADR 0028 item 8). Empty for a kind without one.
+fn report_banner(plan: &ExportPlan) -> Vec<String> {
+    let main = format!("{}.md", plan.manifest().kind);
+    let Some(entry) = plan.files().entry(&main) else {
+        return Vec::new();
+    };
+    let text = String::from_utf8_lossy(entry.content());
+    let mut lines = text
+        .lines()
+        .skip_while(|line| !(line.starts_with("**Draft.**") || line.starts_with("**Final.**")));
+    let Some(first) = lines.next() else {
+        return Vec::new();
+    };
+    let mut banner = vec![first.replace("**", "")];
+    if first.starts_with("**Draft.**") {
+        for line in lines.take_while(|line| !line.starts_with('#')) {
+            let numbered = line
+                .split_once(". ")
+                .is_some_and(|(number, _)| number.parse::<u32>().is_ok());
+            if numbered || line.starts_with("Next step: ") {
+                banner.push(line.to_owned());
+            }
+        }
+    }
+    banner
+}
+
+/// `--require-final` on a case that is not closed.
+fn not_final(banner: &[String]) -> Failure {
+    let mut message = String::from(
+        "The case is not closed, so the export would be a draft, and --require-final \
+         asks for a final one. Nothing was written.",
+    );
+    for line in banner {
+        message.push('\n');
+        message.push_str(line);
+    }
+    Failure::new(ErrorCode::GateFailed, message).at("--require-final")
 }
 
 /// Where to write `plan`: `--out`, or `exports/<default name>`. Returns the
