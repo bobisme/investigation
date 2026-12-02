@@ -136,6 +136,10 @@ pub(crate) fn augment(command: Command) -> Command {
     root
 }
 
+/// Values a payload field's schema allows that the operation always refuses,
+/// left out of a shortcut's choices: a question is never resolved as open.
+const REFUSED_CHOICES: &[(&str, &str, &str)] = &[("question.resolve", "disposition", "open")];
+
 /// The string choices of a top-level payload field, if it is an enum.
 /// Help text without its final period, as clap derive prints doc comments
 /// (bn-3dri), so shortcut and derive options read alike.
@@ -244,10 +248,11 @@ fn shortcut_leaf(
         } else if let Some(long) = argument.long {
             arg = arg.long(long);
         }
-        if let ShortcutTarget::Operation(_) = spec.target
+        if let ShortcutTarget::Operation(operation) = spec.target
             && let [path] = argument.payload_paths
-            && let Some(values) = top_level_choices(&schema, path)
+            && let Some(mut values) = top_level_choices(&schema, path)
         {
+            values.retain(|value| !REFUSED_CHOICES.contains(&(operation, path, value.as_str())));
             let help = format!("{} Choices: {}", argument.help, values.join(", "));
             arg = arg.help(help);
             arg = arg.value_parser(ValueParser::new(move |input: &str| {
@@ -973,10 +978,12 @@ pub(crate) fn validity_repair(
     threshold_repair(&mut failure.error);
     answers_repair(&mut failure.error);
     retrospective_repair(&mut failure.error);
+    open_questions_repair(store, envelope, &mut failure.error);
     for detail in &mut failure.error.additional_errors {
         threshold_repair(detail);
         answers_repair(detail);
         retrospective_repair(detail);
+        open_questions_repair(store, envelope, detail);
     }
     failure
 }
@@ -1474,6 +1481,14 @@ pub(crate) fn build_operation_payload(
                 "unresolved_questions": at.many("unresolved", Some(Kind::Question))?,
             }),
             "case.pause" | "case.reopen" => json!({"reason": value(shortcut, "reason")}),
+            "question.create" => json!({
+                "wording": value(shortcut, "wording"),
+                "context": shortcut.values.get("context"),
+                "scope": shortcut.values.get("scope").map(|scope| json!({"state": "known", "value": scope})),
+                "importance": shortcut.values.get("importance").map_or("normal", String::as_str),
+                "parent": at.optional("parent", Some(Kind::Question))?,
+            }),
+            "question.resolve" => question_resolution(&at, store.workspace())?,
             "source.withdraw" => json!({
                 "source_ref": at.one("source", Some(Kind::Source))?,
                 "reason": value(shortcut, "category"),
@@ -1631,6 +1646,200 @@ fn retrospective_account(
         payload["no_reusable_lesson_reason"] = json!(reason);
     }
     Ok(payload)
+}
+
+/// The case's live Conclusions (not rejected, retracted or superseded), each
+/// with its title, in creation order.
+fn live_conclusions(state: &investigation_core::state::State) -> Vec<(Id, String)> {
+    state
+        .records_of_kind(Kind::Conclusion)
+        .filter(|record| {
+            !matches!(
+                record.body["status"].as_str(),
+                Some("rejected" | "retracted" | "superseded")
+            )
+        })
+        .map(|record| (record.header.id, crate::views::record_title(record)))
+        .collect()
+}
+
+/// `question resolve` with the case's IDs: `question`, the answer, and the
+/// only live conclusion as evidence, or a `CONCL_ID` placeholder.
+fn resolve_argv(
+    workspace: &investigation_store::Workspace,
+    state: &investigation_core::state::State,
+    case: Id,
+    question: Option<&str>,
+    answer: Option<&str>,
+) -> Vec<String> {
+    let evidence = match live_conclusions(state).as_slice() {
+        [(only, _)] => only.to_string(),
+        _ => "CONCL_ID".to_owned(),
+    };
+    let mut argv = vec![
+        investigation_core::PROGRAM_NAME.to_owned(),
+        "--case".to_owned(),
+        case.to_string(),
+        "question".to_owned(),
+        "resolve".to_owned(),
+    ];
+    argv.extend(question.map(str::to_owned));
+    argv.extend([
+        "--answer".to_owned(),
+        answer.unwrap_or("ANSWER").to_owned(),
+        "--evidence".to_owned(),
+        evidence,
+    ]);
+    crate::scope_argv(workspace, &mut argv);
+    argv
+}
+
+/// An answered close refused for open questions (bn-2mp3): the command that
+/// answers the first one, with the case's IDs. The schema stays.
+fn open_questions_repair(
+    store: &mut Store,
+    envelope: &Value,
+    detail: &mut investigation_core::wire::ErrorDetail,
+) {
+    if detail.code != ErrorCode::GateFailed
+        || !detail
+            .path
+            .as_deref()
+            .is_some_and(|path| path.ends_with("/payload/unresolved_questions"))
+    {
+        return;
+    }
+    let Some(question) = detail
+        .expected
+        .as_ref()
+        .and_then(Value::as_array)
+        .and_then(|open| open.first())
+        .and_then(|first| first["id"].as_str())
+        .map(str::to_owned)
+    else {
+        return;
+    };
+    let Some((case, replay)) = envelope["case_id"]
+        .as_str()
+        .and_then(|case| case.parse::<Id>().ok())
+        .and_then(|case| Some((case, store.case(case).ok()?)))
+    else {
+        return;
+    };
+    let argv = resolve_argv(
+        store.workspace(),
+        &replay.state,
+        case,
+        Some(&question),
+        None,
+    );
+    let schema = detail
+        .repair
+        .as_ref()
+        .and_then(|repair| repair.schema.clone());
+    detail.repair = Some(investigation_core::wire::Repair {
+        argv: Some(argv),
+        schema,
+    });
+}
+
+/// `question resolve [Q_ID]` (bn-2mp3): the named question, or the case's only
+/// open one. `--answer` alone answers it, and its reason defaults to the
+/// answer; any other disposition needs `--reason`. An answer needs the record
+/// it rests on, and the refusal names the command with the case's IDs.
+fn question_resolution(
+    at: &Refs<'_>,
+    workspace: &investigation_store::Workspace,
+) -> Result<Value, Failure> {
+    let shortcut = at.shortcut;
+    let answer = shortcut
+        .values
+        .get("answer")
+        .filter(|answer| !answer.trim().is_empty());
+    let disposition = match (shortcut.values.get("disposition"), answer) {
+        (Some(given), _) => given.as_str(),
+        (None, Some(_)) => "answered",
+        (None, None) => {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                "Say how the question ends: --answer TEXT --evidence CONCL_ID answers it; \
+                 --disposition inconclusive, deferred or superseded with --reason WHY ends it \
+                 unanswered.",
+            )
+            .at("--answer"));
+        }
+    };
+    let question = at.question_to_resolve()?;
+    let evidence = at.many("evidence", None)?;
+    if disposition == "answered" && (answer.is_none() || evidence.is_empty()) {
+        let (message, flag) = if answer.is_none() {
+            (
+                "--disposition answered needs --answer TEXT, the answer in a sentence or two, and \
+                 --evidence with the record it rests on."
+                    .to_owned(),
+                "--answer",
+            )
+        } else {
+            let conclusions = live_conclusions(at.state);
+            let listed = if conclusions.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    " The case's conclusions: {}.",
+                    conclusions
+                        .iter()
+                        .map(|(id, title)| investigation_core::authored_text::quoted(
+                            &id.to_string(),
+                            investigation_core::authored_text::AUTHORED_DATA,
+                            title
+                        ))
+                        .collect::<Vec<_>>()
+                        .join("; ")
+                )
+            };
+            (
+                format!(
+                    "An answer needs the record it rests on: add --evidence with a conclusion, \
+                     decision or observation ID, prefix or batch @item.{listed} Nothing was written."
+                ),
+                "--evidence",
+            )
+        };
+        let argv = resolve_argv(
+            workspace,
+            at.state,
+            at.case,
+            question["id"].as_str(),
+            answer.map(String::as_str),
+        );
+        let mut failure = Failure::new(ErrorCode::InvalidInput, message).at(flag);
+        failure.error.repair = Some(investigation_core::wire::Repair {
+            argv: Some(argv),
+            schema: None,
+        });
+        return Err(failure);
+    }
+    let reason = match (shortcut.values.get("reason"), answer) {
+        (Some(reason), _) => reason.clone(),
+        (None, Some(answer)) if disposition == "answered" => answer.clone(),
+        (None, _) => {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                format!(
+                    "--disposition {disposition} needs --reason WHY: why the question ends \
+                     {disposition}. Only an answer gives its own reason."
+                ),
+            )
+            .at("--reason"));
+        }
+    };
+    Ok(json!({
+        "question_ref": question,
+        "disposition": disposition,
+        "reason": reason,
+        "answer": answer,
+        "evidence_refs": evidence,
+    }))
 }
 
 /// `review submit SUBJECT_ID`: the subject's current basis (as `show
@@ -2161,6 +2370,7 @@ const REVISES: &[&str] = &[
     "conclusion.validate",
     "decision.accept",
     "source.withdraw",
+    "question.resolve",
 ];
 
 /// What an earlier commit of the same command ID created and revised.
@@ -2354,6 +2564,63 @@ impl Refs<'_> {
             .and_then(|id| self.state.current(id))
             .map(|record| record.body.clone())
             .unwrap_or_else(|| json!({}))
+    }
+
+    /// `Q_ID`, or the case's only open question (bn-2mp3). A retry of a
+    /// resolution counts the question it resolved as still open, so it sends
+    /// the same request.
+    fn question_to_resolve(&self) -> Result<Value, Failure> {
+        if self.shortcut.values.contains_key("question") {
+            return self.one("question", Some(Kind::Question));
+        }
+        let open: Vec<Id> = self
+            .state
+            .records_of_kind(Kind::Question)
+            .filter(|record| {
+                record.body["disposition"] == json!("open")
+                    || self.earlier.updated.contains_key(&record.header.id)
+            })
+            .map(|record| record.header.id)
+            .collect();
+        match open.as_slice() {
+            [only] => Ok(self.current(*only)),
+            [] => {
+                let in_batch = self.batch.is_some_and(|batch| {
+                    batch.question_queued.get()
+                        || batch
+                            .labels
+                            .borrow()
+                            .values()
+                            .any(|(_, kind)| *kind == Kind::Question)
+                });
+                let message = if in_batch {
+                    "The case's open question is recorded by an earlier line of this batch; \
+                     question resolve revises a committed question. Run it after the batch, \
+                     with the question ID the batch receipt prints."
+                } else {
+                    "The case has no open question to resolve. question list shows its \
+                     questions; name a deferred one as Q_ID to resolve it."
+                };
+                Err(Failure::new(ErrorCode::UnknownReference, message).at("Q_ID"))
+            }
+            several => {
+                let mut failure =
+                    crate::views::ambiguous_reference(self.state, several, "Q_ID", "");
+                failure.error.message = failure.error.message.replacen(
+                    "Several records match. ",
+                    &format!(
+                        "The case has {} open questions; name the one to resolve as Q_ID, for \
+                         example {} question resolve {} --answer TEXT --evidence CONCL_ID. Open \
+                         questions:",
+                        several.len(),
+                        investigation_core::PROGRAM_NAME,
+                        several[0]
+                    ),
+                    1,
+                );
+                Err(failure)
+            }
+        }
     }
 
     /// `--question`, or the case's only open question.

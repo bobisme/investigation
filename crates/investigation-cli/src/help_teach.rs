@@ -51,6 +51,19 @@ FILE. o1: at the start of a line labels its item, and @o1 names it in later
 lines and later batches of the case. A write needs no brief after it; run brief
 once, when you finish or hand off.";
 
+/// How `question resolve` picks its question and fills its fields (bn-2mp3).
+const QUESTION_RESOLVE: &str = "\
+Without Q_ID it resolves the case's only open question; with several open, name
+one (question list shows them). --answer alone answers it, and the reason is the
+answer unless --reason gives another; an answer cites the conclusion, decision or
+observation it rests on with --evidence. inconclusive, deferred and superseded
+need --reason. An answered case closes with case close --outcome answered.
+
+Several writes in one call: put one command per line in a file and run batch
+FILE. o1: at the start of a line labels its item, and @o1 names it in later
+lines and later batches of the case. A write needs no brief after it; run brief
+once, when you finish or hand off.";
+
 #[rustfmt::skip]
 const TEACH: &[Teach] = &[
     t!(&[], [], "investigation start 'QUESTION' --attach ./FILE --actor agent:investigator"),
@@ -148,6 +161,10 @@ const TEACH: &[Teach] = &[
     t!(&["conclusion", "amend"], ["investigation --workspace ./casework conclusion amend <CONCL_ID> --scope 'The 14:02 deploy only' --reason 'Narrowed to the retained log'"], "investigation --workspace ./casework brief", WRITES),
     t!(&["conclusion", "request-review"], ["investigation --workspace ./casework conclusion request-review <CONCL_ID>"], "investigation --workspace ./casework review packet <CONCL_ID>", WRITES),
     t!(&["conclusion", "validate"], ["investigation --workspace ./casework conclusion validate <CONCL_ID> --review <REV_ID>"], "investigation --workspace ./casework brief", WRITES),
+    t!(&["question"], ["investigation --workspace ./casework question resolve --answer 'Migration 0042 broke the deploy' --evidence <CONCL_ID>", "investigation --workspace ./casework question list"], "investigation --workspace ./casework retrospective draft"),
+    t!(&["question", "add"], ["investigation --workspace ./casework question add 'Why did only the eu region fail?' --parent <Q_ID>"], "investigation --workspace ./casework hypothesis add 'STATEMENT' --question <Q_ID>", WRITES),
+    t!(&["question", "resolve"], ["investigation --workspace ./casework question resolve --answer 'Migration 0042 broke the deploy' --evidence <CONCL_ID>", "investigation --workspace ./casework question resolve <Q_ID> --disposition inconclusive --reason 'The log covers one run only'", "investigation --workspace ./casework question resolve <Q_ID> --disposition deferred --reason 'Waiting for the vendor log'"], "investigation --workspace ./casework retrospective draft", QUESTION_RESOLVE),
+    t!(&["question", "list"], ["investigation --workspace ./casework question list"], "investigation --workspace ./casework question resolve <Q_ID> --answer 'ANSWER' --evidence <CONCL_ID>"),
     t!(&["decision"], ["investigation --workspace ./casework decision propose <OPT_ID> --consequence 'Region data waits for the fix' --reopen-trigger 'The fix ships'"], "investigation --workspace ./casework review packet <DEC_ID>"),
     t!(&["decision", "propose"], ["investigation --workspace ./casework decision propose <OPT_ID> --consequence 'Region data waits for the fix' --reopen-trigger 'The fix ships' --comparison <COMPARISON_ID>", "investigation --workspace ./casework decision propose --defer 'Await the vendor log' --consequence 'The deploy stays rolled back' --reopen-trigger 'The log arrives'"], "investigation --workspace ./casework review packet <DEC_ID>", WRITES),
     t!(&["decision", "accept"], ["investigation --workspace ./casework decision accept <DEC_ID> --review <REV_ID>"], "investigation --workspace ./casework brief", WRITES),

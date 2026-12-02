@@ -56,6 +56,7 @@ const CREATES: &[(&str, Kind)] = &[
     ("conclusion.create", Kind::Conclusion),
     ("decision.propose", Kind::Decision),
     ("annotation.add", Kind::Annotation),
+    ("question.create", Kind::Question),
 ];
 
 /// Root options a line may repeat from a single command; the batch's own
@@ -333,11 +334,8 @@ pub(crate) fn run(
         };
         serde_json::to_value(&request).expect("batch envelope serializes")
     };
-    let writes = |operations: &[Operation]| {
-        operations
-            .iter()
-            .any(|operation| operation.op != "question.create")
-    };
+    // The question a line records first (line 0) is not a write of its own.
+    let writes = |line_of: &[usize]| line_of.iter().any(|number| *number > 0);
     // A refused line holds back the batch's summaries (bn-1a7q: a conclusion
     // was committed while the assessment against it was refused).
     if !refusals.is_empty() && !atomic {
@@ -351,7 +349,7 @@ pub(crate) fn run(
         );
     }
     // All-or-nothing, or nothing left to write: the refusal is the answer.
-    if !refusals.is_empty() && (atomic || !writes(&operations)) {
+    if !refusals.is_empty() && (atomic || !writes(&line_of)) {
         return Err(refusal(store, refusals, &held, &lines));
     }
     if announce && generated && !print_envelope && sources.is_empty() {
@@ -418,7 +416,7 @@ pub(crate) fn run(
             &uses,
             &lines,
         );
-        if !writes(&operations) {
+        if !writes(&line_of) {
             return Err(refusal(store, refusals, &held, &lines));
         }
     };
@@ -1114,8 +1112,8 @@ fn parse_shortcut(
             ErrorCode::InvalidInput,
             format!(
                 "`{path}` is not a write a batch holds. A batch holds the noun writes: \
-                 observation, hypothesis, option, assessment, conclusion, decision, note and \
-                 case commands. Run reads such as brief or show on their own."
+                 observation, hypothesis, option, assessment, conclusion, decision, question, note \
+                 and case commands. Run reads such as brief or show on their own."
             ),
         )
     })?;
@@ -1318,6 +1316,7 @@ const SUMMARIES: &[&str] = &[
     "decision.accept",
     "hypothesis.disposition",
     "option.disposition",
+    "question.resolve",
 ];
 
 const SUMMARY_REASON: &str =
@@ -1401,9 +1400,7 @@ fn set_aside(
         .iter()
         .cloned()
         .zip(line_of.iter().copied())
-        .filter(|(operation, number)| {
-            !removed.contains(number) || operation.op == "question.create"
-        })
+        .filter(|(_, number)| !removed.contains(number) || *number == 0)
         .collect();
     *operations = kept
         .iter()

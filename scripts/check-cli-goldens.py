@@ -21,6 +21,7 @@ SCOPES = (
     ("option", "add"), ("option", "amend"), ("option", "dispose"), ("option", "criterion"), ("option", "compare"),
     ("assessment", "add"), ("assessment", "retract"), ("conclusion", "add"), ("conclusion", "request-review"), ("conclusion", "validate"),
     ("decision", "propose"), ("decision", "accept"),
+    ("question", "add"), ("question", "resolve"), ("question", "list"),
     ("observation", "list"), ("hypothesis", "list"), ("assessment", "list"), ("conclusion", "list"),
     ("option", "list"), ("decision", "list"), ("capture", "begin"),
     ("capture", "append"), ("capture", "attach"), ("vault", "render"), ("vault", "status"),

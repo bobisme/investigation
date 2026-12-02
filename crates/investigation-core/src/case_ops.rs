@@ -30,7 +30,7 @@ pub const REOPEN_CONDITION_MISSING: &str = "case.reopen_condition_missing: the c
 pub const ANSWER_NOT_CURRENT: &str = "case.answer_not_current: the case closes answered, but none of its live Conclusions is effective current, so the analysis report will show the answer as needs_review or disputed. To close on a current answer: run `investigation show` on each Conclusion to read its freshness reasons, assess the changed records again, review and validate the Conclusion again (conclusion.request_review, review.submit, conclusion.validate), then record the account and close.";
 
 /// The repair order for an answered close that leaves open questions.
-const OPEN_QUESTIONS: &str = "An answered close leaves these Questions open. For each one: resolve it with question.resolve (answered, inconclusive, deferred or superseded), or list it in unresolved_questions. Then take the draft (`investigation review retrospective --draft`), record the account and close; question.resolve, retrospective.record and case.close may share one batch, in that order.";
+const OPEN_QUESTIONS: &str = "An answered close leaves these Questions open. For each one: answer it with `investigation question resolve Q_ID --answer TEXT --evidence CONCL_ID` (question.resolve; --disposition inconclusive, deferred or superseded with --reason WHY ends it unanswered), or list it in unresolved_questions (case close --unresolved Q_ID). Then take the draft (`investigation review retrospective --draft`), record the account and close; question.resolve, retrospective.record and case.close may share one batch, in that order.";
 
 pub(crate) fn operations() -> [OperationDescriptor; 5] {
     [

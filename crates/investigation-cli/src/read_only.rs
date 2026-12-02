@@ -196,6 +196,14 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
         Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
     ),
     (
+        "question add",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "question resolve",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
         "case close",
         Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
     ),
@@ -227,6 +235,7 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
     ("conclusion list", Effect::Read),
     ("option list", Effect::Read),
     ("decision list", Effect::Read),
+    ("question list", Effect::Read),
     // Writes the vault, its manifest and the conflicts area under local/.
     ("vault render", Effect::Write),
     ("vault status", Effect::Read),

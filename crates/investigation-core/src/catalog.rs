@@ -1436,6 +1436,97 @@ const CONCLUSION_VALIDATE_ARGS: &[ShortcutArgument] = &[
         false,
     ),
 ];
+const QUESTION_ADD_ARGS: &[ShortcutArgument] = &[
+    pos(
+        "wording",
+        "QUESTION",
+        "The question, worded so an answer would settle it.",
+        &["wording"],
+        true,
+    ),
+    flag(
+        "context",
+        "context",
+        "TEXT",
+        "Why the question matters.",
+        &["context"],
+        false,
+        false,
+    ),
+    flag(
+        "scope",
+        "scope",
+        "TEXT",
+        "What the question covers.",
+        &["scope"],
+        false,
+        false,
+    ),
+    flag(
+        "importance",
+        "importance",
+        "IMPORTANCE",
+        "How much the answer matters; defaults to normal.",
+        &["importance"],
+        false,
+        false,
+    ),
+    flag(
+        "parent",
+        "parent",
+        "Q_ID",
+        "The question this one refines (ID, prefix or batch @item).",
+        &["parent"],
+        false,
+        false,
+    ),
+];
+const QUESTION_RESOLVE_ARGS: &[ShortcutArgument] = &[
+    pos(
+        "question",
+        "Q_ID",
+        "Question to resolve; default: the case's only open question.",
+        &["question_ref"],
+        false,
+    ),
+    flag(
+        "disposition",
+        "disposition",
+        "DISPOSITION",
+        "How the question ends; defaults to answered when --answer is given.",
+        &["disposition"],
+        false,
+        false,
+    ),
+    flag(
+        "answer",
+        "answer",
+        "TEXT",
+        "The answer, in one or two sentences.",
+        &["answer"],
+        false,
+        false,
+    ),
+    flag(
+        "reason",
+        "reason",
+        "TEXT",
+        "Why it ends so; defaults to the answer when answered, required otherwise.",
+        &["reason"],
+        false,
+        false,
+    ),
+    flag(
+        "evidence",
+        "evidence",
+        "ID",
+        "A conclusion, decision or observation behind it (repeatable; ID, prefix or batch \
+         @item); an answer needs one.",
+        &["evidence_refs"],
+        false,
+        true,
+    ),
+];
 const DECISION_PROPOSE_ARGS: &[ShortcutArgument] = &[
     pos(
         "option",
@@ -1672,6 +1763,18 @@ const SHORTCUTS: &[ShortcutDescriptor] = &[
         CONCLUSION_VALIDATE_ARGS,
     ),
     op(
+        &["question", "add"],
+        "question.create",
+        "Record another question the case must answer",
+        QUESTION_ADD_ARGS,
+    ),
+    op(
+        &["question", "resolve"],
+        "question.resolve",
+        "Answer a question, or end it inconclusive, deferred or superseded",
+        QUESTION_RESOLVE_ARGS,
+    ),
+    op(
         &["decision", "propose"],
         "decision.propose",
         "Propose a choice of option, or defer it",
@@ -1760,6 +1863,10 @@ pub const SHORTCUT_PARENTS: &[(&str, &str)] = &[
     (
         "conclusion",
         "Bounded claims and their review: add, request-review, validate, list",
+    ),
+    (
+        "question",
+        "The case's questions and their answers: add, resolve, list",
     ),
     ("decision", "Choices among options: propose, accept, list"),
     (
