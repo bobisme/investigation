@@ -898,16 +898,31 @@ pub(crate) fn gather(root: &std::path::Path, case: Id) -> Result<Reads, Failure>
         else {
             continue;
         };
-        let selector = &basis["selector"];
-        let request: serde_json::Map<String, Value> =
-            ["artifact_digest", "schema_version", "selector"]
+        // Each quoted passage, the first then each of more_quotes (ADR
+        // 0034), keyed `obs-…` then `obs-…#1`, `obs-…#2`.
+        let passages = std::iter::once(&basis["selector"]).chain(
+            basis["more_quotes"]
+                .as_array()
                 .into_iter()
-                .filter_map(|key| Some((key.to_owned(), selector.get(key)?.clone())))
-                .collect();
-        if let Ok(excerpt) =
-            evidence::read_selector(&store, replay, artifact, &Value::Object(request))
-        {
-            excerpts.insert(rid.clone(), excerpt);
+                .flatten()
+                .map(|passage| &passage["selector"]),
+        );
+        for (at, selector) in passages.enumerate() {
+            let request: serde_json::Map<String, Value> =
+                ["artifact_digest", "schema_version", "selector"]
+                    .into_iter()
+                    .filter_map(|key| Some((key.to_owned(), selector.get(key)?.clone())))
+                    .collect();
+            if let Ok(excerpt) =
+                evidence::read_selector(&store, replay, artifact, &Value::Object(request))
+            {
+                let key = if at == 0 {
+                    rid.clone()
+                } else {
+                    format!("{rid}#{at}")
+                };
+                excerpts.insert(key, excerpt);
+            }
         }
         if !csv_headers.contains_key(art)
             && is_csv(&records, art)

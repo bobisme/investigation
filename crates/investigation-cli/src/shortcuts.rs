@@ -1096,10 +1096,17 @@ pub(crate) fn build_operation_payload(
         }
         payload = match operation {
             "observation.add" => {
-                let (quote, lines) = observation_quote(store, &replay, shortcut)?;
+                let source = value(shortcut, "source");
+                let passages = observation_passages(
+                    store,
+                    &replay,
+                    shortcut,
+                    source,
+                    value(shortcut, "text"),
+                )?;
                 let mut body = json!({
                     "value":{"kind":"text","statement":value(shortcut,"text")},
-                    "basis": source_basis(state, value(shortcut, "source"), &quote, lines)?,
+                    "basis": source_basis(state, source, &passages)?,
                     "extraction_method":"direct_read",
                     "validity": shortcut.values.get("validity").map_or("unknown", String::as_str),
                     "quality":[],"limitations": at.texts("caveat"),
@@ -1110,8 +1117,8 @@ pub(crate) fn build_operation_payload(
                 // verifies the quote (bn-h5r7, ADR 0027). The statement
                 // quoted as itself gets no default.
                 if !shortcut.values.contains_key("validity")
-                    && (shortcut.values.contains_key("lines")
-                        || shortcut.values.contains_key("quote"))
+                    && (shortcut.lists.contains_key("lines")
+                        || shortcut.lists.contains_key("quote"))
                 {
                     body["validity_default"] = json!("quoted");
                 }
@@ -1184,21 +1191,62 @@ pub(crate) fn build_operation_payload(
                     .pointer("/basis/text_quote/exact")
                     .and_then(Value::as_str)
                     .map(str::to_owned);
+                // Further passages the current revision quotes (ADR 0034).
+                let current_more = current
+                    .pointer("/basis/more_quotes")
+                    .and_then(Value::as_array)
+                    .map_or(0, Vec::len);
                 let source = shortcut.values.get("source").cloned().or(current_source);
                 if let Some(source) = source {
-                    let quote = shortcut
-                        .values
-                        .get("quote")
-                        .cloned()
-                        .or_else(|| {
-                            if shortcut.values.contains_key("source") {
-                                statement.clone()
-                            } else {
-                                current_quote.clone().or_else(|| statement.clone())
-                            }
-                        })
-                        .unwrap_or_default();
-                    body["basis"] = source_basis(state, &source, &quote, None)?;
+                    if shortcut.lists.contains_key("lines") {
+                        let passages = observation_passages(
+                            store,
+                            &replay,
+                            shortcut,
+                            &source,
+                            statement.as_deref().unwrap_or_default(),
+                        )?;
+                        body["basis"] = source_basis(state, &source, &passages)?;
+                    } else if current_more > 0 {
+                        // Never drop a passage silently: a new source or
+                        // quote names every passage it keeps by --lines.
+                        if shortcut.values.contains_key("source")
+                            || shortcut.lists.contains_key("quote")
+                        {
+                            return Err(Failure::new(
+                                ErrorCode::InvalidInput,
+                                format!(
+                                    "This observation quotes {} passages of its source. Give --lines for each passage the corrected observation quotes (repeat --lines, in order), with --quote within one of them when a quote is a span inside its lines.",
+                                    current_more + 1
+                                ),
+                            )
+                            .at("--lines"));
+                        }
+                        body["basis"] = kept_basis(state, &current["basis"])?;
+                    } else {
+                        let quote = shortcut
+                            .lists
+                            .get("quote")
+                            .and_then(|quotes| quotes.first())
+                            .cloned()
+                            .or_else(|| {
+                                if shortcut.values.contains_key("source") {
+                                    statement.clone()
+                                } else {
+                                    current_quote.clone().or_else(|| statement.clone())
+                                }
+                            })
+                            .unwrap_or_default();
+                        if shortcut
+                            .lists
+                            .get("quote")
+                            .is_some_and(|quotes| quotes.len() > 1)
+                        {
+                            return Err(several_quotes_need_lines());
+                        }
+                        body["basis"] =
+                            source_basis(state, &source, &[Passage { quote, lines: None }])?;
+                    }
                 }
                 body
             }
@@ -2530,93 +2578,205 @@ fn with_caveats(base: Option<String>, caveats: &[String]) -> Option<String> {
     (!parts.is_empty()).then(|| parts.join("; "))
 }
 
-/// The exact quote of an observation (bn-1a7q): with `--lines N[-M]`, the
-/// text of those lines of the source's decoded derivative, read through the
-/// verified evidence path, so the agent need not copy it; `--quote` alone,
-/// or within those lines; else the statement. The basis records it as the
-/// same text quote a copied one makes.
+/// One quoted passage an observation shortcut records: its exact quote and,
+/// with `--lines`, the lines it was read from.
+struct Passage {
+    quote: String,
+    lines: Option<(u64, u64)>,
+}
+
+fn several_quotes_need_lines() -> Failure {
+    Failure::new(
+        ErrorCode::InvalidInput,
+        "Several --quote need --lines to place them: give one --lines per passage, in order, and --quote within one of them or once per --lines.",
+    )
+    .at("--quote")
+}
+
+/// The exact quoted passages of an observation (bn-1a7q, ADR 0034): with
+/// `--lines N[-M]`, the text of those lines of `source`'s decoded
+/// derivative, read through the verified evidence path, so the agent need
+/// not copy it; `--quote` alone, or within those lines; else `statement`.
+/// The basis records each as the same text quote a copied one makes.
+///
+/// `--lines` repeats: each range is its own passage, in the order given
+/// (ADR 0034). Overlapping ranges are refused, and so is a range that does
+/// not read, before anything is written. One `--quote` must lie within
+/// exactly one range; several are matched to the ranges in order.
 ///
 /// With `--lines`, the lines read are returned too (bn-1sob): the basis
-/// selects them, so the core verifies the quote within those lines and a
+/// selects them, so the core verifies each quote within its lines and a
 /// line that repeats elsewhere in the source is still placed and verified.
-fn observation_quote(
+fn observation_passages(
     store: &Store,
     replay: &investigation_store::journal::CaseReplay,
     shortcut: &ParsedShortcut,
-) -> Result<(String, Option<(u64, u64)>), Failure> {
-    let quote = shortcut.values.get("quote");
-    let Some(lines) = shortcut.values.get("lines") else {
-        return Ok((
-            quote.map_or_else(|| value(shortcut, "text").to_owned(), String::clone),
-            None,
-        ));
-    };
-    let range = crate::source_text::parse_line_span;
-    // A list of lines is not one quote (bn-1a7q: --lines 4,7 in 15 runs).
-    if let Some((first, rest)) = lines.split_once(',') {
-        let last = rest.rsplit(',').next().unwrap_or(rest).trim();
-        let first = first.trim();
-        return Err(Failure::new(
-            ErrorCode::InvalidInput,
-            format!(
-                "--lines takes one line or one range: a quote is contiguous text. For lines {lines} \
-                 record one observation per line (--lines {first}, then --lines {last}), or quote \
-                 the range with --lines {first}-{last}."
-            ),
-        )
-        .at("--lines"));
+    source: &str,
+    statement: &str,
+) -> Result<Vec<Passage>, Failure> {
+    let quotes = shortcut.lists.get("quote").cloned().unwrap_or_default();
+    let given = shortcut.lists.get("lines").cloned().unwrap_or_default();
+    if given.is_empty() {
+        if quotes.len() > 1 {
+            return Err(several_quotes_need_lines());
+        }
+        return Ok(vec![Passage {
+            quote: quotes
+                .first()
+                .cloned()
+                .unwrap_or_else(|| statement.to_owned()),
+            lines: None,
+        }]);
     }
-    let Some((start, end)) = range(lines) else {
-        return Err(Failure::new(
-            ErrorCode::InvalidInput,
-            format!("--lines takes a line N or a range N-M (or N:M) of the source, 1-based, for example --lines 12 or --lines 12-14; got {lines:?}."),
-        )
-        .at("--lines"));
-    };
-    let source = resolve_text_artifact(value(shortcut, "source"), &replay.state)?;
+    let range = crate::source_text::parse_line_span;
+    let mut read: Vec<((u64, u64), String)> = Vec::new();
+    for lines in &given {
+        // A list of lines is not one quote (bn-1a7q: --lines 4,7 in 15
+        // runs): each range is its own --lines.
+        if let Some((first, rest)) = lines.split_once(',') {
+            let last = rest.rsplit(',').next().unwrap_or(rest).trim();
+            let first = first.trim();
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                format!(
+                    "--lines takes one line or one range: a quote is contiguous text. For lines {lines} \
+                     repeat the flag, one range each (--lines {first} --lines {last}), or quote \
+                     the range with --lines {first}-{last}."
+                ),
+            )
+            .at("--lines"));
+        }
+        let Some((start, end)) = range(lines) else {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                format!("--lines takes a line N or a range N-M (or N:M) of the source, 1-based, for example --lines 12 or --lines 12-14; got {lines:?}."),
+            )
+            .at("--lines"));
+        };
+        read.push(((start, end), String::new()));
+    }
+    // Overlapping ranges cite a line twice (ADR 0034).
+    for (at, ((start, end), _)) in read.iter().enumerate() {
+        if let Some(((other_start, other_end), _)) = read[..at]
+            .iter()
+            .find(|((other_start, other_end), _)| start <= other_end && other_start <= end)
+        {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                format!(
+                    "--lines {other_start}-{other_end} and --lines {start}-{end} overlap: give each line once. Merge them into one range (--lines {}-{}), or split them so no line is in both.",
+                    other_start.min(start),
+                    other_end.max(end)
+                ),
+            )
+            .at("--lines"));
+        }
+    }
+    let artifact = resolve_text_artifact(source, &replay.state)?;
     let record = replay
         .state
-        .current(source)
+        .current(artifact)
         .expect("resolved current artifact");
-    let read = store
-        .evidence_read(
-            replay,
-            record,
-            crate::source_text::lines(record, start, end),
-        )
-        .map_err(|mut failure| {
-            if failure.error.path.as_deref() == Some("/basis/selector") {
-                failure.error.path = Some("--lines".to_owned());
-            }
-            failure
-        })?;
-    let investigation_store::store::evidence_read::Excerpt::Text { text, .. } = read.excerpt else {
-        return Err(Failure::new(
-            ErrorCode::InvalidInput,
-            "--lines reads a text source; this source has no decoded text. Pass --quote instead.",
-        )
-        .at("--lines"));
-    };
-    let text = text.trim_end_matches(['\n', '\r']).to_owned();
-    if text.trim().is_empty() {
-        return Err(Failure::new(
-            ErrorCode::InvalidInput,
-            format!(
-                "Lines {start}-{end} of the source are blank; name the lines that hold the text."
-            ),
-        )
-        .at("--lines"));
+    for ((start, end), text) in &mut read {
+        let (start, end) = (*start, *end);
+        let excerpt = store
+            .evidence_read(
+                replay,
+                record,
+                crate::source_text::lines(record, start, end),
+            )
+            .map_err(|mut failure| {
+                if failure.error.path.as_deref() == Some("/basis/selector") {
+                    failure.error.path = Some("--lines".to_owned());
+                }
+                failure
+            })?;
+        let investigation_store::store::evidence_read::Excerpt::Text { text: lines, .. } =
+            excerpt.excerpt
+        else {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                "--lines reads a text source; this source has no decoded text. Pass --quote instead.",
+            )
+            .at("--lines"));
+        };
+        let lines = lines.trim_end_matches(['\n', '\r']).to_owned();
+        if lines.trim().is_empty() {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                format!(
+                    "Lines {start}-{end} of the source are blank; name the lines that hold the text."
+                ),
+            )
+            .at("--lines"));
+        }
+        *text = lines;
     }
-    let lines = Some((start, end));
-    match quote {
-        None => Ok((text, lines)),
-        Some(quote) if text.contains(quote.as_str()) => Ok((quote.clone(), lines)),
-        Some(_) => Err(Failure::new(
+    let not_within = |(start, end): (u64, u64)| {
+        Failure::new(
             ErrorCode::InvalidInput,
             format!("--quote is not within lines {start}-{end}. Drop --quote to record the whole lines, or name the lines that hold it."),
         )
-        .at("--quote")),
+        .at("--quote")
+    };
+    let mut passages: Vec<Passage> = read
+        .iter()
+        .map(|(lines, text)| Passage {
+            quote: text.clone(),
+            lines: Some(*lines),
+        })
+        .collect();
+    match quotes.as_slice() {
+        [] => {}
+        // One quote per range, in order.
+        many if many.len() == read.len() => {
+            for (passage, (quote, (lines, text))) in passages.iter_mut().zip(many.iter().zip(&read))
+            {
+                if !text.contains(quote.as_str()) {
+                    return Err(not_within(*lines));
+                }
+                passage.quote = quote.clone();
+            }
+        }
+        // One quote within exactly one of several ranges.
+        [quote] => {
+            let within: Vec<usize> = read
+                .iter()
+                .enumerate()
+                .filter(|(_, (_, text))| text.contains(quote.as_str()))
+                .map(|(at, _)| at)
+                .collect();
+            match within.as_slice() {
+                [at] => passages[*at].quote = quote.clone(),
+                [] => {
+                    return Err(Failure::new(
+                        ErrorCode::InvalidInput,
+                        "--quote is not within any of the --lines given. Drop --quote to record the whole lines, or name the lines that hold it.",
+                    )
+                    .at("--quote"));
+                }
+                _ => {
+                    return Err(Failure::new(
+                        ErrorCode::InvalidInput,
+                        "--quote is within more than one of the --lines given. Give one --quote per --lines, in the same order, so each quote has its range.",
+                    )
+                    .at("--quote"));
+                }
+            }
+        }
+        _ => {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                format!(
+                    "{} --quote for {} --lines: give one --quote within one range, or one --quote per --lines in the same order.",
+                    quotes.len(),
+                    read.len()
+                ),
+            )
+            .at("--quote"));
+        }
     }
+    Ok(passages)
 }
 
 /// A conclusion's caveats: each `--caveat`, then `--limitations`, the
@@ -2634,14 +2794,14 @@ fn caveats(shortcut: &ParsedShortcut) -> Vec<String> {
     caveats
 }
 
-/// The basis of a text observation that quotes `quote` from `source`: over
-/// the whole text, or, with `lines`, over those lines of it (bn-1sob), so the
-/// quote is verified where the caller placed it.
+/// The basis of a text observation that quotes `passages` from `source`:
+/// the first over the whole text, or, with its lines, over those lines of it
+/// (bn-1sob), so the quote is verified where the caller placed it; each
+/// further passage, over its own lines, in `more_quotes` (ADR 0034).
 fn source_basis(
     state: &investigation_core::state::State,
     source: &str,
-    quote: &str,
-    lines: Option<(u64, u64)>,
+    passages: &[Passage],
 ) -> Result<Value, Failure> {
     let source_id = resolve_text_artifact(source, state)?;
     let record = state.current(source_id).expect("resolved current artifact");
@@ -2653,17 +2813,65 @@ fn source_basis(
         )
         .at("--source")
     })?;
-    let selector = match lines {
+    let selector = |lines: Option<(u64, u64)>| match lines {
         Some((start, end)) => {
             json!(crate::source_text::lines(record, start, end).selector)
         }
         None => json!({"type":"whole"}),
     };
-    Ok(
-        json!({"kind":"source","artifact_ref":{"id":source_id,"revision":record.header.revision.0},
-        "selector":{"schema_version":"inv.selector.v1","artifact_digest":digest,"selector":selector},
-        "text_quote":{"exact":quote,"prefix":null,"suffix":null}}),
-    )
+    let (first, more) = passages.split_first().expect("one passage at least");
+    let mut basis = json!({"kind":"source","artifact_ref":{"id":source_id,"revision":record.header.revision.0},
+        "selector":{"schema_version":"inv.selector.v1","artifact_digest":digest,"selector":selector(first.lines)},
+        "text_quote":{"exact":first.quote,"prefix":null,"suffix":null}});
+    if !more.is_empty() {
+        basis["more_quotes"] = more
+            .iter()
+            .map(|passage| {
+                json!({
+                    "selector":{"schema_version":"inv.selector.v1","artifact_digest":digest,
+                        "selector":selector(passage.lines)},
+                    "text_quote":{"exact":passage.quote,"prefix":null,"suffix":null},
+                })
+            })
+            .collect();
+    }
+    Ok(basis)
+}
+
+/// The current basis of an Observation as a request that keeps every
+/// passage (ADR 0034): the stored selectors and quotes without the states
+/// the core recorded, on the current revision of the cited artifact.
+fn kept_basis(state: &investigation_core::state::State, stored: &Value) -> Result<Value, Failure> {
+    let unreadable = || {
+        Failure::new(
+            ErrorCode::IntegrityFailure,
+            "The current observation's basis cannot be read back as a request.",
+        )
+    };
+    let id: Id = stored["artifact_ref"]["id"]
+        .as_str()
+        .and_then(|id| id.parse().ok())
+        .ok_or_else(unreadable)?;
+    let artifact = state.current(id).ok_or_else(unreadable)?;
+    let request = |passage: &Value| {
+        let selector = &passage["selector"];
+        let quote = &passage["text_quote"];
+        json!({
+            "selector":{"schema_version":selector["schema_version"],
+                "artifact_digest":selector["artifact_digest"],"selector":selector["selector"]},
+            "text_quote":{"exact":quote["exact"],"prefix":quote["prefix"],"suffix":quote["suffix"]},
+        })
+    };
+    let mut basis = request(stored);
+    basis["kind"] = json!("source");
+    basis["artifact_ref"] = json!({"id": id, "revision": artifact.header.revision.0});
+    basis["more_quotes"] = stored["more_quotes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(request)
+        .collect();
+    Ok(basis)
 }
 
 /// What an earlier commit of `command_id` created and revised, so a retry

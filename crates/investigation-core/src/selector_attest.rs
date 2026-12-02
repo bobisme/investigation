@@ -293,28 +293,32 @@ fn exact_current<'a>(
     Ok(record)
 }
 
-/// The Observation's source basis: cited Artifact revision, selector request
-/// and recorded validation. None for an attributed assertion.
-fn source_basis(
-    record: &Record,
-) -> Result<Option<(RevisionRef, SelectorRequest, SelectorValidation)>, Failure> {
+/// The Observation's source basis: cited Artifact revision, and each quoted
+/// passage's selector request with its recorded validation, the first then
+/// each of `more_quotes` (ADR 0034). None for an attributed assertion.
+/// Each quoted passage's selector request with its recorded validation.
+type Passages = Vec<(SelectorRequest, SelectorValidation)>;
+
+fn source_basis(record: &Record) -> Result<Option<(RevisionRef, Passages)>, Failure> {
     let basis: ObservationBasis =
         input::decode(record.body.get("basis").ok_or_else(integrity)?).map_err(|_| integrity())?;
+    let selectors = basis
+        .quotes()
+        .into_iter()
+        .map(|(selector, _)| {
+            (
+                SelectorRequest {
+                    schema_version: selector.schema_version,
+                    artifact_digest: selector.artifact_digest.clone(),
+                    selector: selector.selector.clone(),
+                },
+                selector.validation,
+            )
+        })
+        .collect();
     Ok(match basis {
         ObservationBasis::Assertion { .. } => None,
-        ObservationBasis::Source {
-            artifact_ref,
-            selector,
-            ..
-        } => Some((
-            artifact_ref,
-            SelectorRequest {
-                schema_version: selector.schema_version,
-                artifact_digest: selector.artifact_digest,
-                selector: selector.selector,
-            },
-            selector.validation,
-        )),
+        ObservationBasis::Source { artifact_ref, .. } => Some((artifact_ref, selectors)),
     })
 }
 
@@ -339,20 +343,24 @@ fn attest(payload: SelectorAttest, ctx: &mut OperationContext<'_>) -> Result<(),
             "A retracted Observation has no current use to validate; its history stays readable.",
         ));
     }
-    let Some((artifact_ref, selector, recorded)) = source_basis(observation)? else {
+    let Some((artifact_ref, selectors)) = source_basis(observation)? else {
         return Err(gate(
             "/observation_ref",
             "An attributed assertion cites no selector to validate.",
         ));
     };
-    if selector != payload.selector {
+    let Some((selector, recorded)) = selectors
+        .iter()
+        .find(|(selector, _)| *selector == payload.selector)
+        .cloned()
+    else {
         let mut failure = gate(
             "/selector",
             "The Observation records a different selector. Attest the exact selector request it records.",
         );
-        failure.error.expected = Some(json!(selector));
+        failure.error.expected = Some(json!(selectors[0].0));
         return Err(failure);
-    }
+    };
     if !matches!(
         recorded,
         SelectorValidation::Unavailable | SelectorValidation::Unverified
@@ -502,7 +510,8 @@ pub fn selector_state(state: &State, observation: &Record) -> Option<SelectorSta
     if observation.header.id.kind() != Kind::Observation {
         return None;
     }
-    let (_, selector, recorded) = source_basis(observation).ok()??;
+    let (_, selectors) = source_basis(observation).ok()??;
+    let (selector, recorded) = selectors.first()?.clone();
     let kept: Vec<_> = attestations(state, observation).collect();
     let mut current = BTreeMap::new();
     if matches!(
@@ -541,6 +550,18 @@ pub fn selector_state(state: &State, observation: &Record) -> Option<SelectorSta
             ATTESTED_MEANING,
         ),
         None => (recorded, SelectorStateBasis::Core, CORE_MEANING),
+    };
+    // A further passage the core could not verify shows as the state, so a
+    // verified first selector never stands for them all (ADR 0034).
+    let (state, basis, meaning) = match selectors[1..]
+        .iter()
+        .map(|(_, validation)| *validation)
+        .find(|validation| *validation != SelectorValidation::Verified)
+    {
+        Some(weaker) if state == SelectorValidation::Verified => {
+            (weaker, SelectorStateBasis::Core, CORE_MEANING)
+        }
+        _ => (state, basis, meaning),
     };
     Some(SelectorStateView {
         selector_type: selector.selector.type_name().to_owned(),

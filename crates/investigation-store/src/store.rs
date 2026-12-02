@@ -1130,18 +1130,22 @@ fn receipt_for(verified: &VerifiedEvent) -> Receipt {
         .filter_map(|record| {
             let basis: ObservationBasis =
                 investigation_core::input::decode(&record.body["basis"]).ok()?;
-            let ObservationBasis::Source {
-                selector,
-                text_quote,
-                ..
-            } = basis
-            else {
-                return None;
-            };
+            // Every quoted passage, the first then more_quotes (ADR 0034).
+            let quotes = basis.quotes();
+            let (selector, text_quote) = quotes.first()?;
             Some(ReceiptObservation {
                 observation: record.reference(),
                 selector_validation: selector.validation,
                 quote_state: text_quote.state,
+                more_quotes: quotes[1..]
+                    .iter()
+                    .map(
+                        |(selector, text_quote)| investigation_core::wire::ReceiptQuoteCheck {
+                            selector_validation: selector.validation,
+                            quote_state: text_quote.state,
+                        },
+                    )
+                    .collect(),
             })
         })
         .collect();

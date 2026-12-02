@@ -51,6 +51,8 @@ pub struct ObservationProof {
     pub digest: Digest,
     pub selector_validation: SelectorValidation,
     pub quote_validation: Option<SelectorValidation>,
+    /// The same states for each of `basis.more_quotes`, in order (ADR 0034).
+    pub more: Vec<(SelectorValidation, Option<SelectorValidation>)>,
 }
 
 /// Strict top-level ObservationAdd wire shape plus an optional exact Run link.
@@ -284,15 +286,39 @@ fn decode<T: serde::de::DeserializeOwned>(body: &Value, metadata: &[&str]) -> Re
     input::decode(&body).map_err(|_| integrity())
 }
 
+/// The shape of an observation request, a refused passage of
+/// `more_quotes` named by its index (ADR 0034).
+fn shape(add: &ObservationAdd) -> Result<(), Failure> {
+    if let Some((index, blocker)) = crate::evidence::more_quotes_blocker(&add.value, &add.basis) {
+        let mut failure = blocker_failure(blocker);
+        let path = match (index, blocker) {
+            (Some(index), ObservationBlocker::QuoteRequired) => {
+                format!("/basis/more_quotes/{index}/text_quote")
+            }
+            (Some(index), ObservationBlocker::ArtifactDigestMismatch) => {
+                format!("/basis/more_quotes/{index}/selector/artifact_digest")
+            }
+            (Some(index), ObservationBlocker::QuotesOverlap) => {
+                format!("/basis/more_quotes/{index}")
+            }
+            (Some(index), _) => format!("/basis/more_quotes/{index}/selector"),
+            (None, _) => "/basis/more_quotes".to_owned(),
+        };
+        failure.error.path = Some(path);
+        return Err(failure);
+    }
+    add.validate_shape().map_err(blocker_failure)
+}
+
 fn validate_add(payload: &ObservationAddPayload) -> Result<(), Failure> {
     let add = payload.clone_add();
-    add.validate_shape().map_err(blocker_failure)?;
+    shape(&add)?;
     measurement_shape(&add.value, add.measurement.as_ref())
 }
 
 fn validate_correct(payload: &ObservationCorrectPayload) -> Result<(), Failure> {
     text(&payload.revision_reason, "/revision_reason")?;
-    ObservationAdd {
+    shape(&ObservationAdd {
         value: payload.value.clone(),
         basis: payload.basis.clone(),
         extraction_method: payload.extraction_method.clone(),
@@ -304,9 +330,7 @@ fn validate_correct(payload: &ObservationCorrectPayload) -> Result<(), Failure> 
         observed_at: payload.observed_at.clone(),
         measurement: payload.measurement.clone(),
         validity_default: payload.validity_default,
-    }
-    .validate_shape()
-    .map_err(blocker_failure)?;
+    })?;
     measurement_shape(&payload.value, payload.measurement.as_ref())
 }
 
@@ -354,6 +378,9 @@ fn blocker_failure(blocker: ObservationBlocker) -> Failure {
         ObservationBlocker::ArtifactDigestMismatch => "/basis/selector/artifact_digest",
         ObservationBlocker::SelectorValidationRequired | ObservationBlocker::SelectorInvalid => {
             "/basis/selector"
+        }
+        ObservationBlocker::QuotesOverlap | ObservationBlocker::MoreQuotesNeedRanges => {
+            "/basis/more_quotes"
         }
         ObservationBlocker::AssertionNeedsLabel => "/basis/assertion",
         ObservationBlocker::ObservationValueRequired => "/value",
@@ -508,8 +535,9 @@ fn accepted_body(
     add: ObservationAdd,
     context: &OperationContext<'_>,
 ) -> Result<ObservationBody, Failure> {
-    add.validate_shape().map_err(blocker_failure)?;
+    shape(&add)?;
     measurement_shape(&add.value, add.measurement.as_ref())?;
+    let mut more_validations: Vec<(SelectorValidation, Option<SelectorValidation>)> = Vec::new();
     let (artifact_ref, digest, selector_validation, quote_validation) = match &add.basis {
         ObservationBasisRequest::Assertion { .. } => {
             if context.observation_proof()?.is_some() {
@@ -524,7 +552,7 @@ fn accepted_body(
             artifact_ref,
             selector,
             text_quote,
-            ..
+            more_quotes,
         } => {
             let resolved = context.resolve(artifact_ref, Kind::Artifact, "/basis/artifact_ref")?;
             let artifact_record = context.current(resolved.id).ok_or_else(|| {
@@ -590,6 +618,32 @@ fn accepted_body(
                         ));
                     }
                     verify_proof(proof, resolved, &selector.artifact_digest)?;
+                    // One state pair per further passage, under the same
+                    // availability rule as the first (ADR 0034).
+                    if proof.more.len() != more_quotes.len()
+                        || proof.more.iter().any(|(selector, quote)| {
+                            (*selector != SelectorValidation::Unavailable
+                                || quote.is_some_and(|v| v != SelectorValidation::Unavailable))
+                                && (artifact.availability != ArtifactAvailability::Retained
+                                    || artifact.integrity == ArtifactIntegrity::Mismatch
+                                    || artifact.integrity == ArtifactIntegrity::Unavailable)
+                        })
+                    {
+                        return Err(Failure::new(
+                            ErrorCode::IntegrityFailure,
+                            "Store proof does not cover every passage of basis.more_quotes.",
+                        ));
+                    }
+                    more_validations = proof
+                        .more
+                        .iter()
+                        .map(|(selector, quote)| {
+                            (
+                                *selector,
+                                Some(quote.unwrap_or_else(|| unavailable_or_unverified(&artifact))),
+                            )
+                        })
+                        .collect();
                     (
                         proof.selector_validation,
                         text_quote.as_ref().map(|_| {
@@ -601,6 +655,10 @@ fn accepted_body(
                 }
                 None => {
                     let fallback = unavailable_or_unverified(&artifact);
+                    more_validations = more_quotes
+                        .iter()
+                        .map(|_| (fallback, Some(fallback)))
+                        .collect();
                     (fallback, text_quote.as_ref().map(|_| fallback))
                 }
             };
@@ -608,6 +666,15 @@ fn accepted_body(
                 && quote == SelectorValidation::NotFound
             {
                 return Err(blocker_failure(ObservationBlocker::QuoteNotFound));
+            }
+            // Any passage not found refuses the whole operation (ADR 0034).
+            if let Some(index) = more_validations
+                .iter()
+                .position(|(_, quote)| *quote == Some(SelectorValidation::NotFound))
+            {
+                let mut failure = blocker_failure(ObservationBlocker::QuoteNotFound);
+                failure.error.path = Some(format!("/basis/more_quotes/{index}/text_quote"));
+                return Err(failure);
             }
             // The source reference is normalized to the exact Store-owned
             // Artifact revision before the typed body is accepted.
@@ -619,8 +686,14 @@ fn accepted_body(
             )
         }
     };
-    add.into_body(artifact_ref, digest, selector_validation, quote_validation)
-        .map_err(blocker_failure)
+    add.into_body(
+        artifact_ref,
+        digest,
+        selector_validation,
+        quote_validation,
+        &more_validations,
+    )
+    .map_err(blocker_failure)
 }
 
 fn unavailable_or_unverified(artifact: &ArtifactBody) -> SelectorValidation {
@@ -698,6 +771,7 @@ mod tests {
                 statement: "A source reports a wait.".into(),
             },
             basis: ObservationBasisRequest::Source {
+                more_quotes: Vec::new(),
                 artifact_ref: Reference::Existing(RevisionRef {
                     id: id("art"),
                     revision: 1,
@@ -730,6 +804,149 @@ mod tests {
         }
     }
 
+    /// `source_text_request` with further passages over `lines`, each
+    /// quoting `quote` (ADR 0034).
+    fn with_more(lines: &[(u64, u64)]) -> ObservationAdd {
+        let mut add = source_text_request();
+        if let ObservationBasisRequest::Source {
+            selector,
+            more_quotes,
+            ..
+        } = &mut add.basis
+        {
+            for (start, end) in lines {
+                let mut more = (**selector).clone();
+                more.selector = crate::evidence::SelectorKind::TextLines {
+                    start_line: *start,
+                    end_line: *end,
+                    encoding: "utf-8".into(),
+                    parser_version: "plain.v1".into(),
+                };
+                more_quotes.push(crate::evidence::MoreQuoteRequest {
+                    selector: Box::new(more),
+                    text_quote: crate::evidence::TextQuoteRequest {
+                        exact: format!("line {start}"),
+                        prefix: None,
+                        suffix: None,
+                    },
+                });
+            }
+        }
+        add
+    }
+
+    fn accept(
+        add: ObservationAdd,
+        more: &[(SelectorValidation, Option<SelectorValidation>)],
+    ) -> Result<crate::evidence::ObservationBody, ObservationBlocker> {
+        add.into_body(
+            Some(RevisionRef {
+                id: id("art"),
+                revision: 1,
+            }),
+            Some(format!("sha256:{}", "a".repeat(64)).parse().unwrap()),
+            Some(SelectorValidation::Verified),
+            Some(SelectorValidation::Verified),
+            more,
+        )
+    }
+
+    #[test]
+    fn more_quotes_read_in_order_and_serialize_only_when_present() {
+        let verified = (
+            SelectorValidation::Verified,
+            Some(SelectorValidation::Verified),
+        );
+        let body = accept(with_more(&[(4, 4), (2, 3)]), &[verified, verified]).unwrap();
+        let starts: Vec<u64> = body
+            .basis
+            .quotes()
+            .iter()
+            .map(|(selector, _)| match selector.selector {
+                crate::evidence::SelectorKind::TextLines { start_line, .. } => start_line,
+                _ => panic!("text lines expected"),
+            })
+            .collect();
+        assert_eq!(starts, [1, 4, 2], "the first passage, then each in order");
+        assert!(body.basis.quotes_verified());
+        // Without further passages the stored basis has no new key, so
+        // existing bodies stay byte-identical.
+        let plain = encode(accept(source_text_request(), &[]).unwrap()).unwrap();
+        assert!(plain["basis"].get("more_quotes").is_none(), "{plain}");
+        let more = encode(body).unwrap();
+        assert_eq!(
+            more["basis"]["more_quotes"][1]["text_quote"]["exact"],
+            "line 2"
+        );
+    }
+
+    #[test]
+    fn more_quotes_refuse_overlap_and_unordered_kinds_by_index() {
+        let path = |add: ObservationAdd| shape(&add).unwrap_err().error.path.unwrap();
+        // Overlaps the first passage (line 1), then one another.
+        assert_eq!(path(with_more(&[(1, 2)])), "/basis/more_quotes/0");
+        assert_eq!(path(with_more(&[(3, 5), (2, 4)])), "/basis/more_quotes/1");
+        // Adjacent ranges do not overlap.
+        assert!(shape(&with_more(&[(2, 2), (3, 3)])).is_ok());
+        let mut whole = with_more(&[(2, 2)]);
+        if let ObservationBasisRequest::Source { more_quotes, .. } = &mut whole.basis {
+            more_quotes[0].selector.selector = crate::evidence::SelectorKind::Whole;
+        }
+        assert_eq!(path(whole), "/basis/more_quotes/0/selector");
+        let mut blank = with_more(&[(2, 2)]);
+        if let ObservationBasisRequest::Source { more_quotes, .. } = &mut blank.basis {
+            more_quotes[0].text_quote.exact = " ".into();
+        }
+        assert_eq!(path(blank), "/basis/more_quotes/0/text_quote");
+        let mut other = with_more(&[(2, 2)]);
+        if let ObservationBasisRequest::Source { more_quotes, .. } = &mut other.basis {
+            more_quotes[0].selector.artifact_digest =
+                format!("sha256:{}", "b".repeat(64)).parse().unwrap();
+        }
+        assert_eq!(path(other), "/basis/more_quotes/0/selector/artifact_digest");
+        let mut measured = with_more(&[(2, 2)]);
+        measured.value = ObservationValue::Measurement {
+            value: serde_json::from_value(json!("7")).unwrap(),
+            unit: "ms".into(),
+        };
+        assert_eq!(path(measured), "/basis/more_quotes");
+    }
+
+    #[test]
+    fn quoted_default_needs_every_passage_verified() {
+        let mut add = with_more(&[(3, 3)]);
+        add.validity_default = Some(crate::evidence::ValidityDefault::Quoted);
+        let verified = (
+            SelectorValidation::Verified,
+            Some(SelectorValidation::Verified),
+        );
+        let ambiguous = (
+            SelectorValidation::Verified,
+            Some(SelectorValidation::Ambiguous),
+        );
+        let body = accept(add.clone(), &[verified]).unwrap();
+        assert_eq!(body.validity, MeasurementValidity::Valid);
+        assert!(body.validity_default.is_some());
+        let body = accept(add.clone(), &[ambiguous]).unwrap();
+        assert_eq!(body.validity, MeasurementValidity::Unknown);
+        assert!(body.validity_default.is_none());
+        assert!(!body.basis.quotes_verified());
+        // A further passage not found refuses the whole observation, and a
+        // proof that does not cover every passage is refused too.
+        let missing = (
+            SelectorValidation::Verified,
+            Some(SelectorValidation::NotFound),
+        );
+        assert_eq!(
+            accept(add.clone(), &[missing]).unwrap_err(),
+            ObservationBlocker::QuoteNotFound
+        );
+        assert_eq!(
+            accept(add, &[]).unwrap_err(),
+            ObservationBlocker::SelectorValidationRequired
+        );
+    }
+
     #[test]
     fn add_wire_keeps_observation_fields_top_level_and_rejects_claimed_validation() {
         let add = source_text_request();
@@ -752,6 +969,7 @@ mod tests {
             digest: digest.clone(),
             selector_validation: SelectorValidation::Verified,
             quote_validation: Some(SelectorValidation::Ambiguous),
+            more: Vec::new(),
         };
         assert!(verify_proof(&proof, expected, &digest).is_ok());
         assert!(
@@ -810,6 +1028,7 @@ mod tests {
                 Some(format!("sha256:{}", "a".repeat(64)).parse().unwrap()),
                 Some(SelectorValidation::Verified),
                 Some(SelectorValidation::Ambiguous),
+                &[],
             )
             .unwrap();
         let ObservationBasis::Source { text_quote, .. } = accepted.basis else {
@@ -825,6 +1044,7 @@ mod tests {
                 Some(format!("sha256:{}", "a".repeat(64)).parse().unwrap()),
                 Some(SelectorValidation::Verified),
                 Some(SelectorValidation::NotFound),
+                &[],
             )
             .unwrap_err(),
             ObservationBlocker::QuoteNotFound
@@ -851,7 +1071,7 @@ mod tests {
             measurement: None,
             validity_default: None,
         };
-        let value = encode(add.into_body(None, None, None, None).unwrap()).unwrap();
+        let value = encode(add.into_body(None, None, None, None, &[]).unwrap()).unwrap();
         assert!(value.get("support").is_none());
         assert_eq!(value["basis"]["kind"], "assertion");
     }

@@ -965,18 +965,26 @@ pub(crate) fn is_live(record: &Record) -> bool {
     ) && !is_retracted(&record.body)
 }
 
+/// Whether any quoted passage of the basis, the first or one of
+/// `more_quotes` (ADR 0034), has a selector or quote not found. A passage of
+/// `more_quotes` is refused at write when its quote is not found, so for
+/// every stored record this reads as the first passage alone did.
 fn selector_not_found(body: &Value) -> bool {
-    let basis = field(body, "basis");
-    let selector = basis.and_then(|basis| basis.get("selector"));
-    selector
-        .and_then(|selector| selector.get("validation"))
-        .and_then(Value::as_str)
-        == Some("not_found")
-        || basis
-            .and_then(|basis| basis.get("text_quote"))
-            .and_then(|quote| quote.get("state"))
+    let Some(basis) = field(body, "basis") else {
+        return false;
+    };
+    let not_found = |passage: &Value| {
+        passage
+            .pointer("/selector/validation")
             .and_then(Value::as_str)
             == Some("not_found")
+            || passage.pointer("/text_quote/state").and_then(Value::as_str) == Some("not_found")
+    };
+    not_found(basis)
+        || basis
+            .get("more_quotes")
+            .and_then(Value::as_array)
+            .is_some_and(|more| more.iter().any(not_found))
 }
 
 fn extension_true(record: &Record, key: &str) -> bool {

@@ -112,7 +112,7 @@ use crate::{
 /// v33 (bn-2p6n): no new layout; gap rules slice-gaps.v3 and next rules
 /// slice-next.v3 (ADR 0031) add the finishing rules, so the frontier and
 /// gap lists of an answered case change for the same snapshot.
-pub const RENDERER_VERSION: &str = "inv.vault-renderer.v33";
+pub const RENDERER_VERSION: &str = "inv.vault-renderer.v34";
 
 const MAX_PATH_BYTES: usize = 1024;
 const MAX_COMPONENT_BYTES: usize = 255;

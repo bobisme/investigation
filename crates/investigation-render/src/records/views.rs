@@ -933,14 +933,35 @@ impl<'n, 'a> Views<'n, 'a> {
                 }
                 let level = self.notes.classifier().effective(record).level;
                 let (role, integrity, selector) = if text_at(body, "basis.kind") == Some("source") {
+                    // Every quoted passage, the first then each of
+                    // more_quotes (ADR 0034), in order.
+                    let more = record.body["basis"]["more_quotes"]
+                        .as_array()
+                        .map_or(0, Vec::len);
+                    let passages: Vec<String> = std::iter::once("basis".to_owned())
+                        .chain((0..more).map(|index| format!("basis.more_quotes.{index}")))
+                        .collect();
                     (
                         "observation from a source".to_owned(),
-                        format!("quote {}", word_at(record, "basis.text_quote.state")),
                         format!(
-                            "{} {}",
-                            word_at(record, "basis.selector.selector.type"),
-                            word_at(record, "basis.selector.validation")
+                            "quote {}",
+                            passages
+                                .iter()
+                                .map(|at| word_at(record, &format!("{at}.text_quote.state")))
+                                .collect::<Vec<_>>()
+                                .join(", ")
                         ),
+                        passages
+                            .iter()
+                            .map(|at| {
+                                format!(
+                                    "{} {}",
+                                    word_at(record, &format!("{at}.selector.selector.type")),
+                                    word_at(record, &format!("{at}.selector.validation"))
+                                )
+                            })
+                            .collect::<Vec<_>>()
+                            .join(", "),
                     )
                 } else {
                     (

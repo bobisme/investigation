@@ -617,7 +617,8 @@ fn a_batch_writes_its_valid_lines_and_lists_the_rest_with_their_dependants() {
         "candidate"
     );
 
-    // A list of lines is not one quote: the repair offers both forms.
+    // A list of lines is not one quote: the repair offers both forms,
+    // repeating the flag (ADR 0034) or one range.
     let refused = json(
         cwd,
         &[
@@ -634,7 +635,7 @@ fn a_batch_writes_its_valid_lines_and_lists_the_rest_with_their_dependants() {
     );
     let message = refused["error"]["message"].as_str().unwrap();
     assert!(
-        message.contains("one observation per line (--lines 1, then --lines 3)")
+        message.contains("repeat the flag, one range each (--lines 1 --lines 3)")
             && message.contains("--lines 1-3"),
         "{refused}"
     );
@@ -1408,7 +1409,8 @@ fn a_file_outside_the_import_roots_offers_a_copy_before_a_new_root() {
 }
 
 /// bn-b1ei, the notes-drop repro: four labelled `source add` lines commit
-/// first and both observation lines are refused (`--lines` twice). The
+/// first and both observation lines are refused (`--lines` twice over the
+/// same line: once repeating it cites several ranges, ADR 0034). The
 /// receipt says the batch is partly written (exit 8) and lists each Source
 /// it added, with its ID; the case keeps their labels. The same batch,
 /// fixed and resent without a command ID, skips those lines, says so, and
@@ -1437,7 +1439,7 @@ fn a_batch_refused_after_its_sources_lists_them_and_resends_without_duplicates()
              observation add 'The plans differ' --source @pd {observations} --validity valid\n"
         )
     };
-    let (exit, out) = text(cwd, &["batch", "-"], Some(&batch("--lines 1 --lines 2")));
+    let (exit, out) = text(cwd, &["batch", "-"], Some(&batch("--lines 1-2 --lines 2")));
     assert_eq!(exit, 8, "{out}");
     assert!(!out.contains("Nothing was written"), "{out}");
     let listed = json(cwd, &["source", "list"], None, 0);

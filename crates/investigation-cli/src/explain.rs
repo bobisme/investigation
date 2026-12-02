@@ -827,17 +827,55 @@ impl Context<'_> {
                     "artifact_digest":selector["artifact_digest"],"selector":selector["selector"]},
             },
         });
+        // Each further passage's selector, quote state and read (ADR 0034).
+        if let Some(more) = basis["more_quotes"]
+            .as_array()
+            .filter(|more| !more.is_empty())
+        {
+            out["more_passages"] = more
+                .iter()
+                .map(|passage| {
+                    let selector = &passage["selector"];
+                    json!({
+                        "selector":selector,
+                        "quote_state":passage["text_quote"]["state"],
+                        "evidence_read":{
+                            "argv":self.argv.evidence_read(reference.id),
+                            "stdin":{"schema_version":selector["schema_version"],
+                                "artifact_digest":selector["artifact_digest"],
+                                "selector":selector["selector"]},
+                        },
+                    })
+                })
+                .collect();
+        }
         // What it cites, by file and lines, and the read that prints those
         // lines (bn-1sob). The quote itself stays out: raw bytes are not
         // expanded here.
-        if let Some(citation) =
+        // One cite per quoted passage (ADR 0034): the first as `cite`, the
+        // rest, when any, as `more_cites`, each with the read of its lines.
+        let cites: Vec<Value> =
             crate::citation::of_record(self.store, self.state(), self.today, record)
-        {
-            out["cite"] = json!(citation.cite(investigation_render::citation::Style::Text));
-            if let Some(args) = citation.read_args() {
-                let mut argv = self.argv.prefix.clone();
-                argv.extend(args);
-                out["cite_read"] = json!({"argv":argv});
+                .iter()
+                .map(|citation| {
+                    let mut cite = json!({
+                        "cite": citation.cite(investigation_render::citation::Style::Text)
+                    });
+                    if let Some(args) = citation.read_args() {
+                        let mut argv = self.argv.prefix.clone();
+                        argv.extend(args);
+                        cite["cite_read"] = json!({"argv":argv});
+                    }
+                    cite
+                })
+                .collect();
+        if let Some((first, more)) = cites.split_first() {
+            out["cite"] = first["cite"].clone();
+            if first.get("cite_read").is_some() {
+                out["cite_read"] = first["cite_read"].clone();
+            }
+            if !more.is_empty() {
+                out["more_cites"] = json!(more);
             }
         }
         out
@@ -1132,7 +1170,8 @@ fn text(view: &Value) -> String {
         } else {
             &node["bytes"]["evidence_read"]
         };
-        // An Observation names its file and lines, and reads just those.
+        // An Observation names its file and lines, and reads just those;
+        // each further passage likewise (ADR 0034).
         if let Some(cite) = node["evidence"]["cite"].as_str() {
             entry.push_str(&format!("\n{indent}  cites {cite}"));
         }
@@ -1152,6 +1191,22 @@ fn text(view: &Value) -> String {
                 "\n{indent}  read: {}",
                 runnable_read(&argv, &read["stdin"])
             ));
+        }
+        for more in node["evidence"]["more_cites"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            if let Some(cite) = more["cite"].as_str() {
+                entry.push_str(&format!("\n{indent}  cites {cite}"));
+            }
+            if let Some(argv) = more["cite_read"]["argv"].as_array() {
+                let argv: Vec<String> = argv
+                    .iter()
+                    .filter_map(|part| part.as_str().map(str::to_owned))
+                    .collect();
+                entry.push_str(&format!("\n{indent}  read: {}", display_argv(&argv)));
+            }
         }
         lines.push(entry);
     };

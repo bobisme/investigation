@@ -263,11 +263,16 @@ impl<'i, 'a> Report<'i, 'a> {
     // -------------------------------------------------------- Observations
 
     /// How an included source-backed observation cites its source, as this
-    /// audience may see it: `` `pool.log` lines 1–2 (quote verified) ``.
-    fn cite(&self, record: &Record) -> String {
-        self.input.citation(record).map_or_else(
-            || "the cited source".to_owned(),
-            |citation| {
+    /// audience may see it, one cite per quoted passage in order (ADR 0034):
+    /// `` `pool.log` lines 1–2 (quote verified) ``. Never empty.
+    fn cites(&self, record: &Record) -> Vec<String> {
+        let citations = self.input.citations(record);
+        if citations.is_empty() {
+            return vec!["the cited source".to_owned()];
+        }
+        citations
+            .iter()
+            .map(|citation| {
                 let cite = citation.cite(Style::Markdown);
                 // A plain body names the source that tells two captures
                 // apart, or that holds standard input, by its label.
@@ -281,8 +286,8 @@ impl<'i, 'a> Report<'i, 'a> {
                     },
                     _ => cite,
                 }
-            },
-        )
+            })
+            .collect()
     }
 
     // --------------------------------------------------------- Measurement

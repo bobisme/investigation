@@ -117,7 +117,7 @@ row 5  Idle session timeout ......................... 30 seconds
 
 ## Appendix: records and verification
 
-- Case `case-201`, snapshot 52, head `sha256:d7d4acb07a83cc2721ba75940f0857e2bc6a0e6b0c5d0f008f07a20a54d22539`. Rendered as `case-report` by `inv.export.case-report.v18` from this snapshot alone, with no model call.
+- Case `case-201`, snapshot 52, head `sha256:d7d4acb07a83cc2721ba75940f0857e2bc6a0e6b0c5d0f008f07a20a54d22539`. Rendered as `case-report` by `inv.export.case-report.v19` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-201` revision 2, status `closed`, outcome `answered`, mode `explore`.
   - Closure reason: The sources answer the question for the named build within their stated limits.

@@ -447,7 +447,7 @@ A versioned discriminated union binds precise references to the **original or na
 
 The core validates offsets and native selectors against retained bytes where possible. Unsupported external selectors are stored with `validation: unavailable`, **not falsely verified**. A producer/reader can later attach an attributed validation/extraction record. `whole` on a missing external reference remains unverified. An Obsidian link or generated block anchor is for navigation and never replaces canonical digest-bound identity.
 
-Text-based Observations carry a positional selector **and** a `text_quote`; the receipt returns the quote check, and `not_found` rejects the operation. Numeric and binary evidence mark the quote `not_applicable`.
+Text-based Observations carry a positional selector **and** a `text_quote`, and may quote further passages of the same source in `more_quotes`, each with its own selector and quote (ADR 0034); the receipt returns each quote check, and `not_found` in any passage rejects the operation. Numeric and binary evidence mark the quote `not_applicable`.
 
 **Export mapping.** Document a mapping to W3C Web Annotation selectors for interchange: `byte_range` → `DataPositionSelector`, `text_lines` → RFC 5147, `text_quote` → `TextQuoteSelector`, `table_cell` → RFC 7111, `time_window` → Media Fragments. `json_pointer` stays an extension. Internal identity stays digest-bound.
 

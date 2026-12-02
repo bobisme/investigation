@@ -142,6 +142,18 @@ pub struct ReceiptObservation {
     pub observation: RevisionRef,
     pub selector_validation: SelectorValidation,
     pub quote_state: TextQuoteState,
+    /// The same checks for each of `basis.more_quotes`, in order (ADR 0034).
+    /// Omitted when the observation has no further passages.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more_quotes: Vec<ReceiptQuoteCheck>,
+}
+
+/// The checks of one further quoted passage of an observation (ADR 0034).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReceiptQuoteCheck {
+    pub selector_validation: SelectorValidation,
+    pub quote_state: TextQuoteState,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

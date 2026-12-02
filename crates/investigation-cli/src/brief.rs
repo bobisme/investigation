@@ -140,8 +140,9 @@ pub struct BriefInputs {
     pub primary_outcome: Option<Id>,
     /// The historical-read label, when the brief is pinned before the head.
     pub historical: Option<Value>,
-    /// The citation of each Observation, keyed by record ID (see `citation`).
-    pub citations: BTreeMap<Id, Value>,
+    /// The citations of each Observation, one per quoted passage, keyed by
+    /// record ID (see `citation`).
+    pub citations: BTreeMap<Id, Vec<Value>>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -276,10 +277,16 @@ pub fn brief(
         .map(|record| {
             let effective = effective_of(record);
             let mut item = project_record(record, replay, today, ViewDepth::Summary, &effective);
-            if let Some(citation) = inputs.citations.get(&record.header.id)
+            if let Some(citations) = inputs.citations.get(&record.header.id)
+                && let Some((first, more)) = citations.split_first()
                 && item["content_state"] != "restricted"
             {
-                item["citation"] = citation.clone();
+                // One citation per quoted passage (ADR 0034): the first as
+                // `citation`, the rest, when any, as `more_citations`.
+                item["citation"] = first.clone();
+                if !more.is_empty() {
+                    item["more_citations"] = json!(more);
+                }
             }
             match level {
                 BriefLevel::Compact => (views::brief_entry(&item), item),

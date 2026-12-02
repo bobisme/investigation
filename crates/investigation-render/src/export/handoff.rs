@@ -115,7 +115,7 @@ use crate::{
 /// v9 (bn-h778): a title or bounded line is cut between words and ends
 /// with an ellipsis; prose escapes only the marks that can open
 /// markup where they stand, so parentheses and single marks stay bare.
-pub const VERSION: &str = "inv.export.handoff.v9";
+pub const VERSION: &str = "inv.export.handoff.v10";
 
 /// The compact agent brief.
 pub const BRIEF_FILE: &str = "handoff-brief.md";
@@ -538,6 +538,7 @@ impl<'i, 'a> Story<'i, 'a> {
                     .filter(|cites| self.input.includes(cites))
                     .filter(|cites| Self::cited_artifact(cites).is_some_and(|at| at.id == id))
                     .filter_map(|cites| self.input.long_citations.get(&cites.header.id))
+                    .flatten()
                     .copied()
                     .collect();
                 if ranges.is_empty() {

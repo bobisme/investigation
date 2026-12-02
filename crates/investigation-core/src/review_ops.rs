@@ -790,12 +790,7 @@ fn qualification(
         }));
         return Err(refusal);
     }
-    let ObservationBasis::Source {
-        artifact_ref,
-        selector,
-        text_quote,
-    } = &body.basis
-    else {
+    let ObservationBasis::Source { artifact_ref, .. } = &body.basis else {
         return Err(gate(
             "/support_refs",
             "Cite a verified observation tied to inspectable original bytes.",
@@ -827,12 +822,15 @@ fn qualification(
         || inactive(artifact)
         || artifact_body.availability != ArtifactAvailability::Retained
         || artifact_body.integrity != ArtifactIntegrity::Verified
-        || artifact_body.digest.as_ref() != Some(&selector.artifact_digest)
-        || selector.validation != SelectorValidation::Verified
-        || !matches!(
-            text_quote.state,
-            TextQuoteState::Verified | TextQuoteState::NotApplicable
-        )
+        // Every quoted passage, the first and each of more_quotes (ADR 0034).
+        || body.basis.quotes().iter().any(|(selector, text_quote)| {
+            artifact_body.digest.as_ref() != Some(&selector.artifact_digest)
+                || selector.validation != SelectorValidation::Verified
+                || !matches!(
+                    text_quote.state,
+                    TextQuoteState::Verified | TextQuoteState::NotApplicable
+                )
+        })
     {
         return Err(gate(
             "/support_refs",

@@ -285,6 +285,13 @@
     "ReceiptObservation": {
       "additionalProperties": false,
       "properties": {
+        "more_quotes": {
+          "description": "The same checks for each of `basis.more_quotes`, in order (ADR 0034).\nOmitted when the observation has no further passages.",
+          "items": {
+            "$ref": "#/$defs/ReceiptQuoteCheck"
+          },
+          "type": "array"
+        },
         "observation": {
           "$ref": "#/$defs/RevisionRef"
         },
@@ -297,6 +304,23 @@
       },
       "required": [
         "observation",
+        "selector_validation",
+        "quote_state"
+      ],
+      "type": "object"
+    },
+    "ReceiptQuoteCheck": {
+      "additionalProperties": false,
+      "description": "The checks of one further quoted passage of an observation (ADR 0034).",
+      "properties": {
+        "quote_state": {
+          "$ref": "#/$defs/TextQuoteState"
+        },
+        "selector_validation": {
+          "$ref": "#/$defs/SelectorValidation"
+        }
+      },
+      "required": [
         "selector_validation",
         "quote_state"
       ],

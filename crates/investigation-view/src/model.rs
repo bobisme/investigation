@@ -249,29 +249,65 @@ impl<'a> Model<'a> {
         state.to_owned()
     }
 
-    /// The evidence path from an observation to the exact bytes it cites.
+    /// The evidence path from an observation to the exact bytes it cites:
+    /// its first quoted passage, with each further one (ADR 0034) under
+    /// `more`, in order, when it has any.
     pub(crate) fn excerpt(&self, oid: &str) -> Value {
+        let mut first = self.passage_excerpt(oid, 0);
+        let count = self.c.body(oid).path(&["basis", "more_quotes"]).arr().len();
+        if count > 0 {
+            first["more"] = Value::Array(
+                (1..=count)
+                    .map(|at| self.passage_excerpt(oid, at))
+                    .collect(),
+            );
+        }
+        first
+    }
+
+    /// The evidence path of one quoted passage: 0 is the first, `n` the
+    /// n-th of `basis.more_quotes`.
+    fn passage_excerpt(&self, oid: &str, at: usize) -> Value {
         let c = &self.c;
         let ob = c.body(oid);
         let basis = ob.at("basis");
+        let passage = if at == 0 {
+            basis
+        } else {
+            basis.at("more_quotes").arr().get(at - 1).unwrap_or(&NULL)
+        };
         let art = basis.at("artifact_ref").rid();
         let src = art.and_then(|art| c.body(art).at("source").rid());
+        let key = if at == 0 {
+            oid.to_owned()
+        } else {
+            format!("{oid}#{at}")
+        };
         let text =
             c.d.excerpts
-                .get(oid)
+                .get(&key)
                 .map_or(&NULL, |read| read.path(&["excerpt", "text"]));
         // The citation `show` gives (bn-1sob): the file, the lines and the
         // quote state, worded as every other surface words them.
-        let citation = c
-            .recs
-            .get(oid)
-            .and_then(|shown| Citation::from_value(shown.at("citation"), None));
+        let citation = c.recs.get(oid).and_then(|shown| {
+            let value = if at == 0 {
+                shown.at("citation")
+            } else {
+                shown
+                    .at("more_citations")
+                    .arr()
+                    .get(at - 1)
+                    .unwrap_or(&NULL)
+            };
+            Citation::from_value(value, None)
+        });
         let lines =
             c.d.brief
                 .at("citations")
                 .arr()
                 .iter()
-                .find(|cit| cit.at("observation").as_str() == Some(oid))
+                .filter(|cit| cit.at("observation").as_str() == Some(oid))
+                .nth(at)
                 .map(|cit| cit.at("lines"));
         let where_ = match &citation {
             Some(citation) => citation.place(Style::Prose),
@@ -295,7 +331,7 @@ impl<'a> Model<'a> {
             (Some(hdr), Some(text)) if !text.is_empty() && hdr.trim() != text.trim() => json!(hdr),
             _ => Value::Null,
         };
-        let sel = basis.at("selector");
+        let sel = passage.at("selector");
         let s = sel.at("selector");
         let mut request = serde_json::Map::new();
         for key in ["artifact_digest", "schema_version", "selector"] {
@@ -351,7 +387,7 @@ impl<'a> Model<'a> {
                 (start, end) => format!("{} {}–{}", pystr(s.at("type")), pystr(start), pystr(end)),
             },
             "check": sel.at("validation").s().unwrap_or("unknown"),
-            "quote": basis.path(&["text_quote", "state"]).s().unwrap_or("unknown"),
+            "quote": passage.path(&["text_quote", "state"]).s().unwrap_or("unknown"),
             "art": art.map(|art| self.hid(art)),
             "cmd": cmd,
         })

@@ -1210,11 +1210,7 @@ fn ensure_observation_usable(
     match &body.basis {
         ObservationBasis::Assertion { .. } => unmet
             .push("its basis is an assertion, not a source selector, so it is unattributed".into()),
-        ObservationBasis::Source {
-            artifact_ref,
-            selector,
-            text_quote,
-        } => {
+        ObservationBasis::Source { artifact_ref, .. } => {
             let artifact = cited_evidence(ctx, *artifact_ref, Kind::Artifact, path)?;
             if let Some(withdrawn) = crate::source_ops::withdrawn_lineage(ctx.state(), artifact) {
                 return Err(blocked(
@@ -1230,19 +1226,27 @@ fn ensure_observation_usable(
                 &["status", "lifecycle", "rationale", "withdrawal_reason"],
             )?;
             let source = cited_evidence(ctx, artifact.source, Kind::Source, path)?;
-            if selector.validation != crate::evidence::SelectorValidation::Verified {
+            // Every quoted passage, the first and each of more_quotes (ADR 0034).
+            let quotes = body.basis.quotes();
+            if quotes.iter().any(|(selector, _)| {
+                selector.validation != crate::evidence::SelectorValidation::Verified
+            }) {
                 unmet.push("its selector is not verified against the retained bytes".into());
             }
-            if !matches!(
-                text_quote.state,
-                crate::evidence::TextQuoteState::Verified
-                    | crate::evidence::TextQuoteState::NotApplicable
-            ) {
+            if quotes.iter().any(|(_, text_quote)| {
+                !matches!(
+                    text_quote.state,
+                    crate::evidence::TextQuoteState::Verified
+                        | crate::evidence::TextQuoteState::NotApplicable
+                )
+            }) {
                 unmet.push("its text quote is not verified".into());
             }
             if artifact.availability != ArtifactAvailability::Retained
                 || artifact.integrity != ArtifactIntegrity::Verified
-                || artifact.digest.as_ref() != Some(&selector.artifact_digest)
+                || quotes.iter().any(|(selector, _)| {
+                    artifact.digest.as_ref() != Some(&selector.artifact_digest)
+                })
             {
                 unmet.push(
                     "its artifact is not retained and verified with the selector's digest".into(),

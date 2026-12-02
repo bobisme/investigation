@@ -704,6 +704,23 @@
       ],
       "type": "string"
     },
+    "MoreQuoteRequest": {
+      "additionalProperties": false,
+      "description": "One more quoted passage of the basis's artifact (ADR 0034): its own\npositional selector and exact quote, verified like the first.",
+      "properties": {
+        "selector": {
+          "$ref": "#/$defs/SelectorRequest"
+        },
+        "text_quote": {
+          "$ref": "#/$defs/TextQuoteRequest"
+        }
+      },
+      "required": [
+        "selector",
+        "text_quote"
+      ],
+      "type": "object"
+    },
     "ObservationBasisRequest": {
       "oneOf": [
         {
@@ -716,6 +733,13 @@
             "kind": {
               "const": "source",
               "type": "string"
+            },
+            "more_quotes": {
+              "description": "Further passages of the same artifact, in the order given, each\nwith its own positional selector and exact quote (ADR 0034): a\ncomparison whose two values sit on separate lines stays one\nobservation. Omitted when there are none.",
+              "items": {
+                "$ref": "#/$defs/MoreQuoteRequest"
+              },
+              "type": "array"
             },
             "selector": {
               "$ref": "#/$defs/SelectorRequest"

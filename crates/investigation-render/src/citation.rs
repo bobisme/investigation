@@ -43,16 +43,17 @@ pub use investigation_view::citation::{
 /// Longest source name shown, in characters.
 const NAME_CHARS: usize = 160;
 
-/// The citation of each source-backed Observation among `observations`
-/// (every Observation of `state` when `None`), keyed by its ID. `today` is
-/// the current state when `state` is pinned before it: disclosure, and
-/// whether the bytes are withdrawn, follow it.
+/// The citations of each source-backed Observation among `observations`
+/// (every Observation of `state` when `None`), keyed by its ID: one per
+/// quoted passage, the first then each of `basis.more_quotes` in order (ADR
+/// 0034), never empty. `today` is the current state when `state` is pinned
+/// before it: disclosure, and whether the bytes are withdrawn, follow it.
 pub fn citations<F: DurableFs>(
     store: &Store<F>,
     state: &State,
     today: Option<&State>,
     observations: Option<&[Id]>,
-) -> BTreeMap<Id, Citation> {
+) -> BTreeMap<Id, Vec<Citation>> {
     let current = today.unwrap_or(state);
     let classifier = Classifier::new(current);
     let policy = AudiencePolicy::default();
@@ -72,31 +73,37 @@ pub fn citations<F: DurableFs>(
                 .map(|body| (record.header.id, body))
         })
         .collect();
-    let spans: Vec<(Id, CitedSpan<'_>)> = bodies
+    // One span per quoted passage, keyed by the Observation and the
+    // passage's place in `ObservationBasis::quotes` (ADR 0034).
+    let spans: Vec<((Id, usize), CitedSpan<'_>)> = bodies
         .iter()
         .filter_map(|(id, body)| match &body.basis {
-            ObservationBasis::Source {
-                artifact_ref,
-                selector,
-                text_quote,
-            } => Some((
-                *id,
-                CitedSpan {
-                    artifact: *artifact_ref,
-                    selector,
-                    quote: text_quote,
-                },
-            )),
+            ObservationBasis::Source { artifact_ref, .. } => {
+                Some(body.basis.quotes().into_iter().enumerate().map(
+                    move |(at, (selector, quote))| {
+                        (
+                            (*id, at),
+                            CitedSpan {
+                                artifact: *artifact_ref,
+                                selector,
+                                quote,
+                            },
+                        )
+                    },
+                ))
+            }
             ObservationBasis::Assertion { .. } => None,
         })
+        .flatten()
         .collect();
     if spans.is_empty() {
         return BTreeMap::new();
     }
     let mut located = store.cited_lines(state, current, &spans);
     let shared = shared_names(state);
-    let mut out = BTreeMap::new();
-    for (id, span) in spans {
+    let mut out: BTreeMap<Id, Vec<Citation>> = BTreeMap::new();
+    for (key, span) in spans {
+        let (id, _) = key;
         let quote = span
             .quote
             .exact
@@ -123,7 +130,7 @@ pub fn citations<F: DurableFs>(
             citation.source = source(state, &classifier, &policy, artifact, &shared);
             citation.bytes_state = bytes_state(current, artifact);
         }
-        match located.remove(&id).unwrap_or(CitedLines::NotApplicable) {
+        match located.remove(&key).unwrap_or(CitedLines::NotApplicable) {
             CitedLines::Located { start, end } => citation.lines = Some(Span { start, end }),
             CitedLines::Bytes { start, end } => citation.bytes = Some(Span { start, end }),
             CitedLines::NotLocated(reason) => {
@@ -152,7 +159,8 @@ pub fn citations<F: DurableFs>(
             }
             CitedLines::NotApplicable => {}
         }
-        out.insert(id, citation);
+        // Spans come in passage order, so each list keeps it.
+        out.entry(id).or_default().push(citation);
     }
     out
 }

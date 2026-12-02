@@ -517,12 +517,7 @@ pub(crate) fn verified(s: &State, case: Id, cell: &ComparisonBody) -> bool {
         {
             return false;
         }
-        let ObservationBasis::Source {
-            artifact_ref,
-            selector,
-            ..
-        } = o.basis
-        else {
+        let ObservationBasis::Source { artifact_ref, .. } = o.basis else {
             return false;
         };
         let Ok(artifact) = exact(s, case, artifact_ref, Kind::Artifact, "/evidence_refs") else {
@@ -531,10 +526,13 @@ pub(crate) fn verified(s: &State, case: Id, cell: &ComparisonBody) -> bool {
         let Ok(a) = ArtifactBody::from_stored(&artifact.body) else {
             return false;
         };
-        selector.validation == SelectorValidation::Verified
-            && a.availability == ArtifactAvailability::Retained
+        a.availability == ArtifactAvailability::Retained
             && a.integrity == ArtifactIntegrity::Verified
-            && a.digest.as_ref() == Some(&selector.artifact_digest)
+            // Every quoted passage (ADR 0034).
+            && o.basis.quotes().iter().all(|(selector, _)| {
+                selector.validation == SelectorValidation::Verified
+                    && a.digest.as_ref() == Some(&selector.artifact_digest)
+            })
     })
 }
 

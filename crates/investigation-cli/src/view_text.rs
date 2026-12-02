@@ -84,6 +84,7 @@ const HANDLED: &[&str] = &[
     "gaps",
     "lineage",
     "citation",
+    "more_citations",
 ];
 
 fn text(value: &Value) -> Option<&str> {
@@ -886,6 +887,14 @@ pub(crate) fn brief(view: &Value) -> String {
                 if let Some(citation) = item["citation"].as_object_mut() {
                     citation.remove("quote");
                 }
+                for citation in item["more_citations"]
+                    .as_array_mut()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_object_mut)
+                {
+                    citation.remove("quote");
+                }
                 record(&item, &mut out);
                 continue;
             }
@@ -1036,6 +1045,7 @@ pub(crate) fn show_full(view: &Value, head: &str, next: &[String]) -> String {
         let mut stated = view.clone();
         if let Value::Object(object) = &mut stated {
             object.remove("citation");
+            object.remove("more_citations");
             // So does a conclusion's account (ADR 0029).
             object.remove("account");
         }

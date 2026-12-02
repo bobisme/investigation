@@ -99,15 +99,25 @@ pub(crate) fn properties(notes: &NoteContext<'_>, record: &Record, front: &mut F
         Kind::Observation => {
             if let Some(body) = observation_body(record) {
                 match &body.basis {
-                    ObservationBasis::Source {
-                        selector,
-                        text_quote,
-                        ..
-                    } => {
+                    ObservationBasis::Source { .. } => {
+                        // The first passage's states, unless a further one
+                        // (ADR 0034) is weaker: one verified passage never
+                        // stands for them all.
+                        let quotes = body.basis.quotes();
+                        let selector = quotes
+                            .iter()
+                            .map(|(selector, _)| selector.validation)
+                            .find(|state| *state != SelectorValidation::Verified)
+                            .unwrap_or(quotes[0].0.validation);
+                        let quote = quotes
+                            .iter()
+                            .map(|(_, quote)| quote.state)
+                            .find(|state| *state != TextQuoteState::Verified)
+                            .unwrap_or(quotes[0].1.state);
                         front
                             .text("inv_basis", "source")
-                            .text("inv_selector_validation", &wire_word(&selector.validation))
-                            .text("inv_quote_state", &wire_word(&text_quote.state));
+                            .text("inv_selector_validation", &wire_word(&selector))
+                            .text("inv_quote_state", &wire_word(&quote));
                     }
                     ObservationBasis::Assertion { .. } => {
                         front.text("inv_basis", "assertion");
@@ -881,12 +891,29 @@ fn excerpts_section(
         let Some(path) = notes.note_path(observation.header.id)? else {
             continue;
         };
-        let Some(anchored) = anchored_selectors(observation)
-            .into_iter()
-            .find(|anchored| anchored.field == "basis.selector")
-        else {
+        // Each quoted passage, the first then each of more_quotes (ADR
+        // 0034), with the quote state recorded beside its selector.
+        let passages: Vec<(crate::note::AnchoredSelector, &serde_json::Value)> =
+            anchored_selectors(observation)
+                .into_iter()
+                .filter_map(|anchored| {
+                    let quote = if anchored.field == "basis.selector" {
+                        &observation.body["basis"]["text_quote"]
+                    } else {
+                        let index = anchored
+                            .field
+                            .strip_prefix("basis.more_quotes.")?
+                            .strip_suffix(".selector")?
+                            .parse::<usize>()
+                            .ok()?;
+                        &observation.body["basis"]["more_quotes"][index]["text_quote"]
+                    };
+                    Some((anchored, quote))
+                })
+                .collect();
+        if passages.is_empty() {
             continue;
-        };
+        }
         if listed == MAX_LISTED {
             omitted += 1;
             continue;
@@ -895,24 +922,25 @@ fn excerpts_section(
         let display = notes
             .title(observation)
             .unwrap_or_else(|| observation.header.id.to_string());
-        let quote = observation.body["basis"]["text_quote"]["state"]
-            .as_str()
-            .unwrap_or("unknown");
         let attested = selector_state(state, observation)
             .filter(|view| view.basis == SelectorStateBasis::Attested)
             .map(|view| format!(" (attested {})", inline_code(&wire_word(&view.state))))
             .unwrap_or_default();
-        let _ = writeln!(
-            out,
-            "- {}: {} selector, validation {}{attested}, quote {}, citing revision {}",
-            crate::layout::block_link(&path, &anchored.anchor, &display),
-            inline_code(&wire_word(&anchored.selector.selector)),
-            inline_code(&wire_word(&anchored.selector.validation)),
-            inline_code(quote),
-            observation.body["basis"]["artifact_ref"]["revision"]
-                .as_u64()
-                .unwrap_or_default()
-        );
+        for (at, (anchored, quote)) in passages.iter().enumerate() {
+            let quote = quote["state"].as_str().unwrap_or("unknown");
+            let _ = writeln!(
+                out,
+                "- {}: {} selector, validation {}{}, quote {}, citing revision {}",
+                crate::layout::block_link(&path, &anchored.anchor, &display),
+                inline_code(&wire_word(&anchored.selector.selector)),
+                inline_code(&wire_word(&anchored.selector.validation)),
+                if at == 0 { attested.as_str() } else { "" },
+                inline_code(quote),
+                observation.body["basis"]["artifact_ref"]["revision"]
+                    .as_u64()
+                    .unwrap_or_default()
+            );
+        }
     }
     if listed == 0 {
         out.push_str("No visible observation quotes or selects from this artifact.\n");
@@ -1022,8 +1050,23 @@ fn observation_sections(
             artifact_ref,
             selector,
             text_quote,
+            more_quotes,
         } => {
             quoted_source(notes, out, record, *artifact_ref, selector, text_quote)?;
+            // Each further passage under its own heading, its selector and
+            // quote shown as the first's (ADR 0034).
+            for (index, more) in more_quotes.iter().enumerate() {
+                let _ = writeln!(out, "\n### Further quoted passage {}\n", index + 2);
+                passage(
+                    notes,
+                    out,
+                    record,
+                    &format!("basis.more_quotes.{index}.selector"),
+                    &more.selector,
+                    &more.text_quote,
+                    None,
+                )?;
+            }
         }
     }
     out.push_str("\n## Observation limits\n\n");
@@ -1236,11 +1279,45 @@ fn quoted_source(
     text_quote: &investigation_core::evidence::TextQuote,
 ) -> Result<(), RenderError> {
     let state = notes.case().state();
+    let _ = writeln!(out, "- Cites: {}", revision_link(notes, artifact_ref)?);
+    let attested =
+        selector_state(state, record).filter(|view| view.basis == SelectorStateBasis::Attested);
+    passage(
+        notes,
+        out,
+        record,
+        "basis.selector",
+        selector,
+        text_quote,
+        attested.as_ref(),
+    )?;
+
+    out.push_str("\n### What this quote establishes\n\n");
+    let _ = writeln!(out, "- {}", quote_meaning(text_quote.state));
+    if let Some(meaning) = selector_meaning(selector.validation) {
+        let _ = writeln!(out, "- {meaning}");
+    }
+    if let Some(view) = &attested {
+        let _ = writeln!(out, "- {}", view.meaning);
+    }
+    quoted_source_rest(notes, out, record, artifact_ref)
+}
+
+/// One quoted passage of a source basis: its selector, the attested state
+/// for the first passage, its quote state and the recorded quote.
+fn passage(
+    notes: &NoteContext<'_>,
+    out: &mut String,
+    record: &Record,
+    field: &str,
+    selector: &investigation_core::evidence::EvidenceSelector,
+    text_quote: &investigation_core::evidence::TextQuote,
+    attested: Option<&investigation_core::selector_attest::SelectorStateView>,
+) -> Result<(), RenderError> {
     let anchor = anchored_selectors(record)
         .into_iter()
-        .find(|anchored| anchored.field == "basis.selector")
+        .find(|anchored| anchored.field == field)
         .map(|anchored| anchored.anchor);
-    let _ = writeln!(out, "- Cites: {}", revision_link(notes, artifact_ref)?);
     let _ = write!(
         out,
         "- Selector: {}, validation {}",
@@ -1255,9 +1332,7 @@ fn quoted_source(
         );
     }
     out.push('\n');
-    let attested =
-        selector_state(state, record).filter(|view| view.basis == SelectorStateBasis::Attested);
-    if let Some(view) = &attested {
+    if let Some(view) = attested {
         let _ = writeln!(
             out,
             "- Attested selector state: {}, not checked by the core{}",
@@ -1323,15 +1398,17 @@ fn quoted_source(
              store and are not copied into the vault.\n",
         ),
     }
+    Ok(())
+}
 
-    out.push_str("\n### What this quote establishes\n\n");
-    let _ = writeln!(out, "- {}", quote_meaning(text_quote.state));
-    if let Some(meaning) = selector_meaning(selector.validation) {
-        let _ = writeln!(out, "- {meaning}");
-    }
-    if let Some(view) = &attested {
-        let _ = writeln!(out, "- {}", view.meaning);
-    }
+/// The rest of a source basis section, after the first passage's meaning.
+fn quoted_source_rest(
+    notes: &NoteContext<'_>,
+    out: &mut String,
+    record: &Record,
+    artifact_ref: RevisionRef,
+) -> Result<(), RenderError> {
+    let state = notes.case().state();
     out.push_str(
         "- A quote shows what the cited bytes say. It does not show that the statement is true, \
          current, complete or authentic, nor that it supports or contradicts any hypothesis: \

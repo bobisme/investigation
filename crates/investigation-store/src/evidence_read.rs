@@ -542,11 +542,16 @@ impl<F: DurableFs> Store<F> {
                         .ok()?;
                 if let ObservationBasisRequest::Source {
                     artifact_ref: Reference::Existing(reference),
-                    selector,
-                    text_quote,
-                } = basis
+                    ..
+                } = &basis
                 {
-                    Some((index, reference, selector, text_quote))
+                    // Every passage, the first then more_quotes (ADR 0034).
+                    let quotes: Vec<(SelectorRequest, Option<TextQuoteRequest>)> = basis
+                        .quotes()
+                        .into_iter()
+                        .map(|(selector, quote)| (selector.clone(), quote.cloned()))
+                        .collect();
+                    Some((index, *reference, quotes))
                 } else {
                     None
                 }
@@ -561,7 +566,7 @@ impl<F: DurableFs> Store<F> {
         let snapshot = self.case(case);
         sources
             .into_iter()
-            .filter_map(|(index, reference, selector, quote)| {
+            .filter_map(|(index, reference, quotes)| {
                 let replay = match &snapshot {
                     Ok(replay) => replay,
                     Err(error) => return Some((index, Err(error.clone()))),
@@ -573,16 +578,37 @@ impl<F: DurableFs> Store<F> {
                     None,
                     reference.id,
                 );
-                Some((
-                    index,
+                // Each passage is verified like the first (ADR 0034); the
+                // first error refuses the whole operation.
+                let mut proofs = quotes.iter().enumerate().map(|(at, (selector, quote))| {
                     self.verify_observation(
                         &replay.state,
                         record,
-                        &selector,
+                        selector,
                         quote.as_ref(),
                         withdrawn,
-                    ),
-                ))
+                    )
+                    .map_err(|mut failure| {
+                        // A refused further passage is named by its index.
+                        if at > 0
+                            && let Some(path) = failure.error.path.as_mut()
+                            && let Some(rest) = path.strip_prefix("/basis/")
+                        {
+                            *path = format!("/basis/more_quotes/{}/{rest}", at - 1);
+                        }
+                        failure
+                    })
+                });
+                let proof = proofs.next()?.and_then(|mut first| {
+                    for proof in proofs {
+                        let proof = proof?;
+                        first
+                            .more
+                            .push((proof.selector_validation, proof.quote_validation));
+                    }
+                    Ok(first)
+                });
+                Some((index, proof))
             })
             .collect()
     }
@@ -601,6 +627,7 @@ impl<F: DurableFs> Store<F> {
             digest: selector.artifact_digest.clone(),
             selector_validation: SelectorValidation::Unavailable,
             quote_validation: quote.map(|_| SelectorValidation::Unavailable),
+            more: Vec::new(),
         };
         if withdrawn || body.availability != ArtifactAvailability::Retained {
             return Ok(proof);

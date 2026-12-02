@@ -1121,15 +1121,24 @@ pub(crate) fn show_pinned(
     }
     // An Observation's citation: the file and lines of its quote, and the
     // read that prints them (bn-1sob).
-    let citation = (depth != ViewDepth::Title && view["content_state"] != "restricted")
-        .then(|| record.and_then(|record| citation::of_record(store, &replay.state, today, record)))
-        .flatten();
-    if let Some(citation) = &citation {
-        view["citation"] = json!(citation);
+    // One citation per quoted passage (ADR 0034): the first as `citation`,
+    // the rest, when any, as `more_citations`.
+    let citations = if depth != ViewDepth::Title && view["content_state"] != "restricted" {
+        record.map_or_else(Vec::new, |record| {
+            citation::of_record(store, &replay.state, today, record)
+        })
+    } else {
+        Vec::new()
+    };
+    if let Some((first, more)) = citations.split_first() {
+        view["citation"] = json!(first);
+        if !more.is_empty() {
+            view["more_citations"] = json!(more);
+        }
     }
     let text = views::authored_text_lines(&mut view);
     let mut text = format!("{id}  {text}");
-    for line in citation
+    for line in citations
         .iter()
         .flat_map(|citation| citation::show_lines(citation, &prefix))
     {

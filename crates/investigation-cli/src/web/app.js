@@ -90,9 +90,13 @@
       tag ? h('span', { 'class': 'tag', text: tag }) : null, r.handle ? h('span', { 'class': 'handle', text: r.handle }) : null]);
     return h('li', null, [a, note ? h('p', { 'class': 'row-note', text: note }) : null]);
   }
+  // One figure per quoted passage: the first, then each of x.more in order.
   function excerptFig(id, full) {
     var x = R[id] && R[id].excerpt;
     if (!x) return null;
+    return [passageFig(x, full)].concat((x.more || []).map(function (m) { return passageFig(m, full); }));
+  }
+  function passageFig(x, full) {
     var cap = h('figcaption', null, ['Exact text from ', x.src ? link(x.src, x.srcTitle) : x.srcTitle, x.where ? ', ' + x.where : '', x.verified === false && x.states ? ' (' + x.states + ')' : '']);
     var fig = h('figure', { 'class': 'excerpt' }, [cap, x.text !== null && x.text !== undefined ? h('pre', { text: x.text }) : h('p', { text: 'The bytes could not be read back.' }),
       x.header ? h('p', { 'class': 'secondary' }, ['Column names in that file: ', h('code', { text: x.header })]) : null]);
@@ -531,7 +535,7 @@
     INDEX = Object.keys(R).map(function (id) {
       var r = R[id], body = [];
       flat(r.blocks, body);
-      if (r.excerpt) { flat(r.excerpt.text, body); flat(r.excerpt.srcTitle, body); }
+      if (r.excerpt) { [r.excerpt].concat(r.excerpt.more || []).forEach(function (x) { flat(x.text, body); flat(x.srcTitle, body); }); }
       var labels = (r.badges || []).map(function (b) { return st(b)[0]; });
       return { id: id, title: r.title.toLowerCase(), head: [r.kind, r.handle || '', r.rid || ''].concat(labels).join(' | ').toLowerCase(),
         body: body, lower: body.map(function (s) { return s.toLowerCase(); }) };

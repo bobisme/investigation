@@ -660,6 +660,23 @@ pub struct TextQuote {
     pub state: TextQuoteState,
 }
 
+/// One more quoted passage of the basis's artifact (ADR 0034): its own
+/// positional selector and exact quote, verified like the first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MoreQuoteRequest {
+    pub selector: Box<SelectorRequest>,
+    pub text_quote: TextQuoteRequest,
+}
+
+/// One more accepted quoted passage of the basis's artifact (ADR 0034).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MoreQuote {
+    pub selector: Box<EvidenceSelector>,
+    pub text_quote: TextQuote,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ObservationBasisRequest {
@@ -668,6 +685,12 @@ pub enum ObservationBasisRequest {
         artifact_ref: Reference,
         selector: Box<SelectorRequest>,
         text_quote: Option<TextQuoteRequest>,
+        /// Further passages of the same artifact, in the order given, each
+        /// with its own positional selector and exact quote (ADR 0034): a
+        /// comparison whose two values sit on separate lines stays one
+        /// observation. Omitted when there are none.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        more_quotes: Vec<MoreQuoteRequest>,
     },
     /// Explicitly attributed assertion, not a source-backed observation.
     Assertion {
@@ -684,11 +707,132 @@ pub enum ObservationBasis {
         artifact_ref: RevisionRef,
         selector: Box<EvidenceSelector>,
         text_quote: TextQuote,
+        /// Further verified passages of the same artifact, in order (ADR
+        /// 0034). Read every passage through [`ObservationBasis::quotes`].
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        more_quotes: Vec<MoreQuote>,
     },
     Assertion {
         assertion: String,
         context: Option<String>,
     },
+}
+
+impl ObservationBasis {
+    /// Every quoted passage of a source basis, the first selector and quote
+    /// then each of `more_quotes` in order (ADR 0034); empty for an
+    /// assertion. Readers use this, never the first selector alone, so no
+    /// passage is dropped.
+    pub fn quotes(&self) -> Vec<(&EvidenceSelector, &TextQuote)> {
+        match self {
+            Self::Source {
+                selector,
+                text_quote,
+                more_quotes,
+                ..
+            } => std::iter::once((selector.as_ref(), text_quote))
+                .chain(
+                    more_quotes
+                        .iter()
+                        .map(|more| (more.selector.as_ref(), &more.text_quote)),
+                )
+                .collect(),
+            Self::Assertion { .. } => Vec::new(),
+        }
+    }
+
+    /// Whether every passage's quote is verified in the source bytes.
+    pub fn quotes_verified(&self) -> bool {
+        let quotes = self.quotes();
+        !quotes.is_empty()
+            && quotes
+                .iter()
+                .all(|(_, quote)| quote.state == TextQuoteState::Verified)
+    }
+}
+
+impl ObservationBasisRequest {
+    /// Every requested passage of a source basis, first then `more_quotes`
+    /// in order (ADR 0034); empty for an assertion.
+    pub fn quotes(&self) -> Vec<(&SelectorRequest, Option<&TextQuoteRequest>)> {
+        match self {
+            Self::Source {
+                selector,
+                text_quote,
+                more_quotes,
+                ..
+            } => std::iter::once((selector.as_ref(), text_quote.as_ref()))
+                .chain(
+                    more_quotes
+                        .iter()
+                        .map(|more| (more.selector.as_ref(), Some(&more.text_quote))),
+                )
+                .collect(),
+            Self::Assertion { .. } => Vec::new(),
+        }
+    }
+}
+
+/// Why `more_quotes` entry `index` is refused, before any byte is read
+/// (ADR 0034): each entry is a positional selector of the first selector's
+/// type (text_lines or byte_range) on the same artifact digest with a
+/// nonblank quote, on a text value, and no two passages overlap.
+pub fn more_quotes_blocker(
+    value: &ObservationValue,
+    basis: &ObservationBasisRequest,
+) -> Option<(Option<usize>, ObservationBlocker)> {
+    let ObservationBasisRequest::Source {
+        selector,
+        more_quotes,
+        ..
+    } = basis
+    else {
+        return None;
+    };
+    if more_quotes.is_empty() {
+        return None;
+    }
+    if !matches!(value, ObservationValue::Text { .. }) {
+        return Some((None, ObservationBlocker::NonTextQuoteNotApplicable));
+    }
+    let span = |kind: &SelectorKind| match kind {
+        SelectorKind::TextLines {
+            start_line,
+            end_line,
+            ..
+        } => Some(("text_lines", *start_line, *end_line + 1)),
+        SelectorKind::ByteRange { start, end } => Some(("byte_range", *start, *end)),
+        _ => None,
+    };
+    let Some(first) = span(&selector.selector) else {
+        return Some((None, ObservationBlocker::MoreQuotesNeedRanges));
+    };
+    let mut spans = vec![first];
+    for (index, more) in more_quotes.iter().enumerate() {
+        let at = Some(index);
+        if more.selector.selector.validate_shape().is_err() {
+            return Some((at, ObservationBlocker::SelectorInvalid));
+        }
+        if more.text_quote.exact.trim().is_empty() {
+            return Some((at, ObservationBlocker::QuoteRequired));
+        }
+        if more.selector.artifact_digest != selector.artifact_digest {
+            return Some((at, ObservationBlocker::ArtifactDigestMismatch));
+        }
+        match span(&more.selector.selector) {
+            Some(span) if span.0 == first.0 => {
+                if spans
+                    .iter()
+                    .any(|other| span.1 < other.2 && other.1 < span.2)
+                {
+                    return Some((at, ObservationBlocker::QuotesOverlap));
+                }
+                spans.push(span);
+            }
+            _ => return Some((at, ObservationBlocker::MoreQuotesNeedRanges)),
+        }
+    }
+    None
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -771,6 +915,9 @@ impl ObservationAdd {
     /// Validate invariants that depend only on the typed request. Byte checks
     /// and quote verification are performed by trusted readers after this.
     pub fn validate_shape(&self) -> Result<(), ObservationBlocker> {
+        if let Some((_, blocker)) = more_quotes_blocker(&self.value, &self.basis) {
+            return Err(blocker);
+        }
         match (&self.value, &self.basis) {
             (
                 ObservationValue::Text { .. },
@@ -861,6 +1008,7 @@ impl ObservationAdd {
         resolved_artifact_digest: Option<Digest>,
         selector_validation: Option<SelectorValidation>,
         quote_validation: Option<SelectorValidation>,
+        more_validations: &[(SelectorValidation, Option<SelectorValidation>)],
     ) -> Result<ObservationBody, ObservationBlocker> {
         self.validate_shape()?;
         let basis = match self.basis {
@@ -874,6 +1022,7 @@ impl ObservationAdd {
                 artifact_ref,
                 selector,
                 text_quote,
+                more_quotes,
             } => {
                 let resolved_artifact_ref =
                     resolved_artifact_ref.ok_or(ObservationBlocker::ArtifactReferenceUnresolved)?;
@@ -916,10 +1065,32 @@ impl ObservationAdd {
                         state: TextQuoteState::NotApplicable,
                     },
                 };
+                if more_validations.len() != more_quotes.len() {
+                    return Err(ObservationBlocker::SelectorValidationRequired);
+                }
+                let mut accepted = Vec::with_capacity(more_quotes.len());
+                for (more, (selector_state, quote_state)) in
+                    more_quotes.into_iter().zip(more_validations)
+                {
+                    let state = quote_state.ok_or(ObservationBlocker::QuoteValidationRequired)?;
+                    if state == SelectorValidation::NotFound {
+                        return Err(ObservationBlocker::QuoteNotFound);
+                    }
+                    accepted.push(MoreQuote {
+                        selector: Box::new((*more.selector).into_accepted(*selector_state)),
+                        text_quote: TextQuote {
+                            exact: Some(more.text_quote.exact),
+                            prefix: more.text_quote.prefix,
+                            suffix: more.text_quote.suffix,
+                            state: state.into(),
+                        },
+                    });
+                }
                 ObservationBasis::Source {
                     artifact_ref: resolved_artifact_ref,
                     selector: Box::new(selector),
                     text_quote,
+                    more_quotes: accepted,
                 }
             }
         };
@@ -948,12 +1119,10 @@ impl ObservationAdd {
     }
 }
 
-/// The basis quotes its source exactly: a verified text quote.
+/// The basis quotes its source exactly: every passage's quote is verified
+/// (ADR 0034: a default needs them all).
 fn basis_quote_verified(basis: &ObservationBasis) -> bool {
-    matches!(
-        basis,
-        ObservationBasis::Source { text_quote, .. } if text_quote.state == TextQuoteState::Verified
-    )
+    basis.quotes_verified()
 }
 
 fn validate_artifact_reference(reference: &Reference) -> Result<(), ObservationBlocker> {
@@ -984,6 +1153,11 @@ pub enum ObservationBlocker {
     ArtifactReferenceWrongKind,
     ArtifactDigestMismatch,
     UnexpectedArtifactReference,
+    /// Two passages of one observation overlap (ADR 0034).
+    QuotesOverlap,
+    /// `more_quotes` needs ranges it can compare: text_lines or byte_range,
+    /// of the first selector's type.
+    MoreQuotesNeedRanges,
 }
 
 impl ObservationBlocker {
@@ -1006,6 +1180,8 @@ impl ObservationBlocker {
             Self::ArtifactReferenceWrongKind => "OBSERVATION_ARTIFACT_REFERENCE_WRONG_KIND",
             Self::ArtifactDigestMismatch => "OBSERVATION_ARTIFACT_DIGEST_MISMATCH",
             Self::UnexpectedArtifactReference => "OBSERVATION_ARTIFACT_REFERENCE_UNEXPECTED",
+            Self::QuotesOverlap => "OBSERVATION_QUOTES_OVERLAP",
+            Self::MoreQuotesNeedRanges => "OBSERVATION_MORE_QUOTES_RANGE_REQUIRED",
         }
     }
 
@@ -1053,6 +1229,12 @@ impl ObservationBlocker {
             }
             Self::UnexpectedArtifactReference => {
                 "An assertion basis cites no artifact; use a source basis to cite one."
+            }
+            Self::QuotesOverlap => {
+                "Two quoted passages overlap. Give each line or range once: merge overlapping ranges into one, or split them so they do not share a line."
+            }
+            Self::MoreQuotesNeedRanges => {
+                "basis.more_quotes takes ranges of the first selector's type, text_lines or byte_range, so they can be ordered and checked for overlap."
             }
         }
     }

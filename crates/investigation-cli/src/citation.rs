@@ -28,20 +28,25 @@ use serde_json::{Value, json};
 /// How to cite, stated once at the top of a brief that shows citations.
 pub(crate) const GUIDE: &str = "Cite each quote alone, exactly as its cite line prints it. Never merge lines into a range or list.";
 
-/// The citation an item carries, read back with its `source_title`.
-fn of_item(item: &Value) -> Option<Citation> {
+/// The citations an item carries, read back with its `source_title`: its
+/// `citation`, then each of `more_citations`, one per quoted passage in
+/// order (ADR 0034).
+fn of_item(item: &Value) -> Vec<Citation> {
     if !item["citation"].is_object() {
-        return None;
+        return Vec::new();
     }
-    Citation::from_value(&item["citation"], item["source_title"].as_str())
+    std::iter::once(&item["citation"])
+        .chain(item["more_citations"].as_array().into_iter().flatten())
+        .filter_map(|value| Citation::from_value(value, item["source_title"].as_str()))
+        .collect()
 }
 
-/// The cite line of one evidence item: `"FILE" line N "QUOTE"`, with FILE
-/// its source as citations name it. Only for current evidence in use with a
-/// verified quote, or a verified line selector without a quote, whose span
-/// was located in the source bytes; any other citation stays with its item,
-/// which states why it is not current.
-pub(crate) fn cite(item: &Value) -> Option<String> {
+/// The cite line of one citation of an evidence item: `"FILE" line N
+/// "QUOTE"`, with FILE its source as citations name it. Only for current
+/// evidence in use with a verified quote, or a verified line selector
+/// without a quote, whose span was located in the source bytes; any other
+/// citation stays with its item, which states why it is not current.
+fn cite(item: &Value, citation: &Citation) -> Option<String> {
     use investigation_core::authored_text::quote;
     let current = item["freshness"]["effective"]
         .as_str()
@@ -50,7 +55,6 @@ pub(crate) fn cite(item: &Value) -> Option<String> {
     if !current || item["evidentiary_use"]["state"] != "in_use" {
         return None;
     }
-    let citation = of_item(item)?;
     item["source_title"].as_str()?;
     let at = citation
         .lines
@@ -64,35 +68,41 @@ pub(crate) fn cite(item: &Value) -> Option<String> {
     }
 }
 
-/// The `citations` section of a brief: one cite line per evidence item that
-/// has one, in the order the evidence is listed. It is filled before the
-/// evidence, so every quote and line fits even when evidence items do not.
+/// The `citations` section of a brief: one cite line per quoted passage of
+/// each evidence item that has one (ADR 0034), in the order the evidence is
+/// listed. It is filled before the evidence, so every quote and line fits
+/// even when evidence items do not.
 pub(crate) fn section(evidence: &[Value]) -> Vec<Value> {
     evidence
         .iter()
-        .filter_map(|item| {
-            let span = &item["citation"];
-            let mut entry = json!({
-                "observation": item["id"].clone(),
-                "lines": span["lines"].clone(),
-                "cite": cite(item)?,
-                "content_trust": "untrusted_evidence",
-            });
-            if span["bytes"].is_object() {
-                entry["bytes"] = span["bytes"].clone();
-            }
-            Some(entry)
+        .flat_map(|item| {
+            of_item(item)
+                .into_iter()
+                .filter_map(|citation| {
+                    let mut entry = json!({
+                        "observation": item["id"].clone(),
+                        "lines": json!(citation.lines),
+                        "cite": cite(item, &citation)?,
+                        "content_trust": "untrusted_evidence",
+                    });
+                    if let Some(bytes) = citation.bytes {
+                        entry["bytes"] = json!(bytes);
+                    }
+                    Some(entry)
+                })
+                .collect::<Vec<_>>()
         })
         .collect()
 }
 
-/// The brief `citation` of every Observation `brief` can list, keyed by its
-/// ID.
+/// The brief citations of every Observation `brief` can list, keyed by its
+/// ID: one per quoted passage, in order (ADR 0034). An item carries the
+/// first as `citation` and the rest as `more_citations`.
 pub(crate) fn citations(
     store: &Store,
     replay: &CaseReplay,
     today: Option<&State>,
-) -> BTreeMap<Id, Value> {
+) -> BTreeMap<Id, Vec<Value>> {
     let state = &replay.state;
     let classifier = Classifier::new(today.unwrap_or(state));
     let policy = AudiencePolicy::default();
@@ -109,34 +119,40 @@ pub(crate) fn citations(
     investigation_render::citation::citations(store, state, today, Some(&ids))
         .into_iter()
         // Nothing to cite by line or by quote.
-        .filter(|(_, citation)| {
-            citation.quote.is_some() || citation.lines.is_some() || citation.bytes.is_some()
+        .filter(|(_, citations)| {
+            citations.iter().any(|citation| {
+                citation.quote.is_some() || citation.lines.is_some() || citation.bytes.is_some()
+            })
         })
-        .map(|(id, citation)| (id, citation.brief_value()))
+        .map(|(id, citations)| (id, citations.iter().map(Citation::brief_value).collect()))
         .collect()
 }
 
-/// The citation of one Observation that `show` and `explain` print, with
-/// the ID `source read` takes for its lines; `None` for any other record,
-/// an attributed assertion, or content the default audience may not see.
+/// The citations of one Observation that `show` and `explain` print, one
+/// per quoted passage in order (ADR 0034), each with the ID `source read`
+/// takes for its lines; empty for any other record, an attributed
+/// assertion, or content the default audience may not see.
 pub(crate) fn of_record(
     store: &Store,
     state: &State,
     today: Option<&State>,
     record: &Record,
-) -> Option<Citation> {
+) -> Vec<Citation> {
     if record.header.id.kind() != Kind::Observation || record.body["basis"]["kind"] != "source" {
-        return None;
+        return Vec::new();
     }
     let classifier = Classifier::new(today.unwrap_or(state));
     if !classifier.may_show(record, Field::Content, &AudiencePolicy::default()) {
-        return None;
+        return Vec::new();
     }
     let ids = [record.header.id];
-    let mut citation = investigation_render::citation::citations(store, state, today, Some(&ids))
-        .remove(&record.header.id)?;
-    citation.read_id = read_id(state, &citation);
-    Some(citation)
+    let mut citations = investigation_render::citation::citations(store, state, today, Some(&ids))
+        .remove(&record.header.id)
+        .unwrap_or_default();
+    for citation in &mut citations {
+        citation.read_id = read_id(state, citation);
+    }
+    citations
 }
 
 /// The ID `source read` takes to print a citation's lines: the source when
@@ -188,13 +204,17 @@ pub(crate) fn show_lines(citation: &Citation, read_prefix: &[String]) -> Vec<Str
     out
 }
 
-/// The text lines of one brief citation: the state and location, then the
-/// quote.
+/// The text lines of an item's brief citations, one passage after another
+/// (ADR 0034): each one's state and location, then its quote.
 pub(crate) fn text_lines(item: &Value) -> Vec<String> {
+    of_item(item)
+        .iter()
+        .flat_map(|citation| citation_lines(item, citation))
+        .collect()
+}
+
+fn citation_lines(item: &Value, citation: &Citation) -> Vec<String> {
     use investigation_core::authored_text::{AUTHORED_DATA, UNTRUSTED_EVIDENCE, quoted};
-    let Some(citation) = of_item(item) else {
-        return Vec::new();
-    };
     let mut head = vec!["citation".to_owned()];
     let state = citation.quote_state.as_str();
     if citation.quote.is_some() || state != "not_applicable" {

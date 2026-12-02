@@ -274,10 +274,31 @@ fn hint(
     {
         return failure;
     }
-    let Some(quote) = quote else {
+    let Some(basis) = envelope.pointer(&format!("/operations/{index}/payload/basis")) else {
         return failure;
     };
-    let Some(basis) = envelope.pointer(&format!("/operations/{index}/payload/basis")) else {
+    // A refused further passage (ADR 0034) is hinted from its own selector
+    // and quote, never from the first passage's.
+    let passage = failure
+        .error
+        .path
+        .as_deref()
+        .and_then(|path| path.split("/basis/more_quotes/").nth(1))
+        .and_then(|rest| rest.split('/').next())
+        .and_then(|at| at.parse::<usize>().ok());
+    let mut own = basis.clone();
+    let (basis, quote) = match passage {
+        Some(at) => {
+            let Some(entry) = basis["more_quotes"].get(at) else {
+                return failure;
+            };
+            own["selector"] = entry["selector"].clone();
+            own["text_quote"] = entry["text_quote"].clone();
+            (&own, entry["text_quote"]["exact"].as_str())
+        }
+        None => (basis, quote),
+    };
+    let Some(quote) = quote else {
         return failure;
     };
     let Some(case) = envelope
@@ -319,7 +340,10 @@ fn hint(
     };
     let quote_pointer = match caller {
         Caller::Shortcut => None,
-        Caller::Record { index } => Some(format!("/operations/{index}/payload/basis/text_quote")),
+        Caller::Record { index } => Some(match passage {
+            Some(at) => format!("/operations/{index}/payload/basis/more_quotes/{at}/text_quote"),
+            None => format!("/operations/{index}/payload/basis/text_quote"),
+        }),
     };
     // A record quote may carry a prefix or suffix: the exact text can be
     // present while the text around it differs.

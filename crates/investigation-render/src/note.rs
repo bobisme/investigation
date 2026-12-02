@@ -109,9 +109,11 @@ fn title_fields(kind: Kind) -> &'static [&'static str] {
 const APPLICABILITY_FIELDS: &[&str] = &["applicability", "scope", "scope_statement"];
 
 pub(crate) fn value_at<'a>(body: &'a Value, dotted: &str) -> Option<&'a Value> {
-    dotted
-        .split('.')
-        .try_fold(body, |value, key| value.get(key))
+    dotted.split('.').try_fold(body, |value, key| match value {
+        // A numeric step indexes an array, as in `basis.more_quotes.0`.
+        Value::Array(items) => items.get(key.parse::<usize>().ok()?),
+        _ => value.get(key),
+    })
 }
 
 /// A string field, or the value of an explicitly known `Knowledge` string.

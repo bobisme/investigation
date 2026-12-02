@@ -596,21 +596,35 @@ impl<'a> Report<'_, 'a> {
     /// The citation in running text: "`pool.log` lines 1–2, quote
     /// verified".
     pub(super) fn cited_at(&self, record: &Record) -> String {
-        let cite = self.cite(record);
-        cite.strip_suffix(')')
-            .and_then(|open| open.rfind(" (").map(|at| (open, at)))
-            .map_or_else(
-                || cite.clone(),
-                |(open, at)| format!("{}, {}", &open[..at], &open[at + 2..]),
-            )
+        self.cites_at(record).join("; ")
+    }
+
+    /// Each passage's cite in the form of [`Self::cited_at`], in order.
+    fn cites_at(&self, record: &Record) -> Vec<String> {
+        self.cites(record)
+            .into_iter()
+            .map(|cite| {
+                cite.strip_suffix(')')
+                    .and_then(|open| open.rfind(" (").map(|at| (open, at)))
+                    .map_or_else(
+                        || cite.clone(),
+                        |(open, at)| format!("{}, {}", &open[..at], &open[at + 2..]),
+                    )
+            })
+            .collect()
     }
 
     /// The citation without its quote state, for a quote shown above:
-    /// "`pool.log` line 4".
+    /// "`pool.log` line 4"; each passage's, joined in order.
     fn cited_place(&self, record: &Record) -> String {
-        let cite = self.cited_at(record);
-        cite.rfind(", ")
-            .map_or_else(|| cite.clone(), |at| cite[..at].to_owned())
+        self.cites_at(record)
+            .into_iter()
+            .map(|cite| {
+                cite.rfind(", ")
+                    .map_or_else(|| cite.clone(), |at| cite[..at].to_owned())
+            })
+            .collect::<Vec<_>>()
+            .join("; ")
     }
 
     /// `Evidence`: each record the conclusion rests on, in the order it
@@ -689,12 +703,15 @@ impl<'a> Report<'_, 'a> {
         if !state.is_empty() {
             let _ = write!(line, " {state}");
         }
-        let quote = match &body.basis {
-            ObservationBasis::Source { text_quote, .. } => {
-                text_quote.exact.clone().filter(|exact| !exact.is_empty())
-            }
-            ObservationBasis::Assertion { .. } => None,
-        };
+        // Every passage's quote, the first then each further one (ADR 0034).
+        let quotes: Vec<String> = body
+            .basis
+            .quotes()
+            .into_iter()
+            .filter_map(|(_, text_quote)| text_quote.exact.clone())
+            .filter(|exact| !exact.is_empty())
+            .collect();
+        let quote = quotes.first().cloned();
         match (&body.basis, quote) {
             (ObservationBasis::Assertion { assertion, .. }, _) => {
                 let _ = writeln!(
@@ -703,16 +720,25 @@ impl<'a> Report<'_, 'a> {
                     sentence(&prose(assertion))
                 );
             }
-            (_, Some(exact)) => {
-                let cite = self.cited_at(record);
+            (_, Some(_)) => {
                 if self.quoted.insert(record.header.id) {
-                    let _ = writeln!(self.out, "{line} {cite}:");
-                    let start = self
-                        .input
-                        .citation(record)
-                        .and_then(|citation| citation.lines)
-                        .map(|lines| lines.start);
-                    self.quote(&exact, start);
+                    // Each passage by its own cite, then its own quote: a
+                    // second range is never folded into the first.
+                    let cites = self.cites_at(record);
+                    let citations = self.input.citations(record);
+                    for (at, exact) in quotes.iter().enumerate() {
+                        let cite = cites.get(at).or(cites.first()).cloned().unwrap_or_default();
+                        if at == 0 {
+                            let _ = writeln!(self.out, "{line} {cite}:");
+                        } else {
+                            let _ = writeln!(self.out, "And {cite}:");
+                        }
+                        let start = citations
+                            .get(at)
+                            .and_then(|citation| citation.lines)
+                            .map(|lines| lines.start);
+                        self.quote(exact, start);
+                    }
                 } else {
                     let _ = writeln!(
                         self.out,

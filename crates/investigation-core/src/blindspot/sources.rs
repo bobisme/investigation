@@ -461,10 +461,21 @@ fn promoted_quote_unverified(context: &AuditContext<'_>) -> Result<Vec<Detection
         {
             return None;
         }
-        let state = match body["basis"]["text_quote"]["state"].as_str() {
-            Some("verified") => return None,
-            Some("not_applicable") | None => "absent",
-            Some(other) => other,
+        // The first passage, then each of more_quotes (ADR 0034): the
+        // first one not verified is reported.
+        let first = body["basis"]["text_quote"]["state"].as_str();
+        let more = body["basis"]["more_quotes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|passage| passage["text_quote"]["state"].as_str());
+        let state = match std::iter::once(first)
+            .chain(more)
+            .find(|state| *state != Some("verified"))
+        {
+            None => return None,
+            Some(Some("not_applicable") | None) => "absent",
+            Some(Some(other)) => other,
         };
         Some((format!("text_quote:{state}"), vec![basis.reference()]))
     }))

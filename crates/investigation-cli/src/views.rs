@@ -1140,6 +1140,23 @@ pub(crate) fn record_summary(record: &Record) -> String {
         {
             parts.push((summary_field_label(key), text.into()));
         }
+        // Each further quoted passage follows the first (ADR 0034).
+        if *key == "basis.text_quote.exact" {
+            for more in record.body["basis"]["more_quotes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+            {
+                if let Some(text) = more["text_quote"]["exact"]
+                    .as_str()
+                    .map(investigation_core::authored_text::fold)
+                    && !text.is_empty()
+                    && seen.insert(text.clone())
+                {
+                    parts.push((summary_field_label(key), text.into()));
+                }
+            }
+        }
     }
     // Deterministic UTF-8 field-boundary truncation: a field is included whole
     // or omitted whole. Text is never elided inside a source field. Fields

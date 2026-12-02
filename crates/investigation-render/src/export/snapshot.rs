@@ -33,8 +33,8 @@ pub struct ExportSnapshot {
     pinned: VerifiedSnapshot,
     latest: Snapshot,
     today: Option<State>,
-    long_citations: BTreeMap<Id, (u64, u64)>,
-    citations: BTreeMap<Id, Citation>,
+    long_citations: BTreeMap<Id, Vec<(u64, u64)>>,
+    citations: BTreeMap<Id, Vec<Citation>>,
 }
 
 impl ExportSnapshot {
@@ -137,21 +137,26 @@ impl ExportSnapshot {
     /// too large for one `source read`, keyed by Observation ID: where
     /// `brief` locates its citation. Citations of smaller Artifacts, and
     /// those that cannot be located, are absent.
-    pub const fn long_citations(&self) -> &BTreeMap<Id, (u64, u64)> {
+    pub const fn long_citations(&self) -> &BTreeMap<Id, Vec<(u64, u64)>> {
         &self.long_citations
     }
 
     /// The citation of every source-backed Observation of the pinned case,
-    /// keyed by Observation ID ([`crate::citation::citations`]).
-    pub const fn citations(&self) -> &BTreeMap<Id, Citation> {
+    /// keyed by Observation ID, one per quoted passage
+    /// ([`crate::citation::citations`]).
+    pub const fn citations(&self) -> &BTreeMap<Id, Vec<Citation>> {
         &self.citations
     }
 }
 
 /// The lines each Observation cites in an Artifact that holds more bytes
 /// than one `source read` prints, the only ones a reader must read in line
-/// ranges, taken from the case's citations.
-fn long_citations(state: &State, citations: &BTreeMap<Id, Citation>) -> BTreeMap<Id, (u64, u64)> {
+/// ranges, taken from the case's citations: one span per quoted passage, in
+/// order (ADR 0034).
+fn long_citations(
+    state: &State,
+    citations: &BTreeMap<Id, Vec<Citation>>,
+) -> BTreeMap<Id, Vec<(u64, u64)>> {
     let long = |artifact: &str| {
         artifact
             .parse::<Id>()
@@ -163,8 +168,15 @@ fn long_citations(state: &State, citations: &BTreeMap<Id, Citation>) -> BTreeMap
     };
     citations
         .iter()
-        .filter(|(_, citation)| citation.artifact.as_deref().is_some_and(long))
-        .filter(|(_, citation)| citation.bytes_state.is_none())
-        .filter_map(|(id, citation)| citation.lines.map(|lines| (*id, (lines.start, lines.end))))
+        .map(|(id, citations)| {
+            let spans: Vec<(u64, u64)> = citations
+                .iter()
+                .filter(|citation| citation.artifact.as_deref().is_some_and(long))
+                .filter(|citation| citation.bytes_state.is_none())
+                .filter_map(|citation| citation.lines.map(|lines| (lines.start, lines.end)))
+                .collect();
+            (*id, spans)
+        })
+        .filter(|(_, spans)| !spans.is_empty())
         .collect()
 }
