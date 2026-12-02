@@ -22,6 +22,7 @@ mod export;
 mod exposure;
 mod first_use;
 mod frontier;
+mod global_help;
 mod guide;
 #[cfg(test)]
 mod help_lint;
@@ -2299,7 +2300,8 @@ fn help_argv(root: &clap::Command, args: &[OsString]) -> Vec<String> {
 fn parse_error(error: clap::Error, help: Vec<String>) -> Output {
     match error.kind() {
         ErrorKind::DisplayHelp | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand => {
-            let text = error.to_string();
+            // A subcommand's help keeps the global options it uses (bn-q44b).
+            let text = global_help::compact(&error.to_string());
             Output::success("help", json!({ "help": text }), text)
         }
         ErrorKind::DisplayVersion => version_output(error.to_string()),

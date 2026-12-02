@@ -28,13 +28,7 @@ Options:
 
 Global options:
       --workspace <PATH>   Open this workspace instead of discovering the nearest investigation.toml
-      --case <ID>          Select a case by full ID or unique case- prefix
-      --actor <TYPE:NAME>  Attribute writes to TYPE:NAME, for example agent:investigator. Default: the actor init --actor recorded, or AGENT
-      --session <LABEL>    Self-reported session label for evidence reads and writes, or INVESTIGATION_SESSION
-      --format <FORMAT>    Output format: text (the default) or json, one JSON object [possible values: text, json]
-      --read-only          Reject commands that write or export; INVESTIGATION_READ_ONLY=1 does the same
-  -v, --verbose...         Diagnostic logs on stderr: -v info, -vv debug, -vvv trace. INVESTIGATION_LOG sets a level
-  -q, --quiet              Only log errors on stderr
+  Also --case, --actor, --session, --format, --read-only, --verbose, --quiet; investigation --help describes them
 
 Name what the answer means: --confirms HYP for the explanation it affirms (the
 reasons of the assessments that support it become the answer's reasoning),
@@ -82,13 +76,7 @@ Options:
 
 Global options:
       --workspace <PATH>   Open this workspace instead of discovering the nearest investigation.toml
-      --case <ID>          Select a case by full ID or unique case- prefix
-      --actor <TYPE:NAME>  Attribute writes to TYPE:NAME, for example agent:investigator. Default: the actor init --actor recorded, or AGENT
-      --session <LABEL>    Self-reported session label for evidence reads and writes, or INVESTIGATION_SESSION
-      --format <FORMAT>    Output format: text (the default) or json, one JSON object [possible values: text, json]
-      --read-only          Reject commands that write or export; INVESTIGATION_READ_ONLY=1 does the same
-  -v, --verbose...         Diagnostic logs on stderr: -v info, -vv debug, -vvv trace. INVESTIGATION_LOG sets a level
-  -q, --quiet              Only log errors on stderr
+  Also --case, --actor, --session, --format, --read-only, --verbose, --quiet; investigation --help describes them
 
 Name what the answer means: --confirms HYP for the explanation it affirms (the
 reasons of the assessments that support it become the answer's reasoning),

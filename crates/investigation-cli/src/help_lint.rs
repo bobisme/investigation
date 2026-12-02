@@ -17,6 +17,10 @@
 //! 9. no example or `Next:` line passes `--format json`: text is the
 //!    default, and agents copied the flag into every call (bn-3dri).
 //!
+//! 10. a subcommand's help has a `Global options` line that points at the
+//!     root help, and shows every global option that its examples or
+//!     `Next:` line pass (bn-q44b; `global_help.rs` cuts the rest).
+//!
 //! `-h` printing the same help as `--help` is checked on the binary in
 //! `tests/noun_commands.rs`.
 //!
@@ -123,11 +127,15 @@ fn lint(root: &clap::Command, path: &[String]) -> Vec<String> {
         format!("{PROGRAM_NAME} {}", path.join(" "))
     };
     let mut problems = Vec::new();
-    let rendered = find(root, path)
-        .clone()
-        .bin_name(&name)
-        .render_long_help()
-        .to_string();
+    // The help as the binary prints it: global options cut to those the
+    // help names (bn-q44b).
+    let rendered = crate::global_help::compact(
+        &find(root, path)
+            .clone()
+            .bin_name(&name)
+            .render_long_help()
+            .to_string(),
+    );
     let first = rendered.lines().next().unwrap_or("").trim();
     if first.is_empty() {
         problems.push("no one-line description".to_owned());
@@ -144,6 +152,41 @@ fn lint(root: &clap::Command, path: &[String]) -> Vec<String> {
         problems.push("no Usage: line".to_owned());
     }
     let lines = command_lines(&rendered);
+    if !path.is_empty() {
+        let section: Vec<&str> = rendered
+            .lines()
+            .skip_while(|line| !line.starts_with("Global options:"))
+            .enumerate()
+            .take_while(|(index, line)| {
+                *index == 0 || !line.starts_with(|c: char| !c.is_whitespace())
+            })
+            .map(|(_, line)| line)
+            .collect();
+        if section.is_empty() {
+            problems.push("no `Global options` line".to_owned());
+        }
+        let globals = root
+            .get_arguments()
+            .filter(|arg| arg.is_global_set() && !arg.is_hide_set())
+            .filter_map(|arg| arg.get_long().map(|long| format!("--{long}")));
+        for flag in globals {
+            let used = lines
+                .iter()
+                .any(|(_, line)| crate::global_help::names(line, &flag));
+            let shown = section.iter().skip(1).any(|line| {
+                !line.trim_start().starts_with("Also ")
+                    && line
+                        .split_whitespace()
+                        .take(2)
+                        .any(|word| word.trim_end_matches([',', '.']) == flag)
+            });
+            if used && !shown {
+                problems.push(format!(
+                    "an example passes the global option {flag}, which the help does not show"
+                ));
+            }
+        }
+    }
     let has = |label: &str| {
         lines
             .iter()
@@ -205,7 +248,10 @@ fn lint(root: &clap::Command, path: &[String]) -> Vec<String> {
 
 #[test]
 fn every_command_help_teaches_its_own_use() {
-    let root = crate::help_teach::command_tree();
+    // Built, as the binary's parser is, so that each subcommand carries the
+    // global options its help prints.
+    let mut root = crate::help_teach::command_tree();
+    root.build();
     let mut all = Vec::new();
     paths(&root, &[], &mut all);
     assert!(

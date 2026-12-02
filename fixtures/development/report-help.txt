@@ -39,18 +39,6 @@ Options:
           Print help (see a summary with '-h')
 
 Global options:
-      --workspace <PATH>
-          Open this workspace instead of discovering the nearest investigation.toml
-
-      --case <ID>
-          Select a case by full ID or unique case- prefix
-
-      --actor <TYPE:NAME>
-          Attribute writes to TYPE:NAME, for example agent:investigator. Default: the actor init --actor recorded, or AGENT
-
-      --session <LABEL>
-          Self-reported session label for evidence reads and writes, or INVESTIGATION_SESSION
-
       --format <FORMAT>
           Output format: text (the default) or json, one JSON object
           
@@ -59,11 +47,7 @@ Global options:
       --read-only
           Reject commands that write or export; INVESTIGATION_READ_ONLY=1 does the same
 
-  -v, --verbose...
-          Diagnostic logs on stderr: -v info, -vv debug, -vvv trace. INVESTIGATION_LOG sets a level
-
-  -q, --quiet
-          Only log errors on stderr
+  Also --workspace, --case, --actor, --session, --verbose, --quiet; investigation --help describes them
 
 Prints the report of the current case for the person the agent answers to:
 what was found, how far it holds and what is still open, in Markdown on
