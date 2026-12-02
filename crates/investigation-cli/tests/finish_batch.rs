@@ -501,6 +501,15 @@ const CLOSE_REFUSAL: &str = "\
    Run: investigation --workspace WS/casework --case case-1 conclusion request-review concl-1
    Run: investigation --workspace WS/casework --case case-1 review submit concl-1 --verdict VERDICT --method TEXT --isolation ISOLATION
    Run: investigation --workspace WS/casework --case case-1 conclusion validate concl-1 --review REV_ID
+   Review routes: No reviewer other than its author, agent:investigator, has reviewed concl-1. Two routes are honest: hand it to another reviewer, or review it yourself and record a self-review, which the report discloses.
+     Another reviewer:
+       Run: investigation --workspace WS/casework --case case-1 brief > review.md
+       Run: investigation --workspace WS/casework --case case-1 --actor REVIEWER review submit concl-1 --verdict VERDICT --method TEXT --isolation fresh_context_unblinded
+       A review by another actor, with the isolation that reviewer declares. The report then says: \"Reviewed once: in a separate session that saw the answer.\"
+     Self-review:
+       Run: investigation --workspace WS/casework --case case-1 review submit concl-1 --verdict VERDICT --method TEXT --isolation same_session_self_review
+       A self-review: isolation same_session_self_review and kind self_review, shown with its low-independence warning wherever the review is read. The report then says: \"Reviewed only by its author, in the same session (low independence); no one else has checked it.\"
+     Either route takes the place of the step's review submit command; then validate or accept on the review it creates.
 3. Question q-1 is still open: once concl-1 is validated or accepted, resolve it with that answer.
    Run: investigation --workspace WS/casework --case case-1 question resolve q-1 --answer TEXT --evidence concl-1
 4. Case case-1 has material work once its answer is validated or accepted, and no current retrospective: then take the draft and record the account.

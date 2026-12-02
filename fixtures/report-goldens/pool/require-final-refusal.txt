@@ -6,4 +6,12 @@ Draft. 5 steps stand between this and a final answer:
 4. No retrospective is recorded.
 5. The case is not closed.
 Next step: settle the open alternative, by ruling it out with its evidence or keeping it with a reason. `investigation --case CASE next` prints the command.
-Retry or inspect with investigation --workspace WORKSPACE --case CASE export --kind case-report --audience internal
+Review routes: No reviewer other than its author, agent:investigator, has reviewed CONCL. Two routes are honest: hand it to another reviewer, or review it yourself and record a self-review, which the report discloses.
+  Another reviewer:
+    Run: investigation --workspace WORKSPACE --case CASE brief > review.md
+    Run: investigation --workspace WORKSPACE --case CASE --actor REVIEWER review submit CONCL --verdict VERDICT --method TEXT --isolation fresh_context_unblinded
+    A review by another actor, with the isolation that reviewer declares. The report then says: "Reviewed once: in a separate session that saw the answer."
+  Self-review:
+    Run: investigation --workspace WORKSPACE --case CASE review submit CONCL --verdict VERDICT --method TEXT --isolation same_session_self_review
+    A self-review: isolation same_session_self_review and kind self_review, shown with its low-independence warning wherever the review is read. The report then says: "Reviewed only by its author, in the same session (low independence); no one else has checked it."
+  Either route takes the place of the step's review submit command; then validate or accept on the review it creates.

@@ -43,6 +43,7 @@ mod read_only;
 mod retention;
 mod retrospective;
 mod review_packet;
+mod review_routes;
 mod schema;
 mod search;
 mod selection;
@@ -653,12 +654,12 @@ impl Output {
         let exit = failure.exit_code();
         let mut text = failure.to_string();
         // A refused close lists its finishing steps and their commands in
-        // the message (bn-1ane); the JSON is not repeated after it.
-        let finishing = failure
-            .error
-            .expected
-            .as_ref()
-            .is_some_and(|expected| expected.get(close_refusal::STEPS_KEY).is_some());
+        // the message (bn-1ane), and a refused --require-final its review
+        // routes (bn-13gs); the JSON is not repeated after it.
+        let finishing = failure.error.expected.as_ref().is_some_and(|expected| {
+            expected.get(close_refusal::STEPS_KEY).is_some()
+                || expected.get(review_routes::ROUTES_KEY).is_some()
+        });
         // The text names what the JSON's error.expected and error.actual hold
         // (bn-3i61): a refusal's message alone does not say which inputs or
         // revisions it wanted.

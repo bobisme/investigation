@@ -91,6 +91,11 @@ pub(crate) fn with_finishing(
         for command in &step.commands {
             text.push_str(&format!("\n   Run: {}", display_argv(&full(command))));
         }
+        if let Some(routes) = &step.review_routes {
+            let routes = crate::review_routes::routes_json(routes, &full);
+            text.push('\n');
+            text.push_str(crate::review_routes::routes_text(&routes, "   ").trim_end_matches('\n'));
+        }
     }
     let lines = batch_lines(&before, close.map(|step| close_words(step, given)));
     let mut batch_argv = case_argv.clone();
@@ -108,13 +113,17 @@ pub(crate) fn with_finishing(
     let steps: Vec<Value> = before
         .iter()
         .map(|step| {
-            json!({
+            let mut value = json!({
                 "position": step.position,
                 "step": step.step,
                 "close_needs": close_needs(step.step),
                 "summary": step.summary,
                 "commands": step.commands.iter().map(&full).collect::<Vec<_>>(),
-            })
+            });
+            if let Some(routes) = &step.review_routes {
+                value["review_routes"] = crate::review_routes::routes_json(routes, &full);
+            }
+            value
         })
         .collect();
     let mut expected = json!({

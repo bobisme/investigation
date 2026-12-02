@@ -401,17 +401,18 @@ impl<'a> Report<'_, 'a> {
         );
     }
 
-    /// "Reviewed once: a self-review in the same session (low
-    /// independence)." for the review that validated or accepted it.
+    /// "Reviewed once: in a separate session that saw the answer." for the
+    /// review that validated or accepted it; "Reviewed only by its author,
+    /// in the same session (low independence); no one else has checked
+    /// it." when the answer's author reviewed it alone (bn-13gs).
     pub(super) fn review_sentence(&self, record: &Record) -> Option<String> {
         let reference = refs(record.body.get("review_ref")).first().copied()?;
         let review = self.shown(reference.id)?;
         let body = &review.body;
-        let isolation = text_at(body, "context_isolation").map_or_else(
-            || "how separate it was from the work is not recorded".to_owned(),
-            |word| vocab::phrase_or_word(Of::Isolation, word),
+        let mut line = vocab::review_head(
+            text_at(body, "context_isolation"),
+            self.author_only(record, review),
         );
-        let mut line = format!("Reviewed once: {isolation}");
         if let Some(verdict) = text_at(body, "verdict").filter(|verdict| *verdict != "supports") {
             let _ = write!(line, "; it {}", vocab::phrase_or_word(Of::Verdict, verdict));
         }
@@ -424,6 +425,31 @@ impl<'a> Report<'_, 'a> {
             let _ = write!(line, " {words}");
         }
         Some(line)
+    }
+
+    /// True when the author of `answer` (its first revision) recorded
+    /// `review` and every review of `answer` in the case, shown or not. A
+    /// withheld review by someone else keeps the plain "Reviewed once"
+    /// wording, which names no one.
+    fn author_only(&self, answer: &Record, review: &Record) -> bool {
+        let state = self.state();
+        let id = answer.header.id;
+        let Some(first) =
+            state.revision(investigation_core::command::RevisionRef { id, revision: 1 })
+        else {
+            return false;
+        };
+        let author = &first.header.recorded_by;
+        review.header.recorded_by == *author
+            && state
+                .records()
+                .filter(|record| record.header.id.kind() == Kind::Review)
+                .filter(|record| {
+                    refs(record.body.get("subject_ref"))
+                        .first()
+                        .is_some_and(|subject| subject.id == id)
+                })
+                .all(|record| record.header.recorded_by == *author)
     }
 
     /// `Why`: each confirmed explanation, the causal test when one is

@@ -56,7 +56,11 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// v9 (bn-1m4q): a review that a later review by the same reviewer superseded (ADR
 /// 0033) says "Superseded by REV, a later review by the same reviewer." on
 /// its review line.
-pub const VERSION: &str = "inv.export.analysis-report.v9";
+/// v10 (bn-13gs): an answer its author reviewed alone reads "Reviewed only by its
+/// author, in the same session (low independence); no one else has checked
+/// it." (a self-review), or "Reviewed only by its author:" and how separate
+/// the review was, in place of "Reviewed once:".
+pub const VERSION: &str = "inv.export.analysis-report.v10";
 
 /// The report's file name.
 pub const FILE: &str = "analysis-report.md";

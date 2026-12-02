@@ -465,7 +465,7 @@ fn the_pool_case_report_lists_the_steps_next_lists_at_each_stage() {
 fn require_final_refuses_a_draft_and_writes_nothing() {
     let dir = tempfile::tempdir().unwrap();
     let cwd = dir.path();
-    let (_, case) = pool(cwd);
+    let (ids, case) = pool(cwd);
     for kind in ["case-report", "analysis-report", "decision-record"] {
         let out = format!("refused-{kind}");
         let words = args(
@@ -489,7 +489,15 @@ fn require_final_refuses_a_draft_and_writes_nothing() {
             let workspace = cwd.join("casework");
             let shown = stderr
                 .replace(&workspace.to_string_lossy().into_owned(), "WORKSPACE")
-                .replace(&case, "CASE");
+                .replace(&case, "CASE")
+                .replace(&ids["c1"], "CONCL");
+            // The answer only its author acted on: both review routes, and
+            // what the report then says (bn-13gs).
+            assert!(
+                shown.contains("--isolation same_session_self_review"),
+                "{shown}"
+            );
+            assert!(shown.contains(" brief > review.md"), "{shown}");
             assert_golden("require-final-refusal.txt", &shown);
         }
         assert!(

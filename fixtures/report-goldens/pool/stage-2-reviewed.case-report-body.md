@@ -9,7 +9,7 @@ Next step: resolve the open question. `investigation --case CASE next` prints th
 
 ## Answer
 
-**The callback wait held the connection.** Validated: a review accepted it on the recorded evidence. Reviewed once: a self-review in the same session (low independence).
+**The callback wait held the connection.** Validated: a review accepted it on the recorded evidence. Reviewed only by its author, in the same session (low independence); no one else has checked it.
 - Scope: This log. Significance: not recorded.
 
 ## Why

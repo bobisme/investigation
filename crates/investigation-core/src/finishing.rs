@@ -195,6 +195,47 @@ pub struct FinishingStep {
     pub summary: String,
     /// The commands that take the step, in order.
     pub commands: Vec<FinishingCommand>,
+    /// On an answer no one but its author has reviewed (bn-13gs): the two
+    /// honest ways to the review the step needs, and what the report then
+    /// says.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub review_routes: Option<ReviewRoutes>,
+}
+
+/// The two ways to review an answer that only its author has acted on
+/// (bn-13gs): hand it to another reviewer, or record a self-review, which
+/// is recorded as such, keeps its low-independence warning and is
+/// disclosed in the report. Neither changes a gate: the validation or
+/// acceptance that follows checks the review as it always does.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReviewRoutes {
+    /// The actor who recorded the answer.
+    pub author: String,
+    /// One sentence: who has reviewed the answer, and that either route is
+    /// open.
+    pub summary: String,
+    /// Another reviewer reviews the answer from a handoff.
+    pub independent: ReviewRoute,
+    /// The author reviews the answer and records it as a self-review.
+    pub self_review: ReviewRoute,
+}
+
+/// One way to the review of [`ReviewRoutes`].
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReviewRoute {
+    /// The commands, in order. The step's later commands (validate or
+    /// accept on `REV_ID`) follow either route.
+    pub commands: Vec<FinishingCommand>,
+    /// The file the first command's output is saved to, when it is a
+    /// handoff (`brief > review.md`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub save_output_to: Option<String>,
+    /// How the review is recorded.
+    pub recorded_as: String,
+    /// The sentence the report then gives the answer's review.
+    pub report_says: String,
 }
 
 /// Every finishing step of one case, in the order of the work.
@@ -356,6 +397,7 @@ struct Draft {
     operation: &'static str,
     unresolved: Vec<String>,
     commands: Vec<FinishingCommand>,
+    review_routes: Option<ReviewRoutes>,
     creation_sequence: u64,
     /// Order within one kind: the creation key of the first subject.
     sort: (Kind, usize, Id),
@@ -375,6 +417,7 @@ impl Draft {
             subject_refs: self.subject_refs,
             summary: self.summary,
             commands: self.commands,
+            review_routes: self.review_routes,
         }
     }
 }
@@ -395,6 +438,10 @@ pub const REV_ID: &str = "REV_ID";
 /// The retrospective the close cites.
 pub const RETRO_ID: &str = "RETRO_ID";
 const NAME: &str = "NAME";
+/// The actor of another reviewer (bn-13gs), such as `agent:reviewer`.
+const REVIEWER: &str = "REVIEWER";
+/// The file a handoff for another reviewer is saved to (bn-13gs).
+pub const HANDOFF_FILE: &str = "review.md";
 const DISPOSITION: &str = "DISPOSITION";
 /// How an option fares against a criterion: meets, fails, partially_meets,
 /// unknown or not_applicable.
@@ -411,6 +458,7 @@ fn command(argv: &[&str], purpose: &str) -> FinishingCommand {
         NAME,
         DISPOSITION,
         OUTCOME,
+        REVIEWER,
     ];
     let mut fill = Vec::new();
     for word in argv {
@@ -423,6 +471,11 @@ fn command(argv: &[&str], purpose: &str) -> FinishingCommand {
         fill,
         purpose: purpose.into(),
     }
+}
+
+/// Owned words as the borrowed words [`command`] takes.
+fn words(argv: &[String]) -> Vec<&str> {
+    argv.iter().map(String::as_str).collect()
 }
 
 fn status_of(record: &Record) -> &str {
@@ -609,6 +662,99 @@ impl<'a> Case<'a> {
             .collect()
     }
 
+    /// The two honest routes to a review of `answer` when no reviewer other
+    /// than its author (the actor of its first revision) has reviewed it
+    /// (bn-13gs): a handoff to another reviewer, or a self-review recorded
+    /// as such. `None` once anyone else has reviewed it.
+    fn review_routes(&self, answer: &Record) -> Option<ReviewRoutes> {
+        let id = answer.header.id;
+        let author = &self
+            .state
+            .revision(RevisionRef { id, revision: 1 })?
+            .header
+            .recorded_by;
+        let reviewed_by_another = self.records.iter().any(|review| {
+            review.header.id.kind() == Kind::Review
+                && exact_ref(field(&review.body, "subject_ref"))
+                    .is_some_and(|subject| subject.id == id)
+                && review.header.recorded_by != *author
+        });
+        if reviewed_by_another {
+            return None;
+        }
+        let target = id.to_string();
+        let what = if id.kind() == Kind::Decision {
+            "choice"
+        } else {
+            "answer"
+        };
+        let report_says = |isolation: &str, author_only: bool| {
+            format!(
+                "{}.",
+                investigation_view::vocab::review_head(Some(isolation), author_only)
+            )
+        };
+        let submit = |isolation: &str| {
+            vec![
+                "review",
+                "submit",
+                &target,
+                "--verdict",
+                VERDICT,
+                "--method",
+                TEXT,
+                "--isolation",
+                isolation,
+            ]
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<Vec<String>>()
+        };
+        let mut theirs = vec!["--actor".to_owned(), REVIEWER.to_owned()];
+        theirs.extend(submit("fresh_context_unblinded"));
+        let independent = ReviewRoute {
+            commands: vec![
+                command(
+                    &["brief"],
+                    &format!(
+                        "Write the case as a handoff: save the output to {HANDOFF_FILE} and give that file to another reviewer."
+                    ),
+                ),
+                command(
+                    &words(&theirs),
+                    &format!(
+                        "The other reviewer, under their own actor and in their own session, reviews the {what} against its cited evidence (fresh_context_blinded if they did not see the {what} first)."
+                    ),
+                ),
+            ],
+            save_output_to: Some(HANDOFF_FILE.to_owned()),
+            recorded_as: "A review by another actor, with the isolation that reviewer declares."
+                .to_owned(),
+            report_says: report_says("fresh_context_unblinded", false),
+        };
+        let self_review = ReviewRoute {
+            commands: vec![command(
+                &words(&submit("same_session_self_review")),
+                &format!(
+                    "Review your own {what} against its cited evidence and record it as a self-review."
+                ),
+            )],
+            save_output_to: None,
+            recorded_as: "A self-review: isolation same_session_self_review and kind self_review, \
+                          shown with its low-independence warning wherever the review is read."
+                .to_owned(),
+            report_says: report_says("same_session_self_review", true),
+        };
+        Some(ReviewRoutes {
+            author: author.to_string(),
+            summary: format!(
+                "No reviewer other than its author, {author}, has reviewed {id}. Two routes are honest: hand it to another reviewer, or review it yourself and record a self-review, which the report discloses."
+            ),
+            independent,
+            self_review,
+        })
+    }
+
     /// The submitted, supporting validation review of `subject` at its
     /// current revision, the latest first.
     fn supporting_review(&self, subject: &Record) -> Option<RevisionRef> {
@@ -788,6 +934,7 @@ impl Case<'_> {
                 // Advice on the answer's content: it ranks first but does
                 // not hold back the review, so declining it locks nothing.
                 steps.push(Draft {
+                    review_routes: None,
                     step: FinishingStepKind::ReasoningMissing,
                     rule_id: REASONING,
                     mapped: false,
@@ -885,6 +1032,7 @@ impl Case<'_> {
                     .entry(id)
                     .or_insert(FinishingStepKind::AlternativeOpen);
                 steps.push(Draft {
+                    review_routes: None,
                     step: FinishingStepKind::AlternativeOpen,
                     rule_id: RIVALS,
                     mapped: false,
@@ -913,6 +1061,7 @@ impl Case<'_> {
             if !validated && account.would_change.is_empty() {
                 let concl = id.to_string();
                 steps.push(Draft {
+                    review_routes: None,
                     step: FinishingStepKind::ChangeConditionMissing,
                     rule_id: NOTHING_WOULD_CHANGE,
                     mapped: false,
@@ -1039,6 +1188,7 @@ impl Case<'_> {
             let mut subject_refs = vec![subject];
             subject_refs.extend(assessments.iter().copied());
             steps.push(Draft {
+                review_routes: None,
                 step: FinishingStepKind::AlternativeOpen,
                 rule_id: CONTRADICTED,
                 mapped: false,
@@ -1080,6 +1230,11 @@ impl Case<'_> {
             let target = id.to_string();
             let review = self.supporting_review(record);
             let review_id = review.map(|review| review.id.to_string());
+            let routes = if review.is_none() {
+                self.review_routes(record)
+            } else {
+                None
+            };
             let submit = command(
                 &[
                     "review",
@@ -1095,6 +1250,7 @@ impl Case<'_> {
                 "Review the answer against its cited evidence (verdict supports, objects or inconclusive; isolation says how independent the review is).",
             );
             let draft = |rule_id, operation, summary: String, reason: &str, commands| Draft {
+                review_routes: routes.clone(),
                 step: FinishingStepKind::AnswerNotReviewed,
                 rule_id,
                 mapped: false,
@@ -1281,6 +1437,7 @@ impl Case<'_> {
             let mut gap_subjects = vec![subject];
             gap_subjects.extend(cited_refs.iter().copied());
             steps.push(Draft {
+                review_routes: None,
                 step: FinishingStepKind::QuestionOpen,
                 rule_id: QUESTION_OPEN,
                 mapped: false,
@@ -1355,6 +1512,7 @@ impl Case<'_> {
         let sequence = self.case.header.acceptance_sequence;
         if needs_retrospective {
             steps.push(Draft {
+                review_routes: None,
                 step: FinishingStepKind::RetrospectiveMissing,
                 rule_id: RETROSPECTIVE,
                 mapped: false,
@@ -1426,6 +1584,7 @@ impl Case<'_> {
         let mut subject_refs = vec![case_ref];
         subject_refs.extend(retrospective);
         steps.push(Draft {
+            review_routes: None,
             step: FinishingStepKind::CaseNotClosed,
             rule_id: CLOSE,
             mapped: false,
@@ -1594,6 +1753,7 @@ impl Case<'_> {
             let mut subject_refs = vec![criterion.reference()];
             subject_refs.extend(held.iter().copied());
             steps.push(Draft {
+                review_routes: None,
                 step: FinishingStepKind::HardCriterionUnknown,
                 rule_id,
                 mapped: true,
@@ -1720,6 +1880,7 @@ fn mapped_step(
         _ => "freshness.needs_review",
     };
     Draft {
+        review_routes: None,
         step,
         rule_id,
         mapped: true,

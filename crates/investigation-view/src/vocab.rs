@@ -1170,6 +1170,29 @@ pub fn phrase_or_word(of: Of, word: &str) -> String {
     phrase(of, word).map_or_else(|| word.replace('_', " "), str::to_owned)
 }
 
+/// How a report opens its sentence about the review that validated or
+/// accepted an answer, without the full stop (bn-13gs). `isolation` is the
+/// review's `context_isolation`; `author_only` is true when the answer's
+/// author recorded that review and no one else has reviewed the answer.
+/// A self-review reads "Reviewed only by its author, in the same session
+/// (low independence); no one else has checked it"; any other review
+/// "Reviewed once: " and how separate it was from the work. `next` quotes
+/// the same words as what the report will say.
+pub fn review_head(isolation: Option<&str>, author_only: bool) -> String {
+    let separation = isolation.map_or_else(
+        || "how separate it was from the work is not recorded".to_owned(),
+        |word| phrase_or_word(Of::Isolation, word),
+    );
+    match (author_only, isolation) {
+        (true, Some("same_session_self_review")) => "Reviewed only by its author, in the same \
+                                                     session (low independence); no one else \
+                                                     has checked it"
+            .to_owned(),
+        (true, _) => format!("Reviewed only by its author: {separation}"),
+        (false, _) => format!("Reviewed once: {separation}"),
+    }
+}
+
 /// [`phrase`] in running text: its first letter in lower case and no full
 /// stop ("still open").
 pub fn running(of: Of, word: &str) -> Option<String> {

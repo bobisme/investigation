@@ -192,10 +192,17 @@ pub(crate) fn run(
         argv
     };
     if let Some(finishing) = &response.finishing {
+        let full = |command: &investigation_core::finishing::FinishingCommand| {
+            finishing_argv(&case_argv, &command.args)
+        };
         for (index, step) in finishing.steps.iter().enumerate() {
             for (number, command) in step.commands.iter().enumerate() {
                 value["finishing"]["steps"][index]["commands"][number]["argv"] =
-                    json!(finishing_argv(&case_argv, &command.args));
+                    json!(full(command));
+            }
+            if let Some(routes) = &step.review_routes {
+                value["finishing"]["steps"][index]["review_routes"] =
+                    crate::review_routes::routes_json(routes, &full);
             }
         }
         for (index, recommendation) in response.recommendations.iter().enumerate() {
@@ -205,6 +212,10 @@ pub(crate) fn run(
                 .find(|step| step.gap_id.as_deref() == Some(recommendation.gap_id.as_str()))
             {
                 value["recommendations"][index]["finishing_step"] = json!(step.position);
+                if let Some(routes) = &step.review_routes {
+                    value["recommendations"][index]["review_routes"] =
+                        crate::review_routes::routes_json(routes, &full);
+                }
                 value["recommendations"][index]["commands"] = json!(
                     step.commands
                         .iter()
@@ -337,6 +348,10 @@ fn render_text(
                 text.push_str(&format!("   Run: {command}\n"));
             }
         }
+        let routes = &value["recommendations"][recommendation.rank - 1]["review_routes"];
+        if routes.is_object() {
+            text.push_str(&crate::review_routes::routes_text(routes, "   "));
+        }
         let guide = &value["recommendations"][recommendation.rank - 1]["guide"];
         if let (Some(card), Some(pack), Some(summary)) = (
             guide["card"].as_str(),
@@ -453,7 +468,12 @@ fn render_text(
         }
     }
     if let Some(finishing) = &response.finishing {
-        text.push_str(&finishing_text(finishing));
+        let shown: std::collections::BTreeSet<&str> = response
+            .recommendations
+            .iter()
+            .map(|recommendation| recommendation.gap_id.as_str())
+            .collect();
+        text.push_str(&finishing_text(finishing, &value["finishing"], &shown));
     }
     text.push_str(&format!(
         "Counts: source {}, external {}, quality-blocked {}, stale {}, deferred {}\n",
@@ -502,7 +522,14 @@ fn render_text(
 
 /// The finishing steps, one line each, in the order of the work: what can
 /// be done now, and what waits for which earlier step.
-pub(crate) fn finishing_text(finishing: &investigation_core::finishing::FinishingSteps) -> String {
+/// A step's review routes (bn-13gs) follow its line, unless a shown
+/// recommendation (`shown`, by gap ID) already printed them; `value` is the
+/// `finishing` JSON, whose commands carry their `argv`.
+pub(crate) fn finishing_text(
+    finishing: &investigation_core::finishing::FinishingSteps,
+    value: &Value,
+    shown: &std::collections::BTreeSet<&str>,
+) -> String {
     let count = finishing.steps.len();
     let mut text = format!(
         "Finishing: {count} step{} between this case and a final answer:\n",
@@ -551,6 +578,15 @@ pub(crate) fn finishing_text(finishing: &investigation_core::finishing::Finishin
             "once answered".to_owned()
         };
         text.push_str(&format!("  {}. {when}: {}\n", step.position, step.summary));
+        let routes = &value["steps"][step.position - 1]["review_routes"];
+        if routes.is_object()
+            && !step
+                .gap_id
+                .as_deref()
+                .is_some_and(|gap| shown.contains(gap))
+        {
+            text.push_str(&crate::review_routes::routes_text(routes, "     "));
+        }
     }
     text
 }

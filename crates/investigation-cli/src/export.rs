@@ -295,7 +295,8 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
             .and_then(Value::as_str)
             == Some("closed");
         if !closed {
-            return Err(not_final(&banner).with_argv(retry.clone()));
+            let routes = review_routes(&snapshot, &prefix, case);
+            return Err(not_final(&banner, &routes).with_argv(retry.clone()));
         }
     }
     if args.require_complete && !plan.complete() {
@@ -450,8 +451,35 @@ fn report_banner(plan: &ExportPlan) -> Vec<String> {
     banner
 }
 
-/// `--require-final` on a case that is not closed.
-fn not_final(banner: &[String]) -> Failure {
+/// The review routes (bn-13gs) of the case's finishing steps at the
+/// snapshot: for each answer only its author has acted on, the handoff and
+/// the self-review, with their whole commands.
+fn review_routes(
+    snapshot: &ExportSnapshot,
+    prefix: &[String],
+    case: investigation_core::identity::Id,
+) -> Vec<Value> {
+    let Ok(finishing) =
+        investigation_core::finishing::case_finishing_steps(snapshot.case().state(), case)
+    else {
+        return Vec::new();
+    };
+    let full = |command: &investigation_core::finishing::FinishingCommand| {
+        let mut argv = prefix.to_vec();
+        argv.extend(command.args.iter().cloned());
+        argv
+    };
+    finishing
+        .steps
+        .iter()
+        .filter_map(|step| step.review_routes.as_ref())
+        .map(|routes| crate::review_routes::routes_json(routes, &full))
+        .collect()
+}
+
+/// `--require-final` on a case that is not closed: the draft banner's
+/// steps, then how the answer can be reviewed (`routes`).
+fn not_final(banner: &[String], routes: &[Value]) -> Failure {
     let mut message = String::from(
         "The case is not closed, so the export would be a draft, and --require-final \
          asks for a final one. Nothing was written.",
@@ -460,7 +488,15 @@ fn not_final(banner: &[String]) -> Failure {
         message.push('\n');
         message.push_str(line);
     }
-    Failure::new(ErrorCode::GateFailed, message).at("--require-final")
+    for routes in routes {
+        message.push('\n');
+        message.push_str(crate::review_routes::routes_text(routes, "").trim_end_matches('\n'));
+    }
+    let mut failure = Failure::new(ErrorCode::GateFailed, message).at("--require-final");
+    if !routes.is_empty() {
+        failure.error.expected = Some(json!({ crate::review_routes::ROUTES_KEY: routes }));
+    }
+    failure
 }
 
 /// Where to write `plan`: `--out`, or `exports/<default name>`. Returns the
