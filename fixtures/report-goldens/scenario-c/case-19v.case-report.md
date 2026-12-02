@@ -5,37 +5,22 @@
 This case is inconclusive: the recorded evidence did not settle its question, and nothing below is a settled answer.
 
 - Objective: Choose a queue for the synthetic application.
-- Decision relevance: Select a maintainable queue with recoverable acknowledged jobs.
-- Closure reason: The stricter requirement invalidated the earlier choice; the replacement remains proposed.
-- Reopen condition: A reviewed comparison addresses the 60-second threshold.
-- Unresolved at closure: Question 1 (Open: not answered yet).
 
-## Questions
+**No answer yet.**
 
-- Question 1: Which queue design should the application use? Open: not answered yet.
-  - Context: Known synthetic workload; no universal winner.
-- Question 2: How fast do the alternatives recover under the trial's failure model? Open: not answered yet.
+## What is known
 
-## Original observations
+Measured `110 seconds`. `recovery-tests.json` at JSON pointer `/results/database_queue/recovery_p95/value`, no quote; selector verified. How it was read: Read recovery_p95.value from retained synthetic trial JSON.
+- Limitation: This value is a p95; the observation schema does not separately attest that statistic.
 
-- Observation 1: Measured `110` `seconds`.
-  - `recovery-tests.json` at JSON pointer `/results/database_queue/recovery_p95/value` (no quote; selector verified).
-  - Limitation: This value is a p95; the observation schema does not separately attest that statistic.
-- Observation 2: Measured `42` `milliseconds`.
-  - `benchmark-samples.json` at JSON pointer `/reported_p99/database_queue/value` (no quote; selector verified).
-  - Limitation: A small sample, not production traffic.
-- Observation 3: Measured `35` `milliseconds`.
-  - `benchmark-samples.json` at JSON pointer `/reported_p99/managed_queue/value` (no quote; selector verified).
-  - Limitation: A small sample, not production traffic.
-- Observation 4: Measured `31` `milliseconds`.
-  - `benchmark-samples.json` at JSON pointer `/reported_p99/dedicated_broker/value` (no quote; selector verified).
-  - Limitation: A small sample, not production traffic.
+Measured `42 milliseconds`. `benchmark-samples.json` at JSON pointer `/reported_p99/database_queue/value`, no quote; selector verified. How it was read: Read reported p99 from retained benchmark JSON.
+- Limitation: A small sample, not production traffic.
 
-## Alternatives
+Measured `35 milliseconds`. `benchmark-samples.json` at JSON pointer `/reported_p99/managed_queue/value`, no quote; selector verified. How it was read: Read reported p99 from retained benchmark JSON.
+- Limitation: A small sample, not production traffic.
 
-- Option 1: Retain database-backed queue (do-nothing baseline). Eligible.
-- Option 2: Adopt managed queue. Eligible.
-- Option 3: Run dedicated broker. Eligible.
+Measured `31 milliseconds`. `benchmark-samples.json` at JSON pointer `/reported_p99/dedicated_broker/value`, no quote; selector verified. How it was read: Read reported p99 from retained benchmark JSON.
+- Limitation: A small sample, not production traffic.
 
 ## Decisions
 
@@ -67,22 +52,17 @@ This case is inconclusive: the recorded evidence did not settle its question, an
   - Check when: After an independent failure test.
   - Review: none accepted it, so the choice is not accepted.
 
-## Open issues
-
-- Question 1: Which queue design should the application use? Open: not answered yet.
-- Question 2: How fast do the alternatives recover under the trial's failure model? Open: not answered yet.
-- Comparison 1: Retain database-backed queue (do-nothing baseline) against Recovery time after acknowledged enqueue. Needs review: Criterion 1 changed after it was written.
-- Comparison 7: Adopt managed queue against Recovery time after acknowledged enqueue. Needs review: Criterion 1 changed after it was written.
-- Comparison 10: Run dedicated broker against Recovery time after acknowledged enqueue. Needs review: Criterion 1 changed after it was written.
-- Still unknown: Independent zero-loss verification and peak-traffic costs remain unavailable.
-- Still unknown: The revised 60-second threshold requires a fresh comparison.
-
 ## Appendix: records and verification
 
-- Case `case-19v`, snapshot 46, head `sha256:a55dbac2575d97dd2519ade966fe846aac2af479ed4fa1978cc38aa259138514`. Rendered as `case-report` by `inv.export.case-report.v10` from this snapshot alone, with no model call.
+- Case `case-19v`, snapshot 46, head `sha256:a55dbac2575d97dd2519ade966fe846aac2af479ed4fa1978cc38aa259138514`. Rendered as `case-report` by `inv.export.case-report.v11` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-19v` revision 2, status `closed`, outcome `inconclusive`, mode `evaluate`.
+  - Decision relevance: Select a maintainable queue with recoverable acknowledged jobs.
+  - Closure reason: The stricter requirement invalidated the earlier choice; the replacement remains proposed.
+  - Reopen condition: A reviewed comparison addresses the 60-second threshold.
+  - Unresolved at closure: `q-1a9` (Open: not answered yet).
 - Question 1: `q-1a9` revision 1, recorded `open`.
+  - Context: Known synthetic workload; no universal winner.
 - Question 2: `q-b4n` revision 1, recorded `open`.
 - Choice 1: `dec-33z` revision 3, recorded `superseded`, accepted with review `rev-1an` revision 1, superseded by `dec-1au` revision 1.
   - Confidence: not assessed.

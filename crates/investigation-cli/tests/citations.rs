@@ -394,7 +394,7 @@ fn every_surface_cites_the_file_and_lines_of_each_quote() {
     ] {
         let id = &ids[observation];
         assert!(
-            labelled(&report, id).contains(&format!("\n  - {markdown} (quote verified):\n")),
+            report.contains(&format!(" {markdown}, quote verified:\n```")),
             "{observation}\n{report}"
         );
         assert!(
@@ -418,29 +418,23 @@ fn every_surface_cites_the_file_and_lines_of_each_quote() {
     // Each line is cited apart, under its own observation; the conclusion's
     // evidence names those observations.
     for cite in [
-        "  - `pool.log` lines 1\u{2013}2 (quote verified):",
-        "  - `pool.log` line 4 (quote verified):",
+        " `pool.log` lines 1\u{2013}2, quote verified:",
+        " `pool.log` line 4, quote verified:",
     ] {
         assert_eq!(report.matches(cite).count(), 1, "{cite}\n{report}");
     }
     assert_eq!(
         report
-            .matches("  - `pool.log` line 3 (quote verified):")
+            .matches(" `pool.log` line 3, quote verified:")
             .count(),
         2,
-        "{report}"
-    );
-    assert!(
-        report.contains(
-            "  - Evidence: Observation 1, Observation 2, Observation 3 and Observation 4.\n"
-        ),
         "{report}"
     );
     assert!(!report.contains("lines 1\u{2013}4"), "{report}");
     assert!(!report.contains("selector `whole`"), "{report}");
     // The quote inside line 3 is printed under its line.
     assert!(
-        report.contains("    ```text\n    0 free connections\n    ```"),
+        report.contains("```text\n0 free connections\n```"),
         "{report}"
     );
 
@@ -449,8 +443,8 @@ fn every_surface_cites_the_file_and_lines_of_each_quote() {
     let stdin = &case.stdin;
     let stdin_label = label_of(&report, stdin);
     assert!(
-        labelled(&report, &ids["o5"]).contains(&format!(
-            "  - standard input ({stdin_label}) line 1 (quote verified):"
+        report.contains(&format!(
+            " standard input ({stdin_label}) line 1, quote verified:"
         )),
         "{report}"
     );
@@ -465,14 +459,14 @@ fn every_surface_cites_the_file_and_lines_of_each_quote() {
 
     // One huge line and a binary source: byte ranges.
     assert!(
-        report.contains("  - `huge.json` bytes 3020\u{2013}3030 (quote verified):"),
+        report.contains(" `huge.json` bytes 3020\u{2013}3030, quote verified:"),
         "{report}"
     );
     assert!(
         shown(&case, &ids["o6"]).contains("cites \"huge.json\" bytes 3020-3030 (quote verified)")
     );
     assert!(
-        report.contains("  - `blob.bin` bytes 4\u{2013}14 (no quote; selector verified)."),
+        report.contains(" `blob.bin` bytes 4\u{2013}14, no quote; selector verified."),
         "{report}"
     );
     let binary = shown(&case, &ids["o11"]);
@@ -488,8 +482,7 @@ fn every_surface_cites_the_file_and_lines_of_each_quote() {
         let id = src(source);
         let label = label_of(&report, &id);
         assert!(
-            labelled(&report, &ids[observation])
-                .contains(&format!("  - `dup.log` ({label}) line 1 (quote verified):")),
+            report.contains(&format!(" `dup.log` ({label}) line 1, quote verified:")),
             "{report}"
         );
         let show = shown(&case, &ids[observation]);
@@ -513,7 +506,7 @@ fn every_surface_cites_the_file_and_lines_of_each_quote() {
     // A withdrawn source says so, keeps its line, and offers no read.
     assert!(
         report.contains(
-            "  - `withdrawn.log` line 1 (quote verified; source withdrawn from evidentiary use):"
+            " `withdrawn.log` line 1, quote verified; source withdrawn from evidentiary use:"
         ),
         "{report}"
     );
@@ -605,7 +598,7 @@ fn a_repeated_line_is_verified_and_cited_where_it_was_named() {
     let report = case.export("case-report", "internal");
     assert_eq!(
         report
-            .matches("  - `retry.log` line 3 (quote verified):")
+            .matches(" `retry.log` line 3, quote verified:")
             .count(),
         2,
         "{report}"
@@ -617,7 +610,7 @@ fn a_repeated_line_is_verified_and_cited_where_it_was_named() {
         "{brief}"
     );
     assert_eq!(
-        round_trip(&case.root, &["--workspace", "casework"], &report),
+        round_trip(&case.root, &["--workspace", "casework"], &report, None),
         2
     );
 }
@@ -691,11 +684,11 @@ fn a_public_export_cites_by_file_with_remapped_ids_and_no_path() {
     }
     let report = case.keys_export("case-report", "public", &[]);
     assert!(
-        report.contains("  - `pool.log` lines 1\u{2013}2 (quote verified):"),
+        report.contains(" `pool.log` lines 1\u{2013}2, quote verified:"),
         "{report}"
     );
     assert!(
-        report.contains("  - `(local path elided) / private.log` line 1 (quote verified):"),
+        report.contains(" `(local path elided) / private.log` line 1, quote verified:"),
         "{report}"
     );
     for id in &canonical {
@@ -708,21 +701,6 @@ fn a_public_export_cites_by_file_with_remapped_ids_and_no_path() {
 }
 
 // ------------------------------------------------------------ Round trip
-
-/// The ID behind a label of a case-report's body ("Observation 3"), read
-/// from its appendix.
-fn id_of(report: &str, label: &str) -> String {
-    let prefix = format!("- {label}: `");
-    report
-        .split("\n## Appendix: records and verification\n")
-        .nth(1)
-        .unwrap_or_default()
-        .lines()
-        .find_map(|line| line.strip_prefix(&prefix))
-        .and_then(|rest| rest.split('`').next())
-        .unwrap_or_else(|| panic!("{label} is not in the appendix\n{report}"))
-        .to_owned()
-}
 
 /// The label a case-report's body gives `id`, read from its appendix.
 fn label_of(report: &str, id: &str) -> String {
@@ -737,55 +715,39 @@ fn label_of(report: &str, id: &str) -> String {
         .unwrap_or_else(|| panic!("{id} is not in the appendix\n{report}"))
 }
 
-/// The body block of the record `id` in a case-report: its label line and
-/// the lines indented under it.
-fn labelled(report: &str, id: &str) -> String {
-    let label = label_of(report, id);
+/// Each citation by line a case-report's body quotes: the observation ID,
+/// the first and last line, and the excerpt shown under it (`None` when the
+/// quote was shortened). The body names no ID, so each quoted paragraph is
+/// matched to the observation whose statement it opens with.
+fn line_citations(
+    report: &str,
+    observations: &[(String, String)],
+) -> Vec<(String, u64, u64, Option<String>)> {
     let body = report
         .split("\n## Appendix: records and verification\n")
         .next()
-        .unwrap();
-    let start = body
-        .find(&format!("\n- {label}: "))
-        .unwrap_or_else(|| panic!("{label} is not in the body\n{report}"));
-    let rest = &body[start + 1..];
-    let end = rest[1..]
-        .find("\n- ")
-        .or_else(|| rest[1..].find("\n## "))
-        .map_or(rest.len(), |end| end + 1);
-    rest[..end].to_owned()
-}
-
-/// Each citation by line in a case-report's original observations: the
-/// observation ID, the first and last line, and the excerpt shown under it
-/// (`None` when the excerpt was cut).
-fn line_citations(report: &str) -> Vec<(String, u64, u64, Option<String>)> {
-    let section = report
-        .split("\n## Original observations\n")
-        .nth(1)
-        .and_then(|rest| rest.split("\n## ").next())
         .unwrap_or_default();
+    let lines: Vec<&str> = body.lines().collect();
     let mut out = Vec::new();
-    for block in section.split("\n- ").skip(1) {
-        let Some((label, _)) = block.split_once(": ") else {
+    for (index, line) in lines.iter().enumerate() {
+        // Only a span the quote verifies, shown in full here, is a claim
+        // to check.
+        if !line.contains(", quote verified") || !line.ends_with(':') {
             continue;
-        };
-        let id = id_of(report, label);
-        let Some(cite) = block.lines().skip(1).find_map(|line| {
-            line.trim_start()
-                .strip_prefix("- ")
-                .filter(|line| line.contains(" (quote ") || line.contains(" (no quote"))
+        }
+        if !lines
+            .get(index + 1)
+            .is_some_and(|next| next.starts_with("```"))
+        {
+            continue;
+        }
+        let Some((id, _)) = observations.iter().find(|(_, title)| {
+            let title = title.trim_end_matches('.');
+            line.starts_with(&format!("{title}.")) || line.starts_with(&format!("{title} "))
         }) else {
             continue;
         };
-        // Only a span the quote verifies is a claim to check.
-        let Some(head) = cite
-            .split(" (quote verified")
-            .next()
-            .filter(|_| cite.contains("(quote verified"))
-        else {
-            continue;
-        };
+        let head = line.split(", quote verified").next().unwrap();
         let words: Vec<&str> = head.split(' ').collect();
         let span = words.windows(2).rev().find_map(|pair| match pair {
             ["line", n] => n.parse::<u64>().ok().map(|n| (n, n)),
@@ -798,32 +760,62 @@ fn line_citations(report: &str) -> Vec<(String, u64, u64, Option<String>)> {
         let Some((start, end)) = span else {
             continue;
         };
-        let excerpt = (!block.contains("Quote cut at")).then(|| {
-            block
-                .split("```text\n")
-                .nth(1)
-                .and_then(|rest| rest.split("```").next())
-                .unwrap_or_default()
-                .lines()
-                .map(|line| line.strip_prefix("    ").unwrap_or(line))
-                .collect::<Vec<_>>()
-                .join("\n")
-                .trim_end_matches('\n')
-                .to_owned()
-        });
-        out.push((id, start, end, excerpt));
+        let fence = lines[index + 1].trim_end_matches("text");
+        let quote: Vec<&str> = lines[index + 2..]
+            .iter()
+            .take_while(|text| **text != fence)
+            .copied()
+            .collect();
+        let shortened = lines
+            .get(index + 2 + quote.len() + 1)
+            .is_some_and(|next| next.contains("not shown") || next.starts_with("Lines longer"));
+        let excerpt = (!shortened).then(|| quote.join("\n"));
+        out.push((id.clone(), start, end, excerpt));
     }
     out
 }
 
+/// The case's observations as (ID, statement), from `observation list`.
+fn observations(cwd: &Path, workspace: &[&str]) -> Vec<(String, String)> {
+    let mut list = workspace.to_vec();
+    list.extend(["observation", "list"]);
+    json_of(cwd, &list)["records"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|record| {
+            (
+                record["id"].as_str().unwrap().to_owned(),
+                record["title"].as_str().unwrap_or_default().to_owned(),
+            )
+        })
+        .collect()
+}
+
 /// Check every citation by line of `report` against `source read`, run in
-/// `cwd` with `workspace` args; returns how many were checked.
-fn round_trip(cwd: &Path, workspace: &[&str], report: &str) -> usize {
+/// `cwd` with `workspace` args, and, given the export's `manifest`, that the
+/// cited artifact is among its source digests (bn-2n8v); returns how many
+/// were checked.
+fn round_trip(cwd: &Path, workspace: &[&str], report: &str, manifest: Option<&Value>) -> usize {
     let mut checked = 0;
-    for (observation, start, end, excerpt) in line_citations(report) {
+    let known = observations(cwd, workspace);
+    for (observation, start, end, excerpt) in line_citations(report, &known) {
         let mut show = workspace.to_vec();
         show.extend(["show", observation.as_str()]);
-        let citation = json_of(cwd, &show)["citation"].clone();
+        let shown = json_of(cwd, &show);
+        let citation = shown["citation"].clone();
+        if let Some(manifest) = manifest {
+            let artifact = &citation["artifact"];
+            assert!(artifact.is_string(), "{observation}: {shown}");
+            assert!(
+                manifest["sources"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|source| source["artifact"]["id"] == *artifact),
+                "{observation} cites {artifact}, which the manifest's sources do not list"
+            );
+        }
         let source = citation["read_id"]
             .as_str()
             .unwrap_or_else(|| panic!("{observation}: {citation}"));
@@ -862,7 +854,7 @@ fn round_trip(cwd: &Path, workspace: &[&str], report: &str) -> usize {
 fn every_citation_by_line_in_a_report_reads_back_its_quote() {
     let Edges { case, .. } = edges();
     let report = case.export("case-report", "internal");
-    let checked = round_trip(&case.root, &["--workspace", "casework"], &report);
+    let checked = round_trip(&case.root, &["--workspace", "casework"], &report, None);
     // Lines 1-2, 3, 4, the quote in line 3, standard input, two dup.log
     // captures, the private log and the withdrawn log, which is read by
     // artifact only when not withdrawn: it is skipped by `source read`.
@@ -893,10 +885,15 @@ fn every_citation_by_line_in_a_report_reads_back_its_quote() {
                 None,
             );
             let report = fs::read_to_string(out.join("case-report.md")).unwrap();
+            let manifest: Value = serde_json::from_str(
+                &fs::read_to_string(out.join("export-manifest.json")).unwrap(),
+            )
+            .unwrap();
             total += round_trip(
                 dir.path(),
                 &["--workspace", workspace, "--case", &case_id],
                 &report,
+                Some(&manifest),
             );
         }
     }

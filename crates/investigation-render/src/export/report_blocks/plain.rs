@@ -74,7 +74,7 @@ pub(crate) fn sentence(text: &str) -> String {
 }
 
 /// `text` with its first letter in upper case.
-fn capital(text: &str) -> String {
+pub(super) fn capital(text: &str) -> String {
     let mut chars = text.chars();
     chars.next().map_or_else(String::new, |first| {
         first.to_uppercase().chain(chars).collect()
@@ -141,7 +141,7 @@ impl<'i, 'a> Report<'i, 'a> {
     }
 
     /// The record's display title as a sentence.
-    fn title_sentence(&self, record: &Record) -> String {
+    pub(super) fn title_sentence(&self, record: &Record) -> String {
         sentence(
             &self
                 .input
@@ -289,16 +289,6 @@ impl<'i, 'a> Report<'i, 'a> {
         parts.join(" ")
     }
 
-    /// A cited record's state as a parenthesis after its label, or nothing.
-    fn noted(&self, record: &Record) -> String {
-        let words = self.state_words(record);
-        if words.is_empty() {
-            String::new()
-        } else {
-            format!(" ({})", words.trim_end_matches('.'))
-        }
-    }
-
     /// The included records `value` references, as labels with their state
     /// and any change of revision since they were cited.
     fn cited_labels(&self, value: Option<&Value>) -> Vec<String> {
@@ -381,17 +371,49 @@ impl<'i, 'a> Report<'i, 'a> {
                 );
             }
         } else {
-            let state = vocab::phrase_or_word(Of::Case, &status);
-            let _ = writeln!(
-                self.out,
-                "**Draft.** The case is {}; what follows may change.",
-                state.trim_end_matches('.').to_lowercase()
-            );
+            self.draft_banner(&status);
         }
         let mut lines: Vec<String> = Vec::new();
         if let Some(objective) = text_at(body, "objective").filter(|text| text.trim() != title) {
             lines.push(format!("- Objective: {}", sentence(&prose(objective))));
         }
+        let caveats: Vec<String> = self
+            .input
+            .caveats(case)
+            .iter()
+            .map(|caveat| format!("- Caveat: {}", caveat.text()))
+            .collect();
+        if !caveats.is_empty() || !lines.is_empty() {
+            self.out.push('\n');
+        }
+        for line in caveats.iter().chain(&lines) {
+            let _ = writeln!(self.out, "{line}");
+        }
+    }
+
+    /// The status line of a case that is not closed.
+    ///
+    /// Hook for bn-hs4l: the draft banner of ADR 0028 item 8 ("**Draft.** N
+    /// steps stand between this and a final answer:", the numbered steps
+    /// from the finishing rules of bn-2p6n, and "Next step:") replaces this
+    /// one line. Everything after the status line stays as it is.
+    pub fn draft_banner(&mut self, status: &str) {
+        let state = vocab::phrase_or_word(Of::Case, status);
+        let _ = writeln!(
+            self.out,
+            "**Draft.** The case is {}; what follows may change.",
+            state.trim_end_matches('.').to_lowercase()
+        );
+    }
+
+    /// The case's own facts that are not its answer: decision relevance,
+    /// scope, exclusions and how it was closed. The appendix lists them
+    /// under the case (bn-2n8v).
+    pub fn case_facts(&self, case: &Record) -> Vec<String> {
+        let body = &case.body;
+        let status = wire(lifecycle(case).unwrap_or("not_recorded"));
+        let outcome = text_at(body, "closure_outcome").map(wire);
+        let mut lines: Vec<String> = Vec::new();
         if let Some(relevance) = text_at(body, "decision_relevance") {
             lines.push(format!(
                 "- Decision relevance: {}",
@@ -429,463 +451,16 @@ impl<'i, 'a> Report<'i, 'a> {
         } else if outcome.is_some() {
             lines.push("- Reopen condition: not recorded.".to_owned());
         }
-        let caveats: Vec<String> = self
-            .input
-            .caveats(case)
-            .iter()
-            .map(|caveat| format!("- Caveat: {}", caveat.text()))
-            .collect();
-        if !caveats.is_empty() || !lines.is_empty() {
-            self.out.push('\n');
-        }
-        for line in caveats.iter().chain(&lines) {
-            let _ = writeln!(self.out, "{line}");
-        }
-    }
-
-    /// `## Questions`, unless the case has one question whose wording is the
-    /// title and whose recorded answer, if any, is an answer's statement.
-    pub fn plain_questions(&mut self, title: &str) {
-        let questions = self.records(&[Kind::Question]);
-        let statements: Vec<&str> = self
-            .records(&[Kind::Conclusion])
-            .into_iter()
-            .filter_map(|conclusion| text_at(&conclusion.body, "statement"))
-            .collect();
-        let restated = |question: &Record| {
-            self.input.title(question).as_deref() == Some(title)
-                && text_at(&question.body, "answer")
-                    .is_none_or(|answer| statements.contains(&answer))
-                && text_at(&question.body, "context").is_none()
-        };
-        if questions.is_empty() || (questions.len() == 1 && restated(questions[0])) {
-            return;
-        }
-        self.plain_heading("Questions");
-        for question in questions.iter().take(MAX_LISTED) {
-            let what = self.title_sentence(question);
-            self.plain_item("", question, &what);
-            if let Some(answer) = text_at(&question.body, "answer") {
-                let _ = writeln!(
-                    self.out,
-                    "  - Recorded answer: {}",
-                    sentence(&statement(answer))
-                );
-            }
-            if let Some(context) = text_at(&question.body, "context") {
-                let _ = writeln!(self.out, "  - Context: {}", sentence(&prose(context)));
-            }
-        }
-        more(&mut self.out, "", questions.len(), MAX_LISTED);
+        lines
     }
 
     // ------------------------------------------------------------ Methods
 
-    /// `## Methods`: plans and runs, when any is recorded.
-    pub fn plain_methods(&mut self) {
-        let inquiries = self.records(&[Kind::Inquiry]);
-        let runs = self.records(&[Kind::Run]);
-        if inquiries.is_empty() && runs.is_empty() {
-            return;
-        }
-        self.plain_heading("Methods");
-        for inquiry in inquiries.iter().take(MAX_LISTED) {
-            let what = self.title_sentence(inquiry);
-            self.plain_item("", inquiry, &what);
-            let body = &inquiry.body;
-            let title = self.input.title(inquiry);
-            for (label, path) in [("Purpose", "purpose"), ("Method", "method")] {
-                if let Some(text) =
-                    text_at(body, path).filter(|text| Some(*text) != title.as_deref())
-                {
-                    let _ = writeln!(self.out, "  - {label}: {}", sentence(&prose(text)));
-                }
-            }
-            self.each("  ", "Control", body.get("controls"));
-            self.each("  ", "Limit", body.get("limits"));
-            self.each(
-                "  ",
-                "Desired observation",
-                body.get("desired_observations"),
-            );
-        }
-        more(&mut self.out, "", inquiries.len(), MAX_LISTED);
-        for run in runs.iter().take(MAX_LISTED) {
-            self.plain_run("", run);
-        }
-        more(&mut self.out, "", runs.len(), MAX_LISTED);
-    }
-
-    /// One run: what it found in words, then its intent, environment,
-    /// changed variables, measurement fields, flags and observations.
-    pub fn plain_run(&mut self, indent: &str, record: &'a Record) {
-        let body = &record.body;
-        let word = |path: &str| text_at(body, path).unwrap_or("unknown").replace('_', " ");
-        let validity = word("evidence_validity");
-        let mut what = format!(
-            "{} Execution {}; evidence {}; evidence validity {}",
-            self.title_sentence(record),
-            word("execution_status"),
-            word("evidence_completeness"),
-            validity
-        );
-        if validity == "invalid" {
-            what.push_str("; its results must not ground claims");
-        }
-        what.push('.');
-        self.plain_item(indent, record, &what);
-        let inner = format!("{indent}  ");
-        let title = self.input.title(record);
-        if let Some(intent) =
-            text_at(body, "intent.intent").filter(|text| Some(*text) != title.as_deref())
-        {
-            let _ = writeln!(self.out, "{inner}- Intent: {}", sentence(&prose(intent)));
-        }
-        let plans = self.cited_labels(body.get("intent").and_then(|intent| intent.get("plan_ref")));
-        self.label_line(&inner, "Carries out", &plans);
-        if let Some(environment) = text_at(body, "environment") {
-            let _ = writeln!(
-                self.out,
-                "{inner}- Environment: {}",
-                sentence(&prose(environment))
-            );
-        }
-        let changed: Vec<String> = self
-            .changed_variables(record)
-            .iter()
-            .take(MAX_ITEMS)
-            .map(|variable| prose(variable))
-            .collect();
-        if !changed.is_empty() {
-            let _ = writeln!(
-                self.out,
-                "{inner}- Variables changed: {}",
-                changed.join("; ")
-            );
-        }
-        if let Some(repetition) = measurement_fields::recorded_repetition(body) {
-            let _ = writeln!(
-                self.out,
-                "{inner}- Repetition series: {}",
-                code(&repetition.series)
-            );
-        }
-        self.measurement(&inner, record);
-        self.flags(&inner, record);
-        let produced: Vec<String> = self
-            .produced(record)
-            .iter()
-            .map(|observation| format!("{}{}", self.label(observation), self.noted(observation)))
-            .collect();
-        self.label_line(&inner, "Observations from this run", &produced);
-    }
-
     // ------------------------------------------------------- Observations
-
-    /// `## Original observations`, when any is included.
-    pub fn plain_observations(&mut self) {
-        let observations = self.records(&[Kind::Observation]);
-        if observations.is_empty() {
-            return;
-        }
-        self.plain_heading("Original observations");
-        for observation in observations.iter().take(MAX_LISTED) {
-            self.plain_observation("", observation);
-        }
-        more(&mut self.out, "", observations.len(), MAX_LISTED);
-    }
-
-    /// One observation: its statement or value, its state, the file and
-    /// lines it cites with its quote as a bounded inert block, and its
-    /// recorded limits. Validity, evidence kind, extraction method and the
-    /// records behind the file are in the appendix.
-    pub fn plain_observation(&mut self, indent: &str, record: &'a Record) {
-        let Some(body) = observation_body(record) else {
-            let label = self.label(record);
-            let _ = writeln!(
-                self.out,
-                "{indent}- {label}: the stored body cannot be read as an observation; nothing more is shown."
-            );
-            self.caveats(record, &format!("{indent}  "));
-            return;
-        };
-        let what = match &body.value {
-            ObservationValue::Text { statement: text } => sentence(&statement(text)),
-            ObservationValue::Measurement { value, unit } => {
-                format!("Measured {} {}.", code(value.as_str()), code(unit))
-            }
-            ObservationValue::Binary { description, .. } => format!(
-                "A binary value: {}",
-                sentence(&or_not_recorded(description.as_deref()))
-            ),
-        };
-        self.plain_item(indent, record, &what);
-        let inner = format!("{indent}  ");
-        match &body.basis {
-            ObservationBasis::Source { text_quote, .. } => {
-                let cite = self.cite(record);
-                match text_quote
-                    .exact
-                    .as_deref()
-                    .filter(|exact| !exact.is_empty())
-                {
-                    Some(exact) => {
-                        let (shown, cut) = bounded_excerpt(exact);
-                        let _ = writeln!(self.out, "{inner}- {cite}:\n");
-                        self.out
-                            .push_str(&fenced_block(&shown, &format!("{inner}  ")));
-                        if cut {
-                            let _ = writeln!(
-                                self.out,
-                                "\n{inner}  Quote cut at {EXCERPT_CHARS} characters or \
-                                 {EXCERPT_LINES} lines; the citation names the full span."
-                            );
-                        }
-                        self.out.push('\n');
-                    }
-                    None => {
-                        let _ = writeln!(self.out, "{inner}- {cite}.");
-                    }
-                }
-            }
-            ObservationBasis::Assertion { assertion, .. } => {
-                let _ = writeln!(
-                    self.out,
-                    "{inner}- Not source-backed: an attributed assertion: {}",
-                    sentence(&prose(assertion))
-                );
-            }
-        }
-        if !body.variables_changed.is_empty() {
-            let changed: Vec<String> = body
-                .variables_changed
-                .iter()
-                .take(MAX_ITEMS)
-                .map(|variable| prose(variable))
-                .collect();
-            let _ = writeln!(
-                self.out,
-                "{inner}- Variables changed: {}",
-                changed.join("; ")
-            );
-        }
-        for limitation in body.limitations.iter().take(MAX_ITEMS) {
-            let _ = writeln!(
-                self.out,
-                "{inner}- Limitation: {}",
-                sentence(&prose(limitation))
-            );
-        }
-        more(&mut self.out, &inner, body.limitations.len(), MAX_ITEMS);
-        self.judgments(&inner, record);
-        let runs = self.cited_labels(record.body.get("run_ref"));
-        self.label_line(&inner, "From", &runs);
-    }
 
     // ------------------------------------------------------- Alternatives
 
-    /// `## Alternatives`: each explanation with what would rule it out and
-    /// the assessments for and against it, then each option.
-    pub fn plain_alternatives(&mut self) {
-        let hypotheses = self.records(&[Kind::Hypothesis]);
-        let options = self.records(&[Kind::Option]);
-        if hypotheses.is_empty() && options.is_empty() {
-            return;
-        }
-        self.plain_heading("Alternatives");
-        let assessments = self.records(&[Kind::Assessment]);
-        for hypothesis in hypotheses.iter().take(MAX_LISTED) {
-            let what = self.title_sentence(hypothesis);
-            self.plain_item("", hypothesis, &what);
-            self.statement_if_cut("  ", hypothesis);
-            let body = &hypothesis.body;
-            if let Some(applicability) = text_at(body, "applicability") {
-                let _ = writeln!(
-                    self.out,
-                    "  - Applies to: {}",
-                    sentence(&prose(applicability))
-                );
-            }
-            self.each("  ", "Would rule it out", body.get("possible_falsifiers"));
-            let id = hypothesis.header.id.to_string();
-            let judged: Vec<&Record> = assessments
-                .iter()
-                .copied()
-                .filter(|assessment| text_at(&assessment.body, "subject_ref.id") == Some(&id))
-                .collect();
-            for assessment in judged.iter().take(MAX_ITEMS) {
-                let relation = vocab::phrase_or_word(
-                    Of::Relation,
-                    text_at(&assessment.body, "relation").unwrap_or("unknown"),
-                );
-                let reason = text_at(&assessment.body, "rationale").map_or_else(
-                    || "rationale not recorded.".to_owned(),
-                    |text| sentence(&prose(text)),
-                );
-                let state = self.state_words(assessment);
-                let mut line = format!("  - {relation} ({}): {reason}", self.label(assessment));
-                if !state.is_empty() {
-                    let _ = write!(line, " {state}");
-                }
-                let _ = writeln!(self.out, "{line}");
-                self.caveats(assessment, "    ");
-            }
-            more(&mut self.out, "  ", judged.len(), MAX_ITEMS);
-        }
-        more(&mut self.out, "", hypotheses.len(), MAX_LISTED);
-        for option in options.iter().take(MAX_LISTED) {
-            let what = self.title_sentence(option);
-            self.plain_item("", option, &what);
-            if let Some(reason) = text_at(&option.body, "reason") {
-                let _ = writeln!(self.out, "  - Reason: {}", sentence(&prose(reason)));
-            }
-        }
-        more(&mut self.out, "", options.len(), MAX_LISTED);
-    }
-
     // -------------------------------------------------------- Conclusions
-
-    /// `## Supported conclusions`, when any is included.
-    pub fn plain_conclusions(&mut self) {
-        let conclusions = self.records(&[Kind::Conclusion]);
-        if conclusions.is_empty() {
-            return;
-        }
-        self.plain_heading("Supported conclusions");
-        for conclusion in conclusions.iter().take(MAX_LISTED) {
-            self.plain_conclusion(conclusion);
-        }
-        more(&mut self.out, "", conclusions.len(), MAX_LISTED);
-    }
-
-    /// One conclusion with every element §15.3 names, in plain words. Its
-    /// confidence, likelihood, claim form and reviewed basis digest are in
-    /// the appendix.
-    pub fn plain_conclusion(&mut self, record: &'a Record) {
-        let body = &record.body;
-        let claim = text_at(body, "statement")
-            .filter(|text| !text.trim().is_empty())
-            .map_or_else(
-                || self.title_sentence(record),
-                |text| sentence(&statement(text)),
-            );
-        self.plain_item("", record, &format!("**{claim}**"));
-        let i = "  ";
-        let _ = writeln!(
-            self.out,
-            "{i}- Scope: {} Significance: {}",
-            sentence(&or_not_recorded(text_at(body, "scope"))),
-            sentence(&or_not_recorded(text_at(body, "significance")))
-        );
-        self.plain_review(i, record);
-        let evidence = self.cited_labels(body.get("support_refs"));
-        if evidence.is_empty() {
-            let _ = writeln!(self.out, "{i}- Evidence: none cited.");
-        } else {
-            self.label_line(i, "Evidence", &evidence);
-        }
-        // What it confirms, rules out and what would change it (ADR 0029),
-        // derived once by `investigation_view::account`.
-        let account = self.account(record).unwrap_or_default();
-        self.plain_account(i, &account);
-        // A rival named in `contradiction_refs` is listed above; the rest is
-        // recorded against the claim.
-        let against: Vec<String> = refs(body.get("contradiction_refs"))
-            .into_iter()
-            .filter(|reference| reference.id.kind() != Kind::Hypothesis)
-            .filter_map(|reference| {
-                let record = self.shown(reference.id)?;
-                Some(format!(
-                    "{}{}",
-                    self.id_text(reference.id),
-                    self.noted(record)
-                ))
-            })
-            .collect();
-        self.label_line(i, "Recorded against it", &against);
-        self.plain_contradiction(i, record);
-        if let Some(text) = text_at(body, "uncertainty") {
-            let _ = writeln!(
-                self.out,
-                "{i}- Stated uncertainty: {}",
-                sentence(&prose(text))
-            );
-        }
-        let caveats = strings(body.get("caveats"));
-        if caveats.is_empty() {
-            let _ = writeln!(self.out, "{i}- Recorded caveat: none.");
-        }
-        self.each(i, "Recorded caveat", body.get("caveats"));
-        self.plain_would_change(i, &account);
-        self.plain_dissent(i, record);
-        self.plain_causal(i, record);
-    }
-
-    /// The recorded causal account: each named cause with its role, then
-    /// the causal test's readings before the change, with it and with it
-    /// undone, and the failure boundary.
-    fn plain_causal(&mut self, indent: &str, record: &Record) {
-        let body = &record.body;
-        for factor in body["causal_factors"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .take(MAX_ITEMS)
-        {
-            let Some(reference) = refs(factor.get("hypothesis_ref")).first().copied() else {
-                continue;
-            };
-            let Some(hypothesis) = self.shown(reference.id) else {
-                continue;
-            };
-            let _ = writeln!(
-                self.out,
-                "{indent}- Named cause, {} (role {}): {}{}",
-                self.id_text(reference.id),
-                text_at(factor, "role")
-                    .unwrap_or("unknown")
-                    .replace('_', " "),
-                self.title_sentence(hypothesis),
-                {
-                    let state = self.state_words(hypothesis);
-                    if state.is_empty() {
-                        String::new()
-                    } else {
-                        format!(" {state}")
-                    }
-                }
-            );
-            self.caveats(hypothesis, &format!("{indent}  "));
-        }
-        let Some(test) = body.get("causal_test").filter(|test| !test.is_null()) else {
-            return;
-        };
-        let _ = writeln!(
-            self.out,
-            "{indent}- Causal test of {}:",
-            code(text_at(test, "variable").unwrap_or("not recorded"))
-        );
-        let inner = format!("{indent}  ");
-        for (label, key) in [
-            ("Before the change", "baseline"),
-            ("With the change", "treatment"),
-            ("With the change undone", "reversal"),
-        ] {
-            let readings = self.cited_labels(test.get(key));
-            self.label_line(&inner, label, &readings);
-        }
-        if let Some(boundary) = test.get("failure_boundary").filter(|b| !b.is_null()) {
-            let _ = writeln!(
-                self.out,
-                "{inner}- Fails at: {} {} {}.",
-                text_at(boundary, "operator")
-                    .unwrap_or("unknown")
-                    .replace('_', " "),
-                code(text_at(boundary, "value").unwrap_or_default()),
-                code(text_at(boundary, "unit").unwrap_or_default())
-            );
-        }
-    }
 
     /// One decision: its state, the choice, tradeoffs, consequences, reopen
     /// trigger, strongest contradiction and review.
@@ -1039,198 +614,10 @@ impl<'i, 'a> Report<'i, 'a> {
 
     /// The label of an account's hypothesis, or a record of its evidence,
     /// when it is shown.
-    fn shown_label(&self, id: &str) -> Option<String> {
+    pub(super) fn shown_label(&self, id: &str) -> Option<String> {
         let id = id.parse::<Id>().ok()?;
         self.shown(id)?;
         Some(self.id_text(id))
-    }
-
-    /// `reason. Evidence: Observation 1 and Observation 3.`
-    fn reasoning(&self, reason: &str, evidence: &[String]) -> String {
-        let mut text = sentence(&or_not_recorded(Some(reason)));
-        let shown: Vec<String> = evidence
-            .iter()
-            .filter_map(|id| self.shown_label(id))
-            .collect();
-        if !shown.is_empty() {
-            let _ = write!(text, " Evidence: {}.", listed(&shown));
-        }
-        text
-    }
-
-    /// What the conclusion confirms, the rivals it rules out with why, the
-    /// rivals it names against itself and the live rivals of its question
-    /// it leaves unaddressed (ADR 0029). A withheld hypothesis is left out:
-    /// the export policy gives the conclusion its fixed caveat.
-    fn plain_account(&mut self, indent: &str, account: &ConclusionAccount) {
-        let rows = account
-            .confirmed
-            .iter()
-            .map(|explanation| ("Confirms", explanation))
-            .chain(
-                account
-                    .ruled_out
-                    .iter()
-                    .map(|explanation| ("Rules out", explanation)),
-            )
-            .chain(
-                account
-                    .named_against
-                    .iter()
-                    .map(|explanation| ("Does not rule out", explanation)),
-            )
-            .chain(
-                account
-                    .unaddressed
-                    .iter()
-                    .map(|explanation| ("Does not address", explanation)),
-            );
-        let inner = format!("{indent}  ");
-        for (label, explanation) in rows.take(MAX_ITEMS) {
-            let Some(name) = self.shown_label(&explanation.id) else {
-                continue;
-            };
-            // A rival ruled out by this answer whose own record is still
-            // open says so: the answer rules it out, the record does not.
-            let state = if label == "Rules out" && explanation.live() {
-                "The explanation itself is still open.".to_owned()
-            } else {
-                capital(&sentence(&investigation_view::account::lifecycle_words(
-                    &explanation.lifecycle,
-                )))
-            };
-            let _ = writeln!(
-                self.out,
-                "{indent}- {label} {name}: {} {state}",
-                sentence(&statement(&explanation.statement)),
-            );
-            if let Some(hypothesis) = explanation
-                .id
-                .parse::<Id>()
-                .ok()
-                .and_then(|id| self.shown(id))
-            {
-                self.caveats(hypothesis, &inner);
-            }
-            if let Some(disposition) = &explanation.disposition {
-                let _ = writeln!(
-                    self.out,
-                    "{inner}- Set aside because: {}",
-                    self.reasoning(&disposition.reason, &disposition.evidence)
-                );
-            }
-            let reasons = if label == "Confirms" {
-                &explanation.support
-            } else {
-                &explanation.against
-            };
-            let side = if label == "Confirms" {
-                "For it"
-            } else {
-                "Against it"
-            };
-            for reasoning in reasons.iter().take(MAX_ITEMS) {
-                let assessment = self
-                    .shown_label(&reasoning.assessment)
-                    .map_or_else(String::new, |name| format!(" ({name})"));
-                let _ = writeln!(
-                    self.out,
-                    "{inner}- {side}{assessment}: {}",
-                    self.reasoning(&reasoning.reason, &reasoning.evidence)
-                );
-            }
-        }
-    }
-
-    /// What would change the claim (ADR 0029): its own statements, what
-    /// would change its confidence, and the falsifiers of the explanations
-    /// it confirms. Always shown, "not recorded" when empty (ADR 0028 item
-    /// 2.6).
-    fn plain_would_change(&mut self, indent: &str, account: &ConclusionAccount) {
-        if account.would_change.is_empty() {
-            let _ = writeln!(self.out, "{indent}- Would change it: not recorded.");
-        }
-        for change in account.would_change.iter().take(MAX_ITEMS) {
-            let text = match &change.source {
-                ChangeSource::Falsifier { hypothesis } => match self.shown_label(hypothesis) {
-                    Some(name) => format!(
-                        "{} (falsifier of {name}).",
-                        prose(&change.text).trim_end_matches('.')
-                    ),
-                    None => sentence(&prose(&change.text)),
-                },
-                _ => sentence(&prose(&change.text)),
-            };
-            let _ = writeln!(self.out, "{indent}- Would change it: {text}");
-        }
-        more(&mut self.out, indent, account.would_change.len(), MAX_ITEMS);
-    }
-
-    /// Other included reviews of the record and the objections to it, one
-    /// line each.
-    fn plain_dissent(&mut self, indent: &str, record: &Record) {
-        let id = record.header.id;
-        let validating = refs(record.body.get("review_ref")).first().map(|r| r.id);
-        let reviews: Vec<&'a Record> = self
-            .input
-            .notes
-            .naming_subject(Kind::Review, id)
-            .iter()
-            .copied()
-            .filter(|review| Some(review.header.id) != validating && self.input.includes(review))
-            .collect();
-        let objections: Vec<&'a Record> = self
-            .input
-            .notes
-            .naming_subject(Kind::Objection, id)
-            .iter()
-            .copied()
-            .filter(|objection| self.input.includes(objection))
-            .collect();
-        for review in reviews.iter().take(MAX_ITEMS) {
-            let kind = text_at(&review.body, "kind")
-                .unwrap_or("unknown")
-                .replace('_', " ");
-            let mut what = format!("a {kind} review");
-            if let Some(verdict) = text_at(&review.body, "verdict") {
-                let _ = write!(
-                    what,
-                    " that {}",
-                    vocab::phrase_or_word(Of::Verdict, verdict)
-                );
-            }
-            what.push('.');
-            let label = self.label(review);
-            let state = self.state_words(review);
-            let _ = writeln!(
-                self.out,
-                "{indent}- Other review, {label}: {what}{}",
-                if state.is_empty() {
-                    String::new()
-                } else {
-                    format!(" {state}")
-                }
-            );
-            self.caveats(review, &format!("{indent}  "));
-        }
-        more(&mut self.out, indent, reviews.len(), MAX_ITEMS);
-        for objection in objections.iter().take(MAX_ITEMS) {
-            let severity = text_at(&objection.body, "severity")
-                .unwrap_or("unknown")
-                .replace('_', " ");
-            let label = self.label(objection);
-            let _ = writeln!(
-                self.out,
-                "{indent}- Objection, {label}, {severity}: {} {}",
-                sentence(&whole_or_not_recorded(text_at(
-                    &objection.body,
-                    "statement"
-                ))),
-                self.state_words(objection)
-            );
-            self.caveats(objection, &format!("{indent}  "));
-        }
-        more(&mut self.out, indent, objections.len(), MAX_ITEMS);
     }
 
     // ---------------------------------------------------------- Human files
@@ -1275,73 +662,6 @@ impl<'i, 'a> Report<'i, 'a> {
     }
 
     // ---------------------------------------------------------- Open issues
-
-    /// `## Open issues`, when anything is open: questions, objections,
-    /// records that need review, are disputed or hold on conditions, and
-    /// what the retrospective records as still unknown.
-    pub fn plain_open_issues(&mut self) {
-        let mut lines = String::new();
-        std::mem::swap(&mut lines, &mut self.out);
-        for question in self
-            .records(&[Kind::Question])
-            .into_iter()
-            .filter(|question| {
-                matches!(
-                    text_at(&question.body, "disposition"),
-                    Some("open" | "deferred")
-                )
-            })
-        {
-            let what = self.title_sentence(question);
-            self.plain_item("", question, &what);
-        }
-        for objection in self
-            .records(&[Kind::Objection])
-            .into_iter()
-            .filter(|objection| lifecycle(objection) == Some("open"))
-        {
-            let severity = text_at(&objection.body, "severity")
-                .unwrap_or("unknown")
-                .replace('_', " ");
-            let what = format!(
-                "{severity}: {}",
-                sentence(&whole_or_not_recorded(text_at(
-                    &objection.body,
-                    "statement"
-                )))
-            );
-            self.plain_item("", objection, &what);
-        }
-        let unsettled: Vec<&'a Record> = self
-            .records(&[
-                Kind::Conclusion,
-                Kind::Decision,
-                Kind::Assessment,
-                Kind::Comparison,
-            ])
-            .into_iter()
-            .filter(|record| self.unsettled(record))
-            .collect();
-        for record in unsettled {
-            let what = self.title_sentence(record);
-            self.plain_item("", record, &what);
-        }
-        for retrospective in self.current_retrospectives() {
-            let unknowns = strings(retrospective.body.get("residual_unknowns"));
-            for unknown in unknowns.iter().take(MAX_ITEMS) {
-                let _ = writeln!(self.out, "- Still unknown: {}", sentence(&prose(unknown)));
-            }
-            more(&mut self.out, "", unknowns.len(), MAX_ITEMS);
-            if !unknowns.is_empty() {
-                self.caveats(retrospective, "  ");
-            }
-        }
-        std::mem::swap(&mut lines, &mut self.out);
-        if !lines.is_empty() {
-            self.plain_heading("Open issues");
-            self.out.push_str(&lines);
-        }
-    }
 }
 
 #[cfg(test)]

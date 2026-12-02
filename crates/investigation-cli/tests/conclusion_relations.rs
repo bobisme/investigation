@@ -210,6 +210,77 @@ c1: conclusion add 'The callback wait held the connection' \\
     )
 }
 
+/// The body of the case report exported to `out`: everything before its
+/// appendix, with the closing day replaced by `DAY`.
+fn report_body(cwd: &Path, out: &str) -> String {
+    text(
+        cwd,
+        &[
+            "export",
+            "--kind",
+            "case-report",
+            "--audience",
+            "internal",
+            "--out",
+            out,
+        ],
+        0,
+    );
+    let report = std::fs::read_to_string(cwd.join(out).join("case-report.md")).unwrap();
+    assert!(report.contains("inv.export.case-report.v11"), "{report}");
+    let body = report
+        .split("\n## Appendix: records and verification\n")
+        .next()
+        .unwrap();
+    let mut shown = String::new();
+    for line in body.lines() {
+        match line.split_once(" on 20") {
+            Some((head, _)) if line.starts_with("**Final.** ") => {
+                shown.push_str(head);
+                shown.push_str(" on DAY.");
+            }
+            _ => shown.push_str(line),
+        }
+        shown.push('\n');
+    }
+    shown
+}
+
+/// `body` equals the golden `name` under `fixtures/report-goldens/pool/`,
+/// with a line diff on mismatch. `INVESTIGATION_BLESS_REPORT_GOLDENS=1`
+/// rewrites it.
+fn assert_pool_golden(name: &str, body: &str) {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/report-goldens/pool")
+        .join(name);
+    if std::env::var_os("INVESTIGATION_BLESS_REPORT_GOLDENS").is_some() {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, body).unwrap();
+        return;
+    }
+    let expected = std::fs::read_to_string(&path)
+        .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    if expected != body {
+        let (old, new): (Vec<&str>, Vec<&str>) =
+            (expected.lines().collect(), body.lines().collect());
+        let mut diff = String::new();
+        for index in 0..old.len().max(new.len()) {
+            match (old.get(index), new.get(index)) {
+                (Some(a), Some(b)) if a == b => diff.push_str(&format!(" {a}\n")),
+                (a, b) => {
+                    if let Some(a) = a {
+                        diff.push_str(&format!("-{a}\n"));
+                    }
+                    if let Some(b) = b {
+                        diff.push_str(&format!("+{b}\n"));
+                    }
+                }
+            }
+        }
+        panic!("{} differs (- golden, + rendered):\n{diff}", path.display());
+    }
+}
+
 fn body(cwd: &Path, id: &str) -> Value {
     json_of(cwd, &["show", id, "--depth", "full"], 0)["record"]["body"].clone()
 }
@@ -335,42 +406,12 @@ fn pool_case_show_and_explain_name_what_the_answer_confirms_and_rules_out() {
     let brief = text(cwd, &["brief"], 0);
     assert_eq!(relation_lines(&pool, &brief), expected, "{brief}");
 
-    // The case report names the rival with why under "Alternatives
-    // addressed", and the falsifier under "What would invalidate it".
-    text(
-        cwd,
-        &[
-            "export",
-            "--kind",
-            "case-report",
-            "--audience",
-            "internal",
-            "--out",
-            "report",
-        ],
-        0,
-    );
-    let report = labelled(
-        &pool,
-        &std::fs::read_to_string(cwd.join("report/case-report.md")).unwrap(),
-    );
+    // The case report puts the answer first (ADR 0028): why it holds, the
+    // evidence quoted under it, the rival it rules out and what would
+    // change it. The draft adds only its status line to the closed case.
+    let report = report_body(cwd, "report");
     println!("case-report.md:\n{}", indent(&report));
-    // The body names records by label; the appendix holds their IDs.
-    for line in [
-        "  - Confirms Explanation 1: The callback wait held the only connection. Still open.",
-        "    - For it (Assessment 1): The timeout falls inside the held checkout. Evidence: Observation 1, Observation 2 and Observation 3.",
-        "  - Rules out Explanation 2: A leak elsewhere exhausted the pool. The explanation itself is still open.",
-        "    - Against it (Assessment 2): conn-7 came back when the callback arrived, so nothing leaked. Evidence: Observation 3.",
-        "  - Would change it: A free connection during the wait (falsifier of Explanation 1).",
-        "- Explanation 1: `<H1>` revision 1, recorded `proposed`.",
-        "- Explanation 2: `<H2>` revision 1, recorded `proposed`.",
-    ] {
-        assert!(
-            report.lines().any(|shown| shown == line),
-            "{line}\n{report}"
-        );
-    }
-    assert!(report.contains("inv.export.case-report.v10"));
+    assert_pool_golden("pool-draft.case-report-body.md", &report);
 }
 
 /// Relations take labels from an earlier batch, on a batch line and on the
@@ -889,4 +930,14 @@ fn a_conclusion_with_relations_is_reviewed_validated_and_closed() {
         brief.lines().next().unwrap().contains("closed / current"),
         "{brief}"
     );
+    // ADR 0028 item 7: before the appendix, the closed pool case fits in 40
+    // lines.
+    let report = report_body(cwd, "report");
+    println!("case-report.md:\n{}", indent(&report));
+    assert!(
+        report.lines().count() <= 40,
+        "{} lines:\n{report}",
+        report.lines().count()
+    );
+    assert_pool_golden("pool-closed.case-report-body.md", &report);
 }

@@ -406,6 +406,22 @@ fn listing(report: &str, id: Id) -> Option<String> {
     Some(out.join("\n"))
 }
 
+/// Whether `report` shows a fixed policy caveat. A recorded caveat reads
+/// "- Caveat:" too (ADR 0028), so the fixed texts are what tell them apart.
+fn policy_caveat(report: &str) -> bool {
+    [Caveat::ChallengeWithheld, Caveat::BasisWithheld]
+        .iter()
+        .any(|caveat| report.contains(&format!("- Caveat: {}", caveat.text())))
+}
+
+/// The appendix of a plain report, where every record is listed by label
+/// with its policy caveats under it.
+fn appendix_of(report: &str) -> &str {
+    report
+        .split_once("\n## Appendix: records and verification\n")
+        .map_or(report, |(_, appendix)| appendix)
+}
+
 fn reason(plan: &ExportPlan, id: Id) -> Option<&'static str> {
     plan.exclusions()
         .iter()
@@ -455,7 +471,7 @@ fn restricted_sees_everything_with_no_caveat() {
     assert!(plan.complete(), "{:?}", plan.exclusions());
     assert!(plan.caveated().is_empty());
     let report = report(&plan);
-    assert!(!report.contains("- Caveat: "));
+    assert!(!policy_caveat(&report), "{report}");
     let decision = listing(&report, fixture.decision).unwrap();
     assert!(
         decision.contains("effective `disputed`") || decision.contains(" Disputed: "),
@@ -535,7 +551,7 @@ fn internal_carries_the_fixed_caveat_where_restricted_material_bears() {
         })
         .collect();
     let mut named = "";
-    for line in report.lines() {
+    for line in appendix_of(&report).lines() {
         match line.trim_start().strip_prefix("- Caveat: ") {
             Some(text) => {
                 assert!(
@@ -587,7 +603,7 @@ fn public_withholds_every_record_that_bears_on_withheld_material() {
 
     let report = report(&plan);
     assert!(listing(&report, fixture.clean).is_some());
-    assert!(!report.contains("- Caveat: "));
+    assert!(!policy_caveat(&report), "{report}");
     // The only conclusion or decision listed is the clean one, so the
     // sections count the shown records alone.
     let listed = |heading: &str| -> Vec<String> {
@@ -607,9 +623,10 @@ fn public_withholds_every_record_that_bears_on_withheld_material() {
             .map(str::to_owned)
             .collect()
     };
-    let mut section = listed("## Supported conclusions\n");
-    section.extend(listed("## Decisions\n"));
-    assert_eq!(section.len(), 1, "{section:?}");
+    // One answer block per current conclusion (ADR 0028), plus decisions.
+    let answers = report.matches("\n## Answer").count();
+    let section = listed("## Decisions\n");
+    assert_eq!(answers + section.len(), 1, "{section:?}\n{report}");
     assert_nothing_withheld_leaks(&plan, fixture.case, &[RESTRICTED, INTERNAL]);
     assert!(plan.manifest().sources.is_empty());
     assert!(
@@ -1138,9 +1155,14 @@ fn a_public_case_report_names_records_by_label_and_lists_remapped_ids_in_its_app
             );
         }
     }
-    assert!(labels > 0, "{body}");
+    assert!(labels > 0 || body.contains("\n## Answer"), "{body}");
     // The publisher's mapping restores the appendix to canonical IDs.
     let restored = report(&plan);
     let clean = label_of(&restored, fixture.clean).unwrap();
-    assert!(body.contains(&format!("- {clean}: ")), "{body}");
+    assert!(
+        body.contains(&format!("- {clean}: "))
+            || body.contains(&format!("\n## {clean}\n"))
+            || body.contains("\n## Answer\n"),
+        "{body}"
+    );
 }

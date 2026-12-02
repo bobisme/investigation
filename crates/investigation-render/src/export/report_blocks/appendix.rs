@@ -82,6 +82,9 @@ impl<'a> Report<'_, 'a> {
             );
             let _ = writeln!(self.out, "{line}");
             self.caveats(case, "  ");
+            for fact in self.case_facts(case) {
+                let _ = writeln!(self.out, "  {fact}");
+            }
         }
         let cited = self.cited_sources();
         for kind in LABELLED {
@@ -97,7 +100,16 @@ impl<'a> Report<'_, 'a> {
                 }
                 continue;
             }
-            let records = self.records(&[*kind]);
+            let mut records = self.records(&[*kind]);
+            // Answers are numbered in reading order (bn-2n8v); list them so.
+            records.sort_by_key(|record| {
+                self.labels
+                    .as_ref()
+                    .and_then(|labels| labels.get(&record.header.id))
+                    .and_then(|label| label.rsplit(' ').next())
+                    .and_then(|number| number.parse::<usize>().ok())
+                    .unwrap_or(usize::MAX)
+            });
             for record in records.iter().take(MAX_LISTED) {
                 self.record_line(record, &cited);
             }
@@ -318,6 +330,12 @@ impl<'a> Report<'_, 'a> {
                 }
             }
             Kind::Run => {
+                if let Some(title) = self.input.title(record) {
+                    subs.push(format!("Purpose: {}", sentence(&title)));
+                }
+                if let Some(environment) = text_at(body, "environment") {
+                    subs.push(format!("Environment: {}", sentence(&prose(environment))));
+                }
                 for (word, path) in [
                     ("execution", "execution_status"),
                     ("evidence completeness", "evidence_completeness"),
@@ -332,6 +350,30 @@ impl<'a> Report<'_, 'a> {
             Kind::Inquiry => {
                 if let Some(mode) = text_at(body, "inquiry.mode") {
                     let _ = write!(line, ", mode {}", code(&wire(mode)));
+                }
+                // The plan's own words, moved here from the body (bn-2n8v).
+                if let Some(title) = self.input.title(record) {
+                    subs.push(format!("Purpose: {}", sentence(&title)));
+                }
+                if let Some(method) = text_at(body, "method") {
+                    subs.push(format!("Method: {}", sentence(&prose(method))));
+                }
+                for (label, path) in [
+                    ("Control", "controls"),
+                    ("Limit", "limits"),
+                    ("Desired observation", "desired_observations"),
+                ] {
+                    for text in strings(body.get(path)).iter().take(MAX_ITEMS) {
+                        subs.push(format!("{label}: {}", sentence(&prose(text))));
+                    }
+                }
+            }
+            Kind::Question => {
+                if let Some(answer) = text_at(body, "answer") {
+                    subs.push(format!("Recorded answer: {}", sentence(&statement(answer))));
+                }
+                if let Some(context) = text_at(body, "context") {
+                    subs.push(format!("Context: {}", sentence(&prose(context))));
                 }
             }
             Kind::Objection => {

@@ -40,15 +40,18 @@ const SCENARIOS: [&str; 4] = ["scenario-a", "scenario-b", "scenario-c", "scenari
 
 /// The sections a plain case-report may have, in order (bn-ug5e). Each
 /// but the appendix is left out when it would list nothing.
+/// The sections of an answer-first case report, in order (ADR 0028 items 2
+/// and 4); "Answer" stands for "Answer N" too.
 const CASE_SECTIONS: &[&str] = &[
-    "Questions",
-    "Methods",
-    "Original observations",
-    "Alternatives",
-    "Supported conclusions",
+    "Answer",
+    "Earlier answers",
+    "Other results",
+    "What is known",
+    "Live explanations",
+    "Ruled out",
     "Decisions",
+    "Open questions",
     "Human files relied on",
-    "Open issues",
     "Appendix: records and verification",
 ];
 const ANALYSIS_SECTIONS: &[&str] = &[
@@ -210,7 +213,34 @@ fn label_of(report: &str, id: &str) -> String {
 
 /// The body block of the record `id` names in a plain report.
 fn labelled(report: &str, id: &str) -> String {
-    block(body(report), &format!("- {}: ", label_of(report, id)))
+    let label = label_of(report, id);
+    let body = body(report);
+    let heading = format!("\n## {label}\n");
+    if body.contains(&heading) || (label == "Answer 1" && body.contains("\n## Answer\n")) {
+        return answer_text(body, &label);
+    }
+    block(body, &format!("- {label}: "))
+}
+
+/// The block of the answer `label` and every section after it up to the
+/// next answer, as one text: a single answer's Why, Evidence and so on sit
+/// in `##` sections of their own.
+fn answer_text(body: &str, label: &str) -> String {
+    let start = body
+        .find(&format!("\n## {label}\n"))
+        .or_else(|| {
+            (label == "Answer 1")
+                .then(|| body.find("\n## Answer\n"))
+                .flatten()
+        })
+        .unwrap_or_else(|| panic!("{label} not in\n{body}"));
+    let rest = &body[start + 1..];
+    let end = rest[1..]
+        .find("\n## Answer")
+        .or_else(|| rest[1..].find("\n## Earlier answers"))
+        .or_else(|| rest[1..].find("\n## Other results"))
+        .map_or(rest.len(), |end| end + 1);
+    rest[..end].to_owned()
 }
 
 /// Every ID of the case's records, from the appendix lines that name them.
@@ -237,7 +267,27 @@ fn appendix_ids(report: &str) -> Vec<String> {
 fn assert_shape(plan: &ExportPlan, label: &str) {
     let report = text(plan);
     if plan.kind().name == "case-report" {
-        let shown = sections(&report);
+        let mut shown: Vec<&str> = sections(&report)
+            .into_iter()
+            .map(|section| {
+                if section.starts_with("Answer") {
+                    "Answer"
+                } else {
+                    section
+                }
+            })
+            .collect();
+        shown.dedup();
+        // A single answer's parts are `##` sections of their own.
+        shown.retain(|section| {
+            ![
+                "Why",
+                "Evidence",
+                "Alternatives considered",
+                "Caveats and what would change this",
+            ]
+            .contains(section)
+        });
         let mut order = CASE_SECTIONS.iter();
         for section in &shown {
             assert!(
@@ -254,7 +304,7 @@ fn assert_shape(plan: &ExportPlan, label: &str) {
     assert_eq!(
         plan.manifest().versions.renderer,
         match plan.kind().name {
-            "case-report" => "inv.export.case-report.v10",
+            "case-report" => "inv.export.case-report.v11",
             _ => "inv.export.analysis-report.v4",
         }
     );
@@ -297,8 +347,17 @@ fn assert_plain(report: &str, label: &str) {
         };
         for word in ["validated", "accepted"] {
             if detail.contains(&format!("recorded `{word}`, effective `")) {
-                let item = block(body, &format!("- {name}: "));
-                let first = item.lines().next().unwrap_or_default();
+                let heading = body.contains(&format!("\n## {name}\n"))
+                    || (name == "Answer 1" && body.contains("\n## Answer\n"));
+                let item = if heading {
+                    answer_text(body, name)
+                } else {
+                    block(body, &format!("- {name}: "))
+                };
+                let first = item
+                    .lines()
+                    .find(|line| line.starts_with("**") || line.starts_with("- "))
+                    .unwrap_or_default();
                 assert!(
                     first.contains(", but ") || first.contains(" on conditions: "),
                     "{label}: {first}"
@@ -351,7 +410,11 @@ fn restricted_reports_of_scenarios_a_c_d_are_complete_and_carry_no_caveat() {
         assert!(plan.complete(), "{name} {case}: {:?}", plan.exclusions());
         assert!(plan.caveated().is_empty());
         let report = text(plan);
-        assert!(!report.contains("- Caveat: "), "{name} {case}");
+        assert!(
+            !report.contains("- Caveat: Material that")
+                && !report.contains("- Caveat: Part of what"),
+            "{name} {case}"
+        );
         assert!(
             report.contains("| Audience | `restricted` |")
                 || report.contains("- Audience: restricted. ")
@@ -365,7 +428,11 @@ fn internal_reports_of_scenarios_a_c_d_are_complete_and_carry_no_caveat() {
         assert!(plan.complete(), "{name} {case}: {:?}", plan.exclusions());
         assert!(plan.caveated().is_empty());
         let report = text(plan);
-        assert!(!report.contains("- Caveat: "), "{name} {case}");
+        assert!(
+            !report.contains("- Caveat: Material that")
+                && !report.contains("- Caveat: Part of what"),
+            "{name} {case}"
+        );
         assert!(!report.contains("Not included for this audience"));
     });
 }
@@ -481,91 +548,83 @@ fn scenario_a_case_report_contains_every_required_element() {
     assert!(main.contains(
         "- The case: `case-1bf` revision 2, status `closed`, outcome `answered`, mode `explain`."
     ));
-    // Objective and methods, named by label in the body.
+    // Plans and runs are listed in the appendix; a run whose results the
+    // answers do not use stays visible under "Other results".
     assert_eq!(label_of(main, "q-1dh"), "Question 1");
-    let inquiry = labelled(main, "inq-w5d");
+    let inquiry = block(main, "- Plan 1: `inq-w5d`");
     for element in [
-        "- Method: ",
-        "- Control: ",
-        "- Limit: ",
-        "- Desired observation: ",
+        "  - Method: ",
+        "  - Control: ",
+        "  - Limit: ",
+        "  - Desired observation: ",
     ] {
         assert!(inquiry.contains(element), "{element}\n{inquiry}");
     }
-    let invalid = labelled(main, "run-23h");
+    let other = body(main).split("\n## Other results\n").nth(1).unwrap();
     assert!(
-        invalid.contains("evidence validity invalid; its results must not ground claims"),
-        "{invalid}"
+        other.contains(
+            "- Inspect trace with an unmapped, jumping clock: execution completed, evidence \
+             validity invalid. Its results cannot be trusted, so they are not evidence either way."
+        ),
+        "{other}"
     );
-    // Original observations: the file and line of the quote, its state in
-    // plain words, and an inert excerpt (bn-1sob); the records behind the
-    // file are in the appendix.
-    let quoted = labelled(main, "obs-3ei");
-    assert!(
-        quoted.contains("  - `trace-slow.json` line 16 (quote verified):\n"),
-        "{quoted}"
-    );
-    assert!(
-        quoted.contains("    ```text\n    callback returned after 28 seconds\n    ```"),
-        "{quoted}"
-    );
-    assert!(main.contains("quotes artifact `art-2ne` revision 1 of source `src-1xe` revision 1"));
-    // Alternatives.
-    let alternatives = body(main).split("## Alternatives").nth(1).unwrap();
-    for hypothesis in ["hyp-c0d", "hyp-57y"] {
-        assert!(alternatives.contains(&format!("- {}: ", label_of(main, hypothesis))));
-    }
-    // Supported conclusions: every §15.3 element, in words.
+    // Answer first (ADR 0028): the validated answer leads, with why it
+    // holds, its evidence quoted under it, its rival and its caveats.
     let validated = labelled(main, "concl-2ul");
-    assert!(
-        validated.contains("Validated: a review accepted it on the recorded evidence."),
-        "{validated}"
-    );
-    let rival = label_of(main, "hyp-57y");
+    assert!(validated.starts_with("## Answer 1\n"), "{validated}");
     for element in [
-        "  - Scope: ".to_owned(),
-        " Significance: ".to_owned(),
-        format!("  - Evidence: {}, ", label_of(main, "obs-3ei")),
+        "Validated: a review accepted it on the recorded evidence. Reviewed once: in a separate \
+         session that saw the answer.",
+        "- Answers: Which factor explains the connection-hold overshoot in the retained workload?",
+        "- Scope: Synthetic build family build-7c2a",
+        " Significance: Release the connection",
+        "### Why\n\n- Confirmed explanation: A checked-out connection is held during the \
+         asynchronous wait. Role: trigger.",
+        "- Causal test of `release_before_await`: `28007 ms` before the change, `102 ms` with it, \
+         `28104 ms` when it was undone. The failure boundary is at least `25000 ms`.",
+        "- Reasoning: not recorded.",
+        // The quote under the claim: the file and line, its state and an
+        // inert block (bn-1sob, ADR 0028 item 6).
+        "### Evidence\n\nThe slow trace records a 28-second callback wait. `trace-slow.json` line \
+         16, quote verified:\n```text\ncallback returned after 28 seconds\n```\n",
+        "Measured `28007 ms`. `trace-slow.json` the whole file, no quote; selector verified. How \
+         it was read: ",
         // ADR 0029: a rival in `contradiction_refs` is named against the
         // claim, not ruled out.
-        format!("  - Does not rule out {rival}: "),
-        "  - Recorded caveat: ".to_owned(),
-        format!(
-            "  - Reviewed in {}: in a separate session that saw the answer; it supports it.",
-            label_of(main, "rev-1zi")
-        ),
-        format!(
-            "  - Other review, {}: a blindspot review that found gaps.",
-            label_of(main, "rev-2mc")
-        ),
-        format!(
-            "  - Would change it: The failure persists with the supposed factor isolated \
-             (falsifier of {}).",
-            label_of(main, "hyp-c0d")
-        ),
-        format!(
-            "  - Named cause, {} (role trigger): ",
-            label_of(main, "hyp-c0d")
-        ),
-        format!("    - Before the change: {}.", label_of(main, "obs-1yi")),
-        "    - Fails at: at least `25000` `ms`.".to_owned(),
+        "### Alternatives considered\n\nScheduler delay alone accounts for the connection-hold \
+         overshoot. **Still open:** the answer does not rule it out.",
+        "- Caveat: The scheduler may contribute",
+        "- Would change it: The failure persists with the supposed factor isolated.\n",
+        "- Reviewer's caveat: Only the scoped fixture workload was tested.",
+        "- A blindspot review found gaps.",
+        "- Still unknown: The scheduler's independent contribution",
     ] {
-        assert!(validated.contains(&element), "{element}\n{validated}");
+        assert!(validated.contains(element), "{element}\n{validated}");
     }
     assert!(!validated.contains("severity score"));
+    assert!(main.contains("quotes artifact `art-2ne` revision 1 of source `src-1xe` revision 1"));
+    // The candidate with the same statement says what it shares instead of
+    // repeating it.
     let candidate = labelled(main, "concl-36q");
-    assert!(candidate.contains("- Review: none accepted it, so it is not validated."));
+    assert!(
+        candidate.contains("Candidate: put forward as an answer, not yet reviewed."),
+        "{candidate}"
+    );
+    assert!(
+        candidate.contains(
+            "- Question, scope, significance and alternatives considered: the \
+             same as Answer 1."
+        ),
+        "{candidate}"
+    );
+    assert!(candidate.contains("`0 count` with it"), "{candidate}");
     // Confidence, the review's method and basis are in the appendix.
     assert!(
         main.contains(
             "  - Method: Read the retained captures for the control, toggle, and reversal."
         )
     );
-    // Open issues and the retrospective's account, with exact references
-    // in the appendix.
-    let open = body(main).split("## Open issues").nth(1).unwrap();
-    assert!(open.contains(&format!("- {}: ", label_of(main, "q-1dh"))));
-    assert!(open.contains("- Still unknown: The scheduler's independent contribution"));
+    // The retrospective's account, with exact references, in the appendix.
     let retrospective = block(main, "- Retrospective 1: `retro-jm6`");
     assert!(retrospective.contains("describes the case at sequence 29"));
     assert!(retrospective.contains("  - Effective step: "));
@@ -656,13 +715,13 @@ fn an_inconclusive_case_says_so_with_its_reopen_condition() {
                 ),
             "{status}"
         );
-        assert!(status.contains("- Reopen condition: A compatible sample is supplied."));
-        assert!(status.contains("- Retrospective waived: "));
+        assert!(sample.contains("- Reopen condition: A compatible sample is supplied."));
+        assert!(sample.contains("- Retrospective waived: "));
 
         let c = exported("scenario-c", report);
         let status = status_of(&c[0].1);
         assert!(status.contains("This case is inconclusive"), "{report}");
-        assert!(status.contains(
+        assert!(c[0].1.contains(
             "- Reopen condition: A reviewed comparison addresses the 60-second threshold"
         ));
 
@@ -713,35 +772,34 @@ fn scenario_c_marks_superseded_decisions_and_stale_acceptance() {
     assert!(report.contains("recorded `superseded`, accepted with review `rev-1an` revision 1, superseded by `dec-1au` revision 1."));
     let later = labelled(report, "dec-1au");
     assert!(later.contains(&format!("Replaces {}.", label_of(report, "dec-33z"))));
-    let open = body(report).split("## Open issues").nth(1).unwrap();
-    assert!(open.contains("Needs review: Criterion 1 changed after it was written."));
+    assert!(body(report).contains("Needs review: Criterion 1 changed after it was written."));
 }
 
 #[test]
 fn scenario_d_annotates_withdrawn_inputs_where_they_are_cited() {
     let report = &exported("scenario-d", "case-report")[0].1;
-    let withdrawn = labelled(report, "obs-gwp");
     assert!(
-        withdrawn.contains(
-            "Needs review: Source 1 was withdrawn. Partly withdrawn from use as evidence."
+        body(report).contains(
+            "64 frames. Needs review: Source 1 was withdrawn. Partly withdrawn from use as \
+             evidence. `primary-specification.txt` line 14, quote verified:\n```text\n"
         ),
-        "{withdrawn}"
+        "{report}"
     );
-    assert!(withdrawn.contains("```text\n"));
     let validated = labelled(report, "concl-u3z");
+    assert!(validated.starts_with("## Answer 1\n"), "{validated}");
     assert!(validated.contains(
-        "  - Would change it: A later erratum or a conformance statement for the named build."
+        "\n- Would change it: A later erratum or a conformance statement for the named build.\n"
     ));
     // The stale assessment is annotated in place where the conclusion
     // cites it; its confidence is in the appendix.
     assert!(
-        validated.contains(&format!(
-            "{} (Needs review: Source 1 was withdrawn)",
-            label_of(report, "assess-19v")
-        )),
+        validated.contains(
+            "- Recorded against it: The specification, a trade article and a blog all state 64 \
+             frames. Needs review: Source 1 was withdrawn."
+        ),
         "{validated}"
     );
-    let appendix = block(report, "- Answer 2: `concl-u3z`");
+    let appendix = block(report, "- Answer 1: `concl-u3z`");
     assert!(appendix.contains("  - Confidence: `low`."), "{appendix}");
 }
 
@@ -1131,6 +1189,98 @@ fn causal_plan(fixture: &mut Causal, report: &str, audience: Audience) -> Export
     plan(&mut fixture.store, fixture.case, report, audience)
 }
 
+/// ADR 0028 items 2 and 6 (bn-2n8v): an answer names every explanation it
+/// confirms, a quote two answers share is shown once and called "quoted
+/// above" after, and a superseded answer moves to "Earlier answers".
+#[test]
+fn answers_name_each_confirmed_factor_share_quotes_and_list_earlier_answers() {
+    let mut fixture = causal();
+    let case = fixture.case;
+    let s = &mut fixture.store;
+    let snapshot = VerifiedSnapshot::read(s).unwrap();
+    let validated = snapshot
+        .case(case)
+        .unwrap()
+        .state()
+        .current(fixture.validated)
+        .unwrap()
+        .clone();
+    let quoted = validated.body["support_refs"][0]["id"]
+        .as_str()
+        .unwrap()
+        .parse::<Id>()
+        .unwrap();
+    let question = create(
+        s,
+        "second-question",
+        case,
+        "question.create",
+        json!({"wording":"What else raised p99?", "importance":"normal"}),
+    );
+    let hypothesis = |s: &mut Store, key: &str, statement: &str| {
+        create(
+            s,
+            key,
+            case,
+            "hypothesis.create",
+            json!({"question_ref":reference(question, 1), "statement":statement,
+                "assumption_refs":[], "rival_refs":[], "applicability":"Warm path",
+                "possible_falsifiers":[]}),
+        )
+    };
+    let arena = hypothesis(s, "arena", "The arena grows on the warm path.");
+    let lock = hypothesis(s, "lock", "The allocator lock is contended.");
+    let earlier = conclusion(s, "earlier", case, &[quoted], json!({}));
+    let later = conclusion(
+        s,
+        "later",
+        case,
+        &[quoted],
+        json!({"confirmed_refs":[reference(arena, 1), reference(lock, 1)]}),
+    );
+    let (record, _) = current(s, case, earlier);
+    submit(
+        s,
+        "supersede",
+        Some(case),
+        "conclusion.disposition",
+        json!({"conclusion_ref":record.reference(), "status":"superseded",
+            "reason":"The later answer names both factors.", "evidence_refs":[],
+            "successor_ref":reference(later, 1)}),
+        json!([record.reference()]),
+    );
+
+    let plan = causal_plan(&mut fixture, "case-report", Audience::Internal);
+    assert_shape(&plan, "case-report");
+    let report = text(&plan);
+    let body = body(&report);
+    let block = labelled(&report, &later.to_string());
+    for explanation in [
+        "- Confirmed explanation: The arena grows on the warm path.",
+        "- Confirmed explanation: The allocator lock is contended.",
+    ] {
+        assert!(block.contains(explanation), "{explanation}\n{block}");
+    }
+    // The quote is shown in full once, under the first answer that cites it.
+    assert_eq!(body.matches(QUOTE).count(), 1, "{body}");
+    assert!(
+        block.contains(
+            "p99 rose after the allocator change. `capture / capture.txt` line 2, quoted above."
+        ),
+        "{block}"
+    );
+    let earlier_answers = body
+        .split("\n## Earlier answers\n")
+        .nth(1)
+        .unwrap_or_else(|| panic!("{body}"));
+    assert!(
+        earlier_answers.contains("earlier statement")
+            && earlier_answers.contains("The later answer names both factors."),
+        "{earlier_answers}"
+    );
+    assert!(!block.contains("earlier statement"), "{block}");
+}
+
 #[test]
 fn a_stale_reviewed_conclusion_is_never_printed_as_simply_validated() {
     let mut fixture = causal();
@@ -1140,10 +1290,13 @@ fn a_stale_reviewed_conclusion_is_never_printed_as_simply_validated() {
             assert_shape(&plan, report);
             let text = text(&plan);
             let retracted = fixture.retracted.to_string();
-            let open = text.split("## Open issues").nth(1).unwrap();
+            let open = text.split("## Open issues").nth(1).unwrap_or_default();
             if report == "case-report" {
                 let validated = labelled(&text, &fixture.validated.to_string());
-                let first = validated.lines().next().unwrap();
+                let first = validated
+                    .lines()
+                    .find(|line| line.starts_with("**"))
+                    .unwrap();
                 assert!(
                     first.contains(" Validated, but needs review now: "),
                     "{first}"
@@ -1153,24 +1306,18 @@ fn a_stale_reviewed_conclusion_is_never_printed_as_simply_validated() {
                     "{first}"
                 );
                 assert!(
-                    validated.contains("it supports it. Needs review: "),
+                    validated.contains(". The review: Needs review: "),
                     "{validated}"
                 );
-                // The retracted support is annotated where it is cited.
-                let label = label_of(&text, &retracted);
-                let cited = validated
-                    .lines()
-                    .find(|line| line.starts_with("  - Evidence: "))
-                    .unwrap();
+                // The retracted support is annotated where it is quoted.
+                assert!(label_of(&text, &retracted).starts_with("Observation "));
                 assert!(
-                    cited.contains(&format!("{label} (")) && cited.contains("; Retracted)"),
-                    "{cited}"
+                    validated
+                        .split("Evidence\n")
+                        .nth(1)
+                        .is_some_and(|evidence| evidence.contains(" Retracted.")),
+                    "{validated}"
                 );
-                // It is an open issue too.
-                assert!(open.contains(&format!(
-                    "- {}: ",
-                    label_of(&text, &fixture.validated.to_string())
-                )));
                 continue;
             }
             let validated = block(&text, &format!("- `{}`", fixture.validated));
@@ -1224,7 +1371,7 @@ fn confidence_and_likelihood_are_shown_on_separate_lines() {
         assert!(judged.contains("Resolved when: The next rerun repeats it."));
         assert!(
             body_block.contains("- What would invalidate it:\n    - A second build.")
-                || body_block.contains("  - Would change it: A second build."),
+                || body_block.contains("\n- Would change it: A second build."),
             "{body_block}"
         );
     }
@@ -1304,20 +1451,28 @@ fn withheld_material_never_reaches_either_report() {
         } else {
             block(&shown, &format!("- `{}`", fixture.resting))
         };
-        assert!(
-            resting
-                .lines()
-                .nth(1)
-                .is_some_and(|line| line == format!("  - Caveat: {}", Caveat::BasisWithheld.text())),
-            "{resting}"
-        );
-        assert!(
-            resting.contains("  - Evidence: none listed")
-                || resting.contains("  - Evidence: none cited."),
-            "{resting}"
-        );
-        // Only the fixed caveat texts appear as caveats.
-        for line in shown
+        if report == "case-report" {
+            assert!(
+                resting.contains(".**")
+                    && resting.contains(&format!("\n- Caveat: {}\n", Caveat::BasisWithheld.text())),
+                "{resting}"
+            );
+            assert!(resting.contains("\nNo evidence is cited.\n"), "{resting}");
+        } else {
+            assert!(
+                resting.lines().nth(1).is_some_and(
+                    |line| line == format!("  - Caveat: {}", Caveat::BasisWithheld.text())
+                ),
+                "{resting}"
+            );
+            assert!(resting.contains("  - Evidence: none listed"), "{resting}");
+        }
+        // Only the fixed caveat texts appear as policy caveats: in the
+        // appendix, where no recorded caveat is listed.
+        let listed = shown
+            .split_once("\n## Appendix: records and verification\n")
+            .map_or(shown.as_str(), |(_, appendix)| appendix);
+        for line in listed
             .lines()
             .filter(|line| line.trim_start().starts_with("- Caveat: "))
         {
@@ -1526,14 +1681,19 @@ fn scenario_b_case_report_contains_every_required_element() {
     assert!(main.contains("**Final.** Closed as inconclusive on "));
     assert!(main.contains("\nThis case is inconclusive: the recorded evidence did not settle"));
     assert!(main.contains("- Reopen condition: Run the frozen confirmatory repeat plan"));
-    let logged = labelled(main, "obs-3qq");
+    // A measurement no answer uses stays visible under "Other results",
+    // with its effective validity in words.
+    let other = body(main).split("\n## Other results\n").nth(1).unwrap();
     assert!(
-        logged.contains("  - Measurement validity: effective `invalid`"),
-        "{logged}"
+        other.contains(
+            "Measured `79.1 ms`. Invalid: the reading cannot be trusted, so it is not evidence \
+             either way. `tidepool-bench"
+        ),
+        "{other}"
     );
     assert!(
-        logged.contains("  - Variables changed: runtime; allocator; revision; debug_logging"),
-        "{logged}"
+        other.contains("- Changed: `runtime`, `allocator`, `revision` and `debug_logging`."),
+        "{other}"
     );
     let decision = labelled(main, "dec-1mi");
     assert!(

@@ -120,6 +120,7 @@ fn knowledge<T>(value: &Knowledge<T>, shown: impl Fn(&T) -> String) -> String {
     }
 }
 
+mod answer;
 mod appendix;
 mod plain;
 
@@ -136,6 +137,13 @@ pub(super) struct Report<'i, 'a> {
     /// Whether a plain report is writing its appendix, where records are
     /// named by ID and revision.
     in_appendix: Cell<bool>,
+    /// The observations whose quote a plain report has shown, so a later
+    /// claim names the file and lines and says "quoted above" (ADR 0028
+    /// item 6).
+    quoted: BTreeSet<Id>,
+    /// The observations a plain report has shown as evidence of an answer
+    /// or a rival, so "Other results" lists only the rest.
+    evidenced: BTreeSet<Id>,
 }
 
 impl<'i, 'a> Report<'i, 'a> {
@@ -145,6 +153,8 @@ impl<'i, 'a> Report<'i, 'a> {
             out: String::new(),
             labels: None,
             in_appendix: Cell::new(false),
+            quoted: BTreeSet::new(),
+            evidenced: BTreeSet::new(),
         }
     }
 
@@ -218,19 +228,6 @@ impl<'i, 'a> Report<'i, 'a> {
     pub fn caveats(&mut self, record: &Record, indent: &str) {
         for caveat in self.input.caveats(record) {
             let _ = writeln!(self.out, "{indent}- Caveat: {}", caveat.text());
-        }
-    }
-
-    /// `- Statement: ...` under a record whose title, a bounded label, cut
-    /// its statement: the statement is the claim and is shown whole
-    /// (bn-h778).
-    pub fn statement_if_cut(&mut self, indent: &str, record: &Record) {
-        let cut = self
-            .input
-            .title(record)
-            .is_some_and(|title| title.ends_with(investigation_core::authored_text::ELLIPSIS));
-        if let Some(text) = text_at(&record.body, "statement").filter(|_| cut) {
-            let _ = writeln!(self.out, "{indent}- Statement: {}", statement(text));
         }
     }
 

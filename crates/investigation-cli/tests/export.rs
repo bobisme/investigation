@@ -663,6 +663,14 @@ fn body_name(report: &str, id: &str) -> String {
         )
 }
 
+/// The appendix of a case report: its section heading and what follows.
+fn appendix(report: &str) -> &str {
+    let at = report
+        .find("\n## Appendix: records and verification\n")
+        .unwrap_or(report.len());
+    &report[at..]
+}
+
 /// Whether `line` names `name`: a label not followed by another digit
 /// ("Answer 1" is not "Answer 12"), or an ID.
 fn line_names(line: &str, name: &str) -> bool {
@@ -700,16 +708,19 @@ fn assert_receipt_matches_export(label: &str, out: &Path, case: &str, value: &Va
             );
         }
     }
-    let report = String::from_utf8(fs::read(out.join("case-report.md")).unwrap()).unwrap();
+    let whole = String::from_utf8(fs::read(out.join("case-report.md")).unwrap()).unwrap();
+    // The body names only answers; the appendix lists every record by label
+    // with its policy caveats under it, so the caveats are checked there.
+    let report = appendix(&whole);
     let caveated_names: Vec<String> = receipt["caveated"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|item| body_name(&report, item["id"].as_str().unwrap()))
+        .map(|item| body_name(report, item["id"].as_str().unwrap()))
         .collect();
     for caveated in receipt["caveated"].as_array().unwrap() {
         let id = caveated["id"].as_str().unwrap();
-        let name = body_name(&report, id);
+        let name = body_name(report, id);
         let mut lines = report.lines().skip_while(|line| !line_names(line, &name));
         if lines.next().is_none() {
             continue; // A kind of record this report does not list.
@@ -806,6 +817,7 @@ fn each_audience_gets_its_policy_over_scenarios_a_c_and_d() {
                             );
                             let report = fs::read_to_string(out.join("case-report.md")).unwrap();
                             let name = body_name(&report, &statement.to_string());
+                            let report = appendix(&report).to_owned();
                             let shown: Vec<&str> = report
                                 .lines()
                                 .skip_while(|line| !line_names(line, &name))

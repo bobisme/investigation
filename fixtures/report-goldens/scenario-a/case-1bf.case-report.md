@@ -2,131 +2,98 @@
 
 **Final.** Closed as answered on 2026-11-27.
 
-- Closure reason: The synthetic fixture isolates the scoped mechanism.
-- Reopen condition: A comparable scheduler-only toggle changes the result.
-- Unresolved at closure: Question 1 (Open: not answered yet) and Question 2 (Open: not answered yet).
+## Answer 1
 
-## Questions
+**Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.** Validated: a review accepted it on the recorded evidence. Reviewed once: in a separate session that saw the answer.
+- Answers: Which factor explains the connection-hold overshoot in the retained workload?
+- Scope: Synthetic build family build-7c2a, sampled burst workload and route only. Significance: Release the connection before awaiting the callback in this bounded workload.
 
-- Question 1: Which factor explains the connection-hold overshoot in the retained workload? Open: not answered yet.
-- Question 2: Does the scheduler add to the connection hold under a compatible build? Open: not answered yet.
+### Why
 
-## Methods
+- Confirmed explanation: A checked-out connection is held during the asynchronous wait. Role: trigger.
+- Causal test of `release_before_await`: `28007 ms` before the change, `102 ms` with it, `28104 ms` when it was undone. The failure boundary is at least `25000 ms`.
+- Reasoning: not recorded.
 
-- Plan 1: Compare a slow/control pair and the synthetic toggle sequence. Locked plan.
-  - Method: Preserve exact captures and compare the connection hold around the named change.
-  - Control: Same workload, route, and dataset.
-  - Limit: Offline synthetic captures only.
-  - Desired observation: Connection hold time and compatibility of captured attempts.
-- Run 1: Measure the slow capture. Execution completed; evidence complete; evidence validity valid.
-  - Environment: Synthetic build family build-7c2a, burst-3-40-concurrent, dataset-sim-2, /items/lookup.
-  - Observations from this run: Observation 2.
-- Run 2: Enable release before await. Execution completed; evidence complete; evidence validity valid.
-  - Environment: Synthetic build family build-7c2a, burst-3-40-concurrent, dataset-sim-2, /items/lookup.
-  - Variables changed: release_before_await
-  - Observations from this run: Observation 3.
-- Run 3: Read the scheduler-only capture. Execution completed; evidence complete; evidence validity valid.
-  - Environment: build-7c2b and bypassed callback queue.
-  - Variables changed: bypass_scheduler
-  - Observations from this run: Observation 4.
-- Run 4: Revert the named toggle. Execution completed; evidence complete; evidence validity valid.
-  - Environment: Synthetic build family build-7c2a, burst-3-40-concurrent, dataset-sim-2, /items/lookup.
-  - Variables changed: release_before_await
-  - Observations from this run: Observation 5.
-- Run 5: Inspect trace with an unmapped, jumping clock. Execution completed; evidence complete; evidence validity invalid; its results must not ground claims.
-  - Environment: Unaligned wall clock.
+### Evidence
 
-## Original observations
+The slow trace records a 28-second callback wait. `trace-slow.json` line 16, quote verified:
+```text
+callback returned after 28 seconds
+```
+- Limitation: One retained request trace.
 
-- Observation 1: The slow trace records a 28-second callback wait.
-  - `trace-slow.json` line 16 (quote verified):
+Measured `28007 ms`. `trace-slow.json` the whole file, no quote; selector verified. How it was read: Read the connection-hold interval in the synthetic capture in milliseconds.
+- Limitation: Synthetic workload only.
+- Run: Measure the slow capture.
 
-    ```text
-    callback returned after 28 seconds
-    ```
+Measured `102 ms`. `reproduction.json` the whole file, no quote; selector verified. How it was read: Read the connection-hold interval in the synthetic capture in milliseconds.
+- Changed: `release_before_await`.
+- Limitation: Synthetic workload only.
+- Run: Enable release before await.
 
-  - Limitation: One retained request trace.
-- Observation 2: Measured `28007` `ms`.
-  - `trace-slow.json` the whole file (no quote; selector verified).
-  - Limitation: Synthetic workload only.
-  - From: Run 1.
-- Observation 3: Measured `102` `ms`.
-  - `reproduction.json` the whole file (no quote; selector verified).
-  - Variables changed: release_before_await
-  - Limitation: Synthetic workload only.
-  - From: Run 2.
-- Observation 4: Measured `0` `count`.
-  - `scheduler-only-test.json` the whole file (no quote; selector verified).
-  - Variables changed: bypass_scheduler
-  - Limitation: Synthetic workload only.
-  - From: Run 3.
-- Observation 5: Measured `28104` `ms`.
-  - `revert-run.json` the whole file (no quote; selector verified).
-  - Variables changed: release_before_await
-  - Limitation: Synthetic workload only.
-  - From: Run 4.
+Measured `28104 ms`. `revert-run.json` the whole file, no quote; selector verified. How it was read: Read the connection-hold interval in the synthetic capture in milliseconds.
+- Changed: `release_before_await`.
+- Limitation: Synthetic workload only.
+- Run: Revert the named toggle.
 
-## Alternatives
+### Alternatives considered
 
-- Explanation 1: A checked-out connection is held during the asynchronous wait. Still open.
-  - Applies to: Sampled synthetic burst.
-  - Would rule it out: The failure persists with the supposed factor isolated.
-- Explanation 2: Scheduler delay alone accounts for the connection-hold overshoot. Still open.
-  - Applies to: Sampled synthetic burst.
-  - Would rule it out: The failure persists with the supposed factor isolated.
+Scheduler delay alone accounts for the connection-hold overshoot. **Still open:** the answer does not rule it out. No assessment counts against it.
 
-## Supported conclusions
+### Caveats and what would change this
 
-- Answer 1: **Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.** Candidate: put forward as an answer, not yet reviewed.
-  - Scope: Synthetic build family build-7c2a, sampled burst workload and route only. Significance: Release the connection before awaiting the callback in this bounded workload.
-  - Review: none accepted it, so it is not validated.
-  - Evidence: Observation 2.
-  - Confirms Explanation 1: A checked-out connection is held during the asynchronous wait. Still open.
-  - Does not rule out Explanation 2: Scheduler delay alone accounts for the connection-hold overshoot. Still open.
-  - Recorded caveat: The scheduler may contribute; the incompatible-build trial cannot isolate its effect.
-  - Recorded caveat: These synthetic captures do not establish release behavior in production.
-  - Would change it: The failure persists with the supposed factor isolated (falsifier of Explanation 1).
-  - Named cause, Explanation 1 (role trigger): A checked-out connection is held during the asynchronous wait. Still open.
-  - Causal test of `release_before_await`:
-    - Before the change: Observation 2.
-    - With the change: Observation 4.
-    - With the change undone: Observation 5.
-    - Fails at: at least `25000` `ms`.
-- Answer 2: **Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.** Validated: a review accepted it on the recorded evidence.
-  - Scope: Synthetic build family build-7c2a, sampled burst workload and route only. Significance: Release the connection before awaiting the callback in this bounded workload.
-  - Reviewed in Review 1: in a separate session that saw the answer; it supports it.
-    - Reviewer's caveat: Only the scoped fixture workload was tested.
-  - Evidence: Observation 1, Observation 2, Observation 3 and Observation 5.
-  - Confirms Explanation 1: A checked-out connection is held during the asynchronous wait. Still open.
-  - Does not rule out Explanation 2: Scheduler delay alone accounts for the connection-hold overshoot. Still open.
-  - Recorded caveat: The scheduler may contribute; the incompatible-build trial cannot isolate its effect.
-  - Recorded caveat: These synthetic captures do not establish release behavior in production.
-  - Would change it: The failure persists with the supposed factor isolated (falsifier of Explanation 1).
-  - Other review, Review 2: a blindspot review that found gaps.
-  - Named cause, Explanation 1 (role trigger): A checked-out connection is held during the asynchronous wait. Still open.
-  - Causal test of `release_before_await`:
-    - Before the change: Observation 2.
-    - With the change: Observation 3.
-    - With the change undone: Observation 5.
-    - Fails at: at least `25000` `ms`.
-
-## Open issues
-
-- Question 1: Which factor explains the connection-hold overshoot in the retained workload? Open: not answered yet.
-- Question 2: Does the scheduler add to the connection hold under a compatible build? Open: not answered yet.
+- Caveat: The scheduler may contribute; the incompatible-build trial cannot isolate its effect.
+- Caveat: These synthetic captures do not establish release behavior in production.
+- Would change it: The failure persists with the supposed factor isolated.
+- Reviewer's caveat: Only the scoped fixture workload was tested.
+- A blindspot review found gaps.
 - Still unknown: The scheduler's independent contribution under a compatible build.
+
+## Answer 2
+
+**Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.** Candidate: put forward as an answer, not yet reviewed.
+- Question, scope, significance and alternatives considered: the same as Answer 1.
+
+### Why
+
+- Confirmed explanation: A checked-out connection is held during the asynchronous wait. Role: trigger.
+- Causal test of `release_before_await`: `28007 ms` before the change, `0 count` with it, `28104 ms` when it was undone. The failure boundary is at least `25000 ms`.
+- Reasoning: not recorded.
+
+### Evidence
+
+Measured `28007 ms`. `trace-slow.json` the whole file, no quote; selector verified. How it was read: Read the connection-hold interval in the synthetic capture in milliseconds.
+- Limitation: Synthetic workload only.
+- Run: Measure the slow capture.
+
+### Caveats and what would change this
+
+- Caveat: The scheduler may contribute; the incompatible-build trial cannot isolate its effect.
+- Caveat: These synthetic captures do not establish release behavior in production.
+- Would change it: The failure persists with the supposed factor isolated.
+
+## Other results
+
+Measured `0 count`. `scheduler-only-test.json` the whole file, no quote; selector verified. How it was read: Read the reported timeout count.
+- Changed: `bypass_scheduler`.
+- Limitation: Synthetic workload only.
+- Run: Read the scheduler-only capture.
+- Inspect trace with an unmapped, jumping clock: execution completed, evidence validity invalid. Its results cannot be trusted, so they are not evidence either way.
 
 ## Appendix: records and verification
 
-- Case `case-1bf`, snapshot 30, head `sha256:02d8a71c5f1c3570d7be6531ff3f05b4e4e468e1e7a7c9346dcc9b6ebe88342f`. Rendered as `case-report` by `inv.export.case-report.v10` from this snapshot alone, with no model call.
+- Case `case-1bf`, snapshot 30, head `sha256:02d8a71c5f1c3570d7be6531ff3f05b4e4e468e1e7a7c9346dcc9b6ebe88342f`. Rendered as `case-report` by `inv.export.case-report.v11` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-1bf` revision 2, status `closed`, outcome `answered`, mode `explain`.
+  - Closure reason: The synthetic fixture isolates the scoped mechanism.
+  - Reopen condition: A comparable scheduler-only toggle changes the result.
+  - Unresolved at closure: `q-1dh` (Open: not answered yet) and `q-2lg` (Open: not answered yet).
 - Question 1: `q-1dh` revision 1, recorded `open`.
 - Question 2: `q-2lg` revision 1, recorded `open`.
-- Answer 1: `concl-36q` revision 1, recorded `candidate`.
-  - Confidence: not assessed.
-- Answer 2: `concl-2ul` revision 3, recorded `validated`, accepted with review `rev-1zi` revision 1.
+- Answer 1: `concl-2ul` revision 3, recorded `validated`, accepted with review `rev-1zi` revision 1.
   - Reviewed basis: `sha256:07163ab7fe6121f0f863390d25aae8e9ca65e3e37537902599dea28064b5b7bd`
+  - Confidence: not assessed.
+- Answer 2: `concl-36q` revision 1, recorded `candidate`.
   - Confidence: not assessed.
 - Explanation 1: `hyp-c0d` revision 1, recorded `proposed`.
 - Explanation 2: `hyp-57y` revision 1, recorded `proposed`.
@@ -140,11 +107,26 @@
 - Observation 5: `obs-lw7` revision 1, recorded `active`, validity `valid`, evidence kind `interventional`; quotes artifact `art-2td` revision 1 of source `src-1ce` revision 1.
   - Extraction method: Read the connection-hold interval in the synthetic capture in milliseconds.
 - Plan 1: `inq-w5d` revision 2, recorded `frozen`, mode `exploratory`.
+  - Purpose: Compare a slow/control pair and the synthetic toggle sequence.
+  - Method: Preserve exact captures and compare the connection hold around the named change.
+  - Control: Same workload, route, and dataset.
+  - Limit: Offline synthetic captures only.
+  - Desired observation: Connection hold time and compatibility of captured attempts.
 - Run 1: `run-2r7` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `valid`, evidence kind `observational`.
+  - Purpose: Measure the slow capture.
+  - Environment: Synthetic build family build-7c2a, burst-3-40-concurrent, dataset-sim-2, /items/lookup.
 - Run 2: `run-1oe` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `valid`, evidence kind `interventional`.
+  - Purpose: Enable release before await.
+  - Environment: Synthetic build family build-7c2a, burst-3-40-concurrent, dataset-sim-2, /items/lookup.
 - Run 3: `run-jmc` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `valid`, evidence kind `interventional`.
+  - Purpose: Read the scheduler-only capture.
+  - Environment: build-7c2b and bypassed callback queue.
 - Run 4: `run-3fr` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `valid`, evidence kind `interventional`.
+  - Purpose: Revert the named toggle.
+  - Environment: Synthetic build family build-7c2a, burst-3-40-concurrent, dataset-sim-2, /items/lookup.
 - Run 5: `run-23h` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `invalid`, evidence kind `observational`.
+  - Purpose: Inspect trace with an unmapped, jumping clock.
+  - Environment: Unaligned wall clock.
 - Review 1: `rev-1zi` revision 1, recorded `submitted`, kind `validation`, verdict `supports`, of `concl-2ul` revision 2; in a separate session that saw the answer (`fresh_context_unblinded`); it shares its evidence.
   - Method: Read the retained captures for the control, toggle, and reversal.
   - Basis digest: `sha256:07163ab7fe6121f0f863390d25aae8e9ca65e3e37537902599dea28064b5b7bd`

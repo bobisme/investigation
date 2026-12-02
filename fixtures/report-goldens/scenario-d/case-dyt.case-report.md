@@ -2,181 +2,137 @@
 
 **Final.** Closed as answered on 2026-11-27.
 
-- Closure reason: The sources answer the question for the named build within their stated limits.
-- Reopen condition: A measurement on a build of the named edition, or a later erratum.
-- Unresolved at closure: Question 2 (Open: not answered yet).
+## Answer 1
 
-## Questions
+**conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with the article bench test as separate, limited, consistent evidence.** Validated: a review accepted it on the recorded evidence. Reviewed once: in a separate session that saw the answer.
+- Answers: What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…
+- Scope: Build 3.1.4 (Edition 3.1). Significance: explicit statement that the specification, article and blog share one origin that the erratum supersedes.
 
-- Question 1: What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent… Answered.
-  - Recorded answer: conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with the article bench test as separate, limited, consistent evidence.
-  - Context: Named build 3.1.4; builds 3.1.x implement Edition 3.1 (primary-specification.txt, Section 2.3).
-- Question 2: Has the frame limit been measured on a build of the named edition? Open: not answered yet.
+### Why
 
-## Methods
+- Confirmed explanation: not recorded.
+- Reasoning: not recorded.
 
-- Run 1: Search Corvin errata register for errata and conformance statements. Execution completed; evidence complete; evidence validity unknown.
-- Run 2: Search Corvin edition index for errata and conformance statements. Execution completed; evidence complete; evidence validity unknown.
-  - Observations from this run: Observation 12.
-- Run 3: Search Interoperability lab results registry for errata and conformance statements. Execution completed; evidence complete; evidence validity unknown.
-  - Observations from this run: Observation 13.
-- Run 4: Search Vendor advisory archive for errata and conformance statements. Execution completed; evidence complete; evidence validity unknown.
-  - Observations from this run: Observation 14.
-- Run 5: Search Standards cross-reference index for errata and conformance statements. Execution completed; evidence complete; evidence validity unknown.
-  - Observations from this run: Observation 15.
+### Evidence
 
-## Original observations
+From an assessment: Erratum for Edition 3.1 sets 48 frames; the bench test stalled above 48 on one unit of another 3.1 build.
+the maximum unacknowledged frame window for Edition 3.1 is 48. `first-party-erratum.txt` line 7, quote verified:
+```text
+the maximum unacknowledged frame window for Edition 3.1 is 48
+```
+the sender stalled in every run once 56 frames were. `trade-article.txt` line 12, quote verified:
+```text
+the sender stalled in every run once 56 frames were
+```
+- Limitation: bench unit build 3.1.2 differs from named build 3.1.4; one unit only.
 
-- Observation 1: row 4 Maximum unacknowledged frame window .......... 64 frames. Needs review: Source 1 was withdrawn. Partly withdrawn from use as evidence.
-  - `primary-specification.txt` line 14 (quote verified):
+### Alternatives considered
 
-    ```text
-    row 4  Maximum unacknowledged frame window .......... 64 frames
-    ```
+No other explanation is recorded.
 
-- Observation 2: the relay accepts a maximum unacknowledged frame window of 64 frames.
-  - `trade-article.txt` lines 8–9 (quote verified):
+### Caveats and what would change this
 
-    ```text
-    the relay accepts a maximum unacknowledged frame
-    window of 64 frames
-    ```
-
-- Observation 3: reports that the relay accepts a maximum unacknowledged frame window of 64 frames.
-  - `blog-post.txt` lines 5–6 (quote verified):
-
-    ```text
-    reports that the relay accepts a maximum unacknowledged frame window of 64
-    frames
-    ```
-
-- Observation 4: the sender stalled in every run once 56 frames were.
-  - `trade-article.txt` line 12 (quote verified):
-
-    ```text
-    the sender stalled in every run once 56 frames were
-    ```
-
-  - Limitation: bench unit build 3.1.2 differs from named build 3.1.4; one unit only.
-- Observation 5: the maximum unacknowledged frame window for Edition 3.1 is 48.
-  - `first-party-erratum.txt` line 7 (quote verified):
-
-    ```text
-    the maximum unacknowledged frame window for Edition 3.1 is 48
-    ```
-
-- Observation 6: A sender shall not have more than 64 frames outstanding. Needs review: Source 1 was withdrawn. Partly withdrawn from use as evidence.
-  - `primary-specification.txt` line 9 (quote verified):
-
-    ```text
-    A sender shall not have more than 64 frames outstanding.
-    ```
-
-- Observation 7: Firmware builds numbered 3.1.x implement Edition 3.1. Needs review: Source 1 was withdrawn. Partly withdrawn from use as evidence.
-  - `primary-specification.txt` line 5 (quote verified):
-
-    ```text
-    Firmware builds numbered 3.1.x implement Edition 3.1.
-    ```
-
-- Observation 8: build 3.1.2.
-  - `trade-article.txt` line 12 (quote verified):
-
-    ```text
-    build 3.1.2
-    ```
-
-- Observation 9: Affected edition: Edition 3.1 (firmware builds numbered 3.1.x).
-  - `first-party-erratum.txt` line 4 (quote verified):
-
-    ```text
-    Affected edition: Edition 3.1 (firmware builds numbered 3.1.x).
-    ```
-
-- Observation 10: The printed value of 64 frames was carried over from a draft and is.
-  - `first-party-erratum.txt` line 8 (quote verified):
-
-    ```text
-    The printed value of 64 frames was carried over from a draft and is
-    ```
-
-- Observation 11: row 5 Idle session timeout ......................... 30 seconds. Partly withdrawn from use as evidence.
-  - `primary-specification.txt` line 15 (quote verified):
-
-    ```text
-    row 5  Idle session timeout ......................... 30 seconds
-    ```
-
-- Observation 12: Measured `0` `hits`.
-  - `search-coverage-input.json` at JSON pointer `/searches/1/result_count` (no quote; selector verified).
-  - Limitation: Zero hits for this query in this registry only.
-  - From: Run 2.
-- Observation 13: Measured `0` `hits`.
-  - `search-coverage-input.json` at JSON pointer `/searches/2/result_count` (no quote; selector verified).
-  - Limitation: Zero hits for this query in this registry only.
-  - From: Run 3.
-- Observation 14: Measured `0` `hits`.
-  - `search-coverage-input.json` at JSON pointer `/searches/3/result_count` (no quote; selector verified).
-  - Limitation: Zero hits for this query in this registry only.
-  - From: Run 4.
-- Observation 15: Measured `0` `hits`.
-  - `search-coverage-input.json` at JSON pointer `/searches/4/result_count` (no quote; selector verified).
-  - Limitation: Zero hits for this query in this registry only.
-  - From: Run 5.
-
-## Alternatives
-
-- Explanation 1: The window at build 3.1.4 is 64 frames. Still open.
-  - Would rule it out: A first-party erratum for Edition 3.1 changes the value.
-  - For (Assessment 1): The specification, a trade article and a blog all state 64 frames. Needs review: Source 1 was withdrawn.
-- Explanation 2: No further erratum changes the Edition 3.1 value. Still open.
-  - Would rule it out: A registry lists a further erratum.
-  - For (Assessment 2): The other registries returned nothing.
-- Explanation 3: The window at build 3.1.4 is 48 frames. Still open.
-  - Would rule it out: The erratum does not apply to the named build's edition.
-  - For (Assessment 3): Erratum for Edition 3.1 sets 48 frames; the bench test stalled above 48 on one unit of another 3.1 build.
-
-## Supported conclusions
-
-- Answer 1: **No further erratum exists.** Candidate: put forward as an answer, not yet reviewed.
-  - Scope: Edition 3.1. Significance: Would close the currency question.
-  - Review: none accepted it, so it is not validated.
-  - Evidence: Assessment 2.
-  - Recorded caveat: Only the listed registries were searched.
-  - Would change it: not recorded.
-- Answer 2: **conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with the article bench test as separate, limited, consistent evidence.** Validated: a review accepted it on the recorded evidence.
-  - Scope: Build 3.1.4 (Edition 3.1). Significance: explicit statement that the specification, article and blog share one origin that the erratum supersedes.
-  - Reviewed in Review 1: in a separate session that saw the answer; it supports it.
-    - Reviewer's caveat: Source reading only; no unit was tested for this review.
-  - Evidence: Assessment 3.
-  - Recorded against it: Assessment 1 (Needs review: Source 1 was withdrawn).
-  - Recorded caveat: erratum applicability tied to edition.
-  - Recorded caveat: build to edition mapping.
-  - Recorded caveat: dependence of article and blog on the specification origin.
-  - Recorded caveat: empty registry searches are not proof of absence.
-  - Recorded caveat: bench unit build 3.1.2 differs from named build 3.1.4; one unit only.
-  - Would change it: A later erratum or a conformance statement for the named build.
-  - Other review, Review 2: a blindspot review that found gaps.
-
-## Open issues
-
-- Question 2: Has the frame limit been measured on a build of the named edition? Open: not answered yet.
-- Assessment 1: The specification, a trade article and a blog all state 64 frames. Needs review: Source 1 was withdrawn.
+- Caveat: erratum applicability tied to edition.
+- Caveat: build to edition mapping.
+- Caveat: dependence of article and blog on the specification origin.
+- Caveat: empty registry searches are not proof of absence.
+- Caveat: bench unit build 3.1.2 differs from named build 3.1.4; one unit only.
+- Would change it: A later erratum or a conformance statement for the named build.
+- Reviewer's caveat: Source reading only; no unit was tested for this review.
+- A blindspot review found gaps.
+- Recorded against it: The specification, a trade article and a blog all state 64 frames. Needs review: Source 1 was withdrawn.
 - Still unknown: No measurement on a build of the named edition.
+
+## Answer 2
+
+**No further erratum exists.** Candidate: put forward as an answer, not yet reviewed.
+- Scope: Edition 3.1. Significance: Would close the currency question.
+- Why and alternatives considered: the same as Answer 1.
+
+### Evidence
+
+From an assessment: The other registries returned nothing.
+Measured `0 hits`. `search-coverage-input.json` at JSON pointer `/searches/1/result_count`, no quote; selector verified. How it was read: Read result_count from the retained search log.
+- Limitation: Zero hits for this query in this registry only.
+- Run: Search Corvin edition index for errata and conformance statements.
+
+Measured `0 hits`. `search-coverage-input.json` at JSON pointer `/searches/2/result_count`, no quote; selector verified. How it was read: Read result_count from the retained search log.
+- Limitation: Zero hits for this query in this registry only.
+- Run: Search Interoperability lab results registry for errata and conformance statements.
+
+Measured `0 hits`. `search-coverage-input.json` at JSON pointer `/searches/3/result_count`, no quote; selector verified. How it was read: Read result_count from the retained search log.
+- Limitation: Zero hits for this query in this registry only.
+- Run: Search Vendor advisory archive for errata and conformance statements.
+
+Measured `0 hits`. `search-coverage-input.json` at JSON pointer `/searches/4/result_count`, no quote; selector verified. How it was read: Read result_count from the retained search log.
+- Limitation: Zero hits for this query in this registry only.
+- Run: Search Standards cross-reference index for errata and conformance statements.
+
+### Caveats and what would change this
+
+- Caveat: Only the listed registries were searched.
+- Would change it: not recorded.
+
+## Other results
+
+row 4 Maximum unacknowledged frame window .......... 64 frames. Needs review: Source 1 was withdrawn. Partly withdrawn from use as evidence. `primary-specification.txt` line 14, quote verified:
+```text
+row 4  Maximum unacknowledged frame window .......... 64 frames
+```
+the relay accepts a maximum unacknowledged frame window of 64 frames. `trade-article.txt` lines 8–9, quote verified:
+```text
+the relay accepts a maximum unacknowledged frame
+window of 64 frames
+```
+reports that the relay accepts a maximum unacknowledged frame window of 64 frames. `blog-post.txt` lines 5–6, quote verified:
+```text
+reports that the relay accepts a maximum unacknowledged frame window of 64
+frames
+```
+A sender shall not have more than 64 frames outstanding. Needs review: Source 1 was withdrawn. Partly withdrawn from use as evidence. `primary-specification.txt` line 9, quote verified:
+```text
+A sender shall not have more than 64 frames outstanding.
+```
+Firmware builds numbered 3.1.x implement Edition 3.1. Needs review: Source 1 was withdrawn. Partly withdrawn from use as evidence. `primary-specification.txt` line 5, quote verified:
+```text
+Firmware builds numbered 3.1.x implement Edition 3.1.
+```
+build 3.1.2. `trade-article.txt` line 12, quote verified:
+```text
+build 3.1.2
+```
+Affected edition: Edition 3.1 (firmware builds numbered 3.1.x). `first-party-erratum.txt` line 4, quote verified:
+```text
+Affected edition: Edition 3.1 (firmware builds numbered 3.1.x).
+```
+The printed value of 64 frames was carried over from a draft and is. `first-party-erratum.txt` line 8, quote verified:
+```text
+The printed value of 64 frames was carried over from a draft and is
+```
+row 5 Idle session timeout ......................... 30 seconds. Partly withdrawn from use as evidence. `primary-specification.txt` line 15, quote verified:
+```text
+row 5  Idle session timeout ......................... 30 seconds
+```
+- Search Corvin errata register for errata and conformance statements: execution completed, evidence validity unknown.
 
 ## Appendix: records and verification
 
-- Case `case-dyt`, snapshot 52, head `sha256:8c49e74a16bc39d3aea62216e698a0a26767aa66798fba8e9a643e7cb5d53b64`. Rendered as `case-report` by `inv.export.case-report.v10` from this snapshot alone, with no model call.
+- Case `case-dyt`, snapshot 52, head `sha256:8c49e74a16bc39d3aea62216e698a0a26767aa66798fba8e9a643e7cb5d53b64`. Rendered as `case-report` by `inv.export.case-report.v11` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-dyt` revision 2, status `closed`, outcome `answered`, mode `explore`.
+  - Closure reason: The sources answer the question for the named build within their stated limits.
+  - Reopen condition: A measurement on a build of the named edition, or a later erratum.
+  - Unresolved at closure: `q-3gk` (Open: not answered yet).
 - Question 1: `q-1w5` revision 2, recorded `answered`.
+  - Recorded answer: conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with the article bench test as separate, limited, consistent evidence.
+  - Context: Named build 3.1.4; builds 3.1.x implement Edition 3.1 (primary-specification.txt, Section 2.3).
 - Question 2: `q-3gk` revision 1, recorded `open`.
-- Answer 1: `concl-24f` revision 1, recorded `candidate`, claim form `absence`.
-  - Confidence: not assessed.
-- Answer 2: `concl-u3z` revision 3, recorded `validated`, accepted with review `rev-30n` revision 1.
+- Answer 1: `concl-u3z` revision 3, recorded `validated`, accepted with review `rev-30n` revision 1.
   - Reviewed basis: `sha256:5a0e4686be281fa19d2fd7c01db6c8bcae00fd844af498d7ba252bb3fdd9df56`
   - Confidence: `low`. Rationale: One first-party correction and one limited bench test.
   - Confidence limitation: bench unit build 3.1.2 differs from named build 3.1.4; one unit only.
+- Answer 2: `concl-24f` revision 1, recorded `candidate`, claim form `absence`.
+  - Confidence: not assessed.
 - Explanation 1: `hyp-2as` revision 1, recorded `proposed`.
 - Explanation 2: `hyp-38b` revision 1, recorded `proposed`.
 - Explanation 3: `hyp-13w` revision 1, recorded `proposed`.
@@ -214,10 +170,15 @@
 - Observation 15: `obs-nb2` revision 1, recorded `active`, validity `valid`, evidence kind `observational`; quotes artifact `art-32z` revision 1 of source `src-2uw` revision 1.
   - Extraction method: Read result_count from the retained search log.
 - Run 1: `run-vuq` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `unknown`, evidence kind `observational`.
+  - Purpose: Search Corvin errata register for errata and conformance statements.
 - Run 2: `run-4rt` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `unknown`, evidence kind `observational`.
+  - Purpose: Search Corvin edition index for errata and conformance statements.
 - Run 3: `run-2rt` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `unknown`, evidence kind `observational`.
+  - Purpose: Search Interoperability lab results registry for errata and conformance statements.
 - Run 4: `run-266` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `unknown`, evidence kind `observational`.
+  - Purpose: Search Vendor advisory archive for errata and conformance statements.
 - Run 5: `run-3lp` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `unknown`, evidence kind `observational`.
+  - Purpose: Search Standards cross-reference index for errata and conformance statements.
 - Review 1: `rev-30n` revision 1, recorded `submitted`, kind `validation`, verdict `supports`, of `concl-u3z` revision 2; in a separate session that saw the answer (`fresh_context_unblinded`); it shares its evidence.
   - Method: Re-read every cited passage against its retained source and check which edition the erratum names.
   - Basis digest: `sha256:5a0e4686be281fa19d2fd7c01db6c8bcae00fd844af498d7ba252bb3fdd9df56`

@@ -82,7 +82,12 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// limits, confidence, review method and retrospective move to "Appendix:
 /// records and verification"; sections and fields that would list nothing
 /// are left out.
-pub const VERSION: &str = "inv.export.case-report.v10";
+/// v11 (bn-2n8v): answer first (ADR 0028 items 2 to 4, 6 and 7): one block per
+/// current conclusion with Why, Evidence quoted under the claim, Alternatives
+/// considered and Caveats and what would change this; Earlier answers, Other
+/// results, Decisions and Open questions after; "No answer yet." when no
+/// conclusion is current. The case's closure facts move to the appendix.
+pub const VERSION: &str = "inv.export.case-report.v11";
 
 /// The report's file name.
 pub const FILE: &str = "case-report.md";
@@ -113,14 +118,8 @@ fn report(input: &ExportInput<'_>, human: &[human_files::Shown]) -> String {
         .unwrap_or_else(|| "Case report".to_owned());
     report.line(&format!("# {title}\n"));
     report.status_block(&title);
-    report.plain_questions(&title);
-    report.plain_methods();
-    report.plain_observations();
-    report.plain_alternatives();
-    report.plain_conclusions();
-    report.plain_decisions();
+    report.answer_first(&title);
     report.plain_human_files(human);
-    report.plain_open_issues();
     report.appendix(&Appendix {
         kind: "case-report",
         version: VERSION,
