@@ -4,7 +4,7 @@
 
 This case is inconclusive: the recorded evidence did not settle its question, and nothing below is a settled answer.
 
-- Objective: Decide whether the allocator change regressed p99 and whether optimization A improves it.
+- Objective: Decide whether the allocator change regressed p99 and whether optimization A improves it. Why it matters: Whether to keep slab-v2 and ship arena reuse on this workload.
 
 ## Answer 1
 
@@ -184,18 +184,11 @@ Measured `10.0 ms`. `tidepool-bench run missing-outcome-timeout-capture ./output
 
 ## Decisions
 
-- Choice 1: Chosen option: Keep the Marlin 1.9 build with slab-v2. Proposed, not accepted.
-  - Chose: Option 1 (Eligible).
-  - Tradeoff: None recorded.
-  - Consequence: Keep the 1.9 build.
-  - Expected outcome: Requests meet the 25 ms requirement.
-  - Reopen trigger: A capture counting every started request.
-  - Check when: After the next capture.
-  - Review: none accepted it, so the choice is not accepted.
+- Choice 1: Keep the Marlin 1.9 build with slab-v2. Proposed, not accepted. The decision record gives the choice in full.
 
 ## Appendix: records and verification
 
-- Case `case-166`, snapshot 76, head `sha256:70531f4cced90a3a0ea3f2329a7d78d659d80855f1160b7f0820a432262abe83`. Rendered as `case-report` by `inv.export.case-report.v14` from this snapshot alone, with no model call.
+- Case `case-166`, snapshot 76, head `sha256:70531f4cced90a3a0ea3f2329a7d78d659d80855f1160b7f0820a432262abe83`. Rendered as `case-report` by `inv.export.case-report.v15` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-166` revision 2, status `closed`, outcome `inconclusive`, mode `explain`.
   - Decision relevance: Whether to keep slab-v2 and ship arena reuse on this workload.

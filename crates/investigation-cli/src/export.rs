@@ -432,12 +432,12 @@ fn report_banner(plan: &ExportPlan) -> Vec<String> {
     let text = String::from_utf8_lossy(entry.content());
     let mut lines = text
         .lines()
-        .skip_while(|line| !(line.starts_with("**Draft.**") || line.starts_with("**Final.**")));
+        .skip_while(|line| !(line.starts_with("**Draft") || line.starts_with("**Final.**")));
     let Some(first) = lines.next() else {
         return Vec::new();
     };
     let mut banner = vec![first.replace("**", "")];
-    if first.starts_with("**Draft.**") {
+    if first.starts_with("**Draft") {
         for line in lines.take_while(|line| !line.starts_with('#')) {
             let numbered = line
                 .split_once(". ")

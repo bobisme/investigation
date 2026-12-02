@@ -33,6 +33,64 @@ const NAME_CHARS: usize = 400;
 /// others.
 const BARE_KEYS: [&str; 4] = ["machine", "host", "workload", "workload_mix"];
 
+/// A run that is not evidence, as its line shows it.
+struct SetAside {
+    name: String,
+    values: Vec<String>,
+    issues: String,
+    reasons: String,
+    changed: Vec<String>,
+    tail: String,
+    caveats: String,
+}
+
+/// What the runs of some observations changed, each once, as code.
+fn changed_in(observations: &[&Record]) -> Vec<String> {
+    let mut changed: Vec<String> = Vec::new();
+    for observation in observations {
+        let Some(body) = observation_body(observation) else {
+            continue;
+        };
+        for variable in &body.variables_changed {
+            let text = code(variable);
+            if !changed.contains(&text) {
+                changed.push(text);
+            }
+        }
+    }
+    changed
+}
+
+/// Names as one phrase: "control-short and optimization-a-short latency
+/// captures" when they end in the same words, else listed.
+fn together(names: &[String]) -> String {
+    let [first, rest @ ..] = names else {
+        return String::new();
+    };
+    if rest.is_empty() {
+        return first.clone();
+    }
+    let words: Vec<Vec<&str>> = names.iter().map(|name| name.split(' ').collect()).collect();
+    let shortest = words.iter().map(Vec::len).min().unwrap_or(0);
+    let mut shared = 0;
+    while shared + 1 < shortest
+        && words
+            .iter()
+            .all(|each| each[each.len() - 1 - shared] == words[0][words[0].len() - 1 - shared])
+    {
+        shared += 1;
+    }
+    if shared == 0 {
+        return listed(names);
+    }
+    let heads: Vec<String> = words
+        .iter()
+        .map(|each| each[..each.len() - shared].join(" "))
+        .collect();
+    let tail = words[0][words[0].len() - shared..].join(" ");
+    format!("{} {tail}s", listed(&heads))
+}
+
 /// One measurement in a finding's table.
 struct Row<'a> {
     observation: &'a Record,
@@ -692,6 +750,9 @@ impl<'a> Report<'_, 'a> {
                 "Invalid, failed, crashed and incomplete runs. None of them supports or counts \
                  against any finding.\n",
             );
+            // Runs set aside for the same reasons, with the same caveats and
+            // cited by the same findings, share one line (bn-aug0).
+            let mut groups: Vec<(String, Vec<SetAside>)> = Vec::new();
             for (run, produced, issues) in not_evidence.iter().take(MAX_LISTED) {
                 let values: Vec<String> = produced
                     .iter()
@@ -702,12 +763,8 @@ impl<'a> Report<'_, 'a> {
                         _ => None,
                     })
                     .collect();
-                let mut line = format!("- {}: ", self.bare(run));
-                if !values.is_empty() {
-                    let _ = write!(line, "{}, ", listed(&values));
-                }
-                let _ = write!(line, "{}.", issues.join(", "));
-                self.result_details(&mut line, produced);
+                let mut reasons = String::new();
+                self.limitations(&mut reasons, produced);
                 let labels: Vec<String> = produced
                     .iter()
                     .filter_map(|observation| cited.get(&observation.header.id))
@@ -716,11 +773,63 @@ impl<'a> Report<'_, 'a> {
                     .collect::<BTreeSet<_>>()
                     .into_iter()
                     .collect();
+                let mut tail = String::new();
                 if !labels.is_empty() {
-                    let _ = write!(line, " Cited by {}.", listed(&labels));
+                    let _ = write!(tail, " Cited by {}.", listed(&labels));
                 }
+                let input = self.input;
+                let caveats: String = input
+                    .caveats(run)
+                    .iter()
+                    .map(|caveat| format!("  - Caveat: {}\n", caveat.text()))
+                    .collect();
+                let key = format!(
+                    "{}\u{0}{reasons}\u{0}{tail}\u{0}{caveats}",
+                    issues.join(", ")
+                );
+                let entry = SetAside {
+                    name: self.bare(run),
+                    values,
+                    issues: issues.join(", "),
+                    reasons,
+                    changed: changed_in(produced),
+                    tail,
+                    caveats,
+                };
+                match groups.iter_mut().find(|(seen, _)| *seen == key) {
+                    Some((_, entries)) => entries.push(entry),
+                    None => groups.push((key, vec![entry])),
+                }
+            }
+            for (_, entries) in &groups {
+                let names: Vec<String> = entries.iter().map(|entry| entry.name.clone()).collect();
+                let values: Vec<String> = entries
+                    .iter()
+                    .flat_map(|entry| entry.values.iter().cloned())
+                    .collect();
+                let first = &entries[0];
+                let mut line = format!("- {}: ", together(&names));
+                if !values.is_empty() {
+                    let _ = write!(line, "{}, ", listed(&values));
+                }
+                let _ = write!(line, "{}.{}", first.issues, first.reasons);
+                if entries.iter().all(|entry| entry.changed == first.changed) {
+                    if !first.changed.is_empty() {
+                        let _ = write!(line, " Changed: {}.", listed(&first.changed));
+                    }
+                } else {
+                    for entry in entries.iter().filter(|entry| !entry.changed.is_empty()) {
+                        let _ = write!(
+                            line,
+                            " Changed in {}: {}.",
+                            entry.name,
+                            listed(&entry.changed)
+                        );
+                    }
+                }
+                line.push_str(&first.tail);
                 let _ = writeln!(self.out, "{line}");
-                self.caveats(run, "  ");
+                self.out.push_str(&first.caveats);
             }
             more(&mut self.out, "", not_evidence.len(), MAX_LISTED);
         }
@@ -773,6 +882,25 @@ impl<'a> Report<'_, 'a> {
         }
     }
 
+    /// The limitations of some observations, each once.
+    fn limitations(&self, line: &mut String, observations: &[&'a Record]) {
+        let mut limitations: Vec<String> = Vec::new();
+        for observation in observations {
+            let Some(body) = observation_body(observation) else {
+                continue;
+            };
+            for limitation in &body.limitations {
+                let text = sentence(&prose(limitation));
+                if !limitations.contains(&text) {
+                    limitations.push(text);
+                }
+            }
+        }
+        for text in limitations.iter().take(MAX_ITEMS) {
+            let _ = write!(line, " {text}");
+        }
+    }
+
     /// The limitations of some observations, each once, then what their
     /// runs changed.
     fn result_details(&self, line: &mut String, observations: &[&'a Record]) {
@@ -812,13 +940,19 @@ impl<'a> Report<'_, 'a> {
         }
         self.plain_heading("Decisions");
         for decision in decisions.iter().take(MAX_LISTED) {
-            let option = chosen_id(&decision.body)
-                .and_then(|id| self.shown(id))
-                .map_or_else(
-                    || "No option is chosen".to_owned(),
-                    |option| self.bare(option),
-                );
-            let mut line = format!("- {}: {option}.", self.label(decision));
+            let body = &decision.body;
+            let option = match text_at(body, "choice.kind") {
+                Some("select") => match chosen_id(body).and_then(|id| self.shown(id)) {
+                    Some(option) => format!("{}.", self.bare(option)),
+                    None => "The chosen option is not included for this audience.".to_owned(),
+                },
+                Some("defer") => "Deferred.".to_owned(),
+                _ => match chosen_id(body).and_then(|id| self.shown(id)) {
+                    Some(option) => format!("{}.", self.bare(option)),
+                    None => "The choice is not recorded.".to_owned(),
+                },
+            };
+            let mut line = format!("- {}: {option}", self.label(decision));
             let state = self.state_words(decision);
             if !state.is_empty() {
                 let _ = write!(line, " {state}");

@@ -55,7 +55,13 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError, records::refs};
 /// decision:", one numbered line per kind of finishing step `next` lists for
 /// the snapshot, and "Next step:"; a step about a withheld record is not
 /// counted.
-pub const VERSION: &str = "inv.export.decision-record.v9";
+/// v10 (bn-aug0): "Draft: no accepted choice." heads the banner when no
+/// choice is accepted; "Needs review:" says what changed in words (a hard
+/// limit's old and new value); "Out of date" is left out when it only
+/// repeats that; the soft criteria's unknown-cell reasons fold into one
+/// line; an observation's quality and the objective's why it matters are
+/// shown.
+pub const VERSION: &str = "inv.export.decision-record.v10";
 
 /// The record's file name.
 pub const FILE: &str = "decision-record.md";

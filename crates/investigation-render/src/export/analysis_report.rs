@@ -49,7 +49,11 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// answer:", one numbered line per kind of finishing step `next` lists for
 /// the snapshot, and "Next step:"; a step about a withheld record is not
 /// counted.
-pub const VERSION: &str = "inv.export.analysis-report.v7";
+/// v8 (bn-aug0): runs set aside for the same reasons share one line under
+/// "Runs that are not evidence"; an observation's quality is shown under
+/// it; the objective says why it matters; the banner wording of v15 of the
+/// case report.
+pub const VERSION: &str = "inv.export.analysis-report.v8";
 
 /// The report's file name.
 pub const FILE: &str = "analysis-report.md";

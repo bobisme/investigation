@@ -325,8 +325,8 @@ fn assert_shape(plan: &ExportPlan, label: &str) {
     assert_eq!(
         plan.manifest().versions.renderer,
         match plan.kind().name {
-            "case-report" => "inv.export.case-report.v14",
-            _ => "inv.export.analysis-report.v7",
+            "case-report" => "inv.export.case-report.v15",
+            _ => "inv.export.analysis-report.v8",
         }
     );
     // Confidence and likelihood never share a line, let alone a sentence.
@@ -791,7 +791,8 @@ fn scenario_c_decision_record_contains_every_required_element() {
     for (element, needle) in [
         (
             "context",
-            "- Objective: Choose a queue for the synthetic application.\n",
+            "- Objective: Choose a queue for the synthetic application. Why it matters: Select a \
+             maintainable queue with recoverable acknowledged jobs.\n",
         ),
         (
             "context: the question",
@@ -833,7 +834,8 @@ fn scenario_c_decision_record_contains_every_required_element() {
         ),
         (
             "criterion warning",
-            "- Out of date: the comparisons against Recovery time after acknowledged enqueue",
+            "Needs review: the limit on recovery time after acknowledged enqueue changed from \
+             at most 300 seconds to at most 60 seconds after it was written.",
         ),
         (
             "blindspot warning",
@@ -922,21 +924,23 @@ fn scenario_c_marks_superseded_decisions_and_stale_acceptance() {
             .lines()
             .next()
             .unwrap()
-            .ends_with(&format!(" Replaced by {successor}.")),
-        "{superseded}"
-    );
-    assert!(
-        superseded.contains(&format!(
-            "  - Reviewed in {}: in a separate session that saw the answer; it supports it. \
-             Needs review: ",
-            label_of(report, "rev-2l3")
-        )),
+            .contains(&format!(" Replaced by {successor}. ")),
         "{superseded}"
     );
     assert!(report.contains("recorded `superseded`, accepted with review `rev-2l3` revision 1, superseded by `dec-2hn` revision 1."));
     let later = labelled(report, "dec-2hn");
     assert!(later.contains(&format!("Replaces {}.", label_of(report, "dec-1wd"))));
-    assert!(body(report).contains("Needs review: Criterion 1 changed after it was written."));
+    // The case report lists each decision in one line (bn-aug0); the
+    // decision record says why the earlier acceptance needs review.
+    let record = &exported("scenario-c", "decision-record")[0].1;
+    let earlier = body(record);
+    assert!(
+        earlier.contains(
+            "Needs review: the limit on recovery time after acknowledged enqueue changed from at \
+             most 300 seconds to at most 60 seconds after it was written."
+        ),
+        "{earlier}"
+    );
 }
 
 #[test]
@@ -1765,7 +1769,9 @@ fn scenario_b_analysis_report_shows_its_recorded_measurement_evidence() {
         .unwrap();
     for line in [
         "- treatment-debug-logging latency capture: `79.1 ms`, invalid.",
-        "- control-short latency capture: `22.6 ms`, invalid.",
+        "- control-short and optimization-a-short latency captures: `22.6 ms` and `21.4 ms`, \
+         invalid. Monitor self-check failed. Capture stopped early; 8 s observed of 300 s planned. \
+         Changed in optimization-a-short latency capture: `allocator`. Cited by Finding 5.",
     ] {
         assert!(set_aside.contains(line), "{line}\n{set_aside}");
     }
@@ -1838,7 +1844,8 @@ fn scenario_b_case_report_contains_every_required_element() {
     let decision = labelled(main, "dec-3mx");
     assert!(
         decision.starts_with(&format!(
-            "- {}: Chosen option: Keep the Marlin 1.9 build with slab-v2. Proposed, not accepted.",
+            "- {}: Keep the Marlin 1.9 build with slab-v2. Proposed, not accepted. The decision \
+             record gives the choice in full.",
             label_of(main, "dec-3mx")
         )),
         "{decision}"

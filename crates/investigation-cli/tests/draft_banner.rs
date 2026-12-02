@@ -167,9 +167,9 @@ fn words_of(kind: &str) -> &'static [&'static str] {
         "reasoning_missing" => &["no recorded reasoning"],
         "alternative_open" => &["still open: "],
         "change_condition_missing" => &["nothing that would change"],
-        "answer_needs_review" => &["need", "review", "disputed"],
+        "answer_needs_review" => &["need review", "needs review", "disputed"],
         "hard_criterion_unknown" => &["hard criteri", "unknown"],
-        "answer_not_reviewed" => &["not been reviewed", "not accepted"],
+        "answer_not_reviewed" => &["not been reviewed", "not accepted", "proposal is accepted"],
         "question_open" => &["question", "still open."],
         "retrospective_missing" => &["No retrospective is recorded."],
         "case_not_closed" => &["The case is not closed."],
@@ -181,7 +181,7 @@ fn words_of(kind: &str) -> &'static [&'static str] {
 fn banner(report: &str) -> Vec<String> {
     report
         .lines()
-        .skip_while(|line| !line.starts_with("**Draft.**"))
+        .skip_while(|line| !line.starts_with("**Draft"))
         .skip(1)
         .take_while(|line| !line.is_empty())
         .map(str::to_owned)
@@ -195,12 +195,14 @@ fn assert_banner_is_next(report: &str, kinds: &[String]) {
     assert_eq!(lines.len(), kinds.len(), "{kinds:?}\n{}", lines.join("\n"));
     let head = report
         .lines()
-        .find(|line| line.starts_with("**Draft.**"))
+        .find(|line| line.starts_with("**Draft"))
         .unwrap();
     let count = kinds.len();
+    // "**Draft.**", or "**Draft: no accepted choice.**" in a decision record.
+    let (_, head) = head.split_once(".** ").unwrap();
     assert!(
         head.starts_with(&format!(
-            "**Draft.** {count} step{} {} between this and a final ",
+            "{count} step{} {} between this and a final ",
             if count == 1 { "" } else { "s" },
             if count == 1 { "stands" } else { "stand" }
         )),
@@ -295,7 +297,7 @@ fn the_pool_case_report_lists_the_steps_next_lists_at_each_stage() {
             assert_banner_is_next(&report, &kinds);
             let head = report
                 .lines()
-                .find(|line| line.starts_with("**Draft.**"))
+                .find(|line| line.starts_with("**Draft"))
                 .unwrap();
             assert!(
                 stdout.contains(&format!(
@@ -493,9 +495,8 @@ fn require_final_refuses_a_draft_and_writes_nothing() {
         assert!(
             stderr.starts_with(
                 "--require-final: The case is not closed, so the export would be a draft, and \
-                 --require-final asks for a final one. Nothing was written.\nDraft. 5 steps \
-                 stand between this and a final "
-            ),
+                 --require-final asks for a final one. Nothing was written.\nDraft"
+            ) && stderr.contains(" 5 steps stand between this and a final "),
             "{stderr}"
         );
     }
@@ -641,7 +642,16 @@ fn every_demo_report_lists_the_steps_next_lists() {
                 "{report}"
             );
             assert!(
-                report.contains(" steps stand between this and a final decision:"),
+                report.contains(
+                    "**Draft: no accepted choice.** 6 steps stand between this and a final \
+                     decision:\n1. Both proposals need review: the limit on recovery time after \
+                     acknowledged enqueue changed from at most 300 seconds to at most 60 seconds \
+                     after they were written.\n"
+                ),
+                "{report}"
+            );
+            assert!(
+                report.contains("\n3. Neither proposal is accepted.\n"),
                 "{report}"
             );
             // The step gives one command per option; once one option is

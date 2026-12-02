@@ -232,22 +232,29 @@ fn scenario_c_exports_a_conditional_record_with_its_matrix_and_reopen_conditions
     );
     assert!(text.contains("- Reopen when: Retest recovery if the threshold changes"));
     assert!(text.contains("- Would change it: A peak-traffic cost measurement"));
-    // The criterion changed after the comparison: the decision needs review,
-    // and so do the comparisons against it.
+    // The criterion's limit changed after the comparison: the decision
+    // needs review, and the reason says what changed (bn-aug0). The
+    // out-of-date line would only repeat it, so it is left out.
     assert!(
         text.contains(
-            "Proposed, not accepted. Replaces Choice 3. Needs review: Recovery time after \
-             acknowledged enqueue changed after it was written."
+            "Proposed, not accepted. Replaces Choice 3. Needs review: the limit on recovery time \
+             after acknowledged enqueue changed from at most 300 seconds to at most 60 seconds \
+             after it was written."
         ),
         "{text}"
     );
+    assert!(!text.contains("- Out of date: "), "{text}");
+    // Only the hard criteria's unknown cells get a line each; the soft
+    // ones share one.
     assert!(
         text.contains(
-            "- Out of date: the comparisons against Recovery time after acknowledged enqueue, \
-             which the decision rests on."
+            "- Unknown on the soft criteria: Operational cost estimate: Traffic and cost are \
+             estimates; Production cost is not measured. Team implementation effort: \
+             Team-effort figures are unverified estimates."
         ),
         "{text}"
     );
+    assert!(text.contains("- Quality: 30 synthetic trials.\n"), "{text}");
     // A decision is never worded as a validated finding (plan 15.3).
     let body = text.split("## Appendix").next().unwrap().to_lowercase();
     assert!(

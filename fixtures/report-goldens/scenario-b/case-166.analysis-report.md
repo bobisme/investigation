@@ -4,7 +4,7 @@
 
 This case is inconclusive: the recorded evidence did not settle its question, and nothing below is a settled answer.
 
-- Objective: Decide whether the allocator change regressed p99 and whether optimization A improves it.
+- Objective: Decide whether the allocator change regressed p99 and whether optimization A improves it. Why it matters: Whether to keep slab-v2 and ship arena reuse on this workload.
 
 ## Finding 1
 
@@ -179,8 +179,7 @@ No other explanation is recorded.
 Invalid, failed, crashed and incomplete runs. None of them supports or counts against any finding.
 
 - treatment-debug-logging latency capture: `79.1 ms`, invalid. Single synthetic workload; not a production profile. Debug logging enabled during capture. Changed: `runtime`, `allocator`, `revision` and `debug_logging`.
-- control-short latency capture: `22.6 ms`, invalid. Monitor self-check failed. Capture stopped early; 8 s observed of 300 s planned. Cited by Finding 5.
-- optimization-a-short latency capture: `21.4 ms`, invalid. Monitor self-check failed. Capture stopped early; 8 s observed of 300 s planned. Changed: `allocator`. Cited by Finding 5.
+- control-short and optimization-a-short latency captures: `22.6 ms` and `21.4 ms`, invalid. Monitor self-check failed. Capture stopped early; 8 s observed of 300 s planned. Changed in optimization-a-short latency capture: `allocator`. Cited by Finding 5.
 
 ## Other measurements
 
@@ -197,7 +196,7 @@ Measurements that no finding uses.
 
 ## Appendix: records and verification
 
-- Case `case-166`, snapshot 76, head `sha256:70531f4cced90a3a0ea3f2329a7d78d659d80855f1160b7f0820a432262abe83`. Rendered as `analysis-report` by `inv.export.analysis-report.v7` from this snapshot alone, with no model call.
+- Case `case-166`, snapshot 76, head `sha256:70531f4cced90a3a0ea3f2329a7d78d659d80855f1160b7f0820a432262abe83`. Rendered as `analysis-report` by `inv.export.analysis-report.v8` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-166` revision 2, status `closed`, outcome `inconclusive`, mode `explain`.
   - Decision relevance: Whether to keep slab-v2 and ship arena reuse on this workload.

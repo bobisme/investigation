@@ -75,15 +75,28 @@ impl<'a> Report<'_, 'a> {
                 lines.push(line);
             }
         }
-        let goal = if self.input.kind.name == "decision-record" {
+        let record = self.input.kind.name == "decision-record";
+        let goal = if record {
             "a final decision"
         } else {
             "a final answer"
         };
+        // A decision record with no accepted choice says so first (ADR 0028
+        // sample, bn-aug0).
+        let head = if record
+            && !self
+                .records(&[Kind::Decision])
+                .iter()
+                .any(|decision| text_at(&decision.body, "lifecycle") == Some("accepted"))
+        {
+            "**Draft: no accepted choice.**"
+        } else {
+            "**Draft.**"
+        };
         let mut out = match lines.len() {
-            0 => "**Draft.** The case is not closed; what follows may change.\n".to_owned(),
-            1 => format!("**Draft.** 1 step stands between this and {goal}:\n"),
-            n => format!("**Draft.** {n} steps stand between this and {goal}:\n"),
+            0 => format!("{head} The case is not closed; what follows may change.\n"),
+            1 => format!("{head} 1 step stands between this and {goal}:\n"),
+            n => format!("{head} {n} steps stand between this and {goal}:\n"),
         };
         for (index, line) in lines.iter().enumerate() {
             let _ = writeln!(out, "{}. {line}", index + 1);
@@ -126,6 +139,20 @@ impl<'a> Report<'_, 'a> {
             }
         }
         names
+    }
+
+    /// How many proposals `ids` are, when they are every shown current
+    /// proposal and nothing else: the banner then says "Both proposals" or
+    /// "Neither proposal" (bn-aug0).
+    fn every_proposal(&self, ids: &[Id]) -> Option<usize> {
+        let proposals: BTreeSet<Id> = self
+            .records(&[Kind::Decision])
+            .iter()
+            .filter(|decision| text_at(&decision.body, "lifecycle") == Some("proposed"))
+            .map(|decision| decision.header.id)
+            .collect();
+        let named: BTreeSet<Id> = ids.iter().copied().collect();
+        (!named.is_empty() && named == proposals).then_some(named.len())
     }
 
     /// One numbered line: the steps of one kind, in words.
@@ -197,6 +224,7 @@ impl<'a> Report<'_, 'a> {
             }
             Step::AnswerNeedsReview => {
                 let mut stale: Vec<String> = Vec::new();
+                let mut stale_ids: Vec<Id> = Vec::new();
                 let mut causes: Vec<String> = Vec::new();
                 let mut disputed: Vec<String> = Vec::new();
                 for step in steps {
@@ -213,6 +241,7 @@ impl<'a> Report<'_, 'a> {
                     }
                     if !stale.contains(&name) {
                         stale.push(name);
+                        stale_ids.push(record.header.id);
                     }
                     if let Some(cause) = self.stale_cause(record)
                         && !causes.contains(&cause)
@@ -222,11 +251,20 @@ impl<'a> Report<'_, 'a> {
                 }
                 let mut parts: Vec<String> = Vec::new();
                 if !stale.is_empty() {
-                    let mut part = verb(&stale, "needs review", "need review");
+                    let mut part = match self.every_proposal(&stale_ids) {
+                        Some(1) => "The proposal needs review".to_owned(),
+                        Some(2) => "Both proposals need review".to_owned(),
+                        Some(n) => format!("All {n} proposals need review"),
+                        None => verb(&stale, "needs review", "need review"),
+                    };
                     if causes.is_empty() {
                         part.push('.');
                     } else {
-                        let _ = write!(part, ": {}.", causes.join("; "));
+                        let mut causes = causes.join("; ");
+                        if stale.len() > 1 {
+                            causes = causes.replace(" after it was ", " after they were ");
+                        }
+                        let _ = write!(part, ": {causes}.");
                     }
                     parts.push(part);
                 }
@@ -291,10 +329,21 @@ impl<'a> Report<'_, 'a> {
                     ));
                 }
                 if !decisions.is_empty() {
-                    parts.push(format!(
-                        "{}.",
-                        verb(&decisions, "is not accepted", "are not accepted")
-                    ));
+                    let ids: Vec<Id> = steps
+                        .iter()
+                        .filter_map(|step| step.subject_refs.first())
+                        .filter(|subject| subject.id.kind() == Kind::Decision)
+                        .map(|subject| subject.id)
+                        .collect();
+                    parts.push(match self.every_proposal(&ids) {
+                        Some(1) => "The proposal is not accepted.".to_owned(),
+                        Some(2) => "Neither proposal is accepted.".to_owned(),
+                        Some(n) => format!("None of the {n} proposals is accepted."),
+                        None => format!(
+                            "{}.",
+                            verb(&decisions, "is not accepted", "are not accepted")
+                        ),
+                    });
                 }
                 parts.join(" ")
             }
@@ -378,7 +427,7 @@ fn joined(names: &[String]) -> String {
 
 /// `text` with its first letter in lower case, unless the first word looks
 /// like a name or an acronym (a second capital in it).
-fn lower_first(text: &str) -> String {
+pub(super) fn lower_first(text: &str) -> String {
     let word = text.split_whitespace().next().unwrap_or_default();
     if word.chars().skip(1).any(char::is_uppercase) {
         return text.to_owned();

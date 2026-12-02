@@ -290,8 +290,11 @@ impl<'a> Report<'_, 'a> {
         }
     }
 
-    /// Why a decision needs review, in words, when it does: "Recovery time
-    /// after acknowledged enqueue changed after it was written".
+    /// Why a decision needs review, in words, when it does: "the limit on
+    /// recovery time after acknowledged enqueue changed from at most 300
+    /// seconds to at most 60 seconds after it was written" when a hard
+    /// criterion's threshold changed (bn-aug0), else "Recovery time after
+    /// acknowledged enqueue changed after it was written".
     pub(super) fn stale_cause(&self, decision: &Record) -> Option<String> {
         let effective = self.input.notes.effective(decision)?;
         if effective.freshness == Freshness::Current {
@@ -299,10 +302,37 @@ impl<'a> Report<'_, 'a> {
         }
         let reason = effective.reasons.first()?;
         let verb = vocab::phrase_or_word(Of::Trigger, &wire_word(&reason.trigger));
-        Some(match self.shown(reason.cause.id) {
-            Some(cause) => format!("{} {verb}", self.bare(cause)),
-            None => format!("something it rests on {verb}"),
-        })
+        let Some(cause) = self.shown(reason.cause.id) else {
+            return Some(format!("something it rests on {verb}"));
+        };
+        if cause.header.id.kind() == Kind::Criterion
+            && let Some(rest) = verb.strip_prefix("changed ")
+            && let Some(now) = threshold_words(&cause.body)
+            && let Some(before) = self
+                .state()
+                .history(cause.header.id)
+                .filter(|earlier| earlier.header.revision < cause.header.revision)
+                .filter_map(|earlier| threshold_words(&earlier.body))
+                .last()
+                .filter(|before| *before != now)
+        {
+            return Some(format!(
+                "the limit on {} changed from {before} to {now} {rest}",
+                super::banner::lower_first(&self.bare(cause))
+            ));
+        }
+        Some(format!("{} {verb}", self.bare(cause)))
+    }
+
+    /// The criterion whose change makes a decision need review, when that
+    /// is the cause.
+    fn stale_criterion(&self, decision: &Record) -> Option<Id> {
+        let effective = self.input.notes.effective(decision)?;
+        if effective.freshness == Freshness::Current {
+            return None;
+        }
+        let cause = effective.reasons.first()?.cause.id;
+        (cause.kind() == Kind::Criterion).then_some(cause)
     }
 
     /// The shown validation reviews whose subject is `record`.
@@ -541,6 +571,9 @@ impl<'a> Report<'_, 'a> {
         // The reasons under the table, one line per reason, the options
         // that share it named together.
         let mut reasons: Vec<(String, String, Vec<String>)> = Vec::new();
+        // A soft criterion's reasons, by criterion, fold into one line: only
+        // the hard criteria decide eligibility (bn-aug0).
+        let mut soft: Vec<(String, Vec<String>)> = Vec::new();
         let mut failures: Vec<String> = Vec::new();
         for column in &columns {
             let criterion = &table.criteria[*column];
@@ -574,7 +607,16 @@ impl<'a> Report<'_, 'a> {
                     }
                     _ => None,
                 };
-                if let Some(reason) = reason {
+                if let Some(reason) = &reason
+                    && criterion.kind != CriterionKind::Hard
+                {
+                    let text = super::answer::open_ended(&prose(reason)).to_owned();
+                    match soft.iter_mut().find(|(name, _)| *name == criterion_name) {
+                        Some((_, texts)) if !texts.contains(&text) => texts.push(text),
+                        Some(_) => {}
+                        None => soft.push((criterion_name.clone(), vec![text])),
+                    }
+                } else if let Some(reason) = reason {
                     match reasons
                         .iter_mut()
                         .find(|(name, text, _)| *name == criterion_name && *text == reason)
@@ -598,7 +640,7 @@ impl<'a> Report<'_, 'a> {
                 }
             }
         }
-        if !reasons.is_empty() || !failures.is_empty() {
+        if !reasons.is_empty() || !failures.is_empty() || !soft.is_empty() {
             self.out.push('\n');
         }
         for (criterion, reason, options) in reasons.iter().take(MAX_LISTED) {
@@ -610,6 +652,18 @@ impl<'a> Report<'_, 'a> {
             );
         }
         more(&mut self.out, "", reasons.len(), MAX_LISTED);
+        if !soft.is_empty() {
+            let parts: Vec<String> = soft
+                .iter()
+                .take(MAX_LISTED)
+                .map(|(criterion, texts)| format!("{criterion}: {}", texts.join("; ")))
+                .collect();
+            let _ = writeln!(
+                self.out,
+                "- Unknown on the soft criteria: {}",
+                sentence(&parts.join(". "))
+            );
+        }
         for failure in failures.iter().take(MAX_ITEMS) {
             let _ = writeln!(self.out, "- {failure}");
         }
@@ -806,7 +860,12 @@ impl<'a> Report<'_, 'a> {
                     stale.push(self.bare(record));
                 }
             }
-            if !stale.is_empty() {
+            let repeats = stale_decision
+                && self
+                    .stale_criterion(decision)
+                    .and_then(|id| self.shown(id))
+                    .is_some_and(|criterion| stale == [self.bare(criterion)]);
+            if !stale.is_empty() && !repeats {
                 any = true;
                 let _ = writeln!(
                     self.out,

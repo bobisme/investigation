@@ -4,7 +4,7 @@
 
 This case is inconclusive: the recorded evidence did not settle its question, and nothing below is a settled answer.
 
-- Objective: Choose a queue for the synthetic application.
+- Objective: Choose a queue for the synthetic application. Why it matters: Select a maintainable queue with recoverable acknowledged jobs.
 
 **No answer yet.**
 
@@ -12,49 +12,29 @@ This case is inconclusive: the recorded evidence did not settle its question, an
 
 Measured `110 seconds`. `recovery-tests.json` at JSON pointer `/results/database_queue/recovery_p95/value`, no quote; selector verified. How it was read: Read recovery_p95.value from retained synthetic trial JSON.
 - Limitation: This value is a p95; the observation schema does not separately attest that statistic.
+- Quality: 30 synthetic trials.
 
 Measured `42 milliseconds`. `benchmark-samples.json` at JSON pointer `/reported_p99/database_queue/value`, no quote; selector verified. How it was read: Read reported p99 from retained benchmark JSON.
 - Limitation: A small sample, not production traffic.
+- Quality: Twelve synthetic samples.
 
 Measured `35 milliseconds`. `benchmark-samples.json` at JSON pointer `/reported_p99/managed_queue/value`, no quote; selector verified. How it was read: Read reported p99 from retained benchmark JSON.
 - Limitation: A small sample, not production traffic.
+- Quality: Twelve synthetic samples.
 
 Measured `31 milliseconds`. `benchmark-samples.json` at JSON pointer `/reported_p99/dedicated_broker/value`, no quote; selector verified. How it was read: Read reported p99 from retained benchmark JSON.
 - Limitation: A small sample, not production traffic.
+- Quality: Twelve synthetic samples.
 
 ## Decisions
 
-- Choice 1: Chosen option: Retain database-backed queue (do-nothing baseline). Replaced by Choice 3.
-  - Chose: Option 1 (Eligible).
-  - Tradeoff: The benchmark suggests higher enqueue latency; costs are estimates.
-  - Consequence: Retain the existing database queue pending the hard-condition check.
-  - Expected outcome: A maintainable queue for the stated workload.
-  - Reopen trigger: Retest recovery if the threshold changes or traffic exceeds 2500000 jobs/day.
-  - Check when: After an independent failure test.
-  - Change reason: Recovery requirement changed; preserve the original decision.
-  - Reviewed in Review 1: in a separate session that saw the answer; it supports it. Needs review: Criterion 1 changed after it was written.
-    - Reviewer's caveat: No independent proof of zero job loss.
-    - Reviewer's caveat: Cost and peak traffic remain uncertain.
-- Choice 2: Chosen option: Retain database-backed queue (do-nothing baseline). Proposed, not accepted.
-  - Chose: Option 1 (Eligible).
-  - Tradeoff: The benchmark suggests higher enqueue latency; costs are estimates.
-  - Consequence: Retain the existing database queue pending the hard-condition check.
-  - Expected outcome: A maintainable queue for the stated workload.
-  - Reopen trigger: Retest recovery if the threshold changes or traffic exceeds 2500000 jobs/day.
-  - Check when: After an independent failure test.
-  - Review: none accepted it, so the choice is not accepted.
-- Choice 3: Chosen option: Retain database-backed queue (do-nothing baseline). Proposed, not accepted. Replaces Choice 1.
-  - Chose: Option 1 (Eligible).
-  - Tradeoff: The benchmark suggests higher enqueue latency; costs are estimates.
-  - Consequence: Retain the existing database queue pending the hard-condition check.
-  - Expected outcome: A maintainable queue for the stated workload.
-  - Reopen trigger: Retest recovery if the threshold changes or traffic exceeds 2500000 jobs/day.
-  - Check when: After an independent failure test.
-  - Review: none accepted it, so the choice is not accepted.
+- Choice 1: Retain database-backed queue (do-nothing baseline). Replaced by Choice 3. The decision record gives the choice in full.
+- Choice 2: Retain database-backed queue (do-nothing baseline). Proposed, not accepted. The decision record gives the choice in full.
+- Choice 3: Retain database-backed queue (do-nothing baseline). Proposed, not accepted. Replaces Choice 1. The decision record gives the choice in full.
 
 ## Appendix: records and verification
 
-- Case `case-cvc`, snapshot 46, head `sha256:ea6b05bf351a15d071c648621f34d6f92ea326b8e7115ed7f89340eaff2a3e38`. Rendered as `case-report` by `inv.export.case-report.v14` from this snapshot alone, with no model call.
+- Case `case-cvc`, snapshot 46, head `sha256:ea6b05bf351a15d071c648621f34d6f92ea326b8e7115ed7f89340eaff2a3e38`. Rendered as `case-report` by `inv.export.case-report.v15` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-cvc` revision 2, status `closed`, outcome `inconclusive`, mode `evaluate`.
   - Decision relevance: Select a maintainable queue with recoverable acknowledged jobs.

@@ -109,10 +109,10 @@ impl<'a> Report<'_, 'a> {
         }
         if self.findings {
             self.beyond_findings(&current);
-            self.decisions_in_brief();
-        } else {
-            self.plain_decisions();
         }
+        // One form in every report: a line per decision and a pointer to
+        // the decision record (bn-aug0).
+        self.decisions_in_brief();
         self.open_questions(title);
     }
 
@@ -718,6 +718,17 @@ impl<'a> Report<'_, 'a> {
             let _ = writeln!(self.out, "- Limitation: {}", sentence(&prose(limitation)));
         }
         more(&mut self.out, "", body.limitations.len(), MAX_ITEMS);
+        // What the observation records about its own quality (bn-aug0).
+        let quality: Vec<String> = body
+            .quality
+            .iter()
+            .filter(|text| !text.trim().is_empty())
+            .take(MAX_ITEMS)
+            .map(|text| open_ended(&prose(text)).to_owned())
+            .collect();
+        if !quality.is_empty() {
+            let _ = writeln!(self.out, "- Quality: {}", sentence(&quality.join("; ")));
+        }
         let runs: Vec<String> = refs(record.body.get("run_ref"))
             .into_iter()
             .filter_map(|reference| self.shown(reference.id))

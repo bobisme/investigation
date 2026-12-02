@@ -1100,7 +1100,9 @@ fn a_withheld_option_title_never_reaches_a_report_through_a_decision_title() {
                         let line = shown.lines().next().unwrap();
                         let label = label_of(&text, decision).unwrap();
                         assert!(
-                            line.starts_with(&format!("- {label}: Decision.")),
+                            line.starts_with(&format!(
+                                "- {label}: The chosen option is not included for this audience."
+                            )),
                             "{name} {audience:?} pinned {pinned}: {line}"
                         );
                         labelled += usize::from(pinned);

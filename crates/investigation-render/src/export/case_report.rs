@@ -97,7 +97,12 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// answer:", one numbered line per kind of finishing step `next` lists for
 /// the snapshot, and "Next step:"; a step about a withheld record is not
 /// counted.
-pub const VERSION: &str = "inv.export.case-report.v14";
+/// v15 (bn-aug0): an observation's recorded quality is shown under it; the
+/// objective says why it matters (the case's decision relevance); Decisions
+/// is one line each with a pointer to the decision record; the banner says
+/// "Both proposals", "Neither proposal" when it names every proposal, and
+/// what changed when a criterion's limit changed.
+pub const VERSION: &str = "inv.export.case-report.v15";
 
 /// The report's file name.
 pub const FILE: &str = "case-report.md";

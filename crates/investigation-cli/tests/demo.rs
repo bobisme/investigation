@@ -246,7 +246,10 @@ fn plan_tutorial_path_runs_as_written_and_ends_with_a_decision_record() {
     // The decision that rests on the changed hard threshold is not presented
     // as accepted and current.
     assert!(
-        record.contains(" Needs review: Recovery time after acknowledged enqueue changed"),
+        record.contains(
+            " Needs review: the limit on recovery time after acknowledged enqueue changed from at \
+             most 300 seconds to at most 60 seconds"
+        ),
         "{record}"
     );
 }

@@ -4,11 +4,11 @@
 
 This case is inconclusive: the recorded evidence did not settle its question, and nothing below is a settled answer.
 
-- Objective: Choose a queue for the synthetic application.
+- Objective: Choose a queue for the synthetic application. Why it matters: Select a maintainable queue with recoverable acknowledged jobs.
 
 ## Choice 1
 
-**Retain database-backed queue (do-nothing baseline).** Proposed, not accepted. Replaces Choice 3. Needs review: Recovery time after acknowledged enqueue changed after it was written. Not reviewed.
+**Retain database-backed queue (do-nothing baseline).** Proposed, not accepted. Replaces Choice 3. Needs review: the limit on recovery time after acknowledged enqueue changed from at most 300 seconds to at most 60 seconds after it was written. Not reviewed.
 - Answers: Which queue design should the application use?
 - Trade-off: The benchmark suggests higher enqueue latency; costs are estimates.
 - Consequence: Retain the existing database queue pending the hard-condition check.
@@ -23,6 +23,7 @@ This case is inconclusive: the recorded evidence did not settle its question, an
 
 Measured `110 seconds`. `recovery-tests.json` at JSON pointer `/results/database_queue/recovery_p95/value`, no quote; selector verified. How it was read: Read recovery_p95.value from retained synthetic trial JSON.
 - Limitation: This value is a p95; the observation schema does not separately attest that statistic.
+- Quality: 30 synthetic trials.
 
 ### Options considered
 
@@ -38,21 +39,18 @@ All three options are eligible: nothing recorded rules any of them out.
 - Recovery time after acknowledged enqueue, Run dedicated broker: dedicated broker lacks the required recovery measurement.
 - No acknowledged job is lost, Retain database-backed queue (do-nothing baseline): Independent verification of loss is missing.
 - No acknowledged job is lost, Adopt managed queue and Run dedicated broker: The full failure model is not independently established.
-- Operational cost estimate, Retain database-backed queue (do-nothing baseline): Traffic and cost are estimates.
-- Operational cost estimate, Adopt managed queue and Run dedicated broker: Production cost is not measured.
-- Team implementation effort, Retain database-backed queue (do-nothing baseline), Adopt managed queue and Run dedicated broker: Team-effort figures are unverified estimates.
+- Unknown on the soft criteria: Operational cost estimate: Traffic and cost are estimates; Production cost is not measured. Team implementation effort: Team-effort figures are unverified estimates.
 
 ### Caveats and what would change this
 
 - Would change it: A peak-traffic cost measurement favors the managed queue.
 - It assumes: Traffic stays below 2500000 jobs per day. Unassessed. If not: The estimated cost ordering may change above this level.
 - Reopen when: Retest recovery if the threshold changes or traffic exceeds 2500000 jobs/day.
-- Out of date: the comparisons against Recovery time after acknowledged enqueue, which the decision rests on.
 - A challenge to the earlier decision found gaps: The alternatives were never tested under the failure model the recovery trial used.
 
 ## Choice 2
 
-**Retain database-backed queue (do-nothing baseline).** Proposed, not accepted. Needs review: Recovery time after acknowledged enqueue changed after it was written. Reviewed once (supports it), in a separate session that saw the answer.
+**Retain database-backed queue (do-nothing baseline).** Proposed, not accepted. Needs review: the limit on recovery time after acknowledged enqueue changed from at most 300 seconds to at most 60 seconds after it was written. Reviewed once (supports it), in a separate session that saw the answer.
 - Reviewer's caveats: No independent proof of zero job loss. Cost and peak traffic remain uncertain.
 - Question, trade-offs and consequences, evidence and options considered: the same as Choice 1.
 
@@ -65,7 +63,6 @@ All three options are eligible: nothing recorded rules any of them out.
 - Would change it: A peak-traffic cost measurement favors the managed queue.
 - It assumes: Traffic stays below 2500000 jobs per day. Unassessed. If not: The estimated cost ordering may change above this level.
 - Reopen when: Retest recovery if the threshold changes or traffic exceeds 2500000 jobs/day.
-- Out of date: the comparisons against Recovery time after acknowledged enqueue, which the decision rests on.
 
 ## Earlier decisions
 
@@ -73,7 +70,7 @@ All three options are eligible: nothing recorded rules any of them out.
 
 ## Appendix: records and verification
 
-- Case `case-cvc`, snapshot 46, head `sha256:ea6b05bf351a15d071c648621f34d6f92ea326b8e7115ed7f89340eaff2a3e38`. Rendered as `decision-record` by `inv.export.decision-record.v9` from this snapshot alone, with no model call.
+- Case `case-cvc`, snapshot 46, head `sha256:ea6b05bf351a15d071c648621f34d6f92ea326b8e7115ed7f89340eaff2a3e38`. Rendered as `decision-record` by `inv.export.decision-record.v10` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-cvc` revision 2, status `closed`, outcome `inconclusive`, mode `evaluate`.
   - Decision relevance: Select a maintainable queue with recoverable acknowledged jobs.

@@ -128,18 +128,6 @@ impl<'i, 'a> Report<'i, 'a> {
         self.id_text(record.header.id)
     }
 
-    /// `- Label: title. state` and the record's policy caveats.
-    pub fn plain_item(&mut self, indent: &str, record: &Record, what: &str) {
-        let label = self.label(record);
-        let state = self.state_words(record);
-        let mut line = format!("{indent}- {label}: {what}");
-        if !state.is_empty() {
-            let _ = write!(line, " {state}");
-        }
-        let _ = writeln!(self.out, "{}", line.trim_end());
-        self.caveats(record, &format!("{indent}  "));
-    }
-
     /// The record's display title as a sentence.
     pub(super) fn title_sentence(&self, record: &Record) -> String {
         sentence(
@@ -330,28 +318,6 @@ impl<'i, 'a> Report<'i, 'a> {
             .collect()
     }
 
-    /// `- Label: item, item and item` when anything is listed; the rest
-    /// beyond [`MAX_ITEMS`] are counted.
-    fn label_line(&mut self, indent: &str, label: &str, items: &[String]) {
-        if items.is_empty() {
-            return;
-        }
-        let mut shown: Vec<String> = items.iter().take(MAX_ITEMS).cloned().collect();
-        if items.len() > MAX_ITEMS {
-            shown.push(format!("{} more", items.len() - MAX_ITEMS));
-        }
-        let _ = writeln!(self.out, "{indent}- {label}: {}.", listed(&shown));
-    }
-
-    /// `- Label: text` for each authored string at `value`.
-    fn each(&mut self, indent: &str, label: &str, value: Option<&Value>) {
-        let items = strings(value);
-        for item in items.iter().take(MAX_ITEMS) {
-            let _ = writeln!(self.out, "{indent}- {label}: {}", sentence(&prose(item)));
-        }
-        more(&mut self.out, indent, items.len(), MAX_ITEMS);
-    }
-
     // ------------------------------------------------------- Case framing
 
     /// The status line under the title: "**Final.** Closed as answered on
@@ -388,8 +354,18 @@ impl<'i, 'a> Report<'i, 'a> {
             self.draft_banner(&status);
         }
         let mut lines: Vec<String> = Vec::new();
-        if let Some(objective) = text_at(body, "objective").filter(|text| text.trim() != title) {
-            lines.push(format!("- Objective: {}", sentence(&prose(objective))));
+        // The objective, when it says more than the title, and why it
+        // matters: the case's decision relevance (bn-aug0).
+        let objective = text_at(body, "objective")
+            .filter(|text| text.trim() != title)
+            .map(|objective| format!("Objective: {}", sentence(&prose(objective))));
+        let matters = text_at(body, "decision_relevance")
+            .filter(|text| !text.trim().is_empty())
+            .map(|relevance| format!("Why it matters: {}", sentence(&prose(relevance))));
+        match (objective, matters) {
+            (Some(objective), Some(matters)) => lines.push(format!("- {objective} {matters}")),
+            (Some(one), None) | (None, Some(one)) => lines.push(format!("- {one}")),
+            (None, None) => {}
         }
         let caveats: Vec<String> = self
             .input
@@ -469,156 +445,6 @@ impl<'i, 'a> Report<'i, 'a> {
     // ------------------------------------------------------- Alternatives
 
     // -------------------------------------------------------- Conclusions
-
-    /// One decision: its state, the choice, tradeoffs, consequences, reopen
-    /// trigger, strongest contradiction and review.
-    pub fn plain_decision(&mut self, record: &'a Record) {
-        let body = &record.body;
-        let what = self.title_sentence(record);
-        self.plain_item("", record, &what);
-        let i = "  ";
-        let options = self.cited_labels(
-            body.get("choice")
-                .and_then(|choice| choice.get("option_ref")),
-        );
-        if options.is_empty() {
-            let _ = writeln!(
-                self.out,
-                "{i}- Choice: {}.",
-                text_at(body, "choice.kind")
-                    .unwrap_or("unknown")
-                    .replace('_', " ")
-            );
-        } else {
-            self.label_line(i, "Chose", &options);
-        }
-        self.each(i, "Tradeoff", body.get("tradeoffs"));
-        self.each(i, "Consequence", body.get("consequences"));
-        if let Some(expected) = text_at(body, "expected_outcome") {
-            let _ = writeln!(
-                self.out,
-                "{i}- Expected outcome: {}",
-                sentence(&prose(expected))
-            );
-        }
-        let _ = writeln!(
-            self.out,
-            "{i}- Reopen trigger: {}",
-            sentence(&or_not_recorded(text_at(body, "reopen_trigger")))
-        );
-        for (label, path) in [
-            ("Check when", "check_when"),
-            ("Change reason", "change_reason"),
-        ] {
-            if let Some(text) = text_at(body, path) {
-                let _ = writeln!(self.out, "{i}- {label}: {}", sentence(&prose(text)));
-            }
-        }
-        self.plain_contradiction(i, record);
-        self.plain_review(i, record);
-    }
-
-    /// `## Decisions`, when any is included.
-    pub fn plain_decisions(&mut self) {
-        let decisions = self.records(&[Kind::Decision]);
-        if decisions.is_empty() {
-            return;
-        }
-        self.plain_heading("Decisions");
-        for decision in decisions.iter().take(MAX_LISTED) {
-            self.plain_decision(decision);
-        }
-        more(&mut self.out, "", decisions.len(), MAX_LISTED);
-    }
-
-    /// The validating or accepting review in one line: how separate it was
-    /// from the work and its verdict, then the reviewer's caveats.
-    fn plain_review(&mut self, indent: &str, record: &Record) {
-        let decision = record.header.id.kind() == Kind::Decision;
-        let Some(reference) = refs(record.body.get("review_ref")).first().copied() else {
-            let _ = writeln!(
-                self.out,
-                "{indent}- Review: none accepted {}.",
-                if decision {
-                    "it, so the choice is not accepted"
-                } else {
-                    "it, so it is not validated"
-                }
-            );
-            return;
-        };
-        let Some(review) = self.shown(reference.id) else {
-            let _ = writeln!(self.out, "{indent}- Review: not listed.");
-            return;
-        };
-        let body = &review.body;
-        let isolation = text_at(body, "context_isolation").map_or_else(
-            || "how separate it was from the work is not recorded".to_owned(),
-            |word| vocab::phrase_or_word(Of::Isolation, word),
-        );
-        let mut line = format!("{indent}- Reviewed in {}: {isolation}", self.label(review));
-        if let Some(verdict) = text_at(body, "verdict") {
-            let _ = write!(line, "; it {}", vocab::phrase_or_word(Of::Verdict, verdict));
-        }
-        line.push('.');
-        let state = self.state_words(review);
-        if !state.is_empty() {
-            let _ = write!(line, " {state}");
-        }
-        let _ = writeln!(self.out, "{line}");
-        self.caveats(review, &format!("{indent}  "));
-        for caveat in strings(body.get("caveats")).iter().take(MAX_ITEMS) {
-            let _ = writeln!(
-                self.out,
-                "{indent}  - Reviewer's caveat: {}",
-                sentence(&prose(caveat))
-            );
-        }
-    }
-
-    /// The strongest included open objection on the record or its basis,
-    /// critical first; nothing when there is none. A plain body has no
-    /// fallback to the first contradicting record: the account rows and
-    /// "Recorded against it" already name every one.
-    fn plain_contradiction(&mut self, indent: &str, record: &Record) {
-        let mut open =
-            objection_policy::relevant_open_objections(self.state(), record).unwrap_or_default();
-        open.retain(|objection| self.shown(objection.objection_ref.id).is_some());
-        open.sort_by_key(|objection| {
-            (
-                objection.severity != ObjectionSeverity::Critical,
-                objection.objection_ref.id,
-            )
-        });
-        if let Some(strongest) = open.first() {
-            let mut line = format!(
-                "{indent}- Strongest contradiction: {}, {} and open",
-                self.id_text(strongest.objection_ref.id),
-                wire_word(&strongest.severity)
-            );
-            if strongest.subject_ref.id != record.header.id
-                && self.shown(strongest.subject_ref.id).is_some()
-            {
-                let _ = write!(line, ", against {}", self.id_text(strongest.subject_ref.id));
-            }
-            let _ = writeln!(
-                self.out,
-                "{line}: {}",
-                sentence(&statement(&strongest.statement))
-            );
-            if let Some(objection) = self.shown(strongest.objection_ref.id) {
-                self.caveats(objection, &format!("{indent}  "));
-            }
-            if open.len() > 1 {
-                let _ = writeln!(
-                    self.out,
-                    "{indent}  - {} more open objection{} on this record or its basis.",
-                    open.len() - 1,
-                    if open.len() == 2 { "" } else { "s" }
-                );
-            }
-        }
-    }
 
     /// The label of an account's hypothesis, or a record of its evidence,
     /// when it is shown.
