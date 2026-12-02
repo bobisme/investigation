@@ -117,7 +117,8 @@ their Sources are checked when the batch runs. Its IDs are placeholders.
 
 Record what decides the question, with its caveats: the observations an answer
 rests on, the explanations still in play, and how the evidence bears on them.
-Then run brief once, at the end.
+To finish, follow next until the case closes, or say what is left, then run
+report; brief is for a handoff or a review.
 
 A batch written and run in one command, one per arrival of evidence:
 investigation --workspace ./casework batch - <<'EOF'

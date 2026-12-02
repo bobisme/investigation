@@ -2,7 +2,7 @@
 name: investigation
 description: Record evidence, rival explanations, options and decisions with the local investigation CLI. Use when a question needs several observations, the explanation of a failure, controlled measurements, a comparison of sources or options, or a handoff to another agent. Skip it for one-shot lookups and ordinary coding tasks.
 ---
-<!-- inv.agent-instructions.v15 -->
+<!-- inv.agent-instructions.v16 -->
 # Investigation
 
 The full instructions are in the binary and work offline:
@@ -36,14 +36,18 @@ The full instructions are in the binary and work offline:
    lines. For an operation with no command, see
    `investigation schema OP` and `investigation record --input FILE`. A write
    needs no brief, next or show after it: each receipt ends with the case's
-   state, and one brief at the end is enough (`investigation brief > FILE`
-   saves it as a review or handoff file). Read every
+   state. Read every
    receipt. After a lost response, reuse the same command ID.
 4. Rank open gaps with `investigation next`. A suggestion never grants
    permission; external tools and people execute actions.
 5. Before a consequential close or choice, run `investigation gaps audit`,
    then `investigation review retrospective --draft`.
-6. Leave a bounded brief for the next agent. To cite, copy one brief cite line
+6. Finish: follow `investigation next` until the case closes, or say what is
+   still left. Then run `investigation report` and give its output to the
+   person you answer to: a Draft or a Final, never withheld because the case
+   is not closed. Run `investigation brief` only to hand the case to another
+   agent or a reviewer (`investigation brief > FILE` saves it as a handoff or
+   review file), or to read its cite lines. To cite, copy one brief cite line
    per quote, `FILE line N "QUOTE"`, exactly as printed; never merge lines
    into a range or a list.
 

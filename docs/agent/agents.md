@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v15 -->
+<!-- inv.agent-instructions.v16 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -71,8 +71,11 @@ Main loop (not a mandatory sequence):
    and record a bounded `retrospective.record` whose lessons cite digest items
    or record IDs; the same transaction can close the case. Never invent a
    failure. A small or abandoned case can waive it with a reason.
-10. Leave a bounded record and one brief so another agent can resume from
-    committed facts.
+10. Finish: follow `investigation next` until the case closes, or say what
+    is still left. Then run `investigation report` and give its output to the
+    person you answer to: a Draft or a Final, never withheld because the case
+    is not closed. `investigation brief` is only for handing the case to
+    another agent or a reviewer.
 
 What to record: the observations that decide the question, each with its
 caveats (`--caveat TEXT`, repeatable), and `--validity unknown` or
@@ -113,9 +116,10 @@ written together; a refused line, and any line that names its item, is listed
 with its repair and is not written. Resend only those lines: the written
 items keep their labels. The receipt lists the ID of each item and ends
 with the case's state: counts, open questions and conclusions, so no brief,
-next or show is needed after it. Run `investigation brief` once, when you
-finish or hand off; `investigation brief > FILE` saves it as a review or
-handoff file, in the same command as the last batch. `start` prints the batch
+next or show is needed after it. When you finish, run `investigation report`
+(`--out FILE` saves it). Run `investigation brief` only to hand off to
+another agent or a reviewer; `investigation brief > FILE` saves it as a
+handoff or review file, in the same command as the last batch. `start` prints the batch
 form, so you can record right after it.
 
 Commands, each with `--help`:

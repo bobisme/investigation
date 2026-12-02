@@ -37,8 +37,9 @@ macro_rules! t {
 const WRITES: &str = "\
 Several writes in one call: put one command per line in a file and run batch
 FILE. o1: at the start of a line labels its item, and @o1 names it in later
-lines and later batches of the case. A write needs no brief after it; run brief
-once, when you finish or hand off.";
+lines and later batches of the case. A write needs no brief after it. To finish,
+follow next until the case closes, or say what is left, then run report; brief
+is for a handoff or a review.";
 
 /// What each `--relation` means, in the assessment help.
 const RELATIONS: &str = "\
@@ -48,8 +49,9 @@ support or contradict; one quoted by --lines or --quote is valid unless you say 
 
 Several writes in one call: put one command per line in a file and run batch
 FILE. o1: at the start of a line labels its item, and @o1 names it in later
-lines and later batches of the case. A write needs no brief after it; run brief
-once, when you finish or hand off.";
+lines and later batches of the case. A write needs no brief after it. To finish,
+follow next until the case closes, or say what is left, then run report; brief
+is for a handoff or a review.";
 
 /// What a conclusion names besides its support (bn-1amh, ADR 0029).
 const CONCLUSION: &str = "\
@@ -63,8 +65,9 @@ that it leaves standing. show CONCL_ID prints all three in plain words.
 
 Several writes in one call: put one command per line in a file and run batch
 FILE. o1: at the start of a line labels its item, and @o1 names it in later
-lines and later batches of the case. A write needs no brief after it; run brief
-once, when you finish or hand off.";
+lines and later batches of the case. A write needs no brief after it. To finish,
+follow next until the case closes, or say what is left, then run report; brief
+is for a handoff or a review.";
 
 /// How an objection is answered (bn-2zzv, ADR 0030).
 const OBJECTIONS: &str = "\
@@ -77,8 +80,9 @@ answers it, and objection withdraw drops it with a reason.
 
 Several writes in one call: put one command per line in a file and run batch
 FILE. o1: at the start of a line labels its item, and @o1 names it in later
-lines and later batches of the case. A write needs no brief after it; run brief
-once, when you finish or hand off.";
+lines and later batches of the case. A write needs no brief after it. To finish,
+follow next until the case closes, or say what is left, then run report; brief
+is for a handoff or a review.";
 
 /// How `question resolve` picks its question and fills its fields (bn-2mp3).
 const QUESTION_RESOLVE: &str = "\
@@ -90,8 +94,9 @@ need --reason. An answered case closes with case close --outcome answered.
 
 Several writes in one call: put one command per line in a file and run batch
 FILE. o1: at the start of a line labels its item, and @o1 names it in later
-lines and later batches of the case. A write needs no brief after it; run brief
-once, when you finish or hand off.";
+lines and later batches of the case. A write needs no brief after it. To finish,
+follow next until the case closes, or say what is left, then run report; brief
+is for a handoff or a review.";
 
 #[rustfmt::skip]
 const TEACH: &[Teach] = &[
