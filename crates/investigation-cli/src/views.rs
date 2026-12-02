@@ -967,20 +967,10 @@ pub(crate) fn record_title(record: &Record) -> String {
 }
 
 /// A source identity of the form `TITLE / PATH` names its file once when
-/// the path is the title or ends with it (bn-wp1b): `vendor.txt / vendor.txt`
-/// reads `vendor.txt`, `app.log / b/app.log` reads `b/app.log`.
+/// the path is the title or ends with it (bn-wp1b); the one rule citations
+/// use too (bn-1sob).
 pub(crate) fn source_name(identity: &str) -> &str {
-    match identity.split_once(" / ") {
-        Some((title, path))
-            if path == title
-                || path
-                    .strip_suffix(title)
-                    .is_some_and(|parent| parent.ends_with('/')) =>
-        {
-            path
-        }
-        _ => identity,
-    }
+    investigation_view::citation::source_name(identity)
 }
 
 pub(crate) fn record_summary(record: &Record) -> String {

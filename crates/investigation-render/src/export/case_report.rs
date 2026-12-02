@@ -7,7 +7,7 @@
 //!    reopen condition. An inconclusive case says so in words.
 //! 3. Objective: objective, decision relevance, scope, mode and questions.
 //! 4. Methods: inquiries (purpose, method, controls, limits) and runs.
-//! 5. Original observations: value, citation by source and selector with
+//! 5. Original observations: value, citation by source file and lines with
 //!    quote state, a bounded inert excerpt, validity and limits.
 //! 6. Alternatives: hypotheses with their assessments, and options.
 //! 7. Supported conclusions: every element §15.3 names (significance,
@@ -53,7 +53,11 @@ use crate::{
 /// withdrawn inputs. A remapped report shows no journal sequence or head of
 /// a retrospective either. v6 (bn-91gz): retrospective highlights leave
 /// out, and report, a step or lesson citing a record not shown.
-pub const VERSION: &str = "inv.export.case-report.v6";
+/// v7 (bn-1sob): every citation names the source file and the lines (or
+/// bytes) its quote occupies, with the quote state in plain words:
+/// `` `pool.log` lines 1–2 (quote verified) ``, not the selector type and
+/// artifact ID.
+pub const VERSION: &str = "inv.export.case-report.v7";
 
 /// The report's file name.
 pub const FILE: &str = "case-report.md";
@@ -144,8 +148,9 @@ fn methods(report: &mut Report<'_, '_>) {
 fn observations(report: &mut Report<'_, '_>) {
     report.heading("Original observations");
     report.line(
-        "Each observation is cited by its retained artifact and selector, with the state of its \
-         quote. A quote shows what the cited bytes say, not that the statement is true.\n",
+        "Each observation is cited by its source file and the lines its quote occupies (or its \
+         byte range, for a source without lines), with the state of the quote in plain words. A \
+         quote shows what the cited bytes say, not that the statement is true.\n",
     );
     let observations = report.records(&[Kind::Observation]);
     if observations.is_empty() {

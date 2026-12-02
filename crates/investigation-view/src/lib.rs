@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 mod case;
+pub mod citation;
 mod json;
 mod model;
 mod names;

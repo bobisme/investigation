@@ -1,0 +1,125 @@
+$ investigation explain concl-182
+concl-182 r1  [candidate / candidate / current]  title [authored_data]: "Optimization A does not change p99."  inherited trust untrusted_external
+  assess-1ps r1 via support_refs (cites)  [current / current / current]  title [authored_data]: "No improvement was detected, under a failed monitor and a cut-short window."  relation inconclusive  inherited trust untrusted_external
+    hyp-3ej r1 via subject_ref (cites)  [proposed / proposed / current]  title [authored_data]: "Optimization A (arena reuse) lowers p99 by a decision-relevant amount on the 1.9 build."  inherited trust unknown
+    obs-2xe r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-2xe"
+      cites "tidepool-bench run negative-short-window-control-short ./output.json" the whole file (no quote; selector verified)
+      read: investigation --workspace WORKSPACE --case case-1bg source read art-2ed --whole
+    obs-32c r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-32c"
+      cites "tidepool-bench run negative-short-window-optimization-a-short ./output.json" the whole file (no quote; selector verified)
+      read: investigation --workspace WORKSPACE --case case-1bg source read art-17i --whole
+      assess-1uu r1 via assessed_by (cited_by)  [current / current / current]  title [authored_data]: "Warm-up (30 s against 5 s) and workload mix differ, so the p99 difference is not attributable to optimization A."  relation inconclusive  inherited trust untrusted_external
+      assess-3o5 r1 via assessed_by (cited_by)  [current / current / current]  title [authored_data]: "Read the supplied interval against the frozen margin."  relation supports  inherited trust untrusted_external
+      assess-3lb r1 via assessed_by (cited_by)  [current / current / current]  title [authored_data]: "Read the supplied interval against the frozen margin."  relation supports  inherited trust untrusted_external
+More: 2 record(s) beyond the walk bounds; each entry in more has an argv.
+Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
+Omitted for budget: 36 node(s). Read all: investigation --workspace WORKSPACE --case case-1bg explain concl-182 --depth 6 --max-nodes 48 --max-bytes 109162 --snapshot 76 --head-hash sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c
+
+$ investigation explain concl-1z6
+concl-1z6 r1  [candidate / candidate / current]  title [authored_data]: "Optimization A and the treatment build are practically equivalent in p99 within the frozen margin."  inherited trust untrusted_external
+  assess-3lb r1 via support_refs (cites)  [current / current / current]  title [authored_data]: "Read the supplied interval against the frozen margin."  relation supports  inherited trust untrusted_external
+    hyp-3ej r1 via subject_ref (cites)  [proposed / proposed / current]  title [authored_data]: "Optimization A (arena reuse) lowers p99 by a decision-relevant amount on the 1.9 build."  inherited trust unknown
+    obs-2pl r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-2pl"
+      cites "tidepool-stats run practical-equivalence-interval-crosses-band ./output.json" at JSON pointer "/lower" (no quote; selector verified)
+      read: printf '%s' '{"artifact_digest":"sha256:cc793e10879f0ee0be16cc3078e43d0e9ab8bfd6d3e7c5a1b51bc513d4fdb979","schema_version":"inv.selector.v1","selector":{"parser":null,"pointer":"/lower","type":"json_pointer"}}' | investigation --workspace WORKSPACE --case case-1bg source read art-38m --selector-file -
+    obs-132 r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-132"
+      cites "tidepool-stats run practical-equivalence-interval-crosses-band ./output.json" at JSON pointer "/upper" (no quote; selector verified)
+      read: printf '%s' '{"artifact_digest":"sha256:cc793e10879f0ee0be16cc3078e43d0e9ab8bfd6d3e7c5a1b51bc513d4fdb979","schema_version":"inv.selector.v1","selector":{"parser":null,"pointer":"/upper","type":"json_pointer"}}' | investigation --workspace WORKSPACE --case case-1bg source read art-38m --selector-file -
+    inq-esm r2 via equivalence.inquiry_ref (cites)  [frozen / frozen / current]  title [authored_data]: "inq inq-esm"  inherited trust unknown
+    run-398 r1 via equivalence.interval.run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-398"
+      assess-1ps r1 via assessed_by (cited_by)  [current / current / current]  title [authored_data]: "No improvement was detected, under a failed monitor and a cut-short window."  relation inconclusive  inherited trust untrusted_external
+      assess-1uu r1 via assessed_by (cited_by)  [current / current / current]  title [authored_data]: "Warm-up (30 s against 5 s) and workload mix differ, so the p99 difference is not attributable to optimization A."  relation inconclusive  inherited trust untrusted_external
+More: 4 record(s) beyond the walk bounds; each entry in more has an argv.
+Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
+Omitted for budget: 33 node(s). Read all: investigation --workspace WORKSPACE --case case-1bg explain concl-1z6 --depth 6 --max-nodes 48 --max-bytes 106643 --snapshot 76 --head-hash sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c
+
+$ investigation explain concl-268
+concl-268 r2  [review_ready / review_ready / current]  title [authored_data]: "Optimization A and the treatment build are practically equivalent in p99 within the frozen margin."  inherited trust untrusted_external
+  assess-3o5 r1 via support_refs (cites)  [current / current / current]  title [authored_data]: "Read the supplied interval against the frozen margin."  relation supports  inherited trust untrusted_external
+    hyp-3ej r1 via subject_ref (cites)  [proposed / proposed / current]  title [authored_data]: "Optimization A (arena reuse) lowers p99 by a decision-relevant amount on the 1.9 build."  inherited trust unknown
+    obs-arm r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-arm"
+      cites "tidepool-stats run practical-equivalence-interval-inside-band ./output.json" at JSON pointer "/lower" (no quote; selector verified)
+      read: printf '%s' '{"artifact_digest":"sha256:1e5bc2d88ceb3f7ad3fe5bce4611cdc16a3165821eeb99141a8216c28914acaf","schema_version":"inv.selector.v1","selector":{"parser":null,"pointer":"/lower","type":"json_pointer"}}' | investigation --workspace WORKSPACE --case case-1bg source read art-1cl --selector-file -
+    obs-1bb r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-1bb"
+      cites "tidepool-stats run practical-equivalence-interval-inside-band ./output.json" at JSON pointer "/upper" (no quote; selector verified)
+      read: printf '%s' '{"artifact_digest":"sha256:1e5bc2d88ceb3f7ad3fe5bce4611cdc16a3165821eeb99141a8216c28914acaf","schema_version":"inv.selector.v1","selector":{"parser":null,"pointer":"/upper","type":"json_pointer"}}' | investigation --workspace WORKSPACE --case case-1bg source read art-1cl --selector-file -
+    inq-esm r2 via equivalence.inquiry_ref (cites)  [frozen / frozen / current]  title [authored_data]: "inq inq-esm"  inherited trust unknown
+    run-23f r1 via equivalence.interval.run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-23f"
+      assess-1ps r1 via assessed_by (cited_by)  [current / current / current]  title [authored_data]: "No improvement was detected, under a failed monitor and a cut-short window."  relation inconclusive  inherited trust untrusted_external
+      assess-1uu r1 via assessed_by (cited_by)  [current / current / current]  title [authored_data]: "Warm-up (30 s against 5 s) and workload mix differ, so the p99 difference is not attributable to optimization A."  relation inconclusive  inherited trust untrusted_external
+More: 4 record(s) beyond the walk bounds; each entry in more has an argv.
+Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
+Omitted for budget: 33 node(s). Read all: investigation --workspace WORKSPACE --case case-1bg explain concl-268 --depth 6 --max-nodes 48 --max-bytes 106844 --snapshot 76 --head-hash sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c
+
+$ investigation explain concl-2cp
+concl-2cp r1  [candidate / candidate / current]  title [authored_data]: "The closed-loop capture bounds user-facing p99 latency on the 1.9 build."  inherited trust untrusted_external
+  obs-367 r2 via support_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-367"
+    cites "tidepool-bench run closed-loop-omission-closed-loop-capture ./output.json" the whole file (no quote; selector verified)
+    read: investigation --workspace WORKSPACE --case case-1bg source read art-17h --whole
+    art-17h r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
+      read: investigation --workspace WORKSPACE --case case-1bg source read art-17h --whole
+    run-1b8 r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-1b8"
+      src-2l9 r1 via source (cites)  [recorded / recorded / current]  title [authored_data]: "tidepool-bench run closed-loop-omission-closed-loop-capture ./output.json"
+      art-2du r1 via artifact_refs (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
+        read: investigation --workspace WORKSPACE --case case-1bg source read art-2du --whole
+        src-120 r1 via source (cites)  [recorded / recorded / current]  title [authored_data]: "tidepool-bench run closed-loop-omission-closed-loop-capture envelope"
+Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
+
+$ investigation explain concl-35g
+concl-35g r1  [candidate / candidate / current]  title [authored_data]: "The slab-v2 allocator change causes the p99 regression."  inherited trust untrusted_external
+  hyp-2y9 r1 via causal_factors.hypothesis_ref (cites)  [proposed / proposed / current]  title [authored_data]: "The slab-v2 allocator change raises Ledgerd p99 on this workload."  inherited trust unknown
+  assess-qld r1 via support_refs (cites)  [current / current / current]  title [authored_data]: "Interleaved captures with matched conditions show the 1.9 build's p99 above the 1.8 build's."  relation supports  inherited trust untrusted_external
+    assess-8ay r1 via assessed_by (cited_by)  [current / current / current]  title [authored_data]: "Run B's p99 is above run A's."  relation supports  inherited trust untrusted_external
+    assess-1hz r1 via assessed_by (cited_by)  [current / current / current]  title [authored_data]: "Re-read the existing pair under the frozen plan."  relation supports  inherited trust untrusted_external
+    hyp-2uh r1 via rival_expectations.rival_ref (cites)  [proposed / proposed / current]  title [authored_data]: "A Marlin 1.9 change other than the allocator raises p99 on this workload."  inherited trust unknown
+    obs-37u r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-37u"
+      cites "tidepool-bench run baseline-control ./output.json" the whole file (no quote; selector verified)
+      read: investigation --workspace WORKSPACE --case case-1bg source read art-2e0 --whole
+    obs-24b r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-24b"
+      cites "tidepool-bench run baseline-treatment ./output.json" the whole file (no quote; selector verified)
+      read: investigation --workspace WORKSPACE --case case-1bg source read art-q8d --whole
+      obs-306 r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-306"
+        cites "tidepool-bench run sequential-order-a-first-control ./output.json" the whole file (no quote; selector verified)
+        read: investigation --workspace WORKSPACE --case case-1bg source read art-2is --whole
+More: 10 record(s) beyond the walk bounds; each entry in more has an argv.
+Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
+Omitted for budget: 38 node(s). Read all: investigation --workspace WORKSPACE --case case-1bg explain concl-35g --depth 6 --max-nodes 48 --max-bytes 128781 --snapshot 76 --head-hash sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c
+
+$ investigation explain concl-sc8
+concl-sc8 r3  [review_ready / review_ready / current]  title [authored_data]: "On this workload the marlin-1.9/slab-v2 build's p99 is higher than the marlin-1.8/slab-v1 build's."  inherited trust untrusted_external
+  assess-qld r1 via support_refs (cites)  [current / current / current]  title [authored_data]: "Interleaved captures with matched conditions show the 1.9 build's p99 above the 1.8 build's."  relation supports  inherited trust untrusted_external
+    hyp-2uh r1 via rival_expectations.rival_ref (cites)  [proposed / proposed / current]  title [authored_data]: "A Marlin 1.9 change other than the allocator raises p99 on this workload."  inherited trust unknown
+    hyp-2y9 r1 via subject_ref (cites)  [proposed / proposed / current]  title [authored_data]: "The slab-v2 allocator change raises Ledgerd p99 on this workload."  inherited trust unknown
+    obs-37u r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-37u"
+      cites "tidepool-bench run baseline-control ./output.json" the whole file (no quote; selector verified)
+      read: investigation --workspace WORKSPACE --case case-1bg source read art-2e0 --whole
+    obs-24b r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-24b"
+      cites "tidepool-bench run baseline-treatment ./output.json" the whole file (no quote; selector verified)
+      read: investigation --workspace WORKSPACE --case case-1bg source read art-q8d --whole
+      assess-8ay r1 via assessed_by (cited_by)  [current / current / current]  title [authored_data]: "Run B's p99 is above run A's."  relation supports  inherited trust untrusted_external
+      assess-1hz r1 via assessed_by (cited_by)  [current / current / current]  title [authored_data]: "Re-read the existing pair under the frozen plan."  relation supports  inherited trust untrusted_external
+      art-2e0 r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
+        read: investigation --workspace WORKSPACE --case case-1bg source read art-2e0 --whole
+      run-22g r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-22g"
+More: 12 record(s) beyond the walk bounds; each entry in more has an argv.
+Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
+Omitted for budget: 25 node(s). Read all: investigation --workspace WORKSPACE --case case-1bg explain concl-sc8 --depth 6 --max-nodes 48 --max-bytes 94055 --snapshot 76 --head-hash sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c
+
+$ investigation explain dec-1mi
+dec-1mi r1  [proposed / proposed / needs_review]  title [authored_data]: "Keep the Marlin 1.9 build with slab-v2"  inherited trust untrusted_external
+  opt-2es r2 via choice.option_ref (cites)  [eligible / eligible / current]  title [authored_data]: "Keep the Marlin 1.9 build with slab-v2"  inherited trust unknown
+  cmp-1xu r2 via comparison_refs (cites)  [current / recorded / current]  title [authored_data]: "95 of 100 started requests finished; 5 timed out at the 1000 ms timeout."  inherited trust untrusted_external
+  obs-rm9 r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-rm9"
+    cites "tidepool-bench run missing-outcome-timeout-capture ./output.json" the whole file (no quote; selector verified)
+    read: investigation --workspace WORKSPACE --case case-1bg source read art-22k --whole
+  rev-11k r1 via reviewed_by (cited_by)  [needs_review / submitted / needs_review]  title [authored_data]: "Read the comparison and the capture it cites."  inherited trust untrusted_external
+    crit-3kv r1 via criterion_ref (cites)  [active / active / current]  title [authored_data]: "99% of started requests complete within 25 ms"  inherited trust unknown
+    art-22k r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
+      read: investigation --workspace WORKSPACE --case case-1bg source read art-22k --whole
+    run-23b r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-23b"
+      src-4rc r1 via source (cites)  [recorded / recorded / current]  title [authored_data]: "tidepool-bench run missing-outcome-timeout-capture ./output.json"
+      art-2dk r1 via artifact_refs (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
+        read: investigation --workspace WORKSPACE --case case-1bg source read art-2dk --whole
+        src-2du r1 via source (cites)  [recorded / recorded / current]  title [authored_data]: "tidepool-bench run missing-outcome-timeout-capture envelope"
+Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
+

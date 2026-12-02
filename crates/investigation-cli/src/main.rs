@@ -1053,8 +1053,23 @@ pub(crate) fn show_pinned(
             view["method_packs"] = json!(store.method_packs(&replay.state, case, None)?);
         }
     }
+    // An Observation's citation: the file and lines of its quote, and the
+    // read that prints them (bn-1sob).
+    let citation = (depth != ViewDepth::Title && view["content_state"] != "restricted")
+        .then(|| record.and_then(|record| citation::of_record(store, &replay.state, today, record)))
+        .flatten();
+    if let Some(citation) = &citation {
+        view["citation"] = json!(citation);
+    }
     let text = views::authored_text_lines(&mut view);
     let mut text = format!("{id}  {text}");
+    for line in citation
+        .iter()
+        .flat_map(|citation| citation::show_lines(citation, &prefix))
+    {
+        text.push('\n');
+        text.push_str(&line);
+    }
     text.push_str(&views::challenges_text(&view));
     text.push_str(&views::rivals_text(&view));
     text.push_str(&synopsis::text_line(&view));

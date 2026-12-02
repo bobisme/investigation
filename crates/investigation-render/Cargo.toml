@@ -12,6 +12,8 @@ workspace = true
 [dependencies]
 investigation-core.workspace = true
 investigation-store.workspace = true
+# The wording of citations (bn-1sob): one projection for every read surface.
+investigation-view.workspace = true
 rustix = { version = "=1.1.6", features = ["fs"] }
 schemars = "=1.2.3"
 serde = { version = "=1.0.228", features = ["derive"] }

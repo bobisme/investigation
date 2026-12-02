@@ -639,6 +639,7 @@ version = "0.1.0"
 dependencies = [
  "investigation-core",
  "investigation-store",
+ "investigation-view",
  "pulldown-cmark",
  "rustix",
  "schemars",

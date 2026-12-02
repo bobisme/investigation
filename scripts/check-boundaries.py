@@ -11,8 +11,9 @@ ALLOWED = {
     "investigation-core": set(),
     "investigation-store": {"investigation-core"},
     "investigation-recording": {"investigation-core", "investigation-store"},
-    # The renderer reads verified snapshots; frontends drive it, never the reverse.
-    "investigation-render": {"investigation-core", "investigation-store"},
+    # The renderer reads verified snapshots; frontends drive it, never the reverse. It words
+    # citations with the view model's one projection (bn-1sob); the view model depends on nothing.
+    "investigation-render": {"investigation-core", "investigation-store", "investigation-view"},
     # The case view model (ADR 0025): pure derivation from the read commands' JSON,
     # with no HTTP, HTML or GUI dependency, so any frontend can use it.
     "investigation-view": set(),

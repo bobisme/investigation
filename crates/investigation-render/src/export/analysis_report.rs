@@ -39,7 +39,9 @@ use crate::{
 
 /// Output format of this kind.
 /// v1: the §15.4 analysis report (W11.04).
-pub const VERSION: &str = "inv.export.analysis-report.v1";
+/// v2 (bn-1sob): every citation names the source file and the lines (or
+/// bytes) its quote occupies, with the quote state in plain words.
+pub const VERSION: &str = "inv.export.analysis-report.v2";
 
 /// The report's file name.
 pub const FILE: &str = "analysis-report.md";

@@ -1015,7 +1015,13 @@ pub(crate) fn show_full(view: &Value, head: &str, next: &[String]) -> String {
             );
         }
         let mut lines = Vec::new();
-        details(view, &mut lines, &skip);
+        // `show` states its citation, with the read that prints it, in its
+        // head (bn-1sob).
+        let mut stated = view.clone();
+        if let Value::Object(object) = &mut stated {
+            object.remove("citation");
+        }
+        details(&stated, &mut lines, &skip);
         out.extend(
             lines
                 .into_iter()

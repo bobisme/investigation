@@ -1058,10 +1058,10 @@ pub(crate) fn build_operation_payload(
         }
         payload = match operation {
             "observation.add" => {
+                let (quote, lines) = observation_quote(store, &replay, shortcut)?;
                 let mut body = json!({
                     "value":{"kind":"text","statement":value(shortcut,"text")},
-                    "basis": source_basis(state, value(shortcut, "source"),
-                        &observation_quote(store, &replay, shortcut)?)?,
+                    "basis": source_basis(state, value(shortcut, "source"), &quote, lines)?,
                     "extraction_method":"direct_read",
                     "validity": shortcut.values.get("validity").map_or("unknown", String::as_str),
                     "quality":[],"limitations": at.texts("caveat"),
@@ -1160,7 +1160,7 @@ pub(crate) fn build_operation_payload(
                             }
                         })
                         .unwrap_or_default();
-                    body["basis"] = source_basis(state, &source, &quote)?;
+                    body["basis"] = source_basis(state, &source, &quote, None)?;
                 }
                 body
             }
@@ -2168,14 +2168,21 @@ fn with_caveats(base: Option<String>, caveats: &[String]) -> Option<String> {
 /// verified evidence path, so the agent need not copy it; `--quote` alone,
 /// or within those lines; else the statement. The basis records it as the
 /// same text quote a copied one makes.
+///
+/// With `--lines`, the lines read are returned too (bn-1sob): the basis
+/// selects them, so the core verifies the quote within those lines and a
+/// line that repeats elsewhere in the source is still placed and verified.
 fn observation_quote(
     store: &Store,
     replay: &investigation_store::journal::CaseReplay,
     shortcut: &ParsedShortcut,
-) -> Result<String, Failure> {
+) -> Result<(String, Option<(u64, u64)>), Failure> {
     let quote = shortcut.values.get("quote");
     let Some(lines) = shortcut.values.get("lines") else {
-        return Ok(quote.map_or_else(|| value(shortcut, "text").to_owned(), String::clone));
+        return Ok((
+            quote.map_or_else(|| value(shortcut, "text").to_owned(), String::clone),
+            None,
+        ));
     };
     let range = crate::source_text::parse_line_span;
     // A list of lines is not one quote (bn-1a7q: --lines 4,7 in 15 runs).
@@ -2233,9 +2240,10 @@ fn observation_quote(
         )
         .at("--lines"));
     }
+    let lines = Some((start, end));
     match quote {
-        None => Ok(text),
-        Some(quote) if text.contains(quote.as_str()) => Ok(quote.clone()),
+        None => Ok((text, lines)),
+        Some(quote) if text.contains(quote.as_str()) => Ok((quote.clone(), lines)),
         Some(_) => Err(Failure::new(
             ErrorCode::InvalidInput,
             format!("--quote is not within lines {start}-{end}. Drop --quote to record the whole lines, or name the lines that hold it."),
@@ -2259,11 +2267,14 @@ fn caveats(shortcut: &ParsedShortcut) -> Vec<String> {
     caveats
 }
 
-/// The basis of a text observation that quotes `quote` from `source`.
+/// The basis of a text observation that quotes `quote` from `source`: over
+/// the whole text, or, with `lines`, over those lines of it (bn-1sob), so the
+/// quote is verified where the caller placed it.
 fn source_basis(
     state: &investigation_core::state::State,
     source: &str,
     quote: &str,
+    lines: Option<(u64, u64)>,
 ) -> Result<Value, Failure> {
     let source_id = resolve_text_artifact(source, state)?;
     let record = state.current(source_id).expect("resolved current artifact");
@@ -2275,9 +2286,15 @@ fn source_basis(
         )
         .at("--source")
     })?;
+    let selector = match lines {
+        Some((start, end)) => {
+            json!(crate::source_text::lines(record, start, end).selector)
+        }
+        None => json!({"type":"whole"}),
+    };
     Ok(
         json!({"kind":"source","artifact_ref":{"id":source_id,"revision":record.header.revision.0},
-        "selector":{"schema_version":"inv.selector.v1","artifact_digest":digest,"selector":{"type":"whole"}},
+        "selector":{"schema_version":"inv.selector.v1","artifact_digest":digest,"selector":selector},
         "text_quote":{"exact":quote,"prefix":null,"suffix":null}}),
     )
 }

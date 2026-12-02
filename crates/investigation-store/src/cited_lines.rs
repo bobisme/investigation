@@ -21,6 +21,11 @@ use crate::selectors::{self, QuoteResult, Selection};
 
 use super::evidence_read::{MAX_SELECTOR_ARTIFACT_BYTES, text_reading};
 
+/// The longest line a citation names by line number. A quote on a longer
+/// line (one huge line of minified text, say) is cited by its byte range,
+/// which a reader can find; a line number there points at everything.
+pub const MAX_CITED_LINE_BYTES: usize = 4096;
+
 /// One recorded citation to locate: the artifact revision an Observation
 /// cites, its accepted selector and its recorded quote.
 #[derive(Debug, Clone, Copy)]
@@ -36,8 +41,16 @@ pub enum CitedLines {
     /// One-based, inclusive line numbers: of the verified quote, or of the
     /// verified `text_lines` selector when no quote is recorded.
     Located { start: u64, end: u64 },
+    /// Zero-based byte offsets, end exclusive, of a citation in bytes
+    /// without usable line structure: bytes that are not UTF-8 text, a line
+    /// longer than [`MAX_CITED_LINE_BYTES`], or a verified `byte_range`
+    /// selector without a quote (its own span).
+    Bytes { start: u64, end: u64 },
     /// No span can be given; the reason is a fixed sentence.
     NotLocated(&'static str),
+    /// The cited bytes are not retained here, or no longer match their
+    /// digest; the reason is a fixed sentence.
+    BytesUnavailable(&'static str),
     /// The citation carries neither a quote nor a line selector.
     NotApplicable,
 }
@@ -85,9 +98,9 @@ impl<F: DurableFs> Store<F> {
                         out.insert(key, cited.locate(span));
                     }
                 }
-                Err(reason) => {
+                Err(lines) => {
                     for (key, _) in spans {
-                        out.insert(key, CitedLines::NotLocated(reason));
+                        out.insert(key, lines);
                     }
                 }
             }
@@ -103,39 +116,44 @@ impl<F: DurableFs> Store<F> {
         policy: &AudiencePolicy,
         artifact: RevisionRef,
         selector: &EvidenceSelector,
-    ) -> Result<(Vec<u8>, Option<selectors::TextDerivative>), &'static str> {
-        let record = state
-            .revision(artifact)
-            .ok_or("the cited artifact revision is not in this snapshot")?;
+    ) -> Result<(Vec<u8>, Option<selectors::TextDerivative>), CitedLines> {
+        use CitedLines::{BytesUnavailable, NotLocated};
+        let record = state.revision(artifact).ok_or(NotLocated(
+            "the cited artifact revision is not in this snapshot",
+        ))?;
         if !classifier.may_show(record, Field::Content, policy) {
-            return Err("the cited bytes are restricted");
+            return Err(NotLocated("the cited bytes are restricted"));
         }
-        let body: ArtifactBody =
-            input::decode(&record.body).map_err(|_| "the cited artifact record cannot be read")?;
+        let body: ArtifactBody = input::decode(&record.body)
+            .map_err(|_| NotLocated("the cited artifact record cannot be read"))?;
         if body.availability != ArtifactAvailability::Retained {
-            return Err("the cited bytes are not retained in this workspace");
+            return Err(BytesUnavailable(
+                "the cited bytes are not retained in this workspace",
+            ));
         }
         if body
             .size_bytes
             .is_none_or(|size| size > MAX_SELECTOR_ARTIFACT_BYTES)
         {
-            return Err("the cited artifact is too large for a native selector");
+            return Err(NotLocated(
+                "the cited artifact is too large for a native selector",
+            ));
         }
         let request = SelectorRequest {
             schema_version: selector.schema_version,
             artifact_digest: selector.artifact_digest.clone(),
             selector: selector.selector.clone(),
         };
-        let bytes = self
-            .read_artifact(&body, &request)
-            .map_err(|_| "the retained bytes are missing or do not match their digest")?;
+        let bytes = self.read_artifact(&body, &request).map_err(|_| {
+            BytesUnavailable("the retained bytes are missing or do not match their digest")
+        })?;
         // A line or quote citation of an original reads its recorded text
         // derivative, which must be shown to this audience as well.
         let (text, through) = text_reading(state, record, &body, &selector.selector);
         if through
             .is_some_and(|derivative| !classifier.may_show(derivative, Field::Content, policy))
         {
-            return Err("the cited bytes are restricted");
+            return Err(NotLocated("the cited bytes are restricted"));
         }
         Ok((bytes, text))
     }
@@ -162,9 +180,16 @@ fn needs_bytes(span: &CitedSpan<'_>) -> Result<(), CitedLines> {
             "the core could not check the quote against the source bytes",
         )),
         TextQuoteState::NotApplicable => match span.selector.selector {
-            SelectorKind::TextLines { .. } if selector_verified => Ok(()),
+            SelectorKind::TextLines { .. } | SelectorKind::ByteRange { .. }
+                if selector_verified =>
+            {
+                Ok(())
+            }
             SelectorKind::TextLines { .. } => {
                 Err(CitedLines::NotLocated("the line selector is not verified"))
+            }
+            SelectorKind::ByteRange { .. } => {
+                Err(CitedLines::NotLocated("the byte selector is not verified"))
             }
             _ => Err(CitedLines::NotApplicable),
         },
@@ -200,19 +225,19 @@ impl Cited<'_> {
             return CitedLines::NotLocated("the selector no longer resolves");
         };
         let Some(exact) = span.quote.exact.as_deref() else {
-            // A verified `text_lines` selector: its own span.
-            if let SelectorKind::TextLines {
-                start_line,
-                end_line,
-                ..
-            } = span.selector.selector
-            {
-                return CitedLines::Located {
+            // A verified `text_lines` or `byte_range` selector: its own span.
+            return match span.selector.selector {
+                SelectorKind::TextLines {
+                    start_line,
+                    end_line,
+                    ..
+                } => CitedLines::Located {
                     start: start_line,
                     end: end_line,
-                };
-            }
-            return CitedLines::NotApplicable;
+                },
+                SelectorKind::ByteRange { start, end } => CitedLines::Bytes { start, end },
+                _ => CitedLines::NotApplicable,
+            };
         };
         let prefix = span.quote.prefix.as_deref().unwrap_or_default();
         let suffix = span.quote.suffix.as_deref().unwrap_or_default();
@@ -233,8 +258,19 @@ impl Cited<'_> {
         };
         match found {
             Some(at) if !exact.is_empty() => {
-                let (first, last) =
-                    line_span(&self.line_feeds, start + at, start + at + exact.len());
+                let (from, to) = (start + at, start + at + exact.len());
+                let (first, last) = line_span(&self.line_feeds, from, to);
+                // Bytes that are not text, or a line too long to name by
+                // number, are cited by byte range.
+                if self.text.is_none()
+                    || longest_line(&self.line_feeds, self.bytes.len(), first, last)
+                        > MAX_CITED_LINE_BYTES
+                {
+                    return CitedLines::Bytes {
+                        start: from as u64,
+                        end: to as u64,
+                    };
+                }
                 CitedLines::Located {
                     start: first,
                     end: last,
@@ -253,9 +289,49 @@ fn line_span(line_feeds: &[usize], start: usize, end: usize) -> (u64, u64) {
     (line_of(start), line_of(end.saturating_sub(1).max(start)))
 }
 
+/// The byte length of the longest of the one-based lines `first..=last`,
+/// line feeds excluded, given the offsets of every line feed and the length
+/// of the bytes.
+fn longest_line(line_feeds: &[usize], len: usize, first: u64, last: u64) -> usize {
+    let start_of = |line: u64| {
+        usize::try_from(line - 1)
+            .ok()
+            .and_then(|index| index.checked_sub(1))
+            .and_then(|index| line_feeds.get(index))
+            .map_or(0, |at| at + 1)
+    };
+    let end_of = |line: u64| {
+        usize::try_from(line - 1)
+            .ok()
+            .and_then(|index| line_feeds.get(index))
+            .copied()
+            .unwrap_or(len)
+    };
+    (first..=last)
+        .map(|line| end_of(line).saturating_sub(start_of(line)))
+        .max()
+        .unwrap_or(0)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::line_span;
+    use super::{line_span, longest_line};
+
+    #[test]
+    fn longest_line_measures_each_line_without_its_line_feed() {
+        let text = b"one\nthree\nfour";
+        let feeds: Vec<usize> = text
+            .iter()
+            .enumerate()
+            .filter_map(|(at, byte)| (*byte == b'\n').then_some(at))
+            .collect();
+        assert_eq!(longest_line(&feeds, text.len(), 1, 1), 3);
+        assert_eq!(longest_line(&feeds, text.len(), 2, 2), 5);
+        assert_eq!(longest_line(&feeds, text.len(), 3, 3), 4);
+        assert_eq!(longest_line(&feeds, text.len(), 1, 3), 5);
+        // One line and no line feed: the whole length.
+        assert_eq!(longest_line(&[], 9000, 1, 1), 9000);
+    }
 
     #[test]
     fn line_span_counts_line_feeds_before_the_first_and_last_byte() {

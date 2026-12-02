@@ -201,8 +201,8 @@ fn assert_shape(plan: &ExportPlan, label: &str) {
     assert_eq!(
         plan.manifest().versions.renderer,
         match plan.kind().name {
-            "case-report" => "inv.export.case-report.v6",
-            _ => "inv.export.analysis-report.v1",
+            "case-report" => "inv.export.case-report.v7",
+            _ => "inv.export.analysis-report.v2",
         }
     );
     // Confidence and likelihood never share a line, let alone a sentence.
@@ -395,15 +395,17 @@ fn scenario_a_case_report_contains_every_required_element() {
         assert!(inquiry.contains(element), "{element}\n{inquiry}");
     }
     assert!(main.contains("`run-23h`"));
-    // Original observations: source, selector, quote state, inert excerpt.
+    // Original observations: the file and line of the quote, its state in
+    // plain words, the records behind it, and an inert excerpt (bn-1sob).
     let quoted = block(main, "- `obs-3ei`");
     assert!(
         quoted.contains(
-            "from source `src-1xe` revision 1, selector \
-             `byte_range` with validation `verified`, quote state `verified`"
+            "  - Cites `trace-slow.json` line 16 (quote verified); artifact `art-2ne` \
+             revision 1 of source `src-1xe` revision 1\n"
         ),
         "{quoted}"
     );
+    assert!(!quoted.contains("selector"), "{quoted}");
     assert!(
         quoted.contains("    ```text\n    callback returned after 28 seconds\n    ```"),
         "{quoted}"
@@ -421,7 +423,7 @@ fn scenario_a_case_report_contains_every_required_element() {
         "  - Applicability: ",
         "  - Significance: ",
         "  - Evidence:\n",
-        "selector `byte_range` on `art-2ne` revision 1, quote `verified`",
+        "; cites `trace-slow.json` line 16 (quote verified)",
         "  - Alternatives addressed:\n    - `hyp-57y` revision 1",
         "  - Strongest contradiction: the recorded alternative `hyp-57y`",
         "  - Uncertainty:\n    - Recorded caveat: ",

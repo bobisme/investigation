@@ -794,7 +794,7 @@ impl Context<'_> {
             )
             .is_empty()
             && !self.withdrawn_today(reference);
-        json!({
+        let mut out = json!({
             "basis":"source",
             "artifact_ref":reference,
             "selector":selector,
@@ -805,7 +805,21 @@ impl Context<'_> {
                 "stdin":{"schema_version":selector["schema_version"],
                     "artifact_digest":selector["artifact_digest"],"selector":selector["selector"]},
             },
-        })
+        });
+        // What it cites, by file and lines, and the read that prints those
+        // lines (bn-1sob). The quote itself stays out: raw bytes are not
+        // expanded here.
+        if let Some(citation) =
+            crate::citation::of_record(self.store, self.state(), self.today, record)
+        {
+            out["cite"] = json!(citation.cite(investigation_render::citation::Style::Text));
+            if let Some(args) = citation.read_args() {
+                let mut argv = self.argv.prefix.clone();
+                argv.extend(args);
+                out["cite_read"] = json!({"argv":argv});
+            }
+        }
+        out
     }
 
     /// Retention of an Artifact's bytes and, when they are retained, the argv
@@ -1075,7 +1089,18 @@ fn text(view: &Value) -> String {
         } else {
             &node["bytes"]["evidence_read"]
         };
-        if let Some(argv) = read.get("argv").and_then(Value::as_array) {
+        // An Observation names its file and lines, and reads just those.
+        if let Some(cite) = node["evidence"]["cite"].as_str() {
+            entry.push_str(&format!("\n{indent}  cites {cite}"));
+        }
+        let lines_read = node["evidence"]["cite_read"]["argv"].as_array();
+        if let Some(argv) = lines_read {
+            let argv: Vec<String> = argv
+                .iter()
+                .filter_map(|part| part.as_str().map(str::to_owned))
+                .collect();
+            entry.push_str(&format!("\n{indent}  read: {}", display_argv(&argv)));
+        } else if let Some(argv) = read.get("argv").and_then(Value::as_array) {
             let argv: Vec<String> = argv
                 .iter()
                 .filter_map(|part| part.as_str().map(str::to_owned))

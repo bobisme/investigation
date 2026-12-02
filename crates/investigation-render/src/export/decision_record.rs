@@ -75,7 +75,9 @@ use crate::{
 /// v4 (bn-91gz): every capped list says how many shown items it leaves out
 /// (hard conditions, criteria, hard failures, Pareto entries, reversal
 /// conditions, open objections, stale comparisons and option notes).
-pub const VERSION: &str = "inv.export.decision-record.v4";
+/// v5 (bn-1sob): an observation among the evidence names the file and lines
+/// (or bytes) it cites, with the quote state in plain words.
+pub const VERSION: &str = "inv.export.decision-record.v5";
 
 /// The record's file name.
 pub const FILE: &str = "decision-record.md";
@@ -885,7 +887,20 @@ fn ref_list(out: &mut String, input: &ExportInput<'_>, name: &str, value: Option
     }
     let _ = writeln!(out, "- {name}:");
     for record in shown.iter().take(MAX_LISTED) {
-        let _ = writeln!(out, "  - {}", label(input, record));
+        // An observation names the file and lines it cites (bn-1sob).
+        match input.citation(record) {
+            Some(citation) => {
+                let _ = writeln!(
+                    out,
+                    "  - {}; cites {}",
+                    label(input, record),
+                    citation.cite(crate::citation::Style::Markdown)
+                );
+            }
+            None => {
+                let _ = writeln!(out, "  - {}", label(input, record));
+            }
+        }
         caveats(out, input, record, "    ");
     }
     if shown.len() > MAX_LISTED {

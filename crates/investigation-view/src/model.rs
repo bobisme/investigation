@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use crate::{
     case::{Case, kind_of},
+    citation::{Citation, Style},
     json::{J, NULL, dedupe, dumps, obj, pystr},
     names::{gap_heading, grid_label, plain_gap, short_name, stall_info, subjects},
     text::{capitalize, id_spans, shell_quote},
@@ -259,6 +260,12 @@ impl<'a> Model<'a> {
             c.d.excerpts
                 .get(oid)
                 .map_or(&NULL, |read| read.path(&["excerpt", "text"]));
+        // The citation `show` gives (bn-1sob): the file, the lines and the
+        // quote state, worded as every other surface words them.
+        let citation = c
+            .recs
+            .get(oid)
+            .and_then(|shown| Citation::from_value(shown.at("citation"), None));
         let lines =
             c.d.brief
                 .at("citations")
@@ -266,14 +273,17 @@ impl<'a> Model<'a> {
                 .iter()
                 .find(|cit| cit.at("observation").as_str() == Some(oid))
                 .map(|cit| cit.at("lines"));
-        let where_ = lines.filter(|lines| lines.truthy()).map(|lines| {
-            let (start, end) = (pystr(lines.at("start")), pystr(lines.at("end")));
-            if start == end {
-                format!("line {start}")
-            } else {
-                format!("lines {start}–{end}")
-            }
-        });
+        let where_ = match &citation {
+            Some(citation) => citation.place(Style::Prose),
+            None => lines.filter(|lines| lines.truthy()).map(|lines| {
+                let (start, end) = (pystr(lines.at("start")), pystr(lines.at("end")));
+                if start == end {
+                    format!("line {start}")
+                } else {
+                    format!("lines {start}–{end}")
+                }
+            }),
+        };
         let head = art
             .and_then(|art| c.d.csv_headers.get(art))
             .and_then(|read| read.path(&["excerpt", "text"]).as_str())
@@ -304,20 +314,35 @@ impl<'a> Model<'a> {
                 .collect::<Vec<_>>()
                 .join(", ")
         );
-        let cmd = format!(
-            "echo {} | {}",
-            shell_quote(&request),
-            c.cmd(&[
-                "source",
-                "read",
-                art.unwrap_or_default(),
-                "--selector-file",
-                "-"
-            ])
-        );
+        // The cited lines read by the file's own source ID, when they can be;
+        // otherwise the recorded selector, piped.
+        let cmd = match citation.as_ref().and_then(Citation::read_args) {
+            Some(args) => c.cmd(&args.iter().map(String::as_str).collect::<Vec<_>>()),
+            None => format!(
+                "echo {} | {}",
+                shell_quote(&request),
+                c.cmd(&[
+                    "source",
+                    "read",
+                    art.unwrap_or_default(),
+                    "--selector-file",
+                    "-"
+                ])
+            ),
+        };
+        let src_title = match citation
+            .as_ref()
+            .filter(|citation| citation.source.is_some())
+        {
+            Some(citation) => citation.source_label(Style::Prose),
+            None => src.map_or_else(|| "the source".to_owned(), |src| c.title(src)),
+        };
         json!({
             "src": src.map(|src| self.hid(src)),
-            "srcTitle": src.map_or_else(|| "the source".to_owned(), |src| c.title(src)),
+            "srcTitle": src_title,
+            "cite": citation.as_ref().map(|citation| citation.cite(Style::Prose)),
+            "verified": citation.as_ref().is_none_or(Citation::verified),
+            "states": citation.as_ref().map(Citation::state_words),
             "where": where_,
             "text": text,
             "header": header,

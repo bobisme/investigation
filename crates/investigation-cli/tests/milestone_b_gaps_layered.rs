@@ -815,11 +815,17 @@ fn an_overwrite_in_place_is_caught_by_the_next_show() {
 }
 
 /// View fields that report whether retained bytes verify.
-const INTEGRITY_VERDICT: [&str; 4] = [
+const INTEGRITY_VERDICT: [&str; 8] = [
     "/effective_status/state",
     "/freshness/state",
     "/material_caveat/",
     "/lineage/inspectability/",
+    // An Observation's citation (bn-1sob) locates its span in the verified
+    // bytes, so bytes that no longer verify leave it unlocated and say so.
+    "/citation/bytes_state",
+    "/citation/lines",
+    "/citation/bytes",
+    "/citation/lines_unavailable",
 ];
 /// What the probe writes over a blob.
 const PROBE: &str = "overwritten by the probe";

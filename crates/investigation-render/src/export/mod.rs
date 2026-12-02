@@ -375,6 +375,10 @@ pub struct ExportInput<'a> {
     /// The lines each Observation cites in an Artifact too large for one
     /// `source read`; see [`ExportSnapshot::long_citations`].
     pub long_citations: &'a std::collections::BTreeMap<Id, (u64, u64)>,
+    /// The citation of every source-backed Observation; see
+    /// [`ExportSnapshot::citations`]. Show one only through
+    /// [`Self::citation`], which applies this audience.
+    pub citations: &'a std::collections::BTreeMap<Id, crate::citation::Citation>,
     /// What the kind reported leaving out; see [`Self::omit`].
     pub(crate) omissions: &'a Omissions,
     /// The files the kind copied byte for byte; see [`Self::copied_verbatim`].
@@ -387,6 +391,35 @@ impl ExportInput<'_> {
     /// from it, appears.
     pub fn includes(&self, record: &Record) -> bool {
         self.inclusion.includes(record)
+    }
+
+    /// The citation of an included source-backed Observation as this
+    /// audience may see it (bn-1sob): the source is named only when it is
+    /// included, and the span only when the cited Artifact is. A remapped
+    /// export rewrites the IDs it holds with every other ID.
+    pub fn citation(&self, observation: &Record) -> Option<crate::citation::Citation> {
+        if !self.includes(observation) {
+            return None;
+        }
+        let mut citation = self.citations.get(&observation.header.id)?.clone();
+        let state = self.case.state();
+        let shown = |id: Option<&str>| {
+            id.and_then(|id| id.parse::<Id>().ok())
+                .and_then(|id| state.current(id))
+                .is_some_and(|record| self.includes(record))
+        };
+        if !shown(citation.source.as_ref().map(|source| source.id.as_str())) {
+            citation.source = None;
+        }
+        if !shown(citation.artifact.as_deref()) {
+            citation.artifact = None;
+            citation.lines = None;
+            citation.bytes = None;
+            citation.lines_unavailable = None;
+        }
+        // Reports print no command; `source read` is not an export's to offer.
+        citation.read_id = None;
+        Some(citation)
     }
 
     /// The fixed caveats to show beside an included record wherever its
@@ -814,6 +847,7 @@ pub fn plan_export_remap(
         retained,
         identity: &identity,
         long_citations: snapshot.long_citations(),
+        citations: snapshot.citations(),
         omissions: &omissions,
         verbatim: &verbatim,
     };

@@ -93,11 +93,12 @@
   function excerptFig(id, full) {
     var x = R[id] && R[id].excerpt;
     if (!x) return null;
-    var cap = h('figcaption', null, ['Exact text from ', x.src ? link(x.src, x.srcTitle) : x.srcTitle, x.where ? ', ' + x.where : '']);
+    var cap = h('figcaption', null, ['Exact text from ', x.src ? link(x.src, x.srcTitle) : x.srcTitle, x.where ? ', ' + x.where : '', x.verified === false && x.states ? ' (' + x.states + ')' : '']);
     var fig = h('figure', { 'class': 'excerpt' }, [cap, x.text !== null && x.text !== undefined ? h('pre', { text: x.text }) : h('p', { text: 'The bytes could not be read back.' }),
       x.header ? h('p', { 'class': 'secondary' }, ['Column names in that file: ', h('code', { text: x.header })]) : null]);
     if (full) {
       fig.appendChild(h('details', { 'class': 'more' }, [h('summary', { text: 'Selector and file' }), h('ul', null, [
+        x.cite ? h('li', null, ['Cited as: ' + x.cite]) : null,
         h('li', null, ['Selector: ' + x.selector + ', check ', badge(x.check, true)]),
         h('li', null, ['Quote: ', badge(x.quote, true)]),
         h('li', null, ['File: ', x.art ? link(x.art) : 'unknown'])]), copyLine('Read the bytes yourself:', x.cmd)]));

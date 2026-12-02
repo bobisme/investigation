@@ -1,37 +1,45 @@
-//! The citation of each Observation a brief shows: the line span of its
-//! quote in the source it cites, the exact recorded quote and the
-//! quote state the core recorded. A successor cites from these fields.
+//! The citation of each Observation the CLI shows: in a brief, in `show`
+//! and in `explain` (bn-1sob). The facts come from
+//! `investigation_render::citation::citations`, the wording from
+//! `investigation_view::citation`, so every surface cites alike: the source
+//! file, the lines (or bytes) of its quote, the exact recorded quote and the
+//! quote state the core recorded.
 //!
-//! The quote state is shown exactly as recorded; only `verified` means the
-//! core found the quote in the retained bytes. A line span is given only for
-//! a verified quote or a verified `text_lines` selector, located in the same
-//! bytes (see `investigation_store::store::cited_lines`). Content that the
-//! effective classification hides is never shown or read: such an
-//! Observation gets no citation.
+//! The quote state is shown exactly as recorded, in plain words; only
+//! `verified` means the core found the quote in the retained bytes. A line
+//! span is given only for a verified quote or a verified `text_lines`
+//! selector, located in the same bytes (see
+//! `investigation_store::store::cited_lines`). Content that the effective
+//! classification hides is never shown or read: such an Observation gets no
+//! citation.
 
 use std::collections::BTreeMap;
 
 use investigation_core::{
     brief_select,
     classification::{AudiencePolicy, Classifier, Field},
-    evidence::{ObservationBasis, ObservationBody},
     identity::{Id, Kind},
-    state::State,
+    state::{Record, State},
 };
-use investigation_store::{
-    Store,
-    journal::CaseReplay,
-    store::cited_lines::{CitedLines, CitedSpan},
-};
-use serde_json::{Map, Value, json};
+use investigation_render::citation::{Citation, Style};
+use investigation_store::{Store, journal::CaseReplay};
+use serde_json::{Value, json};
 
 /// How to cite, stated once at the top of a brief that shows citations.
 pub(crate) const GUIDE: &str = "Cite each quote alone, exactly as its cite line prints it. Never merge lines into a range or list.";
 
+/// The citation an item carries, read back with its `source_title`.
+fn of_item(item: &Value) -> Option<Citation> {
+    if !item["citation"].is_object() {
+        return None;
+    }
+    Citation::from_value(&item["citation"], item["source_title"].as_str())
+}
+
 /// The cite line of one evidence item: `"FILE" line N "QUOTE"`, with FILE
-/// its source title. Only for current evidence in use with a verified
-/// quote, or a verified line selector without a quote, whose lines were
-/// located in the source bytes; any other citation stays with its item,
+/// its source as citations name it. Only for current evidence in use with a
+/// verified quote, or a verified line selector without a quote, whose span
+/// was located in the source bytes; any other citation stays with its item,
 /// which states why it is not current.
 pub(crate) fn cite(item: &Value) -> Option<String> {
     use investigation_core::authored_text::quote;
@@ -42,21 +50,16 @@ pub(crate) fn cite(item: &Value) -> Option<String> {
     if !current || item["evidentiary_use"]["state"] != "in_use" {
         return None;
     }
-    let citation = &item["citation"];
-    let state = citation["quote_state"].as_str()?;
-    let (start, end) = (
-        citation["lines"]["start"].as_u64()?,
-        citation["lines"]["end"].as_u64()?,
-    );
-    let title = item["source_title"].as_str()?;
-    let at = if start == end {
-        format!("line {start}")
-    } else {
-        format!("lines {start}-{end}")
-    };
-    match (state, citation["quote"].as_str()) {
-        ("verified", Some(exact)) => Some(format!("{} {at} {}", quote(title), quote(exact))),
-        ("not_applicable", None) => Some(format!("{} {at}", quote(title))),
+    let citation = of_item(item)?;
+    item["source_title"].as_str()?;
+    let at = citation
+        .lines
+        .or(citation.bytes)
+        .and_then(|_| citation.place(Style::Text))?;
+    let source = citation.source_label(Style::Text);
+    match (citation.quote_state.as_str(), citation.quote.as_deref()) {
+        ("verified", Some(exact)) => Some(format!("{source} {at} {}", quote(exact))),
+        ("not_applicable", None) => Some(format!("{source} {at}")),
         _ => None,
     }
 }
@@ -68,92 +71,104 @@ pub(crate) fn section(evidence: &[Value]) -> Vec<Value> {
     evidence
         .iter()
         .filter_map(|item| {
-            Some(json!({
+            let span = &item["citation"];
+            let mut entry = json!({
                 "observation": item["id"].clone(),
-                "lines": item["citation"]["lines"].clone(),
+                "lines": span["lines"].clone(),
                 "cite": cite(item)?,
                 "content_trust": "untrusted_evidence",
-            }))
+            });
+            if span["bytes"].is_object() {
+                entry["bytes"] = span["bytes"].clone();
+            }
+            Some(entry)
         })
         .collect()
 }
 
-/// The citation of every Observation `brief` can list, keyed by its ID.
+/// The brief `citation` of every Observation `brief` can list, keyed by its
+/// ID.
 pub(crate) fn citations(
     store: &Store,
     replay: &CaseReplay,
     today: Option<&State>,
 ) -> BTreeMap<Id, Value> {
     let state = &replay.state;
-    let classification = today.unwrap_or(state);
-    let classifier = Classifier::new(classification);
+    let classifier = Classifier::new(today.unwrap_or(state));
     let policy = AudiencePolicy::default();
-    let bodies: Vec<(Id, ObservationBody)> = brief_select::evidence(state)
+    let ids: Vec<Id> = brief_select::evidence(state)
         .into_iter()
         .filter(|record| record.header.id.kind() == Kind::Observation)
         .filter(|record| may_cite(&record.body))
         .filter(|record| classifier.may_show(record, Field::Content, &policy))
-        .filter_map(|record| {
-            ObservationBody::from_stored(&record.body)
-                .ok()
-                .map(|body| (record.header.id, body))
-        })
+        .map(|record| record.header.id)
         .collect();
-    let spans: Vec<(Id, CitedSpan<'_>)> = bodies
-        .iter()
-        .filter_map(|(id, body)| match &body.basis {
-            ObservationBasis::Source {
-                artifact_ref,
-                selector,
-                text_quote,
-            } => Some((
-                *id,
-                CitedSpan {
-                    artifact: *artifact_ref,
-                    selector,
-                    quote: text_quote,
-                },
-            )),
-            ObservationBasis::Assertion { .. } => None,
-        })
-        .collect();
-    let mut lines = store.cited_lines(state, classification, &spans);
-    let mut out = BTreeMap::new();
-    for (id, span) in spans {
-        let Some(located) = lines.remove(&id) else {
-            continue;
-        };
-        let mut citation = Map::new();
-        match located {
-            CitedLines::Located { start, end } => {
-                citation.insert("lines".into(), json!({"start":start,"end":end}));
-            }
-            CitedLines::NotLocated(reason) => {
-                citation.insert("lines_unavailable".into(), json!(reason));
-            }
-            CitedLines::NotApplicable => {}
-        }
-        let quote = span
-            .quote
-            .exact
-            .as_deref()
-            .filter(|exact| !exact.is_empty());
-        if quote.is_none() && !citation.contains_key("lines") {
-            // Nothing to cite by line or by quote.
-            continue;
-        }
-        if let Some(exact) = quote {
-            citation.insert("quote".into(), json!(exact));
-        }
-        citation.insert("quote_state".into(), json!(span.quote.state));
-        out.insert(id, Value::Object(citation));
+    if ids.is_empty() {
+        return BTreeMap::new();
     }
-    out
+    investigation_render::citation::citations(store, state, today, Some(&ids))
+        .into_iter()
+        // Nothing to cite by line or by quote.
+        .filter(|(_, citation)| {
+            citation.quote.is_some() || citation.lines.is_some() || citation.bytes.is_some()
+        })
+        .map(|(id, citation)| (id, citation.brief_value()))
+        .collect()
 }
 
-/// Whether a stored Observation body can have a citation: a source basis
-/// with a recorded quote or a line selector. Checked before the body is
-/// decoded, so a case of unquoted measurements costs no decoding.
+/// The citation of one Observation that `show` and `explain` print, with
+/// the ID `source read` takes for its lines; `None` for any other record,
+/// an attributed assertion, or content the default audience may not see.
+pub(crate) fn of_record(
+    store: &Store,
+    state: &State,
+    today: Option<&State>,
+    record: &Record,
+) -> Option<Citation> {
+    if record.header.id.kind() != Kind::Observation || record.body["basis"]["kind"] != "source" {
+        return None;
+    }
+    let classifier = Classifier::new(today.unwrap_or(state));
+    if !classifier.may_show(record, Field::Content, &AudiencePolicy::default()) {
+        return None;
+    }
+    let ids = [record.header.id];
+    let mut citation = investigation_render::citation::citations(store, state, today, Some(&ids))
+        .remove(&record.header.id)?;
+    citation.read_id = read_id(state, &citation);
+    Some(citation)
+}
+
+/// The ID `source read` takes to print a citation's lines: the source when
+/// `source read SRC` reads the cited artifact (or the text derivative a
+/// cited original reads through), so the reader names the file they know;
+/// otherwise the artifact.
+fn read_id(state: &State, citation: &Citation) -> Option<String> {
+    let artifact = citation.artifact.clone()?;
+    let Some(source) = citation.source.as_ref() else {
+        return Some(artifact);
+    };
+    let Ok(read) = crate::shortcuts::resolve_text_artifact(&source.id, state) else {
+        return Some(artifact);
+    };
+    let reads_it = read.to_string() == artifact
+        || state.current(read).is_some_and(|derivative| {
+            derivative.body["transforms"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|transform| transform["input"]["id"].as_str() == Some(artifact.as_str()))
+        });
+    Some(if reads_it {
+        source.id.clone()
+    } else {
+        artifact
+    })
+}
+
+/// Whether a stored Observation body can have a brief citation: a source
+/// basis with a recorded quote or a line selector. Checked before the body
+/// is decoded, so a case of unquoted measurements costs no decoding.
 fn may_cite(body: &Value) -> bool {
     let basis = &body["basis"];
     basis["kind"] == "source"
@@ -161,26 +176,34 @@ fn may_cite(body: &Value) -> bool {
             || basis["selector"]["selector"]["type"] == "text_lines")
 }
 
-/// The text lines of one citation: the state and location, then the quote.
+/// The text lines `show` prints for a citation: what it cites, in plain
+/// words, then the read that prints the cited lines, when one can run.
+pub(crate) fn show_lines(citation: &Citation, read_prefix: &[String]) -> Vec<String> {
+    let mut out = vec![format!("cites {}", citation.cite(Style::Text))];
+    if let Some(args) = citation.read_args() {
+        let mut argv = read_prefix.to_vec();
+        argv.extend(args);
+        out.push(format!("read: {}", crate::display_argv(&argv)));
+    }
+    out
+}
+
+/// The text lines of one brief citation: the state and location, then the
+/// quote.
 pub(crate) fn text_lines(item: &Value) -> Vec<String> {
     use investigation_core::authored_text::{AUTHORED_DATA, UNTRUSTED_EVIDENCE, quoted};
-    let citation = &item["citation"];
-    if !citation.is_object() {
+    let Some(citation) = of_item(item) else {
         return Vec::new();
-    }
+    };
     let mut head = vec!["citation".to_owned()];
-    let state = citation["quote_state"].as_str().unwrap_or("unknown");
-    if citation.get("quote").is_some() || state != "not_applicable" {
+    let state = citation.quote_state.as_str();
+    if citation.quote.is_some() || state != "not_applicable" {
         head.push(format!("quote {state}"));
     }
-    match (
-        citation["lines"]["start"].as_u64(),
-        citation["lines"]["end"].as_u64(),
-    ) {
-        (Some(start), Some(end)) if start == end => head.push(format!("line {start}")),
-        (Some(start), Some(end)) => head.push(format!("lines {start}-{end}")),
-        _ => {
-            if let Some(reason) = citation["lines_unavailable"].as_str() {
+    match citation.lines.or(citation.bytes) {
+        Some(_) => head.extend(citation.place(Style::Text)),
+        None => {
+            if let Some(reason) = &citation.lines_unavailable {
                 head.push(format!("line not located: {reason}"));
             }
         }
@@ -200,9 +223,14 @@ pub(crate) fn text_lines(item: &Value) -> Vec<String> {
     {
         head.push(format!("use {usage}"));
     }
-    // The source to cite is the item's own source title.
-    if let Some(source) = item["source_title"].as_str() {
-        head.push(quoted("source", AUTHORED_DATA, source));
+    // The source to cite: the item's own source title, or standard input
+    // and a name two sources share, by ID.
+    if let Some(source) = citation.source.as_ref() {
+        if source.standard_input || source.disambiguate {
+            head.push(format!("source {}", citation.source_label(Style::Text)));
+        } else {
+            head.push(quoted("source", AUTHORED_DATA, &source.name));
+        }
     }
     let mut out = vec![
         head.into_iter()
@@ -210,7 +238,7 @@ pub(crate) fn text_lines(item: &Value) -> Vec<String> {
             .collect::<Vec<_>>()
             .join("  "),
     ];
-    if let Some(quote) = citation["quote"].as_str() {
+    if let Some(quote) = &citation.quote {
         out.push(quoted("quote", UNTRUSTED_EVIDENCE, quote));
     }
     out

@@ -47,6 +47,7 @@ use serde_json::Value;
 
 use super::{ExportInput, Omission, Omitted, dependent_rule};
 use crate::{
+    citation::Style,
     evidence::{EXCERPT_CHARS, EXCERPT_LINES, bounded_excerpt, prose},
     note::{text_at, value_at, wire_word},
     records::{effective_word, lifecycle, refs, reviews::freshness_word, scalar_word, token, wire},
@@ -406,22 +407,8 @@ impl<'i, 'a> Report<'i, 'a> {
             parts.push(format!("value {} {}", code(value.as_str()), code(unit)));
         }
         match &body.basis {
-            ObservationBasis::Source {
-                artifact_ref,
-                selector,
-                text_quote,
-            } => {
-                let mut cite = format!("selector {}", code(&wire_word(&selector.selector)));
-                if self.shown(artifact_ref.id).is_some() {
-                    let _ = write!(
-                        cite,
-                        " on {} revision {}",
-                        code(&artifact_ref.id.to_string()),
-                        artifact_ref.revision
-                    );
-                }
-                let _ = write!(cite, ", quote {}", code(&wire_word(&text_quote.state)));
-                parts.push(cite);
+            ObservationBasis::Source { .. } => {
+                parts.push(format!("cites {}", self.cite(record)));
             }
             ObservationBasis::Assertion { .. } => {
                 parts.push("attributed assertion, not source-backed".to_owned());
@@ -430,8 +417,17 @@ impl<'i, 'a> Report<'i, 'a> {
         format!("; {}", parts.join("; "))
     }
 
-    /// One observation: standing, value, citation by source and selector
-    /// with quote state, a bounded inert excerpt, and its limits.
+    /// How an included source-backed observation cites its source, as this
+    /// audience may see it: `` `pool.log` lines 1–2 (quote verified) ``.
+    fn cite(&self, record: &Record) -> String {
+        self.input.citation(record).map_or_else(
+            || "the cited source".to_owned(),
+            |citation| citation.cite(Style::Markdown),
+        )
+    }
+
+    /// One observation: standing, value, citation by source file and lines
+    /// with the quote state, a bounded inert excerpt, and its limits.
     pub fn observation(&mut self, indent: &str, record: &Record) {
         let body = observation_body(record);
         let mut detail = String::new();
@@ -479,14 +475,15 @@ impl<'i, 'a> Report<'i, 'a> {
         match &body.basis {
             ObservationBasis::Source {
                 artifact_ref,
-                selector,
                 text_quote,
+                ..
             } => {
-                let mut cite = format!("{inner}- Cites ");
+                // The file and lines first; the records behind them after.
+                let mut cite = format!("{inner}- Cites {}", self.cite(record));
                 if self.shown(artifact_ref.id).is_some() {
                     let _ = write!(
                         cite,
-                        "{} revision {}",
+                        "; artifact {} revision {}",
                         code(&artifact_ref.id.to_string()),
                         artifact_ref.revision
                     );
@@ -496,22 +493,13 @@ impl<'i, 'a> Report<'i, 'a> {
                     {
                         let _ = write!(
                             cite,
-                            " from source {} revision {}",
+                            " of source {} revision {}",
                             code(&source.id.to_string()),
                             source.revision
                         );
                     }
-                    cite.push_str(", ");
-                } else {
-                    cite.push_str("its retained artifact, ");
                 }
-                let _ = writeln!(
-                    self.out,
-                    "{cite}selector {} with validation {}, quote state {}",
-                    code(&wire_word(&selector.selector)),
-                    code(&wire_word(&selector.validation)),
-                    code(&wire_word(&text_quote.state))
-                );
+                let _ = writeln!(self.out, "{cite}");
                 match text_quote
                     .exact
                     .as_deref()
@@ -529,7 +517,7 @@ impl<'i, 'a> Report<'i, 'a> {
                             let _ = writeln!(
                                 self.out,
                                 "\n{inner}  Excerpt cut at {EXCERPT_CHARS} characters or \
-                                 {EXCERPT_LINES} lines; the selector names the full span."
+                                 {EXCERPT_LINES} lines; the citation names the full span."
                             );
                         }
                         self.out.push('\n');
@@ -537,7 +525,7 @@ impl<'i, 'a> Report<'i, 'a> {
                     None => {
                         let _ = writeln!(
                             self.out,
-                            "{inner}- No quoted text is recorded; the selector names the exact bytes."
+                            "{inner}- No quoted text is recorded; the citation names the exact bytes."
                         );
                     }
                 }
