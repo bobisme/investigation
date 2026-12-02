@@ -34,6 +34,8 @@ use investigation_core::{
 use investigation_store::Store;
 use serde_json::{Value, json};
 
+mod parts;
+
 use crate::{
     Global, Output, read_input, receipt_output,
     selection::{select_actor, select_case},
@@ -57,6 +59,10 @@ const CREATES: &[(&str, Kind)] = &[
     ("decision.propose", Kind::Decision),
     ("annotation.add", Kind::Annotation),
     ("question.create", Kind::Question),
+    // A close in the same batch cites it as `@LABEL` (bn-1ane).
+    ("retrospective.record", Kind::Retrospective),
+    // A validation in the same batch cites it as `@LABEL` (bn-1ane).
+    ("review.submit", Kind::Review),
 ];
 
 /// Root options a line may repeat from a single command; the batch's own
@@ -91,10 +97,16 @@ with one receipt; a refused line, and any line that names its item, is listed
 with its repair. A conclusion, decision, disposition or acceptance waits until
 no line is refused. Resend only the lines listed: written items keep their labels.
 A line that names a record an earlier line revises (dispose, amend) reads it at
-that new revision, and is held back with that line if it is refused.
+that new revision, and is held back with that line if it is refused. A line that
+revises or reviews a record an earlier line creates, or reviews one it revises,
+needs that line committed: the batch then runs as ordered transactions, each
+whole or not at all, and its receipt lists them. A refused part stops the batch;
+resend it fixed with the same --command-id and the committed parts replay.
+review submit and retrospective record lines take a label (v1:, r1:) that
+conclusion validate --review @v1 and case close --retrospective-ref @r1 cite.
 A batch that wrote some lines and not others exits 8; its JSON lists each line
 not written in refused_lines (line, label, command, reason, resend).
---atomic writes nothing unless every line is valid.
+--atomic writes nothing unless every line is valid, in one transaction.
 source add lines retain their files first, each in its own commit; later
 lines and later batches name the new Source as @LABEL. When the other lines
 are refused, the receipt lists the Sources added; resend the batch fixed and
@@ -126,6 +138,7 @@ Examples:
   investigation --workspace ./casework batch writes.txt --dry-run";
 
 /// One command line of the batch.
+#[derive(Clone)]
 struct Line {
     /// Its 1-based number among the command lines, for `@N`.
     number: usize,
@@ -153,7 +166,6 @@ pub(crate) fn run(
     let case = select_case(store, global.case.as_deref())?;
     let generated = command_id.is_none();
     let command_id = command_id.unwrap_or_else(shortcuts::generated_command_id);
-    let earlier = shortcuts::earlier_commit(store, &actor, &command_id, generated)?;
     // `source add` lines retain their files first, each its own commit; the
     // rest of the batch then names each new Source by its ID (bn-2k5b).
     let preview = store.is_dry_run();
@@ -205,9 +217,79 @@ pub(crate) fn run(
             investigation_store::test_pause::BATCH_SOURCES_COMMITTED,
         );
     }
+    let context = PartContext {
+        global,
+        case,
+        actor: &actor,
+        command_id: command_id.clone(),
+        generated,
+        print_envelope,
+        announce,
+        atomic,
+        preview,
+        sources_written,
+        planned,
+        earlier_lines: BTreeMap::new(),
+    };
+    // A line that revises or reviews what an earlier line of this batch
+    // writes needs that write committed first: the batch then runs as
+    // ordered transactions, one per part (bn-1ane, ADR 0032).
+    let parts = parts::split(store, case, &lines);
+    if parts.len() == 1 {
+        return write_part(store, context, lines, sources, layout_warnings);
+    }
+    parts::run(store, context, parts, lines, sources, layout_warnings)
+}
+
+/// What one transaction of a batch needs besides its lines.
+pub(crate) struct PartContext<'a> {
+    global: &'a Global,
+    case: Id,
+    actor: &'a investigation_core::header::Actor,
+    /// The transaction's command ID: the batch's, or `COMMAND_ID.part-N`.
+    command_id: String,
+    generated: bool,
+    print_envelope: bool,
+    announce: bool,
+    atomic: bool,
+    preview: bool,
+    /// Whether the batch's `source add` lines committed before this.
+    sources_written: bool,
+    planned: BTreeSet<String>,
+    /// `@N` of the lines earlier parts of the batch committed, by line
+    /// number, with the item each created.
+    earlier_lines: BTreeMap<String, Id>,
+}
+
+/// Write `lines` as one transaction and build its receipt: the whole batch,
+/// or one part of a batch that runs in parts.
+fn write_part(
+    store: &mut Store,
+    context: PartContext<'_>,
+    lines: Vec<Line>,
+    sources: Vec<AddedSource>,
+    layout_warnings: Vec<String>,
+) -> Result<Output, Failure> {
+    let PartContext {
+        global,
+        case,
+        actor,
+        command_id,
+        generated,
+        print_envelope,
+        announce,
+        atomic,
+        preview,
+        sources_written,
+        planned,
+        earlier_lines,
+    } = context;
+    let earlier = shortcuts::earlier_commit(store, actor, &command_id, generated)?;
     // Labels of the case's earlier batches; a later one shadows an earlier.
+    let mut committed = shortcuts::case_labels(&store.case(case)?);
+    committed.extend(earlier_lines);
     let batch = BatchRefs {
-        committed: shortcuts::case_labels(&store.case(case)?),
+        committed,
         ..BatchRefs::default()
     };
     let catalog = standard_catalog();
@@ -218,6 +300,8 @@ pub(crate) fn run(
     let mut line_of: Vec<usize> = Vec::new();
     let mut question_wording = None;
     let mut notes_on_case = Vec::new();
+    // What a line filled in for the caller (bn-1ane), for the receipt.
+    let mut line_notes: Vec<String> = Vec::new();
     let mut refusals: Vec<ErrorDetail> = Vec::new();
     // Each refused line, structured, for a partial batch's `refused_lines`.
     let mut refused: Vec<Value> = Vec::new();
@@ -351,10 +435,40 @@ pub(crate) fn run(
                 batch.revised.borrow_mut().insert(id, revision);
                 revisers.insert(id, (revision, line.number));
             }
-            for precondition in built.preconditions {
+            let mut line_preconditions = built.preconditions;
+            // Validation on a review this batch submits: that review's read
+            // set and the conclusion (bn-1ane).
+            if operation == "conclusion.validate"
+                && let Some(alias) = built.payload["review_ref"]["client_ref"].as_str()
+                && let Some(review) = operations
+                    .iter()
+                    .find(|operation| operation.client_ref.as_deref() == Some(alias))
+            {
+                line_preconditions.extend(shortcuts::same_batch_validation_preconditions(
+                    store,
+                    case,
+                    &built.payload,
+                    &review.payload,
+                )?);
+            }
+            for precondition in line_preconditions {
                 if !preconditions.contains(&precondition) {
                     preconditions.push(precondition);
                 }
+            }
+            for note in built.notes {
+                line_notes.push(format!("Line {}: {note}", line.number));
+            }
+            // `case close --answer`: the question's resolution first, in the
+            // same transaction (bn-1ane).
+            if let Some(resolve) = built.resolve {
+                operations.push(Operation {
+                    op: "question.resolve".to_owned(),
+                    client_ref: None,
+                    payload: resolve,
+                    extensions: None,
+                });
+                line_of.push(line.number);
             }
             operations.push(Operation {
                 op: operation.to_owned(),
@@ -459,7 +573,7 @@ pub(crate) fn run(
             Ok(receipt) => break receipt,
             Err(failure) => failure,
         };
-        let failure = shortcuts::validity_repair(store, failure, &envelope, &actor);
+        let failure = shortcuts::validity_repair(store, failure, &envelope, actor);
         let failure = with_workspace_repair(store.workspace(), failure);
         let (failure, entries) = by_line(failure, &line_of, &lines);
         attempts += 1;
@@ -550,6 +664,7 @@ pub(crate) fn run(
             "Line {number}: --on was omitted, so the note is on the case {case}."
         ));
     }
+    receipt.warnings.extend(line_notes);
     // What each written conclusion leaves unaddressed (ADR 0029).
     // A dry run reads the state its plan would leave (bn-28yx).
     let after = store.state_after_write(case)?;
@@ -602,8 +717,9 @@ pub(crate) fn run(
     let finishing = if partial {
         None
     } else {
-        let state = &store.case(case)?.state;
-        investigation_core::finishing::case_finishing_steps(state, case)?
+        // A dry run's is the step after its plan, as its case state is
+        // (bn-1ane).
+        investigation_core::finishing::case_finishing_steps(&after, case)?
             .next_step()
             .cloned()
     };
@@ -1650,12 +1766,26 @@ fn parse_shortcut(
                 return Err(failure);
             }
             let rendered = error.render().to_string();
-            let first = rendered
+            let mut first = rendered
                 .lines()
                 .find(|line| !line.trim().is_empty())
                 .unwrap_or("the line does not parse")
                 .trim_start_matches("error: ")
                 .to_owned();
+            // The flags a line leaves out are listed below that line
+            // (bn-1ane): name them.
+            if first.ends_with("were not provided:") {
+                let missing: Vec<&str> = rendered
+                    .lines()
+                    .skip_while(|line| !line.ends_with("were not provided:"))
+                    .skip(1)
+                    .take_while(|line| line.starts_with("  "))
+                    .map(str::trim)
+                    .collect();
+                if !missing.is_empty() {
+                    first = format!("{first} {}", missing.join(" "));
+                }
+            }
             return Err(Failure::new(ErrorCode::InvalidInput, first));
         }
     };

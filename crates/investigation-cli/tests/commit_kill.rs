@@ -41,7 +41,7 @@ use std::{
 use investigation_core::identity::{Id, Kind};
 use investigation_store::{
     Store, Workspace,
-    test_pause::{BATCH_SOURCES_COMMITTED, PAUSE_COMMIT, PAUSE_READY},
+    test_pause::{BATCH_PART_COMMITTED, BATCH_SOURCES_COMMITTED, PAUSE_COMMIT, PAUSE_READY},
 };
 use serde_json::{Value, json};
 
@@ -364,6 +364,104 @@ fn a_batch_killed_after_its_sources_lists_them_and_its_resend_commits_once() {
     let (exit, found) = inv(&workspace, &["receipt", "killed", "--actor", ACTOR]);
     assert_eq!(exit, 0, "{found:#}");
     assert_eq!(found["result"], "committed", "{found:#}");
+}
+
+/// bn-1ane: the pool case's finishing batch runs as four transactions. A
+/// kill after each part leaves the parts before it committed and the case
+/// open, never read as closed; the same batch resent with its command ID
+/// replays the committed parts by their command IDs, commits the rest once
+/// and closes the case.
+#[test]
+fn a_batch_in_parts_killed_between_parts_stays_open_and_its_resend_finishes_once() {
+    const POOL: &str = "12:00:01 pool: checkout conn-7 for job 41\n\
+                        12:00:01 job 41: awaiting callback\n\
+                        12:00:31 pool: wait timeout, 0 free connections\n\
+                        12:00:45 job 41: callback received, conn-7 released\n";
+    let finish = b"c1: conclusion add 'The callback wait held the connection' --support @o1 \
+        --support @o2 --support @o3 --scope 'This log' --caveat 'One log' --confirms @h1 --rules-out @h2\n\
+        hypothesis dispose @h2 --lifecycle rejected_within_scope --reason 'conn-7 came back'\n\
+        conclusion request-review @c1\n\
+        v1: review submit @c1 --verdict supports --method 'Re-read the log' --isolation same_session_self_review\n\
+        conclusion validate @c1 --review @v1\n\
+        r1: retrospective record --method Tracing --worked 'Read it' --none-misled 'Nothing did' \
+        --residual 'One log' --costs Minutes --no-lesson-reason 'One log'\n\
+        case close --outcome answered --answer 'The callback wait' --reason Settled --retrospective-ref @r1\n";
+    let root = tempfile::tempdir().unwrap();
+    for boundary in 1..=3 {
+        let point = format!("{BATCH_PART_COMMITTED}_{boundary}");
+        let workspace = workspace(root.path(), &point);
+        fs::write(workspace.join("pool.log"), POOL).unwrap();
+        let (exit, started) = inv(
+            &workspace,
+            &[
+                "start",
+                "What held the connection?",
+                "--attach",
+                "pool.log",
+                "--actor",
+                ACTOR,
+            ],
+        );
+        assert_eq!(exit, 0, "{started:#}");
+        let case = started["created"][0]["id"].as_str().unwrap().to_owned();
+        let (exit, sources) = inv(&workspace, &["source", "list"]);
+        assert_eq!(exit, 0, "{sources:#}");
+        let source = sources["sources"][0]["id"].as_str().unwrap().to_owned();
+        let evidence = format!(
+            "o1: observation add 'Job 41 held conn-7' --source {source} --lines 1-2\n\
+             o2: observation add 'The pool ran out' --source {source} --lines 3\n\
+             o3: observation add 'conn-7 came back on the callback' --source {source} --lines 4\n\
+             h1: hypothesis add 'The callback wait held the only connection' --falsifier 'A free connection'\n\
+             h2: hypothesis add 'A leak elsewhere exhausted the pool'\n\
+             assessment add @h1 --relation supports --evidence @o1 --evidence @o2 --evidence @o3 --reason 'Held'\n\
+             assessment add @h2 --relation contradicts --evidence @o3 --reason 'Nothing leaked'\n"
+        );
+        let (exit, receipt) = inv_with(
+            &workspace,
+            &["--actor", ACTOR, "batch", "-"],
+            evidence.as_bytes(),
+        );
+        assert_eq!(exit, 0, "{receipt:#}");
+
+        let args = ["--actor", ACTOR, "batch", "-", "--command-id", "parts"];
+        let before = events(&workspace).len();
+        kill_at(&workspace, &args, Some(finish), &point);
+        assert_checked(&workspace, &point, true);
+        assert_eq!(events(&workspace).len(), before + boundary, "{point}");
+        let (closed, cited, retrospectives) = closure(&workspace, &case);
+        assert!(!closed, "{point}");
+        assert_eq!(cited, None, "{point}");
+        assert!(retrospectives.is_empty(), "{point}");
+        for part in 1..=4 {
+            let key = if part == 1 {
+                "parts".to_owned()
+            } else {
+                format!("parts.part-{part}")
+            };
+            assert_eq!(
+                lookup(&workspace, &key, &point).is_some(),
+                part <= boundary,
+                "{point}: {key}"
+            );
+        }
+
+        let (exit, resent) = inv_with(&workspace, &args, finish);
+        assert_eq!(exit, 0, "{point}: {resent:#}");
+        let replayed: Vec<bool> = resent["parts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|part| part["replayed"].as_bool().unwrap())
+            .collect();
+        let expected: Vec<bool> = (1..=4).map(|part| part <= boundary).collect();
+        assert_eq!(replayed, expected, "{point}");
+        assert_eq!(events(&workspace).len(), before + 4, "{point}");
+        let (closed, cited, retrospectives) = closure(&workspace, &case);
+        assert!(closed, "{point}");
+        assert_eq!(retrospectives.len(), 1, "{point}");
+        assert_eq!(cited, Some(retrospectives[0]), "{point}");
+        assert_checked(&workspace, &point, false);
+    }
 }
 
 /// A measured case with one failed Run, and its closure batch.

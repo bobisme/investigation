@@ -218,7 +218,8 @@ fn draft_digest_is_a_snapshot_bound_read_that_grounds_the_recorded_account() {
     let message = unnamed["error"]["message"].as_str().unwrap();
     assert!(
         message.contains("--retrospective-ref RETRO_ID")
-            && message.contains("--retrospective-waived"),
+            && message.contains(&format!("It is material because Run {run_id} failed"))
+            && !message.contains("--retrospective-waived"),
         "{unnamed:#}"
     );
     let refused = close(run_id, 3);

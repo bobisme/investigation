@@ -16,7 +16,9 @@ use crate::{
     input,
     pack_policy::{self, Gate, Subject},
     retrospective_digest::draft_argv,
-    retrospective_ops::{check_retrospective, material_revisions, retrospective_failure},
+    retrospective_ops::{
+        check_retrospective, material_reasons, material_revisions, retrospective_failure,
+    },
     state::{OperationContext, Record, State},
     wire::{ErrorCode, Failure},
 };
@@ -219,6 +221,7 @@ fn close(payload: CaseClose, context: &mut OperationContext<'_>) -> Result<(), F
                 case,
                 &triggers,
                 &pack_triggers,
+                payload.retrospective_waived.is_some(),
             ));
         }
         let path = match blocker {
@@ -454,7 +457,25 @@ fn retrospective_required(
     case: Id,
     triggers: &[RevisionRef],
     pack_triggers: &[Value],
+    waived: bool,
 ) -> Failure {
+    // Why the case is material, in words (bn-1ane): a refused waiver says
+    // which records made it so, not only that it is.
+    let reasons = material_reasons(context.state(), triggers);
+    let because = match reasons.as_slice() {
+        [] if pack_triggers.is_empty() => String::new(),
+        [] => " A pinned pack's closure trigger makes it material (expected).".to_owned(),
+        [one] => format!(" It is material because {one}."),
+        [first, rest @ ..] => format!(
+            " It is material because {first}, and {} more listed in actual.",
+            rest.len().min(MAX_LISTED_TRIGGERS - 1)
+        ),
+    };
+    let refused_waiver = if waived {
+        "retrospective_waived is refused: a material case cannot waive its Retrospective."
+    } else {
+        "A material case needs retrospective_ref."
+    };
     let recorded = context
         .records()
         .filter(|record| {
@@ -477,9 +498,8 @@ fn retrospective_required(
             retrospective_failure(
                 ErrorCode::RetrospectiveRequired,
                 &format!(
-                    "A material case needs retrospective_ref. This transaction records \
-                     Retrospective {} in an earlier operation: cite it as \
-                     \"retrospective_ref\": {cite}.",
+                    "{refused_waiver}{because} This transaction records Retrospective {} in an \
+                     earlier operation: cite it as \"retrospective_ref\": {cite}.",
                     retrospective.id
                 ),
             )
@@ -488,9 +508,10 @@ fn retrospective_required(
         None => retrospective_failure(
             ErrorCode::RetrospectiveRequired,
             &format!(
-                "A material case needs retrospective_ref: a current Retrospective's ID, or the \
-                 client_ref of a retrospective.record earlier in this transaction. The case has \
-                 {count} material revision(s){}; the repair drafts a Retrospective.",
+                "{refused_waiver}{because} Cite a current Retrospective's ID as \
+                 retrospective_ref, or the client_ref of a retrospective.record earlier in this \
+                 transaction. The case has {count} material revision(s){}; the repair drafts a \
+                 Retrospective.",
                 if count > MAX_LISTED_TRIGGERS {
                     format!(", the first {MAX_LISTED_TRIGGERS} in actual")
                 } else {

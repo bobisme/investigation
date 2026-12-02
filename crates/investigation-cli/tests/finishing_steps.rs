@@ -320,12 +320,13 @@ fn next_walks_the_pool_case_from_its_conclusion_to_its_close() {
             (RIVALS.into(), true),
             (CANDIDATE.into(), false),
             (QUESTION.into(), false),
+            (RETROSPECTIVE.into(), false),
             (CLOSE.into(), false)
         ]
     );
     assert!(
         next.text
-            .contains("Finishing: 4 steps between this case and a final answer:")
+            .contains("Finishing: 5 steps between this case and a final answer:")
     );
     follow(
         cwd,
@@ -465,6 +466,7 @@ fn an_answer_without_rivals_is_reviewed_resolved_and_closed() {
             (WOULD_CHANGE.into(), true),
             (CANDIDATE.into(), true),
             (QUESTION.into(), false),
+            (RETROSPECTIVE.into(), false),
             (CLOSE.into(), false)
         ]
     );
@@ -620,6 +622,7 @@ fn the_finishing_steps_json_is_ordered_and_complete() {
             "alternative_open",
             "answer_not_reviewed",
             "question_open",
+            "retrospective_missing",
             "case_not_closed"
         ]
     );

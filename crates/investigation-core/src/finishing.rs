@@ -204,6 +204,39 @@ impl FinishingSteps {
     }
 }
 
+/// The current assessments that contradict `hypothesis`, and the evidence
+/// they cite, each record once at its current revision (bn-1ane): what
+/// `hypothesis dispose --lifecycle rejected_within_scope` cites when the
+/// caller names no evidence. Retracted and superseded assessments do not
+/// count, as the finishing step reads them.
+pub fn contradicting_evidence(
+    state: &State,
+    hypothesis: Id,
+) -> (Vec<RevisionRef>, Vec<RevisionRef>) {
+    let mut assessments = Vec::new();
+    let mut evidence: Vec<RevisionRef> = Vec::new();
+    for assessment in state.records() {
+        if assessment.header.id.kind() != Kind::Assessment
+            || status_of(assessment) != "current"
+            || is_retracted(&assessment.body)
+            || exact_ref(field(&assessment.body, "subject_ref"))
+                .is_none_or(|subject| subject.id != hypothesis)
+            || field(&assessment.body, "relation").and_then(Value::as_str) != Some("contradicts")
+        {
+            continue;
+        }
+        assessments.push(assessment.reference());
+        for cited in refs_of(&assessment.body, "evidence_refs") {
+            if let Some(current) = state.current(cited.id)
+                && !evidence.iter().any(|seen| seen.id == cited.id)
+            {
+                evidence.push(current.reference());
+            }
+        }
+    }
+    (assessments, evidence)
+}
+
 /// The finishing steps of `case_id` in `state`. `gaps` is the case's gap
 /// inventory from the same state: steps that existing rules already report
 /// (an answer that needs review, a disputed one, an accepted choice with an
@@ -343,8 +376,10 @@ const TEXT: &str = "TEXT";
 const WHY: &str = "WHY";
 const VERDICT: &str = "VERDICT";
 const ISOLATION: &str = "ISOLATION";
-const REV_ID: &str = "REV_ID";
-const RETRO_ID: &str = "RETRO_ID";
+/// The review a later command of the same step cites.
+pub const REV_ID: &str = "REV_ID";
+/// The retrospective the close cites.
+pub const RETRO_ID: &str = "RETRO_ID";
 const NAME: &str = "NAME";
 const DISPOSITION: &str = "DISPOSITION";
 
@@ -1267,8 +1302,13 @@ impl Case<'_> {
             None
         };
         let closable = before_close.is_none() && inquiries.is_empty();
-        let material =
+        // An answer still to be reviewed and validated or accepted makes the
+        // case material when it is (bn-1ane): the plan asks for the account
+        // now, so a close planned after the review does not offer a waiver
+        // the core will refuse.
+        let material_now =
             !crate::retrospective_ops::material_revisions(self.state, case_id).is_empty();
+        let material = material_now || pending(FinishingStepKind::AnswerNotReviewed);
         let retrospective = self
             .records
             .iter()
@@ -1297,9 +1337,15 @@ impl Case<'_> {
                 open_inquiries: inquiries.clone(),
                 subject_refs: vec![case_ref],
                 gap_subjects: vec![case_ref],
-                summary: format!(
-                    "Case {case_id} has material work and no current retrospective: take the draft and record the account."
-                ),
+                summary: if material_now {
+                    format!(
+                        "Case {case_id} has material work and no current retrospective: take the draft and record the account."
+                    )
+                } else {
+                    format!(
+                        "Case {case_id} has material work once its answer is validated or accepted, and no current retrospective: then take the draft and record the account."
+                    )
+                },
                 reason: "Every question is resolved and the case records material work, but no current Retrospective records what was tried, what misled and what is still unknown; closing needs one.".into(),
                 operation: "retrospective.record",
                 unresolved: vec![

@@ -214,9 +214,9 @@ fn pool_case_question_is_resolved_with_one_noun_command() {
     );
     assert!(
         refused.contains(&format!(
-            "question resolve {question} --answer ANSWER --evidence {conclusion}"
+            "question resolve {question} --answer TEXT --evidence {conclusion}"
         )),
-        "the repair names the case's question and conclusion: {refused}"
+        "the finishing steps name the case's question and conclusion: {refused}"
     );
     assert_eq!(snapshot(cwd), before, "a refused close writes nothing");
 
@@ -664,8 +664,10 @@ question resolve --answer 'The callback wait held conn-7' --evidence @c1 --evide
 q2: question add 'Why is the pool size one?'
 question resolve @q2 --disposition deferred --reason 'Needs the config'
 ";
-    let repair = "@q2 is created in this batch; question.resolve revises a committed record. \
-                  Run it after the batch, with the ID the batch receipt prints.";
+    // The resolve line revises what the line before it creates, so the batch
+    // needs two transactions (ADR 0032): --atomic refuses it, naming the line.
+    let repair = "line 2: This batch needs 2 transactions, in order: line 2 \
+                  (question resolve @q2 --disposition …) names @q2, which line 1 of this batch creates";
     let before = snapshot(cwd);
     let args = [
         "--workspace",
@@ -687,14 +689,12 @@ question resolve @q2 --disposition deferred --reason 'Needs the config'
         before,
         "a refused --atomic batch writes nothing"
     );
-    // Without --atomic the question line is written and the resolve line is
-    // listed for a later batch, which then resolves it by label.
-    let partial = batch(cwd, lines, 8);
-    assert!(partial.contains(repair), "{partial}");
-    batch(
-        cwd,
-        "question resolve @q2 --disposition deferred --reason 'Needs the config'\n",
-        0,
+    // Without --atomic the batch writes the question, then resolves it by
+    // label in a second transaction.
+    let parts = batch(cwd, lines, 0);
+    assert!(
+        parts.contains("Written as 2 transactions, in order:"),
+        "{parts}"
     );
     let listed = json_of(cwd, &["question", "list"], 0);
     assert_eq!(

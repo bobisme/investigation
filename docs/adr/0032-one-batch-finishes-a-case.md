@@ -1,0 +1,44 @@
+# ADR 0032 – One batch finishes a case, in ordered transactions
+
+Accepted with bn-1ane, 2026-12-01. Builds on the batch of bn-2kek, the source lines of bn-2k5b and bn-b1ei, and the finishing steps of [ADR 0031](0031-next-leads-a-case-from-conclusion-to-close.md). [Parts](../../crates/investigation-cli/src/batch/parts.rs) · [Batch](../../crates/investigation-cli/src/batch.rs) · [Close refusal](../../crates/investigation-cli/src/close_refusal.rs) · [Tests](../../crates/investigation-cli/tests/finish_batch.rs)
+
+**Problem.** A batch that recorded the pool case's conclusion and then tried to finish the case was refused line by line. `conclusion request-review @c1` said that `@c1` is created in this batch, and that the line revises a committed record. `review submit @c1` said that it reviews a committed Conclusion. `r1: retrospective record` said that the operation creates nothing to label, so the close could not cite `@r1`, although the close help promised a batch `@item`. A batch could not finish a case. And `case close` gave its requirements one refusal at a time: first the open question, then the retrospective. The second refusal suggested `--retrospective-waived` even when the caller had already passed it.
+
+**Why the core cannot do it in one transaction.** A revision names the exact revision it replaces (`RevisionRef`). Record IDs are minted at commit from a random source, so a line cannot name a record that an earlier line of the same transaction creates. A review binds to its subject's committed basis: the CLI computes its `read_set` and `basis_digest` from the subject revision in the journal. A retrospective cites the committed process digest. Changing what these bind to would weaken what a review or a retrospective attests. This ADR does not change them.
+
+**Decision.**
+
+1. *The batch runs as ordered transactions when a line needs an earlier line committed.* Before anything is built, the batch finds its split points from the lines' words. A line starts a new part when:
+   - it revises or reviews (`REVISES`, `review submit`) a record that it names as `@NAME`, and an earlier line of the current part creates that record;
+   - it is `review submit` on a record that an earlier line of the current part revises (for example `conclusion request-review C`, then `review submit C`);
+   - it is `retrospective record`, and the current part holds a line other than `question resolve`, because the retrospective cites the committed digest;
+   - it is `case close --answer`, and the current part holds a line other than `question resolve` or `retrospective record`, because the answer cites the committed validated answers.
+
+   Each part is one transaction. It is written whole or not at all, under the batch's command ID (part 1) or `COMMAND_ID.part-N`. A batch with no split point is one part and runs exactly as before. Splitting reads only the words, so a resend finds the same parts.
+
+2. *What the receipt says.* A batch in parts prints `Written as N transactions, in order:`. Each part is listed with its lines, transaction ID, command ID, the reason it starts where it does, the records it wrote and its warnings. Then come the batch's items, the case state and the next finishing step. The JSON adds `parts` (`part`, `lines`, `command_id`, `transaction_id`, `split_because`, `replayed`, `items`, `warnings`), and `items` holds every part's labels.
+
+3. *A refused part stops the batch.* The parts before it stay committed, and their labels work in later lines and batches. The batch exits 8 (as a batch partly written, bn-22op). It prints `Written in parts: K of N committed`, then each committed part, then the refused part with each refusal, and then every line not written. The JSON has `refused_part`, `refusal` and `refused_lines`. The next step it names is to fix the lines and resend the whole batch with the same `--command-id`. A resend replays each committed part by its command ID, without building it again, because later parts changed what it read. The batch then continues at the first part not committed. A part refused as part 1, before anything of the batch's own lines is written, is refused as before, and the refusal says that the later lines were not checked. A kill between parts leaves the parts before it committed and the case open. The close is the last line, so no half-finished state reads as closed. The test pause point is `batch_part_committed_N`.
+
+4. *`--atomic` and `--print-envelope` refuse a batch that needs parts.* Each takes one transaction. The refusal comes before anything is written. Its path is the line that needs the split, and it says why.
+
+5. *A dry run checks part 1.* The later parts read what part 1 commits, so the dry run cannot check them truthfully. It lists their lines as not checked (`unchecked_lines`, the way bn-28yx lists lines that quote a Source it plans), and `parts` gives `count`, `checked: 1` and `split_because`. The dry run's case state and its next finishing step come from the planned state of part 1 (`Store::state_after_write`). Before this change, the next finishing step came from the journal.
+
+6. *Batch items for the finishing records.* `retrospective record` and `review submit` lines take a label (`r1:`, `v1:`). `case close --retrospective-ref @r1` and `conclusion validate C --review @v1` cite them in the same transaction. Only the record a revision targets must be committed. A field that takes a new record may name an item of the batch. `conclusion validate` on a review of the same transaction fills its preconditions from that review's read set.
+
+7. *A same-batch self-review gains nothing.* Its isolation is whatever its flags say, and the receipt shows it. `review submit` gains `--work-kind`, `--prior-involvement` (repeatable; `none` or `unknown`) and `--read-other-reviews`. With `--isolation same_session_self_review` and no flag, each takes the value that the isolation already states: `self_review`; that the same session recorded the subject; and `no` when the subject has no other review, else `unknown`. The finishing batch then prints only the low-independence warning. Other isolations leave an unflagged declaration undeclared, and the receipt warns as before.
+
+8. *Defaults that the record states.* `hypothesis dispose H --lifecycle rejected_within_scope` with no `--evidence` cites the evidence of H's current contradicting assessments, and the receipt says so. With none, the refusal stands. `case close --outcome answered --answer TEXT` resolves the case's only open question in the close's transaction. It cites the case's validated conclusions and accepted decisions, and is refused (with the repair) when there are none.
+
+9. *`case close` lists every step left, at once.* When the core refuses a close (a gate or a missing or stale retrospective), the refusal keeps the core's reason. It then lists the case's finishing steps before the close (ADR 0031), in order, each with its commands and the case's real IDs, and marks the steps that the close itself needs (an open question, the retrospective). After them it prints one batch that takes every step and the close: a review line is labelled `v1:` and its validation cites `@v1`, the retrospective is `r1:` and the close cites `@r1`, and the close keeps the caller's outcome and reason. The JSON puts the steps in `error.expected.finishing_steps` (`position`, `step`, `close_needs`, `summary`, `commands`), the batch in `finishing_batch` and `batch_argv`, and the core's own `expected` in `refusal_expected`. The repair is the first step's first command.
+
+10. *The retrospective step anticipates materiality.* An answer still to be reviewed makes the case material when it is validated, so the finishing list asks for the retrospective from the start. The close it plans cites the retrospective and does not offer a waiver that the core would refuse. This amends ADR 0031 item 2, which asked for the retrospective only once the case was already material.
+
+11. *A refused waiver says why.* When a material case refuses `retrospective_waived`, the message says so, names the records that made the case material (`Conclusion concl-… reached validated (revision 3)`), and no longer suggests the waiver. Only a case with no material work is offered the waiver.
+
+**Consequences.**
+
+- The pool case's finishing batch closes it in one call, as four transactions (`finish_batch.rs`). A kill at each part boundary leaves the case open, and the resend finishes it once (`commit_kill.rs`).
+- A batch in parts is not atomic. Its parts are atomic, and its receipt says so. A caller that needs one transaction sends the parts as separate batches.
+- A resend replays committed parts by command ID and does not compare their lines. An edit to a line of a committed part is not applied on resend. A caller who wants a different write uses a new command ID.
+- The walkthrough's material-close refusal and the finishing lists in the goldens changed once.

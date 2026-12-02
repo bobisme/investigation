@@ -13,7 +13,7 @@
 //!
 //! The points are the commit stages ([`crate::diag::Stage`] names, at the
 //! start of each stage, the first time it is entered),
-//! [`JOURNAL_LINKED`] and [`BATCH_SOURCES_COMMITTED`].
+//! [`JOURNAL_LINKED`], [`BATCH_SOURCES_COMMITTED`] and [`BATCH_PART_COMMITTED`].
 
 /// The commit point to pause at.
 #[doc(hidden)]
@@ -35,6 +35,12 @@ static PAUSED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::ne
 /// transaction has not started (bn-b1ei). The CLI marks it with [`pause_at`].
 #[doc(hidden)]
 pub const BATCH_SOURCES_COMMITTED: &str = "batch_sources_committed";
+
+/// Part N of a batch that runs as ordered transactions is committed and
+/// part N+1 has not started (bn-1ane): the point is this name, `_`, and N,
+/// such as `batch_part_committed_1`. The CLI marks it with [`pause_at`].
+#[doc(hidden)]
+pub const BATCH_PART_COMMITTED: &str = "batch_part_committed";
 
 /// Pause at a point a caller outside the store marks, such as
 /// [`BATCH_SOURCES_COMMITTED`], as [`at`] does at a commit point.

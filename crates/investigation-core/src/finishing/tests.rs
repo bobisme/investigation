@@ -251,6 +251,9 @@ fn a_conclusion_that_leaves_a_rival_open_names_it_and_waits_to_be_reviewed() {
             (FinishingStepKind::AlternativeOpen, true),
             (FinishingStepKind::AnswerNotReviewed, false),
             (FinishingStepKind::QuestionOpen, false),
+            // The answer makes the case material once it is validated, so the
+            // retrospective is listed from the start (ADR 0032 item 10).
+            (FinishingStepKind::RetrospectiveMissing, false),
             (FinishingStepKind::CaseNotClosed, false),
         ]
     );

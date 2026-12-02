@@ -800,6 +800,8 @@ fn run_operation(
         payload,
         question,
         preconditions,
+        resolve,
+        notes,
     } = {
         // A retry of a write that also recorded the case question must send
         // the same transaction again, question first, although that question
@@ -818,6 +820,14 @@ fn run_operation(
             op: "question.create".to_owned(),
             client_ref: Some(NEW_QUESTION.to_owned()),
             payload: question.clone(),
+            extensions: None,
+        });
+    }
+    if let Some(resolve) = resolve {
+        operations.push(Operation {
+            op: "question.resolve".to_owned(),
+            client_ref: None,
+            payload: resolve,
             extensions: None,
         });
     }
@@ -855,6 +865,13 @@ fn run_operation(
         .record(&bytes)
         .map_err(|failure| validity_repair(store, failure, &envelope, actor))
         .map_err(|failure| with_workspace_repair(store.workspace(), failure))
+        .map_err(|failure| match (operation, case_id) {
+            // One refusal lists every step left before the close (bn-1ane).
+            ("case.close", Some(case)) => {
+                crate::close_refusal::with_finishing(store, case, shortcut, failure)
+            }
+            _ => failure,
+        })
         .map_err(|failure| {
             let quote = envelope
                 .pointer(&format!(
@@ -865,6 +882,7 @@ fn run_operation(
             let failure = crate::first_use::explain_quote_failure(failure, quote);
             crate::quote_hint::point_at_nearest_passage(store, &envelope, quote, failure)
         })?;
+    receipt.warnings.extend(notes);
     if operation == "annotation.add" && !shortcut.values.contains_key("on") {
         receipt.warnings.push(format!(
             "--on was omitted, so the note is on the selected case {}.",
@@ -1009,6 +1027,11 @@ pub(crate) struct Built {
     pub(crate) payload: Value,
     pub(crate) question: Option<Value>,
     pub(crate) preconditions: Vec<investigation_core::command::RevisionRef>,
+    /// `case close --answer` (bn-1ane): the `question.resolve` payload the
+    /// close's transaction runs first.
+    pub(crate) resolve: Option<Value>,
+    /// What the command filled in for the caller, for the receipt.
+    pub(crate) notes: Vec<String>,
 }
 
 pub(crate) fn build_operation_payload(
@@ -1019,6 +1042,8 @@ pub(crate) fn build_operation_payload(
     batch: Option<&BatchRefs>,
 ) -> Result<Built, Failure> {
     let mut question = None;
+    let mut resolve = None;
+    let mut notes = Vec::new();
     let mut preconditions = Vec::new();
     let catalog = standard_catalog();
     let mut payload = catalog
@@ -1060,6 +1085,9 @@ pub(crate) fn build_operation_payload(
             operation,
             batch,
         };
+        if operation == "case.close" && shortcut.values.contains_key("answer") {
+            resolve = Some(close_answer(&at)?);
+        }
         if matches!(operation, "case.close" | "case.pause" | "case.reopen") {
             preconditions.push(
                 serde_json::from_value(current_ref(state, case, earlier))
@@ -1237,12 +1265,42 @@ pub(crate) fn build_operation_payload(
                 }
                 json!({"hypothesis_ref": target, "rationale": value(shortcut, "reason"), "replacement": replacement})
             }
-            "hypothesis.disposition" => json!({
-                "hypothesis_ref": at.one("hypothesis", Some(Kind::Hypothesis))?,
-                "lifecycle": value(shortcut, "lifecycle"),
-                "rationale": value(shortcut, "reason"),
-                "evidence_refs": at.many("evidence", None)?,
-            }),
+            "hypothesis.disposition" => {
+                let hypothesis = at.one("hypothesis", Some(Kind::Hypothesis))?;
+                let mut evidence = at.many("evidence", None)?;
+                // Ruled out with no --evidence: cite what the assessments that
+                // contradict it cite, and say so (bn-1ane).
+                if evidence.is_empty()
+                    && value(shortcut, "lifecycle") == "rejected_within_scope"
+                    && let Some(id) = hypothesis["id"]
+                        .as_str()
+                        .and_then(|id| id.parse::<Id>().ok())
+                {
+                    let (assessments, cited) =
+                        investigation_core::finishing::contradicting_evidence(state, id);
+                    if !cited.is_empty() {
+                        let ids = |refs: &[investigation_core::command::RevisionRef]| {
+                            refs.iter()
+                                .map(|reference| reference.id.to_string())
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        };
+                        notes.push(format!(
+                            "--evidence was omitted, so the disposal cites the evidence of the \
+                             assessments that contradict {id} ({}): {}.",
+                            ids(&assessments),
+                            ids(&cited)
+                        ));
+                        evidence = cited.iter().map(|reference| json!(reference)).collect();
+                    }
+                }
+                json!({
+                    "hypothesis_ref": hypothesis,
+                    "lifecycle": value(shortcut, "lifecycle"),
+                    "rationale": value(shortcut, "reason"),
+                    "evidence_refs": evidence,
+                })
+            }
             "option.create" => json!({
                 "description": value(shortcut, "description"),
                 "question_ref": at.question()?,
@@ -1603,7 +1661,71 @@ pub(crate) fn build_operation_payload(
         payload,
         question,
         preconditions,
+        resolve,
+        notes,
     })
+}
+
+/// `case close --answer TEXT` (bn-1ane): resolve the case's only open
+/// question with the answer, citing the case's validated Conclusions and
+/// accepted Decisions, in the close's own transaction.
+fn close_answer(at: &Refs<'_>) -> Result<Value, Failure> {
+    let answer = value(at.shortcut, "answer");
+    if answer.trim().is_empty() {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            "--answer is empty; state the answer.",
+        )
+        .at("--answer"));
+    }
+    if at.shortcut.values.get("outcome").map(String::as_str) != Some("answered") {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            "--answer resolves the case's open question with the answer, so it goes with \
+             --outcome answered.",
+        )
+        .at("--answer"));
+    }
+    let question = at.question_to_resolve().map_err(|mut failure| {
+        if failure.error.path.as_deref() == Some("Q_ID") {
+            failure.error.path = Some("--answer".to_owned());
+            failure.error.message.push_str(
+                " case close --answer resolves only the case's one open question; resolve \
+                 the others with question resolve first.",
+            );
+        }
+        failure
+    })?;
+    let evidence: Vec<Value> = at
+        .state
+        .records()
+        .filter(|record| record.header.case_id == at.case)
+        .filter(|record| match record.header.id.kind() {
+            Kind::Conclusion => record.body["status"] == "validated",
+            Kind::Decision => {
+                record.body["status"] == "accepted" || record.body["lifecycle"] == "accepted"
+            }
+            _ => false,
+        })
+        .map(|record| json!(record.reference()))
+        .collect();
+    if evidence.is_empty() {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            "--answer cites the case's validated conclusions and accepted decisions as the \
+             answer's evidence, and none is validated or accepted yet. Validate the answer \
+             first (conclusion validate CONCL_ID --review REV_ID), or resolve the question \
+             with question resolve --answer TEXT --evidence ID and close without --answer.",
+        )
+        .at("--answer"));
+    }
+    Ok(json!({
+        "question_ref": question,
+        "disposition": "answered",
+        "reason": answer,
+        "answer": answer,
+        "evidence_refs": evidence,
+    }))
 }
 
 /// The transaction preconditions a promotion's gate requires, computed from
@@ -2033,7 +2155,85 @@ fn review_submission(
     if let Some(resolution) = resolution {
         body["objection_resolution"] = json!(resolution);
     }
+    review_declarations(at, shortcut, record, &mut body["context"])?;
     Ok(body)
+}
+
+/// The review context's work kind, prior involvement and reads of other
+/// reviews (bn-1ane): from their flags, else, for a same-session
+/// self-review, what that isolation already says: the review is a
+/// self-review by the session that recorded the subject, and it read no
+/// other review when the subject has none. Other isolations leave an
+/// unflagged declaration undeclared, and the receipt says so.
+fn review_declarations(
+    at: &Refs<'_>,
+    shortcut: &ParsedShortcut,
+    subject: &investigation_core::state::Record,
+    context: &mut Value,
+) -> Result<(), Failure> {
+    let self_review = value(shortcut, "isolation") == "same_session_self_review";
+    let known = |value: Value| json!({"state": "known", "value": value});
+    let unknown = json!({"state": "unknown"});
+    let refused = |flag: &str, given: &str, allowed: &str| {
+        Failure::new(
+            ErrorCode::InvalidInput,
+            format!("--{flag} takes {allowed}, not {given:?}."),
+        )
+        .at(format!("--{flag}"))
+    };
+    match shortcut.values.get("work_kind").map(String::as_str) {
+        Some("unknown") => context["work_kind"] = unknown.clone(),
+        Some(
+            kind @ ("self_review"
+            | "independent_interpretation"
+            | "rerun"
+            | "independent_method_validation"),
+        ) => context["work_kind"] = known(json!(kind)),
+        Some(other) => {
+            return Err(refused(
+                "work-kind",
+                other,
+                "self_review, independent_interpretation, rerun, independent_method_validation or unknown",
+            ));
+        }
+        None if self_review => context["work_kind"] = known(json!("self_review")),
+        None => {}
+    }
+    match shortcut.lists.get("prior_involvement").map(Vec::as_slice) {
+        Some([only]) if only == "unknown" => context["prior_involvement"] = unknown.clone(),
+        Some([only]) if only == "none" => context["prior_involvement"] = known(json!([])),
+        Some(parts) => context["prior_involvement"] = known(json!(parts)),
+        None if self_review => {
+            context["prior_involvement"] =
+                known(json!(["Recorded the reviewed subject in the same session"]));
+        }
+        None => {}
+    }
+    match shortcut
+        .values
+        .get("read_other_reviews")
+        .map(String::as_str)
+    {
+        Some("yes") => context["read_other_reviews"] = known(json!(true)),
+        Some("no") => context["read_other_reviews"] = known(json!(false)),
+        Some("unknown") => context["read_other_reviews"] = unknown,
+        Some(other) => return Err(refused("read-other-reviews", other, "yes, no or unknown")),
+        None if self_review => {
+            let subject_id = subject.header.id.to_string();
+            let reviewed = at.state.records_of_kind(Kind::Review).any(|review| {
+                review.body["subject_ref"]["id"].as_str() == Some(subject_id.as_str())
+                    || review.body["content"]["subject_ref"]["id"].as_str()
+                        == Some(subject_id.as_str())
+            });
+            context["read_other_reviews"] = if reviewed {
+                unknown
+            } else {
+                known(json!(false))
+            };
+        }
+        None => {}
+    }
+    Ok(())
 }
 
 /// `assessment supersede`: the replacement weighs the superseded
@@ -2061,6 +2261,31 @@ fn superseded_subject(
             .at("ASSESS_ID")
         })?;
     Ok(json!(subject.reference()))
+}
+
+/// The preconditions of `conclusion validate` on a review an earlier line
+/// of the same batch submits (bn-1ane): that review's read set and the
+/// conclusion, as validation checks them.
+pub(crate) fn same_batch_validation_preconditions(
+    store: &mut Store,
+    case: Id,
+    validate: &Value,
+    review: &Value,
+) -> Result<Vec<investigation_core::command::RevisionRef>, Failure> {
+    let replay = store.case(case)?;
+    let state = &replay.state;
+    let Some(conclusion) = serde_json::from_value::<investigation_core::command::RevisionRef>(
+        validate["conclusion_ref"].clone(),
+    )
+    .ok()
+    .and_then(|reference| state.current(reference.id)) else {
+        return Ok(Vec::new());
+    };
+    let read_set: Vec<investigation_core::command::RevisionRef> =
+        serde_json::from_value(review["read_set"].clone()).unwrap_or_default();
+    Ok(investigation_core::review_ops::read_set_preconditions(
+        state, conclusion, &read_set,
+    ))
 }
 
 fn review_preconditions(
@@ -2238,6 +2463,8 @@ fn threshold_repair(detail: &mut investigation_core::wire::ErrorDetail) {
 }
 
 /// A close that needs its retrospective account (bn-3suf): name the flags.
+/// Only a case that is not material may waive it (bn-1ane): a material
+/// case's refusal does not offer the waiver.
 fn retrospective_repair(detail: &mut investigation_core::wire::ErrorDetail) {
     if detail
         .path
@@ -2245,10 +2472,18 @@ fn retrospective_repair(detail: &mut investigation_core::wire::ErrorDetail) {
         .is_some_and(|path| path.ends_with("/payload/retrospective_ref"))
         && !detail.message.contains("--retrospective-ref")
     {
-        detail.message.push_str(
-            " With case close, pass --retrospective-ref RETRO_ID (record the account from \
-             review retrospective --draft first), or --retrospective-waived 'WHY' for a minor case.",
-        );
+        if detail.code == ErrorCode::RetrospectiveRequired {
+            detail.message.push_str(
+                " With case close, pass --retrospective-ref RETRO_ID: take the draft with \
+                 retrospective draft, then record the account with retrospective record.",
+            );
+        } else {
+            detail.message.push_str(
+                " With case close, pass --retrospective-ref RETRO_ID (record the account from \
+                 retrospective draft first), or --retrospective-waived 'WHY': this case has no \
+                 material work, so it may waive the account.",
+            );
+        }
     }
 }
 
@@ -2535,7 +2770,7 @@ pub(crate) fn source_holds_file(
 
 /// Operations that revise a record they read from the case: their target
 /// must be committed, not an item of the same batch.
-const REVISES: &[&str] = &[
+pub(crate) const REVISES: &[&str] = &[
     "observation.correct",
     "observation.retract",
     "hypothesis.amend",
@@ -2681,6 +2916,20 @@ impl Refs<'_> {
         Ok(json!({ "client_ref": client_ref }))
     }
 
+    /// Whether `id` is the shortcut's positional target.
+    fn is_target(&self, id: &str) -> bool {
+        shortcut_specs()
+            .iter()
+            .find(|spec| {
+                spec.path
+                    .iter()
+                    .copied()
+                    .eq(self.shortcut.path.iter().map(String::as_str))
+            })
+            .and_then(|spec| spec.arguments.iter().find(|argument| argument.id == id))
+            .is_none_or(|argument| argument.positional)
+    }
+
     fn flag_name(&self, id: &str) -> String {
         let spec = shortcut_specs().iter().find(|spec| {
             spec.path
@@ -2703,7 +2952,10 @@ impl Refs<'_> {
             self.batch
                 .is_some_and(|batch| batch.labels.borrow().contains_key(label))
         });
-        if in_batch && REVISES.contains(&self.operation) {
+        // Only the record a revision targets must be committed; a field
+        // that takes a new record, such as validate's --review, may name an
+        // item of the batch (bn-1ane).
+        if in_batch && REVISES.contains(&self.operation) && self.is_target(id) {
             return Err(Failure::new(
                 ErrorCode::InvalidInput,
                 format!(

@@ -258,7 +258,7 @@ EOF
 ```
 
 ```text
-/operations/0/payload/retrospective_ref: A material case needs retrospective_ref: a current Retrospective's ID, or the client_ref of a retrospective.record earlier in this transaction. The case has 2 material revision(s), listed in actual; the repair drafts a Retrospective.
+/operations/0/payload/retrospective_ref: A material case needs retrospective_ref. It is material because Conclusion concl-yge reached validated (revision 3), and 1 more listed in actual. Cite a current Retrospective's ID as retrospective_ref, or the client_ref of a retrospective.record earlier in this transaction. The case has 2 material revision(s), listed in actual; the repair drafts a Retrospective.
 Actual: [{"id":"concl-yge","revision":3},{"id":"run-fyj","revision":1}]
 Retry or inspect with investigation --workspace <WORKSPACE> --case case-ykn review retrospective --draft
 See investigation schema retrospective.record

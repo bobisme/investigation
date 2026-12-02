@@ -179,6 +179,16 @@ const CASE_CLOSE_ARGS: &[ShortcutArgument] = &[
         false,
     ),
     flag(
+        "answer",
+        "answer",
+        "TEXT",
+        "With --outcome answered: resolve the case's only open question with this answer in \
+         the same transaction, citing the case's validated conclusions and accepted decisions.",
+        &[],
+        false,
+        false,
+    ),
+    flag(
         "unresolved",
         "unresolved",
         "QUESTION_ID",
@@ -1073,6 +1083,40 @@ const REVIEW_SUBMIT_ARGS: &[ShortcutArgument] = &[
         "yes|no|unknown",
         "Whether the reviewer gathered new evidence; default unknown.",
         &["context.gathered_new_evidence"],
+        false,
+        false,
+    ),
+    flag(
+        "work_kind",
+        "work-kind",
+        "WORK_KIND",
+        "self_review, independent_interpretation, rerun, independent_method_validation or \
+         unknown: what kind of review this is. Default with --isolation same_session_self_review: \
+         self_review; otherwise undeclared.",
+        &["context.work_kind"],
+        false,
+        false,
+    ),
+    flag(
+        "prior_involvement",
+        "prior-involvement",
+        "TEXT",
+        "The reviewer's part in the work reviewed, such as 'authored it' (repeatable); none \
+         declares none, unknown declares it unknown. Default with --isolation \
+         same_session_self_review: that the same session recorded the subject; otherwise \
+         undeclared.",
+        &["context.prior_involvement"],
+        false,
+        true,
+    ),
+    flag(
+        "read_other_reviews",
+        "read-other-reviews",
+        "yes|no|unknown",
+        "Whether the reviewer read another review of the subject first. Default with \
+         --isolation same_session_self_review: no when the subject has no other review, else \
+         unknown; otherwise undeclared.",
+        &["context.read_other_reviews"],
         false,
         false,
     ),

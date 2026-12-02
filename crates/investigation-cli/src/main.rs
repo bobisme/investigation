@@ -10,6 +10,7 @@ mod calibration;
 mod capture;
 mod capture_schema;
 mod citation;
+mod close_refusal;
 mod config;
 mod demo;
 mod docs;
@@ -647,6 +648,13 @@ impl Output {
     fn failure(failure: Failure) -> Self {
         let exit = failure.exit_code();
         let mut text = failure.to_string();
+        // A refused close lists its finishing steps and their commands in
+        // the message (bn-1ane); the JSON is not repeated after it.
+        let finishing = failure
+            .error
+            .expected
+            .as_ref()
+            .is_some_and(|expected| expected.get(close_refusal::STEPS_KEY).is_some());
         // The text names what the JSON's error.expected and error.actual hold
         // (bn-3i61): a refusal's message alone does not say which inputs or
         // revisions it wanted.
@@ -654,6 +662,9 @@ impl Output {
             ("Expected", &failure.error.expected),
             ("Actual", &failure.error.actual),
         ] {
+            if finishing {
+                continue;
+            }
             if let Some(value) = value.as_ref().filter(|value| !value.is_null()) {
                 // A list whose every item the message already names adds
                 // nothing to the text (bn-wp1b: an ambiguous prefix lists its
@@ -670,7 +681,9 @@ impl Output {
                 text.push_str(&format!("\n{label}: {}", bounded_json(value)));
             }
         }
-        push_repair(&mut text, failure.error.repair.as_ref());
+        if !finishing {
+            push_repair(&mut text, failure.error.repair.as_ref());
+        }
         // Every further refusal of the same attempt, each with its repair.
         let more = &failure.error.additional_errors;
         if !more.is_empty() {

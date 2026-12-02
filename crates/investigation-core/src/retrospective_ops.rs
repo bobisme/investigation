@@ -416,6 +416,38 @@ pub(crate) fn material_revisions(state: &State, case: Id) -> Vec<RevisionRef> {
         .collect()
 }
 
+/// What made each of `triggers` (from [`material_revisions`]) material work,
+/// in words, for a refusal that says why a case needs its Retrospective
+/// (bn-1ane): "Conclusion concl-1zm is validated (revision 3)".
+pub(crate) fn material_reasons(state: &State, triggers: &[RevisionRef]) -> Vec<String> {
+    triggers
+        .iter()
+        .filter_map(|reference| state.revision(*reference))
+        .map(|record| {
+            let id = record.header.id;
+            let revision = record.header.revision.0;
+            let body = &record.body;
+            let what = match id.kind() {
+                Kind::Conclusion => format!(
+                    "Conclusion {id} reached {}",
+                    body["status"].as_str().unwrap_or("review")
+                ),
+                Kind::Decision => format!("Decision {id} was accepted"),
+                Kind::Run if body["execution_status"] == "failed" => format!("Run {id} failed"),
+                Kind::Run => format!("Run {id} produced invalid evidence"),
+                Kind::Observation => match body["status"].as_str() {
+                    Some(status @ ("retracted" | "withdrawn" | "corrected")) => {
+                        format!("Observation {id} was {status}")
+                    }
+                    _ => format!("Observation {id} was revised"),
+                },
+                kind => format!("{kind:?} {id} changed after it was cited"),
+            };
+            format!("{what} (revision {revision})")
+        })
+        .collect()
+}
+
 fn case_framing(body: &Value) -> Value {
     let mut projection = body.clone();
     if let Some(fields) = projection.as_object_mut() {

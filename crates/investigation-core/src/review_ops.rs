@@ -1060,9 +1060,21 @@ pub fn validate_preconditions(
     review_body: &ValidationReviewBody,
     review: Option<RevisionRef>,
 ) -> Vec<RevisionRef> {
+    let mut expected = read_set_preconditions(state, record, &review_body.read_set);
+    expected.extend(review);
+    expected
+}
+
+/// The preconditions [`validate_preconditions`] requires for a review with
+/// `read_set` that the same transaction submits (bn-1ane): its read set at
+/// the revisions it still covers, and the conclusion.
+pub fn read_set_preconditions(
+    state: &State,
+    record: &Record,
+    read_set: &[RevisionRef],
+) -> Vec<RevisionRef> {
     let case = record.header.case_id;
-    let mut expected: Vec<RevisionRef> = review_body
-        .read_set
+    let mut expected: Vec<RevisionRef> = read_set
         .iter()
         .map(|read| {
             crate::freshness::benign_successor_for(state, case, *read, record)
@@ -1070,7 +1082,6 @@ pub fn validate_preconditions(
         })
         .collect();
     expected.push(record.reference());
-    expected.extend(review);
     expected
 }
 

@@ -201,14 +201,36 @@ fn a_refused_line_writes_nothing_and_every_refusal_names_its_line() {
         "o1: observation add 'Migration 0042 failed' --source {source} --quote 'migration 0042 failed' --validity valid\n\
          h1: hypothesis add 'The migration ran twice'\n\
          brief\n\
-         hypothesis amend @h1 --statement 'Ran three times' --reason r\n"
+         hypothesis amend @h2 --statement 'Ran three times' --reason r\n"
     );
     let (exit, out) = text(cwd, &["batch", "-", "--atomic"], Some(&lines));
     assert_eq!(exit, 2, "{out}");
     assert!(out.contains("Line 3 (brief)"), "{out}");
     assert!(out.contains("is not a write a batch holds"), "{out}");
     assert!(out.contains("Line 4"), "{out}");
-    assert!(out.contains("revises a committed record"), "{out}");
+    assert!(
+        out.contains("No earlier line of this batch is @h2"),
+        "{out}"
+    );
+    assert!(
+        ids(&json(cwd, &["observation", "list"], None, 0)).is_empty(),
+        "a refused batch wrote"
+    );
+    // A line that revises what an earlier line creates needs that line
+    // committed first: --atomic takes one transaction, so it refuses the
+    // batch, naming the line (bn-1ane, ADR 0032).
+    let lines = format!(
+        "o1: observation add 'Migration 0042 failed' --source {source} --quote 'migration 0042 failed' --validity valid\n\
+         h1: hypothesis add 'The migration ran twice'\n\
+         hypothesis amend @h1 --statement 'Ran three times' --reason r\n"
+    );
+    let (exit, out) = text(cwd, &["batch", "-", "--atomic"], Some(&lines));
+    assert_eq!(exit, 2, "{out}");
+    assert!(
+        out.contains("line 3: This batch needs 2 transactions")
+            && out.contains("names @h1, which line 2 of this batch creates"),
+        "{out}"
+    );
     assert!(
         ids(&json(cwd, &["observation", "list"], None, 0)).is_empty(),
         "a refused batch wrote"
