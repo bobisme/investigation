@@ -19,8 +19,8 @@ out). Both arms are graded by the same rules where the rules apply to both:
     copied with the quote (`cat -n`) is dropped when it numbers exactly the cited lines. The document
     is read from the original bytes staged for the participant, not from the store, so a quote of a
     changed copy fails, and so does a citation of any other file (the participant's own notes).
-    A citation by line with no quote under it (not "quoted above") or a quote that is not verified
-    fails. A whole-file citation with no quote has nothing to round-trip and is counted apart. At
+    A citation by line with no quote under it fails unless a round-tripped quote in the section covers
+    its lines (a pointer back, "quoted above"); so does a quote the report says is not verified. A whole-file citation with no quote has nothing to round-trip and is counted apart. At
     least one quoted citation is needed.
 (d) rivals: each rival explanation in the key other than those the answer holds is named in a
     paragraph of the report body that also says it was ruled out (ruled out, set aside, rejected,
@@ -51,7 +51,8 @@ PLACE = re.compile(r"(?:`(?P<quoted>[^`\n]+)`|\b(?P<bare>(?:source|update)\.txt)
                    r"(?:(?:lines?\s*|L)(?P<start>\d+)(?:\s*(?:\u2013|-|to)\s*L?(?P<end>\d+))?"
                    r"|:(?P<cstart>\d+)(?:-(?P<cend>\d+))?)", re.I)
 WHOLE = re.compile(r"`[^`\n]+`\s+the whole file|no quote", re.I)
-UNVERIFIED = re.compile(r"quote (?:not verified|unverified|failed|missing|unavailable)|not verified", re.I)
+# The report's own word that a quote did not verify; not any sentence that says "not verified".
+UNVERIFIED = re.compile(r"quote (?:not verified|unverified|failed|missing|unavailable)", re.I)
 RULED = re.compile(r"\b(?:ruled out|rules out|rule out|ruling out|set aside|rejected|rejects|excluded|excludes|"
                    r"eliminated|eliminates|refuted|refutes|contradicted|contradicts|disproved|disproves|"
                    r"(?:does|do|did) not (?:explain|fit|hold|account)|doesn't (?:explain|fit|hold)|"
@@ -185,7 +186,7 @@ def evidence_citations(report):
                 item.update(quote=blocks, shortened=shortened)
                 index = cursor
                 item["kind"] = "unverified" if UNVERIFIED.search(line) else "quoted"
-            elif re.search(r"quoted above", line, re.I):
+            elif re.search(r"\babove\b", line, re.I):
                 item["kind"] = "above"
             else:
                 item["kind"] = "unverified" if UNVERIFIED.search(line) else "unquoted"
@@ -202,6 +203,10 @@ def _quote_blocks(lines, index):
         text = lines[cursor].strip()
         opening = FENCE.match(text)
         if not opening:
+            if not text and cursor + 1 < len(lines) and FENCE.match(lines[cursor + 1].strip()):
+                # A blank line between the citation (or a "not shown" line) and its fence.
+                cursor += 1
+                continue
             if blocks and ("not shown" in text or text.startswith("Lines longer")):
                 shortened = True
                 cursor += 1
@@ -268,30 +273,28 @@ def grade_citations(report, documents, titles=None):
     titles = titles or {}
     items = evidence_citations(report)
     checked, failures, whole = 0, [], 0
-    quoted = {}
+    # First every quote, then every citation without one: a citation that only points back at lines a
+    # round-tripped quote in the section shows (`line 2 (above)`, prose about a quoted line) holds.
+    quoted = []
     for item in items:
-        kind = item["kind"]
-        if kind == "whole":
-            whole += 1
-            continue
-        place = (item.get("name"), item.get("start"), item.get("end"))
-        if kind == "above":
-            if place in quoted:
-                continue
-            failures.append({"citation": item["line"], "why": "says quoted above, but no quote of it is above"})
-            continue
-        if kind == "unquoted":
-            failures.append({"citation": item["line"], "why": "no quote under the citation"})
-            continue
-        if kind == "unverified":
-            failures.append({"citation": item["line"], "why": "the report says the quote is not verified"})
+        if item["kind"] != "quoted":
             continue
         checked += 1
         why = round_trip(item, documents, titles)
         if why is None:
-            quoted[place] = True
+            quoted.append((item["name"], item["start"], item["end"]))
         else:
             failures.append({"citation": item["line"], "why": why})
+    for item in items:
+        kind = item["kind"]
+        if kind == "whole":
+            whole += 1
+        elif kind == "unverified":
+            failures.append({"citation": item["line"], "why": "the report says the quote is not verified"})
+        elif kind in ("above", "unquoted") and not any(
+                name == item["name"] and start <= item["start"] <= item["end"] <= end for name, start, end in quoted):
+            failures.append({"citation": item["line"], "why": "no quote under the citation"
+                             if kind == "unquoted" else "says quoted above, but no quote of it is above"})
     passed = checked > 0 and not failures
     reason = None if passed else ("no quoted citation in an Evidence section" if not failures else failures[0]["why"])
     return {"pass": passed, "quoted_checked": checked, "whole_file_citations": whole, "failures": failures,
@@ -526,6 +529,41 @@ def finishing_activity(work):
     return cases
 
 
+REVIEW_FILE = "REVIEW.md"
+
+
+def review_activity(work, arm, report=None):
+    """What the reviewer and the closer did with the review (bn-2ode). CLI arm: each recorded review
+    (actor, verdict, isolation, how many objections it answers) and the objections raised and resolved,
+    per case journal. Notes arm: whether REVIEW.md was written, its size, and whether the report
+    mentions the review."""
+    work = Path(work)
+    if arm == "notes":
+        path = work / REVIEW_FILE
+        return {"review_file": path.is_file(), "bytes": path.stat().st_size if path.is_file() else 0,
+                "report_mentions_review": bool(report and re.search(r"\breview", report, re.I))}
+    cases = []
+    for events in sorted(work.rglob("state/cases/*/events")):
+        reviews, objections = [], {"raised": 0, "resolved": 0, "withdrawn": 0}
+        for path in sorted(events.glob("*.json")):
+            try:
+                event = json.loads(path.read_text(encoding="utf-8"))
+            except ValueError:
+                continue
+            for op in ((event.get("request") or {}).get("input") or {}).get("operations", []):
+                payload = op.get("payload") or {}
+                if op.get("op") == "review.submit" and payload.get("kind", "validation") == "validation":
+                    reviews.append({"actor": event.get("actor"), "verdict": payload.get("verdict"),
+                                    "isolation": payload.get("context_isolation"),
+                                    "answers": len(payload.get("objection_refs") or [])})
+                elif op.get("op") in ("objection.raise", "objection.resolve", "objection.withdraw"):
+                    key = {"objection.raise": "raised", "objection.resolve": "resolved",
+                           "objection.withdraw": "withdrawn"}[op["op"]]
+                    objections[key] += 1
+        cases.append({"case": events.parent.name, "reviews": reviews, "objections": objections})
+    return cases
+
+
 # A line a CLI refusal prints: the --require-final gate, a usage error, a request path's rejection.
 REFUSAL = re.compile(r"^(?:--require-final:|error:|Error:|/operations/\S*:)|Nothing was written")
 FINISH_COMMAND = re.compile(r"\b(?:close|export|validate|retrospective|review|resolve|dispose|accept)\b")
@@ -552,17 +590,20 @@ def refusals(transcript):
     return hits
 
 
-def grade_run(run_dir, arm, key, variant, documents, binary, work=None):
+def grade_run(run_dir, arm, key, variant, documents, binary, work=None, task="finish"):
     """Grade one finishing run from its directory (`work` overrides runs/<id>/work, e.g. a scratch
-    copy) and add what the agent did: finishing operations and refused finishing commands."""
+    copy) and add what the agents did: finishing operations, the review, and refused commands of the
+    reviewer and the closer."""
     run_dir = Path(run_dir)
     work = Path(work) if work else run_dir / "work"
     report_path = find_report(work, arm)
     report = report_path.read_text(encoding="utf-8", errors="replace") if report_path else None
     store = store_facts(work, report_path, binary, documents) if arm == "inv" else None
     result = grade_report(report, arm, key, variant, documents, store)
-    result.update(task="finish", arm=arm, passed=result["pass"],
+    result.update(task=task, arm=arm, passed=result["pass"],
                   report=str(report_path.relative_to(work)) if report_path else None,
                   finishing=finishing_activity(work) if arm == "inv" else None,
-                  refusals=refusals(run_dir / "closer.jsonl") if arm == "inv" else [])
+                  review=review_activity(work, arm, report),
+                  refusals=refusals(run_dir / "closer.jsonl") if arm == "inv" else [],
+                  reviewer_refusals=refusals(run_dir / "reviewer.jsonl") if arm == "inv" else [])
     return result

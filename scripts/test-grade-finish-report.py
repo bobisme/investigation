@@ -182,6 +182,15 @@ def test_hand_made():
     check("line_number_gutter_is_dropped", grade(gutter)["citations"]["pass"], grade(gutter)["citations"])
     off_by_one = GOOD_NOTES.replace("\nNine scanners have", "\n3\tNine scanners have")
     check("gutter_of_other_lines_fails", not grade(off_by_one)["citations"]["pass"])
+    within = GOOD_INV.replace("## Alternatives considered", "Again: `scan-follow-up` line 3, quoted above.\n\n"
+                                                            "## Alternatives considered")
+    check("quoted_above_within_a_quoted_range_holds", grade(within, "inv", INV_STORE)["citations"]["pass"])
+    again = GOOD_NOTES.replace("## Alternatives considered", "`update.txt` line 2 (above) is not verified against "
+                                                              "devices.\n\n## Alternatives considered")
+    check("citation_back_to_a_quote_above_holds", grade(again)["citations"]["pass"], grade(again)["citations"])
+    spaced = GOOD_NOTES.replace("`update.txt` line 2:\n", "`update.txt` line 2:\n\n")
+    check("blank_line_before_the_fence_is_allowed", grade(spaced)["citations"]["quoted_checked"] == 2
+          and grade(spaced)["citations"]["pass"], grade(spaced)["citations"])
     bare = GOOD_NOTES.replace("`update.txt` line 2:", "update.txt line 2:")
     check("bare_document_name_is_a_citation", grade(bare)["citations"]["quoted_checked"] == 2)
     unquoted = GOOD_NOTES.replace(
@@ -244,6 +253,10 @@ def test_hand_made():
             {"event": "shell", "exit": 1, "command": "cat missing.txt", "output": "error: no such file"}]
         transcript.write_text("".join(json.dumps(event) + "\n" for event in events), encoding="utf-8")
         hits = G["refusals"](transcript)
+        (Path(scratch) / "REVIEW.md").write_text("The answer holds; one objection.\n", encoding="utf-8")
+        notes_review = G["review_activity"](scratch, "notes", "We addressed the review's objection.")
+        check("notes_review_recorded", notes_review == {"review_file": True, "bytes": 33,
+                                                        "report_mentions_review": True}, notes_review)
         check("refusals_are_the_finishing_commands_that_refused", [hit["lines"][0][:16] for hit in hits]
               == ["--require-final:", "/operations/0/pa"], hits)
     missing = G["grade_report"](None, "notes", KEY, "original", DOCUMENTS)
@@ -374,6 +387,10 @@ def test_binary(binary):
         check("finishing_activity_counted", len(activity) == 1 and activity[0]["closed"]
               and activity[0]["one_conclusion"] and activity[0]["retrospective"]
               and activity[0]["ops"].get("conclusion.validate") == 1, activity)
+        reviews = final["review"]
+        check("review_verdicts_recorded", len(reviews) == 1 and reviews[0]["reviews"] == [
+            {"actor": "agent:finish-test", "verdict": "supports", "isolation": "same_session_self_review",
+             "answers": 0}] and reviews[0]["objections"]["raised"] == 0, reviews)
         renamed = G["grade_report"]((work / "report/case-report.md").read_text(encoding="utf-8"), "inv", POOL_KEY,
                                     "original", {"pool.txt": POOL_LOG.encode()},
                                     G["store_facts"](work, work / "report/case-report.md", binary,
@@ -386,39 +403,75 @@ def test_binary(binary):
 
 
 def test_stub_trial(binary):
-    """Plan, run and grade the finishing task on the stub backend: both arms, an investigator and a
-    closer phase, the closer's prompt ending with the task's words, and a graded finishing result."""
+    """Plan, run and grade both finishing tasks on the stub backend, both arms: finish has an
+    investigator who commits an answer, a reviewer and a closer, finish-solo an investigator and a
+    closer; the reviewer's and the closer's prompts end with the task's words; every run gets a graded
+    finishing result."""
     harness = ROOT / "scripts/release-trial.py"
     with tempfile.TemporaryDirectory(prefix="finish-trial-") as scratch:
         trial = Path(scratch) / "trial"
         plan = subprocess.run(
             [sys.executable, "-B", str(harness), "plan", "--split", "development", "--dev-set", "spent-038d6b1f",
              "--bin", binary, "--binary-commit", "test", "--output", str(trial), "--seed", "3", "--model", "m1",
-             "--backend", "stub", "--families-only", "--finish", "--subset-family", "spent-038d6b1f-debugging-07",
-             "--subset-task-type", "finish", "--sandbox", "none"], capture_output=True, text=True, check=False)
+             "--backend", "stub", "--families-only", "--finish", "--finish-solo",
+             "--subset-family", "spent-038d6b1f-debugging-07", "--subset-task-type", "finish",
+             "--subset-task-type", "finish-solo", "--sandbox", "none"], capture_output=True, text=True, check=False)
         check("finish_plan_succeeds", plan.returncode == 0, plan.stderr[-2000:])
         if plan.returncode != 0:
             return
         planned = json.loads((trial / "plan.json").read_text(encoding="utf-8"))
         kinds = sorted((item["task_type"], item["variant"], item["arm"]) for item in planned["assignments"])
-        check("finish_plans_both_arms_on_the_original", kinds == [("finish", "original", "inv"),
-                                                                 ("finish", "original", "notes")], kinds)
+        check("finish_plans_both_tasks_and_arms_on_the_original", kinds == [
+            ("finish", "original", "inv"), ("finish", "original", "notes"),
+            ("finish-solo", "original", "inv"), ("finish-solo", "original", "notes")], kinds)
+        prompts = planned["prompts"]
         check("finish_prompts_end_with_the_task", all(
-            text.endswith("Finish the case and export its report.") for text in planned["prompts"]["finish"].values()))
+            text.endswith("Finish the case and export its report.")
+            for name in ("finish", "finish_solo") for text in prompts[name].values()))
+        check("review_prompts_end_with_the_task", all(
+            text.endswith("Review the answer and record your review.") for text in prompts["review"].values()))
+        check("only_the_reviewed_closer_is_told_of_the_review", all(
+            "reviewer" in prompts["finish"][arm] and "reviewer" not in prompts["finish_solo"][arm] for arm in
+            ("inv", "notes")) and "REVIEW.md" in prompts["review"]["notes"]
+            and "review submit" in prompts["review"]["inv"], prompts)
+        check("finish_investigator_commits_an_answer_in_its_medium",
+              "conclusion request-review" in prompts["investigate_finish"]["inv"]
+              and "## Answer" in prompts["investigate_finish"]["notes"]
+              and all(text.startswith(prompts["investigate"]) for text in prompts["investigate_finish"].values())
+              and "## Answer" in prompts["review"]["notes"] and "conclusion list" in prompts["review"]["inv"],
+              prompts.get("investigate_finish"))
         ran = subprocess.run([sys.executable, "-B", str(harness), "run", str(trial)], capture_output=True, text=True,
                              check=False)
         check("finish_run_succeeds", ran.returncode == 0, ran.stderr[-2000:])
         records = [json.loads(path.read_text(encoding="utf-8")) for path in sorted(trial.glob("runs/*/run.json"))]
-        check("finish_phases", all(sorted(record["phases"]) == ["closer", "investigator"]
-                                   and record["status"] == "completed" and record["answer"] is None
-                                   for record in records), [(r["status"], sorted(r["phases"])) for r in records])
+        expected = {"finish": ["closer", "investigator", "reviewer"], "finish-solo": ["closer", "investigator"]}
+        check("finish_phases", len(records) == 4 and all(
+            sorted(record["phases"]) == expected[record["assignment"]["task_type"]]
+            and record["status"] == "completed" and record["answer"] is None for record in records),
+            [(r["assignment"]["task_type"], r["status"], sorted(r["phases"])) for r in records])
+        reviewed = [record for record in records if record["assignment"]["task_type"] == "finish"]
+        shown = {}
+        for record in reviewed:
+            started = (trial / "runs" / record["assignment"]["id"] / "reviewer.jsonl").read_text(encoding="utf-8")
+            shown[record["assignment"]["arm"]] = json.loads(started.splitlines()[0])["messages"][1]["content"]
+        told = {}
+        for record in records:
+            started = (trial / "runs" / record["assignment"]["id"] / "investigator.jsonl").read_text(encoding="utf-8")
+            told[(record["assignment"]["task_type"], record["assignment"]["arm"])] = (
+                "commit your answer" in json.loads(started.splitlines()[0])["messages"][1]["content"])
+        check("only_the_reviewed_investigator_commits_an_answer", told == {
+            ("finish", "inv"): True, ("finish", "notes"): True,
+            ("finish-solo", "inv"): False, ("finish-solo", "notes"): False}, told)
+        check("reviewer_sees_the_workspace_path", "in the workspace /work/casework;" in shown.get("inv", "")
+              and all("reviewed" in record["snapshots"] for record in reviewed), shown)
         graded = subprocess.run([sys.executable, "-B", str(harness), "grade", str(trial)], capture_output=True,
                                 text=True, check=False)
         check("finish_grade_succeeds", graded.returncode == 0, graded.stderr[-2000:])
         results = [json.loads(path.read_text(encoding="utf-8"))
                    for path in sorted(trial.glob("grades/mechanics/*.json"))]
-        check("finish_mechanics_graded", len(results) == 2 and all(
-            result.get("task") == "finish" and result["pass"] is False and result["closed"]["reason"] == "no report"
+        check("finish_mechanics_graded", len(results) == 4 and sorted(result.get("task") for result in results) == [
+            "finish", "finish", "finish-solo", "finish-solo"] and all(
+            result["pass"] is False and result["closed"]["reason"] == "no report" and "review" in result
             for result in results), results)
         rows = json.loads((trial / "grades/graded-runs.json").read_text(encoding="utf-8"))
         check("finish_rows_have_no_answer_grade", all(row["answer_grade"] is None and row["mechanics_passed"] is False

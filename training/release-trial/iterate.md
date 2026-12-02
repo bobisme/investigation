@@ -111,11 +111,32 @@ Baseline `main-67179c7d` is main's binary at 67179c7d. It ran 8 families (2 per 
 
 The paired inv−notes difference was −6.2 pp [−11.3, −1.2], and the wall ratio was 1.41. Eight families support no claim. These numbers are a reference point for later runs on the same cells.
 
-## Finishing task (bn-3oq3)
+## Finishing tasks (bn-3oq3, bn-2ode)
 
-No family task asks an agent to close a case. The family runs therefore never exercise `conclusion validate`, `question resolve`, a retrospective or `case close`. `release-trial.py plan --finish` (development split only) adds a finishing unit for each planned family's original variant, with both arms in one block. `--subset-task-type finish` plans only those units. `iterate.py` does not pass `--finish` yet, so plan, run and grade with `release-trial.py` directly.
+No family task asks an agent to close a case. The family runs therefore never exercise `conclusion validate`, `question resolve`, a retrospective or `case close`. Two development-only tasks do, each planned on every planned family's original variant, with both arms in one block:
 
-The first phase is the family task's investigator. The second phase is a `closer`. It has the investigator's budget, no answer tool and the end marker `done.ready`. Its prompt asks for a final report that an unfamiliar reader can check:
+| Task | Plan option | Phases |
+|---|---|---|
+| `finish` | `--finish` | investigator, reviewer, closer: the product's intended flow |
+| `finish-solo` | `--finish-solo` | investigator, closer: the solo route |
+
+`--subset-task-type finish` (or `finish-solo`) plans only those units. `iterate.py` does not pass these options yet, so plan, run and grade with `release-trial.py` directly.
+
+The first phase is the family task's investigator. Every later phase is a fresh session with the investigator's budget, no answer tool and an end marker.
+
+In `finish`, the investigator's prompt adds one step before `handoff.ready`: commit the answer for an independent reviewer, with its evidence and the rivals it rules out, in the arm's own medium. The plan records the prompt as `investigate_finish`. `finish-solo` keeps the family prompt unchanged.
+- The CLI arm records a candidate conclusion with `investigation conclusion add` and moves it into review with `investigation conclusion request-review`.
+- The notes arm writes the answer at the top of `NOTES.md` under `## Answer`.
+
+The first pilot without this step (bn-2ode) left the CLI reviewers nothing to review: `review submit` needs a conclusion or decision, and neither investigator had recorded one.
+
+The reviewer (`finish` only) is told it is independent and new to the work. Its prompt ends "Review the answer and record your review." It may object.
+- The CLI arm's reviewer gets the workspace path that the harness finds under `/work` and the CLI's help, and is told the answer is the conclusion in review. It records the review with `investigation review submit` as `agent:reviewer`.
+- The notes arm's reviewer reads the notes, starting with `NOTES.md`, whose Answer section holds the answer, and the sources. It writes `/work/REVIEW.md`.
+
+The reviewer ends with `reviewed.ready`, and the run keeps a `reviewed` snapshot of the work directory.
+
+The closer ends with `done.ready`. In `finish`, it is told to address the review: the one in the case, or `REVIEW.md`. Its prompt asks for a final report that an unfamiliar reader can check:
 - the warranted answer;
 - each piece of decisive evidence, cited by file and line with its quoted text;
 - each rival, with what ruled it out.
@@ -130,12 +151,12 @@ The prompt ends "Finish the case and export its report." The two arms get differ
 |---|---|---|
 | (a) closed | The exported case is `closed` in `case list`, the export manifest's sequence is the case's head, and the report opens with **Final.** | The report opens with **Final.** (the arm has no lifecycle) |
 | (b) answer | Some Answer block meets the key's `current_disposition` clauses, and no Answer block makes one of the key's false promotions (the A-gate grader's matchers) | The same |
-| (c) citations | Every quoted citation in an Evidence section round-trips: lines N–M of the cited original document hold the fenced quote, as in `tests/citations.rs`. The journal's digests map a source title to its document. A citation by line with no quote, or with an unverified quote, fails. At least one quoted citation is needed. | The same, by file name |
+| (c) citations | Every quoted citation in an Evidence section round-trips: lines N–M of the cited original document hold the fenced quote, as in `tests/citations.rs`. The journal's digests map a source title to its document. A citation by line with no quote fails, unless a round-tripped quote in the same section covers its lines. A quote the report calls not verified fails. At least one quoted citation is needed. | The same, by file name |
 | (d) rivals | Each rival that the key's answer does not hold is named in a paragraph that also rules it out and gives a reason beyond the report's fixed words. "Still open" and "not ruled out" do not count. | The same |
 
-For the CLI arm, the grader also records two things:
+The grader also records the review. For the CLI arm, it records each `review.submit` (actor, verdict, isolation, objections answered) and the objections raised, resolved and withdrawn, per case journal. For the notes arm, it records whether `REVIEW.md` exists, its size, and whether the report mentions the review. For the CLI arm, it also records two things:
 - the finishing operations in each case journal, including whether a case with one conclusion recorded a retrospective to close;
-- every failed finishing command of the closer, with the first lines it printed.
+- every finishing command of the reviewer and the closer that a CLI refusal answered, with the refusal lines.
 
 The results are in `grades/mechanics/<run>.json`, and `graded-runs.json` gives `mechanics_passed`.
 

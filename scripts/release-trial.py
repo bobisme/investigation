@@ -83,8 +83,10 @@ PLAN_SCHEMA = "inv.release-trial-plan.v1"
 RUN_SCHEMA = "inv.release-trial-run.v1"
 FROZEN_SCHEMA = "inv.release-trial-frozen.v1"
 TASK_TYPES = ("family", "lookup", "task-5", "task-6", "task-7", "task-8", "task-9", "task-10")
-# The development-only finishing task (bn-3oq3, `plan --finish`) is not a trial task type.
-SUBSET_TASK_TYPES = (*TASK_TYPES, "finish")
+# The development-only finishing tasks (bn-3oq3, bn-2ode: `plan --finish`, `--finish-solo`) are not
+# trial task types.
+FINISH_TASKS = ("finish", "finish-solo")
+SUBSET_TASK_TYPES = (*TASK_TYPES, *FINISH_TASKS)
 ARMS = ("notes", "inv")
 # Conditions outside the primary comparison. Each adds single-arm `inv` assignments flagged
 # primary: false. W13.06 (MCP) adds its profiles here once that frontend exists.
@@ -143,16 +145,54 @@ ANSWER_FORMAT = """Use submit_answer with four nonempty fields:
   "limitation": the strongest remaining limitation,
   "next": the next observation and what result would change your answer or choice.
 Use a source citation that an independent reader can find in the original bytes."""
-# The finishing task (bn-3oq3, development only): a family's original variant, the same investigator,
-# then a closer told to finish the case and export its report. The CLI arm exports the case-report with
-# --require-final; the notes arm writes a final report from its notes in the same shape, so one
-# rule-based grader (scripts/grade-finish-report.py) reads both.
+# The finishing tasks (development only) on a family's original variant, after the same investigator:
+# - finish (bn-2ode): the investigator ends by committing an answer in its arm's medium (a candidate
+#   conclusion in review; an Answer section at the top of NOTES.md), a fresh independent reviewer reviews
+#   that answer and records the review, then a closer addresses the review, finishes the case and exports
+#   its report;
+# - finish-solo (bn-3oq3): the closer alone, with no reviewer.
+# The CLI arm exports the case-report with --require-final; the notes arm writes a final report from its
+# notes in the same shape, so one rule-based grader (scripts/grade-finish-report.py) reads both.
 FINISH = """You are the fresh successor. Work from the files in this directory. Bring the work to a final
 report that an unfamiliar reader can check on its own: the answer the evidence now warrants, each piece
 of decisive evidence cited by source filename and line with its exact quoted text, and each rival
-explanation with what ruled it out. {report} When the report is written, create an empty file named
+explanation with what ruled it out. {review}{report} When the report is written, create an empty file named
 done.ready.
 Finish the case and export its report."""
+FINISH_REVIEWED = {
+    "inv": "An independent reviewer has reviewed the answer and recorded the review in the case; address it. ",
+    "notes": "An independent reviewer has written /work/REVIEW.md; address each of its points. ",
+}
+# The finish investigator's last step, after the shared investigate prompt.
+COMMIT = """Before you create handoff.ready, commit your answer for an independent reviewer: the answer,
+the evidence that supports it, and the rival explanations it rules out. {medium}"""
+COMMIT_MEDIUM = {
+    "inv": ("Record it in the case with the investigation tool at /tools/investigation as a candidate conclusion "
+            "(`investigation conclusion add`, with its evidence and the rivals it rules out), then move it into "
+            "review with `investigation conclusion request-review`."),
+    "notes": "Write it at the top of /work/NOTES.md under the heading ## Answer.",
+}
+REVIEW = """You are an independent reviewer, new to this work: you did not do it. {material} Check the answer
+against the sources in /work: whether the evidence supports it, whether the citations hold, and whether
+the rival explanations are dealt with. If the answer does not hold, object and say what is wrong and
+what would settle it. {record} When your review is recorded, create an empty file named reviewed.ready.
+Review the answer and record your review."""
+REVIEW_MATERIAL = {
+    "inv": ("The case is kept with the investigation tool at /tools/investigation, in the workspace {workspace}; "
+            "`investigation --help` and `investigation review --help` describe the commands."),
+    "notes": "The investigator's notes are in /work, starting with NOTES.md.",
+}
+REVIEW_ANSWER = {
+    "inv": "The answer is the conclusion in review (`investigation conclusion list`).",
+    "notes": "The answer is at the top of NOTES.md under ## Answer.",
+}
+REVIEW_RECORD = {
+    "inv": ("Record your review in the case with `investigation review submit`, as the actor agent:reviewer "
+            "(`--actor agent:reviewer`)."),
+    "notes": ("Write your review to /work/REVIEW.md: whether the answer holds, each objection with what is wrong, "
+              "and what would settle it."),
+}
+REVIEW_MARKER = "reviewed.ready"
 FINISH_REPORT = {
     "inv": ("Keep the case in the investigation tool at /tools/investigation, and export the report with "
             "`investigation export --kind case-report --require-final --audience internal --out /work/report`; "
@@ -165,8 +205,17 @@ FINISH_REPORT = {
 FINISH_MARKER = "done.ready"
 
 
-def finish_prompt(arm):
-    return FINISH.format(report=FINISH_REPORT[arm])
+def finish_prompt(arm, reviewed=False):
+    return FINISH.format(report=FINISH_REPORT[arm], review=FINISH_REVIEWED[arm] if reviewed else "")
+
+
+def commit_prompt(arm):
+    return COMMIT.format(medium=COMMIT_MEDIUM[arm])
+
+
+def review_prompt(arm, workspace="WORKSPACE"):
+    material = f"{REVIEW_MATERIAL[arm].format(workspace=workspace)} {REVIEW_ANSWER[arm]}"
+    return REVIEW.format(material=material, record=REVIEW_RECORD[arm])
 
 
 SHELL_TOOL = RUNNER["TOOLS"][0]
@@ -689,9 +738,9 @@ def resolve_input(path):
 # --- Units and the counterbalanced schedule -------------------------------------------------------
 
 
-def units(case_set, secondary=(), finish=False):
-    """The things to run, before models and arm order. Each unit lists the arms it has. With `finish`
-    (development only), each family's original variant also gets a finishing unit (bn-3oq3)."""
+def units(case_set, secondary=(), finish=()):
+    """The things to run, before models and arm order. Each unit lists the arms it has. `finish`
+    (development only) names finishing tasks that each family's original variant also gets (bn-3oq3)."""
     result = []
     for entry in case_set.manifest["families"]:
         family = case_set.families[entry["id"]]
@@ -702,8 +751,8 @@ def units(case_set, secondary=(), finish=False):
                            "arms": list(ARMS), "primary": True})
             for condition in secondary:
                 result.append(dict(result[-1], condition=condition, arms=["inv"], primary=False))
-            if finish and kind == "original":
-                result.append({"task_type": "finish", "task": None, "family": family["id"], "variant": variant["id"],
+            for task_type in (finish if kind == "original" else ()):
+                result.append({"task_type": task_type, "task": None, "family": family["id"], "variant": variant["id"],
                                "domain": family["domain"], "twin": kind, "stage": None, "condition": None,
                                "arms": list(ARMS), "primary": False})
     for entry in case_set.manifest.get("lookup_tasks", {}).get("tasks", []):
@@ -787,7 +836,7 @@ def apply_subset(unit_list, subset):
     for unit in unit_list:
         if subset["task_types"] and unit["task_type"] not in subset["task_types"]:
             continue
-        if unit["task_type"] in ("family", "finish"):
+        if unit["task_type"] in ("family", *FINISH_TASKS):
             if subset["families"] and unit["family"] not in subset["families"]:
                 continue
             kind = "original" if unit["variant"] == "original" else "twin"
@@ -1738,7 +1787,8 @@ exec bwrap --unshare-all --hostname trial --die-with-parent --new-session {mount
                                   "backend": self.trial.plan["backend"]["kind"],
                                   "sandbox": self.mode, "trace": self.trial.plan["sandbox"]["trace"]}}
         task_type = self.assignment["task_type"]
-        runner = {"family": self.run_family, "lookup": self.run_family, "finish": self.run_finish}.get(task_type) or (
+        runner = {"family": self.run_family, "lookup": self.run_family, "finish": self.run_finish,
+                  "finish-solo": self.run_finish_solo}.get(task_type) or (
             self.run_task_5_7 if task_type in ("task-5", "task-6", "task-7") else self.run_task_8_10)
         refused = None
         try:
@@ -1800,7 +1850,7 @@ exec bwrap --unshare-all --hostname trial --die-with-parent --new-session {mount
             return prompt + DOCS_CONTEXT.format(page=self.trial.plan["secondary"]["docs"]["page"].strip())
         return prompt
 
-    def run_family(self, finish=False):
+    def run_family(self, finish=None):
         a = self.assignment
         cases = self.trial.case_set
         variant = cases.variant(a["family"], a["variant"])
@@ -1822,7 +1872,8 @@ exec bwrap --unshare-all --hostname trial --die-with-parent --new-session {mount
             return boundary["update_sha256"]
 
         phases = {}
-        investigate = self.condition_text(f"Objective\n{objective}\n\n{INVESTIGATE}")
+        commit = f"\n{commit_prompt(a['arm'])}" if finish == "reviewed" else ""
+        investigate = self.condition_text(f"Objective\n{objective}\n\n{INVESTIGATE}{commit}")
         phases["investigator"], _ = session(self, "investigator", self.spec(
             "investigator", investigate, False, end_marker="handoff.ready",
             checkpoint=checkpoint if "update" in variant else None))
@@ -1836,9 +1887,18 @@ exec bwrap --unshare-all --hostname trial --die-with-parent --new-session {mount
         boundary["work_digest"] = tree_digest(self.work)
         boundary["handoff_operations"] = RUNNER["operation_counts"](self.work)
         shutil.copytree(self.work, self.dir / "handoff", symlinks=True)
+        if finish == "reviewed":
+            # bn-2ode: a fresh independent reviewer with the investigator's budget, then the closer.
+            reviewing = f"Objective\n{objective}\n\n{review_prompt(a['arm'], self.workspace_shown())}"
+            phases["reviewer"], _ = session(self, "reviewer", self.spec("reviewer", reviewing, False,
+                                                                        end_marker=REVIEW_MARKER))
+            if RUNNER["checkpoint_marker"](self.work, REVIEW_MARKER):
+                (self.work / REVIEW_MARKER).unlink()
+            shutil.copytree(self.work, self.dir / "reviewed", symlinks=True)
+            details["snapshots"]["reviewed"] = {"path": "reviewed", "digest": tree_digest(self.work)}
         if finish:
             # The finishing task: a closer with the investigator's budget, no answer tool, an end marker.
-            closing = f"Objective\n{objective}\n\n{finish_prompt(a['arm'])}"
+            closing = f"Objective\n{objective}\n\n{finish_prompt(a['arm'], finish == 'reviewed')}"
             phases["closer"], _ = session(self, "closer", self.spec("closer", closing, False, end_marker=FINISH_MARKER))
             if RUNNER["checkpoint_marker"](self.work, FINISH_MARKER):
                 (self.work / FINISH_MARKER).unlink()
@@ -1857,7 +1917,18 @@ exec bwrap --unshare-all --hostname trial --die-with-parent --new-session {mount
     run_lookup = run_family
 
     def run_finish(self):
-        return self.run_family(finish=True)
+        return self.run_family(finish="reviewed")
+
+    def run_finish_solo(self):
+        return self.run_family(finish="solo")
+
+    def workspace_shown(self):
+        """The investigator's workspace as the participant sees it (/work/...), or a note that there is none."""
+        found = FINISH_GRADER["workspaces"](self.work)
+        if not found:
+            return "that the investigator was to create under /work (none was found)"
+        relative_path = found[0].relative_to(self.work).as_posix()
+        return "/work" if relative_path == "." else f"/work/{relative_path}"
 
     def run_task_5_7(self):
         a = self.assignment
@@ -2040,9 +2111,10 @@ def make_plan(args):
                               env={"PATH": "/usr/bin", "LC_ALL": "C.UTF-8"}).stdout
         secondary[name] = {"description": SECONDARY[name], "page": page, "page_sha256": sha_bytes(page.encode())}
     subset = development_subset(args, case_set)
-    finish = bool(getattr(args, "finish", False))
+    finish = tuple(task for task, flag in (("finish", "finish"), ("finish-solo", "finish_solo"))
+                   if getattr(args, flag, False))
     if finish and args.split != "development":
-        raise HarnessError("--finish plans the finishing task on the development split only")
+        raise HarnessError("--finish and --finish-solo plan the finishing tasks on the development split only")
     unit_list = units(case_set, list(secondary), finish)
     if subset is not None:
         unit_list = apply_subset(unit_list, subset)
@@ -2077,7 +2149,10 @@ def make_plan(args):
         "role_budgets": ROLE_BUDGET, "shell_seconds": SHELL_SECONDS,
         "shell_output_bytes": SHELL_BYTES,
         "prompts": {"system": SYSTEM, "investigate": INVESTIGATE, "resume": RESUME, "answer_format": ANSWER_FORMAT,
-                    **({"finish": {arm: finish_prompt(arm) for arm in ARMS}} if finish else {})},
+                    **({"investigate_finish": {arm: f"{INVESTIGATE}\n{commit_prompt(arm)}" for arm in ARMS},
+                        "review": {arm: review_prompt(arm) for arm in ARMS},
+                        "finish": {arm: finish_prompt(arm, True) for arm in ARMS}} if "finish" in finish else {}),
+                    **({"finish_solo": {arm: finish_prompt(arm) for arm in ARMS}} if "finish-solo" in finish else {})},
         "sandbox": {"mode": mode, "trace": trace,
                     "tools": {"bubblewrap": version(["bwrap", "--version"]), "strace": version(["strace", "--version"]),
                               "bash": version(["bash", "--version"]), "python": platform.python_version()},
@@ -2344,14 +2419,15 @@ def mechanics(trial, assignment, record, scratch, answer_row):
             result["unnecessary_tool_use"] = assignment["arm"] == "inv" and events > 0
         return result
     copy_root = scratch / assignment["id"]
-    if task_type == "finish":
-        # The rule-based finishing grader (bn-3oq3), on a scratch copy of the work directory.
+    if task_type in FINISH_TASKS:
+        # The rule-based finishing grader (bn-3oq3, bn-2ode), on a scratch copy of the work directory.
         shutil.copytree(work, copy_root / "work", symlinks=True)
         cases = trial.case_set
         documents = {name: data for name in DOCUMENTS
                      if (data := cases.document(assignment["family"], assignment["variant"], name)) is not None}
         return FINISH_GRADER["grade_run"](run_dir, assignment["arm"], cases.key(assignment["family"]),
-                                          assignment["variant"], documents, binary, work=copy_root / "work")
+                                          assignment["variant"], documents, binary, work=copy_root / "work",
+                                          task=task_type)
     if task_type in ("task-5", "task-6", "task-7"):
         shutil.copytree(work, copy_root / "work", symlinks=True)
         task = TT["staged"](trial.case_set.task(assignment["task"]), assignment["stage"])
@@ -3591,7 +3667,10 @@ def main():
                       help="development: also plan the set's held-out reserve (occasional overfitting checks only)")
     plan.add_argument("--secondary", action="append", default=[], choices=sorted(SECONDARY))
     plan.add_argument("--finish", action="store_true",
-                      help="development: also plan the finishing task (bn-3oq3) on each family's original variant")
+                      help="development: also plan the reviewed finishing task (investigator, reviewer, closer; "
+                           "bn-2ode) on each family's original variant")
+    plan.add_argument("--finish-solo", action="store_true",
+                      help="development: also plan the solo finishing task (investigator, closer; bn-3oq3)")
     plan.add_argument("--subset-family", action="append", default=[], metavar="ID",
                       help="development: plan only these families (repeat); lookups and tasks are unaffected")
     plan.add_argument("--subset-variant", action="append", default=[], choices=SUBSET_VARIANTS,
