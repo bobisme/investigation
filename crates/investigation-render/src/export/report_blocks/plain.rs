@@ -1579,6 +1579,8 @@ mod tests {
             },
             T::ObjectionRaisedAfterReview,
             T::BasisExpanded,
+            T::RivalReopened,
+            T::ContraryAssessment,
             T::CheckSetChanged,
             T::MissingDependency,
             T::CircularBasis,
@@ -1602,6 +1604,8 @@ mod tests {
                 | T::MembershipChanged { .. }
                 | T::ObjectionRaisedAfterReview
                 | T::BasisExpanded
+                | T::RivalReopened
+                | T::ContraryAssessment
                 | T::CheckSetChanged
                 | T::MissingDependency
                 | T::CircularBasis

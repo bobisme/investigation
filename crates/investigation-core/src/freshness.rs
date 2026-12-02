@@ -72,12 +72,22 @@ use crate::{
 /// change is its own. A resolution on another review, a withdrawal or an
 /// objection raised later still counts, and an objection that closed since
 /// the review now needs review even when another was raised after it.
-pub const FRESHNESS_RULES_VERSION: u32 = 10;
+/// Version 11 (bn-327l, ADR 0030) makes a conclusion's `confirmed_refs` and
+/// `ruled_out_refs` (ADR 0029) change-only edges, outside the promotion
+/// closure. A confirmed hypothesis that is amended in substance, rejected or
+/// retired makes the conclusion `needs_review`. A ruled-out rival is judged
+/// like a subject: disposing it is the expected follow-up, but a changed
+/// claim or a reopening is not ([`Trigger::RivalReopened`]). A current
+/// assessment created after the conclusion's revision that contradicts a
+/// confirmed hypothesis or supports a ruled-out rival is new evidence against
+/// the conclusion's account ([`Trigger::ContraryAssessment`]).
+pub const FRESHNESS_RULES_VERSION: u32 = 11;
 
 /// Change-only fields naming what a record judges or predicts about: ending
 /// the named record does not make the judgment `needs_review`.
 const JUDGED_FIELDS: &[&str] = &[
     "subject_ref",
+    "ruled_out_refs",
     "rival_expectations.rival_ref",
     "inquiry.confirmatory.predictions.rival_ref",
 ];
@@ -186,6 +196,14 @@ pub enum Trigger {
     ObjectionRaisedAfterReview,
     /// The current dependency closure includes a record the review did not read.
     BasisExpanded,
+    /// A rival the conclusion rules out (`ruled_out_refs`) was rejected or
+    /// retired when the conclusion named it and is live again. The cause is
+    /// the rival (rules version 11).
+    RivalReopened,
+    /// A current assessment created after the conclusion's revision
+    /// contradicts a hypothesis it confirms or supports a rival it rules out.
+    /// The cause is the assessment (rules version 11).
+    ContraryAssessment,
     /// A blindspot review read a structural audit whose check set differs
     /// from the registered one. The cause is the review itself.
     CheckSetChanged,
@@ -511,6 +529,10 @@ pub fn dependency_edges(record: &Record) -> Result<Vec<DependencyEdge>, Failure>
             out.add(body, "contradiction_refs", "contradiction_refs", Inherit)?;
             out.closure = false;
             out.add(body, "review_ref", "review_ref", Inherit)?;
+            // What the conclusion confirms and rules out (ADR 0029): the
+            // hypotheses' claims, not their bases (rules version 11).
+            out.add(body, "confirmed_refs", "confirmed_refs", ChangeOnly)?;
+            out.add(body, "ruled_out_refs", "ruled_out_refs", ChangeOnly)?;
         }
         Kind::Assessment => {
             out.each(
@@ -969,6 +991,14 @@ fn edge_change(
             && question_framing(cited) != question_framing(current))
         .then(|| (Change::from(Trigger::MaterialRevision), current.reference()));
     }
+    // A rival the conclusion set aside is live again (rules version 11).
+    if edge.field == "ruled_out_refs"
+        && current.header.revision != cited.header.revision
+        && end_state(cited).is_some()
+        && end_state(current).is_none()
+    {
+        return Some((Change::from(Trigger::RivalReopened), current.reference()));
+    }
     // A judgment about a subject stays a record of that subject when the
     // subject is later rejected or superseded; only its claim matters. The
     // same holds for the rivals a judgment or a frozen plan names (rules
@@ -978,6 +1008,71 @@ fn edge_change(
         edge.propagation == Propagation::ChangeOnly && JUDGED_FIELDS.contains(&edge.field);
     revision_change(state, cited, current, scope, subject, Some(reader))
         .map(|change| (change, current.reference()))
+}
+
+/// Current assessments created after a conclusion's revision that judge
+/// against what it says of a hypothesis: one that contradicts a hypothesis it
+/// confirms, or supports a rival it rules out (rules version 11). A judgment
+/// recorded before the revision was before its author, as the account shows.
+fn contrary_assessments(state: &State, case: Id, record: &Record) -> Vec<FreshnessReason> {
+    if record.header.id.kind() != Kind::Conclusion {
+        return Vec::new();
+    }
+    let mut named = Vec::new();
+    for (field, relation) in [
+        ("confirmed_refs", "contradicts"),
+        ("ruled_out_refs", "supports"),
+    ] {
+        // Absent when empty (ADR 0029).
+        let Ok(references) = crate::input::decode::<Vec<RevisionRef>>(&record.body[field]) else {
+            continue;
+        };
+        named.extend(
+            references
+                .into_iter()
+                .map(|reference| (field, relation, reference)),
+        );
+    }
+    if named.is_empty() {
+        return Vec::new();
+    }
+    let read_at = record.header.acceptance_sequence;
+    let mut reasons = Vec::new();
+    for assessment in state
+        .records_of_kind(Kind::Assessment)
+        .filter(|assessment| assessment.header.case_id == case)
+        .filter(|assessment| assessment.body["status"] == "current")
+    {
+        let created_at = state
+            .revision(RevisionRef {
+                id: assessment.header.id,
+                revision: 1,
+            })
+            .map_or(assessment.header.acceptance_sequence, |first| {
+                first.header.acceptance_sequence
+            });
+        if created_at <= read_at {
+            continue;
+        }
+        let Ok(subject) = crate::input::decode::<RevisionRef>(&assessment.body["subject_ref"])
+        else {
+            continue;
+        };
+        for (field, relation, reference) in &named {
+            if subject.id == reference.id && assessment.body["relation"] == *relation {
+                reasons.push(FreshnessReason::local(
+                    Trigger::ContraryAssessment,
+                    assessment.reference(),
+                    vec![DependencyStep {
+                        record: record.header.id,
+                        field: (*field).to_owned(),
+                        cites: *reference,
+                    }],
+                ));
+            }
+        }
+    }
+    reasons
 }
 
 /// An edge by which a record addresses a Question: a hypothesis, inquiry,
@@ -1492,6 +1587,7 @@ impl Node {
             ));
         }
         local.extend(review_basis(state, case, record));
+        local.extend(contrary_assessments(state, case, record));
         if crate::blindspot_review::check_set_changed(record) {
             local.push(FreshnessReason::local(
                 Trigger::CheckSetChanged,
@@ -1766,6 +1862,21 @@ impl FreshnessIndex {
         }
         for id in &changed {
             dirty.extend(self.dependents.get(id).into_iter().flatten().copied());
+            // A new or revised assessment can judge against what a
+            // conclusion says of its subject (rules version 11).
+            if id.kind() == Kind::Assessment
+                && let Some(subject) = state.current(*id).and_then(|record| {
+                    crate::input::decode::<RevisionRef>(&record.body["subject_ref"]).ok()
+                })
+            {
+                dirty.extend(
+                    self.dependents
+                        .get(&subject.id)
+                        .into_iter()
+                        .flatten()
+                        .copied(),
+                );
+            }
         }
         // Effective validity reads the current state of cited verifications, so
         // dependents of judged Observations are reassessed on every change.
@@ -1916,6 +2027,7 @@ mod tests {
     mod finishing;
     mod judgments;
     mod promotion_agreement;
+    mod relations;
     mod resolution;
     mod source_use;
 

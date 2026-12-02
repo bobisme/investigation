@@ -162,6 +162,17 @@ enum Edit {
         target: u8,
     },
     UnrelatedQuestion,
+    /// Curated only, so the generated stream is unchanged: dispose the
+    /// confirmed hypothesis or the ruled-out rival (rules version 11).
+    DisposeHypothesis {
+        rival: bool,
+        lifecycle: u8,
+    },
+    /// Curated only: assess the confirmed hypothesis or the ruled-out rival.
+    AssessHypothesis {
+        rival: bool,
+        supports: bool,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -294,6 +305,8 @@ struct Pools {
     observations: Vec<Id>,
     question: Option<Id>,
     hypothesis: Option<Id>,
+    /// A rival the conclusion rules out (rules version 11).
+    rival: Option<Id>,
     conclusion: Option<Id>,
     options: Vec<Id>,
     criteria: Vec<Id>,
@@ -588,23 +601,40 @@ impl Run {
                 picked
             }
         };
-        let mut ops = vec![
-            op(
-                "hypothesis.create",
-                json!({
-                    "question_ref":q,"statement":"The managed queue meets the latency limit.",
-                    "applicability":"Projected load","assumption_refs":[],"possible_falsifiers":["p99 above the limit"],"rival_refs":[]
-                }),
-            ),
-            op(
-                "conclusion.create",
-                json!({
-                    "statement":"The managed queue met the latency limit in the benchmark.",
-                    "scope":"The recorded benchmarks.","significance":"Informs the queue choice.",
-                    "support_refs":evidence(self, graph.conclusion_support),"contradiction_refs":[],"caveats":["Generated."]
-                }),
-            ),
-        ];
+        let hypotheses = self
+            .must(vec![
+                op(
+                    "hypothesis.create",
+                    json!({
+                        "question_ref":q,"statement":"The managed queue meets the latency limit.",
+                        "applicability":"Projected load","assumption_refs":[],"possible_falsifiers":["p99 above the limit"],"rival_refs":[]
+                    }),
+                ),
+                op(
+                    "hypothesis.create",
+                    json!({
+                        "question_ref":q,"statement":"The self-hosted queue meets the latency limit.",
+                        "applicability":"Projected load","assumption_refs":[],"possible_falsifiers":["p99 above the limit"],"rival_refs":[]
+                    }),
+                ),
+            ])
+            .created;
+        let (hypothesis, rival) = (hypotheses[0].id, hypotheses[1].id);
+        self.pools.hypothesis = Some(hypothesis);
+        self.pools.rival = Some(rival);
+        self.label(hypothesis, "hypothesis".into());
+        self.label(rival, "rival".into());
+        // The conclusion confirms the hypothesis and rules out the rival
+        // (ADR 0029, rules version 11).
+        let mut ops = vec![op(
+            "conclusion.create",
+            json!({
+                "statement":"The managed queue met the latency limit in the benchmark.",
+                "scope":"The recorded benchmarks.","significance":"Informs the queue choice.",
+                "support_refs":evidence(self, graph.conclusion_support),"contradiction_refs":[],"caveats":["Generated."],
+                "confirmed_refs":[self.cur(hypothesis)],"ruled_out_refs":[self.cur(rival)]
+            }),
+        )];
         let mut cells = Vec::new();
         for (criterion_index, (_, scope)) in graph.criteria.iter().enumerate() {
             for option_index in 0..2 {
@@ -629,12 +659,10 @@ impl Run {
             })));
         }
         let created = self.must(ops).created;
-        let (hypothesis, conclusion) = (created[0].id, created[1].id);
-        self.pools.hypothesis = Some(hypothesis);
+        let conclusion = created[0].id;
         self.pools.conclusion = Some(conclusion);
-        self.label(hypothesis, "hypothesis".into());
         self.label(conclusion, "conclusion".into());
-        for (index, change) in created[2..].iter().enumerate() {
+        for (index, change) in created[1..].iter().enumerate() {
             self.pools.comparisons.push(change.id);
             let (option, criterion) = cells[index];
             self.label(
@@ -1185,6 +1213,50 @@ impl Run {
                     ),
                     vec![],
                     vec![id],
+                )
+            }
+            Edit::DisposeHypothesis { rival, lifecycle } => {
+                let id = if *rival {
+                    self.pools.rival?
+                } else {
+                    self.pools.hypothesis?
+                };
+                let lifecycle =
+                    ["rejected_within_scope", "retired", "active"][*lifecycle as usize % 3];
+                let evidence = self.pools.observations[0];
+                planned(
+                    format!("hypothesis.disposition {} ({lifecycle})", self.name(id)),
+                    op(
+                        "hypothesis.disposition",
+                        json!({
+                            "hypothesis_ref":self.cur(id),"lifecycle":lifecycle,
+                            "rationale":"Judged on the benchmark.","evidence_refs":[self.cur(evidence)]
+                        }),
+                    ),
+                    vec![id],
+                    vec![evidence],
+                )
+            }
+            Edit::AssessHypothesis { rival, supports } => {
+                let id = if *rival {
+                    self.pools.rival?
+                } else {
+                    self.pools.hypothesis?
+                };
+                let relation = if *supports { "supports" } else { "contradicts" };
+                let evidence = self.pools.observations[0];
+                planned(
+                    format!("assessment.add {} ({relation})", self.name(id)),
+                    op(
+                        "assessment.add",
+                        json!({
+                            "subject_ref":self.cur(id),"evidence_refs":[self.cur(evidence)],
+                            "relation":relation,"rival_expectations":[],
+                            "rationale":"Read against the benchmark."
+                        }),
+                    ),
+                    vec![],
+                    vec![id, evidence],
                 )
             }
             Edit::UnrelatedQuestion => planned(
@@ -1900,6 +1972,55 @@ fn curated() -> Vec<Vec<Step>> {
                 critical: false,
             }),
         ],
+        // Rules version 11: disposing the ruled-out rival is the expected
+        // follow-up; a later assessment supporting it, or ending the
+        // confirmed hypothesis, is not.
+        vec![
+            Step::One(Edit::DisposeHypothesis {
+                rival: true,
+                lifecycle: 0,
+            }),
+            Step::One(Edit::AssessHypothesis {
+                rival: true,
+                supports: true,
+            }),
+            Step::One(Edit::AssessHypothesis {
+                rival: false,
+                supports: false,
+            }),
+            Step::One(Edit::DisposeHypothesis {
+                rival: false,
+                lifecycle: 1,
+            }),
+        ],
+        // Reopening a rejected rival: `hypothesis.disposition` refuses it
+        // until bn-2bwy adds a reopen, so the history checks that the refusal
+        // changes nothing. The rule itself is covered in
+        // `freshness::tests::relations` through an accepted image.
+        vec![
+            Step::One(Edit::DisposeHypothesis {
+                rival: true,
+                lifecycle: 0,
+            }),
+            Step::One(Edit::DisposeHypothesis {
+                rival: true,
+                lifecycle: 2,
+            }),
+        ],
+        vec![
+            Step::One(Edit::DisposeHypothesis {
+                rival: false,
+                lifecycle: 2,
+            }),
+            Step::One(Edit::AssessHypothesis {
+                rival: false,
+                supports: true,
+            }),
+            Step::One(Edit::DisposeHypothesis {
+                rival: false,
+                lifecycle: 0,
+            }),
+        ],
     ]
 }
 
@@ -1942,6 +2063,8 @@ fn incremental_freshness_matches_an_independent_recomputation_over_generated_his
         "artifact.withdraw",
         "source.assess",
         "objection.raise",
+        "hypothesis.disposition",
+        "assessment.add",
         "objection.resolve",
         "objection.withdraw",
         "assumption.assess",
@@ -1964,6 +2087,7 @@ fn incremental_freshness_matches_an_independent_recomputation_over_generated_his
         "acknowledged",
         "assumption_disposition",
         "basis_expanded",
+        "contrary_assessment",
         "critical_objection",
         "eligible_options_changed",
         "ended",

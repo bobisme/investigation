@@ -1,6 +1,6 @@
-# ADR 0030 – Finishing steps and answered objections keep their records current (freshness rules 9 and 10)
+# ADR 0030 – Finishing steps and answered objections keep their records current (freshness rules 9, 10 and 11)
 
-Accepted with bn-2lrc (rules version 9) and bn-2zzv (rules version 10); 2026-12-01. Refines plan §10.3, §14.2, §14.3 and §15, rule 7 of the freshness rules (W10.27) and [ADR 0017](0017-supporting-review-answers-open-objections.md). [Index](../../crates/investigation-core/src/freshness.rs) · [Review rule](../../crates/investigation-core/src/review_ops.rs) · [Commands](../../crates/investigation-cli/src/shortcuts.rs) · [Oracle](../../crates/investigation-store/tests/support/freshness_oracle.rs) · [Contract](../schema-v1.md#validation-reviews-over-open-objections) · [Dogfood note](../../notes/dogfood/2026-12-02-notes-drop.md)
+Accepted with bn-2lrc (rules version 9) and bn-2zzv (rules version 10); 2026-12-01. Extended with bn-327l (rules version 11); 2026-12-01. Refines plan §10.3, §14.2, §14.3 and §15, rule 7 of the freshness rules (W10.27), [ADR 0017](0017-supporting-review-answers-open-objections.md) and item 6 of [ADR 0029](0029-conclusion-names-what-it-confirms-and-rules-out.md). [Index](../../crates/investigation-core/src/freshness.rs) · [Review rule](../../crates/investigation-core/src/review_ops.rs) · [Commands](../../crates/investigation-cli/src/shortcuts.rs) · [Oracle](../../crates/investigation-store/tests/support/freshness_oracle.rs) · [Contract](../schema-v1.md#validation-reviews-over-open-objections) · [Dogfood note](../../notes/dogfood/2026-12-02-notes-drop.md)
 
 **Problem.** Two dogfood runs show that `needs_review` appeared where nothing needed review:
 
@@ -82,10 +82,36 @@ When an objection is raised after the review and another has closed since the re
 - *Drop `open_objections` from the check after any resolution.* A resolution by another reviewer is a change that the review did not see. Under §10.3 it must still ask for review.
 - *Keep rule 7's hypothesis clause and fix only the retrospective.* The hypothesis that the conclusion rests on would still read stale after every answered question. The live-alternative concern belongs to a gap that names the rival.
 
-## Consequences
+## Rules version 11 (bn-327l): what a conclusion confirms and rules out
+
+ADR 0029 added `confirmed_refs` and `ruled_out_refs` to the Conclusion. Each pins hypotheses at exact revisions. Item 6 of that ADR left them out of freshness: a conclusion stayed `current` when the explanation it confirms was later retired. The account showed the disagreement at read time, but `brief`, the overview and `gaps list` did not.
+
+**Decision.** Both fields are change-only edges. They are outside the promotion closure, so a review does not have to read the hypotheses, and the conclusion does not inherit their freshness. Its basis is its `support_refs`, and a hypothesis's own basis (its disposition evidence) is not the conclusion's.
+
+| Edge | Change | Conclusion | Why |
+|---|---|---|---|
+| `confirmed_refs` | The hypothesis's claim is amended (statement, applicability, falsifiers, question, assumptions) | `needs_review` (`material_revision`) | The conclusion affirms a claim that is no longer the one it named. |
+| `confirmed_refs` | The hypothesis is rejected or retired | `needs_review` (`rejected`, `retired`) | The explanation the answer rests on was set aside. |
+| `confirmed_refs` | The hypothesis is made `active`, or its disposition evidence or reason changes | `current` | Lifecycle fields are not the claim (rules version 8). |
+| `ruled_out_refs` | The rival is rejected or retired | `current` | This is the expected follow-up: `next` asks for it (bn-2p6n). The rival is judged like a subject, as in rules version 8. |
+| `ruled_out_refs` | The rival's claim is amended | `needs_review` (`material_revision`) | The conclusion ruled out a claim that is no longer the one it named. |
+| `ruled_out_refs` | The rival was rejected or retired when named and is live now | `needs_review` (`rival_reopened`) | Someone judged that the rival is open again. bn-2bwy will add the command. Until then `hypothesis.disposition` refuses it, and the rule holds for any revision that makes the rival live. |
+| Reverse edge, new | A current assessment created after the conclusion's revision contradicts a confirmed hypothesis or supports a ruled-out rival | `needs_review` (`contrary_assessment`, the cause is the assessment) | New evidence was recorded against the account. An assessment created before the revision was in front of the author, as the account shows. A later conclusion revision, such as an amendment or a validation, acknowledges it. Retracting or superseding the assessment removes the reason. |
+
+These do not stale the conclusion:
+- an agreeing assessment (supporting a confirmed hypothesis, contradicting a ruled-out rival);
+- a change to a hypothesis's disposition evidence, which reaches the hypothesis only.
+
+A hypothesis named in `causal_factors` keeps its inherited edge.
+
+**Rejected alternatives.**
+- *Inherit through the relations.* The hypothesis's freshness comes from its disposition evidence. A conclusion would then go stale twice for one corrected observation, or for evidence it does not rest on.
+- *Stale the conclusion when the ruled-out rival is disposed.* That is the step that completes the relation. Every clean finish would read `needs_review`, which is the bn-2lrc problem again.
+- *Put the relations in the promotion closure.* A reviewer would have to read each hypothesis and its whole basis. The conclusion's basis digest already covers the relations (bn-1ytb), so amending them needs a new review.
+
 
 - *Compatibility.* `review.submit` gains one optional field. `objection.resolve` accepts a request that it refused before. No enum, error code or required field changes. The schema compatibility check passes.
-- *Versions.* `FRESHNESS_RULES_VERSION` is 10 (9 for bn-2lrc). `GAP_RULE_VERSION` is unchanged. Rules version 9 changed the research demo (scenario D: hyp-3q4 is `current`; the case has 7 records that need review, not 8) and so the vault renderer version and goldens. Rules version 10 changes only the golden that reports the version, because no fixture records a self-resolved objection.
+- *Versions.* `FRESHNESS_RULES_VERSION` is 11 (9 for bn-2lrc, 10 for bn-2zzv). `GAP_RULE_VERSION` is unchanged. Rules version 9 changed the research demo (scenario D: hyp-3q4 is `current`; the case has 7 records that need review, not 8) and so the vault renderer version and goldens. Rules versions 10 and 11 change only the golden that reports the version. No fixture records a self-resolved objection, and no fixture conclusion names a relation.
 - *Cost of a round.* An objection round is one objecting review (or `objection raise`), the amendment, and one supporting review with `--answers`. `conclusion validate` then accepts that review.
 
 **Tests.**
@@ -103,3 +129,6 @@ When an objection is raised after the review and another has closed since the re
   - controls for a later objection and for a resolution by another hand;
   - `objection resolve`, `withdraw`, `list` and `assessment supersede`, with their refusals.
 - Help goldens for the new commands.
+- Core, `freshness::tests::relations` (rules version 11): each edge in the table, with controls (the rival's disposition, the explanation made active, an agreeing or earlier assessment, a retracted contrary assessment, no inheritance of disposition evidence).
+- Oracle rule 7. The scaffold conclusion confirms one hypothesis and rules out a rival. Curated histories dispose and assess both, and check that the refused reopen changes nothing.
+- CLI, `finish_freshness.rs`: the pool finish with `--confirms @h1 --rules-out @h2` ends `closed / current`; a retired explanation or a newly supported rival leaves the conclusion `validated / needs_review`.

@@ -4,7 +4,9 @@
 //! just-recorded retrospective as affected: resolving the question was a
 //! material revision to every hypothesis that addresses it, and the
 //! retrospective inherited that through its read set (freshness rules
-//! version 9). Every step is a noun command or a batch line; no JSON
+//! version 9). A conclusion that confirms and rules out hypotheses (ADR 0029)
+//! still ends current when the ruled-out rival is disposed (rules version 11).
+//! Every step is a noun command or a batch line; no JSON
 //! transaction. Each step logs its command, exit code and output;
 //! `cargo test -- --nocapture` shows them.
 
@@ -130,6 +132,12 @@ fn assert_current(cwd: &Path, step: &str) {
 /// The pool case up to its validated conclusion: start, the evidence batch
 /// of bn-3n92, review and validation. The case is current at each step.
 fn validated_pool_case(cwd: &Path) {
+    validated_pool_case_with(cwd, "");
+}
+
+/// The pool case with `relations` added to its conclusion line, such as
+/// `--confirms @h1 --rules-out @h2` (ADR 0029).
+fn validated_pool_case_with(cwd: &Path, relations: &str) {
     std::fs::write(cwd.join("pool.log"), POOL_LOG).unwrap();
     let (code, stdout, stderr) = run(
         cwd,
@@ -165,7 +173,7 @@ assessment add @h2 --relation contradicts --evidence @o3 \\
     --reason 'conn-7 came back when the callback arrived' \\
     --rival-expectation @h1:more_expected:'The callback released it'
 c1: conclusion add 'The callback wait held the connection' \\
-    --support @o1 --support @o2 --support @o3 --scope 'This log' --caveat 'One job in one log'
+    --support @o1 --support @o2 --support @o3 --scope 'This log' --caveat 'One job in one log' {relations}
 "
         ),
     );
@@ -314,4 +322,85 @@ fn a_correction_after_validation_still_reads_needs_review_when_closed() {
         shown["freshness"]["label"], "validated / needs_review",
         "{shown}"
     );
+}
+
+/// bn-327l (rules version 11): a conclusion that confirms h1 and rules out
+/// h2 is not staled by the expected follow-up, disposing h2 rejected; the
+/// pool finish still ends `closed / current`.
+#[test]
+fn a_conclusion_that_rules_out_the_rival_reads_closed_current_after_a_clean_close() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    validated_pool_case_with(cwd, "--confirms @h1 --rules-out @h2");
+    let conclusion = json_of(cwd, &["conclusion", "list"])["records"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let shown = json_of(cwd, &["show", &conclusion, "--depth", "full"]);
+    assert!(
+        shown["record"]["body"]["ruled_out_refs"].is_array(),
+        "{shown}"
+    );
+    finish(cwd);
+    let (head, _) = state(cwd);
+    assert!(head.contains("closed / current"), "{head}");
+    assert_current(cwd, "case close");
+}
+
+/// Genuine staleness of the relations: a confirmed hypothesis retired after
+/// validation, or a ruled-out rival newly supported, leaves the conclusion
+/// `validated / needs_review`.
+#[test]
+fn a_retired_explanation_or_a_newly_supported_rival_stales_the_conclusion() {
+    for step in ["retire", "support"] {
+        let dir = tempfile::tempdir().unwrap();
+        let cwd = dir.path();
+        validated_pool_case_with(cwd, "--confirms @h1 --rules-out @h2");
+        let conclusion = json_of(cwd, &["conclusion", "list"])["records"][0]["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        match step {
+            "retire" => text(
+                cwd,
+                &[
+                    "hypothesis",
+                    "dispose",
+                    "@h1",
+                    "--lifecycle",
+                    "retired",
+                    "--reason",
+                    "The log is from another pool",
+                ],
+            ),
+            _ => text(
+                cwd,
+                &[
+                    "assessment",
+                    "add",
+                    "@h2",
+                    "--relation",
+                    "supports",
+                    "--evidence",
+                    "@o2",
+                    "--reason",
+                    "0 free connections fits a leak",
+                    "--rival-expectation",
+                    "@h1:equally_expected:A held connection also leaves 0 free",
+                ],
+            ),
+        };
+        let shown = json_of(cwd, &["show", &conclusion, "--depth", "full"]);
+        assert_eq!(
+            shown["freshness"]["label"], "validated / needs_review",
+            "after {step}: {shown}"
+        );
+        let trigger = &shown["freshness"]["reasons"][0]["trigger"]["kind"];
+        let expected = if step == "retire" {
+            "retired"
+        } else {
+            "contrary_assessment"
+        };
+        assert_eq!(trigger, expected, "after {step}: {shown}");
+    }
 }

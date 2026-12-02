@@ -50,6 +50,14 @@
 //!    of the set the review saw. A resolution on another review, a withdrawal
 //!    or a later objection still counts.
 //!
+//! 7. What a conclusion confirms and rules out (rules version 11, ADR 0030):
+//!    a confirmed hypothesis is cited like context (a changed claim or an
+//!    ending counts) and a ruled-out rival like a subject (only a changed
+//!    claim counts), and neither passes its freshness on. A ruled-out rival
+//!    that was ended when named and is live now needs review, and so does a
+//!    current assessment created after the conclusion's revision that
+//!    contradicts a confirmed hypothesis or supports a ruled-out rival.
+//!
 //! Three readings were once open questions where the index differed; rules
 //! version 6 adopted the plain reading of each (W10.05e): an objection's
 //! resolution rests on its `resolution_evidence_refs`, an option's
@@ -255,6 +263,9 @@ impl<'a> Oracle<'a> {
                 None => {}
             }
         }
+        if record.header.id.kind() == Kind::Conclusion {
+            self.judge_relations(record, &mut verdict);
+        }
         for objection in self.open_objections(record.header.id) {
             if self.current(objection).unwrap().body["severity"] == "critical" {
                 verdict.dispute(objection, "critical_objection", String::new());
@@ -373,6 +384,56 @@ impl<'a> Oracle<'a> {
     }
 
     /// Rule 4: what a validation review saw at its own sequence against now.
+    /// Rule 7: a ruled-out rival that was ended when named and is live now,
+    /// and a current assessment created after this revision that contradicts
+    /// a confirmed hypothesis or supports a ruled-out rival.
+    fn judge_relations(&self, conclusion: &Record, verdict: &mut Verdict) {
+        let read_at = conclusion.header.acceptance_sequence;
+        let named = |field: &str| -> Vec<RevisionRef> {
+            conclusion.body[field]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|value| serde_json::from_value(value.clone()).ok())
+                .collect()
+        };
+        for rival in named("ruled_out_refs") {
+            let then = self.state.revision(rival).expect("named revision");
+            if let Some(now) = self.current(rival.id)
+                && ended(then).is_some()
+                && ended(now).is_none()
+            {
+                verdict.review("rival_reopened", format!("{}", rival.id));
+            }
+        }
+        for (field, relation) in [
+            ("confirmed_refs", "contradicts"),
+            ("ruled_out_refs", "supports"),
+        ] {
+            for hypothesis in named(field) {
+                for assessment in self.state.records().filter(|record| {
+                    record.header.id.kind() == Kind::Assessment
+                        && record.header.case_id == conclusion.header.case_id
+                }) {
+                    let first = self
+                        .state
+                        .revision(RevisionRef {
+                            id: assessment.header.id,
+                            revision: 1,
+                        })
+                        .expect("first revision");
+                    if first.header.acceptance_sequence > read_at
+                        && assessment.body["status"] == "current"
+                        && assessment.body["relation"] == relation
+                        && ref_id(&assessment.body["subject_ref"]) == Some(hypothesis.id)
+                    {
+                        verdict.review("contrary_assessment", format!("{}", assessment.header.id));
+                    }
+                }
+            }
+        }
+    }
+
     fn judge_review(&self, review: &Record, verdict: &mut Verdict) {
         let then = review.header.acceptance_sequence;
         let subject = ref_id(&review.body["subject_ref"]).expect("review subject");
@@ -553,6 +614,11 @@ fn role(kind: Kind, path: &str) -> (Role, bool) {
         // A validated claim relies on its validation review; the review is
         // not something a reviewer of the claim reads.
         (Kind::Conclusion | Kind::Decision, "review_ref") => return (Basis, false),
+        // Rule 7: what a conclusion confirms is a claim it relies on, so a
+        // changed or ended explanation counts; a ruled-out rival is judged like
+        // a subject, so disposing it does not. Neither is read for review.
+        (Kind::Conclusion, "confirmed_refs") => return (Context, false),
+        (Kind::Conclusion, "ruled_out_refs") => return (Subject, false),
         (Kind::Option, "question_ref") => Context,
         // A disposition rests on the criterion it names.
         (Kind::Option, "criterion_ref") => Basis,
@@ -695,6 +761,9 @@ fn substantive_fields(kind: Kind) -> &'static [&'static str] {
             "claim_form",
             "confidence",
             "likelihood",
+            "confirmed_refs",
+            "ruled_out_refs",
+            "would_change",
         ],
         Kind::Option => &[
             "question_ref",

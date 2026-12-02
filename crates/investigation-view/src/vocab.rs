@@ -1127,6 +1127,16 @@ const PHRASES: &[(Of, &str, &str)] = &[
     ),
     (
         Of::Trigger,
+        "rival_reopened",
+        "is open again after the answer ruled it out",
+    ),
+    (
+        Of::Trigger,
+        "contrary_assessment",
+        "was recorded later and weighs against what the answer confirms or rules out",
+    ),
+    (
+        Of::Trigger,
         "check_set_changed",
         "had its set of checks change",
     ),
