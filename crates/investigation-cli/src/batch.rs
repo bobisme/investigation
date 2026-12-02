@@ -96,8 +96,10 @@ A batch that wrote some lines and not others exits 8; its JSON lists each line
 not written in refused_lines (line, label, command, reason, resend).
 --atomic writes nothing unless every line is valid.
 source add lines retain their files first, each in its own commit; later
-lines name the new Source as @LABEL. Send a batch again with the same
---command-id and its committed lines replay.
+lines and later batches name the new Source as @LABEL. When the other lines
+are refused, the receipt lists the Sources added; resend the batch fixed and
+a source line whose label names a Source with the same file is skipped. Send
+a batch again with the same --command-id and its committed lines replay.
 
 Record what decides the question, with its caveats: the observations an answer
 rests on, the explanations still in play, and how the evidence bears on them.
@@ -152,17 +154,44 @@ pub(crate) fn run(
     let earlier = shortcuts::earlier_commit(store, &actor, &command_id, generated)?;
     // `source add` lines retain their files first, each its own commit; the
     // rest of the batch then names each new Source by its ID (bn-2k5b).
-    let (lines, sources) = add_sources(
+    let SourceLines {
+        rest: lines,
+        added: sources,
+        refused: source_refused,
+        held: source_held,
+    } = add_sources(
         store,
         global,
         case,
+        &actor,
         &command_id,
+        generated,
         lines,
         print_envelope || store.is_dry_run() || atomic,
         announce && generated,
     )?;
+    if let Some((detail, entry)) = source_refused {
+        return sources_partial(
+            store,
+            case,
+            sources,
+            &[detail],
+            &source_held,
+            &lines,
+            vec![entry],
+            layout_warnings,
+        );
+    }
     if lines.is_empty() {
         return Ok(sources_output(sources));
+    }
+    // Whether a `source add` line of this batch committed: then a refusal of
+    // the rest is a batch partly written, not nothing (bn-b1ei).
+    let sources_written = sources.iter().any(|source| !source.skipped());
+    if sources_written {
+        investigation_store::test_pause::pause_at(
+            investigation_store::test_pause::BATCH_SOURCES_COMMITTED,
+        );
     }
     // Labels of the case's earlier batches; a later one shadows an earlier.
     let batch = BatchRefs {
@@ -350,9 +379,21 @@ pub(crate) fn run(
     }
     // All-or-nothing, or nothing left to write: the refusal is the answer.
     if !refusals.is_empty() && (atomic || !writes(&line_of)) {
+        if sources_written {
+            return sources_partial(
+                store,
+                case,
+                sources,
+                &refusals,
+                &held,
+                &lines,
+                refused,
+                layout_warnings,
+            );
+        }
         return Err(refusal(store, refusals, &held, &lines));
     }
-    if announce && generated && !print_envelope && sources.is_empty() {
+    if announce && generated && !print_envelope && !sources_written {
         shortcuts::announce_generated_id(&command_id)?;
     }
     // A refusal at commit names its operations; without --atomic their lines
@@ -388,7 +429,20 @@ pub(crate) fn run(
             details.insert(0, (*failure.error).clone());
             details.extend(failure.error.additional_errors.iter().cloned());
             if refusals.is_empty() && held.is_empty() {
-                return Err(failure);
+                return Err(with_committed_sources(failure, &sources));
+            }
+            if sources_written && !atomic {
+                refused.extend(entries);
+                return sources_partial(
+                    store,
+                    case,
+                    sources,
+                    &details,
+                    &held,
+                    &lines,
+                    refused,
+                    layout_warnings,
+                );
             }
             return Err(refusal(store, details, &held, &lines));
         }
@@ -417,6 +471,18 @@ pub(crate) fn run(
             &lines,
         );
         if !writes(&line_of) {
+            if sources_written {
+                return sources_partial(
+                    store,
+                    case,
+                    sources,
+                    &refusals,
+                    &held,
+                    &lines,
+                    refused,
+                    layout_warnings,
+                );
+            }
             return Err(refusal(store, refusals, &held, &lines));
         }
     };
@@ -424,7 +490,7 @@ pub(crate) fn run(
     if partial {
         receipt
             .warnings
-            .insert(0, not_written(&refusals, &held, &lines));
+            .insert(0, not_written(&refusals, &held, &lines, WRITTEN));
         refused.extend(held_entries(&held, &lines));
         refused.sort_by_key(|entry| entry["line"].as_u64());
     }
@@ -808,14 +874,31 @@ fn split_words(line: &str) -> Result<Vec<String>, String> {
     Ok(words)
 }
 
-/// Parse one line with the live tree: the noun command and its operation.
 /// One `source add` line of a batch, as committed: its line, label and the
-/// receipt of its ingest.
+/// receipt of its ingest. A line skipped because its label already names a
+/// Source with the file's bytes (bn-b1ei) has no receipt.
 struct AddedSource {
     number: usize,
     label: Option<String>,
     sources: Vec<String>,
-    output: Output,
+    output: Option<Output>,
+}
+
+impl AddedSource {
+    fn skipped(&self) -> bool {
+        self.output.is_none()
+    }
+}
+
+/// What the `source add` lines of a batch did: the lines left for the
+/// batch's own transaction, the Sources added or found, and, when a source
+/// line was refused after others committed, its refusal and the lines that
+/// then wait (bn-b1ei).
+struct SourceLines {
+    rest: Vec<Line>,
+    added: Vec<AddedSource>,
+    refused: Option<(ErrorDetail, Value)>,
+    held: Vec<(usize, String)>,
 }
 
 /// Whether a line is `source add` (bn-2k5b), by its first command words.
@@ -832,22 +915,42 @@ fn is_source_add(line: &Line) -> bool {
 
 /// Run the batch's `source add` lines (bn-2k5b), in order, each as its own
 /// ingest under `COMMAND_ID.source-N`, so a resent batch with the same
-/// command ID replays them. A later line names the new Source as `@LABEL`
-/// or `@N`; each such word is replaced by its ID. The other lines are
+/// command ID replays them. A labelled line names its Source's change
+/// `batch-LABEL` (bn-b1ei): a later batch names it as `@LABEL`, and a resent
+/// batch skips a line whose label already names a Source with the same bytes. A later line
+/// names the new Source as `@LABEL` or `@N`, and an earlier batch's Source
+/// as `@LABEL`; each such word is replaced by its ID. The other lines are
 /// returned for the batch's own transaction.
+#[allow(clippy::too_many_arguments)]
 fn add_sources(
     store: &mut Store,
     global: &Global,
     case: Id,
+    actor: &investigation_core::header::Actor,
     command_id: &str,
+    generated: bool,
     lines: Vec<Line>,
     envelope_only: bool,
     announce: bool,
-) -> Result<(Vec<Line>, Vec<AddedSource>), Failure> {
+) -> Result<SourceLines, Failure> {
     let mut rest = Vec::new();
     let mut added: Vec<AddedSource> = Vec::new();
     let mut announced = false;
-    for line in lines {
+    // The Sources earlier batches of the case labelled.
+    let names_any = |line: &Line| line.words.iter().any(|word| word.contains('@'));
+    let committed: BTreeMap<String, Id> = if lines
+        .iter()
+        .any(|line| names_any(line) || is_source_add(line))
+    {
+        shortcuts::case_labels(&store.case(case)?)
+            .into_iter()
+            .filter(|(_, id)| id.kind() == Kind::Source)
+            .collect()
+    } else {
+        BTreeMap::new()
+    };
+    let mut lines = lines.into_iter();
+    while let Some(line) = lines.next() {
         if !is_source_add(&line) {
             rest.push(line);
             continue;
@@ -895,7 +998,32 @@ fn add_sources(
             }
             parsed.global.case = Some(case.to_string());
             parsed.global.actor = global.actor.clone();
-            parsed.command_id = Some(format!("{command_id}.source-{}", line.number));
+            let line_command = format!("{command_id}.source-{}", line.number);
+            // A resent batch: a line whose label already names a Source with
+            // the file's bytes is that Source. A resend with the same command
+            // ID replays its own receipt instead.
+            let replay = !generated
+                && matches!(
+                    store.receipt(actor, &line_command)?,
+                    investigation_store::store::ReceiptLookup::Found { .. }
+                );
+            if let Some(label) = &line.label
+                && let Some(existing) = committed.get(label).copied()
+                && let Some([file]) = parsed.lists.get("path").map(Vec::as_slice)
+                && !replay
+                && shortcuts::source_holds_file(store, case, existing, file)?
+            {
+                return Ok(AddedSource {
+                    number: line.number,
+                    label: Some(label.clone()),
+                    sources: vec![existing.to_string()],
+                    output: None,
+                });
+            }
+            // The label names the Source's change, as `batch-LABEL` names
+            // every other batch item: a later batch reads it there.
+            parsed.source_ref = line.label.as_ref().map(|label| format!("batch-{label}"));
+            parsed.command_id = Some(line_command);
             if announce && !announced {
                 shortcuts::announce_generated_id(command_id)?;
                 announced = true;
@@ -911,49 +1039,73 @@ fn add_sources(
                 number: line.number,
                 label: line.label.clone(),
                 sources,
-                output,
+                output: Some(output),
             })
         })();
         match result {
             Ok(source) => added.push(source),
             Err(failure) => {
-                let mut detail = at_line(*failure.error, &line);
-                if !added.is_empty() {
-                    detail.message.push_str(&format!(
-                        " The source add lines before it were committed ({}); nothing else was \
-                         written. Send the same batch again with --command-id {command_id}: \
-                         those lines replay.",
-                        added
-                            .iter()
-                            .map(|source| format!(
-                                "line {}: {}",
-                                source.number,
-                                source.sources.join(", ")
-                            ))
-                            .collect::<Vec<_>>()
-                            .join("; ")
-                    ));
+                let entry = refused_entry(
+                    &line,
+                    &failure.error.message,
+                    resend_for(&failure.error, &line),
+                );
+                let detail = at_line(*failure.error, &line);
+                // Nothing committed: the refusal is the answer.
+                if added.iter().all(AddedSource::skipped) {
+                    let mut failure = Failure::new(detail.code, "");
+                    failure.error = Box::new(detail);
+                    return Err(failure);
                 }
-                let mut failure = Failure::new(detail.code, "");
-                failure.error = Box::new(detail);
-                return Err(failure);
+                // Sources committed before it: the batch is partly written
+                // (bn-b1ei). The lines after it, and the other lines, wait
+                // for it unchecked.
+                let reason = format!(
+                    "source add line {} was refused, so this line was not checked; resend it \
+                     with that line.",
+                    line.number
+                );
+                rest.extend(lines);
+                let held = rest
+                    .iter()
+                    .map(|waiting| (waiting.number, reason.clone()))
+                    .collect();
+                rest.push(line);
+                rest.sort_by_key(|line| line.number);
+                return Ok(SourceLines {
+                    rest,
+                    added,
+                    refused: Some((detail, entry)),
+                    held,
+                });
             }
         }
     }
-    // A later line names each new Source by its ID.
-    let names: BTreeMap<String, String> = added
+    // A later line names each new Source by its ID, and a Source an earlier
+    // batch labelled, unless a line of this batch takes that label.
+    let own: BTreeSet<&str> = rest
         .iter()
-        .filter(|source| source.sources.len() == 1)
-        .flat_map(|source| {
-            let id = source.sources[0].clone();
-            source
-                .label
-                .iter()
-                .cloned()
-                .chain(std::iter::once(source.number.to_string()))
-                .map(move |name| (format!("@{name}"), id.clone()))
-        })
+        .filter_map(|line| line.label.as_deref())
         .collect();
+    let mut names: BTreeMap<String, String> = committed
+        .iter()
+        .filter(|(label, _)| !own.contains(label.as_str()))
+        .map(|(label, id)| (format!("@{label}"), id.to_string()))
+        .collect();
+    names.extend(
+        added
+            .iter()
+            .filter(|source| source.sources.len() == 1)
+            .flat_map(|source| {
+                let id = source.sources[0].clone();
+                source
+                    .label
+                    .iter()
+                    .cloned()
+                    .chain(std::iter::once(source.number.to_string()))
+                    .map(move |name| (format!("@{name}"), id.clone()))
+            }),
+    );
     for line in &mut rest {
         for word in &mut line.words {
             if let Some(id) = names.get(word.as_str()) {
@@ -965,24 +1117,150 @@ fn add_sources(
             }
         }
     }
-    Ok((rest, added))
+    Ok(SourceLines {
+        rest,
+        added,
+        refused: None,
+        held: Vec::new(),
+    })
 }
 
-/// The output of a batch of only `source add` lines.
-fn sources_output(sources: Vec<AddedSource>) -> Output {
-    let mut sources = sources.into_iter();
-    let mut output = sources.next().expect("a batch has a line").output;
-    let rest: Vec<AddedSource> = sources.collect();
-    for source in &rest {
-        output.text.push_str(&format!("\n{}", source.output.text));
+/// The `source add` lines of batch `command_id` that committed, each under
+/// `COMMAND_ID.source-N`, added to the answer of a receipt lookup that finds
+/// no transaction of the batch itself (bn-b1ei): it stopped after them.
+pub(crate) fn committed_source_lines(
+    store: &mut Store,
+    actor: &investigation_core::header::Actor,
+    command_id: &str,
+    output: &mut Output,
+) -> Result<(), Failure> {
+    let keys: Vec<String> = (1..=MAX_LINES)
+        .map(|number| format!("{command_id}.source-{number}"))
+        .collect();
+    let commands: Vec<(&investigation_core::header::Actor, &str)> =
+        keys.iter().map(|key| (actor, key.as_str())).collect();
+    let found = store.receipts(&commands)?;
+    let mut listed = Vec::new();
+    let mut text = Vec::new();
+    for ((number, key), lookup) in (1..).zip(&keys).zip(found) {
+        let investigation_store::store::ReceiptLookup::Found { receipt } = lookup else {
+            continue;
+        };
+        let sources: Vec<String> = receipt
+            .created
+            .iter()
+            .filter(|change| change.id.kind() == Kind::Source)
+            .map(|change| change.id.to_string())
+            .collect();
+        text.push(format!("line {number}: {} ({key})", sources.join(", ")));
+        listed.push(json!({
+            "line": number,
+            "sources": sources,
+            "command_id": key,
+            "transaction_id": receipt.transaction_id,
+        }));
     }
+    if !listed.is_empty() {
+        output.text.push_str(&format!(
+            "\nA batch under this command ID committed its source add lines, each on its own: {}. \
+             Nothing else of that batch is in the journal; resend it with --command-id \
+             {command_id} and those lines replay.",
+            text.join("; ")
+        ));
+        output.value["batch_sources"] = Value::Array(listed);
+    }
+    Ok(())
+}
+
+/// The output of a batch of only `source add` lines: the receipt of each
+/// line that ran, and the lines skipped because their Source was there.
+fn sources_output(sources: Vec<AddedSource>) -> Output {
+    let (ran, skipped): (Vec<AddedSource>, Vec<AddedSource>) =
+        sources.into_iter().partition(|source| !source.skipped());
+    let mut outputs = ran.into_iter().filter_map(|source| source.output);
+    let mut output = match outputs.next() {
+        Some(output) => output,
+        None => Output::success("unchanged", json!({}), String::new()),
+    };
+    let rest: Vec<Output> = outputs.collect();
+    for other in &rest {
+        output.text.push_str(&format!("\n{}", other.text));
+    }
+    let first = output.value.get("items").cloned();
     output.value["batch_sources"] = json!(
-        std::iter::once(&output.value["items"])
-            .chain(rest.iter().map(|source| &source.output.value["items"]))
-            .cloned()
+        first
+            .into_iter()
+            .chain(rest.iter().map(|other| other.value["items"].clone()))
             .collect::<Vec<_>>()
     );
+    if !skipped.is_empty() {
+        let line = format!(
+            "Sources added first: {}",
+            skipped
+                .iter()
+                .map(source_text)
+                .collect::<Vec<_>>()
+                .join("; ")
+        );
+        if output.text.is_empty() {
+            output.text = line;
+        } else {
+            output.text.insert_str(0, &format!("{line}\n"));
+        }
+        output.value["skipped_sources"] = json!(
+            skipped
+                .iter()
+                .map(|source| json!({
+                    "line": source.number,
+                    "label": source.label,
+                    "sources": source.sources,
+                }))
+                .collect::<Vec<_>>()
+        );
+    }
     output
+}
+
+/// One `source add` line as a receipt lists it.
+fn source_text(source: &AddedSource) -> String {
+    let label = source
+        .label
+        .as_ref()
+        .map_or(String::new(), |label| format!(" @{label}"));
+    format!(
+        "line {}{label}: {}{}",
+        source.number,
+        source.sources.join(", "),
+        if source.skipped() {
+            format!(
+                " (already added under @{}; not added again)",
+                source.label.as_deref().unwrap_or_default()
+            )
+        } else {
+            String::new()
+        }
+    )
+}
+
+/// The `batch_sources` entries of a batch receipt.
+fn sources_value(sources: &[AddedSource]) -> Value {
+    Value::Array(
+        sources
+            .iter()
+            .map(|source| {
+                let mut entry = json!({
+                    "line": source.number,
+                    "label": source.label,
+                    "sources": source.sources,
+                    "command_id": source.output.as_ref().map(|output| output.value["command_id"].clone()),
+                });
+                if source.skipped() {
+                    entry["skipped"] = json!(true);
+                }
+                entry
+            })
+            .collect(),
+    )
 }
 
 /// The batch receipt with the Sources its `source add` lines committed.
@@ -990,36 +1268,66 @@ fn with_sources(output: &mut Output, sources: &[AddedSource]) {
     if sources.is_empty() {
         return;
     }
-    let listed: Vec<Value> = sources
-        .iter()
-        .map(|source| {
-            json!({
-                "line": source.number,
-                "label": source.label,
-                "sources": source.sources,
-                "command_id": source.output.value["command_id"],
-            })
-        })
-        .collect();
-    let text: Vec<String> = sources
-        .iter()
-        .map(|source| {
-            format!(
-                "line {}{}: {}",
-                source.number,
-                source
-                    .label
-                    .as_ref()
-                    .map_or(String::new(), |label| format!(" @{label}")),
-                source.sources.join(", ")
-            )
-        })
-        .collect();
+    let text: Vec<String> = sources.iter().map(source_text).collect();
     let at = output.text.rfind("\nNext: ").unwrap_or(output.text.len());
     output
         .text
         .insert_str(at, &format!("\nSources added first: {}", text.join("; ")));
-    output.value["batch_sources"] = Value::Array(listed);
+    output.value["batch_sources"] = sources_value(sources);
+}
+
+/// The receipt of a batch whose `source add` lines committed and whose other
+/// lines were all refused or held back (bn-b1ei): what was written, each line
+/// that was not, and the case now. It exits 8, as a batch partly written.
+#[allow(clippy::too_many_arguments)]
+fn sources_partial(
+    store: &mut Store,
+    case: Id,
+    sources: Vec<AddedSource>,
+    refusals: &[ErrorDetail],
+    held: &[(usize, String)],
+    lines: &[Line],
+    mut refused: Vec<Value>,
+    layout_warnings: Vec<String>,
+) -> Result<Output, Failure> {
+    let listed: Vec<String> = sources.iter().map(source_text).collect();
+    let value = sources_value(&sources);
+    let base = sources
+        .into_iter()
+        .find_map(|source| source.output)
+        .expect("a source line committed");
+    let mut output = base;
+    let warning = not_written(
+        refusals,
+        held,
+        lines,
+        "Only the source add lines above are written, each in a commit of its own; their \
+         labels work in later batches of this case. Fix the lines below and resend only them, \
+         or resend the whole batch fixed: a source add line whose label already names a Source \
+         with the same file is skipped:",
+    );
+    let mut warnings = vec![warning];
+    warnings.extend(layout_warnings);
+    output.value["warnings"] = json!(warnings);
+    output.value["batch_sources"] = value;
+    refused.extend(held_entries(held, lines));
+    refused.sort_by_key(|entry| entry["line"].as_u64());
+    output.value["refused_lines"] = Value::Array(refused);
+    let (state_value, state_text) = case_state(&store.case(case)?.state);
+    output.value["case_state"] = state_value;
+    let mut text = format!(
+        "Sources added first (committed): {}. The other lines were not written.",
+        listed.join("; ")
+    );
+    for warning in &warnings {
+        text.push_str(&format!("\nWarning: {warning}"));
+    }
+    text.push('\n');
+    text.push_str(&state_text);
+    text.push_str("\nNext: fix the lines not written and resend only them in another batch.");
+    output.text = text;
+    output.exit = crate::PARTIAL_EXIT;
+    Ok(output)
 }
 
 fn parse_line(
@@ -1522,6 +1830,24 @@ fn held_entries(held: &[(usize, String)], lines: &[Line]) -> Vec<Value> {
         .collect()
 }
 
+/// A failure of the batch's own transaction that names no line, after its
+/// `source add` lines committed: the message says which (bn-b1ei).
+fn with_committed_sources(mut failure: Failure, sources: &[AddedSource]) -> Failure {
+    let written: Vec<String> = sources
+        .iter()
+        .filter(|source| !source.skipped())
+        .map(source_text)
+        .collect();
+    if !written.is_empty() {
+        failure.error.message.push_str(&format!(
+            " The batch's source add lines were committed before it: {}; their labels work in \
+             later batches of this case.",
+            written.join("; ")
+        ));
+    }
+    failure
+}
+
 /// The refusal of a batch that wrote nothing.
 fn refusal(
     store: &Store,
@@ -1546,10 +1872,18 @@ fn refusal(
     with_workspace_repair(store.workspace(), failure)
 }
 
+const WRITTEN: &str = "The other lines are written; their labels work in later batches. Fix \
+                       these and resend only them:";
+
 /// The receipt warning of a batch that wrote some lines and not others.
-fn not_written(refusals: &[ErrorDetail], held: &[(usize, String)], lines: &[Line]) -> String {
+fn not_written(
+    refusals: &[ErrorDetail],
+    held: &[(usize, String)],
+    lines: &[Line],
+    written: &str,
+) -> String {
     let mut text = format!(
-        "Not written: {} line(s). The other lines are written; their labels work in later batches. Fix these and resend only them:",
+        "Not written: {} line(s). {written}",
         refusals.len() + held_details(held, lines).len()
     );
     for detail in refusals.iter().chain(held_details(held, lines).iter()) {

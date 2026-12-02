@@ -329,7 +329,27 @@ impl<F: DurableFs> Store<F> {
         stream: Option<&mut dyn Read>,
         during: &mut dyn FnMut(u64),
     ) -> Result<IngestReceipt, Failure> {
-        self.ingest_channel(bytes, stream, AcquisitionChannel::Producer, during)
+        self.ingest_channel(bytes, stream, AcquisitionChannel::Producer, None, during)
+    }
+
+    /// [`Self::ingest`] of a manifest with one path whose new Source the
+    /// caller names: its created change carries `client_ref` instead of
+    /// `source:0`, so a later command can find it by that name (bn-b1ei: a
+    /// batch line's `s1:` label is `batch-s1`). The name is transaction-side
+    /// only: the Source record, its body and its digest are those of the
+    /// same ingest without it.
+    pub fn ingest_naming_source(
+        &mut self,
+        bytes: &[u8],
+        client_ref: &str,
+    ) -> Result<IngestReceipt, Failure> {
+        self.ingest_channel(
+            bytes,
+            None,
+            AcquisitionChannel::Producer,
+            Some(client_ref),
+            &mut |_| {},
+        )
     }
 
     /// [`Self::ingest`] of bytes the caller read from a local file itself,
@@ -346,6 +366,7 @@ impl<F: DurableFs> Store<F> {
             manifest,
             Some(bytes),
             AcquisitionChannel::LocalFile,
+            None,
             &mut |_| {},
         )
     }
@@ -355,9 +376,20 @@ impl<F: DurableFs> Store<F> {
         bytes: &[u8],
         stream: Option<&mut dyn Read>,
         stream_channel: AcquisitionChannel,
+        source_ref: Option<&str>,
         during: &mut dyn FnMut(u64),
     ) -> Result<IngestReceipt, Failure> {
         let (manifest, raw) = parse_manifest(bytes)?;
+        if source_ref.is_some()
+            && (manifest.paths.len() != 1
+                || manifest.derived_from.is_some()
+                || manifest.reverify.is_some())
+        {
+            return Err(invalid(
+                "A named Source is one new Source: give one path, without derived_from or reverify.",
+                "/paths",
+            ));
+        }
         let mut stages = Vec::new();
         let result = self.ingest_inner(
             bytes,
@@ -365,6 +397,7 @@ impl<F: DurableFs> Store<F> {
             raw,
             stream,
             stream_channel,
+            source_ref,
             &mut stages,
             during,
         );
@@ -388,6 +421,7 @@ impl<F: DurableFs> Store<F> {
         raw: Value,
         stream: Option<&mut dyn Read>,
         stream_channel: AcquisitionChannel,
+        source_ref: Option<&str>,
         stages: &mut Vec<StagedBlob>,
         during: &mut dyn FnMut(u64),
     ) -> Result<IngestReceipt, Failure> {
@@ -579,6 +613,7 @@ impl<F: DurableFs> Store<F> {
                 create_records(
                     &manifest,
                     &prepared,
+                    source_ref,
                     plans,
                     derivation.as_ref(),
                     &description,
@@ -602,7 +637,7 @@ impl<F: DurableFs> Store<F> {
             _ => None,
         };
         let references = prepared.iter().any(|item| item.reference.is_some());
-        let mut receipt = ingest_receipt(receipt, prepared, plans, derived.as_ref());
+        let mut receipt = ingest_receipt(receipt, prepared, plans, derived.as_ref(), source_ref);
         if references {
             self.label_retention(&manifest, &mut receipt)?;
         }
@@ -918,6 +953,7 @@ fn existing_transaction(plans: &[ItemPlan]) -> Option<(Id, u64)> {
 fn create_records(
     manifest: &Manifest,
     items: &[PreparedItem],
+    source_ref: Option<&str>,
     plans: &[ItemPlan],
     derivation: Option<&ResolvedDerivation>,
     description: &Digest,
@@ -1054,7 +1090,12 @@ fn create_records(
             Some(known) => known.source.reference(),
             None => {
                 let source_id = new_id(builder.ids, Kind::Source)?;
-                builder.add(source_id, format!("source:{index}"), source, Vec::new())?;
+                // A caller may name the new Source (bn-b1ei); only the
+                // created change carries the name.
+                let client_ref = source_ref
+                    .filter(|_| index == 0)
+                    .map_or_else(|| format!("source:{index}"), str::to_owned);
+                builder.add(source_id, client_ref, source, Vec::new())?;
                 RevisionRef {
                     id: source_id,
                     revision: 1,
@@ -1301,6 +1342,7 @@ fn ingest_receipt(
     items: Vec<PreparedItem>,
     plans: Vec<ItemPlan>,
     derived: Option<&investigation_core::state::State>,
+    source_ref: Option<&str>,
 ) -> IngestReceipt {
     let id = |client_ref: &str| {
         receipt.created.iter().find_map(|change| {
@@ -1350,6 +1392,7 @@ fn ingest_receipt(
             Some(ItemReceipt {
                 source_id: known
                     .map(|known| known.source.header.id)
+                    .or_else(|| source_ref.filter(|_| index == 0).and_then(id))
                     .or_else(|| id(&format!("source:{index}")))?,
                 artifact_id: known
                     .and_then(|known| known.artifact)

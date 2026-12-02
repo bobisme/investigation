@@ -1797,11 +1797,18 @@ fn lookup_receipt(store: &mut Store, global: &Global, key: &str) -> Result<Outpu
             }
             Ok(receipt_output(store.workspace(), *receipt))
         }
-        ReceiptLookup::NotFoundAtSnapshot { cases } => Ok(Output::success(
-            "not_found_at_snapshot",
-            json!({ "command_id": key, "actor": actor, "cases": cases }),
-            format!("{key}  not_found_at_snapshot"),
-        )),
+        ReceiptLookup::NotFoundAtSnapshot { cases } => {
+            let mut output = Output::success(
+                "not_found_at_snapshot",
+                json!({ "command_id": key, "actor": actor, "cases": cases }),
+                format!("{key}  not_found_at_snapshot"),
+            );
+            // A batch stopped after its source add lines committed, by a
+            // crash or a refusal (bn-b1ei): those commits are listed.
+            batch::committed_source_lines(store, &actor, key, &mut output)
+                .map_err(|failure| receipt_read_failure(store.workspace(), failure))?;
+            Ok(output)
+        }
     }
 }
 

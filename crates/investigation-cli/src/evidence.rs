@@ -127,9 +127,9 @@ pub(crate) fn ingest(store: &mut Store, global: &Global, path: &Path) -> Result<
             .at("--input")
             .with_schema("ingest"));
         }
-        return submit(store, &bytes, Some(&mut io::stdin().lock()));
+        return submit(store, &bytes, Some(&mut io::stdin().lock()), None);
     }
-    submit(store, &bytes, None)
+    submit(store, &bytes, None, None)
 }
 
 /// Whether `bytes` begin, after whitespace, as a JSON object or array: a
@@ -257,9 +257,9 @@ pub(crate) fn start(
     }
     let bytes = serde_json::to_vec(&manifest).expect("start manifest serializes");
     let mut out = if stdin {
-        submit(store, &bytes, Some(&mut io::stdin().lock()))
+        submit(store, &bytes, Some(&mut io::stdin().lock()), None)
     } else {
-        submit(store, &bytes, None)
+        submit(store, &bytes, None, None)
     }?;
     let created = |prefix: &str| {
         out.value["created"]
@@ -332,22 +332,31 @@ fn submit(
     store: &mut Store,
     bytes: &[u8],
     stdin: Option<&mut dyn io::Read>,
+    source_ref: Option<&str>,
 ) -> Result<Output, Failure> {
+    let ingested = match source_ref {
+        Some(source_ref) => store.ingest_naming_source(bytes, source_ref),
+        None => store.ingest(bytes, stdin),
+    };
     let IngestReceipt {
         receipt,
         items,
         manifest_artifact_id,
-    } = store
-        .ingest(bytes, stdin)
-        .map_err(|failure| with_workspace_repair(store.workspace(), failure))?;
+    } = ingested.map_err(|failure| with_workspace_repair(store.workspace(), failure))?;
     let mut out = receipt_output(store.workspace(), receipt);
     out.value["items"] = json!(items);
     out.value["manifest_artifact_id"] = json!(manifest_artifact_id);
     Ok(out)
 }
 
-pub(crate) fn submit_shortcut_manifest(store: &mut Store, bytes: &[u8]) -> Result<Output, Failure> {
-    submit(store, bytes, None)
+/// Submit a shortcut's manifest; `source_ref` names the new Source's change
+/// (a batch line's `batch-LABEL`, bn-b1ei).
+pub(crate) fn submit_shortcut_manifest(
+    store: &mut Store,
+    bytes: &[u8],
+    source_ref: Option<&str>,
+) -> Result<Output, Failure> {
+    submit(store, bytes, None, source_ref)
 }
 
 pub(crate) const LIST_HELP: &str = "\

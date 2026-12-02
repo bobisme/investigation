@@ -38,6 +38,9 @@ pub(crate) struct ParsedShortcut {
     pub(crate) dry_run: bool,
     /// `source add --allow-duplicate`: add bytes the case already holds.
     pub(crate) allow_duplicate: bool,
+    /// The `client_ref` of the Source a `source add` line of a batch adds,
+    /// `batch-LABEL` (bn-b1ei): set by the batch, never by a flag.
+    pub(crate) source_ref: Option<String>,
 }
 
 /// A repeatable flag that names records (`--evidence`, `--support`,
@@ -701,6 +704,7 @@ pub(crate) fn from_matches(matches: &mut ArgMatches) -> Option<ParsedShortcut> {
         print_envelope,
         dry_run,
         allow_duplicate,
+        source_ref: None,
     })
 }
 
@@ -2475,7 +2479,10 @@ pub(crate) fn revised_target(operation: &str, payload: &Value) -> Option<(Id, u6
 }
 
 /// The labels of the case's batches, each the item its latest batch created
-/// under it (bn-1a7q): `o1:` in a batch is the client_ref `batch-o1`.
+/// under it (bn-1a7q): `o1:` in a batch is the client_ref `batch-o1`. A
+/// batch's `s1: source add FILE` line commits on its own, its Source's
+/// change named `batch-s1` too (bn-b1ei), so the label stays bound when the
+/// rest of that batch is refused.
 pub(crate) fn case_labels(
     replay: &investigation_store::journal::CaseReplay,
 ) -> BTreeMap<String, Id> {
@@ -2493,6 +2500,37 @@ pub(crate) fn case_labels(
         }
     }
     labels
+}
+
+/// Whether `source` of `case` retains the bytes of the file `given` names: a
+/// resent batch line that adds the same file under the same label is that
+/// Source (bn-b1ei). A file that cannot be read or is outside the import
+/// roots is not; ingest then refuses it with its own message.
+pub(crate) fn source_holds_file(
+    store: &mut Store,
+    case: investigation_core::identity::Id,
+    source: investigation_core::identity::Id,
+    given: &str,
+) -> Result<bool, Failure> {
+    let Ok(path) =
+        crate::first_use::check_attachment(store.workspace(), std::path::Path::new(given), None)
+    else {
+        return Ok(false);
+    };
+    let Some(digest) = file_digest(&path) else {
+        return Ok(false);
+    };
+    let replay = store.case(case)?;
+    let source = source.to_string();
+    Ok(replay
+        .state
+        .records()
+        .filter(|record| record.header.id.kind() == Kind::Artifact)
+        .any(|record| {
+            record.body.get("digest").and_then(Value::as_str) == Some(digest.as_str())
+                && record.body.pointer("/source/id").and_then(Value::as_str)
+                    == Some(source.as_str())
+        }))
 }
 
 /// Operations that revise a record they read from the case: their target
@@ -2948,7 +2986,8 @@ fn run_ingest(
         announce_generated_id(command_id)?;
     }
     // Delegate byte retention, source/artifact creation, hashing and proof to the canonical ingest implementation.
-    let mut output = evidence::submit_shortcut_manifest(store, &bytes)?;
+    let mut output =
+        evidence::submit_shortcut_manifest(store, &bytes, shortcut.source_ref.as_deref())?;
     for source in held {
         // bn-fvt3: a second `source add` of the same file made a second
         // Source silently, and observations then split across the two.

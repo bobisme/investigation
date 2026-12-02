@@ -1093,19 +1093,30 @@ fn a_batch_adds_sources_first_and_later_lines_quote_them() {
     let listed = json(cwd, &["source", "list"], None, 0);
     assert_eq!(listed["sources"].as_array().unwrap().len(), 3, "{listed:#}");
 
-    // A source line refused after a committed one says what was written.
+    // A source line refused after a committed one: the batch is partly
+    // written (exit 8, bn-b1ei), and the receipt says what was.
     std::fs::write(cwd.join("disk.log"), "disk full\n").unwrap();
     let refused = json(
         cwd,
         &["batch", "-", "--command-id", "dup"],
         Some("source add disk.log\nsource add pool.log\nnote add 'Check later'\n"),
-        2,
+        8,
     );
-    let message = refused["error"]["message"].as_str().unwrap();
+    assert_eq!(refused["batch_sources"][0]["line"], 1, "{refused:#}");
+    let lines = refused["refused_lines"].as_array().unwrap();
+    assert_eq!(lines.len(), 2, "{refused:#}");
     assert!(
-        message.contains(&format!("same bytes as {pool}"))
-            && message.contains("line 1: src-")
-            && message.contains("--command-id dup"),
+        lines[0]["reason"]
+            .as_str()
+            .unwrap()
+            .contains(&format!("same bytes as {pool}")),
+        "{refused:#}"
+    );
+    assert!(
+        lines[1]["reason"]
+            .as_str()
+            .unwrap()
+            .contains("source add line 2 was refused"),
         "{refused:#}"
     );
 
@@ -1123,6 +1134,193 @@ fn a_batch_adds_sources_first_and_later_lines_quote_them() {
             .contains("--dry-run"),
         "{preview:#}"
     );
+}
+
+/// bn-b1ei, the notes-drop repro: four labelled `source add` lines commit
+/// first and both observation lines are refused (`--lines` twice). The
+/// receipt says the batch is partly written (exit 8) and lists each Source
+/// it added, with its ID; the case keeps their labels. The same batch,
+/// fixed and resent without a command ID, skips those lines, says so, and
+/// writes the rest with no duplicate refusal.
+#[test]
+fn a_batch_refused_after_its_sources_lists_them_and_resends_without_duplicates() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let source = casework(cwd);
+    std::fs::create_dir(cwd.join("evidence")).unwrap();
+    for (name, text) in [
+        ("plan-diff", "plan a\nplan b\n"),
+        ("notes", "notes a\n"),
+        ("grades", "grades\n"),
+        ("runs", "runs\n"),
+    ] {
+        std::fs::write(cwd.join(format!("evidence/{name}.txt")), text).unwrap();
+    }
+    let batch = |observations: &str| {
+        format!(
+            "pd: source add evidence/plan-diff.txt\n\
+             nt: source add evidence/notes.txt\n\
+             gr: source add evidence/grades.txt\n\
+             rn: source add evidence/runs.txt\n\
+             observation add 'The deploy started and failed' --source {source} {observations} --validity valid\n\
+             observation add 'The plans differ' --source @pd {observations} --validity valid\n"
+        )
+    };
+    let (exit, out) = text(cwd, &["batch", "-"], Some(&batch("--lines 1 --lines 2")));
+    assert_eq!(exit, 8, "{out}");
+    assert!(!out.contains("Nothing was written"), "{out}");
+    let listed = json(cwd, &["source", "list"], None, 0);
+    let added: Vec<&str> = listed["sources"].as_array().unwrap()[1..]
+        .iter()
+        .map(|source| source["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(added.len(), 4, "{listed:#}");
+    assert!(
+        out.contains(&format!(
+            "Sources added first (committed): line 1 @pd: {}; line 2 @nt: {}; line 3 @gr: {}; \
+             line 4 @rn: {}. The other lines were not written.",
+            added[0], added[1], added[2], added[3]
+        )),
+        "{out}"
+    );
+    assert!(out.contains("Not written: 2 line(s)."), "{out}");
+    assert!(
+        out.contains("Line 5 (observation add") && out.contains("Line 6 (observation add"),
+        "{out}"
+    );
+    assert!(
+        out.contains("Next: fix the lines not written and resend only them in another batch."),
+        "{out}"
+    );
+
+    // Resent fixed, as a new command: the source lines are skipped.
+    let resent = json(cwd, &["batch", "-"], Some(&batch("--lines 1-2")), 0);
+    let lines = resent["batch_sources"].as_array().unwrap();
+    assert_eq!(lines.len(), 4, "{resent:#}");
+    for (line, id) in lines.iter().zip(&added) {
+        assert_eq!(line["sources"][0], *id, "{resent:#}");
+        assert_eq!(line["skipped"], true, "{resent:#}");
+    }
+    assert!(resent["items"]["5"].as_str().unwrap().starts_with("obs-"));
+    let plans = resent["items"]["6"].as_str().unwrap();
+    let shown = json(cwd, &["show", plans, "--depth", "full"], None, 0).to_string();
+    assert!(shown.contains(added[0]), "{shown}");
+    let (exit, out) = text(cwd, &["batch", "-"], Some(&batch("--lines 1")));
+    assert_eq!(exit, 0, "{out}");
+    assert!(
+        out.contains(&format!(
+            "line 1 @pd: {} (already added under @pd; not added again)",
+            added[0]
+        )),
+        "{out}"
+    );
+    let listed = json(cwd, &["source", "list"], None, 0);
+    assert_eq!(listed["sources"].as_array().unwrap().len(), 5, "{listed:#}");
+
+    // A later batch names an earlier batch's Source by its label alone.
+    let later = json(
+        cwd,
+        &["batch", "-"],
+        Some("observation add 'The notes say a' --source @nt --lines 1 --validity valid\n"),
+        0,
+    );
+    let shown = json(
+        cwd,
+        &[
+            "show",
+            later["items"]["1"].as_str().unwrap(),
+            "--depth",
+            "full",
+        ],
+        None,
+        0,
+    )
+    .to_string();
+    assert!(shown.contains(added[1]), "{shown}");
+
+    // The JSON receipt of a batch refused after its sources carries them.
+    std::fs::write(cwd.join("evidence/extra.txt"), "extra\n").unwrap();
+    let partial = json(
+        cwd,
+        &["batch", "-", "--command-id", "extra"],
+        Some(
+            "x1: source add evidence/extra.txt\nobservation add 'X' --source @x1 --lines 1 --lines 1\n",
+        ),
+        8,
+    );
+    let extra = partial["batch_sources"][0]["sources"][0].as_str().unwrap();
+    assert!(extra.starts_with("src-"), "{partial:#}");
+    assert_eq!(partial["batch_sources"][0]["label"], "x1", "{partial:#}");
+    assert_eq!(partial["refused_lines"][0]["line"], 2, "{partial:#}");
+    assert_eq!(
+        partial["case_state"]["counts"]["observations"], 5,
+        "{partial:#}"
+    );
+    // Its receipt lookup lists the committed line.
+    let lookup = json(cwd, &["receipt", "extra"], None, 0);
+    assert_eq!(lookup["result"], "not_found_at_snapshot", "{lookup:#}");
+    assert_eq!(
+        lookup["batch_sources"][0]["sources"][0], extra,
+        "{lookup:#}"
+    );
+}
+
+/// The Source `id` as the journal records it: its body, with the acquisition
+/// time left out, and the `client_ref` of the change that created it.
+fn journaled_source(cwd: &Path, id: &str) -> (Value, Value) {
+    let cases = cwd.join("casework/state/cases");
+    for case in std::fs::read_dir(cases).unwrap() {
+        for event in std::fs::read_dir(case.unwrap().path().join("events")).unwrap() {
+            let event: Value =
+                serde_json::from_slice(&std::fs::read(event.unwrap().path()).unwrap()).unwrap();
+            let accepted = &event["accepted_operations"];
+            let Some(record) = accepted["records"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|record| record["header"]["id"] == id)
+            else {
+                continue;
+            };
+            let change = accepted["created"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|change| change["id"] == id)
+                .unwrap();
+            let mut body = record["body"].clone();
+            body["acquisition"]["acquired_at"]["timestamp"] = Value::Null;
+            return (body, change["client_ref"].clone());
+        }
+    }
+    panic!("{id} is not in the journal");
+}
+
+/// bn-b1ei: a batch line's label names the change that created its Source,
+/// as `batch-LABEL` names every other batch item; the Source itself is the
+/// one `source add` records without a label, body for body.
+#[test]
+fn a_labelled_source_line_names_the_change_and_leaves_the_source_as_it_is() {
+    let labelled = tempfile::tempdir().unwrap();
+    let plain = tempfile::tempdir().unwrap();
+    let mut found = Vec::new();
+    for (dir, lines) in [
+        (&labelled, "s1: source add cache.log --title 'Cache log'\n"),
+        (&plain, "source add cache.log --title 'Cache log'\n"),
+    ] {
+        let cwd = dir.path();
+        casework(cwd);
+        std::fs::write(cwd.join("cache.log"), "cache miss rate 40%\n").unwrap();
+        let written = json(cwd, &["batch", "-"], Some(lines), 0);
+        let id = written["batch_sources"][0][0]["source_id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        found.push(journaled_source(cwd, &id));
+    }
+    assert_eq!(found[0].1, "batch-s1");
+    assert_eq!(found[1].1, "source:0");
+    assert_eq!(found[0].0, found[1].0, "the label changed the Source");
 }
 
 /// bn-1xwe: `comparison revise CMP_ID --reason WHY` revises a comparison

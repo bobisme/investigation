@@ -12,8 +12,8 @@
 //! ready file never exists empty or part written (bn-38ue).
 //!
 //! The points are the commit stages ([`crate::diag::Stage`] names, at the
-//! start of each stage, the first time it is entered) and
-//! [`JOURNAL_LINKED`].
+//! start of each stage, the first time it is entered),
+//! [`JOURNAL_LINKED`] and [`BATCH_SOURCES_COMMITTED`].
 
 /// The commit point to pause at.
 #[doc(hidden)]
@@ -30,6 +30,18 @@ pub const JOURNAL_LINKED: &str = "journal_linked";
 /// again where it enters the same stage a second time.
 #[cfg(debug_assertions)]
 static PAUSED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A batch's `source add` lines are committed, each on its own, and its own
+/// transaction has not started (bn-b1ei). The CLI marks it with [`pause_at`].
+#[doc(hidden)]
+pub const BATCH_SOURCES_COMMITTED: &str = "batch_sources_committed";
+
+/// Pause at a point a caller outside the store marks, such as
+/// [`BATCH_SOURCES_COMMITTED`], as [`at`] does at a commit point.
+#[doc(hidden)]
+pub fn pause_at(point: &str) {
+    at(point);
+}
 
 /// Pause here if a test asked for `point`; see the module documentation.
 pub(crate) fn at(point: &str) {

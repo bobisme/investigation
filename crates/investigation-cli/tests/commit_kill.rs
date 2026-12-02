@@ -41,7 +41,7 @@ use std::{
 use investigation_core::identity::{Id, Kind};
 use investigation_store::{
     Store, Workspace,
-    test_pause::{PAUSE_COMMIT, PAUSE_READY},
+    test_pause::{BATCH_SOURCES_COMMITTED, PAUSE_COMMIT, PAUSE_READY},
 };
 use serde_json::{Value, json};
 
@@ -313,6 +313,57 @@ fn a_writer_killed_at_every_commit_point_recovers_its_receipt_or_commits_once_on
             );
         }
     }
+}
+
+/// bn-b1ei: a batch killed after its `source add` lines committed and before
+/// its own transaction. The journal holds the Source and not the batch; the
+/// receipt lookup of the batch's command ID lists the committed line, and
+/// the same batch resent with that ID replays it and commits the rest once.
+#[test]
+fn a_batch_killed_after_its_sources_lists_them_and_its_resend_commits_once() {
+    let root = tempfile::tempdir().unwrap();
+    let workspace = workspace(root.path(), "batch-sources");
+    let (exit, started) = inv(
+        &workspace,
+        &[
+            "start",
+            "Can the reading be interpreted?",
+            "--attach",
+            "reading.txt",
+            "--actor",
+            ACTOR,
+        ],
+    );
+    assert_eq!(exit, 0, "{started:#}");
+    fs::write(workspace.join("extra.txt"), "Reading 13.0 units\n").unwrap();
+    let lines = b"x1: source add extra.txt\n\
+                  observation add 'The second reading is 13.0' --source @x1 --lines 1 --validity valid\n";
+    let args = ["--actor", ACTOR, "batch", "-", "--command-id", "killed"];
+    let before = events(&workspace).len();
+    kill_at(&workspace, &args, Some(lines), BATCH_SOURCES_COMMITTED);
+    assert_checked(&workspace, BATCH_SOURCES_COMMITTED, true);
+    assert_eq!(events(&workspace).len(), before + 1);
+
+    let (exit, found) = inv(&workspace, &["receipt", "killed", "--actor", ACTOR]);
+    assert_eq!(exit, 0, "{found:#}");
+    assert_eq!(found["result"], "not_found_at_snapshot", "{found:#}");
+    let listed = &found["batch_sources"][0];
+    assert_eq!(listed["line"], 1, "{found:#}");
+    assert_eq!(listed["command_id"], "killed.source-1", "{found:#}");
+    let source = listed["sources"][0].as_str().unwrap();
+    assert!(source.starts_with("src-"), "{found:#}");
+
+    let (exit, resent) = inv_with(&workspace, &args, lines);
+    assert_eq!(exit, 0, "{resent:#}");
+    assert_eq!(
+        resent["batch_sources"][0]["sources"][0], source,
+        "{resent:#}"
+    );
+    assert!(resent["items"]["2"].as_str().unwrap().starts_with("obs-"));
+    assert_eq!(events(&workspace).len(), before + 2);
+    let (exit, found) = inv(&workspace, &["receipt", "killed", "--actor", ACTOR]);
+    assert_eq!(exit, 0, "{found:#}");
+    assert_eq!(found["result"], "committed", "{found:#}");
 }
 
 /// A measured case with one failed Run, and its closure batch.
