@@ -879,3 +879,353 @@ pub(crate) fn move_words(operation: &str) -> Option<&'static str> {
         _ => return None,
     })
 }
+
+// ------------------------------------------------------------------ Reports
+
+/// Which recorded field a state word comes from. The same word reads
+/// differently by field: `proposed` is "Still open." on an explanation and
+/// "Proposed, not accepted." on a decision (ADR 0028 item 5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Of {
+    /// A conclusion's recorded lifecycle.
+    Conclusion,
+    /// A hypothesis's recorded lifecycle.
+    Hypothesis,
+    /// A decision's recorded lifecycle.
+    Decision,
+    /// A question's recorded disposition.
+    Question,
+    /// A case's lifecycle.
+    Case,
+    /// A closed case's outcome, for "Closed as …".
+    Outcome,
+    /// The effective disposition a reviewable record has now.
+    Effective,
+    /// A record's effective freshness.
+    Freshness,
+    /// A validation or blindspot review's verdict.
+    Verdict,
+    /// How separate a review was from the work.
+    Isolation,
+    /// What a review shares with the work it checks.
+    Dependence,
+    /// An observation's measurement validity.
+    Validity,
+    /// An objection's status.
+    Objection,
+    /// An assessment's relation to its subject.
+    Relation,
+    /// Why a record needs review: what happened to the record it names,
+    /// as a verb phrase after that record's label.
+    Trigger,
+}
+
+/// (field, recorded word, plain phrase). Where ADR 0028 item 5 gives a
+/// phrase it is used word for word; the rest take the label and meaning of
+/// [`STATUS`] above, the wording the owner reviewed for the web viewer.
+const PHRASES: &[(Of, &str, &str)] = &[
+    (
+        Of::Conclusion,
+        "candidate",
+        "Candidate: put forward as an answer, not yet reviewed.",
+    ),
+    (
+        Of::Conclusion,
+        "review_ready",
+        "Ready for review: nobody has validated it yet.",
+    ),
+    (
+        Of::Conclusion,
+        "validated",
+        "Validated: a review accepted it on the recorded evidence.",
+    ),
+    (
+        Of::Conclusion,
+        "rejected",
+        "Rejected: ruled out by the recorded evidence.",
+    ),
+    (
+        Of::Conclusion,
+        "retracted",
+        "Retracted: withdrawn by its author; it no longer counts.",
+    ),
+    (Of::Conclusion, "superseded", "Replaced by a later answer."),
+    (Of::Hypothesis, "proposed", "Still open."),
+    (Of::Hypothesis, "active", "Still open."),
+    (
+        Of::Hypothesis,
+        "rejected_within_scope",
+        "Ruled out within this scope.",
+    ),
+    (Of::Hypothesis, "retired", "Set aside."),
+    (Of::Decision, "proposed", "Proposed, not accepted."),
+    (Of::Decision, "accepted", "Accepted."),
+    (Of::Decision, "superseded", "Replaced by a later choice."),
+    (Of::Question, "open", "Open: not answered yet."),
+    (Of::Question, "answered", "Answered."),
+    (
+        Of::Question,
+        "inconclusive",
+        "Inconclusive: the recorded evidence did not settle it.",
+    ),
+    (
+        Of::Question,
+        "deferred",
+        "Deferred: set aside for later on purpose.",
+    ),
+    (Of::Question, "superseded", "Replaced by another question."),
+    (Of::Case, "active", "Open."),
+    (Of::Case, "paused", "Paused."),
+    (Of::Case, "closed", "Closed."),
+    (Of::Outcome, "answered", "answered"),
+    (Of::Outcome, "chosen", "chosen"),
+    (Of::Outcome, "inconclusive", "inconclusive"),
+    (Of::Outcome, "abandoned", "abandoned"),
+    (Of::Outcome, "superseded", "superseded by another case"),
+    (Of::Effective, "current", "Current."),
+    (
+        Of::Effective,
+        "needs_review",
+        "Needs review: something it rests on changed after it was written.",
+    ),
+    (
+        Of::Effective,
+        "disputed",
+        "Disputed: an objection to it, or to what it rests on, is open.",
+    ),
+    (
+        Of::Effective,
+        "conditional",
+        "Accepted on conditions: it holds only while the recorded hard conditions do.",
+    ),
+    (Of::Freshness, "current", "current"),
+    (Of::Freshness, "needs_review", "needs review"),
+    (Of::Freshness, "disputed", "disputed"),
+    (Of::Verdict, "supports", "supports it"),
+    (Of::Verdict, "objects", "objects to it"),
+    (Of::Verdict, "inconclusive", "inconclusive"),
+    (Of::Verdict, "gaps_identified", "found gaps"),
+    (
+        Of::Verdict,
+        "no_gap_identified_within_scope",
+        "found no gap within the scope it checked",
+    ),
+    (
+        Of::Isolation,
+        "same_session_self_review",
+        "a self-review in the same session (low independence)",
+    ),
+    (
+        Of::Isolation,
+        "fresh_context_unblinded",
+        "in a separate session that saw the answer",
+    ),
+    (
+        Of::Isolation,
+        "fresh_context_blinded",
+        "in a separate session that did not see the answer",
+    ),
+    (
+        Of::Isolation,
+        "external_evidence_backed",
+        "checked against evidence from outside the case",
+    ),
+    (Of::Dependence, "shared", "shares its evidence"),
+    (
+        Of::Dependence,
+        "partly_shared",
+        "shares part of its evidence",
+    ),
+    (
+        Of::Dependence,
+        "independent_on_stated_dimensions",
+        "is independent on the dimensions it states",
+    ),
+    (
+        Of::Dependence,
+        "unknown",
+        "does not say what it shares with the work",
+    ),
+    (
+        Of::Validity,
+        "valid",
+        "Valid: the reading was judged sound, so it counts as evidence.",
+    ),
+    (
+        Of::Validity,
+        "invalid",
+        "Invalid: the reading cannot be trusted, so it is not evidence either way.",
+    ),
+    (
+        Of::Validity,
+        "partial",
+        "Partly valid: the measurement is valid only in part.",
+    ),
+    (Of::Validity, "unknown", "Validity not assessed."),
+    (Of::Objection, "open", "open"),
+    (Of::Objection, "resolved", "answered"),
+    (Of::Objection, "withdrawn", "withdrawn"),
+    (Of::Relation, "supports", "For"),
+    (Of::Relation, "contradicts", "Against"),
+    (
+        Of::Relation,
+        "non_diagnostic",
+        "Does not tell the explanations apart",
+    ),
+    (Of::Relation, "inconclusive", "Neither way"),
+    (Of::Trigger, "withdrawn", "was withdrawn"),
+    (Of::Trigger, "retracted", "was retracted"),
+    (Of::Trigger, "retired", "was retired"),
+    (Of::Trigger, "rejected", "was rejected"),
+    (Of::Trigger, "superseded", "was replaced"),
+    (
+        Of::Trigger,
+        "material_revision",
+        "changed after it was written",
+    ),
+    (
+        Of::Trigger,
+        "invalid_measurement",
+        "was judged an invalid measurement",
+    ),
+    (Of::Trigger, "validity_lowered", "was judged less valid"),
+    (
+        Of::Trigger,
+        "availability_removed",
+        "can no longer be read: its bytes were withdrawn",
+    ),
+    (
+        Of::Trigger,
+        "external_mismatch",
+        "no longer matches the bytes held elsewhere",
+    ),
+    (
+        Of::Trigger,
+        "source_concern",
+        "has a recorded concern about its source",
+    ),
+    (
+        Of::Trigger,
+        "assumption_disposition",
+        "changed its standing as an assumption",
+    ),
+    (
+        Of::Trigger,
+        "critical_objection",
+        "has an open critical objection",
+    ),
+    (Of::Trigger, "membership_changed", "changed what it covers"),
+    (
+        Of::Trigger,
+        "objection_raised_after_review",
+        "drew an objection after it was reviewed",
+    ),
+    (
+        Of::Trigger,
+        "basis_expanded",
+        "gained basis after it was reviewed",
+    ),
+    (
+        Of::Trigger,
+        "check_set_changed",
+        "had its set of checks change",
+    ),
+    (
+        Of::Trigger,
+        "missing_dependency",
+        "is missing from the case",
+    ),
+    (Of::Trigger, "circular_basis", "rests on itself in a loop"),
+    (
+        Of::Trigger,
+        "unreadable_basis",
+        "has a basis that cannot be read",
+    ),
+];
+
+/// The plain phrase for a recorded state word of field `of`, or `None` for
+/// a word this vocabulary does not know. Reports, the web viewer and the
+/// text reads share it; render tests check that every value of each
+/// mapped core enum has one.
+pub fn phrase(of: Of, word: &str) -> Option<&'static str> {
+    PHRASES
+        .iter()
+        .find(|(field, key, _)| *field == of && *key == word)
+        .map(|row| row.2)
+}
+
+/// [`phrase`], or the word itself with spaces for underscores when the
+/// vocabulary does not know it, so a new recorded word still reads.
+pub fn phrase_or_word(of: Of, word: &str) -> String {
+    phrase(of, word).map_or_else(|| word.replace('_', " "), str::to_owned)
+}
+
+/// [`phrase`] in running text: its first letter in lower case and no full
+/// stop ("still open").
+pub fn running(of: Of, word: &str) -> Option<String> {
+    let phrase = phrase(of, word)?.trim_end_matches('.');
+    let mut chars = phrase.chars();
+    Some(
+        chars
+            .next()
+            .map(|first| first.to_lowercase().chain(chars).collect())
+            .unwrap_or_default(),
+    )
+}
+
+/// The label of a status word, as the web viewer shows it.
+pub fn label(word: &str) -> Option<&'static str> {
+    status_label(word)
+}
+
+/// What a record of kind `prefix` is called in a report's body, where it is
+/// named by this word and an ordinal ("Answer 2"), never by its ID; the
+/// appendix pairs each label with the ID (ADR 0028). A conclusion is an
+/// answer and a decision a choice, as the report calls them.
+pub fn body_name(prefix: &str) -> Option<&'static str> {
+    Some(match prefix {
+        "concl" => "Answer",
+        "dec" => "Choice",
+        "obs" => "Observation",
+        "art" => "File",
+        "run" => "Run",
+        _ => return kind_name(prefix),
+    })
+}
+
+#[cfg(test)]
+mod report_tests {
+    use super::*;
+
+    #[test]
+    fn report_phrases_follow_adr_0028_and_reuse_the_view_labels() {
+        assert_eq!(
+            phrase(Of::Conclusion, "validated"),
+            Some("Validated: a review accepted it on the recorded evidence.")
+        );
+        assert_eq!(phrase(Of::Hypothesis, "proposed"), Some("Still open."));
+        assert_eq!(
+            running(Of::Hypothesis, "rejected_within_scope").as_deref(),
+            Some("ruled out within this scope")
+        );
+        assert_eq!(
+            phrase(Of::Decision, "proposed"),
+            Some("Proposed, not accepted.")
+        );
+        assert_eq!(phrase(Of::Hypothesis, "validated"), None);
+        assert_eq!(phrase_or_word(Of::Case, "new_state"), "new state");
+        assert_eq!(body_name("concl"), Some("Answer"));
+        assert_eq!(body_name("hyp"), Some("Explanation"));
+        assert_eq!(body_name("run"), Some("Run"));
+        assert_eq!(body_name("inq"), Some("Plan"));
+        // One row per (field, word).
+        for (index, row) in PHRASES.iter().enumerate() {
+            assert!(
+                !PHRASES[..index]
+                    .iter()
+                    .any(|other| other.0 == row.0 && other.1 == row.1),
+                "{row:?} twice"
+            );
+        }
+    }
+}

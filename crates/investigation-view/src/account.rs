@@ -192,14 +192,12 @@ pub struct ConclusionAccount {
     pub withheld: bool,
 }
 
-/// A hypothesis lifecycle in plain words (ADR 0028, item 5).
-pub fn lifecycle_words(lifecycle: &str) -> &'static str {
-    match lifecycle {
-        "proposed" | "active" => "still open",
-        "rejected_within_scope" => "ruled out within this scope",
-        "retired" => "set aside",
-        _ => "state not recorded",
-    }
+/// A hypothesis lifecycle in plain words, in running text (ADR 0028, item
+/// 5): the phrase of the one report vocabulary ([`crate::vocab`]), with its
+/// first letter in lower case and no full stop.
+pub fn lifecycle_words(lifecycle: &str) -> String {
+    crate::vocab::running(crate::vocab::Of::Hypothesis, lifecycle)
+        .unwrap_or_else(|| "state not recorded".to_owned())
 }
 
 fn live(lifecycle: &str) -> bool {
@@ -520,7 +518,7 @@ impl ConclusionAccount {
             let state = if explanation.live() {
                 "the hypothesis itself is still open".to_owned()
             } else {
-                lifecycle_words(&explanation.lifecycle).to_owned()
+                lifecycle_words(&explanation.lifecycle)
             };
             lines.push(format!("Rules out: {} ({state})", name(explanation)));
             if let Some(disposition) = &explanation.disposition {

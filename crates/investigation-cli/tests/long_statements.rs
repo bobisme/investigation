@@ -193,7 +193,7 @@ fn a_long_statement_is_whole_where_it_is_the_claim_and_cut_between_words_elsewhe
     );
     let report = std::fs::read_to_string(cwd.join("report/case-report.md")).unwrap();
     assert!(
-        report.contains(&format!("- Statement: {STATEMENT}\n")),
+        report.contains(&format!("- Answer 1: **{STATEMENT}.** ")),
         "{report}"
     );
     assert!(!report.contains("\\("), "no escaped parenthesis: {report}");

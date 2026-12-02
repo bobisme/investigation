@@ -26,6 +26,7 @@
 //!   are always on separate lines, never in one sentence.
 
 use std::{
+    cell::Cell,
     collections::{BTreeMap, BTreeSet},
     fmt::Write as _,
 };
@@ -119,10 +120,22 @@ fn knowledge<T>(value: &Knowledge<T>, shown: impl Fn(&T) -> String) -> String {
     }
 }
 
+mod appendix;
+mod plain;
+
+pub(super) use appendix::Appendix;
+
 /// One report being written: the input it may show and the text so far.
 pub(super) struct Report<'i, 'a> {
     pub input: &'i ExportInput<'a>,
     pub out: String,
+    /// The label each included record has in a plain report's body
+    /// ("Answer 2"), or `None` for a report that names records by ID
+    /// (bn-ug5e; see [`Self::plain`]).
+    labels: Option<BTreeMap<Id, String>>,
+    /// Whether a plain report is writing its appendix, where records are
+    /// named by ID and revision.
+    in_appendix: Cell<bool>,
 }
 
 impl<'i, 'a> Report<'i, 'a> {
@@ -130,6 +143,8 @@ impl<'i, 'a> Report<'i, 'a> {
         Self {
             input,
             out: String::new(),
+            labels: None,
+            in_appendix: Cell::new(false),
         }
     }
 
@@ -148,8 +163,8 @@ impl<'i, 'a> Report<'i, 'a> {
             .filter(|record| self.input.includes(record))
     }
 
-    /// Included current records of `kinds` in this case, kind by kind in ID
-    /// order.
+    /// Included current records of `kinds` in this case, kind by kind in
+    /// creation order.
     pub fn records(&self, kinds: &[Kind]) -> Vec<&'a Record> {
         let case = self.input.case.case_id();
         kinds
@@ -159,17 +174,20 @@ impl<'i, 'a> Report<'i, 'a> {
             .collect()
     }
 
+    /// How the report names a record: its label in a plain report's body,
+    /// else its ID as code.
+    pub fn id_text(&self, id: Id) -> String {
+        match &self.labels {
+            Some(labels) if !self.in_appendix.get() => plain::label_of(labels, id, self.input),
+            _ => code(&id.to_string()),
+        }
+    }
+
     /// The current record a reference names, when it is included.
     fn shown(&self, id: Id) -> Option<&'a Record> {
         self.state()
             .current(id)
             .filter(|record| self.input.includes(record))
-    }
-
-    /// The report text so far, for a framework section that writes itself
-    /// (the human files relied on).
-    pub const fn buffer(&mut self) -> &mut String {
-        &mut self.out
     }
 
     pub fn heading(&mut self, title: &str) {
@@ -193,7 +211,7 @@ impl<'i, 'a> Report<'i, 'a> {
             .input
             .title(record)
             .unwrap_or_else(|| "untitled".to_owned());
-        format!("{} {title}", code(&record.header.id.to_string()))
+        format!("{} {title}", self.id_text(record.header.id))
     }
 
     /// The policy's fixed caveats of a shown record, one line each.
@@ -265,6 +283,10 @@ impl<'i, 'a> Report<'i, 'a> {
     /// `None` when it stands. With `lifecycle_too`, an ended lifecycle is
     /// named as well.
     fn annotation(&self, record: &Record, lifecycle_too: bool) -> Option<String> {
+        if self.labels.is_some() {
+            let words = self.state_words(record);
+            return (!words.is_empty()).then_some(words);
+        }
         let mut notes = Vec::new();
         if lifecycle_too && let Some(word) = lifecycle(record).filter(|word| ENDED.contains(word)) {
             notes.push(format!("recorded {}", code(word)));
@@ -325,20 +347,29 @@ impl<'i, 'a> Report<'i, 'a> {
         let Some(record) = self.shown(reference.id) else {
             return false;
         };
-        let mut line = format!(
-            "{indent}- {label}{} revision {}",
-            code(&reference.id.to_string()),
-            reference.revision
-        );
-        if record.header.revision.0 != reference.revision {
-            let _ = write!(line, " (current revision {})", record.header.revision.0);
+        let mut line = format!("{indent}- {label}{}", self.id_text(reference.id));
+        if self.labels.is_none() {
+            let _ = write!(line, " revision {}", reference.revision);
+            if record.header.revision.0 != reference.revision {
+                let _ = write!(line, " (current revision {})", record.header.revision.0);
+            }
+        } else if record.header.revision.0 != reference.revision {
+            let _ = write!(
+                line,
+                " (cited at revision {}; now at revision {})",
+                reference.revision, record.header.revision.0
+            );
         }
         if let Some(title) = self.input.title(record) {
             let _ = write!(line, ": {title}");
         }
         line.push_str(extra);
         if let Some(note) = self.annotation(record, true) {
-            let _ = write!(line, "; {note}");
+            if self.labels.is_some() {
+                let _ = write!(line, " ({})", note.trim_end_matches('.'));
+            } else {
+                let _ = write!(line, "; {note}");
+            }
         }
         let _ = writeln!(self.out, "{line}");
         self.caveats(record, &format!("{indent}  "));
@@ -382,7 +413,7 @@ impl<'i, 'a> Report<'i, 'a> {
             .flatten()
             .filter_map(|item| item.as_str()?.parse::<Id>().ok())
             .filter(|id| self.shown(*id).is_some())
-            .map(|id| code(&id.to_string()))
+            .map(|id| self.id_text(id))
             .collect();
         if ids.is_empty() {
             "none listed".to_owned()
@@ -445,7 +476,21 @@ impl<'i, 'a> Report<'i, 'a> {
     fn cite(&self, record: &Record) -> String {
         self.input.citation(record).map_or_else(
             || "the cited source".to_owned(),
-            |citation| citation.cite(Style::Markdown),
+            |citation| {
+                let cite = citation.cite(Style::Markdown);
+                // A plain body names the source that tells two captures
+                // apart, or that holds standard input, by its label.
+                match (&self.labels, &citation.source) {
+                    (Some(_), Some(source)) => match source.id.parse::<Id>() {
+                        Ok(id) => cite.replace(
+                            &format!("({})", code(&source.id)),
+                            &format!("({})", self.id_text(id)),
+                        ),
+                        Err(_) => cite,
+                    },
+                    _ => cite,
+                }
+            },
         )
     }
 
@@ -929,7 +974,7 @@ impl<'i, 'a> Report<'i, 'a> {
             let ids: Vec<String> = members
                 .iter()
                 .take(MAX_ITEMS)
-                .map(|run| code(&run.header.id.to_string()))
+                .map(|run| self.id_text(run.header.id))
                 .collect();
             let _ = writeln!(
                 self.out,
@@ -1109,45 +1154,6 @@ impl<'i, 'a> Report<'i, 'a> {
         }
     }
 
-    /// One decision: its standing and supersession, the choice, tradeoffs,
-    /// consequences, reopen trigger, review and strongest contradiction.
-    pub fn decision(&mut self, record: &Record) {
-        let body = &record.body;
-        let mut detail = self.standing(record);
-        self.supersession(&mut detail, record);
-        self.item("", record, &detail);
-        let i = "  ";
-        let choice = wire(text_at(body, "choice.kind").unwrap_or("unknown"));
-        let option = body
-            .get("choice")
-            .and_then(|choice| choice.get("option_ref"));
-        if option.is_some() {
-            self.cited_list(i, &format!("Choice ({})", code(&choice)), option, |_, _| {
-                String::new()
-            });
-        } else {
-            let _ = writeln!(self.out, "{i}- Choice: {}", code(&choice));
-        }
-        self.authored_list(i, "Tradeoff", body.get("tradeoffs"), "none recorded");
-        self.authored_list(i, "Consequence", body.get("consequences"), "none recorded");
-        if let Some(expected) = text_at(body, "expected_outcome") {
-            let _ = writeln!(self.out, "{i}- Expected outcome: {}", prose(expected));
-        }
-        let _ = writeln!(
-            self.out,
-            "{i}- Reopen trigger: {}",
-            or_not_recorded(text_at(body, "reopen_trigger"))
-        );
-        if let Some(check) = text_at(body, "check_when") {
-            let _ = writeln!(self.out, "{i}- Check when: {}", prose(check));
-        }
-        if let Some(reason) = text_at(body, "change_reason") {
-            let _ = writeln!(self.out, "{i}- Change reason: {}", prose(reason));
-        }
-        self.strongest_contradiction(i, record);
-        self.review(i, record);
-    }
-
     /// Supersession links to included records, appended to a standing.
     fn supersession(&self, detail: &mut String, record: &Record) {
         for (label, field) in [
@@ -1157,7 +1163,7 @@ impl<'i, 'a> Report<'i, 'a> {
             if let Some(reference) = refs(record.body.get(field)).first()
                 && self.shown(reference.id).is_some()
             {
-                let _ = write!(detail, "; {label} {}", code(&reference.id.to_string()));
+                let _ = write!(detail, "; {label} {}", self.id_text(reference.id));
             }
         }
     }
@@ -1178,7 +1184,7 @@ impl<'i, 'a> Report<'i, 'a> {
             let objection = strongest.objection_ref;
             let mut line = format!(
                 "{indent}- Strongest contradiction: open objection {} revision {}, severity {}",
-                code(&objection.id.to_string()),
+                self.id_text(objection.id),
                 objection.revision,
                 code(&wire_word(&strongest.severity))
             );
@@ -1188,7 +1194,7 @@ impl<'i, 'a> Report<'i, 'a> {
                 let _ = write!(
                     line,
                     ", against {} revision {}",
-                    code(&strongest.subject_ref.id.to_string()),
+                    self.id_text(strongest.subject_ref.id),
                     strongest.subject_ref.revision
                 );
             }
@@ -1301,7 +1307,7 @@ impl<'i, 'a> Report<'i, 'a> {
                 Some(review) => {
                     let line = format!(
                         "{indent}- {label}: {} revision {}, review state {}",
-                        code(&reference.id.to_string()),
+                        self.id_text(reference.id),
                         reference.revision,
                         code(freshness_word(self.input.notes, review))
                     );
@@ -1759,7 +1765,7 @@ impl<'i, 'a> Report<'i, 'a> {
             let _ = writeln!(
                 self.out,
                 "- Residual unknowns recorded by {}:",
-                code(&retrospective.header.id.to_string())
+                self.id_text(retrospective.header.id)
             );
             self.caveats(retrospective, "  ");
             for unknown in unknowns.iter().take(MAX_ITEMS) {
@@ -1777,65 +1783,6 @@ impl<'i, 'a> Report<'i, 'a> {
             .into_iter()
             .filter(|record| lifecycle(record) != Some("superseded"))
             .collect()
-    }
-
-    /// `## Methodological retrospective`: an exact reference to each
-    /// included account, and bounded highlights when it is substantive.
-    pub fn retrospective(&mut self) {
-        self.heading("Methodological retrospective");
-        if let Some(reason) = self
-            .case_record()
-            .and_then(|case| text_at(&case.body, "closure.retrospective_waived"))
-        {
-            let _ = writeln!(self.out, "- Waived at closure: {}", prose(reason));
-        }
-        let retrospectives = self.records(&[Kind::Retrospective]);
-        if retrospectives.is_empty() {
-            self.line("- No retrospective listed.");
-            return;
-        }
-        for retrospective in retrospectives.iter().take(MAX_LISTED) {
-            let body = &retrospective.body;
-            let mut detail = format!(
-                "revision {}, account state {}",
-                retrospective.header.revision.0,
-                code(freshness_word(self.input.notes, retrospective)),
-            );
-            // A remapped export discloses no journal sequence or head.
-            if !self.input.remapped() {
-                let _ = write!(
-                    detail,
-                    ", describes the case at sequence {}, head {}",
-                    body["snapshot"]["sequence"].as_u64().unwrap_or_default(),
-                    code(body["snapshot"]["head_hash"].as_str().unwrap_or("unknown"))
-                );
-            }
-            if let Some(successor) = refs(body.get("successor_ref")).first()
-                && self.shown(successor.id).is_some()
-            {
-                let _ = write!(
-                    detail,
-                    "; superseded by {}",
-                    code(&successor.id.to_string())
-                );
-            }
-            self.item("", retrospective, &detail);
-            // Judged on what may be shown, so an account whose every entry
-            // cites withheld material reads like one that records none.
-            let substantive = !strings(body.get("residual_unknowns")).is_empty()
-                || ["effective_steps", "invalid_or_misleading_steps", "lessons"]
-                    .iter()
-                    .any(|key| !self.cited_entries(retrospective, key).is_empty());
-            if !substantive {
-                self.line(
-                    "  - No highlight: no effective or misleading step, residual unknown or \
-                     lesson is listed.",
-                );
-                continue;
-            }
-            self.highlights(retrospective);
-        }
-        more(&mut self.out, "", retrospectives.len(), MAX_LISTED);
     }
 
     /// The entries at `key` that may appear: see

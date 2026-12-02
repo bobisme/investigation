@@ -355,20 +355,22 @@ fn pool_case_show_and_explain_name_what_the_answer_confirms_and_rules_out() {
         &std::fs::read_to_string(cwd.join("report/case-report.md")).unwrap(),
     );
     println!("case-report.md:\n{}", indent(&report));
+    // The body names records by label; the appendix holds their IDs.
     for line in [
-        "  - Alternatives addressed:",
-        "    - Ruled out: `<H2>` revision 1: A leak elsewhere exhausted the pool; status `proposed`",
-        "      - Against it (`<A2>`): conn-7 came back when the callback arrived, so nothing leaked. Evidence: `<O3>`",
-        "  - Recorded against it: none listed",
-        "  - What would invalidate it:",
-        "    - A free connection during the wait (falsifier of `<H1>`)",
+        "  - Confirms Explanation 1: The callback wait held the only connection. Still open.",
+        "    - For it (Assessment 1): The timeout falls inside the held checkout. Evidence: Observation 1, Observation 2 and Observation 3.",
+        "  - Rules out Explanation 2: A leak elsewhere exhausted the pool. The explanation itself is still open.",
+        "    - Against it (Assessment 2): conn-7 came back when the callback arrived, so nothing leaked. Evidence: Observation 3.",
+        "  - Would change it: A free connection during the wait (falsifier of Explanation 1).",
+        "- Explanation 1: `<H1>` revision 1, recorded `proposed`.",
+        "- Explanation 2: `<H2>` revision 1, recorded `proposed`.",
     ] {
         assert!(
             report.lines().any(|shown| shown == line),
             "{line}\n{report}"
         );
     }
-    assert!(report.contains("inv.export.case-report.v9"));
+    assert!(report.contains("inv.export.case-report.v10"));
 }
 
 /// Relations take labels from an earlier batch, on a batch line and on the

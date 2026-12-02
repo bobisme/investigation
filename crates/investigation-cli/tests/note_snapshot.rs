@@ -419,9 +419,16 @@ fn an_export_shows_the_captured_version_not_the_live_one() {
             ),
         ] {
             let hex = sha256_hex(&snapshot["sha256"]);
+            // A plain case-report keeps the digest and copy for its appendix.
+            let appendix = format!("- Human file `{path}`: ");
             let line = report
                 .lines()
-                .find(|line| line.contains(&format!("`{path}`")))
+                .find(|line| line.starts_with(&appendix))
+                .or_else(|| {
+                    report
+                        .lines()
+                        .find(|line| line.contains(&format!("`{path}`")))
+                })
                 .unwrap_or_else(|| panic!("{path} missing from {report}"));
             assert!(line.contains(&format!("`{role}`")), "{line}");
             assert!(line.contains("`human`"), "{line}");
@@ -902,7 +909,7 @@ fn a_remapped_export_copies_captured_bytes_only_when_remapping_leaves_them_intac
     // The note quoting a canonical ID is listed, never copied altered.
     let line = report
         .lines()
-        .find(|line| line.contains("Notes/quoting.md"))
+        .find(|line| line.starts_with("- Human file `Notes/quoting.md`: "))
         .unwrap_or_else(|| panic!("{report}"));
     assert!(line.contains("not copied"), "{line}");
     assert!(line.contains(quoted["sha256"].as_str().unwrap()), "{line}");

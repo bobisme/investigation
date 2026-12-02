@@ -2136,6 +2136,7 @@ fn normalized(exported: &Exported, sequences: &[u64]) -> BTreeMap<String, String
                         format!("--snapshot {sequence}"),
                         "--snapshot <n>".to_owned(),
                     ),
+                    (format!("snapshot {sequence},"), "snapshot <n>,".to_owned()),
                     (
                         format!("inv_render_sequence: {sequence}"),
                         "inv_render_sequence: <n>".to_owned(),

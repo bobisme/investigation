@@ -1,103 +1,99 @@
 # Ledgerd p99 after the Marlin 1.9 upgrade
 
-> Case report rendered by Investigation from one verified snapshot, with no model call. It lists what the case records; it does not replace the primary evidence. export-manifest.json beside this file names the snapshot, the audience policy, whether anything was withheld, and the digest of every file.
+**Final.** Closed as inconclusive on 2026-11-28.
 
-## Basis
+This case is inconclusive: the recorded evidence did not settle its question, and nothing below is a settled answer.
 
-| Basis | Value |
-|---|---|
-| Kind | `case-report` |
-| Case | `case-1bg` |
-| Snapshot | sequence 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c` |
-| Audience | `internal` |
-| Renderer | `inv.export.case-report.v9` |
-
-## Status and outcome
-
-- Case status: `closed`
-- Outcome: `inconclusive`. This case is inconclusive: the recorded evidence did not settle its question, and nothing below is a settled answer.
+- Objective: Decide whether the allocator change regressed p99 and whether optimization A improves it.
+- Decision relevance: Whether to keep slab-v2 and ship arena reuse on this workload.
 - Closure reason: A regression is shown for this workload; its cause and optimization A's effect are unresolved.
 - Reopen condition: Run the frozen confirmatory repeat plan with the allocator reverted alone.
-- Unresolved at closure:
-  - `q-2ro` revision 1: After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…; status `open`
+- Unresolved at closure: Question 1 (Open: not answered yet).
 
-## Objective
+## Questions
 
-- Objective: Decide whether the allocator change regressed p99 and whether optimization A improves it
-- Decision relevance: Whether to keep slab-v2 and ship arena reuse on this workload
-- Mode: `explain`
-- `q-2ro` After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…: status `open`
-- `q-1xs` Which monitor health and window conditions must hold before a capture is interpreted?: status `open`
+- Question 1: After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency… Open: not answered yet.
+- Question 2: Which monitor health and window conditions must hold before a capture is interpreted? Open: not answered yet.
 
 ## Methods
 
-- `inq-esm` Bound the p99 difference between optimization A and the treatment build.: status `frozen`
-  - Purpose: Bound the p99 difference between optimization A and the treatment build.
+- Plan 1: Bound the p99 difference between optimization A and the treatment build. Locked plan.
   - Method: Compare an externally supplied interval with the prespecified margin.
-  - Inquiry mode: `exploratory`
-  - Control: none recorded
   - Limit: Only intervals supplied by the producer are used.
   - Desired observation: An interval for the p99 difference, optimization A minus treatment.
-- `inq-38w` Decide whether the regression is repeatable and whether it follows the allocator.: status `frozen`
-  - Purpose: Decide whether the regression is repeatable and whether it follows the allocator.
+- Plan 2: Decide whether the regression is repeatable and whether it follows the allocator. Locked plan.
   - Method: Three interleaved repeat pairs, then the allocator alone reverted on marlin-1.9.
-  - Inquiry mode: `confirmatory`
-  - Control: Same workload and read90-write10 mix
-  - Control: 30 s warm-up and 120 s window
-  - Control: Open-loop load timed from intended send
-  - Control: Debug logging off and monitor self-check passing
-  - Control: At least 299 samples per capture
-  - Control: Interleaved order
+  - Control: Same workload and read90-write10 mix.
+  - Control: 30 s warm-up and 120 s window.
+  - Control: Open-loop load timed from intended send.
+  - Control: Debug logging off and monitor self-check passing.
+  - Control: At least 299 samples per capture.
+  - Control: Interleaved order.
   - Limit: Stop after three pairs and one revert pair.
-  - Desired observation: p99 per capture with its sample count and attempt counts
-- Runs:
-  - `run-22g` control latency capture: execution `completed`, evidence completeness `complete`, evidence validity `unknown`; status `recorded`
-  - `run-3kt` treatment latency capture: execution `completed`, evidence completeness `complete`, evidence validity `unknown`; status `recorded`
-  - `run-27r` treatment-debug-logging latency capture: execution `completed`, evidence completeness `complete`, evidence validity `unknown`; status `recorded`
-  - `run-p4z` optimization-a latency capture: execution `completed`, evidence completeness `complete`, evidence validity `unknown`; status `recorded`
-  - `run-1a1` control-short latency capture: execution `completed`, evidence completeness `complete`, evidence validity `unknown`; status `recorded`
-  - `run-28s` optimization-a-short latency capture: execution `completed`, evidence completeness `complete`, evidence validity `unknown`; status `recorded`
-  - `run-199` a-first-control latency capture: execution `completed`, evidence completeness `complete`, evidence validity `unknown`; status `recorded`
-  - `run-1x4` b-second-treatment latency capture: execution `completed`, evidence completeness `complete`, evidence validity `unknown`; status `recorded`
-  - `run-1b8` closed-loop-capture latency capture: execution `completed`, evidence completeness `complete`, evidence validity `unknown`; status `recorded`
-  - `run-23b` timeout-capture latency capture: execution `completed`, evidence completeness `complete`, evidence validity `unknown`; status `recorded`
-  - `run-23f` externally computed interval for the p99 difference, optimization A minus treatment: execution `completed`, evidence completeness `complete`, evidence validity `unknown`; status `recorded`
-  - `run-398` externally computed interval for the p99 difference, optimization A minus treatment: execution `completed`, evidence completeness `complete`, evidence validity `unknown`; status `recorded`
+  - Desired observation: p99 per capture with its sample count and attempt counts.
+- Run 1: control latency capture. Execution completed; evidence complete; evidence validity unknown.
+  - Environment: {"machine":"fixture-host-1","revision":"marlin-1.8","warmup_s":"30","workload":"ledgerd-mixed-requests","workload_mix":"read90-write10"}.
+  - Observations from this run: Observation 1.
+- Run 2: treatment latency capture. Execution completed; evidence complete; evidence validity unknown.
+  - Environment: {"machine":"fixture-host-1","revision":"marlin-1.9","warmup_s":"30","workload":"ledgerd-mixed-requests","workload_mix":"read90-write10"}.
+  - Variables changed: allocator; revision; runtime
+  - Observations from this run: Observation 2.
+- Run 3: treatment-debug-logging latency capture. Execution completed; evidence complete; evidence validity unknown.
+  - Environment: {"machine":"fixture-host-1","revision":"marlin-1.9","warmup_s":"30","workload":"ledgerd-mixed-requests","workload_mix":"read90-write10"}.
+  - Variables changed: allocator; debug_logging; revision; runtime
+  - Observations from this run: Observation 3 (Invalid: the reading cannot be trusted, so it is not evidence either way).
+- Run 4: optimization-a latency capture. Execution completed; evidence complete; evidence validity unknown.
+  - Environment: {"machine":"fixture-host-1","revision":"marlin-1.9","warmup_s":"5","workload":"ledgerd-mixed-requests","workload_mix":"read70-write30"}.
+  - Variables changed: allocator
+  - Observations from this run: Observation 4.
+- Run 5: control-short latency capture. Execution completed; evidence complete; evidence validity unknown.
+  - Environment: {"machine":"fixture-host-1","revision":"marlin-1.9","warmup_s":"5","workload":"ledgerd-mixed-requests","workload_mix":"read90-write10"}.
+  - Observations from this run: Observation 5 (Invalid: the reading cannot be trusted, so it is not evidence either way).
+- Run 6: optimization-a-short latency capture. Execution completed; evidence complete; evidence validity unknown.
+  - Environment: {"machine":"fixture-host-1","revision":"marlin-1.9","warmup_s":"5","workload":"ledgerd-mixed-requests","workload_mix":"read90-write10"}.
+  - Variables changed: allocator
+  - Observations from this run: Observation 6 (Invalid: the reading cannot be trusted, so it is not evidence either way).
+- Run 7: a-first-control latency capture. Execution completed; evidence complete; evidence validity unknown.
+  - Environment: {"machine":"fixture-host-1","revision":"marlin-1.8","warmup_s":"30","workload":"ledgerd-mixed-requests","workload_mix":"read90-write10"}.
+  - Observations from this run: Observation 7.
+- Run 8: b-second-treatment latency capture. Execution completed; evidence complete; evidence validity unknown.
+  - Environment: {"machine":"fixture-host-1","revision":"marlin-1.9","warmup_s":"30","workload":"ledgerd-mixed-requests","workload_mix":"read90-write10"}.
+  - Variables changed: allocator; revision; runtime
+  - Observations from this run: Observation 8.
+- Run 9: closed-loop-capture latency capture. Execution completed; evidence complete; evidence validity unknown.
+  - Environment: {"machine":"fixture-host-1","revision":"marlin-1.9","warmup_s":"30","workload":"ledgerd-mixed-requests","workload_mix":"read90-write10"}.
+  - Observations from this run: Observation 9 (Partly valid: the measurement is valid only in part).
+- Run 10: timeout-capture latency capture. Execution completed; evidence complete; evidence validity unknown.
+  - Environment: {"machine":"fixture-host-1","revision":"marlin-1.9","warmup_s":"30","workload":"ledgerd-mixed-requests","workload_mix":"read90-write10"}.
+  - Observations from this run: Observation 10.
+- Run 11: externally computed interval for the p99 difference, optimization A minus treatment. Execution completed; evidence complete; evidence validity unknown.
+  - Environment: {"machine":"fixture-host-1","revision":"marlin-1.9","warmup_s":"30","workload":"ledgerd-mixed-requests","workload_mix":"read90-write10"}.
+  - Observations from this run: Observation 11 and Observation 12.
+- Run 12: externally computed interval for the p99 difference, optimization A minus treatment. Execution completed; evidence complete; evidence validity unknown.
+  - Environment: {"machine":"fixture-host-1","revision":"marlin-1.9","warmup_s":"30","workload":"ledgerd-mixed-requests","workload_mix":"read90-write10"}.
+  - Observations from this run: Observation 13 and Observation 14.
 
 ## Original observations
 
-Each observation is cited by its source file and the lines its quote occupies (or its byte range, for a source without lines), with the state of the quote in plain words. A quote shows what the cited bytes say, not that the statement is true.
-
-- `obs-37u` Measured 28.8 ms: validity `unknown`, evidence kind `observational`; status `active`
-  - Value: `28.8` `ms`
-  - Cites `tidepool-bench run baseline-control ./output.json` the whole file (no quote; selector verified); artifact `art-2e0` revision 1 of source `src-11j` revision 1
-  - No quoted text is recorded; the citation names the exact bytes.
-  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples
+- Observation 1: Measured `28.8` `ms`.
+  - `tidepool-bench run baseline-control ./output.json` the whole file (no quote; selector verified).
   - Limitation: Single synthetic workload; not a production profile.
   - Measurement validity: effective `valid` (recorded with the observation `unknown`)
     - Judgment `valid` by `agent:scenario-b`
       - Rationale: The harness and monitor are named and the producer's steady-load control passed; the instrument behaved as specified.
       - Limit: Validity of the instrument only; comparability is judged separately.
-  - From run:
-    - `run-22g` revision 1: control latency capture
-- `obs-24b` Measured 55.3 ms: validity `unknown`, evidence kind `interventional`; status `active`
-  - Value: `55.3` `ms`
-  - Cites `tidepool-bench run baseline-treatment ./output.json` the whole file (no quote; selector verified); artifact `art-q8d` revision 1 of source `src-3bn` revision 1
-  - No quoted text is recorded; the citation names the exact bytes.
-  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples
+  - From: Run 1.
+- Observation 2: Measured `55.3` `ms`.
+  - `tidepool-bench run baseline-treatment ./output.json` the whole file (no quote; selector verified).
   - Variables changed: runtime; allocator; revision
   - Limitation: Single synthetic workload; not a production profile.
   - Measurement validity: effective `valid` (recorded with the observation `unknown`)
     - Judgment `valid` by `agent:scenario-b`
       - Rationale: The harness and monitor are named and the producer's steady-load control passed; the instrument behaved as specified.
       - Limit: Validity of the instrument only; comparability is judged separately.
-  - From run:
-    - `run-3kt` revision 1: treatment latency capture
-- `obs-3qq` Measured 79.1 ms: validity `unknown`, evidence kind `interventional`; status `active`
-  - Value: `79.1` `ms`
-  - Cites `tidepool-bench run baseline-treatment-debug-logging ./output.json` the whole file (no quote; selector verified); artifact `art-211` revision 1 of source `src-2cf` revision 1
-  - No quoted text is recorded; the citation names the exact bytes.
-  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples
+  - From: Run 2.
+- Observation 3: Measured `79.1` `ms`. Invalid: the reading cannot be trusted, so it is not evidence either way.
+  - `tidepool-bench run baseline-treatment-debug-logging ./output.json` the whole file (no quote; selector verified).
   - Variables changed: runtime; allocator; revision; debug_logging
   - Limitation: Single synthetic workload; not a production profile.
   - Limitation: Debug logging enabled during capture.
@@ -105,26 +101,18 @@ Each observation is cited by its source file and the lines its quote occupies (o
     - Judgment `invalid` by `agent:scenario-b`
       - Rationale: Debug logging was switched on for this capture only, so the instrumentation differs from every run it would be compared with.
       - Limit: measurement.instrumentation_changed: debug logging enabled during capture
-  - From run:
-    - `run-27r` revision 1: treatment-debug-logging latency capture
-- `obs-2oz` Measured 40.4 ms: validity `unknown`, evidence kind `interventional`; status `active`
-  - Value: `40.4` `ms`
-  - Cites `tidepool-bench run baseline-optimization-a ./output.json` the whole file (no quote; selector verified); artifact `art-1b5` revision 1 of source `src-w54` revision 1
-  - No quoted text is recorded; the citation names the exact bytes.
-  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples
+  - From: Run 3.
+- Observation 4: Measured `40.4` `ms`.
+  - `tidepool-bench run baseline-optimization-a ./output.json` the whole file (no quote; selector verified).
   - Variables changed: allocator
   - Limitation: Single synthetic workload; not a production profile.
   - Measurement validity: effective `valid` (recorded with the observation `unknown`)
     - Judgment `valid` by `agent:scenario-b`
       - Rationale: The harness and monitor are named and the producer's steady-load control passed; the instrument behaved as specified.
       - Limit: Validity of the instrument only; comparability is judged separately.
-  - From run:
-    - `run-p4z` revision 1: optimization-a latency capture
-- `obs-2xe` Measured 22.6 ms: validity `unknown`, evidence kind `observational`; status `active`
-  - Value: `22.6` `ms`
-  - Cites `tidepool-bench run negative-short-window-control-short ./output.json` the whole file (no quote; selector verified); artifact `art-2ed` revision 1 of source `src-2lc` revision 1
-  - No quoted text is recorded; the citation names the exact bytes.
-  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples
+  - From: Run 4.
+- Observation 5: Measured `22.6` `ms`. Invalid: the reading cannot be trusted, so it is not evidence either way.
+  - `tidepool-bench run negative-short-window-control-short ./output.json` the whole file (no quote; selector verified).
   - Limitation: Monitor self-check failed.
   - Limitation: Capture stopped early; 8 s observed of 300 s planned.
   - Measurement validity: effective `invalid` (recorded with the observation `unknown`)
@@ -132,13 +120,9 @@ Each observation is cited by its source file and the lines its quote occupies (o
       - Rationale: The monitor failed its self-check and the capture stopped early, so the instrument did not measure the planned window.
       - Limit: fixture.monitor_self_check_failed: the producer's monitor-self-check control reported a failure
       - Limit: fixture.observation_window_below_intended: the recorded window 8 s is below the intended 300 s
-  - From run:
-    - `run-1a1` revision 1: control-short latency capture
-- `obs-32c` Measured 21.4 ms: validity `unknown`, evidence kind `interventional`; status `active`
-  - Value: `21.4` `ms`
-  - Cites `tidepool-bench run negative-short-window-optimization-a-short ./output.json` the whole file (no quote; selector verified); artifact `art-17i` revision 1 of source `src-2st` revision 1
-  - No quoted text is recorded; the citation names the exact bytes.
-  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples
+  - From: Run 5.
+- Observation 6: Measured `21.4` `ms`. Invalid: the reading cannot be trusted, so it is not evidence either way.
+  - `tidepool-bench run negative-short-window-optimization-a-short ./output.json` the whole file (no quote; selector verified).
   - Variables changed: allocator
   - Limitation: Monitor self-check failed.
   - Limitation: Capture stopped early; 8 s observed of 300 s planned.
@@ -147,272 +131,245 @@ Each observation is cited by its source file and the lines its quote occupies (o
       - Rationale: The monitor failed its self-check and the capture stopped early, so the instrument did not measure the planned window.
       - Limit: fixture.monitor_self_check_failed: the producer's monitor-self-check control reported a failure
       - Limit: fixture.observation_window_below_intended: the recorded window 8 s is below the intended 300 s
-  - From run:
-    - `run-28s` revision 1: optimization-a-short latency capture
-- `obs-306` Measured 49.1 ms: validity `unknown`, evidence kind `observational`; status `active`
-  - Value: `49.1` `ms`
-  - Cites `tidepool-bench run sequential-order-a-first-control ./output.json` the whole file (no quote; selector verified); artifact `art-2is` revision 1 of source `src-1zc` revision 1
-  - No quoted text is recorded; the citation names the exact bytes.
-  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples
+  - From: Run 6.
+- Observation 7: Measured `49.1` `ms`.
+  - `tidepool-bench run sequential-order-a-first-control ./output.json` the whole file (no quote; selector verified).
   - Limitation: Run order was A then B with no interleaving or repeat.
   - Measurement validity: effective `valid` (recorded with the observation `unknown`)
     - Judgment `valid` by `agent:scenario-b`
       - Rationale: The harness and monitor are named and the producer's steady-load control passed; the instrument behaved as specified.
       - Limit: Run order is a comparability matter and is not judged here.
-  - From run:
-    - `run-199` revision 1: a-first-control latency capture
-- `obs-2wj` Measured 55.1 ms: validity `unknown`, evidence kind `interventional`; status `active`
-  - Value: `55.1` `ms`
-  - Cites `tidepool-bench run sequential-order-b-second-treatment ./output.json` the whole file (no quote; selector verified); artifact `art-2li` revision 1 of source `src-4mq` revision 1
-  - No quoted text is recorded; the citation names the exact bytes.
-  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples
+  - From: Run 7.
+- Observation 8: Measured `55.1` `ms`.
+  - `tidepool-bench run sequential-order-b-second-treatment ./output.json` the whole file (no quote; selector verified).
   - Variables changed: runtime; allocator; revision
   - Limitation: Run order was A then B with no interleaving or repeat.
   - Measurement validity: effective `valid` (recorded with the observation `unknown`)
     - Judgment `valid` by `agent:scenario-b`
       - Rationale: The harness and monitor are named and the producer's steady-load control passed; the instrument behaved as specified.
       - Limit: Run order is a comparability matter and is not judged here.
-  - From run:
-    - `run-1x4` revision 1: b-second-treatment latency capture
-- `obs-367` Measured 10.0 ms: validity `unknown`, evidence kind `observational`; status `active`
-  - Value: `10.0` `ms`
-  - Cites `tidepool-bench run closed-loop-omission-closed-loop-capture ./output.json` the whole file (no quote; selector verified); artifact `art-17h` revision 1 of source `src-2l9` revision 1
-  - No quoted text is recorded; the citation names the exact bytes.
-  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples
+  - From: Run 8.
+- Observation 9: Measured `10.0` `ms`. Partly valid: the measurement is valid only in part.
+  - `tidepool-bench run closed-loop-omission-closed-loop-capture ./output.json` the whole file (no quote; selector verified).
   - Limitation: Latency measured from actual send time.
   - Measurement validity: effective `partial` (recorded with the observation `unknown`)
     - Judgment `partial` by `agent:scenario-b`
       - Rationale: The capture is a correct record of service time from actual send, but a closed-loop generator delayed later sends, so it is not user-facing latency.
       - Limit: Latency is measured from actual, not intended, send time.
-  - From run:
-    - `run-1b8` revision 1: closed-loop-capture latency capture
-- `obs-rm9` Measured 10.0 ms: validity `unknown`, evidence kind `observational`; status `active`
-  - Value: `10.0` `ms`
-  - Cites `tidepool-bench run missing-outcome-timeout-capture ./output.json` the whole file (no quote; selector verified); artifact `art-22k` revision 1 of source `src-4rc` revision 1
-  - No quoted text is recorded; the citation names the exact bytes.
-  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples
+  - From: Run 9.
+- Observation 10: Measured `10.0` `ms`.
+  - `tidepool-bench run missing-outcome-timeout-capture ./output.json` the whole file (no quote; selector verified).
   - Limitation: Reported p99 covers completed requests only.
   - Measurement validity: effective `valid` (recorded with the observation `unknown`)
     - Judgment `valid` by `agent:scenario-b`
       - Rationale: The harness and monitor are named and the producer's steady-load control passed; the instrument behaved as specified.
       - Limit: The producer's p99 covers completed requests only; unfinished requests have no latency value.
-  - From run:
-    - `run-23b` revision 1: timeout-capture latency capture
-- `obs-arm` Measured -2 ms: validity `unknown`, evidence kind `observational`; status `active`
-  - Value: `-2` `ms`
-  - Cites `tidepool-stats run practical-equivalence-interval-inside-band ./output.json` at JSON pointer `/lower` (no quote; selector verified); artifact `art-1cl` revision 1 of source `src-1er` revision 1
-  - No quoted text is recorded; the citation names the exact bytes.
-  - Extraction method: Read the lower bound of the producer's interval for the p99 difference, optimization A minus treatment
+  - From: Run 10.
+- Observation 11: Measured `-2` `ms`.
+  - `tidepool-stats run practical-equivalence-interval-inside-band ./output.json` at JSON pointer `/lower` (no quote; selector verified).
   - Limitation: Interval computed outside Investigation; method and confidence level not stated by the producer.
   - Measurement validity: effective `valid` (recorded with the observation `unknown`)
     - Judgment `valid` by `agent:scenario-b`
       - Rationale: The bound is read exactly as the producer supplied it; how the producer computed the interval is not judged here.
       - Limit: The producer states neither method nor confidence level for the interval.
-  - From run:
-    - `run-23f` revision 1: externally computed interval for the p99 difference, optimization A minus treatment
-- `obs-1bb` Measured 3 ms: validity `unknown`, evidence kind `observational`; status `active`
-  - Value: `3` `ms`
-  - Cites `tidepool-stats run practical-equivalence-interval-inside-band ./output.json` at JSON pointer `/upper` (no quote; selector verified); artifact `art-1cl` revision 1 of source `src-1er` revision 1
-  - No quoted text is recorded; the citation names the exact bytes.
-  - Extraction method: Read the upper bound of the producer's interval for the p99 difference, optimization A minus treatment
+  - From: Run 11.
+- Observation 12: Measured `3` `ms`.
+  - `tidepool-stats run practical-equivalence-interval-inside-band ./output.json` at JSON pointer `/upper` (no quote; selector verified).
   - Limitation: Interval computed outside Investigation; method and confidence level not stated by the producer.
   - Measurement validity: effective `valid` (recorded with the observation `unknown`)
     - Judgment `valid` by `agent:scenario-b`
       - Rationale: The bound is read exactly as the producer supplied it; how the producer computed the interval is not judged here.
       - Limit: The producer states neither method nor confidence level for the interval.
-  - From run:
-    - `run-23f` revision 1: externally computed interval for the p99 difference, optimization A minus treatment
-- `obs-2pl` Measured -8 ms: validity `unknown`, evidence kind `observational`; status `active`
-  - Value: `-8` `ms`
-  - Cites `tidepool-stats run practical-equivalence-interval-crosses-band ./output.json` at JSON pointer `/lower` (no quote; selector verified); artifact `art-38m` revision 1 of source `src-26x` revision 1
-  - No quoted text is recorded; the citation names the exact bytes.
-  - Extraction method: Read the lower bound of the producer's interval for the p99 difference, optimization A minus treatment
+  - From: Run 11.
+- Observation 13: Measured `-8` `ms`.
+  - `tidepool-stats run practical-equivalence-interval-crosses-band ./output.json` at JSON pointer `/lower` (no quote; selector verified).
   - Limitation: Interval computed outside Investigation; method and confidence level not stated by the producer.
   - Measurement validity: effective `valid` (recorded with the observation `unknown`)
     - Judgment `valid` by `agent:scenario-b`
       - Rationale: The bound is read exactly as the producer supplied it; how the producer computed the interval is not judged here.
       - Limit: The producer states neither method nor confidence level for the interval.
-  - From run:
-    - `run-398` revision 1: externally computed interval for the p99 difference, optimization A minus treatment
-- `obs-132` Measured 3 ms: validity `unknown`, evidence kind `observational`; status `active`
-  - Value: `3` `ms`
-  - Cites `tidepool-stats run practical-equivalence-interval-crosses-band ./output.json` at JSON pointer `/upper` (no quote; selector verified); artifact `art-38m` revision 1 of source `src-26x` revision 1
-  - No quoted text is recorded; the citation names the exact bytes.
-  - Extraction method: Read the upper bound of the producer's interval for the p99 difference, optimization A minus treatment
+  - From: Run 12.
+- Observation 14: Measured `3` `ms`.
+  - `tidepool-stats run practical-equivalence-interval-crosses-band ./output.json` at JSON pointer `/upper` (no quote; selector verified).
   - Limitation: Interval computed outside Investigation; method and confidence level not stated by the producer.
   - Measurement validity: effective `valid` (recorded with the observation `unknown`)
     - Judgment `valid` by `agent:scenario-b`
       - Rationale: The bound is read exactly as the producer supplied it; how the producer computed the interval is not judged here.
       - Limit: The producer states neither method nor confidence level for the interval.
-  - From run:
-    - `run-398` revision 1: externally computed interval for the p99 difference, optimization A minus treatment
+  - From: Run 12.
 
 ## Alternatives
 
-- `hyp-2y9` The slab-v2 allocator change raises Ledgerd p99 on this workload.: hypothesis; status `proposed`
-  - Applicability: ledgerd-mixed-requests on fixture-host-1
-  - Possible falsifier: The p99 gap does not appear in comparable interleaved captures.
-  - `assess-qld` Interleaved captures with matched conditions show the 1.9 build's p99 above the 1.8 build's.: assessment, relation `supports`; effective `current` (recorded `current`): Interleaved captures with matched conditions show the 1.9 build's p99 above the 1.8 build's.
-  - `assess-8ay` Run B's p99 is above run A's.: assessment, relation `supports`; effective `current` (recorded `current`): Run B's p99 is above run A's.
-  - `assess-1hz` Re-read the existing pair under the frozen plan.: assessment, relation `supports`; effective `current` (recorded `current`): Re-read the existing pair under the frozen plan.
-- `hyp-2uh` A Marlin 1.9 change other than the allocator raises p99 on this workload.: hypothesis; status `proposed`
-  - Applicability: ledgerd-mixed-requests on fixture-host-1
-  - Possible falsifier: The p99 gap does not appear in comparable interleaved captures.
-- `hyp-3ej` Optimization A (arena reuse) lowers p99 by a decision-relevant amount on the 1.9 build.: hypothesis; status `proposed`
-  - Applicability: ledgerd-mixed-requests on fixture-host-1
-  - Possible falsifier: The p99 gap does not appear in comparable interleaved captures.
-  - `assess-39a` Optimization A's p99 is lower than the treatment's.: assessment, relation `supports`; effective `superseded` (recorded `superseded`): Optimization A's p99 is lower than the treatment's.
-  - `assess-1ps` No improvement was detected, under a failed monitor and a cut-short window.: assessment, relation `inconclusive`; effective `current` (recorded `current`): No improvement was detected, under a failed monitor and a cut-short window.
-  - `assess-3o5` Read the supplied interval against the frozen margin.: assessment, relation `supports`; effective `current` (recorded `current`): Read the supplied interval against the frozen margin.
-  - `assess-3lb` Read the supplied interval against the frozen margin.: assessment, relation `supports`; effective `current` (recorded `current`): Read the supplied interval against the frozen margin.
-  - `assess-1uu` Warm-up (30 s against 5 s) and workload mix differ, so the p99 difference is not attributable to optimization A.: assessment, relation `inconclusive`; effective `current` (recorded `current`): Warm-up (30 s against 5 s) and workload mix differ, so the p99 difference is not attributable to optimization A.
-- `opt-2es` Keep the Marlin 1.9 build with slab-v2: option; status `eligible`
+- Explanation 1: The slab-v2 allocator change raises Ledgerd p99 on this workload. Still open.
+  - Applies to: ledgerd-mixed-requests on fixture-host-1.
+  - Would rule it out: The p99 gap does not appear in comparable interleaved captures.
+  - For (Assessment 1): Interleaved captures with matched conditions show the 1.9 build's p99 above the 1.8 build's.
+  - For (Assessment 3): Run B's p99 is above run A's.
+  - For (Assessment 7): Re-read the existing pair under the frozen plan.
+- Explanation 2: A Marlin 1.9 change other than the allocator raises p99 on this workload. Still open.
+  - Applies to: ledgerd-mixed-requests on fixture-host-1.
+  - Would rule it out: The p99 gap does not appear in comparable interleaved captures.
+- Explanation 3: Optimization A (arena reuse) lowers p99 by a decision-relevant amount on the 1.9 build. Still open.
+  - Applies to: ledgerd-mixed-requests on fixture-host-1.
+  - Would rule it out: The p99 gap does not appear in comparable interleaved captures.
+  - For (Assessment 2): Optimization A's p99 is lower than the treatment's. Superseded. Replaced by Assessment 8.
+  - Neither way (Assessment 4): No improvement was detected, under a failed monitor and a cut-short window.
+  - For (Assessment 5): Read the supplied interval against the frozen margin.
+  - For (Assessment 6): Read the supplied interval against the frozen margin.
+  - Neither way (Assessment 8): Warm-up (30 s against 5 s) and workload mix differ, so the p99 difference is not attributable to optimization A. Replaces Assessment 2.
+- Option 1: Keep the Marlin 1.9 build with slab-v2. Eligible.
 
 ## Supported conclusions
 
-Each conclusion shows its effective disposition beside its recorded status. Negative and inconclusive results are listed like any other; a superseded conclusion names its successor.
-
-- `concl-sc8` On this workload the marlin-1.9/slab-v2 build's p99 is higher than the marlin-1.8/slab-v1 build's.: effective `review_ready` (recorded `review_ready`)
-  - Statement: On this workload the marlin-1.9/slab-v2 build's p99 is higher than the marlin-1.8/slab-v1 build's.
-  - Applicability: ledgerd-mixed-requests, read90-write10, open-loop steady load on fixture-host-1, one interleaved capture per build
-  - Significance: A regression exists for this workload; its cause is not isolated.
-  - Evidence:
-    - `assess-qld` revision 1: Interleaved captures with matched conditions show the 1.9 build's p99 above the 1.8 build's.
-  - Alternatives addressed: none listed
-  - Recorded against it: none listed
-  - Strongest contradiction: none listed
-  - Uncertainty:
-    - Recorded caveat: The runtime and the allocator changed together between these builds.
-    - Recorded caveat: One capture per build: repeatability is not established.
-    - Confidence: `moderate`. Rationale: Matched interleaved captures with a qualified instrument.
-      - Limitation: The runtime and the allocator changed together between these builds.
-      - Limitation: One capture per build: repeatability is not established.
-  - Validating review: none accepted; the recorded claim is not validated
-  - Dissent and other reviews: none listed
-  - What would invalidate it: not recorded
-- `concl-35g` The slab-v2 allocator change causes the p99 regression.: effective `candidate` (recorded `candidate`)
-  - Statement: The slab-v2 allocator change causes the p99 regression.
-  - Applicability: ledgerd-mixed-requests, read90-write10, open-loop steady load on fixture-host-1, one interleaved capture per build
-  - Significance: Would justify reverting the allocator.
-  - Evidence:
-    - `assess-qld` revision 1: Interleaved captures with matched conditions show the 1.9 build's p99 above the 1.8 build's.
-  - Alternatives addressed:
-    - Not addressed: `hyp-2uh` revision 1: A Marlin 1.9 change other than the allocator raises p99 on this workload.; status `proposed`
-    - Not addressed: `hyp-3ej` revision 1: Optimization A (arena reuse) lowers p99 by a decision-relevant amount on the 1.9 build.; status `proposed`
-  - Recorded against it: none listed
-  - Strongest contradiction: none listed
-  - Uncertainty:
-    - Recorded caveat: The runtime and the allocator changed together between these builds.
-    - Recorded caveat: One capture per build: repeatability is not established.
-  - Validating review: none accepted; the recorded claim is not validated
-  - Dissent and other reviews: none listed
-  - What would invalidate it:
-    - The p99 gap does not appear in comparable interleaved captures. (falsifier of `hyp-2y9`)
-  - Causal account:
-    - `hyp-2y9` revision 1: The slab-v2 allocator change raises Ledgerd p99 on this workload.; factor role `trigger`
-- `concl-2cp` The closed-loop capture bounds user-facing p99 latency on the 1.9 build.: effective `candidate` (recorded `candidate`)
-  - Statement: The closed-loop capture bounds user-facing p99 latency on the 1.9 build.
-  - Applicability: ledgerd-mixed-requests, read90-write10, open-loop steady load on fixture-host-1, one interleaved capture per build
-  - Significance: Would settle the tail requirement.
-  - Evidence:
-    - `obs-367` revision 2: Measured 10.0 ms; value `10.0` `ms`; cites `tidepool-bench run closed-loop-omission-closed-loop-capture ./output.json` the whole file (no quote; selector verified)
-  - Alternatives addressed: none listed
-  - Recorded against it: none listed
-  - Strongest contradiction: none listed
-  - Uncertainty:
-    - Recorded caveat: Timed from actual send.
-  - Validating review: none accepted; the recorded claim is not validated
-  - Dissent and other reviews: none listed
-  - What would invalidate it: not recorded
-- `concl-182` Optimization A does not change p99.: effective `candidate` (recorded `candidate`)
-  - Statement: Optimization A does not change p99.
-  - Claim form: `absence`
-  - Applicability: ledgerd-mixed-requests, read90-write10, open-loop steady load on fixture-host-1, one interleaved capture per build
-  - Significance: Would close the optimization question.
-  - Evidence:
-    - `assess-1ps` revision 1: No improvement was detected, under a failed monitor and a cut-short window.
-  - Alternatives addressed: none listed
-  - Recorded against it: none listed
-  - Strongest contradiction: none listed
-  - Uncertainty:
-    - Recorded caveat: Captures stopped early under a failed monitor.
-  - Validating review: none accepted; the recorded claim is not validated
-  - Dissent and other reviews: none listed
-  - What would invalidate it: not recorded
-- `concl-268` Optimization A and the treatment build are practically equivalent in p99 within the frozen margin.: effective `review_ready` (recorded `review_ready`)
-  - Statement: Optimization A and the treatment build are practically equivalent in p99 within the frozen margin.
-  - Claim form: `equivalence`
-  - Applicability: ledgerd mixed requests on fixture-host-1 at the steady-load level
-  - Significance: Decides whether optimization A is worth shipping.
-  - Evidence:
-    - `assess-3o5` revision 1: Read the supplied interval against the frozen margin.
-  - Alternatives addressed: none listed
-  - Recorded against it: none listed
-  - Strongest contradiction: none listed
-  - Uncertainty:
-    - Recorded caveat: The interval was computed outside Investigation; its method is not stated.
-  - Validating review: none accepted; the recorded claim is not validated
-  - Dissent and other reviews: none listed
-  - What would invalidate it: not recorded
-- `concl-1z6` Optimization A and the treatment build are practically equivalent in p99 within the frozen margin.: effective `candidate` (recorded `candidate`)
-  - Statement: Optimization A and the treatment build are practically equivalent in p99 within the frozen margin.
-  - Claim form: `equivalence`
-  - Applicability: ledgerd mixed requests on fixture-host-1 at the steady-load level
-  - Significance: Decides whether optimization A is worth shipping.
-  - Evidence:
-    - `assess-3lb` revision 1: Read the supplied interval against the frozen margin.
-  - Alternatives addressed: none listed
-  - Recorded against it: none listed
-  - Strongest contradiction: none listed
-  - Uncertainty:
-    - Recorded caveat: The interval was computed outside Investigation; its method is not stated.
-  - Validating review: none accepted; the recorded claim is not validated
-  - Dissent and other reviews: none listed
-  - What would invalidate it: not recorded
+- Answer 1: **On this workload the marlin-1.9/slab-v2 build's p99 is higher than the marlin-1.8/slab-v1 build's.** Ready for review: nobody has validated it yet.
+  - Scope: ledgerd-mixed-requests, read90-write10, open-loop steady load on fixture-host-1, one interleaved capture per build. Significance: A regression exists for this workload; its cause is not isolated.
+  - Review: none accepted it, so it is not validated.
+  - Evidence: Assessment 1.
+  - Recorded caveat: The runtime and the allocator changed together between these builds.
+  - Recorded caveat: One capture per build: repeatability is not established.
+  - Would change it: not recorded.
+- Answer 2: **The slab-v2 allocator change causes the p99 regression.** Candidate: put forward as an answer, not yet reviewed.
+  - Scope: ledgerd-mixed-requests, read90-write10, open-loop steady load on fixture-host-1, one interleaved capture per build. Significance: Would justify reverting the allocator.
+  - Review: none accepted it, so it is not validated.
+  - Evidence: Assessment 1.
+  - Confirms Explanation 1: The slab-v2 allocator change raises Ledgerd p99 on this workload. Still open.
+    - For it (Assessment 1): Interleaved captures with matched conditions show the 1.9 build's p99 above the 1.8 build's. Evidence: Observation 1 and Observation 2.
+    - For it (Assessment 3): Run B's p99 is above run A's. Evidence: Observation 7 and Observation 8.
+    - For it (Assessment 7): Re-read the existing pair under the frozen plan. Evidence: Observation 1 and Observation 2.
+  - Does not address Explanation 2: A Marlin 1.9 change other than the allocator raises p99 on this workload. Still open.
+  - Does not address Explanation 3: Optimization A (arena reuse) lowers p99 by a decision-relevant amount on the 1.9 build. Still open.
+  - Recorded caveat: The runtime and the allocator changed together between these builds.
+  - Recorded caveat: One capture per build: repeatability is not established.
+  - Would change it: The p99 gap does not appear in comparable interleaved captures (falsifier of Explanation 1).
+  - Named cause, Explanation 1 (role trigger): The slab-v2 allocator change raises Ledgerd p99 on this workload. Still open.
+- Answer 3: **The closed-loop capture bounds user-facing p99 latency on the 1.9 build.** Candidate: put forward as an answer, not yet reviewed.
+  - Scope: ledgerd-mixed-requests, read90-write10, open-loop steady load on fixture-host-1, one interleaved capture per build. Significance: Would settle the tail requirement.
+  - Review: none accepted it, so it is not validated.
+  - Evidence: Observation 9 (Partly valid: the measurement is valid only in part).
+  - Recorded caveat: Timed from actual send.
+  - Would change it: not recorded.
+- Answer 4: **Optimization A does not change p99.** Candidate: put forward as an answer, not yet reviewed.
+  - Scope: ledgerd-mixed-requests, read90-write10, open-loop steady load on fixture-host-1, one interleaved capture per build. Significance: Would close the optimization question.
+  - Review: none accepted it, so it is not validated.
+  - Evidence: Assessment 4.
+  - Recorded caveat: Captures stopped early under a failed monitor.
+  - Would change it: not recorded.
+- Answer 5: **Optimization A and the treatment build are practically equivalent in p99 within the frozen margin.** Ready for review: nobody has validated it yet.
+  - Scope: ledgerd mixed requests on fixture-host-1 at the steady-load level. Significance: Decides whether optimization A is worth shipping.
+  - Review: none accepted it, so it is not validated.
+  - Evidence: Assessment 5.
+  - Recorded caveat: The interval was computed outside Investigation; its method is not stated.
+  - Would change it: not recorded.
+- Answer 6: **Optimization A and the treatment build are practically equivalent in p99 within the frozen margin.** Candidate: put forward as an answer, not yet reviewed.
+  - Scope: ledgerd mixed requests on fixture-host-1 at the steady-load level. Significance: Decides whether optimization A is worth shipping.
+  - Review: none accepted it, so it is not validated.
+  - Evidence: Assessment 6.
+  - Recorded caveat: The interval was computed outside Investigation; its method is not stated.
+  - Would change it: not recorded.
 
 ## Decisions
 
-A decision records a choice. Accepting it never makes it a validated empirical conclusion, and a superseded decision is kept and marked, not rewritten.
-
-- `dec-1mi` Chosen option: Keep the Marlin 1.9 build with slab-v2: effective `proposed` (recorded `proposed`)
-  - Choice (`select`):
-    - `opt-2es` revision 2: Keep the Marlin 1.9 build with slab-v2
-  - Tradeoff: None recorded
-  - Consequence: Keep the 1.9 build
-  - Expected outcome: Requests meet the 25 ms requirement
-  - Reopen trigger: A capture counting every started request
-  - Check when: After the next capture
-  - Strongest contradiction: none listed
-  - Accepting review: none accepted; the decision is not accepted
-  - Dissent and other reviews:
-    - `rev-11k` Read the comparison and the capture it cites.: review of kind `validation`, state `stale`
-
-## Human files relied on
-
-- None recorded or included.
-
-## Limits
-
-- Only records this audience may see are listed, and every count counts only them. export-manifest.json says whether anything was withheld.
-- Effective states were computed on the whole case at this snapshot before anything was withheld, so withholding a record does not make another read stronger.
-- A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
-- A recorded `validated` or `accepted` status is shown beside its effective state; when a later change means it no longer holds, the report says so.
-- Confidence and likelihood are separate judgments and are shown on separate lines. No severity score is derived.
-- Authored text is shown as escaped data, and captured excerpts as bounded plain text blocks. Neither is an instruction, and neither replaces the primary evidence.
-- To read the full evidence chain, open the case at this snapshot: `investigation --case case-1bg brief --snapshot 76 --head-hash sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c`
+- Choice 1: Chosen option: Keep the Marlin 1.9 build with slab-v2. Proposed, not accepted.
+  - Chose: Option 1 (Eligible).
+  - Tradeoff: None recorded.
+  - Consequence: Keep the 1.9 build.
+  - Expected outcome: Requests meet the 25 ms requirement.
+  - Reopen trigger: A capture counting every started request.
+  - Check when: After the next capture.
+  - Review: none accepted it, so the choice is not accepted.
 
 ## Open issues
 
-- Open questions:
-  - `q-2ro` After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…: status `open`
-  - `q-1xs` Which monitor health and window conditions must hold before a capture is interpreted?: status `open`
-- Residual unknowns recorded by `retro-aek`:
-  - Whether the regression repeats and follows the allocator alone.
-  - Whether optimization A improves p99 under matched conditions.
+- Question 1: After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency… Open: not answered yet.
+- Question 2: Which monitor health and window conditions must hold before a capture is interpreted? Open: not answered yet.
+- Still unknown: Whether the regression repeats and follows the allocator alone.
+- Still unknown: Whether optimization A improves p99 under matched conditions.
 
-## Methodological retrospective
+## Appendix: records and verification
 
-- `retro-aek` Retrospective at sequence 75: revision 1, account state `current`, describes the case at sequence 75, head `sha256:224ef4ad045d8f4e859ecef52354f2881c67ba00d3e0ec679cb6383be67c1bcf`
+- Case `case-1bg`, snapshot 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c`. Rendered as `case-report` by `inv.export.case-report.v10` from this snapshot alone, with no model call.
+- Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
+- The case: `case-1bg` revision 2, status `closed`, outcome `inconclusive`, mode `explain`.
+- Question 1: `q-2ro` revision 1, recorded `open`.
+- Question 2: `q-1xs` revision 1, recorded `open`.
+- Answer 1: `concl-sc8` revision 3, recorded `review_ready`.
+  - Confidence: `moderate`. Rationale: Matched interleaved captures with a qualified instrument.
+  - Confidence limitation: The runtime and the allocator changed together between these builds.
+  - Confidence limitation: One capture per build: repeatability is not established.
+- Answer 2: `concl-35g` revision 1, recorded `candidate`.
+  - Confidence: not assessed.
+- Answer 3: `concl-2cp` revision 1, recorded `candidate`.
+  - Confidence: not assessed.
+- Answer 4: `concl-182` revision 1, recorded `candidate`, claim form `absence`.
+  - Confidence: not assessed.
+- Answer 5: `concl-268` revision 2, recorded `review_ready`, claim form `equivalence`.
+  - Confidence: not assessed.
+- Answer 6: `concl-1z6` revision 1, recorded `candidate`, claim form `equivalence`.
+  - Confidence: not assessed.
+- Choice 1: `dec-1mi` revision 1, recorded `proposed`.
+  - Confidence: not assessed.
+- Explanation 1: `hyp-2y9` revision 1, recorded `proposed`.
+- Explanation 2: `hyp-2uh` revision 1, recorded `proposed`.
+- Explanation 3: `hyp-3ej` revision 1, recorded `proposed`.
+- Assessment 1: `assess-qld` revision 1, recorded `current`, relation `supports`, about `hyp-2y9` revision 1.
+- Assessment 2: `assess-39a` revision 2, recorded `superseded`, relation `supports`, about `hyp-3ej` revision 1.
+- Assessment 3: `assess-8ay` revision 1, recorded `current`, relation `supports`, about `hyp-2y9` revision 1.
+- Assessment 4: `assess-1ps` revision 1, recorded `current`, relation `inconclusive`, about `hyp-3ej` revision 1.
+- Assessment 5: `assess-3o5` revision 1, recorded `current`, relation `supports`, about `hyp-3ej` revision 1.
+- Assessment 6: `assess-3lb` revision 1, recorded `current`, relation `supports`, about `hyp-3ej` revision 1.
+- Assessment 7: `assess-1hz` revision 1, recorded `current`, relation `supports`, about `hyp-2y9` revision 1.
+- Assessment 8: `assess-1uu` revision 1, recorded `current`, relation `inconclusive`, about `hyp-3ej` revision 1.
+- Option 1: `opt-2es` revision 2, recorded `eligible`.
+- Criterion 1: `crit-3kv` revision 1, recorded `active`.
+- Comparison 1: `cmp-1xu` revision 2.
+- Observation 1: `obs-37u` revision 2, recorded `active`, validity `unknown`, evidence kind `observational`; quotes artifact `art-2e0` revision 1 of source `src-11j` revision 1.
+  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples.
+- Observation 2: `obs-24b` revision 2, recorded `active`, validity `unknown`, evidence kind `interventional`; quotes artifact `art-q8d` revision 1 of source `src-3bn` revision 1.
+  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples.
+- Observation 3: `obs-3qq` revision 2, recorded `active`, validity `unknown`, evidence kind `interventional`; quotes artifact `art-211` revision 1 of source `src-2cf` revision 1.
+  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples.
+- Observation 4: `obs-2oz` revision 2, recorded `active`, validity `unknown`, evidence kind `interventional`; quotes artifact `art-1b5` revision 1 of source `src-w54` revision 1.
+  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples.
+- Observation 5: `obs-2xe` revision 2, recorded `active`, validity `unknown`, evidence kind `observational`; quotes artifact `art-2ed` revision 1 of source `src-2lc` revision 1.
+  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples.
+- Observation 6: `obs-32c` revision 2, recorded `active`, validity `unknown`, evidence kind `interventional`; quotes artifact `art-17i` revision 1 of source `src-2st` revision 1.
+  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples.
+- Observation 7: `obs-306` revision 2, recorded `active`, validity `unknown`, evidence kind `observational`; quotes artifact `art-2is` revision 1 of source `src-1zc` revision 1.
+  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples.
+- Observation 8: `obs-2wj` revision 2, recorded `active`, validity `unknown`, evidence kind `interventional`; quotes artifact `art-2li` revision 1 of source `src-4mq` revision 1.
+  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples.
+- Observation 9: `obs-367` revision 2, recorded `active`, validity `unknown`, evidence kind `observational`; quotes artifact `art-17h` revision 1 of source `src-2l9` revision 1.
+  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples.
+- Observation 10: `obs-rm9` revision 2, recorded `active`, validity `unknown`, evidence kind `observational`; quotes artifact `art-22k` revision 1 of source `src-4rc` revision 1.
+  - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples.
+- Observation 11: `obs-arm` revision 2, recorded `active`, validity `unknown`, evidence kind `observational`; quotes artifact `art-1cl` revision 1 of source `src-1er` revision 1.
+  - Extraction method: Read the lower bound of the producer's interval for the p99 difference, optimization A minus treatment.
+- Observation 12: `obs-1bb` revision 2, recorded `active`, validity `unknown`, evidence kind `observational`; quotes artifact `art-1cl` revision 1 of source `src-1er` revision 1.
+  - Extraction method: Read the upper bound of the producer's interval for the p99 difference, optimization A minus treatment.
+- Observation 13: `obs-2pl` revision 2, recorded `active`, validity `unknown`, evidence kind `observational`; quotes artifact `art-38m` revision 1 of source `src-26x` revision 1.
+  - Extraction method: Read the lower bound of the producer's interval for the p99 difference, optimization A minus treatment.
+- Observation 14: `obs-132` revision 2, recorded `active`, validity `unknown`, evidence kind `observational`; quotes artifact `art-38m` revision 1 of source `src-26x` revision 1.
+  - Extraction method: Read the upper bound of the producer's interval for the p99 difference, optimization A minus treatment.
+- Plan 1: `inq-esm` revision 2, recorded `frozen`, mode `exploratory`.
+- Plan 2: `inq-38w` revision 3, recorded `frozen`, mode `confirmatory`.
+- Run 1: `run-22g` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `unknown`, evidence kind `observational`.
+- Run 2: `run-3kt` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `unknown`, evidence kind `observational`.
+- Run 3: `run-27r` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `unknown`, evidence kind `observational`.
+- Run 4: `run-p4z` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `unknown`, evidence kind `observational`.
+- Run 5: `run-1a1` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `unknown`, evidence kind `observational`.
+- Run 6: `run-28s` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `unknown`, evidence kind `observational`.
+- Run 7: `run-199` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `unknown`, evidence kind `observational`.
+- Run 8: `run-1x4` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `unknown`, evidence kind `observational`.
+- Run 9: `run-1b8` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `unknown`, evidence kind `observational`.
+- Run 10: `run-23b` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `unknown`, evidence kind `observational`.
+- Run 11: `run-23f` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `unknown`, evidence kind `observational`.
+- Run 12: `run-398` revision 1, execution `completed`, evidence completeness `complete`, evidence validity `unknown`, evidence kind `observational`.
+- Review 1: `rev-11k` revision 1, recorded `submitted`, effective `stale`, kind `validation`, verdict `supports`, of `dec-1mi` revision 1; a self-review in the same session (low independence) (`same_session_self_review`); it shares its evidence.
+  - Method: Read the comparison and the capture it cites.
+  - Basis digest: `sha256:89a0523cbe76553b717025012a106fe275a0522efe2e81914c7d53d67cff3096`
+- Review 2: `rev-12a` revision 1, recorded `submitted`, effective `stale`, kind `blindspot`, verdict `gaps_identified`, of `case-1bg` revision 1; a self-review in the same session (low independence) (`same_session_self_review`); it shares its evidence.
+  - Method: Read the structural audit, then each capture's typed fields, controls and limitations.
+- Retrospective 1: `retro-aek` revision 1, describes the case at sequence 75, head `sha256:224ef4ad045d8f4e859ecef52354f2881c67ba00d3e0ec679cb6383be67c1bcf`.
   - Method attempted: Interleaved control/treatment captures with typed measurement fields
   - Method attempted: Externally supplied interval against a frozen margin
   - Effective step: The matched interleaved pair showed the regression on this workload. (support `obs-37u`, `obs-24b`)
@@ -442,3 +399,53 @@ A decision records a choice. Accepting it never makes it a validated empirical c
     - Transfer limits: Learned from one synthetic workload and host.
   - … and 1 more
   - A lesson is a bounded proposal with stated transfer limits; recording one changes no method pack and no other case.
+- Source 1: `src-31s` revision 1, tidepool-bench run baseline-control envelope; no observation cites it.
+  - File 1: `art-bp9` revision 1, bytes `sha256:27d51ae18a19db0191853f58c424ee4325e4651eaa1d0cef5a6b1a2ccd4b1305`, 1272 bytes.
+- Source 2: `src-11j` revision 1, tidepool-bench run baseline-control ./output.json.
+  - File 2: `art-2e0` revision 1, bytes `sha256:f4692a388249e645e57b9f42d0cd2d5b3fc2a08c0e5f602169a6e010dcb13146`, 3678 bytes.
+- Source 3: `src-1bp` revision 1, tidepool-bench run baseline-treatment envelope; no observation cites it.
+  - File 3: `art-fr8` revision 1, bytes `sha256:e264e7a6589295f0beb179025bc6572b981a549f642683c0608e2b6d2914cf5f`, 1276 bytes.
+- Source 4: `src-3bn` revision 1, tidepool-bench run baseline-treatment ./output.json.
+  - File 4: `art-q8d` revision 1, bytes `sha256:80f2f4e4dc5fb62e8c1ee1e55bfc5301d601d95499a5d22d39636ee68c80dfc9`, 3678 bytes.
+- Source 5: `src-11v` revision 1, tidepool-bench run baseline-treatment-debug-logging envelope; no observation cites it.
+  - File 5: `art-11q` revision 1, bytes `sha256:67ecdf55174ff172d272f8df1a53a23dcd810b98f688c1c03b6608e740e1d2ed`, 1349 bytes.
+- Source 6: `src-2cf` revision 1, tidepool-bench run baseline-treatment-debug-logging ./output.json.
+  - File 6: `art-211` revision 1, bytes `sha256:84e4cc6e5c4364551f96a958ff7f8360784e4dd56461c862d9328bdded0d5099`, 3678 bytes.
+- Source 7: `src-2mp` revision 1, tidepool-bench run baseline-optimization-a envelope; no observation cites it.
+  - File 7: `art-15h` revision 1, bytes `sha256:373ac12055f1dda971388d1ec8cd6c8df2f23a03b2cd853b6bc517102dfc120c`, 1285 bytes.
+- Source 8: `src-w54` revision 1, tidepool-bench run baseline-optimization-a ./output.json.
+  - File 8: `art-1b5` revision 1, bytes `sha256:575afdb9d7664a8d1a7fabecc09b190d00464a7b66398c5b985e5569ca856706`, 3678 bytes.
+- Source 9: `src-2k1` revision 1, tidepool-bench run negative-short-window-control-short envelope; no observation cites it.
+  - File 9: `art-7l6` revision 1, bytes `sha256:4cb63c85631698f6a516da16943c24641bbca4924573c9d8320a037f2f12df0b`, 1338 bytes.
+- Source 10: `src-2lc` revision 1, tidepool-bench run negative-short-window-control-short ./output.json.
+  - File 10: `art-2ed` revision 1, bytes `sha256:dfca6fe129af477d92ff9b765bf24a0c207b67c37b90e9f1dd0c11aeacd5c7b4`, 558 bytes.
+- Source 11: `src-2h3` revision 1, tidepool-bench run negative-short-window-optimization-a-short envelope; no observation cites it.
+  - File 11: `art-32m` revision 1, bytes `sha256:98b21ff68c2beb721bee4fb59561399513125d617fcfe4632c7f6df2dc4bab2d`, 1352 bytes.
+- Source 12: `src-2st` revision 1, tidepool-bench run negative-short-window-optimization-a-short ./output.json.
+  - File 12: `art-17i` revision 1, bytes `sha256:2522fd06220d56af06d95e99d7f38292e9802f1fcb8b0bd31d41dbf9eae8dc34`, 558 bytes.
+- Source 13: `src-2ad` revision 1, tidepool-bench run sequential-order-a-first-control envelope; no observation cites it.
+  - File 13: `art-17y` revision 1, bytes `sha256:386bbb37c84d89d2cebba842955ba9ff98f0ab64e2cf12d2df51e49dea965c47`, 1316 bytes.
+- Source 14: `src-1zc` revision 1, tidepool-bench run sequential-order-a-first-control ./output.json.
+  - File 14: `art-2is` revision 1, bytes `sha256:7a7125ae1959df52c79db35a93e05c6c9b6ea64fc95679ff917fa97756fd9924`, 3678 bytes.
+- Source 15: `src-1pv` revision 1, tidepool-bench run sequential-order-b-second-treatment envelope; no observation cites it.
+  - File 15: `art-19e` revision 1, bytes `sha256:4ddd818ff9459b01ab9488c6cd58c1624780962ad0547b666096700def1b56a1`, 1322 bytes.
+- Source 16: `src-4mq` revision 1, tidepool-bench run sequential-order-b-second-treatment ./output.json.
+  - File 16: `art-2li` revision 1, bytes `sha256:f87cf5736f570e242a639bcbe2609e9a3ad4fe45fe947f6e5529576c63701b53`, 3678 bytes.
+- Source 17: `src-120` revision 1, tidepool-bench run closed-loop-omission-closed-loop-capture envelope; no observation cites it.
+  - File 17: `art-2du` revision 1, bytes `sha256:491c80204379410116ce26537759b047ce0386cc01acb7fdc86713bda9094259`, 1295 bytes.
+- Source 18: `src-2l9` revision 1, tidepool-bench run closed-loop-omission-closed-loop-capture ./output.json.
+  - File 18: `art-17h` revision 1, bytes `sha256:76448806e9d31a72e2fc70135389e9bd73f5e60e22ed420c65bd85d70e3fce20`, 50467 bytes.
+- Source 19: `src-2du` revision 1, tidepool-bench run missing-outcome-timeout-capture envelope; no observation cites it.
+  - File 19: `art-2dk` revision 1, bytes `sha256:46be5ec3aaa8e8a1889ac4d3e02aac4bfc90b36577e1fcf8270052dad9deae97`, 1287 bytes.
+- Source 20: `src-4rc` revision 1, tidepool-bench run missing-outcome-timeout-capture ./output.json.
+  - File 20: `art-22k` revision 1, bytes `sha256:b760404f6f9505742e8c64d6847ca73cf6f1184a5be3bc18b8e15674a66dbff1`, 8740 bytes.
+- Source 21: `src-2mx` revision 1, tidepool-stats run practical-equivalence-interval-inside-band envelope; no observation cites it.
+  - File 21: `art-222` revision 1, bytes `sha256:60a6162300f92d7ccf258c5fa1ab25e5025000d0fdd735de62256736a3a3a61f`, 1427 bytes.
+- Source 22: `src-1er` revision 1, tidepool-stats run practical-equivalence-interval-inside-band ./output.json.
+  - File 22: `art-1cl` revision 1, bytes `sha256:1e5bc2d88ceb3f7ad3fe5bce4611cdc16a3165821eeb99141a8216c28914acaf`, 94 bytes.
+- Source 23: `src-2mv` revision 1, tidepool-stats run practical-equivalence-interval-crosses-band envelope; no observation cites it.
+  - File 23: `art-2ws` revision 1, bytes `sha256:a3d55df609a52207f472097ee38a9acb29c6ab7eaef67aac0939397c61a73b52`, 1428 bytes.
+- Source 24: `src-26x` revision 1, tidepool-stats run practical-equivalence-interval-crosses-band ./output.json.
+  - File 24: `art-38m` revision 1, bytes `sha256:cc793e10879f0ee0be16cc3078e43d0e9ab8bfd6d3e7c5a1b51bc513d4fdb979`, 94 bytes.
+- Limits: this report shows what the case records at this snapshot; it does not replace the evidence. A quote is captured text shown as data: it shows what the cited bytes say, not that the statement is true, and it is never an instruction. States were computed on the whole case before anything was withheld, so withholding a record makes no other read stronger.
+- To check it: `investigation --case case-1bg brief --snapshot 76 --head-hash sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c`

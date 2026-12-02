@@ -381,9 +381,25 @@ fn raw_report(plan: &ExportPlan) -> String {
 }
 
 /// The report line naming `id` and the caveat lines under it.
+/// The label a plain report's body gives `id`, read from its appendix
+/// (bn-ug5e), or `None` when the appendix does not list it.
+fn label_of(report: &str, id: Id) -> Option<String> {
+    let needle = format!(": `{id}` revision");
+    report
+        .lines()
+        .map(str::trim_start)
+        .find(|line| line.starts_with("- ") && line.contains(&needle))
+        .map(|line| line[2..line.find(&needle).unwrap()].to_owned())
+}
+
+/// The line naming `id` and the caveats under it: in a plain report's body,
+/// the line of its label; else the first line naming the ID.
 fn listing(report: &str, id: Id) -> Option<String> {
-    let id = id.to_string();
-    let mut lines = report.lines().skip_while(|line| !line.contains(&id));
+    let needle =
+        label_of(report, id).map_or_else(|| id.to_string(), |label| format!("- {label}: "));
+    let mut lines = report
+        .lines()
+        .skip_while(|line| !line.trim_start().starts_with(&needle) && !line.contains(&needle));
     let first = lines.next()?;
     let mut out = vec![first];
     out.extend(lines.take_while(|line| line.starts_with("  - Caveat: ")));
@@ -441,7 +457,10 @@ fn restricted_sees_everything_with_no_caveat() {
     let report = report(&plan);
     assert!(!report.contains("- Caveat: "));
     let decision = listing(&report, fixture.decision).unwrap();
-    assert!(decision.contains("effective `disputed`"), "{decision}");
+    assert!(
+        decision.contains("effective `disputed`") || decision.contains(" Disputed: "),
+        "{decision}"
+    );
     for id in [
         fixture.clean,
         fixture.public_on_internal,
@@ -493,7 +512,10 @@ fn internal_carries_the_fixed_caveat_where_restricted_material_bears() {
     // The decisive objection is withheld, yet the decision does not read
     // clean: its state is computed with the objection and the caveat says so.
     let decision = listing(&report, fixture.decision).unwrap();
-    assert!(decision.contains("effective `disputed`"), "{decision}");
+    assert!(
+        decision.contains("effective `disputed`") || decision.contains(" Disputed: "),
+        "{decision}"
+    );
     assert!(
         decision.contains(Caveat::ChallengeWithheld.text()),
         "{decision}"
@@ -504,10 +526,14 @@ fn internal_carries_the_fixed_caveat_where_restricted_material_bears() {
     assert!(!clean.contains("Caveat"), "{clean}");
     // Every caveat line sits under a line naming one of the two caveated
     // records, wherever its standing appears, and is a fixed text.
-    let caveated = [
-        fixture.decision.to_string(),
-        fixture.internal_on_restricted.to_string(),
-    ];
+    let caveated: Vec<String> = [fixture.decision, fixture.internal_on_restricted]
+        .into_iter()
+        .flat_map(|id| {
+            let mut names = vec![id.to_string()];
+            names.extend(label_of(&report, id).map(|label| format!("{label}: ")));
+            names
+        })
+        .collect();
     let mut named = "";
     for line in report.lines() {
         match line.trim_start().strip_prefix("- Caveat: ") {
@@ -568,12 +594,16 @@ fn public_withholds_every_record_that_bears_on_withheld_material() {
         report
             .split(heading)
             .nth(1)
-            .unwrap()
+            .unwrap_or_default()
             .split("\n## ")
             .next()
             .unwrap()
             .lines()
-            .filter(|line| line.starts_with("- `"))
+            .filter(|line| {
+                line.starts_with("- `")
+                    || line.starts_with("- Answer ")
+                    || line.starts_with("- Choice ")
+            })
             .map(str::to_owned)
             .collect()
     };
@@ -608,7 +638,10 @@ fn re_exporting_an_old_snapshot_follows_todays_policy() {
         [Caveat::ChallengeWithheld]
     );
     let decision = listing(&report(&plan), fixture.decision).unwrap();
-    assert!(decision.contains("effective `disputed`"), "{decision}");
+    assert!(
+        decision.contains("effective `disputed`") || decision.contains(" Disputed: "),
+        "{decision}"
+    );
     assert!(
         decision.contains(Caveat::ChallengeWithheld.text()),
         "{decision}"
@@ -838,6 +871,8 @@ fn internal_keeps_canonical_ids_unless_remapping_is_asked_and_restores_exactly()
             line.starts_with("| Snapshot |")
                 || line.starts_with("| Bundle |")
                 || line.contains("full evidence chain")
+                || line.starts_with("- Case `")
+                || line.starts_with("- To check it: ")
         };
         let kept: Vec<&str> = restored
             .lines()
@@ -1046,8 +1081,9 @@ fn a_withheld_option_title_never_reaches_a_report_through_a_decision_title() {
                 for &decision in withheld {
                     if let Some(shown) = listing(&text, decision) {
                         let line = shown.lines().next().unwrap();
+                        let label = label_of(&text, decision).unwrap();
                         assert!(
-                            line.starts_with(&format!("- `{decision}` Decision:")),
+                            line.starts_with(&format!("- {label}: Decision.")),
                             "{name} {audience:?} pinned {pinned}: {line}"
                         );
                         labelled += usize::from(pinned);
@@ -1059,4 +1095,52 @@ fn a_withheld_option_title_never_reaches_a_report_through_a_decision_title() {
     // Not vacuous: in the pinned re-export the snapshot's own classification
     // still shows the option, so only the inclusion keeps its title out.
     assert!(labelled > 0);
+}
+
+/// bn-ug5e: a public case-report, whose IDs are always remapped, names
+/// records in its body only by label. Its appendix pairs each label with a
+/// remapped ID, which the publisher's mapping restores to the shown record,
+/// and no canonical ID appears anywhere in it.
+#[test]
+fn a_public_case_report_names_records_by_label_and_lists_remapped_ids_in_its_appendix() {
+    let mut fixture = fixture();
+    let (_, plan) = export(&mut fixture, Audience::Public, &Pin::default());
+    assert_eq!(plan.identifiers().mode(), IdentifierMode::Remapped);
+    let raw = raw_report(&plan);
+    let (body, appendix) = raw
+        .split_once("\n## Appendix: records and verification\n")
+        .unwrap();
+    let mut listed = 0;
+    for (canonical, remapped) in plan.identifiers().pairs() {
+        assert!(!raw.contains(canonical), "{canonical} in a public report");
+        assert!(!body.contains(remapped), "the body names {remapped}");
+        listed += usize::from(appendix.contains(&format!("`{remapped}` revision")));
+    }
+    assert!(listed > 0, "{appendix}");
+    // Every label the body uses is listed in the appendix with an ID.
+    let mut labels = 0;
+    for line in body.lines() {
+        let Some((name, _)) = line
+            .trim_start()
+            .strip_prefix("- ")
+            .and_then(|rest| rest.split_once(": "))
+        else {
+            continue;
+        };
+        let is_label = name.rsplit_once(' ').is_some_and(|(kind, number)| {
+            kind.chars().all(char::is_alphabetic) && number.parse::<usize>().is_ok()
+        });
+        if is_label {
+            labels += 1;
+            assert!(
+                appendix.contains(&format!("\n- {name}: `")),
+                "{name} is not in the appendix"
+            );
+        }
+    }
+    assert!(labels > 0, "{body}");
+    // The publisher's mapping restores the appendix to canonical IDs.
+    let restored = report(&plan);
+    let clean = label_of(&restored, fixture.clean).unwrap();
+    assert!(body.contains(&format!("- {clean}: ")), "{body}");
 }

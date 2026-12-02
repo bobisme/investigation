@@ -647,6 +647,33 @@ fn raise_to_restricted(workspace: &Path, case: Id, id: Id) {
     assert_eq!(receipt.result, CommitResult::Committed);
 }
 
+/// How a case-report's body names `id`: by the label its appendix gives
+/// the record ("Answer 1"), or by the ID when it has none.
+fn body_name(report: &str, id: &str) -> String {
+    let needle = format!(": `{id}` revision");
+    report
+        .split("\n## Appendix: records and verification\n")
+        .nth(1)
+        .unwrap_or_default()
+        .lines()
+        .find(|line| line.starts_with("- ") && line.contains(&needle))
+        .map_or_else(
+            || id.to_owned(),
+            |line| line[2..line.find(&needle).unwrap()].to_owned(),
+        )
+}
+
+/// Whether `line` names `name`: a label not followed by another digit
+/// ("Answer 1" is not "Answer 12"), or an ID.
+fn line_names(line: &str, name: &str) -> bool {
+    line.match_indices(name).any(|(at, _)| {
+        !line[at + name.len()..]
+            .chars()
+            .next()
+            .is_some_and(|next| next.is_ascii_digit())
+    })
+}
+
 fn listed_ids(receipt: &Value, list: &str) -> Vec<String> {
     receipt[list]
         .as_array()
@@ -674,15 +701,16 @@ fn assert_receipt_matches_export(label: &str, out: &Path, case: &str, value: &Va
         }
     }
     let report = String::from_utf8(fs::read(out.join("case-report.md")).unwrap()).unwrap();
-    let caveated_ids: Vec<&str> = receipt["caveated"]
+    let caveated_names: Vec<String> = receipt["caveated"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|item| item["id"].as_str().unwrap())
+        .map(|item| body_name(&report, item["id"].as_str().unwrap()))
         .collect();
     for caveated in receipt["caveated"].as_array().unwrap() {
         let id = caveated["id"].as_str().unwrap();
-        let mut lines = report.lines().skip_while(|line| !line.contains(id));
+        let name = body_name(&report, id);
+        let mut lines = report.lines().skip_while(|line| !line_names(line, &name));
         if lines.next().is_none() {
             continue; // A kind of record this report does not list.
         }
@@ -701,7 +729,7 @@ fn assert_receipt_matches_export(label: &str, out: &Path, case: &str, value: &Va
     for line in report.lines() {
         if line.trim_start().starts_with("- Caveat: ") {
             assert!(
-                caveated_ids.iter().any(|id| named.contains(id)),
+                caveated_names.iter().any(|name| line_names(named, name)),
                 "{label}: only caveated records carry a caveat: {named}"
             );
         } else {
@@ -777,9 +805,10 @@ fn each_audience_gets_its_policy_over_scenarios_a_c_and_d() {
                                 "{label}: {receipt}"
                             );
                             let report = fs::read_to_string(out.join("case-report.md")).unwrap();
+                            let name = body_name(&report, &statement.to_string());
                             let shown: Vec<&str> = report
                                 .lines()
-                                .skip_while(|line| !line.contains(&statement.to_string()))
+                                .skip_while(|line| !line_names(line, &name))
                                 .collect();
                             assert!(
                                 shown.get(1..).is_some_and(|rest| rest
@@ -1118,6 +1147,12 @@ fn public_and_remapped_exports_disclose_no_canonical_identity_over_scenarios_a_c
                         || line.starts_with("| Bundle |")
                         || line.contains("full evidence chain")
                         || line.starts_with("- `retro-")
+                        // A plain case-report's appendix: its snapshot and
+                        // check lines and a retrospective's own line.
+                        || line.starts_with("- Case `")
+                        || line.starts_with("- Bundle ")
+                        || line.starts_with("- To check it: ")
+                        || line.starts_with("- Retrospective ")
                 };
                 let expected = fs::read_to_string(plain.join(format!("{kind}.md"))).unwrap();
                 assert_eq!(

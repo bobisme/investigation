@@ -28,6 +28,14 @@ fn export_planner_sources_have_no_filesystem_clock_or_randomness() {
         ("export/archive.rs", include_str!("archive.rs")),
         ("export/report_blocks.rs", include_str!("report_blocks.rs")),
         (
+            "export/report_blocks/plain.rs",
+            include_str!("report_blocks/plain.rs"),
+        ),
+        (
+            "export/report_blocks/appendix.rs",
+            include_str!("report_blocks/appendix.rs"),
+        ),
+        (
             "export/producer_bundle.rs",
             include_str!("producer_bundle.rs"),
         ),
@@ -78,6 +86,14 @@ fn no_export_source_reaches_the_network_a_process_or_a_model() {
             include_str!("analysis_report.rs"),
         ),
         ("export/report_blocks.rs", include_str!("report_blocks.rs")),
+        (
+            "export/report_blocks/plain.rs",
+            include_str!("report_blocks/plain.rs"),
+        ),
+        (
+            "export/report_blocks/appendix.rs",
+            include_str!("report_blocks/appendix.rs"),
+        ),
         ("export/snapshot.rs", include_str!("snapshot.rs")),
         ("export/write.rs", include_str!("write.rs")),
         ("export/archive.rs", include_str!("archive.rs")),
