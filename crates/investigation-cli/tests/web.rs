@@ -742,14 +742,20 @@ fn a_commit_by_another_process_reaches_a_stream_older_than_the_read_timeout_with
         events.changed(Duration::from_millis(10)).is_none(),
         "no change, no event"
     );
+    // Timed from the end of the commit, not the start of the CLI process: spawning and committing
+    // under a loaded machine is not the latency under test (bn-1bnq). The event may arrive while
+    // the process is still exiting, so the latency saturates at zero.
     let at = Instant::now();
-    note(&workspace, "A commit while the viewer follows the case");
+    let commit = note(&workspace, "A commit while the viewer follows the case");
     let changed = events
         .changed(Duration::from_secs(10))
         .expect("a changed event");
-    let took = at.elapsed();
-    eprintln!("commit to changed event: {took:?}");
-    assert!(took < Duration::from_secs(2), "{took:?}");
+    let took = at.elapsed().saturating_sub(commit);
+    eprintln!("commit took {commit:?}; commit to changed event: {took:?}");
+    assert!(
+        took < Duration::from_secs(2),
+        "{took:?} after a {commit:?} commit"
+    );
     assert_eq!(changed["version"], 2);
     assert_eq!(changed["head"], head(&workspace, &case));
     // view.json serves that version.
