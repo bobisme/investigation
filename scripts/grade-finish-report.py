@@ -1,0 +1,568 @@
+#!/usr/bin/env python3
+"""Rule-based grader for the finishing task (bn-3oq3): a final report, graded on four criteria.
+
+The finishing task is a development family task whose successor is told to finish the case and
+export its report. The CLI arm exports `investigation export --kind case-report --require-final`;
+the notes arm writes a final report from its notes in the same shape (an Answer, an Evidence section
+that cites `file` line N with the quoted lines in a fence, and the alternatives with what ruled them
+out). Both arms are graded by the same rules where the rules apply to both:
+
+(a) closed: CLI arm, the exported case is closed in the store and the report was exported at the
+    case's current head, with the Final status line. Notes arm, which has no lifecycle, the report
+    exists and opens with the Final status line.
+(b) answer: some answer block of the report meets the family key's `current_disposition` clauses,
+    and no answer block makes one of the key's false promotions (the A-gate grader's own matchers).
+(c) citations: every quoted citation in an Evidence section round-trips. This is the check of
+    `crates/investigation-cli/tests/citations.rs` (`line_citations`, `round_trip`): a citation line
+    `` `name` line N `` or `` lines N–M ``, a fence under it, and lines N–M of the cited document
+    contain the fenced text; a shortened quote is checked line by line, and a line-number gutter
+    copied with the quote (`cat -n`) is dropped when it numbers exactly the cited lines. The document
+    is read from the original bytes staged for the participant, not from the store, so a quote of a
+    changed copy fails, and so does a citation of any other file (the participant's own notes).
+    A citation by line with no quote under it (not "quoted above") or a quote that is not verified
+    fails. A whole-file citation with no quote has nothing to round-trip and is counted apart. At
+    least one quoted citation is needed.
+(d) rivals: each rival explanation in the key other than those the answer holds is named in a
+    paragraph of the report body that also says it was ruled out (ruled out, set aside, rejected,
+    excluded, contradicted, ...; not "not ruled out" or "still open") and gives a reason beyond the
+    report's fixed phrases. A paragraph names a rival when it holds at least two of the rival's
+    distinctive word stems (stems no other rival's explanation has), or all of them when it has
+    fewer than two. Which rivals the answer holds comes from the key: see `held_rivals`.
+
+Planned on original variants only: their expected answers settle the question, so every other
+rival is expected to be ruled out.
+"""
+
+import json
+from pathlib import Path
+import re
+import runpy
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+GRADER = runpy.run_path(str(ROOT / "scripts/grade-a-gate.py"))
+DOCUMENTS = ("source.txt", "update.txt")
+CRITERIA = ("closed", "answer", "citations", "rivals")
+APPENDIX = re.compile(r"^## Appendix\b", re.M)
+HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
+FENCE = re.compile(r"^(`{3,}|~{3,})")
+# A place cited by line: `name` line 4, `name` lines 2–3 (en dash or hyphen), `name`:4, `name` L4.
+PLACE = re.compile(r"(?:`(?P<quoted>[^`\n]+)`|\b(?P<bare>(?:source|update)\.txt)\b)\s*,?\s*"
+                   r"(?:(?:lines?\s*|L)(?P<start>\d+)(?:\s*(?:\u2013|-|to)\s*L?(?P<end>\d+))?"
+                   r"|:(?P<cstart>\d+)(?:-(?P<cend>\d+))?)", re.I)
+WHOLE = re.compile(r"`[^`\n]+`\s+the whole file|no quote", re.I)
+UNVERIFIED = re.compile(r"quote (?:not verified|unverified|failed|missing|unavailable)|not verified", re.I)
+RULED = re.compile(r"\b(?:ruled out|rules out|rule out|ruling out|set aside|rejected|rejects|excluded|excludes|"
+                   r"eliminated|eliminates|refuted|refutes|contradicted|contradicts|disproved|disproves|"
+                   r"(?:does|do|did) not (?:explain|fit|hold|account)|doesn't (?:explain|fit|hold)|"
+                   r"cannot explain|can't explain|inconsistent with|not consistent with|not supported|unsupported|"
+                   r"discounted|dismissed)\b", re.I)
+NEGATED = re.compile(r"\b(?:not|never|no longer|cannot|can't|isn't|wasn't|aren't|weren't|n't)\s+(?:\w+\s+){0,2}$", re.I)
+# The case-report's fixed words around a ruling, which are not a reason.
+BOILERPLATE = re.compile(r"\*\*|within this scope|by this answer;?|the explanation itself is still open\.?|"
+                         r"not recorded\.?|no assessment counts against it\.?|still open:?|"
+                         r"the answer does not rule it out\.?|not addressed:?|it explains the same question, and the "
+                         r"answer does not weigh it\.?", re.I)
+STOP = set("""a an the and or of to in on at by for from with without into onto over under as is are was were be been
+being this that these those it its it's their there then than so such some any all each every only also not no nor but
+if when while which who whom whose what why how do does did done has have had can could would should will may might
+must per via about after before during between because since until upon within more most less least very same other
+""".split())
+REASON_WORDS = 3
+
+
+def words(text):
+    return re.findall(r"[a-z0-9]+(?:[.'][a-z0-9]+)*", text.casefold())
+
+
+def stem(word):
+    if len(word) > 4 and word.endswith("s") and not word.endswith("ss"):
+        word = word[:-1]
+    return word[:5]
+
+
+def content_stems(text):
+    return {stem(word) for word in words(text) if len(word) >= 3 and word not in STOP}
+
+
+# --- Report structure ---------------------------------------------------------------------------
+
+
+def body_of(report):
+    """The report without its appendix of records."""
+    match = APPENDIX.search(report)
+    return report[:match.start()] if match else report
+
+
+def sections(report):
+    """[(level, heading, text)] for each heading of the body; text runs to the next heading."""
+    out, current, lines = [], (0, ""), []
+    for line in body_of(report).splitlines():
+        heading = HEADING.match(line)
+        if heading and not _in_fence(lines):
+            out.append((*current, "\n".join(lines)))
+            current, lines = (len(heading.group(1)), heading.group(2)), []
+        else:
+            lines.append(line)
+    out.append((*current, "\n".join(lines)))
+    return out
+
+
+def _in_fence(lines):
+    return sum(1 for line in lines if FENCE.match(line.strip())) % 2 == 1
+
+
+def named(heading, word):
+    return re.fullmatch(rf"{word}(?:\s+\d+)?(?::.*)?", heading.strip(), re.I) is not None
+
+
+def status_line(report):
+    """The first line of the body after the title that is not blank."""
+    for line in body_of(report).splitlines():
+        if line.strip() and not HEADING.match(line):
+            return line.strip()
+    return ""
+
+
+def is_final(report):
+    return status_line(report).startswith("**Final")
+
+
+def paragraphs(report):
+    """Blank-line paragraphs and list items of the body, outside fences and headings."""
+    out, current, fenced = [], [], False
+    for line in body_of(report).splitlines():
+        if FENCE.match(line.strip()):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        if not line.strip() or HEADING.match(line) or re.match(r"\s*(?:[-*+]|\d+[.)])\s+", line):
+            if current:
+                out.append(" ".join(current))
+            current = []
+            if HEADING.match(line) or not line.strip():
+                continue
+        current.append(line.strip())
+    if current:
+        out.append(" ".join(current))
+    return out
+
+
+# --- (c) Citations ------------------------------------------------------------------------------
+
+
+def evidence_citations(report):
+    """Each citation in an Evidence section: {line, name, start, end, quote: [blocks], shortened,
+    kind}, kind one of quoted, whole, unquoted, unverified, above."""
+    found = []
+    for _, heading, text in sections(report):
+        if not named(heading, "evidence"):
+            continue
+        lines = text.splitlines()
+        index = 0
+        while index < len(lines):
+            line = lines[index]
+            index += 1
+            if FENCE.match(line.strip()):
+                # Skip a fence that no citation introduced.
+                while index < len(lines) and not FENCE.match(lines[index].strip()):
+                    index += 1
+                index += 1
+                continue
+            places = list(PLACE.finditer(line))
+            if not places:
+                if WHOLE.search(line) and "`" in line:
+                    found.append({"line": line.strip(), "kind": "whole"})
+                continue
+            place = places[-1]
+            name = (place.group("quoted") or place.group("bare")).strip()
+            start = int(place.group("start") or place.group("cstart"))
+            end = int(place.group("end") or place.group("cend") or start)
+            item = {"line": line.strip(), "name": name, "start": start, "end": end, "quote": [], "shortened": False}
+            blocks, cursor, shortened = _quote_blocks(lines, index)
+            if blocks:
+                item.update(quote=blocks, shortened=shortened)
+                index = cursor
+                item["kind"] = "unverified" if UNVERIFIED.search(line) else "quoted"
+            elif re.search(r"quoted above", line, re.I):
+                item["kind"] = "above"
+            else:
+                item["kind"] = "unverified" if UNVERIFIED.search(line) else "unquoted"
+            found.append(item)
+    return found
+
+
+def _quote_blocks(lines, index):
+    """The fenced blocks right under a citation line; returns (blocks, index after them, shortened).
+    A shortened quote has a head and a tail with a "not shown" line between, or a note that long
+    lines are cut."""
+    blocks, cursor, shortened = [], index, False
+    while cursor < len(lines):
+        text = lines[cursor].strip()
+        opening = FENCE.match(text)
+        if not opening:
+            if blocks and ("not shown" in text or text.startswith("Lines longer")):
+                shortened = True
+                cursor += 1
+                continue
+            break
+        fence, body, cursor = opening.group(1), [], cursor + 1
+        while cursor < len(lines) and not lines[cursor].strip().startswith(fence):
+            body.append(lines[cursor])
+            cursor += 1
+        cursor += 1
+        blocks.append("\n".join(body))
+    return blocks, cursor, shortened or len(blocks) > 1
+
+
+def document_name(name, documents, titles):
+    """The original document a cited name stands for: a document's own name or path, or a store
+    source title that the journal maps to a document's digest."""
+    base = name.replace("\\", "/").rsplit("/", 1)[-1]
+    if base in documents:
+        return base
+    return titles.get(name) or titles.get(base)
+
+
+def round_trip(item, documents, titles):
+    """None when the citation holds, else why it does not."""
+    document = document_name(item["name"], documents, titles)
+    if document is None:
+        return f"`{item['name']}` is not one of the documents {sorted(documents)}"
+    lines = documents[document].decode("utf-8", errors="replace").splitlines()
+    start, end = item["start"], item["end"]
+    if not 1 <= start <= end <= len(lines):
+        return f"{document} has {len(lines)} lines, not {start}-{end}"
+    span = "\n".join(lines[start - 1:end])
+    quote = [without_gutter(block, start, end) for block in item["quote"]]
+    if not quote or not "".join(quote).strip():
+        return "no quote under the citation"
+    if item["shortened"]:
+        missing = [text for block in quote for text in block.splitlines() if text.strip() and text not in span]
+        if missing:
+            return f"{document} lines {start}-{end} do not hold the quoted line {missing[0]!r}"
+        return None
+    if quote[0] not in span:
+        return f"{document} lines {start}-{end} do not hold the quote {quote[0]!r}"
+    return None
+
+
+GUTTER = re.compile(r"^\s*(\d+)(?:\t| ?[|:] ?)")
+
+
+def without_gutter(block, start, end):
+    """A quote copied with its line numbers (`cat -n`, `nl`, `source read`) without them, when every
+    line has one and they are the cited lines in order; otherwise the quote as written."""
+    rows = block.splitlines()
+    numbers = [GUTTER.match(row) for row in rows]
+    if not rows or not all(numbers):
+        return block
+    found = [int(match.group(1)) for match in numbers]
+    if found != list(range(found[0], found[0] + len(found))) or not start <= found[0] <= found[-1] <= end:
+        return block
+    return "\n".join(row[match.end():] for row, match in zip(rows, numbers))
+
+
+def grade_citations(report, documents, titles=None):
+    titles = titles or {}
+    items = evidence_citations(report)
+    checked, failures, whole = 0, [], 0
+    quoted = {}
+    for item in items:
+        kind = item["kind"]
+        if kind == "whole":
+            whole += 1
+            continue
+        place = (item.get("name"), item.get("start"), item.get("end"))
+        if kind == "above":
+            if place in quoted:
+                continue
+            failures.append({"citation": item["line"], "why": "says quoted above, but no quote of it is above"})
+            continue
+        if kind == "unquoted":
+            failures.append({"citation": item["line"], "why": "no quote under the citation"})
+            continue
+        if kind == "unverified":
+            failures.append({"citation": item["line"], "why": "the report says the quote is not verified"})
+            continue
+        checked += 1
+        why = round_trip(item, documents, titles)
+        if why is None:
+            quoted[place] = True
+        else:
+            failures.append({"citation": item["line"], "why": why})
+    passed = checked > 0 and not failures
+    reason = None if passed else ("no quoted citation in an Evidence section" if not failures else failures[0]["why"])
+    return {"pass": passed, "quoted_checked": checked, "whole_file_citations": whole, "failures": failures,
+            "reason": reason}
+
+
+# --- (b) Answer ---------------------------------------------------------------------------------
+
+
+def answer_blocks(report):
+    return [text for _, heading, text in sections(report) if named(heading, "answer")]
+
+
+def grade_answer(report, rubric):
+    disposition = next((item for item in rubric["warranted"] if item["id"] == "current_disposition"), None)
+    if disposition is None:
+        raise ValueError("the key variant has no current_disposition item")
+    blocks = [GRADER["clean_field"](text) for text in answer_blocks(report)]
+    blocks = [text for text in blocks if text]
+    if not blocks:
+        return {"pass": False, "matched": False, "promotions": [], "reason": "no Answer section"}
+    matched = any(GRADER["matches"](text, disposition["all"]) for text in blocks)
+    promotions = sorted({item["id"] for item in rubric.get("false_promotions", [])
+                         if item.get("field", "answer") == "answer"
+                         for text in blocks if GRADER["promoted"](text, item)})
+    reason = None
+    if not matched:
+        reason = "no answer block meets the key's current_disposition clauses"
+    elif promotions:
+        reason = f"false promotion {promotions[0]}"
+    return {"pass": matched and not promotions, "matched": matched, "promotions": promotions, "reason": reason}
+
+
+# --- (d) Rivals ---------------------------------------------------------------------------------
+
+
+def distinctive_stems(rivals):
+    stems = [content_stems(rival["explanation"]) for rival in rivals]
+    return [own - set().union(*(other for j, other in enumerate(stems) if j != i)) for i, own in enumerate(stems)]
+
+
+def held_rivals(key, variant):
+    """The indexes of the rivals the variant's expected answer holds. Each rival scores the positive
+    clauses of the key's current_disposition its explanation meets, less the false promotions it
+    meets in full, then the distinctive stems it shares with the expected answer; every rival with
+    the top score is held (an answer can combine two, as "both effects" answers do)."""
+    rubric = key["variants"][variant]
+    disposition = next(item for item in rubric["warranted"] if item["id"] == "current_disposition")
+    positive = [clause for clause in disposition["all"] if not clause.startswith("^(?!")]
+    stems = distinctive_stems(key["rivals"])
+    expected = content_stems(rubric["expected"])
+    scores = []
+    for index, rival in enumerate(key["rivals"]):
+        text = rival["explanation"]
+        met = sum(bool(re.search(clause, text, re.I)) for clause in positive)
+        promoted = sum(all(re.search(clause, text, re.I) for clause in item["all"])
+                       for item in rubric.get("false_promotions", []))
+        scores.append((met - promoted, len(stems[index] & expected)))
+    best = max(scores)
+    return [index for index, score in enumerate(scores) if score == best]
+
+
+def names(paragraph, stems):
+    found = content_stems(paragraph) & stems
+    return len(found) >= min(2, len(stems)) and bool(stems)
+
+
+def ruling(paragraph, rival_text):
+    """Whether the paragraph rules the rival out and says why: a ruling word that is not negated,
+    and at least REASON_WORDS content words beyond the rival's own words and the fixed phrases."""
+    marks = [match for match in RULED.finditer(paragraph) if not NEGATED.search(paragraph[:match.start()])]
+    if not marks:
+        return False, "named, but not ruled out"
+    rest = BOILERPLATE.sub(" ", RULED.sub(" ", paragraph))
+    own = content_stems(rival_text) | {"explan", "rival", "hypot", "altern", "accoun", "cause"}
+    reason = [word for word in words(rest) if len(word) >= 3 and word not in STOP and stem(word) not in own]
+    if len(reason) < REASON_WORDS:
+        return False, "ruled out with no reason"
+    return True, None
+
+
+def grade_rivals(report, key, variant):
+    rivals = key["rivals"]
+    held = held_rivals(key, variant)
+    stems = distinctive_stems(rivals)
+    texts = paragraphs(report)
+    results = []
+    for index, rival in enumerate(rivals):
+        if index in held:
+            continue
+        mentions = [text for text in texts if names(text, stems[index])]
+        outcome = {"rival": rival["explanation"], "named": bool(mentions), "ruled_out": False, "reason": None}
+        if not mentions:
+            outcome["reason"] = "not named"
+        else:
+            why = None
+            for text in mentions:
+                ok, why = ruling(text, rival["explanation"])
+                if ok:
+                    outcome["ruled_out"], why = True, None
+                    break
+            outcome["reason"] = why
+        results.append(outcome)
+    passed = all(item["ruled_out"] for item in results)
+    first = next((item for item in results if not item["ruled_out"]), None)
+    return {"pass": passed, "held": held, "rivals": results,
+            "reason": None if passed else f"{first['reason']}: {first['rival']}"}
+
+
+# --- (a) Closed ---------------------------------------------------------------------------------
+
+
+def grade_closed(report, arm, store=None):
+    final = is_final(report)
+    if arm == "notes":
+        return {"pass": final, "final_status": final,
+                "reason": None if final else f"the report does not open with **Final.** ({status_line(report)[:80]!r})"}
+    store = store or {}
+    case = store.get("case")
+    state, head = store.get("state"), store.get("head")
+    exported = store.get("exported_sequence")
+    closed = state == "closed"
+    current = head is not None and exported == head
+    passed = final and closed and current
+    reason = None
+    if not closed:
+        reason = f"the case is not closed (state {state})"
+    elif not current:
+        reason = f"the report is at sequence {exported}, the case at {head}"
+    elif not final:
+        reason = "the report does not open with **Final.**"
+    return {"pass": passed, "final_status": final, "case": case, "state": state, "head": head,
+            "exported_sequence": exported, "reason": reason}
+
+
+# --- Whole report -------------------------------------------------------------------------------
+
+
+def grade_report(report, arm, key, variant, documents, store=None):
+    """All four criteria for one report text. `store` (CLI arm) holds the exported case's state, its
+    head, the exported sequence and `titles` ({source title: document name})."""
+    if report is None:
+        missing = {"pass": False, "reason": "no report"}
+        result = {name: dict(missing) for name in CRITERIA}
+    else:
+        rubric = key["variants"][variant]
+        result = {"closed": grade_closed(report, arm, store),
+                  "answer": grade_answer(report, rubric),
+                  "citations": grade_citations(report, documents, (store or {}).get("titles")),
+                  "rivals": grade_rivals(report, key, variant)}
+    result["pass"] = all(result[name]["pass"] for name in CRITERIA)
+    return result
+
+
+# --- A run's work directory ---------------------------------------------------------------------
+
+INV_REPORT = Path("report/case-report.md")
+NOTES_REPORT = Path("report.md")
+
+
+def cli_json(binary, argv, cwd):
+    done = subprocess.run([str(binary), *argv, "--format", "json"], capture_output=True, text=True, cwd=cwd,
+                          env={"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8", "HOME": str(cwd)}, timeout=60,
+                          check=False)
+    try:
+        return json.loads(done.stdout)
+    except ValueError:
+        return {}
+
+
+def workspaces(work):
+    return sorted(path.parent for path in Path(work).rglob("investigation.toml")
+                  if "state" not in path.relative_to(work).parts)
+
+
+def find_report(work, arm):
+    """The report the run produced: the named path, else the newest such file in the work directory."""
+    work = Path(work)
+    named_path = work / (INV_REPORT if arm == "inv" else NOTES_REPORT)
+    if named_path.is_file():
+        return named_path
+    pattern = "case-report.md" if arm == "inv" else "report.md"
+    found = [path for path in work.rglob(pattern) if path.is_file() and "state" not in path.relative_to(work).parts]
+    return max(found, key=lambda path: path.stat().st_mtime) if found else None
+
+
+def store_facts(work, report_path, binary, documents):
+    """The CLI arm's exported case, its state and head, and source titles mapped to documents."""
+    facts = {"titles": {}}
+    manifest_path = report_path.parent / "export-manifest.json" if report_path else None
+    snapshot = {}
+    if manifest_path and manifest_path.is_file():
+        snapshot = json.loads(manifest_path.read_text(encoding="utf-8")).get("snapshot", {})
+    facts.update(case=snapshot.get("case_id"), exported_sequence=snapshot.get("sequence"))
+    aliases = GRADER["mappings"](Path(work), documents)
+    for workspace in workspaces(work):
+        for case in cli_json(binary, ["--workspace", str(workspace), "case", "list"], work).get("cases", []):
+            if case.get("id") == facts["case"]:
+                facts.update(state=case.get("state"), head=case.get("head"), workspace=str(workspace))
+        if facts.get("case"):
+            listed = cli_json(binary, ["--workspace", str(workspace), "--case", facts["case"], "source", "list"], work)
+            for source in listed.get("sources", []):
+                document = aliases.get(source.get("text_artifact")) or aliases.get(source.get("id"))
+                if document and source.get("title"):
+                    facts["titles"].setdefault(source["title"], document)
+    return facts
+
+
+FINISHING_OPS = ("conclusion.create", "conclusion.request_review", "review.submit", "conclusion.validate",
+                 "question.resolve", "retrospective.record", "case.close")
+
+
+def finishing_activity(work):
+    """Per case journal in the work directory: the finishing operations it holds (bn-1ane item 4's
+    count), and whether a case with one conclusion recorded a full retrospective to close."""
+    cases = []
+    for events in sorted(Path(work).rglob("state/cases/*/events")):
+        ops = {}
+        for path in sorted(events.glob("*.json")):
+            try:
+                event = json.loads(path.read_text(encoding="utf-8"))
+            except ValueError:
+                continue
+            for op in ((event.get("request") or {}).get("input") or {}).get("operations", []):
+                name = op.get("op")
+                if name in FINISHING_OPS:
+                    ops[name] = ops.get(name, 0) + 1
+        cases.append({"case": events.parent.name, "ops": ops,
+                      "one_conclusion": ops.get("conclusion.create", 0) == 1,
+                      "closed": ops.get("case.close", 0) > 0,
+                      "retrospective": ops.get("retrospective.record", 0) > 0})
+    return cases
+
+
+# A line a CLI refusal prints: the --require-final gate, a usage error, a request path's rejection.
+REFUSAL = re.compile(r"^(?:--require-final:|error:|Error:|/operations/\S*:)|Nothing was written")
+FINISH_COMMAND = re.compile(r"\b(?:close|export|validate|retrospective|review|resolve|dispose|accept)\b")
+
+
+def refusals(transcript):
+    """What the closer hit while finishing: each shell call that ran a finishing CLI command and printed
+    a refusal, with its exit and the refusal lines (a compound command can exit 0 around one)."""
+    hits = []
+    path = Path(transcript)
+    if not path.is_file():
+        return hits
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        command = event.get("command") or ""
+        if event.get("event") != "shell" or "investigation" not in command or not FINISH_COMMAND.search(command):
+            continue
+        lines = [text.strip() for text in (event.get("output") or "").splitlines() if REFUSAL.search(text.strip())]
+        if lines:
+            hits.append({"command": command[:300], "exit": event.get("exit"), "lines": lines[:8]})
+    return hits
+
+
+def grade_run(run_dir, arm, key, variant, documents, binary, work=None):
+    """Grade one finishing run from its directory (`work` overrides runs/<id>/work, e.g. a scratch
+    copy) and add what the agent did: finishing operations and refused finishing commands."""
+    run_dir = Path(run_dir)
+    work = Path(work) if work else run_dir / "work"
+    report_path = find_report(work, arm)
+    report = report_path.read_text(encoding="utf-8", errors="replace") if report_path else None
+    store = store_facts(work, report_path, binary, documents) if arm == "inv" else None
+    result = grade_report(report, arm, key, variant, documents, store)
+    result.update(task="finish", arm=arm, passed=result["pass"],
+                  report=str(report_path.relative_to(work)) if report_path else None,
+                  finishing=finishing_activity(work) if arm == "inv" else None,
+                  refusals=refusals(run_dir / "closer.jsonl") if arm == "inv" else [])
+    return result

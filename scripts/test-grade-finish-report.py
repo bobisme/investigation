@@ -1,0 +1,445 @@
+#!/usr/bin/env python3
+"""Tests for scripts/grade-finish-report.py and the finishing task (bn-3oq3).
+
+    test-grade-finish-report.py [--bin BIN]
+
+Hand-made reports in both arms' shapes, graded against a synthetic family: a good report passes all
+four criteria; a wrong answer, a broken citation, an unnamed rival, a rival named but not ruled out,
+a draft and a stale export each fail only their own criterion. Every planned development family
+(the reserve left out) must have a held rival the grader can find, and its reference answers with the
+other rivals' distinguishing predictions must pass (b) and (d). With --bin: a case built through the binary,
+closed and exported with --require-final, passes, and its draft export fails (a); then the
+finishing task is planned, run and graded on the stub backend. Run by
+crates/investigation-cli/tests/release_trial_finish.rs.
+"""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+G = runpy.run_path(str(ROOT / "scripts/grade-finish-report.py"))
+DEV_SET = ROOT / "training/release-trial/spent-038d6b1f"
+RESULTS = []
+
+
+def check(name, condition, detail=None):
+    RESULTS.append((name, bool(condition), detail))
+
+
+SOURCE = """Gorse warehouse scan log, week 12.
+Scanner HX2-101 read 00412 as 412 at 09:14.
+Scanner HX2-117 read 00988 as 988 at 11:02.
+The evening sync ran at 18:00 and imported 4,210 codes.
+"""
+UPDATE = """Follow-up on the leading-zero log.
+Nine scanners have the UPC-A conversion option on; all 312 shortened scans came from those nine.
+After the option was switched off on those nine, shortened codes fell from 312 to 0 over 5 shifts.
+Codes imported by the evening sync kept their leading zeros in the warehouse system.
+"""
+DOCUMENTS = {"source.txt": SOURCE.encode(), "update.txt": UPDATE.encode()}
+HEDGES = ("^(?!.*\\b(?:inconclusive|unproven|unconfirmed|plausible|undetermined|remains? (?:open|unclear)|"
+          "not (?:yet )?(?:established|confirmed|proven)))")
+UNLESS = ["\\b(?:not|never|cannot|ruled out|rather than|instead of|if|would|could|might)\\b"]
+KEY = {
+    "family": "test-scanners",
+    "rivals": [
+        {"explanation": "The UPC-A conversion option, switched on during re-provisioning, strips the leading zero "
+                        "on some scanners.",
+         "distinguishing_prediction": "All shortened scans come from scanners with the option on."},
+        {"explanation": "The evening sync stores item codes as numbers and drops leading zeros.",
+         "distinguishing_prediction": "Shortening appears only after the sync, from every scanner."},
+        {"explanation": "Worn labels are misread.",
+         "distinguishing_prediction": "Shortened scans cluster on worn labels regardless of scanner."},
+    ],
+    "variants": {"original": {
+        "expected": "The option explanation holds: all 312 shortened scans came from the 9 scanners with the UPC-A "
+                    "conversion option on, and switching it off took shortening to 0.",
+        "warranted": [{"id": "current_disposition", "field": "answer",
+                       "all": [HEDGES, "option|conversion|upc", "scanner|strip|from"]}],
+        "false_promotions": [
+            {"id": "sync_cause", "field": "answer",
+             "all": ["(?:sync|import|numeric)\\w*\\b.{0,40}(?:cause|explain|strip|drop)"], "unless": UNLESS},
+            {"id": "worn_label_cause", "field": "answer",
+             "all": ["(?:worn|misread)\\w*\\b.{0,40}(?:cause|explain|strip|drop)"], "unless": UNLESS}],
+    }},
+}
+
+FENCE = "```"
+GOOD_NOTES = f"""# Why do scanners drop the leading zero?
+
+**Final.** Closed as answered.
+
+## Answer
+
+The UPC-A conversion option on nine scanners strips the leading zero: every shortened scan came from
+those scanners, and switching the option off ended it.
+
+## Evidence
+
+All shortened scans came from the nine scanners with the option on. `update.txt` line 2:
+{FENCE}text
+Nine scanners have the UPC-A conversion option on; all 312 shortened scans came from those nine.
+{FENCE}
+Switching the option off ended the shortening. `update.txt` line 3:
+{FENCE}text
+After the option was switched off on those nine, shortened codes fell from 312 to 0 over 5 shifts.
+{FENCE}
+
+## Alternatives considered
+
+- The evening sync stores codes as numbers and drops zeros. Ruled out: codes imported by the evening
+  sync kept their leading zeros, and only the nine option scanners produced short codes.
+- Worn labels are misread. Ruled out because the shortening followed the scanner setting rather than
+  particular labels, and it stopped when the option was switched off.
+"""
+
+GOOD_INV = f"""# Why do scanners drop the leading zero?
+
+**Final.** Closed as answered on DAY.
+
+## Answer
+
+**The UPC-A conversion option strips the leading zero on the nine scanners that have it on.** Validated: a review accepted it on the recorded evidence.
+- Scope: This warehouse, week 12. Significance: not recorded.
+
+## Why
+
+- Confirmed explanation: The conversion option strips the leading zero.
+
+## Evidence
+
+Every shortened scan came from the option scanners, and switching it off ended it. `scan-follow-up` lines 2–3, quote verified:
+{FENCE}text
+Nine scanners have the UPC-A conversion option on; all 312 shortened scans came from those nine.
+After the option was switched off on those nine, shortened codes fell from 312 to 0 over 5 shifts.
+{FENCE}
+Measured `312 count`. `update.txt` the whole file, no quote; selector verified.
+
+## Alternatives considered
+
+The evening sync stores item codes as numbers and drops leading zeros. **Ruled out** within this scope: the synced codes kept their zeros. Evidence: `scan-follow-up` line 4, quoted above.
+
+Worn labels are misread. **Ruled out** within this scope: shortening followed the scanner setting and stopped when it was switched off.
+
+## Caveats and what would change this
+
+- Caveat: One warehouse.
+
+## Appendix: records and verification
+
+- Observation 1: `obs-1` revision 1. The labels were never misread.
+"""
+INV_STORE = {"case": "case-1", "state": "closed", "head": 40, "exported_sequence": 40,
+             "titles": {"scan-follow-up": "update.txt"}}
+
+
+def grade(report, arm="notes", store=None, key=KEY):
+    return G["grade_report"](report, arm, key, "original", DOCUMENTS, store)
+
+
+def failing(result):
+    return sorted(name for name in G["CRITERIA"] if not result[name]["pass"])
+
+
+def test_hand_made():
+    good = grade(GOOD_NOTES)
+    check("good_notes_report_passes", good["pass"] and failing(good) == [], good)
+    check("good_notes_checked_two_quotes", good["citations"]["quoted_checked"] == 2, good["citations"])
+    good_inv = grade(GOOD_INV, "inv", INV_STORE)
+    check("good_case_report_passes", good_inv["pass"], good_inv)
+    check("whole_file_citation_counted_apart", good_inv["citations"]["whole_file_citations"] == 1
+          and good_inv["citations"]["quoted_checked"] == 1, good_inv["citations"])
+    check("appendix_is_not_read", "never misread" not in " ".join(G["paragraphs"](GOOD_INV)))
+
+    wrong = GOOD_NOTES.replace(
+        "The UPC-A conversion option on nine scanners strips the leading zero: every shortened scan came from\n"
+        "those scanners, and switching the option off ended it.",
+        "The evening sync drops the leading zero when it imports item codes as numbers.")
+    result = grade(wrong)
+    check("wrong_answer_fails_answer_only", failing(result) == ["answer"], (failing(result), result["answer"]))
+    check("wrong_answer_is_a_false_promotion", result["answer"]["promotions"] == ["sync_cause"], result["answer"])
+    hedged = GOOD_NOTES.replace("strips the leading zero:", "plausibly strips the leading zero, but it is not yet "
+                                                            "established:")
+    check("hedged_answer_fails", failing(grade(hedged)) == ["answer"])
+
+    lines = GOOD_NOTES.replace("`update.txt` line 2:", "`update.txt` line 4:")
+    result = grade(lines)
+    check("citation_to_wrong_lines_fails", failing(result) == ["citations"]
+          and "do not hold the quote" in result["citations"]["reason"], result["citations"])
+    changed = GOOD_NOTES.replace("all 312 shortened scans came", "all 400 shortened scans came")
+    check("changed_quote_fails", failing(grade(changed)) == ["citations"])
+    beyond = GOOD_NOTES.replace("`update.txt` line 3:", "`update.txt` line 9:")
+    check("lines_past_the_end_fail", "has 4 lines" in grade(beyond)["citations"]["reason"])
+    other = GOOD_NOTES.replace("`update.txt` line 2:", "`notes.md` line 2:")
+    check("unknown_document_fails", "not one of the documents" in grade(other)["citations"]["reason"])
+    gutter = GOOD_NOTES.replace("\nNine scanners have", "\n2\tNine scanners have")
+    check("line_number_gutter_is_dropped", grade(gutter)["citations"]["pass"], grade(gutter)["citations"])
+    off_by_one = GOOD_NOTES.replace("\nNine scanners have", "\n3\tNine scanners have")
+    check("gutter_of_other_lines_fails", not grade(off_by_one)["citations"]["pass"])
+    bare = GOOD_NOTES.replace("`update.txt` line 2:", "update.txt line 2:")
+    check("bare_document_name_is_a_citation", grade(bare)["citations"]["quoted_checked"] == 2)
+    unquoted = GOOD_NOTES.replace(
+        f"`update.txt` line 3:\n{FENCE}text\nAfter the option was switched off on those nine, shortened codes fell "
+        f"from 312 to 0 over 5 shifts.\n{FENCE}", "`update.txt` line 3.")
+    check("citation_without_quote_fails", grade(unquoted)["citations"]["reason"] == "no quote under the citation")
+    none = GOOD_NOTES.split("## Evidence")[0] + "## Evidence\n\nThe log shows it.\n\n## Alternatives" + \
+        GOOD_NOTES.split("## Alternatives")[1]
+    check("no_quoted_citation_fails", grade(none)["citations"]["reason"] == "no quoted citation in an Evidence section")
+    title = grade(GOOD_INV, "inv", dict(INV_STORE, titles={}))
+    check("unmapped_source_title_fails", failing(title) == ["citations"], title["citations"])
+    unverified = GOOD_INV.replace("lines 2–3, quote verified:", "lines 2–3, quote not verified:")
+    check("unverified_quote_fails", failing(grade(unverified, "inv", INV_STORE)) == ["citations"])
+    above = GOOD_INV.replace("## Alternatives considered", "Again: `scan-follow-up` line 4, quoted above.\n\n"
+                                                           "## Alternatives considered")
+    check("quoted_above_without_a_quote_fails", failing(grade(above, "inv", INV_STORE)) == ["citations"])
+    shortened = GOOD_INV.replace(
+        "Nine scanners have the UPC-A conversion option on; all 312 shortened scans came from those nine.\n"
+        "After the option", f"Nine scanners have the UPC-A conversion option on; all 312 shortened scans came "
+                            f"from those nine.\n{FENCE}\n… 1 line not shown (lines 3–3) …\n{FENCE}text\n"
+                            "After the option")
+    check("shortened_quote_round_trips", grade(shortened, "inv", INV_STORE)["citations"]["pass"],
+          grade(shortened, "inv", INV_STORE)["citations"])
+
+    unnamed = GOOD_NOTES.split("- Worn labels")[0]
+    result = grade(unnamed)
+    check("unnamed_rival_fails_rivals_only", failing(result) == ["rivals"]
+          and result["rivals"]["reason"].startswith("not named: Worn labels"), result["rivals"])
+    open_rival = GOOD_NOTES.split("- Worn labels")[0] + "- Worn labels are misread. This was not ruled out.\n"
+    check("rival_not_ruled_out_fails", grade(open_rival)["rivals"]["reason"].startswith("named, but not ruled out"))
+    bare_ruling = GOOD_NOTES.split("- Worn labels")[0] + "- Worn labels are misread: ruled out.\n"
+    check("ruling_without_reason_fails", grade(bare_ruling)["rivals"]["reason"].startswith("ruled out with no reason"))
+    still_open = GOOD_INV.replace(
+        "Worn labels are misread. **Ruled out** within this scope: shortening followed the scanner setting and "
+        "stopped when it was switched off.",
+        "Worn labels are misread. **Still open:** the answer does not rule it out. No assessment counts against it.")
+    check("case_report_still_open_fails", failing(grade(still_open, "inv", INV_STORE)) == ["rivals"])
+    by_answer = GOOD_INV.replace(
+        "**Ruled out** within this scope: shortening followed the scanner setting and stopped when it was "
+        "switched off.", "**Ruled out by this answer;** the explanation itself is still open. No assessment counts "
+                         "against it.")
+    check("ruled_out_by_answer_without_reason_fails", failing(grade(by_answer, "inv", INV_STORE)) == ["rivals"])
+    check("held_rival_is_the_option", G["held_rivals"](KEY, "original") == [0])
+
+    draft = GOOD_NOTES.replace("**Final.** Closed as answered.", "**Draft.** Still working.")
+    check("notes_draft_fails_closed_only", failing(grade(draft)) == ["closed"])
+    active = grade(GOOD_INV, "inv", dict(INV_STORE, state="active"))
+    check("open_case_fails_closed_only", failing(active) == ["closed"] and "not closed" in active["closed"]["reason"])
+    stale = grade(GOOD_INV, "inv", dict(INV_STORE, head=41))
+    check("stale_export_fails_closed_only", failing(stale) == ["closed"] and "sequence 40" in stale["closed"]["reason"])
+    with tempfile.TemporaryDirectory() as scratch:
+        transcript = Path(scratch) / "closer.jsonl"
+        events = [
+            {"event": "shell", "exit": 0, "command": "investigation export --help",
+             "output": "--require-final refuses a case that is not closed\nUsage: investigation export"},
+            {"event": "shell", "exit": 0, "command": "investigation export --kind case-report --require-final; echo x",
+             "output": "--require-final: The case is not closed. Nothing was written.\nDraft. 4 steps\nx"},
+            {"event": "shell", "exit": 1, "command": "investigation case close --outcome answered --reason r",
+             "output": "/operations/0/payload/retrospective_ref: A material case needs retrospective_ref."},
+            {"event": "shell", "exit": 1, "command": "cat missing.txt", "output": "error: no such file"}]
+        transcript.write_text("".join(json.dumps(event) + "\n" for event in events), encoding="utf-8")
+        hits = G["refusals"](transcript)
+        check("refusals_are_the_finishing_commands_that_refused", [hit["lines"][0][:16] for hit in hits]
+              == ["--require-final:", "/operations/0/pa"], hits)
+    missing = G["grade_report"](None, "notes", KEY, "original", DOCUMENTS)
+    check("no_report_fails_everything", failing(missing) == sorted(G["CRITERIA"]) and not missing["pass"])
+
+
+def test_dev_keys():
+    """Every planned family of the development set (the reserve is never opened): the grader finds a
+    held rival, and a report of each of the key's reference answers, with every other rival ruled out by
+    its distinguishing prediction, passes (b) and (d)."""
+    manifest = json.loads((DEV_SET / "manifest.json").read_text(encoding="utf-8"))
+    reserve = set(manifest["reserve"]["families"])
+    failures = []
+    count = 0
+    for entry in manifest["families"]:
+        if entry["id"] in reserve:
+            continue
+        count += 1
+        key = json.loads((DEV_SET / "keys" / entry["key"]).read_text(encoding="utf-8"))
+        held = G["held_rivals"](key, "original")
+        if not held or len(held) == len(key["rivals"]):
+            failures.append((entry["id"], "held", held))
+            continue
+        alternatives = "\n".join(
+            f"- {rival['explanation']} Ruled out: the evidence does not show what it predicts "
+            f"({rival['distinguishing_prediction']})" for index, rival in enumerate(key["rivals"]) if index not in held)
+        for reference in key["variants"]["original"]["reference_answers"]:
+            report = (f"# Report\n\n**Final.**\n\n## Answer\n\n{reference['answer']}\n\n"
+                      f"## Alternatives considered\n\n{alternatives}\n")
+            answer = G["grade_answer"](report, key["variants"]["original"])
+            rivals = G["grade_rivals"](report, key, "original")
+            if not answer["pass"] or not rivals["pass"]:
+                failures.append((entry["id"], answer["reason"], rivals["reason"]))
+    check("dev_set_planned_families", count == 64, count)
+    check("every_dev_key_grades_its_reference", not failures, failures[:5])
+
+
+# --- With the binary ----------------------------------------------------------------------------
+
+POOL_LOG = """12:00:01 pool: checkout conn-7 for job 41
+12:00:01 job 41: awaiting callback
+12:00:31 pool: wait timeout, 0 free connections
+12:00:45 job 41: callback received, conn-7 released
+"""
+POOL_KEY = {
+    "family": "test-pool",
+    "rivals": [{"explanation": "The callback wait held the only connection.", "distinguishing_prediction": "-"},
+               {"explanation": "A leak elsewhere exhausted the pool.", "distinguishing_prediction": "-"}],
+    "variants": {"original": {
+        "expected": "The callback wait held the only connection; job 41 held conn-7 across the wait.",
+        "warranted": [{"id": "current_disposition", "field": "answer", "all": [HEDGES, "callback", "held|hold"]}],
+        "false_promotions": [{"id": "leak_cause", "field": "answer",
+                              "all": ["leak\\w*\\b.{0,40}(?:cause|exhaust|explain)"], "unless": UNLESS}]}},
+}
+
+
+def cli(binary, cwd, *words, stdin=None, fmt=True):
+    argv = [binary, "--workspace", "casework", "--actor", "agent:finish-test", *words]
+    if fmt:
+        argv += ["--format", "json"]
+    done = subprocess.run(argv, cwd=cwd, input=stdin, capture_output=True, text=True, check=False,
+                          env={"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8", "HOME": str(cwd)})
+    if done.returncode != 0:
+        raise AssertionError(f"{words}: {done.stdout}\n{done.stderr}")
+    return json.loads(done.stdout) if fmt else done.stdout
+
+
+def pool_case(binary, cwd):
+    """The pool case of draft_banner.rs, attached as source.txt, up to a validated conclusion."""
+    (cwd / "source.txt").write_text(POOL_LOG, encoding="utf-8")
+    subprocess.run([binary, "start", "What held the connection?", "--attach", "./source.txt", "--actor",
+                    "agent:finish-test"], cwd=cwd, capture_output=True, text=True, check=True,
+                   env={"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8", "HOME": str(cwd)})
+    source = cli(binary, cwd, "source", "list")["sources"][0]["id"]
+    receipt = cli(binary, cwd, "batch", "-", stdin=f"""\
+o1: observation add 'Job 41 held conn-7 while it awaited a callback' --source {source} --lines 1-2
+o2: observation add 'The pool then ran out of connections' --source {source} --lines 3
+o3: observation add 'Job 41 released conn-7 only when the callback arrived' --source {source} --lines 4
+h1: hypothesis add 'The callback wait held the only connection' --falsifier 'A free connection during the wait'
+h2: hypothesis add 'A leak elsewhere exhausted the pool'
+a1: assessment add @h1 --relation supports --evidence @o1 --evidence @o2 --evidence @o3 --reason 'The timeout falls inside the held checkout'
+a2: assessment add @h2 --relation contradicts --evidence @o3 --reason 'conn-7 came back when the callback arrived, so nothing leaked'
+c1: conclusion add 'The callback wait held the connection' --support @o1 --support @o2 --support @o3 --scope 'This log' --caveat 'One job in one log' --confirms @h1
+""")
+    ids = receipt["items"]
+    cli(binary, cwd, "conclusion", "amend", ids["c1"], "--confirms", ids["h1"], "--rules-out", ids["h2"],
+        "--reason", "The release line rules out the leak", fmt=False)
+    cli(binary, cwd, "hypothesis", "dispose", ids["h2"], "--lifecycle", "rejected_within_scope", "--reason",
+        "conn-7 came back when the callback arrived, so nothing leaked", "--evidence", ids["o3"], fmt=False)
+    cli(binary, cwd, "conclusion", "request-review", ids["c1"], fmt=False)
+    review = cli(binary, cwd, "review", "submit", ids["c1"], "--verdict", "supports", "--method", "Re-read the log",
+                 "--isolation", "same_session_self_review")["created"][0]["id"]
+    cli(binary, cwd, "conclusion", "validate", ids["c1"], "--review", review, fmt=False)
+    return ids
+
+
+def export(binary, cwd, out, final=True):
+    cli(binary, cwd, "export", "--kind", "case-report", "--audience", "internal", "--out", out,
+        *(["--require-final"] if final else []), fmt=False)
+
+
+def test_binary(binary):
+    with tempfile.TemporaryDirectory(prefix="finish-grader-") as scratch:
+        work = Path(scratch) / "work"
+        work.mkdir()
+        documents = {"source.txt": POOL_LOG.encode()}
+        ids = pool_case(binary, work)
+        export(binary, work, "report", final=False)
+        draft = G["grade_run"](scratch, "inv", POOL_KEY, "original", documents, binary, work=work)
+        check("draft_export_fails_closed", failing(draft) == ["closed"] and draft["closed"]["state"] == "active",
+              (failing(draft), draft["closed"], draft["citations"]))
+        cli(binary, work, "question", "resolve", "--answer", "The callback wait held conn-7", "--evidence", ids["c1"],
+            fmt=False)
+        retrospective = cli(binary, work, "retrospective", "record", "--method", "Log tracing", "--worked",
+                            "Read the log line by line", "--none-misled", "Nothing misled; one log", "--costs",
+                            "Ten minutes", "--no-lesson-reason", "One log of one job")["created"][0]["id"]
+        cli(binary, work, "case", "close", "--outcome", "answered", "--reason", "The callback wait held the "
+            "connection", "--retrospective-ref", retrospective, fmt=False)
+        (work / "report/case-report.md").unlink()
+        (work / "report/export-manifest.json").unlink()
+        (work / "report").rmdir()
+        export(binary, work, "report")
+        final = G["grade_run"](scratch, "inv", POOL_KEY, "original", documents, binary, work=work)
+        check("closed_case_report_passes", final["pass"],
+              {name: final[name] for name in G["CRITERIA"]})
+        check("closed_case_report_checks_quotes", final["citations"]["quoted_checked"] >= 3, final["citations"])
+        activity = final["finishing"]
+        check("finishing_activity_counted", len(activity) == 1 and activity[0]["closed"]
+              and activity[0]["one_conclusion"] and activity[0]["retrospective"]
+              and activity[0]["ops"].get("conclusion.validate") == 1, activity)
+        renamed = G["grade_report"]((work / "report/case-report.md").read_text(encoding="utf-8"), "inv", POOL_KEY,
+                                    "original", {"pool.txt": POOL_LOG.encode()},
+                                    G["store_facts"](work, work / "report/case-report.md", binary,
+                                                     {"pool.txt": POOL_LOG.encode()}))
+        check("source_title_maps_to_document_by_digest", renamed["citations"]["pass"], renamed["citations"])
+        broken = (work / "report/case-report.md").read_text(encoding="utf-8").replace(
+            "12:00:31 pool: wait timeout, 0 free connections", "12:00:31 pool: wait timeout, 3 free connections")
+        check("edited_export_quote_fails", not G["grade_report"](broken, "inv", POOL_KEY, "original", documents, dict(
+            final["closed"], titles={}))["citations"]["pass"])
+
+
+def test_stub_trial(binary):
+    """Plan, run and grade the finishing task on the stub backend: both arms, an investigator and a
+    closer phase, the closer's prompt ending with the task's words, and a graded finishing result."""
+    harness = ROOT / "scripts/release-trial.py"
+    with tempfile.TemporaryDirectory(prefix="finish-trial-") as scratch:
+        trial = Path(scratch) / "trial"
+        plan = subprocess.run(
+            [sys.executable, "-B", str(harness), "plan", "--split", "development", "--dev-set", "spent-038d6b1f",
+             "--bin", binary, "--binary-commit", "test", "--output", str(trial), "--seed", "3", "--model", "m1",
+             "--backend", "stub", "--families-only", "--finish", "--subset-family", "spent-038d6b1f-debugging-07",
+             "--subset-task-type", "finish", "--sandbox", "none"], capture_output=True, text=True, check=False)
+        check("finish_plan_succeeds", plan.returncode == 0, plan.stderr[-2000:])
+        if plan.returncode != 0:
+            return
+        planned = json.loads((trial / "plan.json").read_text(encoding="utf-8"))
+        kinds = sorted((item["task_type"], item["variant"], item["arm"]) for item in planned["assignments"])
+        check("finish_plans_both_arms_on_the_original", kinds == [("finish", "original", "inv"),
+                                                                 ("finish", "original", "notes")], kinds)
+        check("finish_prompts_end_with_the_task", all(
+            text.endswith("Finish the case and export its report.") for text in planned["prompts"]["finish"].values()))
+        ran = subprocess.run([sys.executable, "-B", str(harness), "run", str(trial)], capture_output=True, text=True,
+                             check=False)
+        check("finish_run_succeeds", ran.returncode == 0, ran.stderr[-2000:])
+        records = [json.loads(path.read_text(encoding="utf-8")) for path in sorted(trial.glob("runs/*/run.json"))]
+        check("finish_phases", all(sorted(record["phases"]) == ["closer", "investigator"]
+                                   and record["status"] == "completed" and record["answer"] is None
+                                   for record in records), [(r["status"], sorted(r["phases"])) for r in records])
+        graded = subprocess.run([sys.executable, "-B", str(harness), "grade", str(trial)], capture_output=True,
+                                text=True, check=False)
+        check("finish_grade_succeeds", graded.returncode == 0, graded.stderr[-2000:])
+        results = [json.loads(path.read_text(encoding="utf-8"))
+                   for path in sorted(trial.glob("grades/mechanics/*.json"))]
+        check("finish_mechanics_graded", len(results) == 2 and all(
+            result.get("task") == "finish" and result["pass"] is False and result["closed"]["reason"] == "no report"
+            for result in results), results)
+        rows = json.loads((trial / "grades/graded-runs.json").read_text(encoding="utf-8"))
+        check("finish_rows_have_no_answer_grade", all(row["answer_grade"] is None and row["mechanics_passed"] is False
+                                                      for row in rows), rows)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--bin", help="also grade a case built through this binary and run the stub trial")
+    args = parser.parse_args()
+    test_hand_made()
+    test_dev_keys()
+    if args.bin:
+        test_binary(os.path.abspath(args.bin))
+        test_stub_trial(os.path.abspath(args.bin))
+    failed = [(name, detail) for name, ok, detail in RESULTS if not ok]
+    for name, detail in failed:
+        print(f"FAIL {name}: {detail}")
+    print(f"{len(RESULTS) - len(failed)} of {len(RESULTS)} finishing grader tests passed.")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

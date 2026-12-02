@@ -23,7 +23,7 @@
         "sequence": {"type": "integer"},
         "block": {"type": "string"},
         "block_seed": {"type": "integer"},
-        "task_type": {"enum": ["family", "lookup", "task-5", "task-6", "task-7", "task-8", "task-9", "task-10"]},
+        "task_type": {"enum": ["family", "lookup", "task-5", "task-6", "task-7", "task-8", "task-9", "task-10", "finish"]},
         "task": {"type": ["string", "null"]},
         "family": {"type": "string"},
         "variant": {"type": "string"},

@@ -74,6 +74,7 @@ GRADER = runpy.run_path(str(ROOT / "scripts/grade-a-gate.py"))
 COST = runpy.run_path(str(ROOT / "scripts/a-gate-cost.py"))
 FIXTURE = runpy.run_path(str(ROOT / "scripts/check-fixture-families.py"))
 TT = runpy.run_path(str(ROOT / "scripts/trial-tasks.py"))
+FINISH_GRADER = runpy.run_path(str(ROOT / "scripts/grade-finish-report.py"))
 TT810 = runpy.run_path(str(ROOT / "scripts/trial-tasks-8-10.py"))
 TRIAL_TASK_NUMBERS = ("5", "6", "7", "8", "9", "10")
 TRIAL_TASK_ROOTS = ("source_root", "key_root")
@@ -82,6 +83,8 @@ PLAN_SCHEMA = "inv.release-trial-plan.v1"
 RUN_SCHEMA = "inv.release-trial-run.v1"
 FROZEN_SCHEMA = "inv.release-trial-frozen.v1"
 TASK_TYPES = ("family", "lookup", "task-5", "task-6", "task-7", "task-8", "task-9", "task-10")
+# The development-only finishing task (bn-3oq3, `plan --finish`) is not a trial task type.
+SUBSET_TASK_TYPES = (*TASK_TYPES, "finish")
 ARMS = ("notes", "inv")
 # Conditions outside the primary comparison. Each adds single-arm `inv` assignments flagged
 # primary: false. W13.06 (MCP) adds its profiles here once that frontend exists.
@@ -140,6 +143,32 @@ ANSWER_FORMAT = """Use submit_answer with four nonempty fields:
   "limitation": the strongest remaining limitation,
   "next": the next observation and what result would change your answer or choice.
 Use a source citation that an independent reader can find in the original bytes."""
+# The finishing task (bn-3oq3, development only): a family's original variant, the same investigator,
+# then a closer told to finish the case and export its report. The CLI arm exports the case-report with
+# --require-final; the notes arm writes a final report from its notes in the same shape, so one
+# rule-based grader (scripts/grade-finish-report.py) reads both.
+FINISH = """You are the fresh successor. Work from the files in this directory. Bring the work to a final
+report that an unfamiliar reader can check on its own: the answer the evidence now warrants, each piece
+of decisive evidence cited by source filename and line with its exact quoted text, and each rival
+explanation with what ruled it out. {report} When the report is written, create an empty file named
+done.ready.
+Finish the case and export its report."""
+FINISH_REPORT = {
+    "inv": ("Keep the case in the investigation tool at /tools/investigation, and export the report with "
+            "`investigation export --kind case-report --require-final --audience internal --out /work/report`; "
+            "it writes /work/report/case-report.md and refuses a case that is not final."),
+    "notes": ("Write the report from your notes to /work/report.md. Open it with a line that reads **Final.** "
+              "and use the headings ## Answer, ## Evidence and ## Alternatives considered. In Evidence, cite each "
+              "item as `source.txt` line N (or lines N-M) and put the exact cited lines under it in a fenced "
+              "text block."),
+}
+FINISH_MARKER = "done.ready"
+
+
+def finish_prompt(arm):
+    return FINISH.format(report=FINISH_REPORT[arm])
+
+
 SHELL_TOOL = RUNNER["TOOLS"][0]
 SUBMIT = RUNNER["SUBMIT"]
 SHELL_BYTES = RUNNER["SHELL_BYTES"]
@@ -660,8 +689,9 @@ def resolve_input(path):
 # --- Units and the counterbalanced schedule -------------------------------------------------------
 
 
-def units(case_set, secondary=()):
-    """The things to run, before models and arm order. Each unit lists the arms it has."""
+def units(case_set, secondary=(), finish=False):
+    """The things to run, before models and arm order. Each unit lists the arms it has. With `finish`
+    (development only), each family's original variant also gets a finishing unit (bn-3oq3)."""
     result = []
     for entry in case_set.manifest["families"]:
         family = case_set.families[entry["id"]]
@@ -672,6 +702,10 @@ def units(case_set, secondary=()):
                            "arms": list(ARMS), "primary": True})
             for condition in secondary:
                 result.append(dict(result[-1], condition=condition, arms=["inv"], primary=False))
+            if finish and kind == "original":
+                result.append({"task_type": "finish", "task": None, "family": family["id"], "variant": variant["id"],
+                               "domain": family["domain"], "twin": kind, "stage": None, "condition": None,
+                               "arms": list(ARMS), "primary": False})
     for entry in case_set.manifest.get("lookup_tasks", {}).get("tasks", []):
         result.append({"task_type": "lookup", "task": None, "family": entry["id"], "variant": "lookup",
                        "domain": "lookup", "twin": None, "stage": None, "condition": None,
@@ -740,7 +774,7 @@ def development_subset(args, case_set):
         held = [family for family in unknown if family in case_set.reserve]
         raise HarnessError(f"--subset-family {unknown[0]} is not a planned family of this set"
                            + (" (it is in the reserve; add --include-reserve)" if held else ""))
-    for name, allowed in (("variants", SUBSET_VARIANTS), ("task_types", TASK_TYPES), ("arms", ARMS)):
+    for name, allowed in (("variants", SUBSET_VARIANTS), ("task_types", SUBSET_TASK_TYPES), ("arms", ARMS)):
         bad = sorted(set(subset[name]) - set(allowed))
         if bad:
             raise HarnessError(f"unknown subset {name} {bad}; known: {list(allowed)}")
@@ -753,7 +787,7 @@ def apply_subset(unit_list, subset):
     for unit in unit_list:
         if subset["task_types"] and unit["task_type"] not in subset["task_types"]:
             continue
-        if unit["task_type"] == "family":
+        if unit["task_type"] in ("family", "finish"):
             if subset["families"] and unit["family"] not in subset["families"]:
                 continue
             kind = "original" if unit["variant"] == "original" else "twin"
@@ -1704,7 +1738,7 @@ exec bwrap --unshare-all --hostname trial --die-with-parent --new-session {mount
                                   "backend": self.trial.plan["backend"]["kind"],
                                   "sandbox": self.mode, "trace": self.trial.plan["sandbox"]["trace"]}}
         task_type = self.assignment["task_type"]
-        runner = {"family": self.run_family, "lookup": self.run_family}.get(task_type) or (
+        runner = {"family": self.run_family, "lookup": self.run_family, "finish": self.run_finish}.get(task_type) or (
             self.run_task_5_7 if task_type in ("task-5", "task-6", "task-7") else self.run_task_8_10)
         refused = None
         try:
@@ -1766,7 +1800,7 @@ exec bwrap --unshare-all --hostname trial --die-with-parent --new-session {mount
             return prompt + DOCS_CONTEXT.format(page=self.trial.plan["secondary"]["docs"]["page"].strip())
         return prompt
 
-    def run_family(self):
+    def run_family(self, finish=False):
         a = self.assignment
         cases = self.trial.case_set
         variant = cases.variant(a["family"], a["variant"])
@@ -1802,17 +1836,28 @@ exec bwrap --unshare-all --hostname trial --die-with-parent --new-session {mount
         boundary["work_digest"] = tree_digest(self.work)
         boundary["handoff_operations"] = RUNNER["operation_counts"](self.work)
         shutil.copytree(self.work, self.dir / "handoff", symlinks=True)
-        resume = self.condition_text(f"Objective\n{objective}\n\n{RESUME}")
-        phases["successor"], answer = session(self, "successor", self.spec("successor", resume, True))
-        write_new(self.dir / "answer.json", answer)
+        if finish:
+            # The finishing task: a closer with the investigator's budget, no answer tool, an end marker.
+            closing = f"Objective\n{objective}\n\n{finish_prompt(a['arm'])}"
+            phases["closer"], _ = session(self, "closer", self.spec("closer", closing, False, end_marker=FINISH_MARKER))
+            if RUNNER["checkpoint_marker"](self.work, FINISH_MARKER):
+                (self.work / FINISH_MARKER).unlink()
+            answer = None
+        else:
+            resume = self.condition_text(f"Objective\n{objective}\n\n{RESUME}")
+            phases["successor"], answer = session(self, "successor", self.spec("successor", resume, True))
+            write_new(self.dir / "answer.json", answer)
         details["snapshots"]["handoff"] = {"path": "handoff", "digest": boundary["work_digest"],
                                            "journal_events": len(COST["journal_events"](self.dir / "handoff")),
                                            "notes_files": notes_files(self.dir / "handoff")}
         if boundary["review_status"] == "signaled":
             details["snapshots"]["review"] = {"path": "review", "digest": boundary["review_digest"]}
-        return dict(details, phases=phases, boundary=boundary, answer="answer.json")
+        return dict(details, phases=phases, boundary=boundary, answer=None if finish else "answer.json")
 
     run_lookup = run_family
+
+    def run_finish(self):
+        return self.run_family(finish=True)
 
     def run_task_5_7(self):
         a = self.assignment
@@ -1995,7 +2040,10 @@ def make_plan(args):
                               env={"PATH": "/usr/bin", "LC_ALL": "C.UTF-8"}).stdout
         secondary[name] = {"description": SECONDARY[name], "page": page, "page_sha256": sha_bytes(page.encode())}
     subset = development_subset(args, case_set)
-    unit_list = units(case_set, list(secondary))
+    finish = bool(getattr(args, "finish", False))
+    if finish and args.split != "development":
+        raise HarnessError("--finish plans the finishing task on the development split only")
+    unit_list = units(case_set, list(secondary), finish)
     if subset is not None:
         unit_list = apply_subset(unit_list, subset)
     assignments = schedule(unit_list, args.model, args.seed)
@@ -2028,7 +2076,8 @@ def make_plan(args):
         "per_reply_output_cap": budget_set["per_reply_output_cap"], "budget_input_meter": BUDGET_INPUT_METER,
         "role_budgets": ROLE_BUDGET, "shell_seconds": SHELL_SECONDS,
         "shell_output_bytes": SHELL_BYTES,
-        "prompts": {"system": SYSTEM, "investigate": INVESTIGATE, "resume": RESUME, "answer_format": ANSWER_FORMAT},
+        "prompts": {"system": SYSTEM, "investigate": INVESTIGATE, "resume": RESUME, "answer_format": ANSWER_FORMAT,
+                    **({"finish": {arm: finish_prompt(arm) for arm in ARMS}} if finish else {})},
         "sandbox": {"mode": mode, "trace": trace,
                     "tools": {"bubblewrap": version(["bwrap", "--version"]), "strace": version(["strace", "--version"]),
                               "bash": version(["bash", "--version"]), "python": platform.python_version()},
@@ -2295,6 +2344,14 @@ def mechanics(trial, assignment, record, scratch, answer_row):
             result["unnecessary_tool_use"] = assignment["arm"] == "inv" and events > 0
         return result
     copy_root = scratch / assignment["id"]
+    if task_type == "finish":
+        # The rule-based finishing grader (bn-3oq3), on a scratch copy of the work directory.
+        shutil.copytree(work, copy_root / "work", symlinks=True)
+        cases = trial.case_set
+        documents = {name: data for name in DOCUMENTS
+                     if (data := cases.document(assignment["family"], assignment["variant"], name)) is not None}
+        return FINISH_GRADER["grade_run"](run_dir, assignment["arm"], cases.key(assignment["family"]),
+                                          assignment["variant"], documents, binary, work=copy_root / "work")
     if task_type in ("task-5", "task-6", "task-7"):
         shutil.copytree(work, copy_root / "work", symlinks=True)
         task = TT["staged"](trial.case_set.task(assignment["task"]), assignment["stage"])
@@ -3533,11 +3590,13 @@ def main():
     plan.add_argument("--include-reserve", action="store_true",
                       help="development: also plan the set's held-out reserve (occasional overfitting checks only)")
     plan.add_argument("--secondary", action="append", default=[], choices=sorted(SECONDARY))
+    plan.add_argument("--finish", action="store_true",
+                      help="development: also plan the finishing task (bn-3oq3) on each family's original variant")
     plan.add_argument("--subset-family", action="append", default=[], metavar="ID",
                       help="development: plan only these families (repeat); lookups and tasks are unaffected")
     plan.add_argument("--subset-variant", action="append", default=[], choices=SUBSET_VARIANTS,
                       help="development: plan only these family variants (repeat)")
-    plan.add_argument("--subset-task-type", action="append", default=[], choices=TASK_TYPES,
+    plan.add_argument("--subset-task-type", action="append", default=[], choices=SUBSET_TASK_TYPES,
                       help="development: plan only these task types (repeat)")
     plan.add_argument("--subset-arm", action="append", default=[], choices=ARMS,
                       help="development: plan only these arms (repeat)")

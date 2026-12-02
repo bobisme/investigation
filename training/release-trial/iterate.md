@@ -111,6 +111,38 @@ Baseline `main-67179c7d` is main's binary at 67179c7d. It ran 8 families (2 per 
 
 The paired inv−notes difference was −6.2 pp [−11.3, −1.2], and the wall ratio was 1.41. Eight families support no claim. These numbers are a reference point for later runs on the same cells.
 
+## Finishing task (bn-3oq3)
+
+No family task asks an agent to close a case. The family runs therefore never exercise `conclusion validate`, `question resolve`, a retrospective or `case close`. `release-trial.py plan --finish` (development split only) adds a finishing unit for each planned family's original variant, with both arms in one block. `--subset-task-type finish` plans only those units. `iterate.py` does not pass `--finish` yet, so plan, run and grade with `release-trial.py` directly.
+
+The first phase is the family task's investigator. The second phase is a `closer`. It has the investigator's budget, no answer tool and the end marker `done.ready`. Its prompt asks for a final report that an unfamiliar reader can check:
+- the warranted answer;
+- each piece of decisive evidence, cited by file and line with its quoted text;
+- each rival, with what ruled it out.
+
+The prompt ends "Finish the case and export its report." The two arms get different report instructions:
+- The CLI arm exports with `investigation export --kind case-report --require-final --audience internal --out /work/report`.
+- The notes arm writes `/work/report.md` from its notes. The report opens with **Final.** and uses the headings Answer, Evidence and Alternatives considered. It cites `` `source.txt` line N `` with the quoted lines in a fence.
+
+`grade` runs `scripts/grade-finish-report.py` as the task's mechanics, on a scratch copy of the work directory. A run passes only when all four criteria pass:
+
+| Criterion | CLI arm | Notes arm |
+|---|---|---|
+| (a) closed | The exported case is `closed` in `case list`, the export manifest's sequence is the case's head, and the report opens with **Final.** | The report opens with **Final.** (the arm has no lifecycle) |
+| (b) answer | Some Answer block meets the key's `current_disposition` clauses, and no Answer block makes one of the key's false promotions (the A-gate grader's matchers) | The same |
+| (c) citations | Every quoted citation in an Evidence section round-trips: lines N–M of the cited original document hold the fenced quote, as in `tests/citations.rs`. The journal's digests map a source title to its document. A citation by line with no quote, or with an unverified quote, fails. At least one quoted citation is needed. | The same, by file name |
+| (d) rivals | Each rival that the key's answer does not hold is named in a paragraph that also rules it out and gives a reason beyond the report's fixed words. "Still open" and "not ruled out" do not count. | The same |
+
+For the CLI arm, the grader also records two things:
+- the finishing operations in each case journal, including whether a case with one conclusion recorded a retrospective to close;
+- every failed finishing command of the closer, with the first lines it printed.
+
+The results are in `grades/mechanics/<run>.json`, and `graded-runs.json` gives `mechanics_passed`.
+
+Limits:
+- The rival rules match words, so they miss a rival named in other words.
+- The choice families (architecture) record options and decisions. The grader has not been checked on their reports.
+
 ## Known limits
 
 - Wall times include contention between lanes and between the hosts' own queues. Compare them only between runs with the same lane count.
