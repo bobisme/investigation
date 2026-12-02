@@ -720,6 +720,17 @@ fn head(workspace: &Path, case: &str) -> u64 {
         .unwrap()
 }
 
+/// Whether the one-minute load average exceeds the cores, so wall-clock bounds measure the
+/// machine rather than the code. Where the load cannot be read, the machine is not
+/// oversubscribed and the bounds hold.
+fn oversubscribed() -> bool {
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get()) as f64;
+    fs::read_to_string("/proc/loadavg")
+        .ok()
+        .and_then(|text| text.split_whitespace().next()?.parse::<f64>().ok())
+        .is_some_and(|load| load > cores)
+}
+
 /// A note committed by another process, and how long the commit took.
 fn note(workspace: &Path, text: &str) -> Duration {
     let at = Instant::now();
@@ -752,10 +763,17 @@ fn a_commit_by_another_process_reaches_a_stream_older_than_the_read_timeout_with
         .expect("a changed event");
     let took = at.elapsed().saturating_sub(commit);
     eprintln!("commit took {commit:?}; commit to changed event: {took:?}");
-    assert!(
-        took < Duration::from_secs(2),
-        "{took:?} after a {commit:?} commit"
-    );
+    // The server rebuilds the view before it sends the event, so on an oversubscribed machine the
+    // rebuild itself can pass 2 s (2.2 s at load 120 on 64 cores, bn-1bnq). The bound holds
+    // wherever the machine has a core to spare; the event must arrive within 10 s regardless.
+    if oversubscribed() {
+        eprintln!("load exceeds the cores: the 2 s bound is reported, not asserted");
+    } else {
+        assert!(
+            took < Duration::from_secs(2),
+            "{took:?} after a {commit:?} commit"
+        );
+    }
     assert_eq!(changed["version"], 2);
     assert_eq!(changed["head"], head(&workspace, &case));
     // view.json serves that version.
