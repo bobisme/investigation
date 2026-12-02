@@ -1120,10 +1120,11 @@ fn a_batch_adds_sources_first_and_later_lines_quote_them() {
         "{refused:#}"
     );
 
-    // Previews cannot show a commit of its own.
+    // An envelope cannot show a commit of its own; a dry run checks the
+    // line and adds nothing (bn-28yx).
     let preview = json(
         cwd,
-        &["batch", "-", "--dry-run"],
+        &["batch", "-", "--print-envelope"],
         Some("source add cache.log --allow-duplicate\n"),
         2,
     );
@@ -1131,9 +1132,257 @@ fn a_batch_adds_sources_first_and_later_lines_quote_them() {
         preview["error"]["message"]
             .as_str()
             .unwrap()
-            .contains("--dry-run"),
+            .contains("--print-envelope"),
         "{preview:#}"
     );
+    let preview = json(
+        cwd,
+        &["batch", "-", "--dry-run"],
+        Some("source add cache.log --allow-duplicate\n"),
+        0,
+    );
+    assert_eq!(preview["result"], "dry_run", "{preview:#}");
+    let listed = json(cwd, &["source", "list"], None, 0);
+    assert_eq!(listed["sources"].as_array().unwrap().len(), 4, "{listed:#}");
+}
+
+/// Every file under `dir`, recursively: what a dry run must leave as it was.
+fn files_under(dir: &Path) -> Vec<std::path::PathBuf> {
+    let mut found = Vec::new();
+    let mut pending = vec![dir.to_owned()];
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                found.push(path);
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+/// bn-28yx: a dry run of a batch with `source add` lines checks each one
+/// (the file exists, is under an import root and is no duplicate) and adds
+/// nothing: no Source, event or retained bytes. Its receipt shows the case
+/// as the batch would leave it, says its IDs are placeholders, and lists the
+/// lines it could not check because they quote a Source it did not add.
+#[test]
+fn a_dry_run_checks_source_lines_and_shows_the_state_the_batch_would_leave() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let source = casework(cwd);
+    std::fs::write(cwd.join("cache.log"), "cache miss rate 40%\n").unwrap();
+    let state = cwd.join("casework/state");
+    let before = files_under(&state);
+    let lines = format!(
+        "c1: source add cache.log\n\
+         o1: observation add 'Cache misses were 40%' --source @c1 --lines 1 --validity valid\n\
+         o2: observation add 'Migration 0042 failed' --source {source} --lines 2 --validity valid\n\
+         h1: hypothesis add 'The cache was cold'\n\
+         assessment add @h1 --relation supports --evidence @o1 --reason 'Misses'\n"
+    );
+    let preview = json(cwd, &["batch", "-", "--dry-run"], Some(&lines), 0);
+    assert_eq!(preview["result"], "dry_run", "{preview:#}");
+    assert_eq!(preview["placeholder_ids"], true, "{preview:#}");
+    assert_eq!(preview["batch_sources"][0]["label"], "c1", "{preview:#}");
+    // The would-be state: the observation and hypothesis it checked.
+    assert_eq!(
+        preview["case_state"]["counts"]["observations"], 1,
+        "{preview:#}"
+    );
+    assert_eq!(
+        preview["case_state"]["counts"]["hypotheses"], 1,
+        "{preview:#}"
+    );
+    let unchecked: Vec<u64> = preview["unchecked_lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|line| line["line"].as_u64().unwrap())
+        .collect();
+    assert_eq!(unchecked, [2, 5], "{preview:#}");
+    assert_eq!(
+        files_under(&state),
+        before,
+        "a dry run wrote to the workspace"
+    );
+    let listed = json(cwd, &["source", "list"], None, 0);
+    assert_eq!(listed["sources"].as_array().unwrap().len(), 1, "{listed:#}");
+
+    let (exit, out) = text(cwd, &["batch", "-", "--dry-run"], Some(&lines));
+    assert_eq!(exit, 0, "{out}");
+    assert!(
+        out.contains(
+            "Sources the batch would add first (placeholder IDs: the commit assigns others; \
+             name these by label): line 1 @c1: src-"
+        ),
+        "{out}"
+    );
+    assert!(
+        out.contains("Items (placeholder IDs: the commit assigns others; name these by label): @"),
+        "{out}"
+    );
+    assert!(
+        out.contains(
+            "Line 2 (o1: observation add 'Cache …): it names @c1, a Source this dry run checks \
+             but does not add; the batch checks this line when it runs."
+        ),
+        "{out}"
+    );
+    assert!(
+        out.contains(
+            "Case if this batch commits: 1 observations (1 valid), 1 hypotheses, 0 conclusions"
+        ),
+        "{out}"
+    );
+    assert_eq!(
+        files_under(&state),
+        before,
+        "a dry run wrote to the workspace"
+    );
+
+    // A source line the commit would refuse is refused in the dry run too.
+    let (exit, out) = text(
+        cwd,
+        &["batch", "-", "--dry-run"],
+        Some("source add deploy.log\nsource add missing.log\n"),
+    );
+    assert_eq!(exit, 2, "{out}");
+    assert!(out.contains("same bytes as"), "{out}");
+    assert_eq!(
+        files_under(&state),
+        before,
+        "a dry run wrote to the workspace"
+    );
+
+    // The batch then commits, and its own IDs are new.
+    let written = json(cwd, &["batch", "-"], Some(&lines), 0);
+    assert_ne!(
+        written["items"]["o1"], preview["items"]["o1"],
+        "{written:#}"
+    );
+    assert_eq!(
+        written["case_state"]["counts"]["observations"], 2,
+        "{written:#}"
+    );
+}
+
+/// bn-28yx: the receipt's case state counts current records; retracted ones
+/// are counted apart, by kind, and never as valid.
+#[test]
+fn receipt_counts_leave_retracted_records_out_and_name_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let source = casework(cwd);
+    let written = json(
+        cwd,
+        &["batch", "-"],
+        Some(&format!(
+            "o1: observation add 'The deploy started' --source {source} --lines 1 --validity valid\n\
+             o2: observation add 'Migration 0042 failed' --source {source} --lines 2 --validity valid\n\
+             h1: hypothesis add 'The migration ran twice'\n\
+             a1: assessment add @h1 --relation supports --evidence @o2 --reason 'It failed'\n\
+             a2: assessment add @h1 --relation supports --evidence @o1 --reason 'It started'\n"
+        )),
+        0,
+    );
+    let o1 = written["items"]["o1"].as_str().unwrap();
+    let a2 = written["items"]["a2"].as_str().unwrap();
+    json(
+        cwd,
+        &[
+            "observation",
+            "retract",
+            o1,
+            "--reason",
+            "Claims more than its line",
+        ],
+        None,
+        0,
+    );
+    json(
+        cwd,
+        &["assessment", "retract", a2, "--reason", "Rests on o1"],
+        None,
+        0,
+    );
+    let (exit, out) = text(
+        cwd,
+        &["batch", "-"],
+        Some("h2: hypothesis add 'A second deploy ran'\n"),
+    );
+    assert_eq!(exit, 0, "{out}");
+    assert!(
+        out.contains(
+            "Case now: 1 observations (1 valid), 2 hypotheses, 1 assessments, 0 conclusions; \
+             retracted, not counted: 1 observations, 1 assessments"
+        ),
+        "{out}"
+    );
+    let receipt = json(cwd, &["batch", "-"], Some("hypothesis add 'A third'\n"), 0);
+    let state = &receipt["case_state"];
+    assert_eq!(state["counts"]["observations"], 1, "{state:#}");
+    assert_eq!(state["valid_observations"], 1, "{state:#}");
+    assert_eq!(state["counts"]["assessments"], 1, "{state:#}");
+    assert_eq!(
+        state["not_counted"]["retracted"]["observations"], 1,
+        "{state:#}"
+    );
+    assert_eq!(
+        state["not_counted"]["retracted"]["assessments"], 1,
+        "{state:#}"
+    );
+}
+
+/// bn-28yx: a file outside the import roots is refused with two ways on:
+/// copying it under an existing root, or adding a root, which is said to
+/// change the workspace's configuration.
+#[test]
+fn a_file_outside_the_import_roots_offers_a_copy_before_a_new_root() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    std::fs::create_dir_all(cwd.join("evidence")).unwrap();
+    std::fs::create_dir_all(cwd.join("outside")).unwrap();
+    std::fs::write(cwd.join("evidence/deploy.log"), "deploy started\n").unwrap();
+    std::fs::write(cwd.join("outside/far.txt"), "far away\n").unwrap();
+    let init = invoke(
+        cwd,
+        &[
+            "init",
+            "casework",
+            "--import-root",
+            "evidence",
+            "--no-vault",
+        ],
+        None,
+    );
+    assert_eq!(init.status.code(), Some(0), "{init:?}");
+    json(
+        cwd,
+        &["start", "Why?", "--attach", "evidence/deploy.log"],
+        None,
+        0,
+    );
+    let (exit, out) = text(cwd, &["source", "add", "outside/far.txt"], None);
+    assert_eq!(exit, 2, "{out}");
+    let root = std::fs::canonicalize(cwd).unwrap();
+    let (far, evidence) = (
+        root.join("outside/far.txt").display().to_string(),
+        root.join("evidence").display().to_string(),
+    );
+    let expected = format!(
+        "PATH: outside/far.txt resolves to {far}, which is outside the import roots ({evidence}). \
+         Copy the file under an import root and add the copy, for example: cp {far} {evidence}/, \
+         then source add {evidence}/far.txt. Or add its directory to the workspace's import \
+         roots, which changes the workspace configuration for every later command: \
+         investigation init {casework} --import-root {outside}",
+        casework = root.join("casework").display(),
+        outside = root.join("outside").display(),
+    );
+    assert!(out.contains(&expected), "{out}\n---\n{expected}");
 }
 
 /// bn-b1ei, the notes-drop repro: four labelled `source add` lines commit

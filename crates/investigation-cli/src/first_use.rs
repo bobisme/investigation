@@ -431,10 +431,28 @@ pub(crate) fn check_attachment(
             .and_then(|path| path.parent().map(Path::to_path_buf));
         let directory = directory.as_deref().and_then(Path::to_str).unwrap_or("DIR");
         let repair = add_import_root_argv(workspace, directory);
+        // Adding a root changes the workspace for every later command, which
+        // a reviewer should not do (bn-28yx); copying the file under an
+        // existing root does not.
+        let copy = match roots.first() {
+            Some(root) => format!(
+                "Copy the file under an import root and add the copy, for example: cp {} {}/, \
+                 then source add {}/{}. ",
+                crate::display_argv(&[resolved.display().to_string()]),
+                root.display(),
+                root.display(),
+                resolved
+                    .file_name()
+                    .map_or_else(|| "FILE".into(), |name| name.to_string_lossy())
+            ),
+            None => String::new(),
+        };
         let failure = Failure::new(
             ErrorCode::InvalidInput,
             format!(
-                "{} resolves to {}, which is outside the import roots ({roots_text}). Add its directory with: {}",
+                "{} resolves to {}, which is outside the import roots ({roots_text}). {copy}Or add \
+                 its directory to the workspace's import roots, which changes the workspace \
+                 configuration for every later command: {}",
                 given.display(),
                 resolved.display(),
                 crate::display_argv(&repair)

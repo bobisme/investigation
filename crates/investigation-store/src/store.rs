@@ -766,7 +766,7 @@ impl<F: DurableFs> Store<F> {
 
     /// The state the last write left `case_id` in: after a dry run that
     /// planned a transaction in it, the state that transaction would leave.
-    pub(crate) fn state_after_write(&mut self, case_id: Id) -> Result<State, Failure> {
+    pub fn state_after_write(&mut self, case_id: Id) -> Result<State, Failure> {
         if let Some(planned) = self.fs.dry_run().and_then(|dry| dry.planned(case_id)) {
             return Ok(planned.clone());
         }

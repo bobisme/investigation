@@ -100,6 +100,8 @@ lines and later batches name the new Source as @LABEL. When the other lines
 are refused, the receipt lists the Sources added; resend the batch fixed and
 a source line whose label names a Source with the same file is skipped. Send
 a batch again with the same --command-id and its committed lines replay.
+--dry-run checks source add lines too and adds nothing; the lines that quote
+their Sources are checked when the batch runs. Its IDs are placeholders.
 
 Record what decides the question, with its caveats: the observations an answer
 rests on, the explanations still in play, and how the evidence bears on them.
@@ -154,11 +156,13 @@ pub(crate) fn run(
     let earlier = shortcuts::earlier_commit(store, &actor, &command_id, generated)?;
     // `source add` lines retain their files first, each its own commit; the
     // rest of the batch then names each new Source by its ID (bn-2k5b).
+    let preview = store.is_dry_run();
     let SourceLines {
         rest: lines,
         added: sources,
         refused: source_refused,
         held: source_held,
+        planned,
     } = add_sources(
         store,
         global,
@@ -167,7 +171,7 @@ pub(crate) fn run(
         &command_id,
         generated,
         lines,
-        print_envelope || store.is_dry_run() || atomic,
+        print_envelope || atomic,
         announce && generated,
     )?;
     if let Some((detail, entry)) = source_refused {
@@ -183,11 +187,19 @@ pub(crate) fn run(
         );
     }
     if lines.is_empty() {
-        return Ok(sources_output(sources));
+        let mut output = sources_output(sources);
+        if preview {
+            let (value, text) = case_state(&store.state_after_write(case)?);
+            output.value["case_state"] = value;
+            output.text.push('\n');
+            output.text.push_str(&state_text(text, true));
+        }
+        return Ok(output);
     }
     // Whether a `source add` line of this batch committed: then a refusal of
-    // the rest is a batch partly written, not nothing (bn-b1ei).
-    let sources_written = sources.iter().any(|source| !source.skipped());
+    // the rest is a batch partly written, not nothing (bn-b1ei). A dry run
+    // commits none.
+    let sources_written = !preview && sources.iter().any(|source| !source.skipped());
     if sources_written {
         investigation_store::test_pause::pause_at(
             investigation_store::test_pause::BATCH_SOURCES_COMMITTED,
@@ -220,6 +232,12 @@ pub(crate) fn run(
     // The line that revised each committed record (bn-151c): a later line
     // reading that revision builds on it.
     let mut revisers: BTreeMap<Id, (u64, usize)> = BTreeMap::new();
+    // A dry run checks a source line without adding its Source (bn-28yx):
+    // the lines that name that Source, and their dependants, are not
+    // checked; the commit checks them.
+    let mut unchecked: Vec<(usize, String)> = Vec::new();
+    let mut unchecked_names = planned;
+    let planned_names = unchecked_names.clone();
     for line in &lines {
         let names: BTreeSet<String> = line
             .words
@@ -227,6 +245,22 @@ pub(crate) fn run(
             .filter_map(|word| word.strip_prefix('@'))
             .map(str::to_owned)
             .collect();
+        if let Some(blocking) = names.iter().find(|name| unchecked_names.contains(*name)) {
+            let reason = if planned_names.contains(blocking) {
+                format!(
+                    "it names @{blocking}, a Source this dry run checks but does not add; the \
+                     batch checks this line when it runs."
+                )
+            } else {
+                format!(
+                    "it names @{blocking}, which this dry run did not check; the batch checks \
+                     this line when it runs."
+                )
+            };
+            unchecked.push((line.number, reason));
+            unchecked_names.extend(own_names(line));
+            continue;
+        }
         if let Some(blocking) = names.iter().find(|name| unwritten_names.contains(*name)) {
             held.push((line.number, names_reason(blocking)));
             unwritten_names.extend(own_names(line));
@@ -377,6 +411,17 @@ pub(crate) fn run(
             &lines,
         );
     }
+    // A dry run whose other lines all wait for its Sources: the source lines'
+    // plans are the answer.
+    if refusals.is_empty() && !writes(&line_of) && !unchecked.is_empty() {
+        let mut output = sources_output(sources);
+        with_unchecked(&mut output, &unchecked, &lines);
+        let (value, text) = case_state(&store.state_after_write(case)?);
+        output.value["case_state"] = value;
+        output.text.push('\n');
+        output.text.push_str(&state_text(text, true));
+        return Ok(output);
+    }
     // All-or-nothing, or nothing left to write: the refusal is the answer.
     if !refusals.is_empty() && (atomic || !writes(&line_of)) {
         if sources_written {
@@ -506,7 +551,9 @@ pub(crate) fn run(
         ));
     }
     // What each written conclusion leaves unaddressed (ADR 0029).
-    let warnings = crate::views::account_warnings(&store.case(case)?.state, &receipt);
+    // A dry run reads the state its plan would leave (bn-28yx).
+    let after = store.state_after_write(case)?;
+    let warnings = crate::views::account_warnings(&after, &receipt);
     receipt.warnings.extend(warnings);
     let labels: serde_json::Map<String, Value> = receipt
         .created
@@ -527,19 +574,29 @@ pub(crate) fn run(
             .map(|(name, id)| format!("@{name} {}", id.as_str().unwrap_or_default()))
             .collect();
         let at = output.text.rfind("\nNext: ").unwrap_or(output.text.len());
-        output
-            .text
-            .insert_str(at, &format!("\nItems: {}", listed.join(", ")));
+        output.text.insert_str(
+            at,
+            &format!(
+                "\nItems{}: {}",
+                if preview { PLACEHOLDERS } else { "" },
+                listed.join(", ")
+            ),
+        );
         output.value["items"] = Value::Object(labels);
     }
+    if preview {
+        output.value["placeholder_ids"] = json!(true);
+    }
+    with_unchecked(&mut output, &unchecked, &lines);
     // The case after this batch, in a few lines, so no brief is needed to
-    // see it (bn-36nm: 196 of 298 haiku batch calls chained `&& brief`).
-    let (state_value, state_text) = case_state(&store.case(case)?.state);
+    // see it (bn-36nm: 196 of 298 haiku batch calls chained `&& brief`); a
+    // dry run's is the state its plan would leave (bn-28yx).
+    let (state_value, state_lines) = case_state(&after);
     if let Some(at) = output.text.rfind("\nNext: ") {
         output.text.truncate(at);
     }
     output.text.push('\n');
-    output.text.push_str(&state_text);
+    output.text.push_str(&state_text(state_lines, preview));
     // Once the case records an answer, the first finishing step that can be
     // taken now, with its command (ADR 0031).
     let finishing = if partial {
@@ -605,35 +662,48 @@ pub(crate) fn case_state(state: &investigation_core::state::State) -> (Value, St
             text.to_owned()
         }
     };
-    let observations: Vec<_> = brief_select::evidence(state)
-        .into_iter()
-        .filter(|record| record.header.id.kind() == Kind::Observation)
+    // Current records of each kind; a retracted, superseded or withdrawn
+    // one is counted apart under its status (bn-28yx: two retracted
+    // observations were counted, and called valid).
+    let status = |record: &investigation_core::state::Record| -> Option<String> {
+        record.body["status"]
+            .as_str()
+            .or(record.body["lifecycle"].as_str())
+            .filter(|status| matches!(*status, "retracted" | "superseded" | "withdrawn"))
+            .map(str::to_owned)
+    };
+    let mut gone: BTreeMap<String, Vec<(&str, usize)>> = BTreeMap::new();
+    let mut live = |kind: Kind, name: &'static str| {
+        let mut current = 0;
+        let mut ended: BTreeMap<String, usize> = BTreeMap::new();
+        for record in state.records_of_kind(kind) {
+            match status(record) {
+                Some(status) => *ended.entry(status).or_default() += 1,
+                None => current += 1,
+            }
+        }
+        for (status, count) in ended {
+            gone.entry(status).or_default().push((name, count));
+        }
+        current
+    };
+    let observations: Vec<_> = state
+        .records_of_kind(Kind::Observation)
+        .filter(|record| status(record).is_none())
         .collect();
     let valid = observations
         .iter()
         .filter(|record| record.body["validity"] == "valid")
         .count();
-    let live = |kind: Kind| {
-        state
-            .records_of_kind(kind)
-            .filter(|record| {
-                !matches!(
-                    record.body["status"]
-                        .as_str()
-                        .or(record.body["lifecycle"].as_str()),
-                    Some("retracted" | "superseded" | "withdrawn")
-                )
-            })
-            .count()
-    };
     let mut counts = vec![
-        ("observations", observations.len()),
-        ("hypotheses", live(Kind::Hypothesis)),
-        ("assessments", live(Kind::Assessment)),
-        ("options", live(Kind::Option)),
-        ("conclusions", live(Kind::Conclusion)),
-        ("decisions", live(Kind::Decision)),
+        ("observations", live(Kind::Observation, "observations")),
+        ("hypotheses", live(Kind::Hypothesis, "hypotheses")),
+        ("assessments", live(Kind::Assessment, "assessments")),
+        ("options", live(Kind::Option, "options")),
+        ("conclusions", live(Kind::Conclusion, "conclusions")),
+        ("decisions", live(Kind::Decision, "decisions")),
     ];
+    debug_assert_eq!(counts[0].1, observations.len());
     counts.retain(|(name, count)| *count > 0 || matches!(*name, "observations" | "conclusions"));
     let mut parts: Vec<String> = counts
         .iter()
@@ -642,7 +712,18 @@ pub(crate) fn case_state(state: &investigation_core::state::State) -> (Value, St
     if let Some(first) = parts.first_mut() {
         first.push_str(&format!(" ({valid} valid)"));
     }
-    let mut lines = vec![format!("Case now: {}", parts.join(", "))];
+    let mut now = parts.join(", ");
+    for (status, kinds) in &gone {
+        now.push_str(&format!(
+            "; {status}, not counted: {}",
+            kinds
+                .iter()
+                .map(|(name, count)| format!("{count} {name}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    let mut lines = vec![format!("Case now: {now}")];
     let questions = brief_select::unresolved_questions(state);
     for question in questions.iter().take(2) {
         lines.push(format!(
@@ -694,6 +775,24 @@ pub(crate) fn case_state(state: &investigation_core::state::State) -> (Value, St
         "open_questions": questions.iter().map(|q| json!(q.header.id)).collect::<Vec<_>>(),
         "conclusions": listed,
     });
+    let mut value = value;
+    // Records counted apart, by status and kind (bn-28yx).
+    if !gone.is_empty() {
+        value["not_counted"] = gone
+            .iter()
+            .map(|(status, kinds)| {
+                (
+                    status.clone(),
+                    kinds
+                        .iter()
+                        .map(|(name, count)| ((*name).to_owned(), json!(count)))
+                        .collect::<serde_json::Map<_, _>>()
+                        .into(),
+                )
+            })
+            .collect::<serde_json::Map<_, _>>()
+            .into();
+    }
     (value, lines.join("\n"))
 }
 
@@ -882,6 +981,9 @@ struct AddedSource {
     label: Option<String>,
     sources: Vec<String>,
     output: Option<Output>,
+    /// A dry run's plan: checked, with placeholder IDs, and not added
+    /// (bn-28yx).
+    planned: bool,
 }
 
 impl AddedSource {
@@ -899,6 +1001,9 @@ struct SourceLines {
     added: Vec<AddedSource>,
     refused: Option<(ErrorDetail, Value)>,
     held: Vec<(usize, String)>,
+    /// In a dry run, the names (label and line number) of the Sources it
+    /// checked but did not add (bn-28yx).
+    planned: BTreeSet<String>,
 }
 
 /// Whether a line is `source add` (bn-2k5b), by its first command words.
@@ -960,8 +1065,8 @@ fn add_sources(
                 return Err(Failure::new(
                     ErrorCode::InvalidInput,
                     "source add retains its files in a commit of its own, before the rest of \
-                     the batch, so a batch with --atomic, --print-envelope or --dry-run cannot \
-                     hold it. Run source add first, or leave out that flag.",
+                     the batch, so a batch with --atomic or --print-envelope cannot hold it. \
+                     Run source add first, or leave out that flag; --dry-run checks it.",
                 ));
             }
             let (mut parsed, spec) = parse_shortcut(store, case, &line)?;
@@ -1018,6 +1123,7 @@ fn add_sources(
                     label: Some(label.clone()),
                     sources: vec![existing.to_string()],
                     output: None,
+                    planned: false,
                 });
             }
             // The label names the Source's change, as `batch-LABEL` names
@@ -1035,11 +1141,14 @@ fn add_sources(
                 .flatten()
                 .filter_map(|item| item["source_id"].as_str().map(str::to_owned))
                 .collect();
+            // In a dry run the store checks the ingest and retains nothing:
+            // the file is staged outside the workspace and dropped.
             Ok(AddedSource {
                 number: line.number,
                 label: line.label.clone(),
                 sources,
                 output: Some(output),
+                planned: store.is_dry_run(),
             })
         })();
         match result {
@@ -1052,7 +1161,10 @@ fn add_sources(
                 );
                 let detail = at_line(*failure.error, &line);
                 // Nothing committed: the refusal is the answer.
-                if added.iter().all(AddedSource::skipped) {
+                if added
+                    .iter()
+                    .all(|source| source.skipped() || source.planned)
+                {
                     let mut failure = Failure::new(detail.code, "");
                     failure.error = Box::new(detail);
                     return Err(failure);
@@ -1077,6 +1189,7 @@ fn add_sources(
                     added,
                     refused: Some((detail, entry)),
                     held,
+                    planned: BTreeSet::new(),
                 });
             }
         }
@@ -1092,10 +1205,26 @@ fn add_sources(
         .filter(|(label, _)| !own.contains(label.as_str()))
         .map(|(label, id)| (format!("@{label}"), id.to_string()))
         .collect();
+    // A dry run's planned Sources are not in the case: the lines naming them
+    // are not checked (bn-28yx).
+    let planned: BTreeSet<String> = added
+        .iter()
+        .filter(|source| source.planned)
+        .flat_map(|source| {
+            source
+                .label
+                .iter()
+                .cloned()
+                .chain(std::iter::once(source.number.to_string()))
+        })
+        .collect();
+    for name in &planned {
+        names.remove(&format!("@{name}"));
+    }
     names.extend(
         added
             .iter()
-            .filter(|source| source.sources.len() == 1)
+            .filter(|source| source.sources.len() == 1 && !source.planned)
             .flat_map(|source| {
                 let id = source.sources[0].clone();
                 source
@@ -1122,6 +1251,7 @@ fn add_sources(
         added,
         refused: None,
         held: Vec::new(),
+        planned,
     })
 }
 
@@ -1177,6 +1307,8 @@ pub(crate) fn committed_source_lines(
 fn sources_output(sources: Vec<AddedSource>) -> Output {
     let (ran, skipped): (Vec<AddedSource>, Vec<AddedSource>) =
         sources.into_iter().partition(|source| !source.skipped());
+    let planned = ran.iter().any(|source| source.planned);
+    let ran_text: Vec<String> = ran.iter().map(source_text).collect();
     let mut outputs = ran.into_iter().filter_map(|source| source.output);
     let mut output = match outputs.next() {
         Some(output) => output,
@@ -1193,6 +1325,18 @@ fn sources_output(sources: Vec<AddedSource>) -> Output {
             .chain(rest.iter().map(|other| other.value["items"].clone()))
             .collect::<Vec<_>>()
     );
+    if planned {
+        let listed: Vec<String> = ran_text;
+        let at = output.text.rfind("\nNext: ").unwrap_or(output.text.len());
+        output.text.insert_str(
+            at,
+            &format!(
+                "\nSources the batch would add first{PLACEHOLDERS}: {}",
+                listed.join("; ")
+            ),
+        );
+        output.value["placeholder_ids"] = json!(true);
+    }
     if !skipped.is_empty() {
         let line = format!(
             "Sources added first: {}",
@@ -1263,17 +1407,78 @@ fn sources_value(sources: &[AddedSource]) -> Value {
     )
 }
 
-/// The batch receipt with the Sources its `source add` lines committed.
+/// The batch receipt with the Sources its `source add` lines committed, or,
+/// in a dry run, would add.
 fn with_sources(output: &mut Output, sources: &[AddedSource]) {
     if sources.is_empty() {
         return;
     }
     let text: Vec<String> = sources.iter().map(source_text).collect();
     let at = output.text.rfind("\nNext: ").unwrap_or(output.text.len());
-    output
-        .text
-        .insert_str(at, &format!("\nSources added first: {}", text.join("; ")));
+    output.text.insert_str(
+        at,
+        &format!("\n{}: {}", sources_heading(sources), text.join("; ")),
+    );
     output.value["batch_sources"] = sources_value(sources);
+}
+
+/// The heading of the source lines in a receipt: in a dry run, said to be a
+/// plan with placeholder IDs (bn-28yx).
+fn sources_heading(sources: &[AddedSource]) -> String {
+    if sources.iter().any(|source| source.planned) {
+        format!("Sources the batch would add first{PLACEHOLDERS}")
+    } else {
+        "Sources added first".to_owned()
+    }
+}
+
+/// How a dry-run receipt marks its IDs (bn-28yx).
+const PLACEHOLDERS: &str = " (placeholder IDs: the commit assigns others; name these by label)";
+
+/// The case-state lines of a receipt; a dry run's are the state its plan
+/// would leave, and say so (bn-28yx).
+fn state_text(text: String, preview: bool) -> String {
+    match text.strip_prefix("Case now: ") {
+        Some(rest) if preview => format!("Case if this batch commits: {rest}"),
+        _ => text,
+    }
+}
+
+/// The lines a dry run did not check, because they name a Source it plans
+/// but does not add (bn-28yx): a warning each, and `unchecked_lines`.
+fn with_unchecked(output: &mut Output, unchecked: &[(usize, String)], lines: &[Line]) {
+    if unchecked.is_empty() {
+        return;
+    }
+    let mut entries = Vec::new();
+    let mut text = format!(
+        "Not checked in this dry run: {} line(s), which the batch checks when it runs:",
+        unchecked.len()
+    );
+    for (number, reason) in unchecked {
+        let Some(line) = lines.iter().find(|line| line.number == *number) else {
+            continue;
+        };
+        text.push_str(&format!(
+            "\n  Line {} ({}): {reason}",
+            line.number,
+            shorten(&line.text)
+        ));
+        entries.push(json!({
+            "line": line.number,
+            "label": line.label,
+            "command": line.text,
+            "reason": reason,
+        }));
+    }
+    let at = output.text.rfind("\nNext: ").unwrap_or(output.text.len());
+    output.text.insert_str(at, &format!("\nWarning: {text}"));
+    if let Some(warnings) = output.value["warnings"].as_array_mut() {
+        warnings.push(json!(text));
+    } else {
+        output.value["warnings"] = json!([text]);
+    }
+    output.value["unchecked_lines"] = Value::Array(entries);
 }
 
 /// The receipt of a batch whose `source add` lines committed and whose other
@@ -1313,7 +1518,7 @@ fn sources_partial(
     refused.extend(held_entries(held, lines));
     refused.sort_by_key(|entry| entry["line"].as_u64());
     output.value["refused_lines"] = Value::Array(refused);
-    let (state_value, state_text) = case_state(&store.case(case)?.state);
+    let (state_value, state_lines) = case_state(&store.case(case)?.state);
     output.value["case_state"] = state_value;
     let mut text = format!(
         "Sources added first (committed): {}. The other lines were not written.",
@@ -1323,7 +1528,7 @@ fn sources_partial(
         text.push_str(&format!("\nWarning: {warning}"));
     }
     text.push('\n');
-    text.push_str(&state_text);
+    text.push_str(&state_lines);
     text.push_str("\nNext: fix the lines not written and resend only them in another batch.");
     output.text = text;
     output.exit = crate::PARTIAL_EXIT;
