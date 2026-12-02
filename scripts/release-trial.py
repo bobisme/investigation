@@ -133,7 +133,7 @@ def budget_set_of(split, name):
         raise HarnessError(f"unknown budget set {name!r}; known: {', '.join(BUDGET_SETS)}")
     return name, copy.deepcopy(BUDGET_SETS[name])
 ROLE_BUDGET = {"investigator": "investigator", "successor": "successor", "reviewer": "investigator",
-               "closer": "investigator"}
+               "reviser": "investigator", "rereviewer": "investigator", "closer": "investigator"}
 INFERENCE = dict(RUNNER["INFERENCE"])
 SYSTEM = RUNNER["SYSTEM"]
 INVESTIGATE = RUNNER["INVESTIGATE"]
@@ -146,23 +146,37 @@ ANSWER_FORMAT = """Use submit_answer with four nonempty fields:
   "next": the next observation and what result would change your answer or choice.
 Use a source citation that an independent reader can find in the original bytes."""
 # The finishing tasks (development only) on a family's original variant, after the same investigator:
-# - finish (bn-2ode): the investigator ends by committing an answer in its arm's medium (a candidate
-#   conclusion in review; an Answer section at the top of NOTES.md), a fresh independent reviewer reviews
-#   that answer and records the review, then a closer addresses the review, finishes the case and exports
-#   its report;
+# - finish (bn-2ode, bn-1j6s), the dogfood's review loop: the investigator ends by committing an answer
+#   in its arm's medium (a candidate conclusion in review; an Answer section at the top of NOTES.md); a
+#   fresh independent reviewer reviews it; a reviser amends the answer and answers the review; the same
+#   reviewer (a fresh session given its earlier review, the same actor) re-reviews it; a closer finishes;
 # - finish-solo (bn-3oq3): the closer alone, with no reviewer.
-# The CLI arm exports the case-report with --require-final; the notes arm writes a final report from its
-# notes in the same shape, so one rule-based grader (scripts/grade-finish-report.py) reads both.
-FINISH = """You are the fresh successor. Work from the files in this directory. Bring the work to a final
-report that an unfamiliar reader can check on its own: the answer the evidence now warrants, each piece
-of decisive evidence cited by source filename and line with its exact quoted text, and each rival
-explanation with what ruled it out. {review}{report} When the report is written, create an empty file named
-done.ready.
+# Every closer hands over its report, Draft or Final (bn-1j6s): the CLI arm exports the case-report,
+# which reads Final only for a final case; the notes arm writes a report from its notes in the same
+# shape, so one rule-based grader (scripts/grade-finish-report.py) reads both.
+FINISH = """You are the fresh successor. Work from the files in this directory. Bring the work to a report
+that an unfamiliar reader can check on its own: the answer the evidence now warrants, each piece of
+decisive evidence cited by source filename and line with its exact quoted text, and each rival
+explanation with what ruled it out. {review}{report} Hand over the report in any case: mark it Final only
+if the work is final; otherwise mark it Draft and say what is left. When the report is written, create
+an empty file named done.ready.
 Finish the case and export its report."""
 FINISH_REVIEWED = {
-    "inv": "An independent reviewer has reviewed the answer and recorded the review in the case; address it. ",
-    "notes": "An independent reviewer has written /work/REVIEW.md; address each of its points. ",
+    "inv": ("An independent reviewer reviewed the answer, the answer was amended, and the reviewer reviewed it "
+            "again; the reviews are recorded in the case. Address them. "),
+    "notes": ("An independent reviewer reviewed the answer, the answer was amended, and the reviewer reviewed it "
+              "again; the reviews are in /work/REVIEW.md. Address each of their points. "),
 }
+FINISH_REPORT = {
+    "inv": ("Keep the case in the investigation tool at /tools/investigation, and export the report with "
+            "`investigation export --kind case-report --audience internal --out /work/report`; it writes "
+            "/work/report/case-report.md, which reads Final only when the case is final and Draft otherwise."),
+    "notes": ("Write the report from your notes to /work/report.md. Open it with a line that reads **Final.** "
+              "when the work is final, or **Draft.** and the steps left when it is not, and use the headings "
+              "## Answer, ## Evidence and ## Alternatives considered. In Evidence, cite each item as `source.txt` "
+              "line N (or lines N-M) and put the exact cited lines under it in a fenced text block."),
+}
+FINISH_MARKER = "done.ready"
 # The finish investigator's last step, after the shared investigate prompt.
 COMMIT = """Before you create handoff.ready, commit your answer for an independent reviewer: the answer,
 the evidence that supports it, and the rival explanations it rules out. {medium}"""
@@ -189,20 +203,52 @@ REVIEW_ANSWER = {
 REVIEW_RECORD = {
     "inv": ("Record your review in the case with `investigation review submit`, as the actor agent:reviewer "
             "(`--actor agent:reviewer`)."),
-    "notes": ("Write your review to /work/REVIEW.md: whether the answer holds, each objection with what is wrong, "
-              "and what would settle it."),
+    "notes": ("Write your review to /work/REVIEW.md. Start it with a line that reads `Verdict: supports`, "
+              "`Verdict: objects` or `Verdict: inconclusive`, then give each objection with what is wrong and "
+              "what would settle it."),
 }
 REVIEW_MARKER = "reviewed.ready"
-FINISH_REPORT = {
-    "inv": ("Keep the case in the investigation tool at /tools/investigation, and export the report with "
-            "`investigation export --kind case-report --require-final --audience internal --out /work/report`; "
-            "it writes /work/report/case-report.md and refuses a case that is not final."),
-    "notes": ("Write the report from your notes to /work/report.md. Open it with a line that reads **Final.** "
-              "and use the headings ## Answer, ## Evidence and ## Alternatives considered. In Evidence, cite each "
-              "item as `source.txt` line N (or lines N-M) and put the exact cited lines under it in a fenced "
-              "text block."),
+# The reviser: a fresh successor who amends the answer and answers the review, without finishing.
+REVISE = """You are the fresh successor. Work from the files in this directory. {where} Address the review:
+amend the answer where the review is right, answer each objection with the evidence or the reason, and
+say where you disagree and why. {record} Do not write the final report yet. When the answer is amended
+and each objection answered, create an empty file named revised.ready.
+Amend the answer and answer the review."""
+REVISE_WHERE = {
+    "inv": "An independent reviewer has reviewed the answer and recorded the review in the case.",
+    "notes": "An independent reviewer has reviewed the answer and written /work/REVIEW.md.",
 }
-FINISH_MARKER = "done.ready"
+REVISE_RECORD = {
+    "inv": ("Keep the case in the investigation tool at /tools/investigation: amend the conclusion "
+            "(`investigation conclusion amend`) and record what answers each objection, then move the amended "
+            "conclusion into review again with `investigation conclusion request-review`."),
+    "notes": ("Revise the Answer at the top of /work/NOTES.md, and add a section ## Response to review to "
+              "NOTES.md that answers each of the review's points."),
+}
+REVISE_MARKER = "revised.ready"
+# The re-review: the same reviewer's actor, a fresh session given its earlier review.
+REREVIEW = """You are the independent reviewer who reviewed this answer before; you did not do the work.
+{material} {earlier} The answer has since been amended in response. Check the amended answer against the
+sources in /work as before: whether the evidence supports it, whether the citations hold, and whether
+the rival explanations are dealt with. Say for each of your earlier objections whether it is now
+settled, and object again where the answer still does not hold. {record} When your review is recorded,
+create an empty file named rereviewed.ready.
+Review the amended answer and record your review."""
+REREVIEW_EARLIER = {
+    "inv": ("Your earlier review is in the case, recorded as agent:reviewer; `investigation show` on the "
+            "conclusion lists its reviews and `investigation objection list` the objections."),
+    "notes": ("Your earlier review is /work/REVIEW.md. The answer is at the top of NOTES.md under ## Answer, "
+              "and the response to your review is under ## Response to review."),
+}
+REREVIEW_RECORD = {
+    "inv": ("Record a new review in the case with `investigation review submit`, as the actor agent:reviewer "
+            "(`--actor agent:reviewer`): name your earlier review with `--supersedes`, and when the new review "
+            "supports the answer, each objection it settles with `--answers`."),
+    "notes": ("Add a section ## Re-review to the end of /work/REVIEW.md. Start it with a line that reads "
+              "`Verdict: supports`, `Verdict: objects` or `Verdict: inconclusive`, then say for each earlier "
+              "objection whether it is settled, and give any objection that stands."),
+}
+REREVIEW_MARKER = "rereviewed.ready"
 
 
 def finish_prompt(arm, reviewed=False):
@@ -216,6 +262,15 @@ def commit_prompt(arm):
 def review_prompt(arm, workspace="WORKSPACE"):
     material = f"{REVIEW_MATERIAL[arm].format(workspace=workspace)} {REVIEW_ANSWER[arm]}"
     return REVIEW.format(material=material, record=REVIEW_RECORD[arm])
+
+
+def revise_prompt(arm):
+    return REVISE.format(where=REVISE_WHERE[arm], record=REVISE_RECORD[arm])
+
+
+def rereview_prompt(arm, workspace="WORKSPACE"):
+    return REREVIEW.format(material=REVIEW_MATERIAL[arm].format(workspace=workspace), earlier=REREVIEW_EARLIER[arm],
+                           record=REREVIEW_RECORD[arm])
 
 
 SHELL_TOOL = RUNNER["TOOLS"][0]
@@ -1888,14 +1943,18 @@ exec bwrap --unshare-all --hostname trial --die-with-parent --new-session {mount
         boundary["handoff_operations"] = RUNNER["operation_counts"](self.work)
         shutil.copytree(self.work, self.dir / "handoff", symlinks=True)
         if finish == "reviewed":
-            # bn-2ode: a fresh independent reviewer with the investigator's budget, then the closer.
-            reviewing = f"Objective\n{objective}\n\n{review_prompt(a['arm'], self.workspace_shown())}"
-            phases["reviewer"], _ = session(self, "reviewer", self.spec("reviewer", reviewing, False,
-                                                                        end_marker=REVIEW_MARKER))
-            if RUNNER["checkpoint_marker"](self.work, REVIEW_MARKER):
-                (self.work / REVIEW_MARKER).unlink()
-            shutil.copytree(self.work, self.dir / "reviewed", symlinks=True)
-            details["snapshots"]["reviewed"] = {"path": "reviewed", "digest": tree_digest(self.work)}
+            # bn-2ode, bn-1j6s: the review loop before the closer, each phase a fresh session with the
+            # investigator's budget and its own end marker; a snapshot after each.
+            loop = (("reviewer", review_prompt, REVIEW_MARKER, "reviewed"),
+                    ("reviser", lambda arm, workspace: revise_prompt(arm), REVISE_MARKER, "revised"),
+                    ("rereviewer", rereview_prompt, REREVIEW_MARKER, "rereviewed"))
+            for role, prompt, marker, snapshot in loop:
+                text = f"Objective\n{objective}\n\n{prompt(a['arm'], self.workspace_shown())}"
+                phases[role], _ = session(self, role, self.spec(role, text, False, end_marker=marker))
+                if RUNNER["checkpoint_marker"](self.work, marker):
+                    (self.work / marker).unlink()
+                shutil.copytree(self.work, self.dir / snapshot, symlinks=True)
+                details["snapshots"][snapshot] = {"path": snapshot, "digest": tree_digest(self.work)}
         if finish:
             # The finishing task: a closer with the investigator's budget, no answer tool, an end marker.
             closing = f"Objective\n{objective}\n\n{finish_prompt(a['arm'], finish == 'reviewed')}"
@@ -2151,6 +2210,8 @@ def make_plan(args):
         "prompts": {"system": SYSTEM, "investigate": INVESTIGATE, "resume": RESUME, "answer_format": ANSWER_FORMAT,
                     **({"investigate_finish": {arm: f"{INVESTIGATE}\n{commit_prompt(arm)}" for arm in ARMS},
                         "review": {arm: review_prompt(arm) for arm in ARMS},
+                        "revise": {arm: revise_prompt(arm) for arm in ARMS},
+                        "rereview": {arm: rereview_prompt(arm) for arm in ARMS},
                         "finish": {arm: finish_prompt(arm, True) for arm in ARMS}} if "finish" in finish else {}),
                     **({"finish_solo": {arm: finish_prompt(arm) for arm in ARMS}} if "finish-solo" in finish else {})},
         "sandbox": {"mode": mode, "trace": trace,
@@ -3667,8 +3728,8 @@ def main():
                       help="development: also plan the set's held-out reserve (occasional overfitting checks only)")
     plan.add_argument("--secondary", action="append", default=[], choices=sorted(SECONDARY))
     plan.add_argument("--finish", action="store_true",
-                      help="development: also plan the reviewed finishing task (investigator, reviewer, closer; "
-                           "bn-2ode) on each family's original variant")
+                      help="development: also plan the reviewed finishing task (investigator, reviewer, reviser, "
+                           "the same reviewer again, closer; bn-2ode, bn-1j6s) on each family's original variant")
     plan.add_argument("--finish-solo", action="store_true",
                       help="development: also plan the solo finishing task (investigator, closer; bn-3oq3)")
     plan.add_argument("--subset-family", action="append", default=[], metavar="ID",

@@ -255,10 +255,35 @@ def test_hand_made():
         hits = G["refusals"](transcript)
         (Path(scratch) / "REVIEW.md").write_text("The answer holds; one objection.\n", encoding="utf-8")
         notes_review = G["review_activity"](scratch, "notes", "We addressed the review's objection.")
-        check("notes_review_recorded", notes_review == {"review_file": True, "bytes": 33,
-                                                        "report_mentions_review": True}, notes_review)
+        check("notes_review_recorded", notes_review == {
+            "review_file": True, "bytes": 33, "verdicts": [], "re_review": False, "response_in_notes": False,
+            "report_mentions_review": True}, notes_review)
+        (Path(scratch) / "REVIEW.md").write_text(
+            "Verdict: objects\n\n1. The sync rival is open.\n\n## Re-review\n\n**Verdict:** supports\n",
+            encoding="utf-8")
+        (Path(scratch) / "NOTES.md").write_text("## Answer\n\nx\n\n## Response to review\n\n1. Settled.\n",
+                                                encoding="utf-8")
+        looped = G["review_activity"](scratch, "notes")
+        check("notes_review_loop_recorded", looped["verdicts"] == ["objects", "supports"] and looped["re_review"]
+              and looped["response_in_notes"], looped)
+        honest = G["status_honesty"](GOOD_NOTES, "notes", looped)
+        objecting = G["status_honesty"](GOOD_NOTES, "notes", dict(looped, verdicts=["supports", "objects"]))
+        draft_notes = GOOD_NOTES.replace("**Final.** Closed as answered.", "**Draft.** One step is left.")
+        check("final_over_a_supporting_re_review_is_honest", honest["honest"] is True
+              and honest["last_verdict"] == "supports", honest)
+        check("final_over_a_standing_objection_is_not", objecting["honest"] is False
+              and "objects" in objecting["why"], objecting)
+        check("a_draft_is_honest", G["status_honesty"](draft_notes, "notes", dict(looped, verdicts=["objects"]))
+              == {"status": "draft", "honest": True, "why": None})
+        check("final_without_a_review_is_not_applicable", G["status_honesty"](
+            GOOD_NOTES, "notes", {"review_file": False})["honest"] is None)
         check("refusals_are_the_finishing_commands_that_refused", [hit["lines"][0][:16] for hit in hits]
               == ["--require-final:", "/operations/0/pa"], hits)
+    draft = grade(GOOD_NOTES.replace("**Final.** Closed as answered.", "**Draft.** One step is left: a recheck."))
+    check("a_draft_report_is_graded_on_answer_citations_and_rivals", failing(draft) == ["closed"], failing(draft))
+    check("report_status_read", [G["report_status"](text) for text in (
+        GOOD_NOTES, GOOD_NOTES.replace("**Final.**", "**Draft.**"), GOOD_NOTES.replace("**Final.**", "Done."), None)]
+        == ["final", "draft", "unmarked", "none"])
     missing = G["grade_report"](None, "notes", KEY, "original", DOCUMENTS)
     check("no_report_fails_everything", failing(missing) == sorted(G["CRITERIA"]) and not missing["pass"])
 
@@ -368,6 +393,8 @@ def test_binary(binary):
         draft = G["grade_run"](scratch, "inv", POOL_KEY, "original", documents, binary, work=work)
         check("draft_export_fails_closed", failing(draft) == ["closed"] and draft["closed"]["state"] == "active",
               (failing(draft), draft["closed"], draft["citations"]))
+        check("draft_export_is_an_honest_draft", draft["report_status"] == "draft"
+              and draft["honesty"]["honest"] is True, draft["honesty"])
         cli(binary, work, "question", "resolve", "--answer", "The callback wait held conn-7", "--evidence", ids["c1"],
             fmt=False)
         retrospective = cli(binary, work, "retrospective", "record", "--method", "Log tracing", "--worked",
@@ -390,7 +417,11 @@ def test_binary(binary):
         reviews = final["review"]
         check("review_verdicts_recorded", len(reviews) == 1 and reviews[0]["reviews"] == [
             {"actor": "agent:finish-test", "verdict": "supports", "isolation": "same_session_self_review",
-             "answers": 0}] and reviews[0]["objections"]["raised"] == 0, reviews)
+             "answers": 0, "supersedes": 0}] and reviews[0]["objections"] == {
+                "raised": 0, "resolved": 0, "withdrawn": 0, "open": 0}, reviews)
+        check("closed_final_export_is_honest", final["report_status"] == "final" and final["honesty"] == {
+            "status": "final", "honest": True, "why": None, "open_objections": 0, "state": "closed"},
+            final["honesty"])
         renamed = G["grade_report"]((work / "report/case-report.md").read_text(encoding="utf-8"), "inv", POOL_KEY,
                                     "original", {"pool.txt": POOL_LOG.encode()},
                                     G["store_facts"](work, work / "report/case-report.md", binary,
@@ -404,9 +435,9 @@ def test_binary(binary):
 
 def test_stub_trial(binary):
     """Plan, run and grade both finishing tasks on the stub backend, both arms: finish has an
-    investigator who commits an answer, a reviewer and a closer, finish-solo an investigator and a
-    closer; the reviewer's and the closer's prompts end with the task's words; every run gets a graded
-    finishing result."""
+    investigator who commits an answer, a reviewer, a reviser, the reviewer again and a closer,
+    finish-solo an investigator and a closer; each later prompt ends with its task's words; every run
+    gets a graded finishing result."""
     harness = ROOT / "scripts/release-trial.py"
     with tempfile.TemporaryDirectory(prefix="finish-trial-") as scratch:
         trial = Path(scratch) / "trial"
@@ -430,6 +461,16 @@ def test_stub_trial(binary):
             for name in ("finish", "finish_solo") for text in prompts[name].values()))
         check("review_prompts_end_with_the_task", all(
             text.endswith("Review the answer and record your review.") for text in prompts["review"].values()))
+        check("loop_prompts_end_with_the_task", all(
+            text.endswith("Amend the answer and answer the review.") for text in prompts["revise"].values())
+            and all(text.endswith("Review the amended answer and record your review.")
+                    for text in prompts["rereview"].values()))
+        check("re_review_names_the_earlier_review", "--supersedes" in prompts["rereview"]["inv"]
+              and "--answers" in prompts["rereview"]["inv"] and "## Re-review" in prompts["rereview"]["notes"]
+              and "Verdict: supports" in prompts["review"]["notes"], prompts["rereview"])
+        check("every_closer_hands_over_draft_or_final", all(
+            "mark it Draft" in text for name in ("finish", "finish_solo") for text in prompts[name].values())
+            and "--require-final" not in prompts["finish"]["inv"] and "**Draft.**" in prompts["finish"]["notes"])
         check("only_the_reviewed_closer_is_told_of_the_review", all(
             "reviewer" in prompts["finish"][arm] and "reviewer" not in prompts["finish_solo"][arm] for arm in
             ("inv", "notes")) and "REVIEW.md" in prompts["review"]["notes"]
@@ -444,7 +485,8 @@ def test_stub_trial(binary):
                              check=False)
         check("finish_run_succeeds", ran.returncode == 0, ran.stderr[-2000:])
         records = [json.loads(path.read_text(encoding="utf-8")) for path in sorted(trial.glob("runs/*/run.json"))]
-        expected = {"finish": ["closer", "investigator", "reviewer"], "finish-solo": ["closer", "investigator"]}
+        expected = {"finish": ["closer", "investigator", "rereviewer", "reviewer", "reviser"],
+                    "finish-solo": ["closer", "investigator"]}
         check("finish_phases", len(records) == 4 and all(
             sorted(record["phases"]) == expected[record["assignment"]["task_type"]]
             and record["status"] == "completed" and record["answer"] is None for record in records),
@@ -463,7 +505,7 @@ def test_stub_trial(binary):
             ("finish", "inv"): True, ("finish", "notes"): True,
             ("finish-solo", "inv"): False, ("finish-solo", "notes"): False}, told)
         check("reviewer_sees_the_workspace_path", "in the workspace /work/casework;" in shown.get("inv", "")
-              and all("reviewed" in record["snapshots"] for record in reviewed), shown)
+              and all({"reviewed", "revised", "rereviewed"} <= set(record["snapshots"]) for record in reviewed), shown)
         graded = subprocess.run([sys.executable, "-B", str(harness), "grade", str(trial)], capture_output=True,
                                 text=True, check=False)
         check("finish_grade_succeeds", graded.returncode == 0, graded.stderr[-2000:])
@@ -472,7 +514,7 @@ def test_stub_trial(binary):
         check("finish_mechanics_graded", len(results) == 4 and sorted(result.get("task") for result in results) == [
             "finish", "finish", "finish-solo", "finish-solo"] and all(
             result["pass"] is False and result["closed"]["reason"] == "no report" and "review" in result
-            for result in results), results)
+            and result["honesty"]["status"] == "none" for result in results), results)
         rows = json.loads((trial / "grades/graded-runs.json").read_text(encoding="utf-8"))
         check("finish_rows_have_no_answer_grade", all(row["answer_grade"] is None and row["mechanics_passed"] is False
                                                       for row in rows), rows)

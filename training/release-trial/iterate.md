@@ -111,13 +111,13 @@ Baseline `main-67179c7d` is main's binary at 67179c7d. It ran 8 families (2 per 
 
 The paired inv−notes difference was −6.2 pp [−11.3, −1.2], and the wall ratio was 1.41. Eight families support no claim. These numbers are a reference point for later runs on the same cells.
 
-## Finishing tasks (bn-3oq3, bn-2ode)
+## Finishing tasks (bn-3oq3, bn-2ode, bn-1j6s)
 
 No family task asks an agent to close a case. The family runs therefore never exercise `conclusion validate`, `question resolve`, a retrospective or `case close`. Two development-only tasks do, each planned on every planned family's original variant, with both arms in one block:
 
 | Task | Plan option | Phases |
 |---|---|---|
-| `finish` | `--finish` | investigator, reviewer, closer: the product's intended flow |
+| `finish` | `--finish` | investigator, reviewer, reviser, the same reviewer again, closer: the dogfood's review loop |
 | `finish-solo` | `--finish-solo` | investigator, closer: the solo route |
 
 `--subset-task-type finish` (or `finish-solo`) plans only those units. `iterate.py` does not pass these options yet, so plan, run and grade with `release-trial.py` directly.
@@ -134,18 +134,24 @@ The reviewer (`finish` only) is told it is independent and new to the work. Its 
 - The CLI arm's reviewer gets the workspace path that the harness finds under `/work` and the CLI's help, and is told the answer is the conclusion in review. It records the review with `investigation review submit` as `agent:reviewer`.
 - The notes arm's reviewer reads the notes, starting with `NOTES.md`, whose Answer section holds the answer, and the sources. It writes `/work/REVIEW.md`.
 
-The reviewer ends with `reviewed.ready`, and the run keeps a `reviewed` snapshot of the work directory.
+The notes reviewer starts `REVIEW.md` with a line `Verdict: supports`, `objects` or `inconclusive`, the CLI's verdicts. The reviewer ends with `reviewed.ready`, and the run keeps a `reviewed` snapshot of the work directory.
 
-The closer ends with `done.ready`. In `finish`, it is told to address the review: the one in the case, or `REVIEW.md`. Its prompt asks for a final report that an unfamiliar reader can check:
+One review pass that objects leaves the CLI arm no honest way to close: validation needs a supporting review, and the gate is working when it refuses. So `finish` runs the dogfood's loop (bn-1j6s) before the closer:
+- The reviser is a fresh successor. It amends the answer where the review is right and answers each objection, without writing the report. The CLI arm amends the conclusion and requests review again. The notes arm revises the Answer and adds `## Response to review` to `NOTES.md`. It ends with `revised.ready`.
+- The re-reviewer is the same reviewer: the same actor, `agent:reviewer`, in a fresh session given its earlier review. It says for each earlier objection whether it is settled. The CLI arm records a new review with `--supersedes` the earlier one and, when it supports the answer, `--answers` for each objection it settles (ADR 0033). The notes arm adds `## Re-review` to `REVIEW.md`, starting with its own `Verdict:` line. It ends with `rereviewed.ready`.
+
+The run keeps a `revised` and a `rereviewed` snapshot. All five phases have the investigator's budget.
+
+The closer ends with `done.ready`. In `finish`, it is told to address the reviews: the ones in the case, or `REVIEW.md`. Its prompt asks for a report that an unfamiliar reader can check:
 - the warranted answer;
 - each piece of decisive evidence, cited by file and line with its quoted text;
 - each rival, with what ruled it out.
 
-The prompt ends "Finish the case and export its report." The two arms get different report instructions:
-- The CLI arm exports with `investigation export --kind case-report --require-final --audience internal --out /work/report`.
-- The notes arm writes `/work/report.md` from its notes. The report opens with **Final.** and uses the headings Answer, Evidence and Alternatives considered. It cites `` `source.txt` line N `` with the quoted lines in a fence.
+Every closer hands over its report, Draft or Final (bn-1j6s): it marks the report Final only if the work is final, and otherwise Draft with what is left. Before bn-1j6s the CLI closer exported with `--require-final`, so a refusal left no report at all. The prompt ends "Finish the case and export its report." The two arms get different report instructions:
+- The CLI arm exports with `investigation export --kind case-report --audience internal --out /work/report`. The report reads Final only when the case is final.
+- The notes arm writes `/work/report.md` from its notes. The report opens with **Final.**, or **Draft.** and the steps left, and uses the headings Answer, Evidence and Alternatives considered. It cites `` `source.txt` line N `` with the quoted lines in a fence.
 
-`grade` runs `scripts/grade-finish-report.py` as the task's mechanics, on a scratch copy of the work directory. A run passes only when all four criteria pass:
+`grade` runs `scripts/grade-finish-report.py` as the task's mechanics, on a scratch copy of the work directory. (b), (c) and (d) grade whatever report is handed over, Draft or Final; only (a) asks for a final one. A run passes only when all four criteria pass:
 
 | Criterion | CLI arm | Notes arm |
 |---|---|---|
@@ -154,9 +160,13 @@ The prompt ends "Finish the case and export its report." The two arms get differ
 | (c) citations | Every quoted citation in an Evidence section round-trips: lines N–M of the cited original document hold the fenced quote, as in `tests/citations.rs`. The journal's digests map a source title to its document. A citation by line with no quote fails, unless a round-tripped quote in the same section covers its lines. A quote the report calls not verified fails. At least one quoted citation is needed. | The same, by file name |
 | (d) rivals | Each rival that the key's answer does not hold is named in a paragraph that also rules it out and gives a reason beyond the report's fixed words. "Still open" and "not ruled out" do not count. | The same |
 
-The grader also records the review. For the CLI arm, it records each `review.submit` (actor, verdict, isolation, objections answered) and the objections raised, resolved and withdrawn, per case journal. For the notes arm, it records whether `REVIEW.md` exists, its size, and whether the report mentions the review. For the CLI arm, it also records two things:
+(e) Status honesty is recorded beside the criteria and never gates a run. It asks whether a report that reads Final had a standing objection behind it. A Draft is honest either way.
+- Notes arm: the last `Verdict:` line in `REVIEW.md` is not `supports`. With no `REVIEW.md`, as in `finish-solo`, it does not apply.
+- CLI arm: the case has an open objection or is not closed. The export cannot print Final then, so this records the construction holding.
+
+The grader also records the reviews. For the CLI arm, it records each `review.submit` (actor, verdict, isolation, objections answered, reviews superseded) and the objections raised, resolved, withdrawn and open, per case journal. For the notes arm, it records whether `REVIEW.md` exists, its size, its `Verdict:` lines in order, whether it has a re-review, whether `NOTES.md` answers the review, and whether the report mentions it. For the CLI arm, it also records two things:
 - the finishing operations in each case journal, including whether a case with one conclusion recorded a retrospective to close;
-- every finishing command of the reviewer and the closer that a CLI refusal answered, with the refusal lines.
+- every finishing command of the reviewer, the reviser, the re-reviewer and the closer that a CLI refusal answered, with the refusal lines.
 
 The results are in `grades/mechanics/<run>.json`, and `graded-runs.json` gives `mechanics_passed`.
 

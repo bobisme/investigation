@@ -114,7 +114,7 @@
       "required": ["session_id", "role", "status", "interruption", "transcript", "prompt_sha256", "answer_expected", "cost"],
       "properties": {
         "session_id": {"type": "string"},
-        "role": {"enum": ["investigator", "successor", "reviewer", "closer"]},
+        "role": {"enum": ["investigator", "successor", "reviewer", "reviser", "rereviewer", "closer"]},
         "status": {"enum": ["completed", "timed_out", "budget_exhausted", "crashed"]},
         "interruption": {"enum": ["submitted", "marker", "returned", "returned_without_marker", null]},
         "transcript": {"type": "string"},

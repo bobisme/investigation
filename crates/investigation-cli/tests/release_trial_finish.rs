@@ -9,9 +9,10 @@
 //! broken citation, unnamed rival, draft, stale) each fail only their own
 //! criterion; every planned development key grades its reference answers; a
 //! case closed through the binary and exported with `--require-final`
-//! passes; and the harness plans, runs and grades both finishing tasks
-//! (`finish` with a reviewer phase, `finish-solo` without; bn-2ode) on the
-//! stub backend.
+//! passes; a draft is graded on (b)-(d) and its status honesty recorded
+//! (bn-1j6s); and the harness plans, runs and grades both finishing tasks
+//! (`finish` with the review loop, `finish-solo` without; bn-2ode, bn-1j6s)
+//! on the stub backend.
 
 use std::{path::Path, process::Command};
 
@@ -39,7 +40,7 @@ fn the_finishing_grader_reads_both_arms_reports() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(
-        stdout.contains("58 of 58 finishing grader tests passed."),
+        stdout.contains("70 of 70 finishing grader tests passed."),
         "{stdout}"
     );
 }
