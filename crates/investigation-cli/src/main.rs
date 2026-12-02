@@ -1083,6 +1083,12 @@ pub(crate) fn show_pinned(
         let text = view_text::show_full(&view, &text, &next);
         return Ok(Output::success("record_shown", view, text));
     }
+    // The full view prints every recorded field whole; a bounded one says
+    // which title it cut and how to read the whole text (bn-h778).
+    if let Some(line) = views::cut_titles_line(&view, &prefix) {
+        text.push('\n');
+        text.push_str(&line);
+    }
     Ok(Output::success("record_shown", view, text))
 }
 
@@ -1233,6 +1239,14 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
     })?;
     let mut view = view;
     let mut text = view_text::brief(&view);
+    if let Some(line) = views::cut_titles_line(&view, &prefix) {
+        let at = ["\nLimit: ", "\nNext: "]
+            .iter()
+            .filter_map(|marker| text.find(marker))
+            .min()
+            .unwrap_or(text.len());
+        text.insert_str(at, &format!("\n{line}"));
+    }
     if let Some(section) = unretained {
         let at = ["\nLimit: ", "\nNext: "]
             .iter()

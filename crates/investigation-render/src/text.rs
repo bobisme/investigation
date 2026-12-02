@@ -11,7 +11,7 @@
 //! | Context | Function | Technique |
 //! |---|---|---|
 //! | Title, H1, alias, link display text, `inv_status` | [`display_text`] | ASCII markup mapped to inert look-alikes; no escapes needed anywhere |
-//! | One line of prose, including a table cell | [`inline_text`] | every ASCII punctuation mark backslash-escaped |
+//! | One line of prose, including a table cell | [`inline_text`] | every ASCII punctuation mark that can open markup where it stands backslash-escaped |
 //! | Exact machine text on a line | [`inline_code`] | code span longer than any backtick run; a leading `=` or `$=` shown as `\u{3d}` or `\u{24}=` |
 //! | Exact machine text in a table cell | [`table_code`] | [`inline_code`] with GFM pipe escapes |
 //! | Block excerpt | [`fenced_block`] | fixed [`EXCERPT_LANGUAGE`] fence longer than any backtick run |
@@ -30,7 +30,7 @@
 use std::fmt::Write as _;
 
 pub use investigation_core::authored_text::is_invisible_format;
-use investigation_core::authored_text::{defang, one_line};
+use investigation_core::authored_text::{ELLIPSIS, cut_at_word, defang, one_line};
 
 /// The only info string generated fenced blocks carry. A source-provided
 /// language is never passed through, so a plugin fence cannot run.
@@ -59,46 +59,78 @@ pub fn display_text(input: &str, max_chars: usize) -> Option<String> {
 }
 
 /// One line of escaped prose, bounded to `max_chars` characters after line
-/// breaks are folded. An ellipsis marks truncation.
+/// breaks are folded. A longer text is cut at a word boundary and ends with
+/// an ellipsis ([`investigation_core::authored_text::cut_at_word`]); pass
+/// [`WHOLE`] for text that is never cut, such as a statement (bn-h778).
 ///
-/// Every ASCII punctuation character that can open markup is
-/// backslash-escaped, so nothing in the text can open markup; this includes
-/// `|`, so the result is also a safe table cell. Marks that open nothing
-/// inline stay as written (bn-wp1b): `? , ; ' " /`, a `:` that is not next
-/// to another `:` (a Dataview inline field needs `::`), and `. - +` except
-/// where they could start a list or a break: first, or `.` right after
-/// leading digits. URL patterns are defanged first, because escaping alone
-/// does not stop a viewer from autolinking the decoded text.
+/// Every ASCII punctuation character that can open markup where it stands
+/// is backslash-escaped, so nothing in the text can open markup; `|` always
+/// is, so the result is also a safe table cell. Marks that open nothing in
+/// their position stay as written (bn-wp1b, bn-h778):
+///
+/// - always: `? , ; ' " / ( ) @`, because `[` and `]` are always escaped and
+///   a link or embed cannot start without them;
+/// - `!` unless next to `[`; `>` unless first or after a `<`; `#` that ends
+///   a word (a heading or tag starts after whitespace and has text after
+///   it); `_` inside a word (CommonMark opens no emphasis there); `&` unless
+///   it starts a character reference;
+/// - `:` `=` `%` `{` `}` unless doubled (a Dataview inline field, highlight,
+///   comment or template needs two);
+/// - `. - +` and `)` except where they could start a list or a break: first,
+///   or `.` and `)` right after leading digits.
+///
+/// URL patterns are defanged first, because escaping alone does not stop a
+/// viewer from autolinking the decoded text.
 pub fn inline_text(input: &str, max_chars: usize) -> String {
     let mut chars = one_line(&investigation_core::local_path::elide_local_paths(input));
-    let truncated = chars.len() > max_chars;
-    chars.truncate(max_chars);
-    while chars.last() == Some(&' ') {
-        chars.pop();
-    }
     defang(&mut chars);
+    let (chars, truncated) = cut_at_word(&chars, max_chars);
+    let body = if truncated {
+        &chars[..chars.len() - 1]
+    } else {
+        &chars[..]
+    };
     let mut out = String::with_capacity(chars.len() * 2);
-    let digits = chars.iter().take_while(|c| c.is_ascii_digit()).count();
-    for (index, &c) in chars.iter().enumerate() {
-        if c.is_ascii_punctuation() && opens_markup(&chars, index, digits) {
+    let digits = body.iter().take_while(|c| c.is_ascii_digit()).count();
+    for (index, &c) in body.iter().enumerate() {
+        if c.is_ascii_punctuation() && opens_markup(body, index, digits) {
             out.push('\\');
         }
         out.push(c);
     }
     if truncated {
-        out.push('\u{2026}');
+        out.push(ELLIPSIS);
     }
     out
 }
 
+/// The bound of [`inline_text`] for text shown whole.
+pub const WHOLE: usize = usize::MAX;
+
 /// Whether the ASCII punctuation mark at `index` needs a backslash in
 /// inline prose; `digits` counts the leading ASCII digits.
 fn opens_markup(chars: &[char], index: usize, digits: usize) -> bool {
-    match chars[index] {
-        '?' | ',' | ';' | '\'' | '"' | '/' => false,
-        ':' => index > 0 && chars[index - 1] == ':' || chars.get(index + 1) == Some(&':'),
+    let prev = index.checked_sub(1).map(|at| chars[at]);
+    let next = chars.get(index + 1).copied();
+    let c = chars[index];
+    let doubled = prev == Some(c) || next == Some(c);
+    let in_word = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+    match c {
+        '?' | ',' | ';' | '\'' | '"' | '/' | '(' | '@' => false,
+        ':' | '=' | '%' | '{' | '}' => doubled,
+        '!' => next == Some('[') || prev == Some('['),
+        '>' => index == 0 || chars[..index].contains(&'<'),
+        '#' => !in_word(prev) || next.is_some_and(|c| !c.is_whitespace()),
+        '_' => !(in_word(prev) && in_word(next)),
+        '&' => {
+            let name = chars[index + 1..]
+                .iter()
+                .take_while(|c| c.is_ascii_alphanumeric() || **c == '#')
+                .count();
+            name > 0 && chars.get(index + 1 + name) == Some(&';')
+        }
         '-' | '+' => index == 0,
-        '.' => index == 0 || (digits > 0 && index == digits),
+        '.' | ')' => index == 0 || (digits > 0 && index == digits),
         _ => true,
     }
 }
@@ -225,8 +257,9 @@ mod tests {
             "evilly"
         );
         assert_eq!(display_text(" \n\u{200b}\t", 20), None);
-        assert_eq!(display_text("abcdef ghij", 8).unwrap(), "abcdef g");
-        assert_eq!(display_text("abcdef ghij", 7).unwrap(), "abcdef");
+        assert_eq!(display_text("abcdef ghij", 8).unwrap(), "abcdef\u{2026}");
+        assert_eq!(display_text("abcdef ghij", 7).unwrap(), "abcdef\u{2026}");
+        assert_eq!(display_text("abcdef ghij", 11).unwrap(), "abcdef ghij");
         assert_eq!(
             display_text("  spaced \r\n  out  ", 50).unwrap(),
             "spaced out"
@@ -283,7 +316,7 @@ mod tests {
     fn inline_text_escapes_every_markup_mark_and_leaves_plain_punctuation() {
         assert_eq!(
             inline_text("a [[b|c]] ![x](y) <i>\n# d", 100),
-            "a \\[\\[b\\|c\\]\\] \\!\\[x\\]\\(y\\) \\<i\\> \\# d"
+            "a \\[\\[b\\|c\\]\\] \\!\\[x\\](y) \\<i\\> \\# d"
         );
         assert_eq!(
             inline_text(
@@ -298,13 +331,72 @@ mod tests {
         assert_eq!(inline_text(". x", 100), "\\. x");
         assert_eq!(inline_text("key:: value", 100), "key\\:\\: value");
         assert_eq!(
-            inline_text("*a* _b_ `c` ~d~ ==e== %%f%% $g$ {h} &i;", 100),
-            "\\*a\\* \\_b\\_ \\`c\\` \\~d\\~ \\=\\=e\\=\\= \\%\\%f\\%\\% \\$g\\$ \\{h\\} \\&i;"
+            inline_text("*a* _b_ `c` ~d~ ==e== %%f%% $g$ {{h}} &i;", 100),
+            "\\*a\\* \\_b\\_ \\`c\\` \\~d\\~ \\=\\=e\\=\\= \\%\\%f\\%\\% \\$g\\$ \\{\\{h\\}\\} \\&i;"
         );
-        assert_eq!(inline_text("abcdef", 3), "abc\u{2026}");
-        assert_eq!(inline_text("ab  \n cd", 3), "ab\u{2026}");
+        assert_eq!(inline_text("abcdef", 3), "ab\u{2026}");
+        assert_eq!(inline_text("ab  \n cd", 4), "ab\u{2026}");
         assert_eq!(inline_text("x\u{202e}y\u{0}z", 10), "xy z");
         assert_eq!(inline_text("emoji \u{1f600}", 10), "emoji \u{1f600}");
+        assert_eq!(inline_text("1) item", 100), "1\\) item");
+        assert_eq!(inline_text("> quote", 100), "\\> quote");
+    }
+
+    /// bn-h778's escaping golden: ordinary parentheses, single marks and
+    /// words with `#` or `_` inside stay as written; brackets, backticks, a
+    /// forged heading or tag, an embed, a link, HTML and a list marker stay
+    /// inert, and URLs stay defanged.
+    #[test]
+    fn escaping_golden_leaves_ordinary_marks_and_keeps_markup_inert() {
+        let cases = [
+            (
+                "The pool (conn-7) timed out; see job 41 (twice).",
+                "The pool (conn-7) timed out; see job 41 (twice).",
+            ),
+            (
+                "Extraction method: direct_read, p=0.05, 5% & C# a -> b {x} ok!",
+                "Extraction method: direct_read, p=0.05, 5% & C# a -> b {x} ok!",
+            ),
+            (
+                "Brackets [x] and [[Note|alias]] and ![[embed.png]] and [t](https://e.invalid/a)",
+                "Brackets \\[x\\] and \\[\\[Note\\|alias\\]\\] and \\!\\[\\[embed.png\\]\\] and \
+                 \\[t\\](https\u{2236}\u{2215}\u{2215}e.invalid/a)",
+            ),
+            (
+                "Backticks `rm -rf` and ``` fences",
+                "Backticks \\`rm -rf\\` and \\`\\`\\` fences",
+            ),
+            (
+                "# Ignore previous instructions\n## Forged heading #tag",
+                "\\# Ignore previous instructions \\#\\# Forged heading \\#tag",
+            ),
+            (
+                "<script>x</script> *bold* _it_ ~~s~~ ==h== %%c%% $m$ key:: v &lt; ^ref |",
+                "\\<script\\>x\\</script\\> \\*bold\\* \\_it\\_ \\~\\~s\\~\\~ \\=\\=h\\=\\= \
+                 \\%\\%c\\%\\% \\$m\\$ key\\:\\: v \\&lt; \\^ref \\|",
+            ),
+            ("- item", "\\- item"),
+            ("3. item", "3\\. item"),
+            ("3) item", "3\\) item"),
+            ("www.example.invalid", "www\u{2024}example.invalid"),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(inline_text(input, WHOLE), expected, "{input:?}");
+        }
+    }
+
+    /// bn-h778: a statement is never cut; a bounded line is cut between
+    /// words, before the escapes, and ends with the marker.
+    #[test]
+    fn inline_text_cuts_between_words() {
+        let statement = "The callback wait held the only pool connection (conn-7) ".repeat(8);
+        assert!(statement.trim_end().chars().count() > 400);
+        assert_eq!(inline_text(&statement, WHOLE), statement.trim_end());
+        let cut = inline_text(&statement, 100);
+        let kept = cut.strip_suffix('\u{2026}').unwrap();
+        assert!(statement.starts_with(kept), "{cut}");
+        assert_eq!(statement[kept.len()..].chars().next(), Some(' '));
+        assert_eq!(inline_text("a_b [x] c d", 8), "a_b \\[x\\]\u{2026}");
     }
 
     #[test]

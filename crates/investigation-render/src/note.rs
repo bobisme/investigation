@@ -990,8 +990,9 @@ impl<'a> NoteContext<'a> {
 
     fn summary(&self, out: &mut String, record: &Record) -> Result<(), RenderError> {
         let body = &record.body;
+        // The claim is never cut (bn-h778).
         let claim = first_text(body, title_fields(record.header.id.kind()))
-            .map(|text| inline_text(text, SUMMARY_CHARS))
+            .map(|text| inline_text(text, crate::text::WHOLE))
             .or_else(|| self.derived_title(record, &|_| true))
             .unwrap_or_else(|| "not recorded".to_owned());
         let applicability = first_text(body, APPLICABILITY_FIELDS).map_or_else(

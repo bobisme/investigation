@@ -31,7 +31,7 @@ tags:
 |---|---|
 | ID | `art-rq7` |
 | Kind | evidence |
-| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] |
+| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] |
 | Revision | 1 |
 | Accepted at | sequence 30 |
 | Recorded | 2026-11-27T23:12:21.583385488Z by `agent:scenario-d` |

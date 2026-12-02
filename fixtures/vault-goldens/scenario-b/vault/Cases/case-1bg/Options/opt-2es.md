@@ -46,7 +46,7 @@ tags:
 
 - Eligibility: `eligible`
 - Disposition reason: The current production candidate
-- Question: [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] revision 1
+- Question: [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]] revision 1
 - Depends on: nothing recorded
 - Trade-off notes: none recorded
 
@@ -62,7 +62,7 @@ tags:
 
 ### Relies on
 
-- [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] through `question_ref`, citing revision 1; affected by changes to it only
+- [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]] through `question_ref`, citing revision 1; affected by changes to it only
 
 ### Cited by
 

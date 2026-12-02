@@ -82,7 +82,7 @@ Each note of this case at its latest revision, with the time this workspace reco
 | Record | Kind | Revision | Recorded |
 |---|---|---|---|
 | [[Cases/case-1bg/Overview\|Ledgerd p99 after the Marlin 1.9 upgrade]] | case | 2 | `2026-11-28T00:29:06.844820381Z` |
-| [[Cases/case-1bg/Questions/q-2ro\|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] | question | 1 | `2026-11-28T00:28:59.532107572Z` |
+| [[Cases/case-1bg/Questions/q-2ro\|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]] | question | 1 | `2026-11-28T00:28:59.532107572Z` |
 | [[Cases/case-1bg/Questions/q-1xs\|Which monitor health and window conditions must hold before a capture is interpreted?]] | question | 1 | `2026-11-28T00:29:06.340416974Z` |
 | [[Cases/case-1bg/Sources/src-31s\|tidepool-bench run baseline-control envelope]] | source | 1 | `2026-11-28T00:28:59.756789030Z` |
 | [[Cases/case-1bg/Sources/src-11j\|tidepool-bench run baseline-control ./output.json]] | source | 1 | `2026-11-28T00:28:59.756789030Z` |

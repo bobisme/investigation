@@ -37,7 +37,7 @@ tags:
 
 ## Summary
 
-- Claim: Optimization A \(arena reuse\) lowers p99 by a decision-relevant amount on the 1.9 build.
+- Claim: Optimization A (arena reuse) lowers p99 by a decision-relevant amount on the 1.9 build.
 - Applicability: ledgerd-mixed-requests on fixture-host-1
 - Effective state: `current` (recorded lifecycle `proposed`)
 - Caveat: none recorded
@@ -45,7 +45,7 @@ tags:
 ## Standing
 
 - Lifecycle: `proposed`
-- Question: [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] revision 1
+- Question: [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]] revision 1
 - Possible falsifiers:
   - The p99 gap does not appear in comparable interleaved captures.
 - Assumptions: none recorded
@@ -67,7 +67,7 @@ Supporting:
 Inconclusive:
 
 - [[Cases/case-1bg/Assessments/assess-1ps|No improvement was detected, under a failed monitor and a cut-short window.]], `current`: No improvement was detected, under a failed monitor and a cut-short window.; evidence [[Cases/case-1bg/Observations/obs-2xe|Measured 22.6 ms]], [[Cases/case-1bg/Observations/obs-32c|Measured 21.4 ms]]
-- [[Cases/case-1bg/Assessments/assess-1uu|Warm-up (30 s against 5 s) and workload mix differ, so the p99 difference is not attributable to optimization A.]], `current`: Warm-up \(30 s against 5 s\) and workload mix differ, so the p99 difference is not attributable to optimization A.; evidence [[Cases/case-1bg/Observations/obs-24b|Measured 55.3 ms]], [[Cases/case-1bg/Observations/obs-2oz|Measured 40.4 ms]]
+- [[Cases/case-1bg/Assessments/assess-1uu|Warm-up (30 s against 5 s) and workload mix differ, so the p99 difference is not attributable to optimization A.]], `current`: Warm-up (30 s against 5 s) and workload mix differ, so the p99 difference is not attributable to optimization A.; evidence [[Cases/case-1bg/Observations/obs-24b|Measured 55.3 ms]], [[Cases/case-1bg/Observations/obs-2oz|Measured 40.4 ms]]
 
 
 ### Conclusions naming it
@@ -82,7 +82,7 @@ No review of this record is recorded.
 
 ### Relies on
 
-- [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] through `question_ref`, citing revision 1; affected by changes to it only
+- [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]] through `question_ref`, citing revision 1; affected by changes to it only
 
 ### Cited by
 

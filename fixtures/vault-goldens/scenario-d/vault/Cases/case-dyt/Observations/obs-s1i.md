@@ -31,7 +31,7 @@ tags:
 |---|---|
 | ID | `obs-s1i` |
 | Kind | observation |
-| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] |
+| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] |
 | Revision | 1 |
 | Accepted at | sequence 38 |
 | Recorded | 2026-11-27T23:12:22.152142792Z by `agent:scenario-d` |
@@ -62,7 +62,7 @@ No quoted text is recorded. The selector names the exact bytes, which stay in th
 ## Observation limits
 
 - Validity: `valid`
-- Extraction method: Read result\_count from the retained search log
+- Extraction method: Read result_count from the retained search log
 - Evidence kind: `observational`
 - Observed at (claimed): not recorded
 - Limitation: Zero hits for this query in this registry only

@@ -45,7 +45,7 @@ tags:
 ## Standing
 
 - Lifecycle: `proposed`
-- Question: [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] revision 1
+- Question: [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]] revision 1
 - Possible falsifiers:
   - The p99 gap does not appear in comparable interleaved captures.
 - Assumptions: none recorded
@@ -77,7 +77,7 @@ No review of this record is recorded.
 
 ### Relies on
 
-- [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] through `question_ref`, citing revision 1; affected by changes to it only
+- [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]] through `question_ref`, citing revision 1; affected by changes to it only
 
 ### Cited by
 

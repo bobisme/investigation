@@ -1,5 +1,5 @@
 ---
-inv_generation: "gen_349144e731cde6a7dac27b77227ed9fa64a4fe0155bb0bca656c50f287b93c3b"
+inv_generation: "gen_d5e00b50093c6377e0e6af68dc47e41fcd2fe06ce9bce41e4f22b72ee2915dd0"
 ---
 # Start Here
 
@@ -9,12 +9,12 @@ inv_generation: "gen_349144e731cde6a7dac27b77227ed9fa64a4fe0155bb0bca656c50f287b
 
 This vault is a read-only view of the Investigation workspace that contains it. The workspace journal is the record; every note here is projected from one verified snapshot of it, and nothing written in the vault changes it. The notes are plain Markdown with wikilinks, and nothing here needs a community plugin.
 
-- Renderer: `inv.vault-renderer.v31`
+- Renderer: `inv.vault-renderer.v32`
 - View audience: `internal`
 
 ## Projection health
 
-- Generation: `gen_349144e731cde6a7dac27b77227ed9fa64a4fe0155bb0bca656c50f287b93c3b` (the `inv_generation` property of this note)
+- Generation: `gen_d5e00b50093c6377e0e6af68dc47e41fcd2fe06ce9bce41e4f22b72ee2915dd0` (the `inv_generation` property of this note)
 - State: complete. A render publishes this note after every case note, so the notes it links to reflect the case heads listed below.
 - Drift: none identified when this note was written.
 - Each case note names the case head its exact content was rendered at, in `inv_render_sequence` and `inv_snapshot`. A render rewrites only the notes whose content changed, so a note that later commits left unchanged keeps an older sequence than its case's below. While a render runs, notes can briefly mix generations; once it completes, every note is one that render confirmed.
@@ -48,7 +48,7 @@ One case.
   - Case freshness: `stale`
   - Focus: explanation
   - Pending questions (2):
-    - [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]]: `open`
+    - [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]]: `open`
     - [[Cases/case-1bg/Questions/q-1xs|Which monitor health and window conditions must hold before a capture is interpreted?]]: `open`
   - Outstanding reviews (4):
     - [[Cases/case-1bg/Conclusions/concl-sc8|On this workload the marlin-1.9/slab-v2 build's p99 is higher than the marlin-1.8/slab-v1 build's.]]: `review_ready`, awaiting review

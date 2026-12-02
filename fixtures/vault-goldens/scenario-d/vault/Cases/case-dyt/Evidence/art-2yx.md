@@ -31,7 +31,7 @@ tags:
 |---|---|
 | ID | `art-2yx` |
 | Kind | evidence |
-| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] |
+| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] |
 | Revision | 1 |
 | Accepted at | sequence 1 |
 | Recorded | 2026-11-27T23:12:19.329236399Z by `agent:scenario-d` |
@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: text/plain; charset\=utf-8
+- Claim: text/plain; charset=utf-8
 - Applicability: not recorded
 - Effective state: `needs_review` (recorded lifecycle `recorded`)
 - Caveat: `needs_review` because of `withdrawn` at [[Cases/case-dyt/Sources/src-3v7|primary-specification.txt / primary-specification.txt]] revision 3, reached through `source` (1 step)
@@ -53,7 +53,7 @@ tags:
 | Acquisition | [[Cases/case-dyt/Sources/src-3v7\|primary-specification.txt / primary-specification.txt]] revision 1 (current revision 3) |
 | Digest | `sha256:50996abbec8177f12b4d4c7b326a7cdba3e5def484c90315d46890d43168b587` |
 | Size | 692 bytes |
-| Format | text/plain; charset\=utf-8 |
+| Format | text/plain; charset=utf-8 |
 | Availability | `retained` |
 | Integrity | `verified` |
 | Sensitivity | labelled `internal`; effective `internal`, from its own label |

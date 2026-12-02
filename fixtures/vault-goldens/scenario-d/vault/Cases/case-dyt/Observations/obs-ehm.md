@@ -31,7 +31,7 @@ tags:
 |---|---|
 | ID | `obs-ehm` |
 | Kind | observation |
-| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] |
+| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] |
 | Revision | 2 (earlier: 1) |
 | Accepted at | sequence 20 |
 | Recorded | 2026-11-27T23:12:20.874524302Z by `agent:scenario-d` |

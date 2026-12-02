@@ -41,7 +41,10 @@ use crate::{
 /// v1: the §15.4 analysis report (W11.04).
 /// v2 (bn-1sob): every citation names the source file and the lines (or
 /// bytes) its quote occupies, with the quote state in plain words.
-pub const VERSION: &str = "inv.export.analysis-report.v2";
+/// v3 (bn-h778): a title or bounded line is cut between words and ends
+/// with an ellipsis; prose escapes only the marks that can open
+/// markup where they stand, so parentheses and single marks stay bare.
+pub const VERSION: &str = "inv.export.analysis-report.v3";
 
 /// The report's file name.
 pub const FILE: &str = "analysis-report.md";

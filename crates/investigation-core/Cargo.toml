@@ -19,6 +19,7 @@ uuid = { version = "=1.23.1", features = ["v7"] }
 
 [dev-dependencies]
 jsonschema = { version = "=0.28.3", default-features = false }
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
 
 [lints]
 workspace = true

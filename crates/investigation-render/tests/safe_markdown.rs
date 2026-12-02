@@ -208,16 +208,24 @@ fn assert_inert_label(name: &str, label: &str) {
     assert_eq!(autolinkable(label), None, "{name}: {label:?}");
 }
 
-/// Every ASCII punctuation mark in prose that can open markup is
-/// backslash-escaped (bn-wp1b): only `? , ; ' " /`, a `:` not next to
-/// another `:`, and `. - +` past the start (a `.` not right after leading
-/// digits) may stand bare.
+/// Every ASCII punctuation mark in prose that can open markup where it
+/// stands is backslash-escaped (bn-wp1b, bn-h778): only `? , ; ' " / ( @`,
+/// `: = % { }` not doubled, `!` not next to `[`, `>` past the start and
+/// any `<`, `#` that ends a word, `_` inside a word, `&` that starts no
+/// character reference, and `. - + )` past the start (a `.` or `)` not right after leading digits)
+/// may stand bare. `[`, `]`, `|`, `` ` ``, `*`, `<`, `\`, `$`, `^` and `~`
+/// never do, so no bare mark can open a link, embed, code span, emphasis,
+/// HTML, math, block reference or table cell.
 fn assert_escaped_prose(name: &str, prose: &str) {
     let plain = unescape(prose);
     let source: Vec<char> = plain.chars().collect();
     let digits = source.iter().take_while(|c| c.is_ascii_digit()).count();
+    let in_word = |at: Option<usize>| {
+        at.and_then(|at| source.get(at))
+            .is_some_and(|c| c.is_alphanumeric())
+    };
     let mut chars = prose.chars();
-    let mut at = 0;
+    let mut at: usize = 0;
     while let Some(c) = chars.next() {
         if c == '\\' {
             let next = chars.next();
@@ -226,11 +234,18 @@ fn assert_escaped_prose(name: &str, prose: &str) {
                 "{name}: dangling backslash in {prose:?}"
             );
         } else {
+            let prev = at.checked_sub(1).map(|at| source[at]);
+            let next = source.get(at + 1).copied();
             let bare = match c {
-                '?' | ',' | ';' | '\'' | '"' | '/' => true,
-                ':' => !(at > 0 && source[at - 1] == ':' || source.get(at + 1) == Some(&':')),
+                '?' | ',' | ';' | '\'' | '"' | '/' | '(' | '@' => true,
+                ':' | '=' | '%' | '{' | '}' => prev != Some(c) && next != Some(c),
+                '!' => prev != Some('[') && next != Some('['),
+                '>' => at > 0 && !source[..at].contains(&'<'),
+                '#' => in_word(at.checked_sub(1)) && next.is_none_or(char::is_whitespace),
+                '_' => in_word(at.checked_sub(1)) && in_word(Some(at + 1)),
+                '&' => !starts_reference(&source, at),
                 '-' | '+' => at > 0,
-                '.' => at > 0 && !(digits > 0 && at == digits),
+                '.' | ')' => at > 0 && !(digits > 0 && at == digits),
                 _ => false,
             };
             assert!(
@@ -548,7 +563,7 @@ fn submit(store: &mut Store, key: &str, case_id: Option<Id>, operation: Value) -
 /// Unescaped Obsidian syntax in `source` outside code, if any.
 fn obsidian_syntax(source: &str) -> Option<String> {
     let chars: Vec<char> = source.chars().collect();
-    let mut at = 0;
+    let mut at: usize = 0;
     while at < chars.len() {
         let c = chars[at];
         if c == '\\' {

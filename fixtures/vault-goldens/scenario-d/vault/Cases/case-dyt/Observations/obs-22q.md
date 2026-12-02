@@ -31,7 +31,7 @@ tags:
 |---|---|
 | ID | `obs-22q` |
 | Kind | observation |
-| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] |
+| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] |
 | Revision | 1 |
 | Accepted at | sequence 14 |
 | Recorded | 2026-11-27T23:12:20.576861862Z by `agent:scenario-d` |
@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: Affected edition: Edition 3.1 \(firmware builds numbered 3.1.x\).
+- Claim: Affected edition: Edition 3.1 (firmware builds numbered 3.1.x).
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `active`)
 - Caveat: none recorded

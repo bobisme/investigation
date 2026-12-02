@@ -201,8 +201,8 @@ fn assert_shape(plan: &ExportPlan, label: &str) {
     assert_eq!(
         plan.manifest().versions.renderer,
         match plan.kind().name {
-            "case-report" => "inv.export.case-report.v7",
-            _ => "inv.export.analysis-report.v2",
+            "case-report" => "inv.export.case-report.v8",
+            _ => "inv.export.analysis-report.v3",
         }
     );
     // Confidence and likelihood never share a line, let alone a sentence.
@@ -476,7 +476,7 @@ fn scenario_a_analysis_report_contains_every_required_element() {
     let conditions = main.split("## Reproduction conditions").nth(1).unwrap();
     assert!(conditions.contains("`inq-w5d`"));
     assert!(conditions.contains("- Run environment: Unaligned wall clock (runs `run-23h`)"));
-    assert!(conditions.contains("- Variable changed: release\\_before\\_await (runs "));
+    assert!(conditions.contains("- Variable changed: release_before_await (runs "));
     let baselines = main.split("## Baselines").nth(1).unwrap();
     assert!(baselines.contains(
         "- `obs-1yi` Measured 28007 ms: baseline of the causal \
@@ -495,7 +495,7 @@ fn scenario_a_analysis_report_contains_every_required_element() {
         assert!(invalid.contains(element), "{element}\n{invalid}");
     }
     let treatment = block(runs, "- `run-1oe`");
-    assert!(treatment.contains("  - Variables changed: release\\_before\\_await"));
+    assert!(treatment.contains("  - Variables changed: release_before_await"));
     assert!(treatment.contains("    - `obs-aav` Measured 102 ms"));
     let uncertainty = main.split("## Uncertainty").nth(1).unwrap();
     assert!(uncertainty.contains("`run-23h`"));
@@ -1248,9 +1248,7 @@ fn scenario_b_analysis_report_shows_its_recorded_measurement_evidence() {
 
     let conditions = section("Reproduction conditions");
     assert!(conditions.contains("- Variable changed: allocator (runs "));
-    assert!(conditions.contains(&format!(
-        "- Variable changed: debug\\_logging (runs {debug})"
-    )));
+    assert!(conditions.contains(&format!("- Variable changed: debug_logging (runs {debug})")));
 
     // Baselines: the controls, never a capture whose observations record a
     // changed variable.
@@ -1344,7 +1342,7 @@ fn scenario_b_case_report_contains_every_required_element() {
         "{logged}"
     );
     assert!(
-        logged.contains("  - Variables changed: runtime; allocator; revision; debug\\_logging"),
+        logged.contains("  - Variables changed: runtime; allocator; revision; debug_logging"),
         "{logged}"
     );
     let decisions = main.split("## Decisions\n").nth(1).unwrap();

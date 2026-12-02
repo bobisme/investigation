@@ -47,7 +47,7 @@ tags:
 - Mode: `confirmatory`; lifecycle `frozen`: the plan was fixed before its results and cannot be edited
 - Purpose: Decide whether the regression is repeatable and whether it follows the allocator.
 - Method: Three interleaved repeat pairs, then the allocator alone reverted on marlin-1.9.
-- Question: [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] revision 1
+- Question: [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]] revision 1
 - Plan digest: `sha256:4e578d63fdd0b981c5b3c020f5993688b48e2083d362889ab6d6a3545b90f04a`
 - Desired observations:
   - p99 per capture with its sample count and attempt counts
@@ -83,7 +83,7 @@ No run is recorded under this plan.
 - [[Cases/case-1bg/Hypotheses/hyp-2y9|The slab-v2 allocator change raises Ledgerd p99 on this workload.]] through `inquiry.confirmatory.predictions.rival_ref`, citing revision 1; affected by changes to it only
 - [[Cases/case-1bg/Hypotheses/hyp-2uh|A Marlin 1.9 change other than the allocator raises p99 on this workload.]] through `inquiry.confirmatory.predictions.rival_ref`, citing revision 1; affected by changes to it only
 - [[Cases/case-1bg/Hypotheses/hyp-3ej|Optimization A (arena reuse) lowers p99 by a decision-relevant amount on the 1.9 build.]] through `inquiry.confirmatory.predictions.rival_ref`, citing revision 1; affected by changes to it only
-- [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] through `question_ref`, citing revision 1; affected by changes to it only
+- [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]] through `question_ref`, citing revision 1; affected by changes to it only
 
 ### Cited by
 

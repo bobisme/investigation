@@ -66,8 +66,8 @@ tags:
 
 Advisory, rule version `measurement-flags.v1`: a flag never blocks recording or changes validity.
 
-- `measurement.flat_samples`: The raw samples are a flat array without repetition level \(build, process, iteration\) or acquisition order, so they are unable to support a variance analysis across repetition levels.
-- `measurement.closed_loop_without_intended_send_timing`: Load came from a closed-loop generator and durations are not measured from the intended send time. New work waited for earlier work, so a stall delays sending and drops out of the measurement \(coordinated omission\); tail claims from it are flagged.
+- `measurement.flat_samples`: The raw samples are a flat array without repetition level (build, process, iteration) or acquisition order, so they are unable to support a variance analysis across repetition levels.
+- `measurement.closed_loop_without_intended_send_timing`: Load came from a closed-loop generator and durations are not measured from the intended send time. New work waited for earlier work, so a stall delays sending and drops out of the measurement (coordinated omission); tail claims from it are flagged.
 
 ## Reviews and objections
 

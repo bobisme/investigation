@@ -31,7 +31,7 @@ tags:
 |---|---|
 | ID | `rev-9c5` |
 | Kind | review |
-| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] |
+| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] |
 | Revision | 1 |
 | Accepted at | sequence 51 |
 | Recorded | 2026-11-27T23:12:24.022100304Z by `agent:scenario-d-reviewer` |
@@ -50,7 +50,7 @@ tags:
 ## Review
 
 - Kind: `blindspot`; freshness at this snapshot `current`
-- Subject: [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with th]] revision 3
+- Subject: [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with…]] revision 3
 - Verdict: `gaps_identified`
 - Status: `submitted`
 - Method: Read each audit finding against the cited passages and their origins.
@@ -59,22 +59,22 @@ tags:
 - Audited snapshot: sequence 50, head `sha256:02e26df52d261e90f94f08811a6722345fdf4cfc40c5fe6d75f02bd86c5c8fea`
 - Scope examined: The validated conclusion, the passages it cites and the searches behind the absence claim.
 - Checks considered:
-  - case.collection\_without\_consequence
-  - case.material\_closure\_without\_current\_retrospective
-  - case.ready\_to\_close\_without\_retrospective
-  - causal.failure\_only\_selection
-  - causal.observational\_only\_support
-  - closure.answered\_without\_current\_conclusion
-  - comparability.environment\_differs
-  - comparison.unit\_mismatch
-  - conclusion.causal\_claim\_without\_rival\_account
-  - conclusion.known\_outcome\_reuse\_as\_prospective
-  - conclusion.support\_not\_assessed\_against\_rival
-  - criterion.hard\_unmeasured
-  - criterion.weight\_without\_range
-  - decision.accepted\_with\_unresolved\_hard\_cell
-  - decision.preference\_without\_tradeoff
-  - empirical.confirmatory\_basis\_incomplete
+  - case.collection_without_consequence
+  - case.material_closure_without_current_retrospective
+  - case.ready_to_close_without_retrospective
+  - causal.failure_only_selection
+  - causal.observational_only_support
+  - closure.answered_without_current_conclusion
+  - comparability.environment_differs
+  - comparison.unit_mismatch
+  - conclusion.causal_claim_without_rival_account
+  - conclusion.known_outcome_reuse_as_prospective
+  - conclusion.support_not_assessed_against_rival
+  - criterion.hard_unmeasured
+  - criterion.weight_without_range
+  - decision.accepted_with_unresolved_hard_cell
+  - decision.preference_without_tradeoff
+  - empirical.confirmatory_basis_incomplete
   - and 17 more
 - Gaps identified:
   - No measurement on a build of the named edition backs the documented limit.
@@ -98,7 +98,7 @@ Zero gaps means none was identified within the examined scope, not that none exi
 
 ### Relies on
 
-- [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with th]] through `subject_ref`, citing revision 3; affected by changes to it only
+- [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with…]] through `subject_ref`, citing revision 3; affected by changes to it only
 - [[Cases/case-dyt/Sources/src-3v7|primary-specification.txt / primary-specification.txt]] through `read_set`, citing revision 3; inherits its freshness
 - [[Cases/case-dyt/Evidence/art-2yx|text/plain; charset=utf-8]] through `read_set`, citing revision 1; inherits its freshness
 - [[Cases/case-dyt/Observations/obs-3hn|the relay accepts a maximum unacknowledged frame window of 64 frames]] through `read_set`, citing revision 2; inherits its freshness

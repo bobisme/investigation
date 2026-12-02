@@ -319,7 +319,7 @@ mod tests {
     fn title_is_bounded_and_safe() {
         assert_eq!(
             display_title("# Hello\n<script>", 10),
-            "\u{ff03} Hello \u{2039}s"
+            "\u{ff03} Hello\u{2026}"
         );
     }
     #[test]

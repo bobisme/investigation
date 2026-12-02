@@ -38,7 +38,7 @@ investigation --workspace ./demo-case brief --level compact
 case-2n1  active / needs_review  snapshot 51  level compact
 ...
 outcomes  shown 2
-concl-1ph  validated / current  trust untrusted_external  confidence low  revision 3  title [authored_data]: "conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with the article bench test as separate, limite"
+concl-1ph  validated / current  trust untrusted_external  confidence low  revision 3  title [authored_data]: "conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with the article bench test as separate…"
   caveat [authored_data]: "erratum applicability tied to edition"
 ...
 concl-2uw  candidate / current  trust untrusted_external  confidence not_assessed  revision 1  title [authored_data]: "No further erratum exists."

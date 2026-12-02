@@ -50,7 +50,10 @@ use crate::{
 /// Output format of this kind.
 /// v2 (bn-1vg8): a step or lesson citing a record this snapshot does not
 /// hold is left out like one citing a withheld record, and reported.
-pub const VERSION: &str = "inv.export.method-retrospective.v2";
+/// v3 (bn-h778): a title or bounded line is cut between words and ends
+/// with an ellipsis; prose escapes only the marks that can open
+/// markup where they stand, so parentheses and single marks stay bare.
+pub const VERSION: &str = "inv.export.method-retrospective.v3";
 
 /// The file's name.
 pub const FILE: &str = "method-retrospective.md";

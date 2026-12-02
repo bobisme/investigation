@@ -48,7 +48,7 @@ tags:
 
 - Effective disposition: `proposed` (recorded lifecycle `proposed`)
 - Chosen option: [[Cases/case-1bg/Options/opt-2es|Keep the Marlin 1.9 build with slab-v2]] revision 2
-- Question: [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] revision 1
+- Question: [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]] revision 1
 - Strongest outstanding objection: none open on this record or its basis
 - Accepting review: none; this decision is not accepted
 - Compared alternatives:
@@ -90,9 +90,9 @@ Pareto status (advisory and weight-free; unknown, stale, subjective or missing c
 
 Advisory, rule version `measurement-flags.v1`: a flag never blocks recording or changes validity.
 
-- `measurement.quantile_below_order_statistic_bound`: The 0.99 quantile rests on 95 recorded samples. A distribution-free 95\% order-statistic upper bound on it needs at least 299 samples \(the smallest n with level\^n \<\= 0.05\), so this count cannot support one. This is arithmetic on the recorded count, not a universal sample floor.
-- `measurement.flat_samples`: The raw samples are a flat array without repetition level \(build, process, iteration\) or acquisition order, so they are unable to support a variance analysis across repetition levels.
-- `measurement.completion_only_statistic`: The 0.99 quantile is computed over completed attempts only. Recorded attempts: started 100, observed 95, timed\_out 5, excluded 0. A criterion over all attempts cannot be satisfied from a completion-only statistic.
+- `measurement.quantile_below_order_statistic_bound`: The 0.99 quantile rests on 95 recorded samples. A distribution-free 95% order-statistic upper bound on it needs at least 299 samples (the smallest n with level\^n \<= 0.05), so this count cannot support one. This is arithmetic on the recorded count, not a universal sample floor.
+- `measurement.flat_samples`: The raw samples are a flat array without repetition level (build, process, iteration) or acquisition order, so they are unable to support a variance analysis across repetition levels.
+- `measurement.completion_only_statistic`: The 0.99 quantile is computed over completed attempts only. Recorded attempts: started 100, observed 95, timed_out 5, excluded 0. A criterion over all attempts cannot be satisfied from a completion-only statistic.
 
 ## Reviews and objections
 
@@ -106,7 +106,7 @@ Each review is judged at this snapshot. A `stale` review no longer covers the cu
 ### Relies on
 
 - [[Cases/case-1bg/Options/opt-2es|Keep the Marlin 1.9 build with slab-v2]] through `choice.option_ref`, citing revision 2; inherits its freshness
-- [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] through `question_ref`, citing revision 1; affected by changes to it only
+- [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]] through `question_ref`, citing revision 1; affected by changes to it only
 - [[Cases/case-1bg/Options/opt-2es|Keep the Marlin 1.9 build with slab-v2]] through `compared_alternatives`, citing revision 2; inherits its freshness
 - [[Cases/case-1bg/Comparisons/cmp-1xu|Keep the Marlin 1.9 build with slab-v2 against 99% of started requests complete within 25 ms]] through `comparison_refs`, citing revision 1 (current revision 2); inherits its freshness
 - [[Cases/case-1bg/Observations/obs-rm9|Measured 10.0 ms]] through `evidence_refs`, citing revision 2; inherits its freshness
@@ -121,5 +121,5 @@ This record cites no evidence selector.
 
 ## Next action or blocker
 
-- Gap `stale_due_to_revision`: Effective freshness is proposed / needs\_review: material revision: cmp-1xu r2 via dec-1mi comparison\_refs. Suggested operation: `decision.propose`. Rule `freshness.needs_review`.
+- Gap `stale_due_to_revision`: Effective freshness is proposed / needs_review: material revision: cmp-1xu r2 via dec-1mi comparison_refs. Suggested operation: `decision.propose`. Rule `freshness.needs_review`.
 - Blocker: the effective state is `needs_review`; review the caveats above before relying on this record.

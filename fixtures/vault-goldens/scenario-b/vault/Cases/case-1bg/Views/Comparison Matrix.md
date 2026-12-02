@@ -22,7 +22,7 @@ One option-by-criterion table per question, the same one its question and decisi
 
 ## Question 1
 
-[[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]]
+[[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]]
 
 ### Option-by-criterion comparison
 

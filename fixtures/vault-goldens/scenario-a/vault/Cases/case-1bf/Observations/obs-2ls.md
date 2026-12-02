@@ -65,7 +65,7 @@ No quoted text is recorded. The selector names the exact bytes, which stay in th
 - Extraction method: Read the reported timeout count.
 - Evidence kind: `interventional`
 - Observed at (claimed): not recorded
-- Variable changed: bypass\_scheduler
+- Variable changed: bypass_scheduler
 - Limitation: Synthetic workload only.
 
 ## Evidentiary use

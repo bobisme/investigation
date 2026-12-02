@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: text/plain; charset\=utf-8
+- Claim: text/plain; charset=utf-8
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -53,7 +53,7 @@ tags:
 | Acquisition | [[Cases/case-19v/Sources/src-1oo\|recovery-tests.json]] revision 1 |
 | Digest | `sha256:2776cd47aa5a62830f99384a831498edce56fbccff15c4839efd4f0fc4e8565c` |
 | Size | 1281 bytes |
-| Format | text/plain; charset\=utf-8 |
+| Format | text/plain; charset=utf-8 |
 | Availability | `retained` |
 | Integrity | `verified` |
 | Sensitivity | labelled `internal`; effective `internal`, from its own label |

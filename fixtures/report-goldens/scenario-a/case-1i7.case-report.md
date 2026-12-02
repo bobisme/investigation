@@ -10,7 +10,7 @@
 | Case | `case-1i7` |
 | Snapshot | sequence 2, head `sha256:2fadd50fbeffa450363411b92be812230b44db2a6188c3a3705ae1741ca20c04` |
 | Audience | `internal` |
-| Renderer | `inv.export.case-report.v7` |
+| Renderer | `inv.export.case-report.v8` |
 
 ## Status and outcome
 

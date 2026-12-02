@@ -1,5 +1,5 @@
 ---
-inv_generation: "gen_fad0a911d7ed07b23072a9cb4708cc455c68b2c386d08a0fc3c3eadd5b9c034b"
+inv_generation: "gen_9a56548c69be52e6c1be5738bb0e21ea4bddcd31bf67d5f2450ec8ec6c984225"
 ---
 # Start Here
 
@@ -9,12 +9,12 @@ inv_generation: "gen_fad0a911d7ed07b23072a9cb4708cc455c68b2c386d08a0fc3c3eadd5b9
 
 This vault is a read-only view of the Investigation workspace that contains it. The workspace journal is the record; every note here is projected from one verified snapshot of it, and nothing written in the vault changes it. The notes are plain Markdown with wikilinks, and nothing here needs a community plugin.
 
-- Renderer: `inv.vault-renderer.v31`
+- Renderer: `inv.vault-renderer.v32`
 - View audience: `internal`
 
 ## Projection health
 
-- Generation: `gen_fad0a911d7ed07b23072a9cb4708cc455c68b2c386d08a0fc3c3eadd5b9c034b` (the `inv_generation` property of this note)
+- Generation: `gen_9a56548c69be52e6c1be5738bb0e21ea4bddcd31bf67d5f2450ec8ec6c984225` (the `inv_generation` property of this note)
 - State: complete. A render publishes this note after every case note, so the notes it links to reflect the case heads listed below.
 - Drift: none identified when this note was written.
 - Each case note names the case head its exact content was rendered at, in `inv_render_sequence` and `inv_snapshot`. A render rewrites only the notes whose content changed, so a note that later commits left unchanged keeps an older sequence than its case's below. While a render runs, notes can briefly mix generations; once it completes, every note is one that render confirmed.
@@ -41,10 +41,10 @@ Run the commands listed under each case in a terminal, in the workspace folder (
 
 One case.
 
-- [[Cases/case-dyt/Overview|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]]
+- [[Cases/case-dyt/Overview|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]]
   - Case ID: `case-dyt`
   - Last committed snapshot: sequence 52, head `sha256:8c49e74a16bc39d3aea62216e698a0a26767aa66798fba8e9a643e7cb5d53b64`
-  - Current answer: [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with th]], effective `validated`
+  - Current answer: [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with…]], effective `validated`
   - Case freshness: `stale`
   - Focus: explanation
   - Pending questions (1):

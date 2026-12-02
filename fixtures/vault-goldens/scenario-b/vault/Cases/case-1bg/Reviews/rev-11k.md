@@ -87,7 +87,7 @@ tags:
 ### Relies on
 
 - [[Cases/case-1bg/Decisions/dec-1mi|Chosen option: Keep the Marlin 1.9 build with slab-v2]] through `subject_ref`, citing revision 1; affected by changes to it only
-- [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] through `read_set`, citing revision 1; inherits its freshness
+- [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]] through `read_set`, citing revision 1; inherits its freshness
 - [[Cases/case-1bg/Sources/src-2du|tidepool-bench run missing-outcome-timeout-capture envelope]] through `read_set`, citing revision 1; inherits its freshness
 - [[Cases/case-1bg/Sources/src-4rc|tidepool-bench run missing-outcome-timeout-capture ./output.json]] through `read_set`, citing revision 1; inherits its freshness
 - [[Cases/case-1bg/Evidence/art-22k|application/json]] through `read_set`, citing revision 1; inherits its freshness

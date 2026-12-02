@@ -27,7 +27,7 @@ tags:
 |---|---|
 | ID | `assess-19v` |
 | Kind | assessment |
-| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] |
+| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] |
 | Revision | 1 |
 | Accepted at | sequence 23 |
 | Recorded | 2026-11-27T23:12:20.981669079Z by `agent:scenario-d` |
@@ -67,7 +67,7 @@ tags:
 
 ### Cited by
 
-- [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with th]] through `contradiction_refs`, citing revision 1
+- [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with…]] through `contradiction_refs`, citing revision 1
 - [[Cases/case-dyt/Reviews/rev-30n|Re-read every cited passage against its retained source and check which edition the erratum names.]] through `read_set`, citing revision 1
 - [[Cases/case-dyt/Retrospectives/retro-g37|Retrospective at sequence 51]] through `read_set`, citing revision 1
 - [[Cases/case-dyt/Reviews/rev-9c5|Read each audit finding against the cited passages and their origins.]] names it in `gap_dispositions.audited_subject_refs`, revision 1
@@ -78,5 +78,5 @@ This record cites no evidence selector.
 
 ## Next action or blocker
 
-- Gap `stale_due_to_revision`: Effective freshness is current / needs\_review: withdrawn: src-3v7 r3 via assess-19v evidence\_refs -\> obs-gwp basis.artifact\_ref -\> art-2yx source. Suggested operation: `assessment.supersede`. Rule `freshness.needs_review`.
+- Gap `stale_due_to_revision`: Effective freshness is current / needs_review: withdrawn: src-3v7 r3 via assess-19v evidence_refs -> obs-gwp basis.artifact_ref -> art-2yx source. Suggested operation: `assessment.supersede`. Rule `freshness.needs_review`.
 - Blocker: the effective state is `needs_review`; review the caveats above before relying on this record.

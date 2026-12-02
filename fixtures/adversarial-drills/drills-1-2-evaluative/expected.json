@@ -58,7 +58,7 @@
     "untouched_subject": "The dedicated broker had the lowest enqueue p99 in the trials.",
     "change": "criterion.amend of Recovery time to at most 100 seconds",
     "freshness_after": "proposed / needs_review",
-    "summary": "Retest recovery if the threshold changes A maintainable queue",
+    "summary": "Retest recovery if the threshold changes. A maintainable queue",
     "search_term": "conditions",
     "overview_reason": "`needs_review` because of `material_revision` at",
     "evidence_excerpt": "database queue: recovery p95 110 s over 30 trials",

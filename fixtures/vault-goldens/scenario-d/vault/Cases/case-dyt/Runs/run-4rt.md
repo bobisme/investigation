@@ -26,7 +26,7 @@ tags:
 |---|---|
 | ID | `run-4rt` |
 | Kind | run |
-| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] |
+| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] |
 | Revision | 1 |
 | Accepted at | sequence 32 |
 | Recorded | 2026-11-27T23:12:21.733145650Z by `agent:scenario-d` |

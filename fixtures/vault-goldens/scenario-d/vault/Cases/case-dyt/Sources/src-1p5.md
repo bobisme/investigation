@@ -29,7 +29,7 @@ tags:
 |---|---|
 | ID | `src-1p5` |
 | Kind | source |
-| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] |
+| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] |
 | Revision | 2 (earlier: 1) |
 | Accepted at | sequence 25 |
 | Recorded | 2026-11-27T23:12:21.163000419Z by `agent:scenario-d` |

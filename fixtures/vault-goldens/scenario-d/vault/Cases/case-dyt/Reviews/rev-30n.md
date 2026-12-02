@@ -31,7 +31,7 @@ tags:
 |---|---|
 | ID | `rev-30n` |
 | Kind | review |
-| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] |
+| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] |
 | Revision | 1 |
 | Accepted at | sequence 48 |
 | Recorded | 2026-11-27T23:12:22.791835411Z by `agent:scenario-d-reviewer` |
@@ -50,7 +50,7 @@ tags:
 ## Review
 
 - Kind: `validation`; freshness at this snapshot `current`
-- Subject: [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with th]] revision 2 (current revision 3)
+- Subject: [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with…]] revision 2 (current revision 3)
   - The subject is now at revision 3; see the freshness above for whether that change matters.
 - Verdict: `supports`
 - Status: `submitted`
@@ -84,8 +84,8 @@ tags:
 
 ### Relies on
 
-- [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with th]] through `subject_ref`, citing revision 2 (current revision 3); affected by changes to it only
-- [[Cases/case-dyt/Questions/q-1w5|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] through `read_set`, citing revision 1 (current revision 2); inherits its freshness
+- [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with…]] through `subject_ref`, citing revision 2 (current revision 3); affected by changes to it only
+- [[Cases/case-dyt/Questions/q-1w5|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] through `read_set`, citing revision 1 (current revision 2); inherits its freshness
 - [[Cases/case-dyt/Sources/src-1p5|blog-post.txt / blog-post.txt]] through `read_set`, citing revision 2; inherits its freshness
 - [[Cases/case-dyt/Sources/src-2lw|first-party-erratum.txt / first-party-erratum.txt]] through `read_set`, citing revision 2; inherits its freshness
 - [[Cases/case-dyt/Sources/src-3ae|trade-article.txt / trade-article.txt]] through `read_set`, citing revision 2; inherits its freshness
@@ -115,7 +115,7 @@ tags:
 
 ### Cited by
 
-- [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with th]] through `review_ref`, citing revision 1
+- [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with…]] through `review_ref`, citing revision 1
 
 ## Evidence selectors
 

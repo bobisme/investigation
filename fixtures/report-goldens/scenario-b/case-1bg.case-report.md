@@ -10,7 +10,7 @@
 | Case | `case-1bg` |
 | Snapshot | sequence 76, head `sha256:d65c0391e0461aa8fc98f61dfa35405cdef53244f4dca043300e812bd2a6866c` |
 | Audience | `internal` |
-| Renderer | `inv.export.case-report.v7` |
+| Renderer | `inv.export.case-report.v8` |
 
 ## Status and outcome
 
@@ -19,14 +19,14 @@
 - Closure reason: A regression is shown for this workload; its cause and optimization A's effect are unresolved.
 - Reopen condition: Run the frozen confirmatory repeat plan with the allocator reverted alone.
 - Unresolved at closure:
-  - `q-2ro` revision 1: After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression; status `open`
+  - `q-2ro` revision 1: After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…; status `open`
 
 ## Objective
 
 - Objective: Decide whether the allocator change regressed p99 and whether optimization A improves it
 - Decision relevance: Whether to keep slab-v2 and ship arena reuse on this workload
 - Mode: `explain`
-- `q-2ro` After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression: status `open`
+- `q-2ro` After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…: status `open`
 - `q-1xs` Which monitor health and window conditions must hold before a capture is interpreted?: status `open`
 
 ## Methods
@@ -98,13 +98,13 @@ Each observation is cited by its source file and the lines its quote occupies (o
   - Cites `tidepool-bench run baseline-treatment-debug-logging ./output.json` the whole file (no quote; selector verified); artifact `art-211` revision 1 of source `src-2cf` revision 1
   - No quoted text is recorded; the citation names the exact bytes.
   - Extraction method: Producer-reported nearest-rank p99 of the retained capture, checked against the retained samples
-  - Variables changed: runtime; allocator; revision; debug\_logging
+  - Variables changed: runtime; allocator; revision; debug_logging
   - Limitation: Single synthetic workload; not a production profile.
   - Limitation: Debug logging enabled during capture.
   - Measurement validity: effective `invalid` (recorded with the observation `unknown`)
     - Judgment `invalid` by `agent:scenario-b`
       - Rationale: Debug logging was switched on for this capture only, so the instrumentation differs from every run it would be compared with.
-      - Limit: measurement.instrumentation\_changed: debug logging enabled during capture
+      - Limit: measurement.instrumentation_changed: debug logging enabled during capture
   - From run:
     - `run-27r` revision 1: treatment-debug-logging latency capture
 - `obs-2oz` Measured 40.4 ms: validity `unknown`, evidence kind `interventional`; status `active`
@@ -130,8 +130,8 @@ Each observation is cited by its source file and the lines its quote occupies (o
   - Measurement validity: effective `invalid` (recorded with the observation `unknown`)
     - Judgment `invalid` by `agent:scenario-b`
       - Rationale: The monitor failed its self-check and the capture stopped early, so the instrument did not measure the planned window.
-      - Limit: fixture.monitor\_self\_check\_failed: the producer's monitor-self-check control reported a failure
-      - Limit: fixture.observation\_window\_below\_intended: the recorded window 8 s is below the intended 300 s
+      - Limit: fixture.monitor_self_check_failed: the producer's monitor-self-check control reported a failure
+      - Limit: fixture.observation_window_below_intended: the recorded window 8 s is below the intended 300 s
   - From run:
     - `run-1a1` revision 1: control-short latency capture
 - `obs-32c` Measured 21.4 ms: validity `unknown`, evidence kind `interventional`; status `active`
@@ -145,8 +145,8 @@ Each observation is cited by its source file and the lines its quote occupies (o
   - Measurement validity: effective `invalid` (recorded with the observation `unknown`)
     - Judgment `invalid` by `agent:scenario-b`
       - Rationale: The monitor failed its self-check and the capture stopped early, so the instrument did not measure the planned window.
-      - Limit: fixture.monitor\_self\_check\_failed: the producer's monitor-self-check control reported a failure
-      - Limit: fixture.observation\_window\_below\_intended: the recorded window 8 s is below the intended 300 s
+      - Limit: fixture.monitor_self_check_failed: the producer's monitor-self-check control reported a failure
+      - Limit: fixture.observation_window_below_intended: the recorded window 8 s is below the intended 300 s
   - From run:
     - `run-28s` revision 1: optimization-a-short latency capture
 - `obs-306` Measured 49.1 ms: validity `unknown`, evidence kind `observational`; status `active`
@@ -265,7 +265,7 @@ Each observation is cited by its source file and the lines its quote occupies (o
   - `assess-1ps` No improvement was detected, under a failed monitor and a cut-short window.: assessment, relation `inconclusive`; effective `current` (recorded `current`): No improvement was detected, under a failed monitor and a cut-short window.
   - `assess-3o5` Read the supplied interval against the frozen margin.: assessment, relation `supports`; effective `current` (recorded `current`): Read the supplied interval against the frozen margin.
   - `assess-3lb` Read the supplied interval against the frozen margin.: assessment, relation `supports`; effective `current` (recorded `current`): Read the supplied interval against the frozen margin.
-  - `assess-1uu` Warm-up (30 s against 5 s) and workload mix differ, so the p99 difference is not attributable to optimization A.: assessment, relation `inconclusive`; effective `current` (recorded `current`): Warm-up \(30 s against 5 s\) and workload mix differ, so the p99 difference is not attributable to optimization A.
+  - `assess-1uu` Warm-up (30 s against 5 s) and workload mix differ, so the p99 difference is not attributable to optimization A.: assessment, relation `inconclusive`; effective `current` (recorded `current`): Warm-up (30 s against 5 s) and workload mix differ, so the p99 difference is not attributable to optimization A.
 - `opt-2es` Keep the Marlin 1.9 build with slab-v2: option; status `eligible`
 
 ## Supported conclusions
@@ -396,7 +396,7 @@ A decision records a choice. Accepting it never makes it a validated empirical c
 ## Open issues
 
 - Open questions:
-  - `q-2ro` After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression: status `open`
+  - `q-2ro` After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…: status `open`
   - `q-1xs` Which monitor health and window conditions must hold before a capture is interpreted?: status `open`
 - Residual unknowns recorded by `retro-aek`:
   - Whether the regression repeats and follows the allocator alone.

@@ -37,7 +37,7 @@ tags:
 
 ## Summary
 
-- Claim: 99\% of started requests complete within 25 ms
+- Claim: 99% of started requests complete within 25 ms
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `active`)
 - Caveat: none recorded
@@ -46,7 +46,7 @@ tags:
 
 - Kind: `hard`: an option that fails it is ineligible, and an unknown result is not a pass
 - Lifecycle: `active`
-- Question: [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] revision 1
+- Question: [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]] revision 1
 - Scale: `ms`; p99 over every started request; a request unfinished at the timeout counts as slower than 25 ms
 - Preferred direction: `lower`
 - Threshold: `at_most` `25` `ms`
@@ -65,7 +65,7 @@ No decision is conditioned on this criterion.
 
 ### Relies on
 
-- [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] through `question_ref`, citing revision 1; affected by changes to it only
+- [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]] through `question_ref`, citing revision 1; affected by changes to it only
 
 ### Cited by
 

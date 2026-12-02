@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: text/plain; charset\=utf-8
+- Claim: text/plain; charset=utf-8
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -53,7 +53,7 @@ tags:
 | Acquisition | [[Cases/case-1bf/Sources/src-34j\|scheduler-only-test.json / scheduler-only-test.json]] revision 1 |
 | Digest | `sha256:e523358b8dfa565518a5fa3f050a51c85dbbcb611600cb3b83ae0376b771c1d5` |
 | Size | 572 bytes |
-| Format | text/plain; charset\=utf-8 |
+| Format | text/plain; charset=utf-8 |
 | Availability | `retained` |
 | Integrity | `verified` |
 | Sensitivity | labelled `internal`; effective `internal`, from its own label |

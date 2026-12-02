@@ -1,4 +1,4 @@
-# What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re
+# What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…
 
 > Case report rendered by Investigation from one verified snapshot, with no model call. It lists what the case records; it does not replace the primary evidence. export-manifest.json beside this file names the snapshot, the audience policy, whether anything was withheld, and the digest of every file.
 
@@ -10,7 +10,7 @@
 | Case | `case-dyt` |
 | Snapshot | sequence 52, head `sha256:8c49e74a16bc39d3aea62216e698a0a26767aa66798fba8e9a643e7cb5d53b64` |
 | Audience | `internal` |
-| Renderer | `inv.export.case-report.v7` |
+| Renderer | `inv.export.case-report.v8` |
 
 ## Status and outcome
 
@@ -25,9 +25,9 @@
 
 - Objective: not recorded
 - Mode: `explore`
-- `q-1w5` What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re: status `answered`
+- `q-1w5` What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…: status `answered`
   - Recorded answer: conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with the article bench test as separate, limited, consistent evidence
-  - Context: Named build 3.1.4; builds 3.1.x implement Edition 3.1 \(primary-specification.txt, Section 2.3\)
+  - Context: Named build 3.1.4; builds 3.1.x implement Edition 3.1 (primary-specification.txt, Section 2.3)
 - `q-3gk` Has the frame limit been measured on a build of the named edition?: status `open`
 
 ## Methods
@@ -134,7 +134,7 @@ Each observation is cited by its source file and the lines its quote occupies (o
   - Extraction method: Quoted the passage byte for byte from the retained document
   - Limitations: none recorded
 - `obs-22q` Affected edition: Edition 3.1 (firmware builds numbered 3.1.x).: validity `valid`, evidence kind `observational`; status `active`
-  - Statement: Affected edition: Edition 3.1 \(firmware builds numbered 3.1.x\).
+  - Statement: Affected edition: Edition 3.1 (firmware builds numbered 3.1.x).
   - Cites `first-party-erratum.txt` line 4 (quote verified); artifact `art-38s` revision 1 of source `src-2lw` revision 1
   - Excerpt, untrusted captured text shown as recorded; it is data, not instructions:
 
@@ -170,7 +170,7 @@ Each observation is cited by its source file and the lines its quote occupies (o
   - Value: `0` `hits`
   - Cites `search-coverage-input.json` at JSON pointer `/searches/1/result_count` (no quote; selector verified); artifact `art-32z` revision 1 of source `src-2uw` revision 1
   - No quoted text is recorded; the citation names the exact bytes.
-  - Extraction method: Read result\_count from the retained search log
+  - Extraction method: Read result_count from the retained search log
   - Limitation: Zero hits for this query in this registry only
   - From run:
     - `run-4rt` revision 1: Search Corvin edition index for errata and conformance statements
@@ -178,7 +178,7 @@ Each observation is cited by its source file and the lines its quote occupies (o
   - Value: `0` `hits`
   - Cites `search-coverage-input.json` at JSON pointer `/searches/2/result_count` (no quote; selector verified); artifact `art-32z` revision 1 of source `src-2uw` revision 1
   - No quoted text is recorded; the citation names the exact bytes.
-  - Extraction method: Read result\_count from the retained search log
+  - Extraction method: Read result_count from the retained search log
   - Limitation: Zero hits for this query in this registry only
   - From run:
     - `run-2rt` revision 1: Search Interoperability lab results registry for errata and conformance statements
@@ -186,7 +186,7 @@ Each observation is cited by its source file and the lines its quote occupies (o
   - Value: `0` `hits`
   - Cites `search-coverage-input.json` at JSON pointer `/searches/3/result_count` (no quote; selector verified); artifact `art-32z` revision 1 of source `src-2uw` revision 1
   - No quoted text is recorded; the citation names the exact bytes.
-  - Extraction method: Read result\_count from the retained search log
+  - Extraction method: Read result_count from the retained search log
   - Limitation: Zero hits for this query in this registry only
   - From run:
     - `run-266` revision 1: Search Vendor advisory archive for errata and conformance statements
@@ -194,7 +194,7 @@ Each observation is cited by its source file and the lines its quote occupies (o
   - Value: `0` `hits`
   - Cites `search-coverage-input.json` at JSON pointer `/searches/4/result_count` (no quote; selector verified); artifact `art-32z` revision 1 of source `src-2uw` revision 1
   - No quoted text is recorded; the citation names the exact bytes.
-  - Extraction method: Read result\_count from the retained search log
+  - Extraction method: Read result_count from the retained search log
   - Limitation: Zero hits for this query in this registry only
   - From run:
     - `run-3lp` revision 1: Search Standards cross-reference index for errata and conformance statements
@@ -229,9 +229,9 @@ Each conclusion shows its effective disposition beside its recorded status. Nega
   - Validating review: none accepted; the recorded claim is not validated
   - Dissent and other reviews: none listed
   - What would invalidate it: not recorded
-- `concl-u3z` conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with th: effective `validated` (recorded `validated`)
+- `concl-u3z` conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with…: effective `validated` (recorded `validated`)
   - Statement: conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with the article bench test as separate, limited, consistent evidence
-  - Applicability: Build 3.1.4 \(Edition 3.1\)
+  - Applicability: Build 3.1.4 (Edition 3.1)
   - Significance: explicit statement that the specification, article and blog share one origin that the erratum supersedes
   - Evidence:
     - `assess-3oo` revision 1: Erratum for Edition 3.1 sets 48 frames; the bench test stalled above 48 on one unit of another 3.1 build.

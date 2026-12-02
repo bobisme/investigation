@@ -25,7 +25,7 @@ What each criterion measures, its threshold or preference, its version and which
 | [[Cases/case-19v/Criteria/crit-1qq\|Recovery time after acknowledged enqueue]] | `hard` | `seconds`: Recovery time after acknowledged enqueue | `at_most` `60` `seconds`; prefers `lower` | revision 2, `active` | hard condition of 2 decisions |
 | [[Cases/case-19v/Criteria/crit-1a7\|No acknowledged job is lost]] | `hard` | no unit: No acknowledged job is lost | qualitative: Zero acknowledged jobs lost under the specified failure model; prefers `lower` | revision 1, `active` | hard condition of 2 decisions |
 | [[Cases/case-19v/Criteria/crit-3fq\|Operational cost estimate]] | `soft` | `USD/month`: Operational cost estimate | no threshold; prefers `lower` | revision 1, `active` | reversal condition of 3 decisions |
-| [[Cases/case-19v/Criteria/crit-3mc\|Enqueue latency (small synthetic benchmark)]] | `soft` | `milliseconds`: Enqueue latency \(small synthetic benchmark\) | no threshold; prefers `lower` | revision 1, `active` | no decision names it |
+| [[Cases/case-19v/Criteria/crit-3mc\|Enqueue latency (small synthetic benchmark)]] | `soft` | `milliseconds`: Enqueue latency (small synthetic benchmark) | no threshold; prefers `lower` | revision 1, `active` | no decision names it |
 | [[Cases/case-19v/Criteria/crit-3dw\|Team implementation effort]] | `soft` | `engineer-weeks`: Team implementation effort | no threshold; prefers `lower` | revision 1, `active` | no decision names it |
 | [[Cases/case-19v/Criteria/crit-2ip\|Temporary hard requirement]] | `hard` | no unit: Temporary hard requirement | qualitative: Document incident response ownership; prefers `lower` | revision 2, `retired` | no decision names it |
 

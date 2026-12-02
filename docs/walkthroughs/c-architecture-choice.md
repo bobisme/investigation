@@ -90,12 +90,12 @@ investigation --workspace ./demo-case export --kind decision-record --audience i
 ```
 
 ```text
-exported  decision-record  complete  exports/decision-record-case-2ro-45-d8dac4e98d33
+exported  decision-record  complete  exports/decision-record-case-2ro-45-76b6c60109e3
 ...
 ```
 
 ```sh
-cat ./demo-case/exports/decision-record-case-2ro-45-d8dac4e98d33/decision-record.md
+cat ./demo-case/exports/decision-record-case-2ro-45-76b6c60109e3/decision-record.md
 ```
 
 ```text
@@ -105,9 +105,9 @@ cat ./demo-case/exports/decision-record-case-2ro-45-d8dac4e98d33/decision-record
 
 Each cell is what is recorded for one option against one criterion at this snapshot. This matrix computes no overall score and no ranking; an unknown or missing cell is not a pass.
 
-| Option | Recovery time after acknowledged enqueue (hard) | No acknowledged job is lost (hard) | Operational cost estimate (soft preference) | Enqueue latency \(small synthetic benchmark\) (soft preference) | Team implementation effort (soft preference) |
+| Option | Recovery time after acknowledged enqueue (hard) | No acknowledged job is lost (hard) | Operational cost estimate (soft preference) | Enqueue latency (small synthetic benchmark) (soft preference) | Team implementation effort (soft preference) |
 |---|---|---|---|---|---|
-| Retain database-backed queue \(do-nothing baseline\) | needs review: comparison is out of date: outcome `meets`, `110` `seconds`, 1 evidence (`cmp-1h3`) | unknown: outcome `unknown`, because "Independent verification of loss is missing" ...
+| Retain database-backed queue (do-nothing baseline) | needs review: comparison is out of date: outcome `meets`, `110` `seconds`, 1 evidence (`cmp-1h3`) | unknown: outcome `unknown`, because "Independent verification of loss is missing" ...
 | Adopt managed queue | needs review: comparison is out of date: outcome `unknown`, because "managed queue lacks the required recovery measurement" ...
 | Run dedicated broker | needs review: comparison is out of date: outcome `unknown`, because "dedicated broker lacks the required recovery measurement" ...
 ...

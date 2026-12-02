@@ -77,7 +77,10 @@ use crate::{
 /// conditions, open objections, stale comparisons and option notes).
 /// v5 (bn-1sob): an observation among the evidence names the file and lines
 /// (or bytes) it cites, with the quote state in plain words.
-pub const VERSION: &str = "inv.export.decision-record.v5";
+/// v6 (bn-h778): a title or bounded line is cut between words and ends
+/// with an ellipsis; prose escapes only the marks that can open
+/// markup where they stand, so parentheses and single marks stay bare.
+pub const VERSION: &str = "inv.export.decision-record.v6";
 
 /// The record's file name.
 pub const FILE: &str = "decision-record.md";

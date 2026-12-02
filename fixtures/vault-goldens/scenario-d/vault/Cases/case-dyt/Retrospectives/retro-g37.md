@@ -28,7 +28,7 @@ tags:
 |---|---|
 | ID | `retro-g37` |
 | Kind | retrospective |
-| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] |
+| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] |
 | Revision | 1 |
 | Accepted at | sequence 52 |
 | Recorded | 2026-11-27T23:12:24.246017364Z by `agent:scenario-d` |
@@ -47,7 +47,7 @@ tags:
 ## Retrospective
 
 - Describes the case at sequence 51, head `sha256:fcaa82dc57f14fa77c90bfbf7b843a3d3993bf9814b10f82874e8c108afd5e74`
-- Case: [[Cases/case-dyt/Overview|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] revision 1 (current revision 2)
+- Case: [[Cases/case-dyt/Overview|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] revision 1 (current revision 2)
 - Status: `recorded`
 - Costs or constraints: Retained documents and registry search logs only; no unit was tested.
 
@@ -79,12 +79,12 @@ The account read 1 exact revision; they are listed under the typed links.
 
 ### Relies on
 
-- [[Cases/case-dyt/Overview|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] through `case_ref`, citing revision 1 (current revision 2); affected by changes to it only
+- [[Cases/case-dyt/Overview|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] through `case_ref`, citing revision 1 (current revision 2); affected by changes to it only
 - [[Cases/case-dyt/Assessments/assess-19v|The specification, a trade article and a blog all state 64 frames.]] through `read_set`, citing revision 1; inherits its freshness
 
 ### Cited by
 
-- [[Cases/case-dyt/Overview|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] names it in `closure.retrospective_ref`, revision 1
+- [[Cases/case-dyt/Overview|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] names it in `closure.retrospective_ref`, revision 1
 
 ## Evidence selectors
 

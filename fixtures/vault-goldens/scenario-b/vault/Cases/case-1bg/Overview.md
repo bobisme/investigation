@@ -40,7 +40,7 @@ tags:
 
 ## Opening summary
 
-We are investigating [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] because it informs Whether to keep slab-v2 and ship arena reuse on this workload. Our current answer is [[Cases/case-1bg/Conclusions/concl-1z6|Optimization A and the treatment build are practically equivalent in p99 within the frozen margin.]] (`candidate`), within scope (no scope stated). The strongest original evidence is [[Cases/case-1bg/Observations/obs-2pl|Measured -8 ms]] (validity `unknown`, from the original acquisition [[Cases/case-1bg/Evidence/art-38m|application/json]]), the strongest outstanding objection is none open on the answer or its basis, and the most useful next information is what `next` ranks first: Effective freshness is proposed / needs\_review: material revision: cmp-1xu r2 via dec-1mi comparison\_refs (on [[Cases/case-1bg/Decisions/dec-1mi|Chosen option: Keep the Marlin 1.9 build with slab-v2]]).
+We are investigating [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]] because it informs Whether to keep slab-v2 and ship arena reuse on this workload. Our current answer is [[Cases/case-1bg/Conclusions/concl-1z6|Optimization A and the treatment build are practically equivalent in p99 within the frozen margin.]] (`candidate`), within scope (no scope stated). The strongest original evidence is [[Cases/case-1bg/Observations/obs-2pl|Measured -8 ms]] (validity `unknown`, from the original acquisition [[Cases/case-1bg/Evidence/art-38m|application/json]]), the strongest outstanding objection is none open on the answer or its basis, and the most useful next information is what `next` ranks first: Effective freshness is proposed / needs_review: material revision: cmp-1xu r2 via dec-1mi comparison_refs (on [[Cases/case-1bg/Decisions/dec-1mi|Chosen option: Keep the Marlin 1.9 build with slab-v2]]).
 
 ## Answer and caveat
 
@@ -55,7 +55,7 @@ We are investigating [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime u
 
 - Outcome: `inconclusive`
 - Reason: A regression is shown for this workload; its cause and optimization A's effect are unresolved.
-- Unresolved questions: [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] revision 1
+- Unresolved questions: [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]] revision 1
 - Reopen condition: Run the frozen confirmatory repeat plan with the allocator reverted alone.
 - Retrospective: [[Cases/case-1bg/Retrospectives/retro-aek|Retrospective at sequence 75]] revision 1
 
@@ -157,7 +157,7 @@ Plain Markdown tables over this case at this snapshot, readable in any text view
 
 ### Questions
 
-- [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] (revision 1)
+- [[Cases/case-1bg/Questions/q-2ro|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]] (revision 1)
 - [[Cases/case-1bg/Questions/q-1xs|Which monitor health and window conditions must hold before a capture is interpreted?]] (revision 1)
 
 ### Hypotheses

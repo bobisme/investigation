@@ -159,5 +159,5 @@ This record cites no evidence selector.
 
 ## Next action or blocker
 
-- Gap `stale_due_to_revision`: Effective freshness is proposed / needs\_review: material revision: crit-1qq r2 via dec-1au comparison\_refs -\> cmp-35k criterion\_ref. Suggested operation: `decision.propose`. Rule `freshness.needs_review`.
+- Gap `stale_due_to_revision`: Effective freshness is proposed / needs_review: material revision: crit-1qq r2 via dec-1au comparison_refs -> cmp-35k criterion_ref. Suggested operation: `decision.propose`. Rule `freshness.needs_review`.
 - Blocker: the effective state is `needs_review`; review the caveats above before relying on this record.

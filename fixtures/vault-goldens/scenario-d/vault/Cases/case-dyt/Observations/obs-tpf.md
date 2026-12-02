@@ -31,7 +31,7 @@ tags:
 |---|---|
 | ID | `obs-tpf` |
 | Kind | observation |
-| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] |
+| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] |
 | Revision | 2 (earlier: 1) |
 | Accepted at | sequence 18 |
 | Recorded | 2026-11-27T23:12:20.800375345Z by `agent:scenario-d` |
@@ -88,7 +88,7 @@ Where this claim comes from, as attributed judgments, separate from the Sources 
 
 The latest trace of each assessor is current; 1 trace is recorded.
 
-- `restates` [[Cases/case-dyt/Observations/obs-3hn|the relay accepts a maximum unacknowledged frame window of 64 frames]] revision 2 by `agent:scenario-d` at sequence 18, of revision 1: derived\_restatement\_of\_article passage of O1-spec-table-7-value.
+- `restates` [[Cases/case-dyt/Observations/obs-3hn|the relay accepts a maximum unacknowledged frame window of 64 frames]] revision 2 by `agent:scenario-d` at sequence 18, of revision 1: derived_restatement_of_article passage of O1-spec-table-7-value.
   - Upstream source: primary-specification.txt
 
 ## Evidentiary use

@@ -48,7 +48,7 @@ use serde_json::Value;
 use super::{ExportInput, Omission, Omitted, dependent_rule};
 use crate::{
     citation::Style,
-    evidence::{EXCERPT_CHARS, EXCERPT_LINES, bounded_excerpt, prose},
+    evidence::{EXCERPT_CHARS, EXCERPT_LINES, bounded_excerpt, prose, statement},
     note::{text_at, value_at, wire_word},
     records::{effective_word, lifecycle, refs, reviews::freshness_word, scalar_word, token, wire},
     text::{fenced_block, inline_code},
@@ -84,6 +84,12 @@ fn code(text: &str) -> String {
 fn or_not_recorded(text: Option<&str>) -> String {
     text.filter(|text| !text.trim().is_empty())
         .map_or_else(|| "not recorded".to_owned(), prose)
+}
+
+/// A recorded statement, whole (bn-h778), or "not recorded".
+fn whole_or_not_recorded(text: Option<&str>) -> String {
+    text.filter(|text| !text.trim().is_empty())
+        .map_or_else(|| "not recorded".to_owned(), statement)
 }
 
 fn strings(value: Option<&Value>) -> Vec<&str> {
@@ -190,6 +196,19 @@ impl<'i, 'a> Report<'i, 'a> {
     pub fn caveats(&mut self, record: &Record, indent: &str) {
         for caveat in self.input.caveats(record) {
             let _ = writeln!(self.out, "{indent}- Caveat: {}", caveat.text());
+        }
+    }
+
+    /// `- Statement: ...` under a record whose title, a bounded label, cut
+    /// its statement: the statement is the claim and is shown whole
+    /// (bn-h778).
+    pub fn statement_if_cut(&mut self, indent: &str, record: &Record) {
+        let cut = self
+            .input
+            .title(record)
+            .is_some_and(|title| title.ends_with(investigation_core::authored_text::ELLIPSIS));
+        if let Some(text) = text_at(&record.body, "statement").filter(|_| cut) {
+            let _ = writeln!(self.out, "{indent}- Statement: {}", statement(text));
         }
     }
 
@@ -449,8 +468,8 @@ impl<'i, 'a> Report<'i, 'a> {
             return;
         };
         match &body.value {
-            ObservationValue::Text { statement } => {
-                let _ = writeln!(self.out, "{inner}- Statement: {}", prose(statement));
+            ObservationValue::Text { statement: text } => {
+                let _ = writeln!(self.out, "{inner}- Statement: {}", statement(text));
             }
             ObservationValue::Measurement { value, unit } => {
                 let _ = writeln!(
@@ -935,7 +954,7 @@ impl<'i, 'a> Report<'i, 'a> {
         let _ = writeln!(
             self.out,
             "{i}- Statement: {}",
-            or_not_recorded(text_at(body, "statement"))
+            whole_or_not_recorded(text_at(body, "statement"))
         );
         if let Some(form) = text_at(body, "claim_form") {
             let _ = writeln!(self.out, "{i}- Claim form: {}", code(&wire(form)));
@@ -1049,7 +1068,7 @@ impl<'i, 'a> Report<'i, 'a> {
                     strongest.subject_ref.revision
                 );
             }
-            let _ = writeln!(self.out, "{line}: {}", prose(&strongest.statement));
+            let _ = writeln!(self.out, "{line}: {}", statement(&strongest.statement));
             if let Some(objection) = self.shown(objection.id) {
                 self.caveats(objection, &format!("{indent}  "));
             }
@@ -1227,7 +1246,7 @@ impl<'i, 'a> Report<'i, 'a> {
                     text_at(&objection.body, "severity").unwrap_or("unknown")
                 )),
                 self.standing(objection),
-                or_not_recorded(text_at(&objection.body, "statement"))
+                whole_or_not_recorded(text_at(&objection.body, "statement"))
             );
             self.item(&inner, objection, &detail);
         }
@@ -1462,7 +1481,7 @@ impl<'i, 'a> Report<'i, 'a> {
             let detail = self.standing(question);
             self.item("", question, &detail);
             if let Some(answer) = text_at(&question.body, "answer") {
-                let _ = writeln!(self.out, "  - Recorded answer: {}", prose(answer));
+                let _ = writeln!(self.out, "  - Recorded answer: {}", statement(answer));
             }
             if let Some(context) = text_at(&question.body, "context") {
                 let _ = writeln!(self.out, "  - Context: {}", prose(context));
@@ -1592,7 +1611,7 @@ impl<'i, 'a> Report<'i, 'a> {
                     code(&wire(
                         text_at(&objection.body, "severity").unwrap_or("unknown")
                     )),
-                    or_not_recorded(text_at(&objection.body, "statement"))
+                    whole_or_not_recorded(text_at(&objection.body, "statement"))
                 );
                 self.item("  ", objection, &detail);
             }

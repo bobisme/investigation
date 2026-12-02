@@ -1039,7 +1039,11 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         failure.with_argv(complete(minimum))
     })?;
     let view = crate::inherited_trust::brief_limits(view, budget);
-    let text = text(&view);
+    let mut text = text(&view);
+    if let Some(line) = crate::views::cut_titles_line(&view, &prefix) {
+        text.push('\n');
+        text.push_str(&line);
+    }
     Ok(Output::new(view, text))
 }
 

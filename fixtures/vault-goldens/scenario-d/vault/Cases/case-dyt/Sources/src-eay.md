@@ -29,7 +29,7 @@ tags:
 |---|---|
 | ID | `src-eay` |
 | Kind | source |
-| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] |
+| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] |
 | Revision | 1 |
 | Accepted at | sequence 30 |
 | Recorded | 2026-11-27T23:12:21.583385488Z by `agent:scenario-d` |
@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: Corvin errata register entry E-3.1-004 \(not retained\) / register:∕∕corvin-errata/E-3.1-004
+- Claim: Corvin errata register entry E-3.1-004 (not retained) / register:∕∕corvin-errata/E-3.1-004
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -56,7 +56,7 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 | Environment | not recorded |
 | Producer | not recorded |
 | Publisher | not recorded |
-| Identity | Corvin errata register entry E-3.1-004 \(not retained\) / register:∕∕corvin-errata/E-3.1-004 |
+| Identity | Corvin errata register entry E-3.1-004 (not retained) / register:∕∕corvin-errata/E-3.1-004 |
 | Access | `local_only` |
 | Acquisition key | none recorded: this ingest is its own acquisition |
 

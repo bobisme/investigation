@@ -25,7 +25,7 @@ concl-24f r1  [candidate / candidate / current]  title [authored_data]: "No furt
 Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
 
 $ investigation explain concl-u3z
-concl-u3z r3  [validated / validated / current]  title [authored_data]: "conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with the article bench test as separate, limite"  inherited trust untrusted_external
+concl-u3z r3  [validated / validated / current]  title [authored_data]: "conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with the article bench test as separate…"  inherited trust untrusted_external
   assess-19v r1 via contradiction_refs (cites)  [needs_review / current / needs_review]  title [authored_data]: "The specification, a trade article and a blog all state 64 frames."  relation supports  inherited trust untrusted_external
   assess-3oo r1 via support_refs (cites)  [current / current / current]  title [authored_data]: "Erratum for Edition 3.1 sets 48 frames; the bench test stalled above 48 on one unit of another 3.1 build."  relation supports  inherited trust untrusted_external
   rev-30n r1 via review_ref (cites)  [submitted / submitted / current]  title [authored_data]: "Re-read every cited passage against its retained source and check which edition the erratum names."  inherited trust untrusted_external
@@ -45,5 +45,6 @@ concl-u3z r3  [validated / validated / current]  title [authored_data]: "conditi
       cites "first-party-erratum.txt" line 7 (quote verified)
       read: investigation --workspace WORKSPACE --case case-dyt source read src-2lw --lines 7
 Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
-Omitted for budget: 13 node(s). Read all: investigation --workspace WORKSPACE --case case-dyt explain concl-u3z --depth 6 --max-nodes 48 --max-bytes 60446 --snapshot 52 --head-hash sha256:8c49e74a16bc39d3aea62216e698a0a26767aa66798fba8e9a643e7cb5d53b64
+Omitted for budget: 13 node(s). Read all: investigation --workspace WORKSPACE --case case-dyt explain concl-u3z --depth 6 --max-nodes 48 --max-bytes 60441 --snapshot 52 --head-hash sha256:8c49e74a16bc39d3aea62216e698a0a26767aa66798fba8e9a643e7cb5d53b64
+Cut: the title of concl-u3z stops at a word (…); investigation --workspace WORKSPACE --case case-dyt show concl-u3z --depth full prints the whole text.
 

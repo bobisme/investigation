@@ -105,7 +105,11 @@ use crate::{
 /// v31 (bn-2lrc): no new layout; freshness rules version 9 keeps records
 /// that address an answered question current, so effective states and
 /// annotations in case notes change for the same snapshot.
-pub const RENDERER_VERSION: &str = "inv.vault-renderer.v31";
+/// v32 (bn-h778): no new layout; a title or bounded line is cut between
+/// words and ends with an ellipsis, a claim is shown whole, and prose
+/// escapes only the marks that can open markup where they stand, so
+/// parentheses and single marks stay bare.
+pub const RENDERER_VERSION: &str = "inv.vault-renderer.v32";
 
 const MAX_PATH_BYTES: usize = 1024;
 const MAX_COMPONENT_BYTES: usize = 255;

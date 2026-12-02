@@ -148,6 +148,11 @@ pub(crate) fn prose(text: &str) -> String {
     inline_text(text, SUMMARY_CHARS)
 }
 
+/// A statement as escaped prose, never cut: it is the claim (bn-h778).
+pub(crate) fn statement(text: &str) -> String {
+    inline_text(text, crate::text::WHOLE)
+}
+
 pub(crate) fn or_not_recorded(text: Option<&str>) -> String {
     text.filter(|text| !text.trim().is_empty())
         .map_or_else(|| "not recorded".to_owned(), prose)

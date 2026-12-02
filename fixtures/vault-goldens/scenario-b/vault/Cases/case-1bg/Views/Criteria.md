@@ -22,4 +22,4 @@ What each criterion measures, its threshold or preference, its version and which
 
 | Criterion | Hard or soft | Metric or scale | Threshold or preference | Version | Decision sensitivity |
 |---|---|---|---|---|---|
-| [[Cases/case-1bg/Criteria/crit-3kv\|99% of started requests complete within 25 ms]] | `hard` | `ms`: p99 over every started request; a request unfinished at the timeout counts as sl… | `at_most` `25` `ms`; prefers `lower` | revision 1, `active` | no decision names it |
+| [[Cases/case-1bg/Criteria/crit-3kv\|99% of started requests complete within 25 ms]] | `hard` | `ms`: p99 over every started request; a request unfinished at the timeout counts as… | `at_most` `25` `ms`; prefers `lower` | revision 1, `active` | no decision names it |

@@ -54,7 +54,7 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 | Method | local byte snapshot |
 | Context | original-output declared by the producer run |
 | Environment | not recorded |
-| Producer | tidepool-bench 0.4.0 \(fixture-a\) |
+| Producer | tidepool-bench 0.4.0 (fixture-a) |
 | Publisher | not recorded |
 | Identity | tidepool-bench run baseline-treatment-debug-logging ./output.json |
 | Access | `local_only` |

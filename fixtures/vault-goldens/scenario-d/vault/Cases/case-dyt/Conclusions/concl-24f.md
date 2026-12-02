@@ -27,7 +27,7 @@ tags:
 |---|---|
 | ID | `concl-24f` |
 | Kind | conclusion |
-| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] |
+| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] |
 | Revision | 1 |
 | Accepted at | sequence 42 |
 | Recorded | 2026-11-27T23:12:22.307216994Z by `agent:scenario-d` |

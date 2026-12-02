@@ -26,7 +26,7 @@ tags:
 |---|---|
 | ID | `hyp-2as` |
 | Kind | hypothesis |
-| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] |
+| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] |
 | Revision | 1 |
 | Accepted at | sequence 22 |
 | Recorded | 2026-11-27T23:12:20.944993165Z by `agent:scenario-d` |
@@ -45,7 +45,7 @@ tags:
 ## Standing
 
 - Lifecycle: `proposed`
-- Question: [[Cases/case-dyt/Questions/q-1w5|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] revision 1 (current revision 2)
+- Question: [[Cases/case-dyt/Questions/q-1w5|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] revision 1 (current revision 2)
 - Possible falsifiers:
   - A first-party erratum for Edition 3.1 changes the value.
 - Assumptions: none recorded
@@ -79,7 +79,7 @@ No review of this record is recorded.
 
 ### Relies on
 
-- [[Cases/case-dyt/Questions/q-1w5|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] through `question_ref`, citing revision 1 (current revision 2); affected by changes to it only
+- [[Cases/case-dyt/Questions/q-1w5|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] through `question_ref`, citing revision 1 (current revision 2); affected by changes to it only
 
 ### Cited by
 

@@ -37,7 +37,7 @@ tags:
 
 ## Summary
 
-- Claim: Retain database-backed queue \(do-nothing baseline\)
+- Claim: Retain database-backed queue (do-nothing baseline)
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `eligible`)
 - Caveat: none recorded

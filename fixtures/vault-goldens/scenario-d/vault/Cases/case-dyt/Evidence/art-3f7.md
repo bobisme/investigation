@@ -31,7 +31,7 @@ tags:
 |---|---|
 | ID | `art-3f7` |
 | Kind | evidence |
-| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] |
+| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] |
 | Revision | 1 |
 | Accepted at | sequence 5 |
 | Recorded | 2026-11-27T23:12:19.929653183Z by `agent:scenario-d` |
@@ -40,7 +40,7 @@ tags:
 
 ## Summary
 
-- Claim: text/plain; charset\=utf-8
+- Claim: text/plain; charset=utf-8
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `recorded`)
 - Caveat: none recorded
@@ -53,7 +53,7 @@ tags:
 | Acquisition | [[Cases/case-dyt/Sources/src-2uw\|search-coverage-input.json / search-coverage-input.json]] revision 1 |
 | Digest | `sha256:ed8f73dd46d8083b041394322c40a5cefa6caea0ad1fb261be163dd331a060af` |
 | Size | 1220 bytes |
-| Format | text/plain; charset\=utf-8 |
+| Format | text/plain; charset=utf-8 |
 | Availability | `retained` |
 | Integrity | `verified` |
 | Sensitivity | labelled `internal`; effective `internal`, from its own label |

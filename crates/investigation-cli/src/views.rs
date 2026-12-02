@@ -1028,12 +1028,12 @@ pub(crate) fn record_summary(record: &Record) -> String {
         Kind::Workspace => &["description", "status"],
     };
     let mut seen = std::collections::BTreeSet::new();
-    let mut parts: Vec<std::borrow::Cow<'_, str>> = Vec::new();
+    let mut parts: Vec<(Option<&str>, std::borrow::Cow<'_, str>)> = Vec::new();
     let coverage = investigation_core::search_coverage::recorded_coverage(&record.body)
         .filter(|_| record.header.id.kind() == Kind::Run)
         .map(|coverage| investigation_core::search_coverage::summary(&coverage));
     if let Some(line) = &coverage {
-        parts.push(line.as_str().into());
+        parts.push((None, line.as_str().into()));
     }
     for key in preferred {
         // One line: controls, line breaks and bidirectional or invisible
@@ -1049,21 +1049,105 @@ pub(crate) fn record_summary(record: &Record) -> String {
             && !text.is_empty()
             && seen.insert(text.clone())
         {
-            parts.push(text.into());
+            parts.push((summary_field_label(key), text.into()));
         }
     }
     // Deterministic UTF-8 field-boundary truncation: a field is included whole
-    // or omitted whole. Text is never elided inside a source field.
+    // or omitted whole. Text is never elided inside a source field. Fields
+    // are separate sentences, and a scope or a quote is labelled, so a
+    // statement never runs into what follows it (bn-h778).
     let mut output = String::new();
-    for part in parts {
-        let separator = if output.is_empty() { "" } else { " " };
+    for (label, part) in parts {
+        let mut separator = String::new();
+        if !output.is_empty() {
+            if !output.ends_with(['.', '!', '?', '\u{2026}']) {
+                separator.push('.');
+            }
+            separator.push(' ');
+        }
+        if let Some(label) = label {
+            separator.push_str(label);
+            separator.push_str(": ");
+        }
         if output.len() + separator.len() + part.len() > SUMMARY_MAX_BYTES {
             break;
         }
-        output.push_str(separator);
+        output.push_str(&separator);
         output.push_str(&part);
     }
     output
+}
+
+/// The IDs, in order of first appearance, of the records in `view` whose
+/// title a bounded read cut: the title ends with the ellipsis that
+/// [`investigation_core::authored_text::cut_at_word`] adds (bn-h778).
+pub(crate) fn cut_titles(view: &Value) -> Vec<String> {
+    fn walk(value: &Value, found: &mut Vec<String>) {
+        match value {
+            Value::Object(object) => {
+                if let (Some(Value::String(id)), Some(Value::String(title))) =
+                    (object.get("id"), object.get("title"))
+                    && title.ends_with(investigation_core::authored_text::ELLIPSIS)
+                    && !found.contains(id)
+                {
+                    found.push(id.clone());
+                }
+                object.values().for_each(|value| walk(value, found));
+            }
+            Value::Array(items) => items.iter().for_each(|value| walk(value, found)),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    walk(view, &mut found);
+    found
+}
+
+/// One text line naming the records whose title a bounded read cut, and the
+/// read that prints each whole (bn-h778), or `None` when no title was cut.
+pub(crate) fn cut_titles_line(view: &Value, prefix: &[String]) -> Option<String> {
+    const LISTED: usize = 8;
+    let ids = cut_titles(view);
+    let first = ids.first()?;
+    let mut argv = prefix.to_vec();
+    if ids.len() == 1 {
+        argv.extend([
+            "show".into(),
+            first.clone(),
+            "--depth".into(),
+            "full".into(),
+        ]);
+        return Some(format!(
+            "Cut: the title of {first} stops at a word (\u{2026}); {} prints the whole text.",
+            crate::display_argv(&argv)
+        ));
+    }
+    let mut named = ids
+        .iter()
+        .take(LISTED)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    if ids.len() > LISTED {
+        named.push_str(&format!(" and {} more", ids.len() - LISTED));
+    }
+    argv.extend(["show".into(), "ID".into(), "--depth".into(), "full".into()]);
+    Some(format!(
+        "Cut: {} titles stop at a word (\u{2026}): {named}; {} prints each whole.",
+        ids.len(),
+        crate::display_argv(&argv)
+    ))
+}
+
+/// The label a summary gives a field after the first, so the reader sees
+/// where the statement ends: the scope a claim holds for, and the quote an
+/// observation rests on.
+fn summary_field_label(key: &str) -> Option<&'static str> {
+    match key {
+        "scope" => Some("Holds for"),
+        "basis.text_quote.exact" | "quote" => Some("Quote"),
+        _ => None,
+    }
 }
 
 fn value_at<'a>(value: &'a Value, path: &str) -> Option<&'a Value> {
@@ -1336,7 +1420,7 @@ mod tests {
     fn title_sanitization_removes_markup_and_is_bounded() {
         assert_eq!(
             display_title("## hello <world>\nthere", 20),
-            "\u{ff03}\u{ff03} hello \u{2039}world\u{203a} the"
+            "\u{ff03}\u{ff03} hello \u{2039}world\u{203a}\u{2026}"
         );
     }
 
@@ -1446,7 +1530,7 @@ mod tests {
         }));
         assert_eq!(
             record_summary(&record),
-            "7 failed requests 7 requests failed"
+            "7 failed requests. Quote: 7 requests failed"
         );
         // The byte bound counts the value too: "7 " plus a unit that fills
         // the rest fits exactly, and one more byte omits the field whole

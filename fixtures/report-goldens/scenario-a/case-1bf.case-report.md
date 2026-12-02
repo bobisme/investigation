@@ -10,7 +10,7 @@
 | Case | `case-1bf` |
 | Snapshot | sequence 30, head `sha256:02d8a71c5f1c3570d7be6531ff3f05b4e4e468e1e7a7c9346dcc9b6ebe88342f` |
 | Audience | `internal` |
-| Renderer | `inv.export.case-report.v7` |
+| Renderer | `inv.export.case-report.v8` |
 
 ## Status and outcome
 
@@ -73,7 +73,7 @@ Each observation is cited by its source file and the lines its quote occupies (o
   - Cites `reproduction.json` the whole file (no quote; selector verified); artifact `art-xmg` revision 1 of source `src-2ft` revision 1
   - No quoted text is recorded; the citation names the exact bytes.
   - Extraction method: Read the connection-hold interval in the synthetic capture in milliseconds.
-  - Variables changed: release\_before\_await
+  - Variables changed: release_before_await
   - Limitation: Synthetic workload only.
   - From run:
     - `run-1oe` revision 1: Enable release before await
@@ -82,7 +82,7 @@ Each observation is cited by its source file and the lines its quote occupies (o
   - Cites `scheduler-only-test.json` the whole file (no quote; selector verified); artifact `art-1kh` revision 1 of source `src-34j` revision 1
   - No quoted text is recorded; the citation names the exact bytes.
   - Extraction method: Read the reported timeout count.
-  - Variables changed: bypass\_scheduler
+  - Variables changed: bypass_scheduler
   - Limitation: Synthetic workload only.
   - From run:
     - `run-jmc` revision 1: Read the scheduler-only capture
@@ -91,7 +91,7 @@ Each observation is cited by its source file and the lines its quote occupies (o
   - Cites `revert-run.json` the whole file (no quote; selector verified); artifact `art-2td` revision 1 of source `src-1ce` revision 1
   - No quoted text is recorded; the citation names the exact bytes.
   - Extraction method: Read the connection-hold interval in the synthetic capture in milliseconds.
-  - Variables changed: release\_before\_await
+  - Variables changed: release_before_await
   - Limitation: Synthetic workload only.
   - From run:
     - `run-3fr` revision 1: Revert the named toggle

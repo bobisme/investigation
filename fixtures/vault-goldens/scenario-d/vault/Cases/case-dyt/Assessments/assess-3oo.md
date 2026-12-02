@@ -27,7 +27,7 @@ tags:
 |---|---|
 | ID | `assess-3oo` |
 | Kind | assessment |
-| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] |
+| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] |
 | Revision | 1 |
 | Accepted at | sequence 45 |
 | Recorded | 2026-11-27T23:12:22.544484948Z by `agent:scenario-d` |
@@ -67,7 +67,7 @@ tags:
 
 ### Cited by
 
-- [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with th]] through `support_refs`, citing revision 1
+- [[Cases/case-dyt/Conclusions/concl-u3z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with…]] through `support_refs`, citing revision 1
 - [[Cases/case-dyt/Reviews/rev-30n|Re-read every cited passage against its retained source and check which edition the erratum names.]] through `read_set`, citing revision 1
 
 ## Evidence selectors

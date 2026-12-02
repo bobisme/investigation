@@ -57,7 +57,12 @@ use crate::{
 /// bytes) its quote occupies, with the quote state in plain words:
 /// `` `pool.log` lines 1–2 (quote verified) ``, not the selector type and
 /// artifact ID.
-pub const VERSION: &str = "inv.export.case-report.v7";
+/// v8 (bn-h778): a title or bounded line is cut between words and ends
+/// with an ellipsis; a statement is shown whole, and a hypothesis whose
+/// title cuts its statement shows the statement too; prose escapes only the
+/// marks that can open markup where they stand, so parentheses and single
+/// marks stay bare.
+pub const VERSION: &str = "inv.export.case-report.v8";
 
 /// The report's file name.
 pub const FILE: &str = "case-report.md";
@@ -180,6 +185,7 @@ fn alternatives(report: &mut Report<'_, '_>) {
     for hypothesis in hypotheses.iter().take(MAX_LISTED) {
         let detail = format!("hypothesis; {}", report.standing(hypothesis));
         report.item("", hypothesis, &detail);
+        report.statement_if_cut("  ", hypothesis);
         let body = &hypothesis.body;
         if let Some(applicability) = text_at(body, "applicability") {
             report.line(&format!("  - Applicability: {}", prose(applicability)));

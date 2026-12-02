@@ -59,10 +59,10 @@ tags:
 
 Advisory, rule version `measurement-flags.v1`: a flag never blocks recording or changes validity.
 
-- `measurement.quantile_below_order_statistic_bound`: The 0.99 quantile rests on 40 recorded samples. A distribution-free 95\% order-statistic upper bound on it needs at least 299 samples \(the smallest n with level\^n \<\= 0.05\), so this count cannot support one. This is arithmetic on the recorded count, not a universal sample floor.
-- `measurement.flat_samples`: The raw samples are a flat array without repetition level \(build, process, iteration\) or acquisition order, so they are unable to support a variance analysis across repetition levels.
-- `measurement.quantile_below_order_statistic_bound`: The 0.99 quantile rests on 40 recorded samples. A distribution-free 95\% order-statistic upper bound on it needs at least 299 samples \(the smallest n with level\^n \<\= 0.05\), so this count cannot support one. This is arithmetic on the recorded count, not a universal sample floor.
-- `measurement.flat_samples`: The raw samples are a flat array without repetition level \(build, process, iteration\) or acquisition order, so they are unable to support a variance analysis across repetition levels.
+- `measurement.quantile_below_order_statistic_bound`: The 0.99 quantile rests on 40 recorded samples. A distribution-free 95% order-statistic upper bound on it needs at least 299 samples (the smallest n with level\^n \<= 0.05), so this count cannot support one. This is arithmetic on the recorded count, not a universal sample floor.
+- `measurement.flat_samples`: The raw samples are a flat array without repetition level (build, process, iteration) or acquisition order, so they are unable to support a variance analysis across repetition levels.
+- `measurement.quantile_below_order_statistic_bound`: The 0.99 quantile rests on 40 recorded samples. A distribution-free 95% order-statistic upper bound on it needs at least 299 samples (the smallest n with level\^n \<= 0.05), so this count cannot support one. This is arithmetic on the recorded count, not a universal sample floor.
+- `measurement.flat_samples`: The raw samples are a flat array without repetition level (build, process, iteration) or acquisition order, so they are unable to support a variance analysis across repetition levels.
 
 ## Typed links
 

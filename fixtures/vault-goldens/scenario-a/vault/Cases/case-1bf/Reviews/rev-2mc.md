@@ -59,22 +59,22 @@ tags:
 - Audited snapshot: sequence 28, head `sha256:6fe138d38e56af01485de5a442081a94a4e477b64275c98e9449a972bf2410b1`
 - Scope examined: The validated conclusion, the refused candidate and the captures they cite.
 - Checks considered:
-  - case.collection\_without\_consequence
-  - case.material\_closure\_without\_current\_retrospective
-  - case.ready\_to\_close\_without\_retrospective
-  - causal.failure\_only\_selection
-  - causal.observational\_only\_support
-  - closure.answered\_without\_current\_conclusion
-  - comparability.environment\_differs
-  - comparison.unit\_mismatch
-  - conclusion.causal\_claim\_without\_rival\_account
-  - conclusion.known\_outcome\_reuse\_as\_prospective
-  - conclusion.support\_not\_assessed\_against\_rival
-  - criterion.hard\_unmeasured
-  - criterion.weight\_without\_range
-  - decision.accepted\_with\_unresolved\_hard\_cell
-  - decision.preference\_without\_tradeoff
-  - empirical.confirmatory\_basis\_incomplete
+  - case.collection_without_consequence
+  - case.material_closure_without_current_retrospective
+  - case.ready_to_close_without_retrospective
+  - causal.failure_only_selection
+  - causal.observational_only_support
+  - closure.answered_without_current_conclusion
+  - comparability.environment_differs
+  - comparison.unit_mismatch
+  - conclusion.causal_claim_without_rival_account
+  - conclusion.known_outcome_reuse_as_prospective
+  - conclusion.support_not_assessed_against_rival
+  - criterion.hard_unmeasured
+  - criterion.weight_without_range
+  - decision.accepted_with_unresolved_hard_cell
+  - decision.preference_without_tradeoff
+  - empirical.confirmatory_basis_incomplete
   - and 17 more
 - Gaps identified:
   - The scheduler's own contribution under a compatible build is untested.

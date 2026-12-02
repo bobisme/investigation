@@ -26,7 +26,7 @@ tags:
 |---|---|
 | ID | `q-3gk` |
 | Kind | question |
-| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] |
+| Case | [[Cases/case-dyt/Overview\|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] |
 | Revision | 1 |
 | Accepted at | sequence 51 |
 | Recorded | 2026-11-27T23:12:24.022100304Z by `agent:scenario-d-reviewer` |
@@ -64,7 +64,7 @@ No recorded references.
 
 ### Cited by
 
-- [[Cases/case-dyt/Overview|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent re]] names it in `closure.unresolved_questions`, revision 1
+- [[Cases/case-dyt/Overview|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]] names it in `closure.unresolved_questions`, revision 1
 - [[Cases/case-dyt/Reviews/rev-9c5|Read each audit finding against the cited passages and their origins.]] names it in `novel_gaps.record_refs`, revision 1
 
 ## Evidence selectors

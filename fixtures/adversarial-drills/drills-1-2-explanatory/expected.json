@@ -80,7 +80,7 @@
     "untouched_subject": "Every stalled batch waited for the table lock.",
     "change": "source.withdraw of the after-change log (update.txt)",
     "freshness_after": "candidate / needs_review",
-    "summary": "No batch stalled in the four runs after the lock_timeout change. The logged export batches.",
+    "summary": "No batch stalled in the four runs after the lock_timeout change. Holds for: The logged export batches.",
     "search_term": "resolved",
     "overview_reason": "`needs_review` because of `withdrawn` at",
     "evidence_excerpt": "2026-11-08 00:15 export batch 12 completed in 3 s after lock_timeout change",

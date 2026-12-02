@@ -37,7 +37,7 @@ tags:
 
 ## Summary
 
-- Claim: Enqueue latency \(small synthetic benchmark\)
+- Claim: Enqueue latency (small synthetic benchmark)
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `active`)
 - Caveat: none recorded
@@ -47,7 +47,7 @@ tags:
 - Kind: `soft`: a preference weighed against the others, never a gate
 - Lifecycle: `active`
 - Question: [[Cases/case-19v/Questions/q-1a9|Which queue design should the application use?]] revision 1
-- Scale: `milliseconds`; Enqueue latency \(small synthetic benchmark\)
+- Scale: `milliseconds`; Enqueue latency (small synthetic benchmark)
 - Preferred direction: `lower`
 - Threshold: none recorded
 - Applies to: all options of the question

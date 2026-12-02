@@ -50,7 +50,7 @@ tags:
 - Evidence validity: `valid`
 - Evidence kind: `interventional`
 - Variables changed:
-  - bypass\_scheduler
+  - bypass_scheduler
 - Chronology: `order_unknown`
 - Chronology verification: `journal_order`
 

@@ -1227,7 +1227,7 @@ mod tests {
     fn forms_cover_the_escapes_the_tool_writes_and_skip_duplicates() {
         let plain = forms(b"plainsecret42");
         assert_eq!(plain.len(), 1);
-        let labels: Vec<_> = forms(b"tok_en.\"x").iter().map(|f| f.label).collect();
+        let labels: Vec<_> = forms(b"tok*en.\"x").iter().map(|f| f.label).collect();
         assert!(
             labels.contains(&"raw") && labels.contains(&"json") && labels.contains(&"markdown")
         );

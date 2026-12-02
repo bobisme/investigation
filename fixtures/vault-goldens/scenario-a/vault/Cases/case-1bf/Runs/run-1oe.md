@@ -50,7 +50,7 @@ tags:
 - Evidence validity: `valid`
 - Evidence kind: `interventional`
 - Variables changed:
-  - release\_before\_await
+  - release_before_await
 - Chronology: `order_unknown`
 - Chronology verification: `journal_order`
 

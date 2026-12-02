@@ -38,7 +38,7 @@ tags:
 
 ## Summary
 
-- Claim: Warm-up \(30 s against 5 s\) and workload mix differ, so the p99 difference is not attributable to optimization A.
+- Claim: Warm-up (30 s against 5 s) and workload mix differ, so the p99 difference is not attributable to optimization A.
 - Applicability: not recorded
 - Effective state: `current` (recorded lifecycle `current`)
 - Caveat: none recorded
@@ -48,7 +48,7 @@ tags:
 - Effective disposition: `current` (recorded lifecycle `current`)
 - Subject: [[Cases/case-1bg/Hypotheses/hyp-3ej|Optimization A (arena reuse) lowers p99 by a decision-relevant amount on the 1.9 build.]] revision 1
 - Relation: `inconclusive`: the evidence does not settle the relation
-- Rationale: Warm-up \(30 s against 5 s\) and workload mix differ, so the p99 difference is not attributable to optimization A.
+- Rationale: Warm-up (30 s against 5 s) and workload mix differ, so the p99 difference is not attributable to optimization A.
 - Evidence:
   - [[Cases/case-1bg/Observations/obs-24b|Measured 55.3 ms]] revision 2, `active` (effective `current`)
   - [[Cases/case-1bg/Observations/obs-2oz|Measured 40.4 ms]] revision 2, `active` (effective `current`)

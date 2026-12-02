@@ -65,7 +65,7 @@ No quoted text is recorded. The selector names the exact bytes, which stay in th
 - Extraction method: Read the connection-hold interval in the synthetic capture in milliseconds.
 - Evidence kind: `interventional`
 - Observed at (claimed): not recorded
-- Variable changed: release\_before\_await
+- Variable changed: release_before_await
 - Limitation: Synthetic workload only.
 
 ## Evidentiary use

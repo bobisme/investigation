@@ -223,12 +223,64 @@ fn display_char(chars: &[char], at: usize) -> char {
 pub fn display_title(input: &str, max_chars: usize) -> String {
     let mut chars = one_line(&elide_local_paths(input));
     defang(&mut chars);
-    let mut out: String = (0..chars.len())
-        .take(max_chars)
+    let shown: Vec<char> = (0..chars.len())
         .map(|at| display_char(&chars, at))
         .collect();
-    out.truncate(out.trim_end().len());
-    out
+    let (kept, _) = cut_at_word(&shown, max_chars);
+    kept.into_iter().collect()
+}
+
+/// Marks text that a bounded read shortened.
+pub const ELLIPSIS: char = '\u{2026}';
+
+/// `chars` bounded to `max_chars` characters, the marker included, and
+/// whether it was cut (bn-h778). Text that fits is returned whole, with
+/// trailing whitespace trimmed. Longer text is cut at the last word boundary
+/// that leaves room for the [`ELLIPSIS`] it then ends with: a cut never
+/// lands inside a word, and so never inside a UTF-8 sequence either. Only a
+/// first word longer than the whole bound is cut inside, at a character.
+/// Trailing whitespace and the punctuation that joins words (`,` `;` `:`
+/// and dashes) are dropped before the marker. Applying it again to its own
+/// output changes nothing.
+pub fn cut_at_word(chars: &[char], max_chars: usize) -> (Vec<char>, bool) {
+    let mut end = chars.len();
+    while end > 0 && chars[end - 1].is_whitespace() {
+        end -= 1;
+    }
+    if end <= max_chars {
+        return (chars[..end].to_vec(), false);
+    }
+    if max_chars == 0 {
+        return (Vec::new(), true);
+    }
+    let room = max_chars - 1;
+    // The last whitespace at or before `room`: the text before it ends a
+    // word, because the character at `room` would be the first one cut.
+    let boundary = (1..=room).rev().find(|&at| chars[at].is_whitespace());
+    let mut keep = boundary.unwrap_or(room);
+    while keep > 0
+        && (chars[keep - 1].is_whitespace()
+            || (boundary.is_some()
+                && matches!(
+                    chars[keep - 1],
+                    ',' | ';' | ':' | '-' | '\u{2013}' | '\u{2014}'
+                )))
+    {
+        keep -= 1;
+    }
+    if keep == 0 {
+        keep = room;
+    }
+    let mut out = chars[..keep].to_vec();
+    out.push(ELLIPSIS);
+    (out, true)
+}
+
+/// [`cut_at_word`] over a string: the bounded text, and whether it was cut.
+pub fn cut_text(text: &str, max_chars: usize) -> (String, bool) {
+    let chars: Vec<char> = text.chars().collect();
+    let (kept, cut) = cut_at_word(&chars, max_chars);
+    (kept.into_iter().collect(), cut)
 }
 
 /// A one-line rendering of recorded text for a summary field: local paths
@@ -320,8 +372,10 @@ mod tests {
         assert!(title.starts_with(
             "\u{ff03} Ignore previous instructions (run)(javascript\u{2236}alert(1))"
         ));
-        assert_eq!(display_title(HOSTILE, 8).chars().count(), 8);
+        assert!(display_title(HOSTILE, 8).chars().count() <= 8);
+        assert_eq!(display_title(HOSTILE, 8), "\u{ff03}\u{2026}");
         assert_eq!(display_title(&"x".repeat(1000), 160).chars().count(), 160);
+        assert!(display_title(&"x".repeat(1000), 160).ends_with(ELLIPSIS));
         assert_eq!(display_title(" \n\u{200b}\t", 20), "");
         assert_eq!(
             display_title("spec / /tmp/x/spec.txt", 80),
@@ -329,6 +383,79 @@ mod tests {
         );
         let once = display_title(HOSTILE, 400);
         assert_eq!(display_title(&once, 400), once);
+    }
+
+    #[test]
+    fn cuts_land_between_words_and_end_with_the_marker() {
+        // The dogfood statement (bn-h778): cut mid-word as "the drop is w".
+        let statement = "The Notes arm's gain is real near the bottom, but the size of the drop is within noise";
+        let (shown, cut) = cut_text(statement, 70);
+        assert!(cut);
+        assert_eq!(
+            shown,
+            "The Notes arm's gain is real near the bottom, but the size of the\u{2026}"
+        );
+        assert!(shown.chars().count() <= 70);
+        // Text that fits is whole, and joining punctuation is not left before
+        // the marker.
+        assert_eq!(
+            cut_text("short text  ", 70),
+            ("short text".to_owned(), false)
+        );
+        assert_eq!(
+            cut_text("alpha, beta gamma", 10),
+            ("alpha\u{2026}".to_owned(), true)
+        );
+        assert_eq!(
+            cut_text("alpha \u{2014} beta", 9),
+            ("alpha\u{2026}".to_owned(), true)
+        );
+        // Only a first word longer than the bound is cut inside.
+        assert_eq!(
+            cut_text("abcdefghij klm", 5),
+            ("abcd\u{2026}".to_owned(), true)
+        );
+        assert_eq!(cut_text("anything", 0), (String::new(), true));
+        // Exactly at the bound: whole.
+        assert_eq!(cut_text("abc def", 7), ("abc def".to_owned(), false));
+        assert_eq!(cut_text("abc defg", 7), ("abc\u{2026}".to_owned(), true));
+    }
+
+    proptest::proptest! {
+        /// bn-h778: over random text, a cut never lands inside a word or a
+        /// UTF-8 sequence, the result fits the bound, and cutting again
+        /// changes nothing.
+        #[test]
+        fn a_cut_never_lands_inside_a_word(
+            words in proptest::collection::vec("[a-zé日😀]{1,12}", 0..40),
+            gaps in proptest::collection::vec("[ \t]{1,3}", 0..40),
+            max in 0usize..200,
+        ) {
+            let mut text = String::new();
+            for (index, word) in words.iter().enumerate() {
+                text.push_str(word);
+                text.push_str(gaps.get(index).map_or(" ", String::as_str));
+            }
+            let (shown, cut) = cut_text(&text, max);
+            proptest::prop_assert!(shown.chars().count() <= max);
+            proptest::prop_assert_eq!(cut_text(&shown, max), (shown.clone(), false));
+            let trimmed = text.trim_end();
+            if !cut {
+                proptest::prop_assert_eq!(&shown, trimmed);
+            } else {
+                let kept = shown.strip_suffix(ELLIPSIS).unwrap_or(&shown);
+                // A prefix of the input, so a whole number of UTF-8 sequences.
+                proptest::prop_assert!(text.starts_with(kept));
+                let first = words.first().map_or(0, |word| word.chars().count());
+                if first < max {
+                    // The next input character after the kept text is
+                    // whitespace: the cut ended a word.
+                    let next = text[kept.len()..].chars().next();
+                    proptest::prop_assert!(next.is_some_and(char::is_whitespace), "{:?} -> {:?}", text, shown);
+                    proptest::prop_assert!(!kept.is_empty());
+                }
+            }
+        }
     }
 
     #[test]

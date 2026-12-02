@@ -53,8 +53,8 @@ Who acquired what, when and how, as recorded at ingest. Producer, publisher, ide
 | Acquired at | `2026-11-28T00:29:00.262543338Z` (offset `+00:00`, clock `unverified`) |
 | Method | producer-run envelope snapshot |
 | Context | optimization-a latency capture |
-| Environment | \{"machine":"fixture-host-1","revision":"marlin-1.9","warmup\_s":"5","workload":"ledgerd-mixed-requests","workload\_mix":"read70-write30"\} |
-| Producer | tidepool-bench 0.4.0 \(fixture-a\) |
+| Environment | {"machine":"fixture-host-1","revision":"marlin-1.9","warmup_s":"5","workload":"ledgerd-mixed-requests","workload_mix":"read70-write30"} |
+| Producer | tidepool-bench 0.4.0 (fixture-a) |
 | Publisher | not recorded |
 | Identity | tidepool-bench run baseline-optimization-a envelope |
 | Access | `local_only` |

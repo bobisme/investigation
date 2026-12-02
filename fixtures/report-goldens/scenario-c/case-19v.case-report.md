@@ -10,7 +10,7 @@
 | Case | `case-19v` |
 | Snapshot | sequence 46, head `sha256:a55dbac2575d97dd2519ade966fe846aac2af479ed4fa1978cc38aa259138514` |
 | Audience | `internal` |
-| Renderer | `inv.export.case-report.v7` |
+| Renderer | `inv.export.case-report.v8` |
 
 ## Status and outcome
 
@@ -42,7 +42,7 @@ Each observation is cited by its source file and the lines its quote occupies (o
   - Value: `110` `seconds`
   - Cites `recovery-tests.json` at JSON pointer `/results/database_queue/recovery_p95/value` (no quote; selector verified); artifact `art-2dq` revision 1 of source `src-1oo` revision 1
   - No quoted text is recorded; the citation names the exact bytes.
-  - Extraction method: Read recovery\_p95.value from retained synthetic trial JSON
+  - Extraction method: Read recovery_p95.value from retained synthetic trial JSON
   - Limitation: This value is a p95; the observation schema does not separately attest that statistic
 - `obs-27c` Measured 42 milliseconds: validity `valid`, evidence kind `observational`; status `active`
   - Value: `42` `milliseconds`

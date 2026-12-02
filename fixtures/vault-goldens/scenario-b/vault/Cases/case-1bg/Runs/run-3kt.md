@@ -44,8 +44,8 @@ tags:
 
 - Intent: `exploration` treatment latency capture
 - Producer (as reported, not verified): agent:scenario-b
-- Tool: tidepool-bench 0.4.0 \(fixture-a\)
-- Environment: \{"machine":"fixture-host-1","revision":"marlin-1.9","warmup\_s":"30","workload":"ledgerd-mixed-requests","workload\_mix":"read90-write10"\}
+- Tool: tidepool-bench 0.4.0 (fixture-a)
+- Environment: {"machine":"fixture-host-1","revision":"marlin-1.9","warmup_s":"30","workload":"ledgerd-mixed-requests","workload_mix":"read90-write10"}
 - Execution status: `completed`
 - Evidence completeness: `complete`
 - Evidence validity: `unknown`

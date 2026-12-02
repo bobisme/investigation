@@ -22,5 +22,5 @@ What each question is for and how far it is answered. One row per question, in c
 
 | Question | Status | Decision relevance | Bounded answer | Next discriminator |
 |---|---|---|---|---|
-| [[Cases/case-1bg/Questions/q-2ro\|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency regression]] | `open` | importance `high`; informs 1 decision | none recorded | no open gap names it |
+| [[Cases/case-1bg/Questions/q-2ro\|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]] | `open` | importance `high`; informs 1 decision | none recorded | no open gap names it |
 | [[Cases/case-1bg/Questions/q-1xs\|Which monitor health and window conditions must hold before a capture is interpreted?]] | `open` | importance `high`; no decision cites it | none recorded | no open gap names it |

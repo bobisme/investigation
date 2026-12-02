@@ -60,8 +60,8 @@ tags:
 
 Advisory, rule version `measurement-flags.v1`: a flag never blocks recording or changes validity.
 
-- `measurement.sequential_trial_order`: The compared trials or conditions ran sequentially \(all of one, then the next\). A comparison built on sequential runs confounds the condition with anything that drifts over time; interleaved or randomized order separates them.
-- `measurement.sequential_trial_order`: The compared trials or conditions ran sequentially \(all of one, then the next\). A comparison built on sequential runs confounds the condition with anything that drifts over time; interleaved or randomized order separates them.
+- `measurement.sequential_trial_order`: The compared trials or conditions ran sequentially (all of one, then the next). A comparison built on sequential runs confounds the condition with anything that drifts over time; interleaved or randomized order separates them.
+- `measurement.sequential_trial_order`: The compared trials or conditions ran sequentially (all of one, then the next). A comparison built on sequential runs confounds the condition with anything that drifts over time; interleaved or randomized order separates them.
 
 ## Typed links
 

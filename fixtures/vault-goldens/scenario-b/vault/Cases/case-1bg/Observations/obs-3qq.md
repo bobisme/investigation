@@ -68,7 +68,7 @@ No quoted text is recorded. The selector names the exact bytes, which stay in th
 - Variable changed: runtime
 - Variable changed: allocator
 - Variable changed: revision
-- Variable changed: debug\_logging
+- Variable changed: debug_logging
 - Limitation: Single synthetic workload; not a production profile.
 - Limitation: Debug logging enabled during capture.
 
@@ -109,4 +109,4 @@ Selectors identify the exact retained bytes; rendered line numbers are not sourc
 ## Next action or blocker
 
 - Gap `ready_to_analyze`: Instrumentation changed relative to the compared runs, so the change is a possible confounder of any difference. Suggested operation: `measurement.assess`. Rule `measurement.instrumentation_changed`.
-- Gap `blocked_by_quality`: The recorded Observation has invalid measurement validity or its selector/quote is marked not\_found. Suggested operation: `observation.correct`. Rule `observation.invalid_or_missing_source_match`.
+- Gap `blocked_by_quality`: The recorded Observation has invalid measurement validity or its selector/quote is marked not_found. Suggested operation: `observation.correct`. Rule `observation.invalid_or_missing_source_match`.

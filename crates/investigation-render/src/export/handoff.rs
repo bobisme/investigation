@@ -112,7 +112,10 @@ use crate::{
 /// v8 (bn-wp1b): prose escapes only the marks that can open markup, so a
 /// question reads `Why the retry storm?`, and a source identity
 /// `NAME / PATH` names its file once.
-pub const VERSION: &str = "inv.export.handoff.v8";
+/// v9 (bn-h778): a title or bounded line is cut between words and ends
+/// with an ellipsis; prose escapes only the marks that can open
+/// markup where they stand, so parentheses and single marks stay bare.
+pub const VERSION: &str = "inv.export.handoff.v9";
 
 /// The compact agent brief.
 pub const BRIEF_FILE: &str = "handoff-brief.md";
