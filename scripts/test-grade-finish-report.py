@@ -207,6 +207,38 @@ def test_hand_made():
     above = GOOD_INV.replace("## Alternatives considered", "Again: `scan-follow-up` line 4, quoted above.\n\n"
                                                            "## Alternatives considered")
     check("quoted_above_without_a_quote_fails", failing(grade(above, "inv", INV_STORE)) == ["citations"])
+    # bn-3h96: the case report quotes an observation first under an earlier answer's alternatives, and
+    # a later answer's Evidence points back to it with "quoted above".
+    elsewhere = GOOD_INV.replace(
+        "## Caveats and what would change this",
+        "Also: `scan-follow-up` line 4, quote verified:\n"
+        f"{FENCE}text\nCodes imported by the evening sync kept their leading zeros in the warehouse system.\n{FENCE}\n\n"
+        "## Answer 2\n\n### Evidence\n\nThe synced codes kept their zeros. `scan-follow-up` line 4, quoted above.\n\n"
+        "## Caveats and what would change this")
+    result = grade(elsewhere, "inv", INV_STORE)
+    check("quoted_above_follows_a_quote_outside_evidence", result["citations"]["pass"], result["citations"])
+    check("quote_outside_evidence_is_not_graded", result["citations"]["quoted_checked"] == 1, result["citations"])
+    other_lines = elsewhere.replace(
+        "The synced codes kept their zeros. `scan-follow-up` line 4, quoted above.",
+        "The synced codes kept their zeros. `scan-follow-up` line 1, quoted above.")
+    result = grade(other_lines, "inv", INV_STORE)
+    check("quoted_above_of_other_lines_fails", failing(result) == ["citations"]
+          and "no quote of it is above" in result["citations"]["reason"], result["citations"])
+    changed = elsewhere.replace("Codes imported by the evening sync kept their leading zeros in",
+                                "Codes imported by the night sync kept their leading zeros in")
+    result = grade(changed, "inv", INV_STORE)
+    check("quoted_above_of_a_quote_that_does_not_round_trip_fails", failing(result) == ["citations"],
+          result["citations"])
+    below = GOOD_INV.replace(
+        "## Alternatives considered",
+        "The synced codes kept their zeros. `scan-follow-up` line 4, quoted above.\n\n## Alternatives considered"
+    ).replace(
+        "## Caveats and what would change this",
+        "Against it: `scan-follow-up` line 4, quote verified:\n"
+        f"{FENCE}text\nCodes imported by the evening sync kept their leading zeros in the warehouse system.\n{FENCE}\n\n"
+        "## Caveats and what would change this")
+    result = grade(below, "inv", INV_STORE)
+    check("quoted_above_of_a_quote_below_fails", failing(result) == ["citations"], result["citations"])
     shortened = GOOD_INV.replace(
         "Nine scanners have the UPC-A conversion option on; all 312 shortened scans came from those nine.\n"
         "After the option", f"Nine scanners have the UPC-A conversion option on; all 312 shortened scans came "

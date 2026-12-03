@@ -23,7 +23,9 @@ asks for a final one. Both arms are graded by the same rules where the rules app
     is read from the original bytes staged for the participant, not from the store, so a quote of a
     changed copy fails, and so does a citation of any other file (the participant's own notes).
     A citation by line with no quote under it fails unless a round-tripped quote in the section covers
-    its lines (a pointer back, "quoted above"); so does a quote the report says is not verified. A whole-file citation with no quote has nothing to round-trip and is counted apart. At
+    its lines (a pointer back, "quoted above"); so does a quote the report says is not verified. A
+    "quoted above" also holds when a quote of the same document and lines that round-trips appears
+    earlier anywhere in the report body, such as under an earlier answer's alternatives (bn-3h96). A whole-file citation with no quote has nothing to round-trip and is counted apart. At
     least one quoted citation is needed.
 (d) rivals: each rival explanation in the key other than those the answer holds is named in a
     paragraph of the report body that also says it was ruled out (ruled out, set aside, rejected,
@@ -172,8 +174,15 @@ def paragraphs(report):
 
 def evidence_citations(report):
     """Each citation in an Evidence section or its subsections (`### E1 ...` under `## Evidence`):
-    {line, name, start, end, quote: [blocks], shortened, kind}, kind one of quoted, whole, unquoted,
-    unverified, above."""
+    {line, name, start, end, quote: [blocks], shortened, kind, evidence, order}, kind one of quoted,
+    whole, unquoted, unverified, above."""
+    return [item for item in report_citations(report) if item["evidence"]]
+
+
+def report_citations(report):
+    """Every citation of the report body, in order, each marked with whether it is in an Evidence
+    section (`evidence`) and its position (`order`). Only those in an Evidence section are graded;
+    a quote elsewhere can hold up a later "quoted above" (bn-3h96)."""
     found = []
     inside = None  # the level of the Evidence heading whose section (subsections too) is being read
     for level, heading, text in sections(report):
@@ -181,8 +190,7 @@ def evidence_citations(report):
             inside = level
         elif inside is not None and level <= inside:
             inside = None
-        if inside is None:
-            continue
+        evidence = inside is not None
         lines = text.splitlines()
         index = 0
         while index < len(lines):
@@ -197,13 +205,14 @@ def evidence_citations(report):
             places = list(PLACE.finditer(line))
             if not places:
                 if WHOLE.search(line) and "`" in line:
-                    found.append({"line": line.strip(), "kind": "whole"})
+                    found.append({"line": line.strip(), "kind": "whole", "evidence": evidence, "order": len(found)})
                 continue
             place = places[-1]
             name = (place.group("quoted") or place.group("bare")).strip()
             start = int(place.group("start") or place.group("cstart"))
             end = int(place.group("end") or place.group("cend") or start)
-            item = {"line": line.strip(), "name": name, "start": start, "end": end, "quote": [], "shortened": False}
+            item = {"line": line.strip(), "name": name, "start": start, "end": end, "quote": [], "shortened": False,
+                    "evidence": evidence, "order": len(found)}
             blocks, cursor, shortened = _quote_blocks(lines, index)
             if blocks:
                 item.update(quote=blocks, shortened=shortened)
@@ -294,7 +303,13 @@ def without_gutter(block, start, end):
 
 def grade_citations(report, documents, titles=None):
     titles = titles or {}
-    items = evidence_citations(report)
+    everywhere = report_citations(report)
+    items = [item for item in everywhere if item["evidence"]]
+    # Quotes outside the Evidence sections are not graded, but one that round-trips can be the quote
+    # a later "quoted above" points back to (bn-3h96).
+    earlier = [(item["name"], item["start"], item["end"], item["order"]) for item in everywhere
+               if not item["evidence"] and item["kind"] == "quoted"
+               and round_trip(item, documents, titles) is None]
     checked, failures, whole = 0, [], 0
     # First every quote, then every citation without one: a citation that only points back at lines a
     # round-tripped quote in the section shows (`line 2 (above)`, prose about a quoted line) holds.
@@ -314,6 +329,10 @@ def grade_citations(report, documents, titles=None):
             whole += 1
         elif kind == "unverified":
             failures.append({"citation": item["line"], "why": "the report says the quote is not verified"})
+        elif kind == "above" and any(
+                name == item["name"] and start <= item["start"] <= item["end"] <= end and order < item["order"]
+                for name, start, end, order in earlier):
+            continue
         elif kind in ("above", "unquoted") and not any(
                 name == item["name"] and start <= item["start"] <= item["end"] <= end for name, start, end in quoted):
             failures.append({"citation": item["line"], "why": "no quote under the citation"
