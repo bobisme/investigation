@@ -554,8 +554,10 @@ enum Commands {
         /// Inspect an exact historical revision.
         #[arg(long, value_name = "REVISION")]
         at: Option<u64>,
-        /// List every evidence reference of a conclusion or decision; without
-        /// it the first 16 are listed and the rest counted.
+        /// List every evidence reference of a conclusion or decision and every
+        /// record that cites this one; without it the first 16 evidence
+        /// references and the first 20 citing records are listed and the rest
+        /// counted.
         #[arg(long)]
         all: bool,
         #[command(flatten)]
@@ -1245,6 +1247,37 @@ pub(crate) fn show_pinned(
             view["more_citations"] = json!(more);
         }
     }
+    // Who cites this record (bn-1o6o). Current records only: a historical
+    // read (`--at`) shows an old revision, and the reverse links of today
+    // would not belong to it.
+    let mut cited_more = String::new();
+    if depth != ViewDepth::Title
+        && at.is_none()
+        && view["content_state"] != "restricted"
+        && record.is_some()
+    {
+        let limit = (!all).then_some(views::CITED_BY_SHOWN);
+        let (listed, total) = views::cited_by(
+            &replay.state,
+            today.unwrap_or(&replay.state),
+            case,
+            id,
+            limit,
+        );
+        if total > listed.len() {
+            let mut argv = prefix.clone();
+            argv.extend(["show".into(), id.to_string(), "--all".into()]);
+            argv.extend(
+                snapshot::pin_argv(&replay.snapshot)
+                    .into_iter()
+                    .filter(|_| pinned.label().is_some()),
+            );
+            cited_more = display_argv(&argv);
+            view["cited_by_argv"] = json!(argv);
+        }
+        view["cited_by"] = json!(listed);
+        view["cited_by_total"] = json!(total);
+    }
     let text = views::authored_text_lines(&mut view);
     let mut text = format!("{id}  {text}");
     for line in citations
@@ -1263,6 +1296,7 @@ pub(crate) fn show_pinned(
     text.push_str(&views::challenges_text(&view));
     text.push_str(&views::objection_text(&view));
     text.push_str(&views::rivals_text(&view));
+    text.push_str(&views::cited_by_text(&view, &cited_more));
     text.push_str(&synopsis::text_line(&view));
     text.push_str(&inherited_trust::text(&view));
     text.push_str(&investigation_core::confidence::text(&view));

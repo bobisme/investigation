@@ -1016,6 +1016,98 @@ fn objection_view(record: &Record) -> Value {
     view
 }
 
+/// How many citing records `show` lists before it counts the rest.
+pub(crate) const CITED_BY_SHOWN: usize = 20;
+
+/// The longest title a `cited by` line carries; the rest is cut at a word.
+const CITED_BY_TITLE_CHARS: usize = 100;
+
+/// The current records of the case that cite `id`: `(listed, total)`, each
+/// listed as `{id, kind, field?, title?}` in ID order. Only current records
+/// count, so a historical read (`--at`) does not call this. A citing record
+/// the default audience may not see is left out of both; one whose title it
+/// may not see is listed without it. `field` is the first body field of the
+/// citing record that names `id`. `limit` of `None` lists them all.
+pub(crate) fn cited_by(
+    state: &State,
+    policy_state: &State,
+    case: Id,
+    id: Id,
+    limit: Option<usize>,
+) -> (Vec<Value>, usize) {
+    let classifier = Classifier::new(policy_state);
+    let policy = AudiencePolicy::default();
+    let index = investigation_core::thread::LinkIndex::build(state, case);
+    let mut total = 0;
+    let mut listed = Vec::new();
+    for citing in index.cited_by(id) {
+        let Some(record) = state.current(citing) else {
+            continue;
+        };
+        if !classifier.may_show(record, Field::Content, &policy) {
+            continue;
+        }
+        total += 1;
+        if limit.is_some_and(|limit| listed.len() >= limit) {
+            continue;
+        }
+        let mut item = json!({"id": citing, "kind": citing.kind().to_string()});
+        let field = investigation_core::freshness::dependency_edges(record)
+            .unwrap_or_default()
+            .into_iter()
+            .find(|edge| edge.target.id == id)
+            .map(|edge| edge.field);
+        if let Some(field) = field {
+            item["field"] = json!(field);
+        }
+        // An annotation (a synopsis, a note) is titled by its own text, and a
+        // stale synopsis is not shown as an account of its subject, so its
+        // line names the annotation without quoting it.
+        if citing.kind() != Kind::Annotation && classifier.may_show(record, Field::Title, &policy) {
+            item["title"] = json!(title_source(record).map_or_else(
+                || format!("{} {}", citing.kind(), citing),
+                |text| display_title(text, CITED_BY_TITLE_CHARS),
+            ));
+        }
+        listed.push(item);
+    }
+    (listed, total)
+}
+
+/// The `show` text lines of [`cited_by`]: one line per citing record, then
+/// the count left out with the read that lists them all. `more` is that read.
+pub(crate) fn cited_by_text(view: &Value, more: &str) -> String {
+    let Some(total) = view["cited_by_total"].as_u64() else {
+        return String::new();
+    };
+    let items = view["cited_by"].as_array().cloned().unwrap_or_default();
+    if total == 0 {
+        return "\ncited by: none".to_owned();
+    }
+    let mut text = format!("\ncited by ({total}):");
+    for item in &items {
+        text.push_str(&format!(
+            "\n  {}  {}",
+            item["id"].as_str().unwrap_or("?"),
+            item["kind"].as_str().unwrap_or("?")
+        ));
+        if let Some(field) = item["field"].as_str() {
+            text.push_str(&format!("  {field}"));
+        }
+        if let Some(title) = item["title"].as_str() {
+            text.push_str(&format!(
+                "  {}",
+                investigation_core::authored_text::quote(title)
+            ));
+        }
+    }
+    let left = (total as usize).saturating_sub(items.len());
+    if left > 0 {
+        text.push_str(&format!("\n  and {left} more: {more}"));
+    }
+    text
+}
+
 pub(crate) fn record_title(record: &Record) -> String {
     title_source(record).map_or_else(
         || format!("{} {}", record.header.id.kind(), record.header.id),

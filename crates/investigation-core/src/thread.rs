@@ -86,6 +86,11 @@ impl LinkIndex {
         self.kinds.contains_key(&id)
     }
 
+    /// The current records of the case that cite `id`, in ID order.
+    pub fn cited_by(&self, id: Id) -> impl Iterator<Item = Id> + '_ {
+        self.reverse.get(&id).into_iter().flatten().copied()
+    }
+
     /// The thread of `root`: the root and every record the walk reaches.
     /// Empty when `root` is not a current record of the case.
     pub fn thread(&self, root: Id) -> BTreeSet<Id> {
@@ -163,6 +168,23 @@ mod tests {
         fn index(&self) -> LinkIndex {
             LinkIndex::from_edges(self.kinds.clone(), self.edges.clone())
         }
+    }
+
+    #[test]
+    fn cited_by_lists_the_records_that_cite_one() {
+        let mut g = Graph::new();
+        let observation = g.add(Kind::Observation);
+        let (a, b) = (g.add(Kind::Review), g.add(Kind::Review));
+        let lone = g.add(Kind::Observation);
+        g.cites(b, observation);
+        g.cites(a, observation);
+        g.cites(a, observation);
+        g.cites(observation, observation);
+        g.edges.push((a, numbered(Kind::Review, 99).unwrap()));
+        let index = g.index();
+        assert_eq!(index.cited_by(observation).collect::<Vec<_>>(), vec![a, b]);
+        assert_eq!(index.cited_by(lone).count(), 0);
+        assert_eq!(index.cited_by(a).count(), 0);
     }
 
     #[test]

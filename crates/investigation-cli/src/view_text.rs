@@ -1004,6 +1004,9 @@ const SHOW_STATED: &[&str] = &[
     "likelihood",
     "authored_synopsis",
     "synopsis_binding",
+    "cited_by",
+    "cited_by_total",
+    "cited_by_argv",
     "rivals",
     "account",
 ];
