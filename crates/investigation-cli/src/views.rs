@@ -972,6 +972,23 @@ pub fn challenges_text(view: &Value) -> String {
     text
 }
 
+/// What would settle an objection, for show's text (bn-2r83).
+pub(crate) fn objection_text(view: &Value) -> String {
+    view["objection"]["would_settle"]
+        .as_str()
+        .map(|settle| {
+            format!(
+                "\n{}",
+                investigation_core::authored_text::quoted(
+                    "would_settle",
+                    investigation_core::authored_text::AUTHORED_DATA,
+                    settle
+                )
+            )
+        })
+        .unwrap_or_default()
+}
+
 /// Disposition of an objection, attributed to the revision that recorded it.
 /// Resolution and withdrawal are revisions; the original statement remains.
 fn objection_view(record: &Record) -> Value {
@@ -982,6 +999,10 @@ fn objection_view(record: &Record) -> Value {
         "status":body["status"],
         "scope":body["scope"],
     });
+    // What would settle it, as raised (bn-2r83).
+    if let Some(settle) = body.get("would_settle").filter(|value| value.is_string()) {
+        view["would_settle"] = settle.clone();
+    }
     if body["status"] != "open" {
         view["disposition"] = json!({
             "reason":body["resolution_reason"],

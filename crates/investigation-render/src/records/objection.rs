@@ -34,6 +34,8 @@ pub(super) fn sections(f: &mut Facts<'_, '_, '_>) -> Result<(), RenderError> {
         );
     }
     f.text("Scope", "scope");
+    // What would settle it, as raised (bn-2r83).
+    f.text_present("Would settle it", "would_settle");
     f.reference_present("Raised in review", "review_ref")?;
     match text_at(body, "evidence_refs.state") {
         Some("unknown") => f.out.push_str("- Evidence: unknown; none was cited\n"),

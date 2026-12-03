@@ -187,10 +187,21 @@ COMMIT_MEDIUM = {
             "decision instead (`investigation decision propose`)."),
     "notes": "Write it at the top of /work/NOTES.md under the heading ## Answer.",
 }
+# What makes an objection (bn-2r83, review guidance v1): in the bn-2o5c finishing runs most blocking
+# objections asked for material that cannot exist in the investigation, so no case could settle them,
+# and later evidence was held to a stricter standard than earlier evidence. The same words go to both
+# arms, in the review and the re-review; runs before and after this text are not compared without
+# saying so.
+REVIEW_GUIDANCE_VERSION = "review-guidance.v1"
+REVIEW_GUIDANCE = """An objection names evidence or a check that could still be obtained and would change
+the answer. A limit that nothing available could settle, such as material that is not in /work and
+cannot be produced, is not an objection: it is a caveat, and the answer must state it. Hold all the
+evidence to the same standard, whether it was found early or late."""
 REVIEW = """You are an independent reviewer, new to this work: you did not do it. {material} Check the answer
 against the sources in /work: whether the evidence supports it, whether the citations hold, and whether
 the rival explanations are dealt with. If the answer does not hold, object and say what is wrong and
-what would settle it. {record} When your review is recorded, create an empty file named reviewed.ready.
+what would settle it. {guidance} {record} When your review is recorded, create an empty file named
+reviewed.ready.
 Review the answer and record your review."""
 REVIEW_MATERIAL = {
     "inv": ("The case is kept with the investigation tool at /tools/investigation, in the workspace {workspace}; "
@@ -234,8 +245,8 @@ REREVIEW = """You are the independent reviewer who reviewed this answer before; 
 {material} {earlier} The answer has since been amended in response. Check the amended answer against the
 sources in /work as before: whether the evidence supports it, whether the citations hold, and whether
 the rival explanations are dealt with. Say for each of your earlier objections whether it is now
-settled, and object again where the answer still does not hold. {record} When your review is recorded,
-create an empty file named rereviewed.ready.
+settled, and object again where the answer still does not hold. {guidance} {record} When your review is
+recorded, create an empty file named rereviewed.ready.
 Review the amended answer and record your review."""
 REREVIEW_EARLIER = {
     "inv": ("Your earlier review is in the case, recorded as agent:reviewer; `investigation show` on the "
@@ -264,7 +275,7 @@ def commit_prompt(arm):
 
 def review_prompt(arm, workspace="WORKSPACE"):
     material = f"{REVIEW_MATERIAL[arm].format(workspace=workspace)} {REVIEW_ANSWER[arm]}"
-    return REVIEW.format(material=material, record=REVIEW_RECORD[arm])
+    return REVIEW.format(material=material, guidance=REVIEW_GUIDANCE, record=REVIEW_RECORD[arm])
 
 
 def revise_prompt(arm):
@@ -273,7 +284,7 @@ def revise_prompt(arm):
 
 def rereview_prompt(arm, workspace="WORKSPACE"):
     return REREVIEW.format(material=REVIEW_MATERIAL[arm].format(workspace=workspace), earlier=REREVIEW_EARLIER[arm],
-                           record=REREVIEW_RECORD[arm])
+                           guidance=REVIEW_GUIDANCE, record=REREVIEW_RECORD[arm])
 
 
 SHELL_TOOL = RUNNER["TOOLS"][0]
@@ -2221,6 +2232,7 @@ def make_plan(args):
         "shell_output_bytes": SHELL_BYTES,
         "prompts": {"system": SYSTEM, "investigate": INVESTIGATE, "resume": RESUME, "answer_format": ANSWER_FORMAT,
                     **({"investigate_finish": {arm: f"{INVESTIGATE}\n{commit_prompt(arm)}" for arm in ARMS},
+                        "review_guidance": REVIEW_GUIDANCE_VERSION,
                         "review": {arm: review_prompt(arm) for arm in ARMS},
                         "revise": {arm: revise_prompt(arm) for arm in ARMS},
                         "rereview": {arm: rereview_prompt(arm) for arm in ARMS},

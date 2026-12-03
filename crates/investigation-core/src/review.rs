@@ -433,6 +433,11 @@ pub struct ObjectionRaise {
     pub severity: ObjectionSeverity,
     pub review_ref: Option<Reference>,
     pub evidence_refs: Knowledge<Vec<Reference>>,
+    /// The evidence or check that would resolve the objection (bn-2r83, ADR
+    /// 0030 addendum). Optional; nonblank when given. A limit that nothing
+    /// available could settle belongs on the answer as a caveat instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub would_settle: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

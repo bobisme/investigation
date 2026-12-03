@@ -122,7 +122,8 @@
           "subject_ref": {"$": "explanation"},
           "statement": "The explanation does not consider retry-driven pool exhaustion as the cause of the wait.",
           "scope": "The account of the 28-second wait.", "severity": "material",
-          "evidence_refs": {"state": "unknown"}}},
+          "evidence_refs": {"state": "unknown"},
+          "would_settle": "A pool metric over the 28-second wait that shows whether retries exhausted the pool."}},
         {"op": "review.submit", "payload": {
           "kind": "blindspot",
           "subject_ref": {"$": "explanation"},

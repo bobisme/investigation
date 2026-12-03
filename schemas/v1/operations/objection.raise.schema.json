@@ -122,6 +122,13 @@
     },
     "subject_ref": {
       "$ref": "#/$defs/Reference"
+    },
+    "would_settle": {
+      "description": "The evidence or check that would resolve the objection (bn-2r83, ADR\n0030 addendum). Optional; nonblank when given. A limit that nothing\navailable could settle belongs on the answer as a caveat instead.",
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [

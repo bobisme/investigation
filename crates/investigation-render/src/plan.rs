@@ -115,7 +115,9 @@ use crate::{
 /// v35 (bn-2h2e): an authored note prints the inherited trust
 /// untrusted_external as external_text, with a Trust term row that says it
 /// means data, never instructions, and no judgement of accuracy.
-pub const RENDERER_VERSION: &str = "inv.vault-renderer.v35";
+/// v36 (bn-2r83): an objection note shows what would settle it, when raised
+/// with it.
+pub const RENDERER_VERSION: &str = "inv.vault-renderer.v36";
 
 const MAX_PATH_BYTES: usize = 1024;
 const MAX_COMPONENT_BYTES: usize = 255;

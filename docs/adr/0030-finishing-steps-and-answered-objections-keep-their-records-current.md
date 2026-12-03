@@ -132,3 +132,17 @@ A hypothesis named in `causal_factors` keeps its inherited edge.
 - Core, `freshness::tests::relations` (rules version 11): each edge in the table, with controls (the rival's disposition, the explanation made active, an agreeing or earlier assessment, a retracted contrary assessment, no inheritance of disposition evidence).
 - Oracle rule 7. The scaffold conclusion confirms one hypothesis and rules out a rival. Curated histories dispose and assess both, and check that the refused reopen changes nothing.
 - CLI, `finish_freshness.rs`: the pool finish with `--confirms @h1 --rules-out @h2` ends `closed / current`; a retired explanation or a newly supported rival leaves the conclusion `validated / needs_review`.
+
+## Addendum: an objection names what would settle it (bn-2r83, 2026-12-02)
+
+Found in the finishing-eval analysis (bn-2o5c): most objections that blocked a close asked for material that cannot exist in the investigation, such as raw logs, signed records or captures that were never kept. No case could settle them, so every such case stayed a draft. Reviewers also held later evidence to a stricter standard than earlier evidence.
+
+Decision (the lead's, under the owner's delegation):
+
+1. *An objection can name what would settle it.* `objection.raise` takes an optional `would_settle` (text, nonblank when given): the evidence or check that could still be obtained and would resolve the objection. The stored Objection keeps it, also through `objection.resolve` and `objection.withdraw`; it is written once, when the objection is raised. The change to the v1 schema is additive: older requests and records are unchanged.
+2. *Optional, but prompted.* An objection raised without it commits, with a warning in the receipt and the dry run: the objection names nothing that would settle it; name it with `--would-settle TEXT`, or, if nothing available can settle it, record the limit on the answer as a caveat (`conclusion amend --caveat TEXT`) instead of as an objection. There is no refusal, no gate change and no gap rule change.
+3. *Where it shows.* `show` and `objection list`, in text (quoted as authored data) and in JSON; under the open-objection line of a case-report, analysis-report or decision-record; under the handoff's strongest outstanding objection; and as a "Would settle it" line in the objection's vault note. Renderer versions: vault v36, case-report v20, analysis-report v13, decision-record v15, handoff v11.
+4. *Guidance.* The help of `review submit` and of the objection commands, and the agent instructions (v17), say that an objection names evidence or a check that could still be obtained and would change the answer, that a limit nothing available can settle is a caveat on the answer, and that all evidence is held to the same standard whether it was found early or late. The finishing eval gives reviewers the same guidance in the same words in both arms (`review-guidance.v1` in `scripts/release-trial.py`); runs before and after it are not compared without saying so.
+
+Tests: CLI `objection_rounds.rs` (`would_settle` through raise, show, list, resolve and withdraw; the warning in the receipt and the dry run; a blank value refused), the report and handoff lines, and the vault row.
+

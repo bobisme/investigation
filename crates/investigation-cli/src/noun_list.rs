@@ -119,6 +119,21 @@ pub(crate) fn run(store: &mut Store, global: &Global, kind: Kind) -> Result<Outp
             Some(title) => line.push_str(&format!("  title [authored_data]: {title:?}")),
             None => line.push_str("  (title withheld)"),
         }
+        // What would settle an objection (bn-2r83), quoted as authored text.
+        if kind == Kind::Objection
+            && let Some(settle) = record.body.get("would_settle").and_then(Value::as_str)
+            && classifier.may_show(record, Field::Summary, &policy)
+        {
+            line.push_str(&format!(
+                "\n  {}",
+                investigation_core::authored_text::quoted(
+                    "would_settle",
+                    investigation_core::authored_text::AUTHORED_DATA,
+                    settle
+                )
+            ));
+            fields.insert("would_settle".to_owned(), json!(settle));
+        }
         lines.push(line);
         rows.push(json!({
             "id": id,

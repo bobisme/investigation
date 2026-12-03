@@ -1625,7 +1625,7 @@ pub(crate) fn build_operation_payload(
             "retrospective.record" => retrospective_account(&replay, case, shortcut)?,
             "objection.raise" => {
                 let evidence = at.many("evidence", None)?;
-                json!({
+                let mut payload = json!({
                     "subject_ref": at.one("subject", None)?,
                     "statement": value(shortcut, "statement"),
                     "scope": value(shortcut, "scope"),
@@ -1636,7 +1636,12 @@ pub(crate) fn build_operation_payload(
                     } else {
                         json!({"state": "known", "value": evidence})
                     },
-                })
+                });
+                // What would settle it (bn-2r83), when given.
+                if let Some(settle) = shortcut.values.get("would_settle") {
+                    payload["would_settle"] = json!(settle);
+                }
+                payload
             }
             "objection.resolve" => {
                 let review = at.optional("review", Some(Kind::Review))?;

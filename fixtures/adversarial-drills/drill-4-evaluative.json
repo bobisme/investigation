@@ -154,7 +154,8 @@
           "subject_ref": {"$": "choice"},
           "statement": "The choice never compared an append-only log, which keeps acknowledged jobs by design.",
           "scope": "The set of compared alternatives.", "severity": "material",
-          "evidence_refs": {"state": "unknown"}}},
+          "evidence_refs": {"state": "unknown"},
+          "would_settle": "A comparison of an append-only log against the same criteria."}},
         {"op": "review.submit", "payload": {
           "kind": "blindspot",
           "subject_ref": {"$": "choice"},

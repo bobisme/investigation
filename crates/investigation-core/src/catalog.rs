@@ -1324,6 +1324,15 @@ const OBJECTION_RAISE_ARGS: &[ShortcutArgument] = &[
         false,
         false,
     ),
+    flag(
+        "would_settle",
+        "would-settle",
+        "TEXT",
+        "The evidence or check that could still be obtained and would settle the concern. A limit that nothing available can settle is a caveat on the answer, not an objection.",
+        &["would_settle"],
+        false,
+        false,
+    ),
 ];
 const OBJECTION_RESOLVE_ARGS: &[ShortcutArgument] = &[
     pos(

@@ -1092,6 +1092,14 @@ impl<'a> Report<'_, 'a> {
                 sentence(&statement(&objection.statement))
             );
             if let Some(shown) = self.shown(objection.objection_ref.id) {
+                // What would settle it, as the reviewer named it (bn-2r83).
+                if let Some(settle) = shown.body.get("would_settle").and_then(Value::as_str) {
+                    let _ = writeln!(
+                        self.out,
+                        "  - Would settle it: {}",
+                        sentence(&crate::evidence::prose(settle))
+                    );
+                }
                 self.caveats(shown, "  ");
             }
         }

@@ -37,6 +37,10 @@ pub struct ObjectionBody {
     /// The fresh review a resolution cites, when one was required or given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolution_review_ref: Option<RevisionRef>,
+    /// What would settle the objection, as raised (bn-2r83); written once
+    /// and kept through resolve and withdraw.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub would_settle: Option<String>,
 }
 /// Mirrors the flat canonical assumption body produced by the explanatory lane.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
@@ -155,6 +159,8 @@ pub fn basis_digest(record: &Record) -> Result<Digest, Failure> {
                 | (Kind::Assessment, "frozen_basis" | "absence" | "equivalence")
                 | (Kind::Comparison, "absence")
                 | (Kind::Criterion, "weight" | "overlaps")
+                // bn-2r83: absent on an objection raised without it.
+                | (Kind::Objection, "would_settle")
         );
         if !object.contains_key(*key) && !optional {
             return Err(failure("Record is missing a substantive basis field."));
@@ -248,6 +254,7 @@ pub(crate) fn basis_fields(
                 "severity",
                 "review_ref",
                 "evidence_refs",
+                "would_settle",
             ],
             &[
                 "status",

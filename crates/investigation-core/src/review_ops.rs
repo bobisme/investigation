@@ -2010,8 +2010,17 @@ fn objection_raise(payload: ObjectionRaise, ctx: &mut OperationContext<'_>) -> R
         resolution_reason: None,
         resolution_evidence_refs: Vec::new(),
         resolution_review_ref: None,
+        would_settle: payload.would_settle,
     };
-    ctx.create(Kind::Objection, encode(body)?)?;
+    let unsettled = body.would_settle.is_none();
+    let created = ctx.create(Kind::Objection, encode(body)?)?;
+    // Optional but prompted (bn-2r83): not a refusal.
+    if unsettled {
+        let id = created.id;
+        ctx.warn(format!(
+            "{id} names nothing that would settle it. Name the evidence or check that would, with --would-settle TEXT; a limit that nothing available can settle belongs on the answer as a caveat (conclusion amend --caveat TEXT), not as an objection."
+        ));
+    }
     Ok(())
 }
 
@@ -2402,7 +2411,11 @@ pub(crate) fn operations() -> Vec<OperationDescriptor> {
             json!({"subject_ref": exact(Kind::Conclusion),"statement":"The traces may exclude the baseline.","scope":"Completeness of the retained interval.","severity":"critical","evidence_refs":{"state":"unknown"}}),
             |payload: &ObjectionRaise| {
                 text(&payload.statement, "/statement")?;
-                text(&payload.scope, "/scope")
+                text(&payload.scope, "/scope")?;
+                match &payload.would_settle {
+                    Some(settle) => text(settle, "/would_settle"),
+                    None => Ok(()),
+                }
             },
             objection_raise
         ),

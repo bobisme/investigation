@@ -115,7 +115,8 @@ use crate::{
 /// v9 (bn-h778): a title or bounded line is cut between words and ends
 /// with an ellipsis; prose escapes only the marks that can open
 /// markup where they stand, so parentheses and single marks stay bare.
-pub const VERSION: &str = "inv.export.handoff.v10";
+/// v11 (bn-2r83): an open objection that names what would settle it shows that under it.
+pub const VERSION: &str = "inv.export.handoff.v11";
 
 /// The compact agent brief.
 pub const BRIEF_FILE: &str = "handoff-brief.md";
@@ -1175,6 +1176,10 @@ impl<'s, 'i, 'a> Writer<'s, 'i, 'a> {
                     "Strongest outstanding objection: {label} (severity {}{against})",
                     inline_code(&wire_word(&strongest.severity))
                 ));
+                // What would settle it (bn-2r83).
+                if let Some(settle) = objection.body.get("would_settle").and_then(Value::as_str) {
+                    let _ = writeln!(self.out, "  - Would settle it: {}", prose(settle));
+                }
                 self.caveats(objection, "  ");
             }
             None => self.line(&format!("Strongest outstanding objection: {NONE}")),

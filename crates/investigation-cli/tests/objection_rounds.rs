@@ -11,6 +11,8 @@ use std::{
     process::{Command, Stdio},
 };
 
+use investigation_render::{VerifiedSnapshot, ViewPolicy, render};
+use investigation_store::{Store, Workspace};
 use serde_json::Value;
 
 const ACTOR: &str = "agent:investigator";
@@ -529,4 +531,173 @@ fn objections_and_assessments_are_settled_by_noun_commands() {
     assert_eq!(old_body["status"], "superseded", "{old_body}");
     assert_eq!(new_body["subject_ref"]["id"], old_body["subject_ref"]["id"]);
     assert_eq!(new_body["evidence_refs"].as_array().unwrap().len(), 2);
+}
+
+/// bn-2r83 (ADR 0030 addendum): an objection names what would settle it.
+/// It is optional but prompted: without it the receipt and the dry run warn
+/// and point an unsettleable limit at the answer's caveats; with it, show,
+/// list (text and JSON), the report and the vault note carry it, and it
+/// stays through resolve and withdraw. A blank value is refused.
+#[test]
+fn an_objection_names_what_would_settle_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    pool_case(cwd);
+    let settle = "A second job log from the same pool";
+    let raise = |statement: &str, extra: &[&str]| {
+        json_as(
+            cwd,
+            REVIEWER,
+            &[
+                &[
+                    "objection",
+                    "raise",
+                    "@c1",
+                    statement,
+                    "--scope",
+                    "Coverage",
+                    "--severity",
+                    "material",
+                ][..],
+                extra,
+            ]
+            .concat(),
+        )
+    };
+    let prompt = "names nothing that would settle it. Name the evidence or check that would, with --would-settle TEXT; a limit that nothing available can settle belongs on the answer as a caveat (conclusion amend --caveat TEXT), not as an objection.";
+    let warned = |receipt: &Value| {
+        receipt["warnings"].as_array().is_some_and(|lines| {
+            lines
+                .iter()
+                .any(|line| line.as_str().unwrap().contains(prompt))
+        })
+    };
+
+    // Without it: committed, with the prompt in the dry run and the receipt.
+    let dry = raise("Only one job is logged", &["--dry-run"]);
+    assert!(warned(&dry), "{dry:#}");
+    let bare = raise("Only one job is logged", &[]);
+    assert!(warned(&bare), "{bare:#}");
+    let bare = created(&bare);
+    assert!(objection(cwd, &bare).get("would_settle").is_none());
+
+    // With it: no prompt, and every read carries it.
+    let named = raise("The log may miss a second job", &["--would-settle", settle]);
+    assert!(!warned(&named), "{named:#}");
+    let named = created(&named);
+    assert_eq!(objection(cwd, &named)["would_settle"], settle);
+    let shown = json_of(cwd, &["show", &named]);
+    assert_eq!(shown["objection"]["would_settle"], settle, "{shown:#}");
+    let line = format!("would_settle [authored_data]: \"{settle}\"");
+    assert!(text(cwd, &["show", &named]).contains(&line));
+    let listed = text(cwd, &["objection", "list"]);
+    assert_eq!(listed.matches(&line).count(), 1, "{listed}");
+    let rows = json_of(cwd, &["objection", "list"]);
+    let row = rows["records"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == named.as_str())
+        .unwrap();
+    assert_eq!(row["fields"]["would_settle"], settle, "{row:#}");
+
+    // The report shows it under the open objection.
+    let report = text(cwd, &["report"]);
+    assert!(
+        report.contains(&format!("  - Would settle it: {settle}.")),
+        "{report}"
+    );
+
+    // The handoff shows it under the strongest outstanding objection, once
+    // the objection without one is withdrawn.
+    text(
+        cwd,
+        &[
+            "objection",
+            "withdraw",
+            &bare,
+            "--reason",
+            "Covered by the other",
+        ],
+    );
+    text(
+        cwd,
+        &[
+            "export",
+            "--kind",
+            "handoff",
+            "--audience",
+            "internal",
+            "--out",
+            "./handoff",
+        ],
+    );
+    let handoff = std::fs::read_to_string(cwd.join("handoff/handoff-brief.md")).unwrap();
+    assert!(
+        handoff.contains(&format!("  - Would settle it: {settle}")),
+        "{handoff}"
+    );
+    // The objection's vault note has the line.
+    let mut store = Store::open(Workspace::open(&cwd.join("casework")).unwrap());
+    let snapshot = VerifiedSnapshot::read(&mut store).unwrap();
+    let plan = render(&snapshot, &ViewPolicy::default()).unwrap();
+    let note = plan
+        .entries()
+        .iter()
+        .map(|entry| String::from_utf8_lossy(entry.content()).into_owned())
+        .find(|content| content.contains(&format!("inv_id: \"{named}\"")))
+        .expect("the objection has a note");
+    assert!(
+        note.contains(&format!("- Would settle it: {settle}")),
+        "{note}"
+    );
+
+    // Kept through resolve and withdraw.
+    text(
+        cwd,
+        &[
+            "objection",
+            "resolve",
+            &named,
+            "--reason",
+            "The scope names this log",
+            "--evidence",
+            "@o3",
+        ],
+    );
+    assert_eq!(objection(cwd, &named)["status"], "resolved");
+    assert_eq!(objection(cwd, &named)["would_settle"], settle);
+    let again = created(&raise(
+        "The clock may drift",
+        &["--would-settle", "A second clock"],
+    ));
+    text(
+        cwd,
+        &["objection", "withdraw", &again, "--reason", "One clock"],
+    );
+    assert_eq!(objection(cwd, &again)["would_settle"], "A second clock");
+
+    // A blank value is refused at its path.
+    let args = [
+        "--workspace",
+        "casework",
+        "--actor",
+        REVIEWER,
+        "objection",
+        "raise",
+        "@c1",
+        "Blank",
+        "--scope",
+        "Coverage",
+        "--severity",
+        "material",
+        "--would-settle",
+        "  ",
+    ];
+    let (code, stdout, stderr) = run(cwd, &args, None);
+    assert_ne!(code, 0);
+    assert!(
+        format!("{stdout}{stderr}").contains("/would_settle: Supply nonblank text."),
+        "{stdout}{stderr}"
+    );
 }

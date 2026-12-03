@@ -69,8 +69,29 @@ lines and later batches of the case. A write needs no brief after it. To finish,
 follow next until the case closes, or say what is left, then run report; brief
 is for a handoff or a review.";
 
+/// What an objection is (bn-2r83, ADR 0030 addendum), in the review and
+/// objection help: one that names nothing obtainable can never be settled.
+const REVIEWING: &str = "\
+An objection names evidence or a check that could still be obtained and would
+change the answer: objection raise --would-settle TEXT says which. A limit that
+nothing available could settle is not an objection but a caveat on the answer:
+conclusion amend --caveat TEXT, or the review's --caveat. Hold all the evidence
+to the same standard, whether it was found early or late.
+
+Several writes in one call: put one command per line in a file and run batch
+FILE. o1: at the start of a line labels its item, and @o1 names it in later
+lines and later batches of the case. A write needs no brief after it. To finish,
+follow next until the case closes, or say what is left, then run report; brief
+is for a handoff or a review.";
+
 /// How an objection is answered (bn-2zzv, ADR 0030).
 const OBJECTIONS: &str = "\
+An objection names evidence or a check that could still be obtained and would
+change the answer: objection raise --would-settle TEXT says which. A limit that
+nothing available could settle is not an objection but a caveat on the answer:
+conclusion amend --caveat TEXT, or the review's --caveat. Hold all the evidence
+to the same standard, whether it was found early or late.
+
 A supporting review that answers an objection resolves it: review submit
 --verdict supports --answers OBJ_ID records the review and resolves the
 objection in one write, and that review stays current for conclusion validate.
@@ -142,12 +163,12 @@ const TEACH: &[Teach] = &[
     t!(&["review", "calibration"], [], "investigation --workspace ./casework brief"),
     t!(&["comparison"], ["investigation --workspace ./casework comparison revise <CMP_ID> --reason 'The poller now self-heals' --outcome meets --rationale 'Weekly tending only'"], "investigation --workspace ./casework decision propose <OPT_ID> --consequence 'Use the poller' --reopen-trigger 'Tending grows'"),
     t!(&["comparison", "revise"], ["investigation --workspace ./casework comparison revise <CMP_ID> --reason 'The poller now self-heals' --outcome meets --rationale 'Weekly tending only'", "investigation --workspace ./casework comparison revise <CMP_ID> --reason 'A second log' --evidence <OBS_ID> --evidence <OBS_ID>"], "investigation --workspace ./casework decision propose <OPT_ID> --consequence 'Use the poller' --reopen-trigger 'Tending grows' --comparison <CMP_ID>", WRITES),
-    t!(&["objection"], ["investigation --workspace ./casework objection raise <CONCL_ID> 'The log covers one region only' --scope 'Region coverage' --severity material", "investigation --workspace ./casework objection list"], "investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Checked region coverage' --isolation fresh_context_unblinded --answers <OBJ_ID>", OBJECTIONS),
-    t!(&["objection", "raise"], ["investigation --workspace ./casework objection raise <CONCL_ID> 'The log covers one region only' --scope 'Region coverage' --severity material --evidence <OBS_ID>"], "investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Checked region coverage' --isolation fresh_context_unblinded --answers <OBJ_ID>", OBJECTIONS),
+    t!(&["objection"], ["investigation --workspace ./casework objection raise <CONCL_ID> 'The log covers one region only' --scope 'Region coverage' --severity material --would-settle 'The same error in a log from a second region'", "investigation --workspace ./casework objection list"], "investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Checked region coverage' --isolation fresh_context_unblinded --answers <OBJ_ID>", OBJECTIONS),
+    t!(&["objection", "raise"], ["investigation --workspace ./casework objection raise <CONCL_ID> 'The log covers one region only' --scope 'Region coverage' --severity material --evidence <OBS_ID> --would-settle 'The same error in a log from a second region'"], "investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Checked region coverage' --isolation fresh_context_unblinded --answers <OBJ_ID>", OBJECTIONS),
     t!(&["objection", "resolve"], ["investigation --workspace ./casework objection resolve <OBJ_ID> --reason 'The amended scope names the eu region only' --review <REV_ID>", "investigation --workspace ./casework objection resolve <OBJ_ID> --reason 'The second region log shows the same error' --evidence <OBS_ID>"], "investigation --workspace ./casework brief", OBJECTIONS),
     t!(&["objection", "withdraw"], ["investigation --workspace ./casework objection withdraw <OBJ_ID> --reason 'It concerned an earlier statement'"], "investigation --workspace ./casework brief", WRITES),
     t!(&["objection", "list"], ["investigation --workspace ./casework objection list"], "investigation --workspace ./casework show <OBJ_ID>"),
-    t!(&["review", "submit"], ["investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Re-read the cited log lines' --isolation fresh_context_unblinded --caveat 'One log source' --saw-conclusion yes --new-evidence no", "investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Checked the objection against the log' --isolation fresh_context_unblinded --answers <OBJ_ID>"], "investigation --workspace ./casework conclusion validate <CONCL_ID> --review <REV_ID>", WRITES),
+    t!(&["review", "submit"], ["investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Re-read the cited log lines' --isolation fresh_context_unblinded --caveat 'One log source' --saw-conclusion yes --new-evidence no", "investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Checked the objection against the log' --isolation fresh_context_unblinded --answers <OBJ_ID>"], "investigation --workspace ./casework conclusion validate <CONCL_ID> --review <REV_ID>", REVIEWING),
     t!(&["search"], [], "investigation --workspace ./casework show <ID>"),
     t!(&["workspace"], ["investigation --workspace ./casework workspace check", "investigation --workspace ./casework workspace doctor"], "investigation --workspace ./casework workspace check"),
     t!(&["workspace", "check"], [], "investigation --workspace ./casework workspace repair index"),

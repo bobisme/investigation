@@ -1260,6 +1260,7 @@ pub(crate) fn show_pinned(
         text.push_str(&line);
     }
     text.push_str(&views::challenges_text(&view));
+    text.push_str(&views::objection_text(&view));
     text.push_str(&views::rivals_text(&view));
     text.push_str(&synopsis::text_line(&view));
     text.push_str(&inherited_trust::text(&view));
