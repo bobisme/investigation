@@ -950,45 +950,137 @@ mod tests {
         r.body["status"] = json!("validated");
         assert_eq!(original, basis_digest(&r).unwrap());
     }
-    /// bn-1ytb guard: every field `conclusion.create` and the replacement of
-    /// `conclusion.amend` accept is stored on the Conclusion, so each must be
-    /// classified for its basis. A new field missing here would make every
-    /// conclusion that uses it unreviewable.
+    /// The fields a schema declares for its object, following a local `$ref`
+    /// and the `allOf`/`anyOf`/`oneOf` that a flattened member produces.
+    fn schema_fields(root: &Value, schema: &Value, out: &mut BTreeSet<String>) {
+        if let Some(pointer) = schema["$ref"].as_str() {
+            let target = pointer
+                .strip_prefix('#')
+                .and_then(|pointer| root.pointer(pointer))
+                .unwrap_or_else(|| panic!("{pointer} is a local schema reference"));
+            return schema_fields(root, target, out);
+        }
+        if let Some(properties) = schema["properties"].as_object() {
+            out.extend(properties.keys().cloned());
+        }
+        for key in ["allOf", "anyOf", "oneOf"] {
+            for part in schema[key].as_array().into_iter().flatten() {
+                schema_fields(root, part, out);
+            }
+        }
+    }
+    /// bn-11j7 guard (generalizes the bn-1ytb conclusion guard): every field
+    /// that can be stored on a record whose body enters [`basis_digest`] must
+    /// be classified in [`basis_fields`], or `basis_digest` refuses the record
+    /// and every review of it reads as an unreadable basis. Each kind lists
+    /// the schemas of what is stored: its canonical body struct where it has
+    /// one (deny_unknown_fields, so the struct bounds the stored body), else
+    /// the request payloads its operations store as the body. Fields that
+    /// operations stamp afterwards (status, review pointers, supersession)
+    /// are written by name next to the stamp and are not covered here.
     #[test]
-    fn every_conclusion_request_field_is_classified_for_the_basis() {
+    fn every_stored_field_of_a_basis_kind_is_classified() {
         let catalog = crate::catalog::standard_catalog();
-        let schema = |name: &str| {
-            serde_json::to_value(
+        let body = |schema: schemars::Schema| {
+            let schema = serde_json::to_value(schema).unwrap();
+            (schema.clone(), schema)
+        };
+        let payload = |name: &str, member: Option<&str>| {
+            let root = serde_json::to_value(
                 catalog
                     .get(name)
                     .and_then(|descriptor| descriptor.payload_schema())
                     .unwrap_or_else(|| panic!("{name} has a payload schema")),
             )
-            .unwrap()
+            .unwrap();
+            let schema = match member {
+                Some(member) => root["properties"][member].clone(),
+                None => root.clone(),
+            };
+            (root, schema)
         };
-        let create = schema("conclusion.create");
-        let amend = schema("conclusion.amend");
-        let replacement = amend["properties"]["replacement"]["$ref"]
-            .as_str()
-            .and_then(|pointer| pointer.strip_prefix('#'))
-            .and_then(|pointer| amend.pointer(pointer))
-            .expect("the amend replacement is a $defs reference");
-        let (substantive, lifecycle) = basis_fields(Kind::Conclusion).unwrap();
-        let mut checked = 0;
-        for (name, properties) in [
-            ("conclusion.create", &create["properties"]),
-            ("conclusion.amend replacement", &replacement["properties"]),
-        ] {
-            let properties = properties.as_object().expect("properties");
-            for field in properties.keys() {
+        use crate::{decision_ops::DecisionBody, evaluate_ops};
+        let sources = [
+            (
+                Kind::Option,
+                "OptionBody",
+                body(schemars::schema_for!(evaluate_ops::OptionBody)),
+            ),
+            (
+                Kind::Criterion,
+                "CriterionBody",
+                body(schemars::schema_for!(evaluate_ops::CriterionBody)),
+            ),
+            (
+                Kind::Comparison,
+                "ComparisonBody",
+                body(schemars::schema_for!(evaluate_ops::ComparisonBody)),
+            ),
+            (
+                Kind::Assumption,
+                "AssumptionBody",
+                body(schemars::schema_for!(AssumptionBody)),
+            ),
+            (
+                Kind::Assumption,
+                "assumption.create",
+                payload("assumption.create", None),
+            ),
+            (
+                Kind::Objection,
+                "ObjectionBody",
+                body(schemars::schema_for!(ObjectionBody)),
+            ),
+            (
+                Kind::Assessment,
+                "assessment.add",
+                payload("assessment.add", None),
+            ),
+            (
+                Kind::Assessment,
+                "assessment.supersede replacement",
+                payload("assessment.supersede", Some("replacement")),
+            ),
+            (
+                Kind::Conclusion,
+                "conclusion.create",
+                payload("conclusion.create", None),
+            ),
+            (
+                Kind::Conclusion,
+                "conclusion.amend replacement",
+                payload("conclusion.amend", Some("replacement")),
+            ),
+            (
+                Kind::Decision,
+                "DecisionBody",
+                body(schemars::schema_for!(DecisionBody)),
+            ),
+        ];
+        for kind in Kind::ALL {
+            if basis_fields(*kind).is_some() {
                 assert!(
-                    substantive.contains(&field.as_str()) || lifecycle.contains(&field.as_str()),
-                    "{name} field {field:?} is not classified in basis::basis_fields"
+                    sources.iter().any(|(guarded, ..)| guarded == kind),
+                    "{kind:?} has a review basis: add the schema of its stored body to this guard"
                 );
-                checked += 1;
             }
         }
-        assert!(checked > 20, "{checked}");
+        let mut checked = 0;
+        for (kind, name, (root, schema)) in &sources {
+            let (substantive, lifecycle) = basis_fields(*kind)
+                .unwrap_or_else(|| panic!("{kind:?} is guarded but has no review basis"));
+            let mut fields = BTreeSet::new();
+            schema_fields(root, schema, &mut fields);
+            assert!(fields.len() > 3, "{name} declares fields: {fields:?}");
+            for field in &fields {
+                assert!(
+                    substantive.contains(&field.as_str()) || lifecycle.contains(&field.as_str()),
+                    "{name} field {field:?} is not classified in basis::basis_fields({kind:?})"
+                );
+            }
+            checked += fields.len();
+        }
+        assert!(checked > 100, "{checked}");
     }
     #[test]
     fn likelihood_and_its_outcome_stay_outside_the_review_basis() {
