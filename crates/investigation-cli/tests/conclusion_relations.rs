@@ -227,7 +227,7 @@ fn report_body(cwd: &Path, out: &str) -> String {
         0,
     );
     let report = std::fs::read_to_string(cwd.join(out).join("case-report.md")).unwrap();
-    assert!(report.contains("inv.export.case-report.v21"), "{report}");
+    assert!(report.contains("inv.export.case-report.v22"), "{report}");
     // The draft banner's `next` command names the case, whose ID differs
     // from run to run.
     let case = report
@@ -451,7 +451,7 @@ fn relations_take_earlier_labels_and_unaddressed_rivals_are_warned_not_refused()
     let expected = format!(
         "1 other explanation of the same question is not addressed: {h2} \"A leak elsewhere \
          exhausted the pool\". If the evidence rules it out, add --rules-out {h2}; if it stays \
-         open, leave it and say so in a caveat."
+         open, add --keeps-open {h2} --open-reason TEXT to say why."
     );
     assert!(warnings(&receipt).contains(&expected), "{receipt:#}");
     let amended = body(cwd, &conclusion);
@@ -1085,4 +1085,197 @@ fn an_amend_that_drops_a_caveat_says_so_and_add_caveat_keeps_the_others() {
         body(cwd, &conclusion)["caveats"],
         json!(["One pool", "Only this log"])
     );
+}
+
+/// The rule IDs of the case's gaps that name `subject`.
+fn gaps_about(cwd: &Path, subject: &str) -> Vec<String> {
+    let frontier = json_of(cwd, &["gaps", "list"], 0);
+    frontier["gaps"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|gap| gap.to_string().contains(subject))
+        .filter_map(|gap| gap["rule_id"].as_str().map(str::to_owned))
+        .collect()
+}
+
+/// bn-39v3 (ADR 0029 addendum): a rival kept open on purpose is recorded,
+/// not read from a caveat. Following `next`'s second command for the open
+/// rival clears the gap and the step; the receipt stops warning; `show` and
+/// the report print "Left open" with the reason, never "Not addressed", also
+/// once the rival has since been ruled out on its own; and ruling it out on
+/// the conclusion moves it off the list.
+#[test]
+fn following_next_with_keeps_open_clears_the_open_rival_step() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (pool, receipt) = pool_case(cwd, "--confirms @h1");
+    let conclusion = pool.id("c1");
+    let h2 = pool.id("h2");
+    assert!(
+        warnings(&receipt)
+            .iter()
+            .any(|warning| warning.contains(&format!("add --keeps-open {h2} --open-reason TEXT"))),
+        "{receipt:#}"
+    );
+    assert!(
+        gaps_about(cwd, &h2).contains(&"conclusion.rivals_unaddressed".to_owned()),
+        "the gap before"
+    );
+    let before = report_body(cwd, "report-before");
+    assert!(before.contains("**Not addressed:**"), "{before}");
+
+    // The step offers --keeps-open beside --rules-out.
+    let next = json_of(cwd, &["next"], 0);
+    let open_steps = |next: &Value| -> Vec<Value> {
+        next["finishing"]["steps"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|step| {
+                step["summary"]
+                    .as_str()
+                    .is_some_and(|summary| summary.contains("neither confirms nor rules out"))
+            })
+            .cloned()
+            .collect()
+    };
+    let steps = open_steps(&next);
+    assert_eq!(steps.len(), 1, "{next:#}");
+    let argv: Vec<String> = steps[0]["commands"][1]["argv"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|word| word.as_str().map(str::to_owned))
+        .collect();
+    let at = argv.iter().position(|word| word == "conclusion").unwrap();
+    assert_eq!(
+        argv[at..],
+        [
+            "conclusion",
+            "amend",
+            &conclusion,
+            "--keeps-open",
+            &h2,
+            "--open-reason",
+            "TEXT",
+            "--reason",
+            "TEXT"
+        ],
+        "{:#}",
+        steps[0]
+    );
+
+    // Follow it, filling each TEXT.
+    let reason = "One log cannot rule out a leak elsewhere";
+    let mut filled: Vec<String> = vec![
+        "--actor".into(),
+        ACTOR.into(),
+        "--format".into(),
+        "json".into(),
+    ];
+    let mut texts = [reason, "Keep the leak open"].into_iter();
+    filled.extend(argv[1..].iter().map(|word| {
+        if word == "TEXT" {
+            texts.next().unwrap().to_owned()
+        } else {
+            word.clone()
+        }
+    }));
+    let filled: Vec<&str> = filled.iter().map(String::as_str).collect();
+    let (code, stdout, stderr) = run(cwd, &filled, None);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let receipt: Value = serde_json::from_str(&stdout).unwrap();
+    assert!(
+        warnings(&receipt)
+            .iter()
+            .all(|warning| !warning.contains("not addressed")),
+        "{receipt:#}"
+    );
+    assert_eq!(
+        body(cwd, &conclusion)["kept_open"][0]["reason"],
+        json!(reason)
+    );
+    assert!(
+        !gaps_about(cwd, &h2).contains(&"conclusion.rivals_unaddressed".to_owned()),
+        "the gap after"
+    );
+    assert!(
+        open_steps(&json_of(cwd, &["next"], 0)).is_empty(),
+        "the step after"
+    );
+
+    let show = text(cwd, &["show", &conclusion], 0);
+    assert!(
+        show.contains(&format!(
+            "Left open: {h2} \"A leak elsewhere exhausted the pool\" (still open)\n  Because: \"{reason}\""
+        )),
+        "{show}"
+    );
+    let after = report_body(cwd, "report-after");
+    assert!(
+        after.contains(&format!("**Left open:** {reason}.")),
+        "{after}"
+    );
+    assert!(!after.contains("**Not addressed:**"), "{after}");
+
+    // Disposed on its own later, it still shows, with its state now.
+    text(
+        cwd,
+        &[
+            "hypothesis",
+            "dispose",
+            &h2,
+            "--lifecycle",
+            "rejected_within_scope",
+            "--reason",
+            "conn-7 came back",
+            "--evidence",
+            &pool.id("o3"),
+        ],
+        0,
+    );
+    let disposed = report_body(cwd, "report-disposed");
+    assert!(
+        disposed.contains(&format!(
+            "**Left open:** {reason}. The hypothesis itself is now "
+        )),
+        "{disposed}"
+    );
+
+    // Ruling it out on the conclusion moves it off the kept-open list.
+    json_of(
+        cwd,
+        &[
+            "conclusion",
+            "amend",
+            &conclusion,
+            "--confirms",
+            &pool.id("h1"),
+            "--rules-out",
+            &h2,
+            "--reason",
+            "The release rules it out",
+        ],
+        0,
+    );
+    let amended = body(cwd, &conclusion);
+    assert_eq!(amended["kept_open"], Value::Null, "{amended:#}");
+    assert_eq!(amended["ruled_out_refs"][0]["id"], json!(h2));
+
+    // --keeps-open needs its reason.
+    let refused = json_of(
+        cwd,
+        &[
+            "conclusion",
+            "amend",
+            &conclusion,
+            "--keeps-open",
+            &h2,
+            "--reason",
+            "No reason given",
+        ],
+        2,
+    );
+    assert_eq!(refused["error"]["path"], "--keeps-open", "{refused:#}");
 }

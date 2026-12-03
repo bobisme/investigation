@@ -11,7 +11,7 @@ Accepted with bn-2p6n, 2026-12-01. Carries the v3 rule-version bump that bn-1kgm
    | # | Step (`step`) | Gap rule | Command |
    |---|---|---|---|
    | 1 | `reasoning_missing` | `conclusion.no_recorded_reasoning` | `assessment add H --relation supports …` |
-   | 2 | `alternative_open` | `conclusion.rivals_unaddressed` | `conclusion amend C --confirms … --rules-out …` |
+   | 2 | `alternative_open` | `conclusion.rivals_unaddressed` | `conclusion amend C --confirms … --rules-out …`, or `conclusion amend C --keeps-open H --open-reason …` (bn-39v3, [ADR 0029 addendum](0029-conclusion-names-what-it-confirms-and-rules-out.md#addendum-a-rival-kept-open-bn-39v3)) |
    | 2 | `alternative_open` | `hypothesis.contradicted_still_live` | `hypothesis dispose H --lifecycle rejected_within_scope --evidence …` |
    | 3 | `change_condition_missing` | `conclusion.nothing_would_change_it` | `conclusion amend C --would-change …` |
    | 4 | `answer_needs_review` | `freshness.needs_review`, `conclusion.disputed` (existing) | `review submit` |

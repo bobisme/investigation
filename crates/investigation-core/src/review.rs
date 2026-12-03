@@ -229,6 +229,16 @@ pub struct CausalFactor {
     pub role: FactorRole,
 }
 
+/// A rival a conclusion keeps open on purpose, and why (bn-39v3, ADR 0029
+/// addendum).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct KeptOpen {
+    pub hypothesis_ref: Reference,
+    /// Why the answer leaves it open: authored text, not blank.
+    pub reason: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ConclusionCreate {
@@ -260,6 +270,11 @@ pub struct ConclusionCreate {
     /// (ADR 0029). Needs no confidence judgement. Absent when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub would_change: Vec<String>,
+    /// Rival hypotheses this conclusion keeps open on purpose, each with why
+    /// (bn-39v3, ADR 0029 addendum): a rival named here is addressed, as one
+    /// it rules out is. Absent when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kept_open: Vec<KeptOpen>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

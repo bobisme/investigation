@@ -437,9 +437,23 @@ fn bearing(state: &State, record: &Record, (all, objections): &Challenges) -> Be
                 Some("proposed" | "active")
             ) && question_of(rival.header.id).is_some_and(|question| questions.contains(&question))
         });
+        // A rival kept open (bn-39v3) is shown whatever its state now.
+        let kept_open = record
+            .body
+            .get("kept_open")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|open| {
+                serde_json::from_value::<RevisionRef>(open["hypothesis_ref"].clone())
+                    .ok()
+                    .map(|reference| reference.id)
+            })
+            .collect::<Vec<_>>();
         let hypotheses: BTreeSet<Id> = confirmed
             .into_iter()
             .chain(named(record.body.get("ruled_out_refs")))
+            .chain(kept_open)
             .chain(rivals.map(|rival| rival.header.id))
             .collect();
         for hypothesis in hypotheses {

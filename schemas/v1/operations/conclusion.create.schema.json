@@ -191,6 +191,24 @@
       "pattern": "^(case|q|src|art|obs|hyp|asm|opt|crit|cmp|assess|concl|dec|rev|obj|ann|retro|inq|run|tx|handle|checkpoint|import|ws)-[0-9a-z]{3,12}$",
       "type": "string"
     },
+    "KeptOpen": {
+      "additionalProperties": false,
+      "description": "A rival a conclusion keeps open on purpose, and why (bn-39v3, ADR 0029\naddendum).",
+      "properties": {
+        "hypothesis_ref": {
+          "$ref": "#/$defs/Reference"
+        },
+        "reason": {
+          "description": "Why the answer leaves it open: authored text, not blank.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hypothesis_ref",
+        "reason"
+      ],
+      "type": "object"
+    },
     "Likelihood": {
       "additionalProperties": false,
       "properties": {
@@ -337,6 +355,13 @@
     "contradiction_refs": {
       "items": {
         "$ref": "#/$defs/Reference"
+      },
+      "type": "array"
+    },
+    "kept_open": {
+      "description": "Rival hypotheses this conclusion keeps open on purpose, each with why\n(bn-39v3, ADR 0029 addendum): a rival named here is addressed, as one\nit rules out is. Absent when empty.",
+      "items": {
+        "$ref": "#/$defs/KeptOpen"
       },
       "type": "array"
     },

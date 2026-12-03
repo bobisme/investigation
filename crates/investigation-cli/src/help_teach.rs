@@ -58,10 +58,11 @@ const CONCLUSION: &str = "\
 Name what the answer means: --confirms HYP for the explanation it affirms (the
 reasons of the assessments that support it become the answer's reasoning),
 --rules-out HYP for each rival the evidence rejects (what contradicts it is shown
-as why), and --would-change TEXT for what would change the answer (the confirmed
+as why), --keeps-open HYP --open-reason TEXT for a rival it leaves open on
+purpose, and --would-change TEXT for what would change the answer (the confirmed
 explanation's falsifiers are added). A live rival of the same question that you
 leave out is named in a warning. --contradiction is for records against the claim
-that it leaves standing. show CONCL_ID prints all three in plain words.
+that it leaves standing. show CONCL_ID prints them all in plain words.
 
 Several writes in one call: put one command per line in a file and run batch
 FILE. o1: at the start of a line labels its item, and @o1 names it in later

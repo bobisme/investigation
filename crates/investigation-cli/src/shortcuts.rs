@@ -1473,6 +1473,9 @@ pub(crate) fn build_operation_payload(
                 if shortcut.lists.contains_key("would_change") {
                     payload["would_change"] = json!(at.texts("would_change"));
                 }
+                if let Some(kept) = kept_open(&at, shortcut)? {
+                    payload["kept_open"] = json!(kept);
+                }
                 payload
             }
             "conclusion.amend" => {
@@ -1494,6 +1497,7 @@ pub(crate) fn build_operation_payload(
                     "statement",
                     "support_refs",
                     "would_change",
+                    "kept_open",
                 ] {
                     if let Some(field) = current.get(key) {
                         replacement[key] = field.clone();
@@ -1522,6 +1526,40 @@ pub(crate) fn build_operation_payload(
                 }
                 if shortcut.lists.contains_key("would_change") {
                     replacement["would_change"] = json!(at.texts("would_change"));
+                }
+                // Rivals kept open (bn-39v3). Each entry carries its own
+                // reason, so --keeps-open adds to the list, replacing the
+                // entry for the same rival, and a rival now confirmed or
+                // ruled out leaves it: the command never restates reasons.
+                let named = |key: &str| -> Vec<Value> {
+                    replacement[key]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|reference| reference["id"].clone())
+                        .collect()
+                };
+                let elsewhere: Vec<Value> =
+                    [named("confirmed_refs"), named("ruled_out_refs")].concat();
+                let given = kept_open(&at, shortcut)?.unwrap_or_default();
+                let mut kept: Vec<Value> = replacement["kept_open"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default();
+                kept.retain(|entry| {
+                    let id = &entry["hypothesis_ref"]["id"];
+                    !elsewhere.contains(id)
+                        && !given
+                            .iter()
+                            .any(|new| new["hypothesis_ref"]["id"] == *id && !id.is_null())
+                });
+                kept.extend(given);
+                if kept.is_empty() {
+                    if let Some(object) = replacement.as_object_mut() {
+                        object.remove("kept_open");
+                    }
+                } else {
+                    replacement["kept_open"] = Value::Array(kept);
                 }
                 if shortcut.lists.contains_key("caveat")
                     || shortcut.values.contains_key("limitations")
@@ -2840,6 +2878,58 @@ fn observation_passages(
         }
     }
     Ok(passages)
+}
+
+/// `--keeps-open HYP`, each with the `--open-reason TEXT` after it
+/// (bn-39v3), as `kept_open` entries; `None` when neither flag is given.
+fn kept_open(at: &Refs<'_>, shortcut: &ParsedShortcut) -> Result<Option<Vec<Value>>, Failure> {
+    if !shortcut.lists.contains_key("keeps_open") && !shortcut.lists.contains_key("open_reason") {
+        return Ok(None);
+    }
+    let rivals = at.many("keeps_open", Some(Kind::Hypothesis))?;
+    let rival_at = shortcut
+        .positions
+        .get("keeps_open")
+        .cloned()
+        .unwrap_or_default();
+    let reasons = at.texts("open_reason");
+    let reason_at = shortcut
+        .positions
+        .get("open_reason")
+        .cloned()
+        .unwrap_or_default();
+    let mut paired: Vec<Option<String>> = vec![None; rivals.len()];
+    for (reason, position) in reasons.into_iter().zip(reason_at) {
+        let Some(owner) = rival_at.iter().rposition(|rival| *rival < position) else {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                "--open-reason says why the --keeps-open rival before it stays open; put it after a --keeps-open.",
+            )
+            .at("--open-reason"));
+        };
+        if paired[owner].replace(reason).is_some() {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                "Give one --open-reason for each --keeps-open, right after it.",
+            )
+            .at("--open-reason"));
+        }
+    }
+    rivals
+        .into_iter()
+        .zip(paired)
+        .map(|(rival, reason)| {
+            let reason = reason.ok_or_else(|| {
+                Failure::new(
+                    ErrorCode::InvalidInput,
+                    "Say why each --keeps-open rival stays open: add --open-reason TEXT right after it.",
+                )
+                .at("--keeps-open")
+            })?;
+            Ok(json!({"hypothesis_ref": rival, "reason": reason}))
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(Some)
 }
 
 /// A conclusion's caveats: each `--caveat`, then `--limitations`, the

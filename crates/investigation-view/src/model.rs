@@ -835,6 +835,9 @@ impl<'a> Model<'a> {
         if let Some(account) = self.account(rid).filter(|account| !account.is_empty()) {
             let reasons = |explanation: &crate::account::Explanation, words: &str| -> Value {
                 let mut parts = vec![capitalize(words)];
+                if let Some(reason) = &explanation.open_reason {
+                    parts.push(format!("left open because: {reason}"));
+                }
                 if let Some(disposition) = &explanation.disposition {
                     parts.push(format!("set aside because: {}", disposition.reason));
                 }
@@ -846,8 +849,9 @@ impl<'a> Model<'a> {
             for (h, list, empty) in [
                 ("What it confirms", &account.confirmed, None),
                 ("What it rules out", &account.ruled_out, None),
+                ("What it keeps open", &account.kept_open, None),
                 (
-                    "Other explanations it leaves open",
+                    "Other explanations it does not address",
                     &account.unaddressed,
                     None::<&str>,
                 ),

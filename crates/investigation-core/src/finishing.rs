@@ -878,6 +878,7 @@ impl Case<'_> {
                 account
                     .named_against
                     .iter()
+                    .chain(&account.kept_open)
                     .filter_map(|explanation| explanation.id.parse::<Id>().ok()),
             );
             let mut questions = parse(&account.questions);
@@ -1033,6 +1034,18 @@ impl Case<'_> {
                     argv.extend(["--rules-out", hypothesis.as_str()]);
                 }
                 argv.extend(["--reason", TEXT]);
+                // The other route (bn-39v3): keep each one open with a reason.
+                let mut keep_open =
+                    vec!["conclusion".to_owned(), "amend".to_owned(), concl.clone()];
+                for hypothesis in &unaddressed {
+                    keep_open.extend([
+                        "--keeps-open".to_owned(),
+                        hypothesis.header.id.to_string(),
+                        "--open-reason".to_owned(),
+                        TEXT.to_owned(),
+                    ]);
+                }
+                keep_open.extend(["--reason".to_owned(), TEXT.to_owned()]);
                 let open: Vec<RevisionRef> = unaddressed
                     .iter()
                     .map(|record| record.reference())
@@ -1053,16 +1066,22 @@ impl Case<'_> {
                     subject_refs: gap_subjects.clone(),
                     gap_subjects,
                     summary: format!(
-                        "Conclusion {id} neither confirms nor rules out {}: name what it rules out, or keep each open with an assessment or a caveat.",
+                        "Conclusion {id} neither confirms nor rules out {}: name what it rules out (the first command), or keep each open and say why (the second, --keeps-open).",
                         ids_text(&open)
                     ),
                     reason: "The answer leaves live explanations of its question unaddressed: it neither confirms nor rules them out, so a reader cannot tell what it set aside.".into(),
                     operation: "conclusion.amend",
                     unresolved: vec!["ruled_out_refs".into(), "reason".into()],
-                    commands: vec![command(
-                        &argv,
-                        "Name the explanations the answer confirms and the rivals it rules out (each flag replaces its list, so it repeats what the answer names now).",
-                    )],
+                    commands: vec![
+                        command(
+                            &argv,
+                            "Name the explanations the answer confirms and the rivals it rules out (each flag replaces its list, so it repeats what the answer names now).",
+                        ),
+                        command(
+                            &words(&keep_open),
+                            "Or, instead, keep each rival open and say why (bn-39v3): the answer records it as left open, the report prints the reason, and this step ends. Other rivals it keeps open stay.",
+                        ),
+                    ],
                     creation_sequence: sequence,
                     sort,
                 });

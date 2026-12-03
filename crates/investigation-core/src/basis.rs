@@ -155,6 +155,7 @@ pub fn basis_digest(record: &Record) -> Result<Digest, Failure> {
                         | "confirmed_refs"
                         | "ruled_out_refs"
                         | "would_change"
+                        | "kept_open"
                 )
                 | (Kind::Assessment, "frozen_basis" | "absence" | "equivalence")
                 | (Kind::Comparison, "absence")
@@ -309,6 +310,8 @@ pub(crate) fn basis_fields(
                 "confirmed_refs",
                 "ruled_out_refs",
                 "would_change",
+                // The rivals it keeps open, and why (bn-39v3).
+                "kept_open",
             ],
             &[
                 "status",

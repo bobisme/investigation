@@ -122,6 +122,10 @@ pub struct Explanation {
     /// Current assessments that contradict it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub against: Vec<Reasoning>,
+    /// For a rival kept open: why the conclusion leaves it open, as
+    /// recorded (authored text).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open_reason: Option<String>,
 }
 
 impl Explanation {
@@ -203,6 +207,10 @@ pub struct ConclusionAccount {
     pub ruled_out: Vec<Explanation>,
     /// Hypotheses its `contradiction_refs` names against it, not ruled out.
     pub named_against: Vec<Explanation>,
+    /// Rivals it keeps open on purpose (`kept_open`), each with why. They are
+    /// addressed (bn-39v3).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kept_open: Vec<Explanation>,
     /// Live hypotheses of the same question that it does not name.
     pub unaddressed: Vec<Explanation>,
     /// What would change it.
@@ -307,6 +315,24 @@ impl<'a> Records<'a> {
             named.insert(hypothesis.to_owned());
             match self.explanation(hypothesis, revision, &mut withheld) {
                 Some(explanation) => account.ruled_out.push(explanation),
+                None => withheld = true,
+            }
+        }
+        // Rivals it keeps open, each with why (bn-39v3): addressed, so
+        // never listed as not addressed.
+        for open in body.at("kept_open").arr() {
+            let Some((hypothesis, revision)) = ids(open.at("hypothesis_ref")).into_iter().next()
+            else {
+                continue;
+            };
+            if !named.insert(hypothesis.to_owned()) {
+                continue;
+            }
+            match self.explanation(hypothesis, revision, &mut withheld) {
+                Some(mut explanation) => {
+                    explanation.open_reason = open.at("reason").s().map(str::to_owned);
+                    account.kept_open.push(explanation);
+                }
                 None => withheld = true,
             }
         }
@@ -474,6 +500,7 @@ impl<'a> Records<'a> {
                 .map(str::to_owned),
             support,
             against,
+            open_reason: None,
         })
     }
 
@@ -498,6 +525,7 @@ impl ConclusionAccount {
     pub fn is_empty(&self) -> bool {
         self.confirmed.is_empty()
             && self.ruled_out.is_empty()
+            && self.kept_open.is_empty()
             && self.named_against.is_empty()
             && self.would_change.is_empty()
             && !self.withheld
@@ -568,6 +596,25 @@ impl ConclusionAccount {
                 ));
             }
         }
+        for explanation in &self.kept_open {
+            lines.push(format!(
+                "Left open: {} ({})",
+                name(explanation),
+                lifecycle_words(&explanation.lifecycle)
+            ));
+            lines.push(format!(
+                "  Because: {}",
+                quote(explanation.open_reason.as_deref().unwrap_or_default())
+            ));
+            for reasoning in &explanation.against {
+                lines.push(format!(
+                    "  Against it ({}): {}{}",
+                    reasoning.assessment,
+                    quote(&reasoning.reason),
+                    evidence(&reasoning.evidence)
+                ));
+            }
+        }
         for explanation in &self.named_against {
             lines.push(format!(
                 "Named against it, not ruled out: {} ({})",
@@ -624,18 +671,20 @@ impl ConclusionAccount {
                 .iter()
                 .map(|explanation| format!("--rules-out {}", explanation.id))
                 .collect();
+            // bn-39v3: keeping a rival open is recorded, not read from a
+            // caveat, so the warning names the flag that records it.
             warnings.push(if count == 1 {
                 format!(
                     "1 other explanation of the same question is not addressed: {}. If the \
-                     evidence rules it out, add {}; if it stays open, leave it and say so in a \
-                     caveat.",
-                    listed[0], flags[0]
+                     evidence rules it out, add {}; if it stays open, add --keeps-open {} \
+                     --open-reason TEXT to say why.",
+                    listed[0], flags[0], self.unaddressed[0].id
                 )
             } else {
                 format!(
                     "{count} other explanations of the same question are not addressed: {}. Add \
-                     --rules-out for each one the evidence rules out ({}); leave the others open \
-                     and say so in a caveat.",
+                     --rules-out for each one the evidence rules out ({}); keep each other one \
+                     open with --keeps-open ID --open-reason TEXT, saying why.",
                     listed.join(", "),
                     flags.join(" ")
                 )
@@ -863,9 +912,39 @@ mod tests {
             [
                 "1 other explanation of the same question is not addressed: hyp-2 \"A leak elsewhere \
               exhausted the pool\". If the evidence rules it out, add --rules-out hyp-2; if it stays \
-              open, leave it and say so in a caveat."
+              open, add --keeps-open hyp-2 --open-reason TEXT to say why."
             ]
         );
+    }
+
+    /// bn-39v3: a rival kept open with a reason is addressed: listed with
+    /// why, never as not addressed, and the warning stops.
+    #[test]
+    fn a_rival_kept_open_is_addressed_and_listed_with_why() {
+        let mut rows = pool();
+        let concl = rows.last_mut().unwrap();
+        concl.2["ruled_out_refs"] = json!([]);
+        concl.2["kept_open"] = json!([{"hypothesis_ref":{"id":"hyp-2","revision":1},
+            "reason":"One log cannot rule out a leak"}]);
+        rows[5].2["lifecycle"] = json!("proposed");
+        let account = records(&rows, &[]).account("concl-1").unwrap();
+        assert!(account.unaddressed.is_empty());
+        let kept: Vec<(&str, Option<&str>)> = account
+            .kept_open
+            .iter()
+            .map(|e| (e.id.as_str(), e.open_reason.as_deref()))
+            .collect();
+        assert_eq!(kept, [("hyp-2", Some("One log cannot rule out a leak"))]);
+        assert!(account.receipt_warnings(&quote).is_empty());
+        let text = account.text_lines(&quote).join("\n");
+        assert!(
+            text.contains(
+                "Left open: hyp-2 \"A leak elsewhere exhausted the pool\" (still open)\n  Because: \
+                 \"One log cannot rule out a leak\""
+            ),
+            "{text}"
+        );
+        assert!(!text.contains("Not addressed"), "{text}");
     }
 
     #[test]

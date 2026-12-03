@@ -70,7 +70,10 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// instead of naming export-manifest.json, which a printed report lacks.
 /// v13 (bn-2r83): an open objection that names what would settle it shows that under it.
 /// v14 (bn-2bwy): a rival reopened after it was ruled out or set aside says so.
-pub const VERSION: &str = "inv.export.analysis-report.v14";
+/// v15 (bn-39v3): a rival the answer keeps open is under "Alternatives
+/// considered" as "Left open:" with the answer's reason, never as "Not
+/// addressed", and is shown when its hypothesis has since ended.
+pub const VERSION: &str = "inv.export.analysis-report.v15";
 
 /// The report's file name.
 pub const FILE: &str = "analysis-report.md";

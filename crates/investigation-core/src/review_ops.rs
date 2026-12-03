@@ -631,6 +631,9 @@ fn shape_conclusion(request: &ConclusionRequest) -> Result<(), Failure> {
     for (index, change) in claim.would_change.iter().enumerate() {
         text(change, &format!("/would_change/{index}"))?;
     }
+    for (index, open) in claim.kept_open.iter().enumerate() {
+        text(&open.reason, &format!("/kept_open/{index}/reason"))?;
+    }
     if let Some(test) = &request.causal_test {
         text(&test.variable, "/causal_test/variable")?;
         text(
@@ -681,6 +684,27 @@ fn pin_conclusion(
             &format!("/ruled_out_refs/{index}"),
             "A conclusion cannot confirm and rule out the same hypothesis. Name it on one side.",
         ));
+    }
+    // A rival kept open (bn-39v3): a hypothesis of this case, once, and on
+    // no other side.
+    let mut kept = BTreeSet::new();
+    for (index, open) in claim.kept_open.iter_mut().enumerate() {
+        let path = format!("/kept_open/{index}/hypothesis_ref");
+        let reference = resolve(ctx, &open.hypothesis_ref, &[Kind::Hypothesis], &path)?;
+        if !kept.insert(reference.id) {
+            return Err(invalid(&path, "Keep a hypothesis open once."));
+        }
+        if confirmed
+            .iter()
+            .chain(&ruled_out)
+            .any(|named| named.id == reference.id)
+        {
+            return Err(invalid(
+                &path,
+                "A conclusion cannot keep open a hypothesis it confirms or rules out. Name it on one side.",
+            ));
+        }
+        open.hypothesis_ref = Reference::Existing(reference);
     }
     claim.confirmed_refs = confirmed.into_iter().map(Reference::Existing).collect();
     claim.ruled_out_refs = ruled_out.into_iter().map(Reference::Existing).collect();
@@ -2902,6 +2926,86 @@ mod tests {
             .transact("agent:investigator", vec![promote], &expected)
             .unwrap();
         assert_eq!(accepted.records[0].body["status"], "validated");
+    }
+
+    /// bn-39v3 (ADR 0029 addendum): `kept_open` pins a hypothesis of the case
+    /// at its exact revision with a nonblank reason, once, and never one the
+    /// conclusion confirms or rules out; a conclusion without it stores none.
+    #[test]
+    fn a_conclusion_keeps_a_rival_open_with_a_reason() {
+        let mut s = Scenario::new();
+        let question = s.one(
+            "question.create",
+            json!({"importance":"normal","wording":"What held the connection?"}),
+        );
+        let hypothesis = |s: &mut Scenario, statement: &str| {
+            s.one(
+                "hypothesis.create",
+                json!({"question_ref":question,"statement":statement,
+                    "possible_falsifiers":[],"rival_refs":[],"assumption_refs":[]}),
+            )
+        };
+        let held = hypothesis(&mut s, "The callback wait held the only connection.");
+        let slow = hypothesis(&mut s, "A slow callback server held it.");
+        let observation = s.observation("1", None, false);
+        let plain = s.conclusion(Some(observation));
+        assert!(s.get(plain).body.get("kept_open").is_none());
+
+        let mut draft = claim(Some(observation));
+        draft["confirmed_refs"] = json!([held]);
+        draft["kept_open"] =
+            json!([{"hypothesis_ref":slow,"reason":"Nothing here tests the server."}]);
+        let kept = s.one("conclusion.create", draft.clone());
+        assert_eq!(
+            s.get(kept).body["kept_open"],
+            json!([{"hypothesis_ref":slow,"reason":"Nothing here tests the server."}])
+        );
+
+        let refused = |s: &mut Scenario, draft: Value| {
+            s.transact(
+                "agent:investigator",
+                vec![json!({"op":"conclusion.create","payload":draft})],
+                &[],
+            )
+            .unwrap_err()
+        };
+        let path = |failure: Failure| {
+            assert_eq!(failure.error.code, ErrorCode::InvalidInput);
+            failure.error.path.unwrap_or_default()
+        };
+        let mut both = draft.clone();
+        both["kept_open"] = json!([{"hypothesis_ref":held,"reason":"Open."}]);
+        assert_eq!(
+            path(refused(&mut s, both)),
+            "/operations/0/payload/kept_open/0/hypothesis_ref"
+        );
+        let mut ruled = draft.clone();
+        ruled["ruled_out_refs"] = json!([slow]);
+        assert_eq!(
+            path(refused(&mut s, ruled)),
+            "/operations/0/payload/kept_open/0/hypothesis_ref"
+        );
+        let mut twice = draft.clone();
+        twice["kept_open"] = json!([
+            {"hypothesis_ref":slow,"reason":"Open."},
+            {"hypothesis_ref":slow,"reason":"Still open."}
+        ]);
+        assert_eq!(
+            path(refused(&mut s, twice)),
+            "/operations/0/payload/kept_open/1/hypothesis_ref"
+        );
+        let mut wrong_kind = draft.clone();
+        wrong_kind["kept_open"] = json!([{"hypothesis_ref":observation,"reason":"Open."}]);
+        assert_eq!(
+            path(refused(&mut s, wrong_kind)),
+            "/operations/0/payload/kept_open/0/hypothesis_ref"
+        );
+        let mut blank = draft;
+        blank["kept_open"] = json!([{"hypothesis_ref":slow,"reason":"  "}]);
+        assert_eq!(
+            path(refused(&mut s, blank)),
+            "/operations/0/payload/kept_open/0/reason"
+        );
     }
 
     /// ADR 0029: `confirmed_refs` and `ruled_out_refs` pin hypotheses of the

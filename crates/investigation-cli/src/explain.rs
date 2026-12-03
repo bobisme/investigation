@@ -304,8 +304,33 @@ impl<'a> Walker<'a> {
         // context, not its basis: walked, so their assessments are reached,
         // but never part of a justification cycle.
         if kind == Kind::Conclusion {
-            for (field, priority) in [("confirmed_refs", 1), ("ruled_out_refs", 1)] {
-                for value in record.body[field].as_array().into_iter().flatten() {
+            // A rival kept open (bn-39v3) is context in the same way.
+            let kept_open: Vec<Value> = record.body["kept_open"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|open| open["hypothesis_ref"].clone())
+                .collect();
+            for (field, priority, values) in [
+                (
+                    "confirmed_refs",
+                    1,
+                    record.body["confirmed_refs"]
+                        .as_array()
+                        .cloned()
+                        .unwrap_or_default(),
+                ),
+                (
+                    "ruled_out_refs",
+                    1,
+                    record.body["ruled_out_refs"]
+                        .as_array()
+                        .cloned()
+                        .unwrap_or_default(),
+                ),
+                ("kept_open", 1, kept_open),
+            ] {
+                for value in &values {
                     if let Some(target) = decode_ref(value) {
                         links.push(Link {
                             field,

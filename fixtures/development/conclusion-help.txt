@@ -19,6 +19,8 @@ Options:
       --confirms <HYP_ID>        The explanation it affirms; its supporting assessments' reasons become the answer's reasoning (repeatable)
       --rules-out <HYP_ID>       A rival explanation it rejects; what contradicts that rival is shown as why (repeatable)
       --would-change <TEXT>      An observation that would change the answer (repeatable); the falsifiers of --confirms hypotheses are added when read
+      --keeps-open <HYP_ID>      A rival explanation it keeps open on purpose; give why with --open-reason after it (repeatable)
+      --open-reason <TEXT>       Why the --keeps-open rival before it stays open
       --causal-factors <VALUE>   Catalog payload field causal_factors (structured values use JSON)
       --causal-test <VALUE>      Catalog payload field causal_test (structured values use JSON)
       --claim-form <VALUE>       Catalog payload field claim_form. Choices: absence, equivalence
@@ -33,10 +35,11 @@ Global options:
 Name what the answer means: --confirms HYP for the explanation it affirms (the
 reasons of the assessments that support it become the answer's reasoning),
 --rules-out HYP for each rival the evidence rejects (what contradicts it is shown
-as why), and --would-change TEXT for what would change the answer (the confirmed
+as why), --keeps-open HYP --open-reason TEXT for a rival it leaves open on
+purpose, and --would-change TEXT for what would change the answer (the confirmed
 explanation's falsifiers are added). A live rival of the same question that you
 leave out is named in a warning. --contradiction is for records against the claim
-that it leaves standing. show CONCL_ID prints all three in plain words.
+that it leaves standing. show CONCL_ID prints them all in plain words.
 
 Several writes in one call: put one command per line in a file and run batch
 FILE. o1: at the start of a line labels its item, and @o1 names it in later
@@ -73,6 +76,8 @@ Options:
       --confirms <HYP_ID>        Replace the explanations it affirms (repeatable)
       --rules-out <HYP_ID>       Replace the rivals it rejects (repeatable)
       --would-change <TEXT>      Replace what would change the answer (repeatable)
+      --keeps-open <HYP_ID>      Keep a rival open on purpose, with --open-reason after it; adds to the rivals kept open (repeatable)
+      --open-reason <TEXT>       Why the --keeps-open rival before it stays open
   -h, --help                     Print help
 
 Global options:
@@ -82,10 +87,11 @@ Global options:
 Name what the answer means: --confirms HYP for the explanation it affirms (the
 reasons of the assessments that support it become the answer's reasoning),
 --rules-out HYP for each rival the evidence rejects (what contradicts it is shown
-as why), and --would-change TEXT for what would change the answer (the confirmed
+as why), --keeps-open HYP --open-reason TEXT for a rival it leaves open on
+purpose, and --would-change TEXT for what would change the answer (the confirmed
 explanation's falsifiers are added). A live rival of the same question that you
 leave out is named in a warning. --contradiction is for records against the claim
-that it leaves standing. show CONCL_ID prints all three in plain words.
+that it leaves standing. show CONCL_ID prints them all in plain words.
 
 Several writes in one call: put one command per line in a file and run batch
 FILE. o1: at the start of a line labels its item, and @o1 names it in later

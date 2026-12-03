@@ -220,14 +220,14 @@ const RULES: &[RuleSpec] = &[
         rule_id: "conclusion.rivals_unaddressed",
         subject_kinds: &[Kind::Conclusion, Kind::Hypothesis],
         status: GapStatus::ReadyToAnalyze,
-        condition: "The case is not closed. A Conclusion with status candidate or review_ready leaves live (proposed or active) Hypotheses of the question it answers unaddressed: it neither confirms them, rules them out nor names them in contradiction_refs. The question is that of an explanation it confirms (ADR 0029); with none confirmed, the case's only Question. One gap per Conclusion naming every such Hypothesis. A finishing rule (ADR 0031).",
+        condition: "The case is not closed. A Conclusion with status candidate or review_ready leaves live (proposed or active) Hypotheses of the question it answers unaddressed: it neither confirms them, rules them out, keeps them open with a reason (kept_open) nor names them in contradiction_refs. The question is that of an explanation it confirms (ADR 0029); with none confirmed, the case's only Question. One gap per Conclusion naming every such Hypothesis. A finishing rule (ADR 0031).",
         inspected_fields: &[
-            "confirmed_refs, ruled_out_refs, contradiction_refs and causal_factors of the Conclusion",
+            "confirmed_refs, ruled_out_refs, kept_open, contradiction_refs and causal_factors of the Conclusion",
             "lifecycle and question_ref of each Hypothesis",
             "the Questions of the case",
         ],
         suggested_operation: Some("conclusion.amend"),
-        persistence: "Stops when the Conclusion confirms, rules out or names each such Hypothesis, each is rejected or retired, or the Conclusion is no longer live.",
+        persistence: "Stops when the Conclusion confirms, rules out, keeps open or names each such Hypothesis, each is rejected or retired, or the Conclusion is no longer live.",
     },
     RuleSpec {
         rule_id: "decision.accepted_with_unresolved_hard_cell",

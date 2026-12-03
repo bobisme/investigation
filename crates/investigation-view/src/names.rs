@@ -270,7 +270,7 @@ pub(crate) fn plain_gap(c: &Case, g: &Value) -> String {
             names_of(c, &subj, &["hyp-"])
         ),
         "conclusion.rivals_unaddressed" => format!(
-            "The conclusion {} neither confirms nor rules out {}. Say which it rules out, or keep each open with a reason.",
+            "The conclusion {} neither confirms nor rules out {}. Say which it rules out, or keep each open with --keeps-open and a reason.",
             names_of(c, &subj, &["concl-"]),
             names_of(c, &subj, &["hyp-"])
         ),

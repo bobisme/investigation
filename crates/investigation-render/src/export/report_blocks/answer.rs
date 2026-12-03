@@ -817,13 +817,20 @@ impl<'a> Report<'_, 'a> {
     }
 
     /// `Alternatives considered`: each rival the answer rules out, each it
-    /// names against itself without ruling it out, and each live rival of
-    /// its question it does not address, with the reasons and evidence.
+    /// keeps open with why (bn-39v3), each it names against itself without
+    /// ruling it out, and each live rival of its question it does not
+    /// address, with the reasons and evidence.
     fn alternatives_considered(&mut self, account: &ConclusionAccount) {
         let rows = account
             .ruled_out
             .iter()
             .map(|explanation| (Rival::RuledOut, explanation))
+            .chain(
+                account
+                    .kept_open
+                    .iter()
+                    .map(|explanation| (Rival::LeftOpen, explanation)),
+            )
             .chain(
                 account
                     .named_against
@@ -891,6 +898,22 @@ impl<'a> Report<'_, 'a> {
                     " **Ruled out by this answer;** the explanation itself is still open.",
                 ),
             },
+            (Rival::LeftOpen, _) => {
+                // Kept open on purpose (bn-39v3): the answer's reason, and
+                // the hypothesis's own state when it has since ended.
+                let _ = write!(
+                    line,
+                    " **Left open:** {}",
+                    sentence(&or_not_recorded(explanation.open_reason.as_deref()))
+                );
+                if !explanation.live() {
+                    let _ = write!(
+                        line,
+                        " The hypothesis itself is now {}.",
+                        investigation_view::account::lifecycle_words(&explanation.lifecycle)
+                    );
+                }
+            }
             (Rival::NamedAgainst, _) => {
                 line.push_str(" **Still open:** the answer does not rule it out.");
                 if let Some(reopened) = explanation.reopened_words() {
@@ -910,6 +933,8 @@ impl<'a> Report<'_, 'a> {
             .filter(|reasoning| self.shown_label(&reasoning.assessment).is_some())
             .collect();
         match against.as_slice() {
+            // A rival left open is not claimed to be refuted.
+            [] if matches!(rival, Rival::LeftOpen) => {}
             [] if explanation.disposition.is_none() => {
                 line.push_str(" No assessment counts against it.");
             }
@@ -1507,6 +1532,7 @@ fn quote_blocks(exact: &str, start: Option<u64>) -> String {
 #[derive(Clone, Copy)]
 enum Rival {
     RuledOut,
+    LeftOpen,
     NamedAgainst,
     Unaddressed,
 }
