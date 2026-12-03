@@ -1017,8 +1017,30 @@ fn objection_view(record: &Record) -> Value {
 }
 
 pub(crate) fn record_title(record: &Record) -> String {
+    title_source(record).map_or_else(
+        || format!("{} {}", record.header.id.kind(), record.header.id),
+        |text| display_title(text, 160),
+    )
+}
+
+/// The whole text a record's title is cut from: the first of its kind's
+/// title fields with displayable text (bn-30cw).
+fn title_source(record: &Record) -> Option<&str> {
     let kind = record.header.id.kind();
-    let fields: &[&str] = match kind {
+    title_fields(kind).iter().find_map(|key| {
+        let text = value_at(&record.body, key).and_then(Value::as_str)?;
+        let text = if kind == Kind::Source {
+            source_name(text)
+        } else {
+            text
+        };
+        (!display_title(text, 160).is_empty()).then_some(text)
+    })
+}
+
+/// The fields a record of `kind` takes its title from, first match wins.
+fn title_fields(kind: Kind) -> &'static [&'static str] {
+    match kind {
         Kind::Case => &["title"],
         Kind::Question => &["wording", "question", "prompt", "title"],
         Kind::Source => &["title", "name", "identity", "publisher", "locator"],
@@ -1059,21 +1081,20 @@ pub(crate) fn record_title(record: &Record) -> String {
         Kind::Checkpoint => &["title", "name", "summary"],
         Kind::Import => &["title", "source", "name"],
         Kind::Workspace => &["title", "name", "description"],
-    };
-    for key in fields {
-        if let Some(text) = value_at(&record.body, key).and_then(Value::as_str) {
-            let text = if kind == Kind::Source {
-                source_name(text)
-            } else {
-                text
-            };
-            let safe = display_title(text, 160);
-            if !safe.is_empty() {
-                return safe;
-            }
-        }
     }
-    format!("{} {}", kind, record.header.id)
+}
+
+/// Whether `show ID` at its default depth prints the whole text the
+/// record's title is cut from: the summary holds that text whole (bn-30cw).
+/// It does when the title field is also a summary field and fits the
+/// summary's bytes (a conclusion's statement, a question's wording, a review
+/// titled by its scope); a case's title or a review's own title is not a
+/// summary field, so only `--depth full` prints it.
+pub(crate) fn summary_prints_title(record: &Record) -> bool {
+    title_source(record).is_some_and(|text| {
+        let text = investigation_core::authored_text::fold(text);
+        !text.is_empty() && record_summary(record).contains(text.as_str())
+    })
 }
 
 /// A source identity of the form `TITLE / PATH` names its file once when
@@ -1232,38 +1253,78 @@ pub(crate) fn cut_titles(view: &Value) -> Vec<String> {
 
 /// One text line naming the records whose title a bounded read cut, and the
 /// read that prints each whole (bn-h778), or `None` when no title was cut.
-pub(crate) fn cut_titles_line(view: &Value, prefix: &[String]) -> Option<String> {
+/// `whole` says, for an ID, where its whole text is: `Some(true)` when the
+/// default `show ID` prints it, `Some(false)` when only `--depth full` does,
+/// and `None` when this output already prints it, so it is not listed
+/// (bn-30cw).
+pub(crate) fn cut_titles_line(
+    view: &Value,
+    prefix: &[String],
+    whole: impl Fn(&str) -> Option<bool>,
+) -> Option<String> {
     const LISTED: usize = 8;
-    let ids = cut_titles(view);
+    let mut summary = Vec::new();
+    let mut full = Vec::new();
+    for id in cut_titles(view) {
+        match whole(&id) {
+            Some(true) => summary.push(id),
+            Some(false) => full.push(id),
+            None => {}
+        }
+    }
+    let read = |id: &str, full: bool| {
+        let mut argv = prefix.to_vec();
+        argv.extend(["show".into(), id.into()]);
+        if full {
+            argv.extend(["--depth".into(), "full".into()]);
+        }
+        crate::display_argv(&argv)
+    };
+    let listed = |ids: &[String]| {
+        let mut named = ids
+            .iter()
+            .take(LISTED)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(", ");
+        if ids.len() > LISTED {
+            named.push_str(&format!(" and {} more", ids.len() - LISTED));
+        }
+        named
+    };
+    let ids: Vec<String> = summary.iter().chain(&full).cloned().collect();
     let first = ids.first()?;
-    let mut argv = prefix.to_vec();
     if ids.len() == 1 {
-        argv.extend([
-            "show".into(),
-            first.clone(),
-            "--depth".into(),
-            "full".into(),
-        ]);
         return Some(format!(
             "Cut: the title of {first} stops at a word (\u{2026}); {} prints the whole text.",
-            crate::display_argv(&argv)
+            read(first, full.len() == 1)
         ));
     }
-    let mut named = ids
-        .iter()
-        .take(LISTED)
-        .cloned()
-        .collect::<Vec<_>>()
-        .join(", ");
-    if ids.len() > LISTED {
-        named.push_str(&format!(" and {} more", ids.len() - LISTED));
-    }
-    argv.extend(["show".into(), "ID".into(), "--depth".into(), "full".into()]);
+    let reads = match (summary.is_empty(), full.is_empty()) {
+        (true, _) => format!("{} prints each whole", read("ID", true)),
+        (_, true) => format!("{} prints each whole", read("ID", false)),
+        _ => format!(
+            "{} prints each whole, and {} for {}",
+            read("ID", false),
+            read("ID", true),
+            listed(&full)
+        ),
+    };
     Some(format!(
-        "Cut: {} titles stop at a word (\u{2026}): {named}; {} prints each whole.",
+        "Cut: {} titles stop at a word (\u{2026}): {}; {reads}.",
         ids.len(),
-        crate::display_argv(&argv)
+        listed(&ids)
     ))
+}
+
+/// Where a record's whole title text is, for [`cut_titles_line`]: printed by
+/// the default `show`, or only by `--depth full` (also for an ID this state
+/// does not hold).
+pub(crate) fn whole_title_read(state: &investigation_core::state::State, id: &str) -> bool {
+    id.parse::<investigation_core::identity::Id>()
+        .ok()
+        .and_then(|id| state.current(id))
+        .is_some_and(summary_prints_title)
 }
 
 /// The label a summary gives a field after the first, so the reader sees
@@ -1571,6 +1632,109 @@ mod tests {
         let summary = record_summary(&record);
         assert!(summary.len() <= SUMMARY_MAX_BYTES);
         assert_eq!(summary, ""); // no partial inclusion of the oversized first field
+    }
+
+    fn record_of(kind: Kind, body: Value) -> Record {
+        Record {
+            header: serde_json::from_value(json!({
+                "id":format!("{}-000000000001", kind.prefix()),
+                "case_id":"case-000000000002",
+                "schema_version":"inv.record.v0-alpha","created_by":"agent:test",
+                "actor_descriptor_self_reported":null,"created_at":"2026-01-01T00:00:00.0Z",
+                "recorded_at":"2026-01-01T00:00:00.0Z","recorded_by":"agent:test",
+                "observed_at":null,"acquired_at":null,"acceptance_sequence":1,
+                "revision":1,"history":[],"classification":{"level":"internal","reason":null,"tags":[]},
+                "provenance":{"references":[]},"extensions":{}
+            }))
+            .unwrap(),
+            body,
+        }
+    }
+
+    /// A body holding `text` at the dotted `path` and nothing else.
+    fn body_at(path: &str, text: &str) -> Value {
+        path.rsplit('.')
+            .fold(json!(text), |inner, key| json!({ key: inner }))
+    }
+
+    /// bn-30cw: for every kind, a title cut from its first title field is
+    /// printed whole by the default `show` exactly when the summary carries
+    /// that field; else the Cut: line points at `--depth full`.
+    #[test]
+    fn the_default_show_prints_a_cut_title_whole_where_the_summary_carries_it() {
+        let long = "word ".repeat(60);
+        let long = long.trim_end();
+        let in_summary = [
+            Kind::Question,
+            Kind::Observation,
+            Kind::Hypothesis,
+            Kind::Assumption,
+            Kind::Assessment,
+            Kind::Conclusion,
+            Kind::Objection,
+            Kind::Annotation,
+        ];
+        for &kind in Kind::ALL {
+            let record = record_of(kind, body_at(title_fields(kind)[0], long));
+            assert!(record_title(&record).ends_with('\u{2026}'), "{kind}: cut");
+            assert_eq!(
+                summary_prints_title(&record),
+                in_summary.contains(&kind),
+                "{kind}: {}",
+                record_summary(&record)
+            );
+        }
+        // A later title field counts when it is a summary field.
+        assert!(summary_prints_title(&record_of(
+            Kind::Review,
+            json!({"scope":long})
+        )));
+        assert!(summary_prints_title(&record_of(
+            Kind::Decision,
+            json!({"reopen_trigger":long})
+        )));
+        // A text too long for the summary is printed whole only at full depth.
+        let longer = "word ".repeat(200);
+        assert!(!summary_prints_title(&record_of(
+            Kind::Conclusion,
+            json!({"statement":longer.trim_end()})
+        )));
+    }
+
+    /// bn-30cw: the cut line names the read for each ID, groups the IDs
+    /// whose whole text only full depth prints, and leaves out an ID the
+    /// output already prints whole.
+    #[test]
+    fn a_cut_line_names_the_cheapest_read_for_each_id() {
+        let cut = format!("{}\u{2026}", "word ".repeat(30).trim_end());
+        let view = json!({"title":cut,"items":[
+            {"id":"concl-a","title":cut},{"id":"case-b","title":cut},{"id":"q-c","title":"short"}
+        ]});
+        let cut_titles = cut_titles(&view);
+        assert_eq!(cut_titles.len(), 2, "{cut_titles:?}");
+        let line =
+            |whole: &dyn Fn(&str) -> Option<bool>| cut_titles_line(&view, &["inv".into()], whole);
+        assert_eq!(
+            line(&|id| Some(id.starts_with("concl"))).unwrap(),
+            "Cut: 2 titles stop at a word (\u{2026}): concl-a, case-b; inv show ID prints \
+             each whole, and inv show ID --depth full for case-b."
+        );
+        assert_eq!(
+            line(&|_| Some(false)).unwrap(),
+            "Cut: 2 titles stop at a word (\u{2026}): concl-a, case-b; inv show ID --depth \
+             full prints each whole."
+        );
+        assert_eq!(
+            line(&|id| (id != "concl-a").then_some(false)).unwrap(),
+            "Cut: the title of case-b stops at a word (\u{2026}); inv show case-b --depth \
+             full prints the whole text."
+        );
+        assert_eq!(
+            line(&|id| (id != "case-b").then_some(true)).unwrap(),
+            "Cut: the title of concl-a stops at a word (\u{2026}); inv show concl-a prints \
+             the whole text."
+        );
+        assert_eq!(line(&|_| None), None);
     }
 
     #[test]

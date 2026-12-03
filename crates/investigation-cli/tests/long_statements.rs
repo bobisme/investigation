@@ -8,8 +8,9 @@
 //!
 //! - the exported case-report and `show --depth full` print it whole;
 //! - `brief`, `show` and `explain` cut its title between two words, end it
-//!   with an ellipsis, and print one line naming the read that shows it
-//!   whole;
+//!   with an ellipsis, and print one line naming the cheapest read that
+//!   shows it whole: the default `show`, whose summary carries the statement
+//!   (bn-30cw); `show` itself prints no such line about its own record;
 //! - the summary separates the statement from the scope ("Holds for:").
 //!
 //! Each step logs its command, exit code and output; `cargo test --
@@ -101,17 +102,15 @@ fn json_of(cwd: &Path, args: &[&str]) -> Value {
 /// The pool case of bn-3n92 up to its conclusion, whose statement is
 /// [`STATEMENT`]. Returns the conclusion's ID.
 fn pool_case(cwd: &Path) -> String {
+    pool_case_titled(cwd, "What held the connection?")
+}
+
+/// [`pool_case`] started with `title`.
+fn pool_case_titled(cwd: &Path, title: &str) -> String {
     std::fs::write(cwd.join("pool.log"), POOL_LOG).unwrap();
     run(
         cwd,
-        &[
-            "start",
-            "What held the connection?",
-            "--attach",
-            "./pool.log",
-            "--actor",
-            ACTOR,
-        ],
+        &["start", title, "--attach", "./pool.log", "--actor", ACTOR],
         None,
     );
     let sources = json_of(cwd, &["source", "list"]);
@@ -186,7 +185,7 @@ fn a_long_statement_is_whole_where_it_is_the_claim_and_cut_between_words_elsewhe
     let dir = tempfile::tempdir().unwrap();
     let cwd = dir.path();
     let conclusion = pool_case(cwd);
-    let read_whole = format!("show {conclusion} --depth full prints the whole text.");
+    let read_whole = format!("show {conclusion} prints the whole text.");
 
     // The report prints the statement whole, with bare parentheses.
     text(
@@ -226,11 +225,14 @@ fn a_long_statement_is_whole_where_it_is_the_claim_and_cut_between_words_elsewhe
     );
     assert!(!full.contains("Cut: "), "{full}");
 
-    // `show` cuts the title at a word, says how to read it whole, and its
-    // summary separates the statement from the scope.
+    // `show` cuts the title at a word; its summary prints the statement
+    // whole, so it needs no cut line (bn-30cw), and separates the statement
+    // from the scope. At title depth the line points at the default `show`.
     let shown = text(cwd, &["show", &conclusion]);
     assert_cut_at_a_word(quoted_title(&shown, &conclusion));
-    assert!(shown.contains(&read_whole), "{shown}");
+    assert!(!shown.contains("Cut: "), "{shown}");
+    let titled = text(cwd, &["show", &conclusion, "--depth", "title"]);
+    assert!(titled.contains(&read_whole), "{titled}");
     assert!(
         shown.contains(&format!("{STATEMENT}. Holds for: This log\"")),
         "{shown}"
@@ -250,4 +252,65 @@ fn a_long_statement_is_whole_where_it_is_the_claim_and_cut_between_words_elsewhe
     assert!(title.chars().count() <= 160, "{title}");
     assert_cut_at_a_word(title);
     assert_eq!(view["record"]["body"]["statement"], STATEMENT);
+}
+
+/// bn-30cw: each cut ID is pointed at the cheapest read that prints its whole
+/// text. `start` makes the case's title its objective too, so its summary
+/// carries it, as the conclusion's summary carries its statement; a case made
+/// with another objective prints its title whole only at `--depth full`.
+#[test]
+fn a_cut_line_points_each_record_at_the_cheapest_whole_read() {
+    // Over the 160 characters a title keeps, within the 256 a case title
+    // may have.
+    let case_title = format!("{} (the pool case)", &STATEMENT[..200]);
+    assert!((161..=256).contains(&case_title.chars().count()));
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let conclusion = pool_case_titled(cwd, &case_title);
+    let pool = json_of(cwd, &["brief"])["case"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    let cut_line = |output: &str| {
+        output
+            .lines()
+            .find(|line| line.starts_with("Cut: "))
+            .unwrap_or_else(|| panic!("no cut line:\n{output}"))
+            .to_owned()
+    };
+    let brief = cut_line(&text(cwd, &["brief"]));
+    assert!(brief.starts_with("Cut: 3 titles"), "{brief}");
+    assert!(
+        brief.contains(&pool) && brief.contains(&conclusion),
+        "{brief}"
+    );
+    assert!(brief.ends_with(" show ID prints each whole."), "{brief}");
+    let shown = text(cwd, &["show", &pool]);
+    assert!(!shown.contains("Cut: "), "{shown}");
+    assert!(shown.contains(&case_title), "{shown}");
+
+    // Another case whose objective is not its title.
+    let made = json_of(
+        cwd,
+        &[
+            "case",
+            "new",
+            &case_title,
+            "--objective",
+            "Find what held the connection",
+        ],
+    );
+    let case = made["created"][0]["id"].as_str().unwrap().to_owned();
+    let whole = format!("show {case} --depth full prints the whole text.");
+    let shown = text(cwd, &["--case", &case, "show", &case]);
+    assert!(!shown.contains(&case_title), "{shown}");
+    assert!(cut_line(&shown).ends_with(&whole), "{shown}");
+    let titled = text(cwd, &["--case", &case, "show", &case, "--depth", "title"]);
+    assert!(cut_line(&titled).ends_with(&whole), "{titled}");
+    let brief = text(cwd, &["--case", &case, "brief"]);
+    assert!(cut_line(&brief).ends_with(&whole), "{brief}");
+    let full = text(cwd, &["--case", &case, "show", &case, "--depth", "full"]);
+    assert!(full.contains(&case_title), "{full}");
+    assert!(!full.contains("Cut: "), "{full}");
 }

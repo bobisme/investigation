@@ -1120,7 +1120,9 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     })?;
     let view = crate::inherited_trust::brief_limits(view, budget);
     let mut text = text(&view);
-    if let Some(line) = crate::views::cut_titles_line(&view, &prefix) {
+    if let Some(line) = crate::views::cut_titles_line(&view, &prefix, |cut| {
+        Some(crate::views::whole_title_read(&replay.state, cut))
+    }) {
         text.push('\n');
         text.push_str(&line);
     }

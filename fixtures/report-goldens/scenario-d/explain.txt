@@ -22,7 +22,7 @@ concl-2d3 r3  [validated / validated / current]  title [authored_data]: "conditi
       read: investigation --workspace WORKSPACE --case case-mw9 source read src-2un --lines 7
 Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
 Omitted for budget: 13 node(s). Read all: investigation --workspace WORKSPACE --case case-mw9 explain concl-2d3 --depth 6 --max-nodes 48 --max-bytes 60713 --snapshot 52 --head-hash sha256:ed703cf0e80450b0eea38805281ce86ebdaab9ad5f9c5a6f550e228cc6bd0e97
-Cut: the title of concl-2d3 stops at a word (…); investigation --workspace WORKSPACE --case case-mw9 show concl-2d3 --depth full prints the whole text.
+Cut: the title of concl-2d3 stops at a word (…); investigation --workspace WORKSPACE --case case-mw9 show concl-2d3 prints the whole text.
 
 $ investigation explain concl-d2e
 concl-d2e r1  [candidate / candidate / current]  title [authored_data]: "No further erratum exists."  inherited trust external_text

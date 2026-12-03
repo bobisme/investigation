@@ -1274,8 +1274,15 @@ pub(crate) fn show_pinned(
         return Ok(Output::success("record_shown", view, text));
     }
     // The full view prints every recorded field whole; a bounded one says
-    // which title it cut and how to read the whole text (bn-h778).
-    if let Some(line) = views::cut_titles_line(&view, &prefix) {
+    // which title it cut and the cheapest read that prints the whole text
+    // (bn-h778, bn-30cw). At summary depth a record whose summary holds its
+    // whole text is not listed: this output already prints it.
+    let shown = id.to_string();
+    let shown_whole =
+        depth == ViewDepth::Summary && record.is_some_and(views::summary_prints_title);
+    if let Some(line) = views::cut_titles_line(&view, &prefix, |cut| {
+        (!(shown_whole && cut == shown)).then(|| views::whole_title_read(&replay.state, cut))
+    }) {
         text.push('\n');
         text.push_str(&line);
     }
@@ -1466,7 +1473,9 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
     })?;
     let mut view = view;
     let mut text = view_text::brief(&view);
-    if let Some(line) = views::cut_titles_line(&view, &prefix) {
+    if let Some(line) = views::cut_titles_line(&view, &prefix, |cut| {
+        Some(views::whole_title_read(&replay.state, cut))
+    }) {
         let at = ["\nLimit: ", "\nNext: "]
             .iter()
             .filter_map(|marker| text.find(marker))
