@@ -5,7 +5,7 @@
 //! tree, agents ran `observation list` and its kin, which did not exist, to
 //! find the IDs their next write needed.
 
-use clap::{ArgMatches, Command, FromArgMatches};
+use clap::{Arg, ArgMatches, Command, FromArgMatches};
 use investigation_core::{
     PROGRAM_NAME,
     classification::{AudiencePolicy, Classifier, Field},
@@ -39,27 +39,71 @@ const STATE_FIELDS: &[&str] = &[
     "severity",
 ];
 
+/// Records a page shows unless `--limit` says otherwise.
+const DEFAULT_LIMIT: u16 = 50;
+
+/// Which records of the list one call prints.
+#[derive(Clone, Copy)]
+pub(crate) struct Page {
+    limit: usize,
+    offset: usize,
+}
+
 /// The `list` leaf of `noun`.
 pub(crate) fn leaf(noun: &str) -> Option<Command> {
     let (_, _, plural) = LISTED.iter().find(|(name, _, _)| *name == noun)?;
-    Some(Command::new("list").about(format!(
-        "List the case's current {plural}, one line each: ID, state and title"
-    )))
+    Some(
+        Command::new("list")
+            .about(format!(
+                "List the case's current {plural}, one line each: ID, state and title"
+            ))
+            .arg(
+                Arg::new("limit")
+                    .long("limit")
+                    .value_name("N")
+                    .help("Print at most this many records (1 to 500)")
+                    .default_value("50")
+                    .value_parser(clap::value_parser!(u16).range(1..=500)),
+            )
+            .arg(
+                Arg::new("offset")
+                    .long("offset")
+                    .value_name("N")
+                    .help("Skip this many records first, to read the next page")
+                    .default_value("0")
+                    .value_parser(clap::value_parser!(u32)),
+            ),
+    )
 }
 
 /// The record kind of a parsed `NOUN list` command line, with its globals.
-pub(crate) fn from_matches(matches: &mut ArgMatches) -> Option<(Kind, Global)> {
+pub(crate) fn from_matches(matches: &mut ArgMatches) -> Option<(Kind, Global, Page)> {
     let (noun, sub) = matches.subcommand()?;
-    if sub.subcommand_name() != Some("list") {
+    let ("list", list) = sub.subcommand()? else {
         return None;
-    }
+    };
     let (_, kind, _) = LISTED.iter().find(|(name, _, _)| *name == noun)?;
     let kind = *kind;
+    let page = Page {
+        limit: usize::from(
+            list.get_one::<u16>("limit")
+                .copied()
+                .unwrap_or(DEFAULT_LIMIT),
+        ),
+        offset: list
+            .get_one::<u32>("offset")
+            .map_or(0, |offset| usize::try_from(*offset).unwrap_or(usize::MAX)),
+    };
     let global = Global::from_arg_matches_mut(matches).ok()?;
-    Some((kind, global))
+    Some((kind, global, page))
 }
 
-pub(crate) fn run(store: &mut Store, global: &Global, kind: Kind) -> Result<Output, Failure> {
+pub(crate) fn run(
+    store: &mut Store,
+    global: &Global,
+    kind: Kind,
+    page: Page,
+) -> Result<Output, Failure> {
     let (noun, _, plural) = LISTED
         .iter()
         .find(|(_, listed, _)| *listed == kind)
@@ -70,7 +114,13 @@ pub(crate) fn run(store: &mut Store, global: &Global, kind: Kind) -> Result<Outp
     let classifier = Classifier::new(&replay.state);
     let mut rows = Vec::new();
     let mut lines = Vec::new();
+    let mut total = 0usize;
     for record in replay.state.records_of_kind(kind) {
+        total += 1;
+        // Only the page is rendered; every record is still counted.
+        if total <= page.offset || total > page.offset.saturating_add(page.limit) {
+            continue;
+        }
         let id = record.header.id;
         let mut fields = serde_json::Map::new();
         let mut line = id.to_string();
@@ -152,14 +202,43 @@ pub(crate) fn run(store: &mut Store, global: &Global, kind: Kind) -> Result<Outp
             "title": title,
         }));
     }
-    let text = if lines.is_empty() {
+    let omitted = total.saturating_sub(page.offset.saturating_add(rows.len()));
+    let text = if total == 0 {
         format!("{case}  no {plural} yet. {PROGRAM_NAME} {noun} add --help shows how to add one.")
     } else {
+        // The count comes before any row, so a reader cut off early still
+        // knows how much it did not see (bn-1u83).
+        let mut header = if rows.is_empty() {
+            format!(
+                "{plural} 0 of {total}; offset {} is past the last one",
+                page.offset
+            )
+        } else {
+            format!(
+                "{plural} {}-{} of {total}",
+                page.offset + 1,
+                page.offset + rows.len()
+            )
+        };
+        if omitted > 0 {
+            header.push_str(&format!(
+                "; next page: --offset {}",
+                page.offset + rows.len()
+            ));
+        }
+        lines.insert(0, header);
         lines.join("\n")
     };
     Ok(Output::success(
         &format!("{noun}_list"),
-        json!({ "case": case, "records": rows }),
+        json!({
+            "case": case,
+            "records": rows,
+            "total": total,
+            "offset": page.offset,
+            "limit": page.limit,
+            "omitted_results": omitted,
+        }),
         text,
     ))
 }

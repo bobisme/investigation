@@ -542,7 +542,10 @@ runs and CLI calls from 7.1 to 21.0 per run. The lead's decisions for iteration 
    with a repair that uses the one the word meant.
 3. **Bare `schema`** prints `schema --list`.
 4. **List commands.** `observation`, `hypothesis`, `assessment`, `conclusion`, `option` and
-   `decision` each have a `list` command: the current records, one line each. `list observation`
+   `decision` each have a `list` command: the current records, one line each, after a first line that gives the count
+   (`observations 1-50 of 212; next page: --offset 50`). `--limit N` (1 to 500, default 50) and
+   `--offset N` page through them; the JSON adds `total`, `offset`, `limit` and `omitted_results`.
+   `search` takes `--offset N` the same way. `list observation`
    is refused with `observation list` as its repair.
 5. **Old names.** An old command name is refused with its new command as the repair, for
    example `frontier` → `gaps list`. Clap's tip, which sent `frontier` to `note`, no longer

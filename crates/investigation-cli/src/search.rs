@@ -75,6 +75,9 @@ pub(crate) struct Args {
     #[arg(long, value_name = "N", default_value_t = 20,
         value_parser = clap::value_parser!(u16).range(1..=100))]
     limit: u16,
+    /// Skip this many ranked records first, to read the next page.
+    #[arg(long, value_name = "N", default_value_t = 0)]
+    offset: u32,
 }
 
 pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Output, Failure> {
@@ -125,9 +128,11 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         .filter(|hit| hit.matches.iter().any(|m| m.label.counts_as_source_hit()))
         .count();
     let limit = usize::from(args.limit);
-    // One freshness index per case with a returned hit.
+    let offset = usize::try_from(args.offset).unwrap_or(usize::MAX);
+    // One freshness index per case with a hit on the returned page.
     let indexes: BTreeMap<Id, FreshnessIndex> = verified
         .iter()
+        .skip(offset)
         .take(limit)
         .map(|hit| hit.case_id)
         .collect::<std::collections::BTreeSet<_>>()
@@ -136,6 +141,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         .collect();
     let results: Vec<Value> = verified
         .iter()
+        .skip(offset)
         .take(limit)
         .enumerate()
         .map(|(position, hit)| {
@@ -147,7 +153,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
                 policy: &policy,
                 workspace: &workspace,
             };
-            result_value(&context, hit, position + 1, &terms)
+            result_value(&context, hit, offset.saturating_add(position) + 1, &terms)
         })
         .collect();
     let snapshots: Vec<_> = snapshot
@@ -175,7 +181,8 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
                 "recorded_evidence":counts[&TextLabel::RecordedEvidence],
             },
         },
-        "omitted_results":verified.len().saturating_sub(limit),
+        "offset":args.offset,
+        "omitted_results":verified.len().saturating_sub(offset.saturating_add(results.len())),
         "candidates_truncated":snapshot.truncated,
         "notice":NOTICE,
     });
@@ -570,23 +577,31 @@ fn record_kind(word: &str) -> Option<Kind> {
 
 fn render(value: &Value) -> String {
     let counts = &value["counts"];
+    let offset = value["offset"].as_u64().unwrap_or(0);
+    let shown = counts["results"].as_u64().unwrap_or(0);
+    // The first page keeps the plain count; a later page names its range.
+    let range = if offset == 0 || shown == 0 {
+        shown.to_string()
+    } else {
+        format!("{}-{}", offset + 1, offset + shown)
+    };
     let mut text = format!(
         "{} of {} matching record(s), {} source hit(s); restricted material {}",
-        counts["results"],
+        range,
         counts["matching_records"],
         counts["source_hits"],
         value["scope"]["restricted_material"].as_str().unwrap_or("")
     );
-    for (index, result) in value["results"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .enumerate()
-    {
+    if value["omitted_results"].as_u64().unwrap_or(0) > 0 {
+        text.push_str(&format!("; next page: --offset {}", offset + shown));
+    } else if offset > 0 && shown == 0 {
+        text.push_str("; offset is past the last match");
+    }
+    for result in value["results"].as_array().into_iter().flatten() {
         // Recorded text is quoted and escaped as data.
         text.push_str(&format!(
             "\n{}. {}  {}  {}",
-            index + 1,
+            result["relevance"]["position"].as_u64().unwrap_or(0),
             result["id"].as_str().unwrap_or(""),
             result["type"].as_str().unwrap_or(""),
             quote(result["title"].as_str().unwrap_or(""))

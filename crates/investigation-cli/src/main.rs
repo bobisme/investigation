@@ -2167,10 +2167,10 @@ fn main() -> ExitCode {
             selection::note_write_intent(read_only::writing_command(&matches));
             if let Some(refusal) = read_only::refusal(&matches) {
                 Output::failure(refusal)
-            } else if let Some((kind, global)) = noun_list::from_matches(&mut matches) {
+            } else if let Some((kind, global, page)) = noun_list::from_matches(&mut matches) {
                 open_workspace(global.workspace.as_deref())
                     .map(Store::open)
-                    .and_then(|mut store| noun_list::run(&mut store, &global, kind))
+                    .and_then(|mut store| noun_list::run(&mut store, &global, kind, page))
                     .unwrap_or_else(Output::failure)
             } else if let Some(shortcut) = shortcuts::from_matches(&mut matches) {
                 dispatch_shortcut(shortcut).unwrap_or_else(Output::failure)
