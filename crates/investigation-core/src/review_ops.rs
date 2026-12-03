@@ -750,9 +750,26 @@ fn conclusion_amend(
         ));
     }
     let stale = supporting_reviews(ctx, previous);
+    let kept = previous.body["caveats"].clone();
     let mut body = pin_conclusion(payload.replacement, ctx)?;
     body["change_reason"] = json!(payload.reason);
+    let dropped = dropped_caveats(&kept, &body["caveats"]);
     ctx.update(payload.conclusion_ref, body)?;
+    // Not a refusal (bn-rh35): a given caveat list replaces the stored one
+    // (ADR 0029), so the receipt names each caveat the amend left out.
+    if !dropped.is_empty() {
+        let concl = payload.conclusion_ref.id;
+        let quoted: Vec<String> = dropped
+            .iter()
+            .map(|caveat| format!("\"{}\"", crate::authored_text::display_title(caveat, 120)))
+            .collect();
+        ctx.warn(format!(
+            "conclusion.caveats_dropped: this amend drops {} caveat{} of {concl}: {}. A caveat list replaces the stored one; to keep a caveat, add it back ({PROGRAM_NAME} conclusion amend {concl} --add-caveat TEXT --reason TEXT adds one and keeps the rest).",
+            dropped.len(),
+            if dropped.len() == 1 { "" } else { "s" },
+            quoted.join("; ")
+        ));
+    }
     // Not a refusal (bn-3ski): the amend stands, but a review that supports
     // the revision it replaces no longer validates it.
     for review in stale {
@@ -763,6 +780,24 @@ fn conclusion_amend(
         ));
     }
     Ok(())
+}
+
+/// The caveats of `before` that `after` does not hold, in their order.
+fn dropped_caveats(before: &Value, after: &Value) -> Vec<String> {
+    let after: Vec<&str> = after
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    before
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter(|caveat| !after.contains(caveat))
+        .map(str::to_owned)
+        .collect()
 }
 
 /// The submitted validation Reviews that support `conclusion`'s current

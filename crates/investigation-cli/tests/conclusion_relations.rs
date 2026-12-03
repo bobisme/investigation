@@ -994,3 +994,95 @@ fn a_conclusion_with_relations_is_reviewed_validated_and_closed() {
     );
     assert_pool_golden("pool-closed.case-report-body.md", &report);
 }
+
+/// bn-rh35: a caveat list given to `conclusion amend` replaces the stored
+/// one, so an amend that drops a caveat names it in the receipt, and
+/// `--add-caveat` adds one and keeps the rest.
+#[test]
+fn an_amend_that_drops_a_caveat_says_so_and_add_caveat_keeps_the_others() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (pool, _) = pool_case(cwd, "--confirms @h1 --caveat 'One pool'");
+    let conclusion = pool.id("c1");
+    let dropped = |receipt: &Value| {
+        warnings(receipt)
+            .into_iter()
+            .filter(|warning| warning.starts_with("conclusion.caveats_dropped:"))
+            .collect::<Vec<_>>()
+    };
+
+    // --add-caveat keeps the others and does not repeat one already there.
+    let h2 = pool.id("h2");
+    let open = format!("{h2} stays open: one log cannot rule out a leak");
+    let receipt = json_of(
+        cwd,
+        &[
+            "conclusion",
+            "amend",
+            &conclusion,
+            "--add-caveat",
+            &open,
+            "--add-caveat",
+            "One pool",
+            "--reason",
+            "Keep the rival open",
+        ],
+        0,
+    );
+    assert!(dropped(&receipt).is_empty(), "{receipt:#}");
+    assert_eq!(
+        body(cwd, &conclusion)["caveats"],
+        json!(["One job in one log", "One pool", open])
+    );
+
+    // --caveat replaces them: the receipt names each caveat it drops.
+    let receipt = json_of(
+        cwd,
+        &[
+            "conclusion",
+            "amend",
+            &conclusion,
+            "--caveat",
+            "One pool",
+            "--caveat",
+            "Only this log",
+            "--reason",
+            "Narrow the caveats",
+        ],
+        0,
+    );
+    assert_eq!(
+        dropped(&receipt),
+        [format!(
+            "conclusion.caveats_dropped: this amend drops 2 caveats of {conclusion}: \"One job \
+             in one log\"; \"{open}\". A caveat list replaces the stored one; to keep a caveat, \
+             add it back (investigation conclusion amend {conclusion} --add-caveat TEXT \
+             --reason TEXT adds one and keeps the rest)."
+        )],
+        "{receipt:#}"
+    );
+    assert_eq!(
+        body(cwd, &conclusion)["caveats"],
+        json!(["One pool", "Only this log"])
+    );
+
+    // An amend that names no caveat keeps them and warns of nothing.
+    let receipt = json_of(
+        cwd,
+        &[
+            "conclusion",
+            "amend",
+            &conclusion,
+            "--scope",
+            "This log only",
+            "--reason",
+            "Narrow the scope",
+        ],
+        0,
+    );
+    assert!(dropped(&receipt).is_empty(), "{receipt:#}");
+    assert_eq!(
+        body(cwd, &conclusion)["caveats"],
+        json!(["One pool", "Only this log"])
+    );
+}

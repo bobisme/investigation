@@ -1528,6 +1528,20 @@ pub(crate) fn build_operation_payload(
                 {
                     replacement["caveats"] = json!(caveats(shortcut));
                 }
+                // `--add-caveat` adds to the caveats as they now stand
+                // (bn-rh35); a caveat already there is not repeated.
+                if let Some(added) = shortcut.lists.get("add_caveat") {
+                    let mut all: Vec<Value> = replacement["caveats"]
+                        .as_array()
+                        .cloned()
+                        .unwrap_or_default();
+                    for caveat in added.iter().filter(|caveat| !caveat.trim().is_empty()) {
+                        if !all.iter().any(|kept| kept == caveat) {
+                            all.push(json!(caveat));
+                        }
+                    }
+                    replacement["caveats"] = Value::Array(all);
+                }
                 json!({"conclusion_ref": target, "reason": value(shortcut, "reason"), "replacement": replacement})
             }
             "comparison.revise" => {
