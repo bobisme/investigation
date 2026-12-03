@@ -122,11 +122,17 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     let verified = verify(&snapshot, &classifiers, &terms, &policy, args.all_cases);
     // `--under`: keep only matches in the thread, before counting and paging.
     let thread_scope = match (&args.under, scope) {
-        (Some(selector), Some(case)) => Some(Scope::resolve(
-            &snapshot.cases[&case].state,
-            case,
-            selector,
-        )?),
+        (Some(selector), Some(case)) => {
+            let mut follow = vec!["search".to_owned()];
+            follow.extend(args.query.iter().cloned());
+            Some(Scope::resolve(
+                store,
+                &snapshot.cases[&case].state,
+                case,
+                selector,
+                &follow,
+            )?)
+        }
         _ => None,
     };
     let before_scope = verified.len();
@@ -243,6 +249,19 @@ struct Hit {
     case_id: Id,
     record: RevisionRef,
     matches: Vec<Match>,
+}
+
+/// The IDs `verify` keeps for one case, in rank order (bn-3skh).
+pub(crate) fn verify_ids(
+    snapshot: &SearchSnapshot,
+    classifiers: &BTreeMap<Id, Classifier<'_>>,
+    terms: &[String],
+    policy: &AudiencePolicy,
+) -> Vec<Id> {
+    verify(snapshot, classifiers, terms, policy, false)
+        .into_iter()
+        .map(|hit| hit.record.id)
+        .collect()
 }
 
 /// Re-check index candidates against canonical records. A candidate whose

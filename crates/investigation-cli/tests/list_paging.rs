@@ -355,7 +355,7 @@ fn an_unknown_under_id_is_refused_and_search_under_refuses_all_cases() {
         3,
     );
     assert!(
-        refused.contains("--under") && refused.contains("finds record IDs"),
+        refused.contains("--under") && refused.contains("question list"),
         "{refused}"
     );
     let json = invoke(
@@ -406,4 +406,109 @@ fn search_under_drops_matches_outside_the_thread_before_paging() {
     );
     // Positions start at 1 within the scope.
     assert!(out.contains("\n1. "), "{out}");
+}
+
+fn refusal(root: &Path, under: &str, exit: i32) -> Value {
+    let stdout = invoke(
+        root,
+        &["observation", "list", "--under", under, "--json"],
+        None,
+        exit,
+    );
+    serde_json::from_str(&stdout).expect(&stdout)
+}
+
+#[test]
+fn an_unresolved_under_value_lists_the_questions_its_words_match() {
+    let (_keep, root, question, _cited, _uncited) = threaded_case();
+    let case = json_of(&root, &["observation", "list"])["case"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    // A trial-name style value that appears in one question's text.
+    let one = refusal(&root, "pool-setting", 2);
+    assert_eq!(one["error"]["code"], "INVALID_INPUT");
+    let message = one["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains(&format!(
+            "{question}  title [authored_data]: \"Which pool setting stalled?\""
+        )),
+        "{message}"
+    );
+    assert!(
+        message.contains("Pass one of these IDs to --under."),
+        "{message}"
+    );
+    assert_eq!(one["error"]["actual"]["matching_questions"], 1);
+    assert_eq!(
+        one["error"]["actual"]["candidates"][0]["id"],
+        question.as_str()
+    );
+    let argv = one["error"]["repair"]["argv"].as_array().unwrap();
+    let tail: Vec<&str> = argv
+        .iter()
+        .map(|word| word.as_str().unwrap())
+        .rev()
+        .take(4)
+        .collect();
+    assert_eq!(tail, [question.as_str(), "--under", "list", "observation"]);
+
+    // A valid-shaped ID that names nothing, and a malformed one with no match.
+    let invented = refusal(&root, "q-1su", 3);
+    assert_eq!(invented["error"]["code"], "UNKNOWN_REFERENCE");
+    let message = invented["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains("No question's text matches") && message.contains("question list"),
+        "{message}"
+    );
+    assert!(
+        !message.contains(&question) && !message.contains(&case),
+        "{message}"
+    );
+    assert!(invented["error"].get("actual").is_none());
+    let malformed = refusal(&root, "no such words", 2);
+    assert_eq!(malformed["error"]["code"], "INVALID_INPUT");
+    let message = malformed["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains("such as q-XXX") && !message.contains(&question),
+        "{message}"
+    );
+}
+
+#[test]
+fn more_than_five_matching_questions_are_counted_and_cut() {
+    let (_keep, root, _question, _cited, _uncited) = threaded_case();
+    let case = json_of(&root, &["observation", "list"])["case"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let operations: Vec<Value> = (0..7)
+        .map(|index| json!({"op":"question.create","payload":{"importance":"normal","wording":format!("Does gauge {index} read the pool?")}}))
+        .collect();
+    let command = json!({"schema_version":"inv.command.v1","command_id":"many-q",
+        "case_id":case,"actor":ACTOR,"preconditions":[],"operations":operations});
+    invoke(
+        &root,
+        &["record", "--input", "-", "--json"],
+        Some(&command),
+        0,
+    );
+
+    let refused = refusal(&root, "gauge", 2);
+    let message = refused["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains("7 questions match those words; the first 5:"),
+        "{message}"
+    );
+    assert_eq!(message.matches("\nq-").count(), 5, "{message}");
+    assert_eq!(refused["error"]["actual"]["matching_questions"], 7);
+    assert!(refused["error"].get("repair").is_none(), "{refused}");
+    assert_eq!(
+        refused["error"]["actual"]["candidates"]
+            .as_array()
+            .unwrap()
+            .len(),
+        5
+    );
 }

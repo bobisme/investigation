@@ -126,7 +126,15 @@ pub(crate) fn run(
     let scope = page
         .under
         .as_deref()
-        .map(|selector| Scope::resolve(&replay.state, case, selector))
+        .map(|selector| {
+            Scope::resolve(
+                store,
+                &replay.state,
+                case,
+                selector,
+                &[(*noun).to_owned(), "list".to_owned()],
+            )
+        })
         .transpose()?;
     let mut total = 0usize;
     // Records of this kind outside the scope, and those among them tied to no
