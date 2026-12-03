@@ -1084,10 +1084,13 @@ pub(crate) fn cited_by_text(view: &Value, more: &str) -> String {
     if total == 0 {
         return "\ncited by: none".to_owned();
     }
-    let mut text = format!("\ncited by ({total}):");
+    // Every row says `cited by`, so `grep 'cited by'` keeps the citing IDs
+    // (bn-1611).
+    let noun = if total == 1 { "record" } else { "records" };
+    let mut text = format!("\ncited by {total} {noun}:");
     for item in &items {
         text.push_str(&format!(
-            "\n  {}  {}",
+            "\n  cited by {}  {}",
             item["id"].as_str().unwrap_or("?"),
             item["kind"].as_str().unwrap_or("?")
         ));
@@ -1103,7 +1106,7 @@ pub(crate) fn cited_by_text(view: &Value, more: &str) -> String {
     }
     let left = (total as usize).saturating_sub(items.len());
     if left > 0 {
-        text.push_str(&format!("\n  and {left} more: {more}"));
+        text.push_str(&format!("\n  cited by {left} more: {more}"));
     }
     text
 }

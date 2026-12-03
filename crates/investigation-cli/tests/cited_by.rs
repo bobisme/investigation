@@ -164,15 +164,23 @@ fn show_lists_the_records_that_cite_it_and_none_when_nothing_does() {
         }
         let (code, text) = invoke(&ws, &args, None);
         assert_eq!(code, 0, "{text}");
-        assert!(text.contains("cited by (2):"), "{text}");
+        assert!(text.contains("cited by 2 records:"), "{text}");
         for id in &ids {
             let line = text
                 .lines()
-                .find(|line| line.trim_start().starts_with(id.as_str()))
+                .find(|line| line.trim_start().starts_with(&format!("cited by {id}")))
                 .unwrap_or_else(|| panic!("{id}\n{text}"));
             assert!(line.contains("hyp  question_ref  \"Explanation"), "{line}");
         }
-        assert_eq!(text.matches("cited by").count(), 1, "{text}");
+        // Header plus one row per citing record, each saying `cited by`.
+        assert_eq!(text.matches("cited by").count(), 3, "{text}");
+        assert_eq!(
+            text.lines()
+                .filter(|line| line.contains("cited by"))
+                .count(),
+            3,
+            "{text}"
+        );
     }
 
     // Nothing cites a hypothesis here.
@@ -221,8 +229,8 @@ fn the_list_is_capped_at_twenty_and_all_lifts_the_cap() {
 
     let (code, text) = invoke(&ws, &["--case", &case, "show", question_id], None);
     assert_eq!(code, 0, "{text}");
-    assert!(text.contains("cited by (23):"), "{text}");
-    assert!(text.contains("and 3 more: "), "{text}");
+    assert!(text.contains("cited by 23 records:"), "{text}");
+    assert!(text.contains("  cited by 3 more: "), "{text}");
     assert!(
         text.contains(&format!("show {question_id} --all")),
         "{text}"
