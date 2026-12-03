@@ -200,6 +200,15 @@ def test_hand_made():
     none = GOOD_NOTES.split("## Evidence")[0] + "## Evidence\n\nThe log shows it.\n\n## Alternatives" + \
         GOOD_NOTES.split("## Alternatives")[1]
     check("no_quoted_citation_fails", grade(none)["citations"]["reason"] == "no quoted citation in an Evidence section")
+    # bn-286j: a source cited by its title and its path, `TITLE / path`, with spaces around the slash.
+    titled = GOOD_INV.replace("`scan-follow-up` lines 2–3, quote verified:",
+                              "`Follow-up note (update.txt) / update.txt` lines 2–3, quote verified:")
+    result = grade(titled, "inv", dict(INV_STORE, titles={}))
+    check("title_and_path_citation_names_the_document", result["citations"]["pass"], result["citations"])
+    wrong_path = titled.replace("(update.txt) / update.txt`", "(update.txt) / notes.txt`")
+    result = grade(wrong_path, "inv", dict(INV_STORE, titles={}))
+    check("title_and_other_path_fails", "not one of the documents" in (result["citations"]["reason"] or ""),
+          result["citations"])
     title = grade(GOOD_INV, "inv", dict(INV_STORE, titles={}))
     check("unmapped_source_title_fails", failing(title) == ["citations"], title["citations"])
     unverified = GOOD_INV.replace("lines 2–3, quote verified:", "lines 2–3, quote not verified:")

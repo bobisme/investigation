@@ -256,7 +256,8 @@ def _quote_blocks(lines, index):
 def document_name(name, documents, titles):
     """The original document a cited name stands for: a document's own name or path, or a store
     source title that the journal maps to a document's digest."""
-    base = name.replace("\\", "/").rsplit("/", 1)[-1]
+    # A source cited as `TITLE / path` leaves a space before the last part (bn-286j).
+    base = name.replace("\\", "/").rsplit("/", 1)[-1].strip()
     if base in documents:
         return base
     return titles.get(name) or titles.get(base)
