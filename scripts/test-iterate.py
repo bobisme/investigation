@@ -225,12 +225,14 @@ def test_refusals():
 # --- End to end on the stub backend --------------------------------------------------------------
 
 
-FAKE_LOGIN = """import sys
-from pathlib import Path
-marker = Path(sys.argv[1])
-if marker.exists():
+# Two lanes of one host can run the check at the same moment; creating the marker with O_EXCL lets
+# exactly one of them stop, where exists-then-write let both stop under load (bn-1y8s).
+FAKE_LOGIN = """import os
+import sys
+try:
+    os.close(os.open(sys.argv[1], os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+except FileExistsError:
     sys.exit(0)
-marker.write_text("stopped once")
 sys.exit(3)
 """
 
