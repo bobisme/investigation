@@ -79,6 +79,7 @@ pub mod source_ops;
 pub mod stall;
 pub mod state;
 pub mod synopsis;
+pub mod thread;
 pub mod weighting;
 pub mod wire;
 

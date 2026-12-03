@@ -256,3 +256,154 @@ fn search_offset_keeps_absolute_positions_and_counts_what_remains() {
     assert_eq!(past["counts"]["results"], 0);
     assert_eq!(past["omitted_results"], 0);
 }
+
+/// A case with two observations: one a hypothesis's assessment cites, one
+/// nothing cites. Returns (workspace, question, cited, uncited).
+fn threaded_case() -> (tempfile::TempDir, PathBuf, String, String, String) {
+    let (keep, root) = case_with_observations(2);
+    let listed = json_of(&root, &["observation", "list"]);
+    let (cited, uncited) = (ids(&listed)[0].clone(), ids(&listed)[1].clone());
+    let case = listed["case"].as_str().unwrap().to_owned();
+    let record = |key: &str, operations: Value| -> Value {
+        let command = json!({"schema_version":"inv.command.v1","command_id":key,
+            "case_id":case,"actor":ACTOR,"preconditions":[],"operations":operations});
+        let stdout = invoke(
+            &root,
+            &["record", "--input", "-", "--json"],
+            Some(&command),
+            0,
+        );
+        serde_json::from_str(&stdout).expect(&stdout)
+    };
+    let question = record(
+        "q",
+        json!([{"op":"question.create","payload":{"importance":"normal","wording":"Which pool setting stalled?"}}]),
+    )["created"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let hypothesis = record(
+        "h",
+        json!([{"op":"hypothesis.create","payload":{
+            "question_ref":{"id":question,"revision":1},"statement":"The pool is too small.",
+            "applicability":"Peak load","assumption_refs":[],"possible_falsifiers":["idle pool"],"rival_refs":[]}}]),
+    )["created"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    record(
+        "a",
+        json!([{"op":"assessment.add","payload":{
+            "subject_ref":{"id":hypothesis,"revision":1},
+            "evidence_refs":[{"id":cited,"revision":1}],"relation":"supports",
+            "rationale":"The pool log shows exhaustion."}}]),
+    );
+    (keep, root, question, cited, uncited)
+}
+
+#[test]
+fn list_under_keeps_the_thread_and_counts_what_it_leaves_out() {
+    let (_keep, root, question, cited, uncited) = threaded_case();
+    let out = text(&root, &["observation", "list", "--under", &question]);
+    let mut lines = out.lines();
+    assert_eq!(
+        lines.next().unwrap(),
+        format!(
+            "observations 1-1 of 1 under {question}; 1 more in the case, 1 of them linked to no record"
+        )
+    );
+    assert!(out.contains(&cited) && !out.contains(&uncited), "{out}");
+
+    let json = json_of(&root, &["observation", "list", "--under", &question]);
+    assert_eq!(ids(&json), std::slice::from_ref(&cited));
+    assert_eq!(json["total"], 1);
+    assert_eq!(json["under"]["root"], question.as_str());
+    assert_eq!(json["under"]["outside_scope"], 1);
+    assert_eq!(json["under"]["unlinked"], 1);
+    assert!(json["under"]["records_in_thread"].as_u64().unwrap() >= 4);
+
+    // A unique prefix resolves, and a record in the thread roots it too.
+    let by_prefix = json_of(&root, &["observation", "list", "--under", &question[..4]]);
+    assert_eq!(ids(&by_prefix), std::slice::from_ref(&cited));
+    let from_observation = json_of(&root, &["observation", "list", "--under", &cited]);
+    assert_eq!(ids(&from_observation), [cited]);
+
+    // Paging applies within the scope; a kind with no record in it says so.
+    let past = text(
+        &root,
+        &["observation", "list", "--under", &question, "--offset", "5"],
+    );
+    assert!(
+        past.starts_with("observations 0 of 1 under")
+            && past.contains("; offset 5 is past the last one"),
+        "{past}"
+    );
+    let none = text(&root, &["conclusion", "list", "--under", &question]);
+    assert_eq!(
+        none.lines().next().unwrap(),
+        format!("conclusions 0 of 0 under {question}")
+    );
+}
+
+#[test]
+fn an_unknown_under_id_is_refused_and_search_under_refuses_all_cases() {
+    let (_keep, root, question, _cited, _uncited) = threaded_case();
+    let refused = invoke(
+        &root,
+        &["observation", "list", "--under", "q-zzzz", "--json"],
+        None,
+        3,
+    );
+    assert!(
+        refused.contains("--under") && refused.contains("finds record IDs"),
+        "{refused}"
+    );
+    let json = invoke(
+        &root,
+        &["search", "pool", "--under", "q-zzzz", "--json"],
+        None,
+        3,
+    );
+    assert!(json.contains("UNKNOWN_REFERENCE"), "{json}");
+    invoke(
+        &root,
+        &["search", "pool", "--under", &question, "--all-cases"],
+        None,
+        2,
+    );
+}
+
+#[test]
+fn search_under_drops_matches_outside_the_thread_before_paging() {
+    let (_keep, root, question, cited, uncited) = threaded_case();
+    let all = json_of(&root, &["search", "pool"]);
+    let total = all["counts"]["matching_records"].as_u64().unwrap();
+    let scoped = json_of(&root, &["search", "pool", "--under", &question]);
+    let found: Vec<&str> = scoped["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|result| result["id"].as_str().unwrap())
+        .collect();
+    assert!(
+        found.contains(&cited.as_str()) && !found.contains(&uncited.as_str()),
+        "{found:?}"
+    );
+    let inside = scoped["counts"]["matching_records"].as_u64().unwrap();
+    assert_eq!(scoped["under"]["matches_outside"], total - inside);
+    assert!(inside < total);
+    assert_eq!(scoped["under"]["root"], question.as_str());
+    assert_eq!(scoped["omitted_results"], 0);
+
+    let out = text(&root, &["search", "pool", "--under", &question]);
+    let header = out.lines().next().unwrap();
+    assert!(
+        header.contains(&format!(
+            " under {question}; {} more matches outside it",
+            total - inside
+        )),
+        "{header}"
+    );
+    // Positions start at 1 within the scope.
+    assert!(out.contains("\n1. "), "{out}");
+}

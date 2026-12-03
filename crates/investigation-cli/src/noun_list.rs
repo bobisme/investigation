@@ -15,7 +15,7 @@ use investigation_core::{
 use investigation_store::Store;
 use serde_json::{Value, json};
 
-use crate::{Global, Output, selection::select_case, views::record_title};
+use crate::{Global, Output, scope::Scope, selection::select_case, views::record_title};
 
 /// The nouns with a `list` command, their record kind and plural.
 pub(crate) const LISTED: &[(&str, Kind, &str)] = &[
@@ -43,10 +43,12 @@ const STATE_FIELDS: &[&str] = &[
 const DEFAULT_LIMIT: u16 = 50;
 
 /// Which records of the list one call prints.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) struct Page {
     limit: usize,
     offset: usize,
+    /// `--under`: only the thread of this record (bn-34a9).
+    under: Option<String>,
 }
 
 /// The `list` leaf of `noun`.
@@ -64,6 +66,12 @@ pub(crate) fn leaf(noun: &str) -> Option<Command> {
                     .help("Print at most this many records (1 to 500)")
                     .default_value("50")
                     .value_parser(clap::value_parser!(u16).range(1..=500)),
+            )
+            .arg(
+                Arg::new("under")
+                    .long("under")
+                    .value_name("ID")
+                    .help(crate::scope::UNDER_HELP),
             )
             .arg(
                 Arg::new("offset")
@@ -85,6 +93,7 @@ pub(crate) fn from_matches(matches: &mut ArgMatches) -> Option<(Kind, Global, Pa
     let (_, kind, _) = LISTED.iter().find(|(name, _, _)| *name == noun)?;
     let kind = *kind;
     let page = Page {
+        under: list.get_one::<String>("under").cloned(),
         limit: usize::from(
             list.get_one::<u16>("limit")
                 .copied()
@@ -114,8 +123,23 @@ pub(crate) fn run(
     let classifier = Classifier::new(&replay.state);
     let mut rows = Vec::new();
     let mut lines = Vec::new();
+    let scope = page
+        .under
+        .as_deref()
+        .map(|selector| Scope::resolve(&replay.state, case, selector))
+        .transpose()?;
     let mut total = 0usize;
+    // Records of this kind outside the scope, and those among them tied to no
+    // record at all (bn-34a9).
+    let (mut outside, mut unlinked) = (0usize, 0usize);
     for record in replay.state.records_of_kind(kind) {
+        if let Some(scope) = &scope
+            && !scope.thread.contains(&record.header.id)
+        {
+            outside += 1;
+            unlinked += usize::from(!scope.links.is_linked(record.header.id));
+            continue;
+        }
         total += 1;
         // Only the page is rendered; every record is still counted.
         if total <= page.offset || total > page.offset.saturating_add(page.limit) {
@@ -203,16 +227,16 @@ pub(crate) fn run(
         }));
     }
     let omitted = total.saturating_sub(page.offset.saturating_add(rows.len()));
-    let text = if total == 0 {
+    let under = scope.as_ref().map(|scope| scope.root);
+    let text = if total == 0 && under.is_none() {
         format!("{case}  no {plural} yet. {PROGRAM_NAME} {noun} add --help shows how to add one.")
     } else {
         // The count comes before any row, so a reader cut off early still
         // knows how much it did not see (bn-1u83).
-        let mut header = if rows.is_empty() {
-            format!(
-                "{plural} 0 of {total}; offset {} is past the last one",
-                page.offset
-            )
+        let mut header = if rows.is_empty() && total == 0 {
+            format!("{plural} 0 of 0")
+        } else if rows.is_empty() {
+            format!("{plural} 0 of {total}")
         } else {
             format!(
                 "{plural} {}-{} of {total}",
@@ -220,6 +244,18 @@ pub(crate) fn run(
                 page.offset + rows.len()
             )
         };
+        if let Some(root) = under {
+            header.push_str(&format!(" under {root}"));
+            if outside > 0 {
+                header.push_str(&format!("; {outside} more in the case"));
+                if unlinked > 0 {
+                    header.push_str(&format!(", {unlinked} of them linked to no record"));
+                }
+            }
+        }
+        if rows.is_empty() && total > 0 {
+            header.push_str(&format!("; offset {} is past the last one", page.offset));
+        }
         if omitted > 0 {
             header.push_str(&format!(
                 "; next page: --offset {}",
@@ -229,16 +265,22 @@ pub(crate) fn run(
         lines.insert(0, header);
         lines.join("\n")
     };
-    Ok(Output::success(
-        &format!("{noun}_list"),
-        json!({
-            "case": case,
-            "records": rows,
-            "total": total,
-            "offset": page.offset,
-            "limit": page.limit,
-            "omitted_results": omitted,
-        }),
-        text,
-    ))
+    let mut value = json!({
+        "case": case,
+        "records": rows,
+        "total": total,
+        "offset": page.offset,
+        "limit": page.limit,
+        "omitted_results": omitted,
+    });
+    if let Some(scope) = &scope {
+        value["under"] = json!({
+            "root": scope.root,
+            "records_in_thread": scope.thread.len(),
+            "records_by_kind": scope.by_kind(),
+            "outside_scope": outside,
+            "unlinked": unlinked,
+        });
+    }
+    Ok(Output::success(&format!("{noun}_list"), value, text))
 }

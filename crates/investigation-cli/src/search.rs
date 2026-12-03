@@ -26,6 +26,7 @@ use serde_json::{Value, json};
 
 use crate::{
     Global, Output,
+    scope::Scope,
     selection::{select_case, workspace_argv},
     views,
 };
@@ -51,6 +52,10 @@ show ID, which cites its source, or with source read and a selector.
 
 Records above the default internal audience are left out unless you pass
 --include-restricted.
+
+--under ID keeps only matches tied to that record by citations, in either
+direction (a question's thread), and the header counts the matches left out.
+--offset N reads the next page.
 
 Examples:
   investigation search 'connection pool'
@@ -78,6 +83,9 @@ pub(crate) struct Args {
     /// Skip this many ranked records first, to read the next page.
     #[arg(long, value_name = "N", default_value_t = 0)]
     offset: u32,
+    /// Only records tied to this record by citations, in either direction.
+    #[arg(long, value_name = "ID", conflicts_with = "all_cases")]
+    under: Option<String>,
 }
 
 pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Output, Failure> {
@@ -112,6 +120,24 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         .map(|(id, replay)| (*id, Classifier::new(&replay.state)))
         .collect();
     let verified = verify(&snapshot, &classifiers, &terms, &policy, args.all_cases);
+    // `--under`: keep only matches in the thread, before counting and paging.
+    let thread_scope = match (&args.under, scope) {
+        (Some(selector), Some(case)) => Some(Scope::resolve(
+            &snapshot.cases[&case].state,
+            case,
+            selector,
+        )?),
+        _ => None,
+    };
+    let before_scope = verified.len();
+    let verified: Vec<Hit> = match &thread_scope {
+        Some(scope) => verified
+            .into_iter()
+            .filter(|hit| scope.thread.contains(&hit.record.id))
+            .collect(),
+        None => verified,
+    };
+    let outside_scope = before_scope - verified.len();
 
     let mut counts = BTreeMap::from([
         (TextLabel::EditorialSummary, 0usize),
@@ -187,6 +213,14 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         "notice":NOTICE,
     });
     let mut value = value;
+    if let Some(scope) = &thread_scope {
+        value["under"] = json!({
+            "root": scope.root,
+            "records_in_thread": scope.thread.len(),
+            "records_by_kind": scope.by_kind(),
+            "matches_outside": outside_scope,
+        });
+    }
     if verified.is_empty()
         && let Some(hint) = hint(&args.query, &workspace, scope)
     {
@@ -592,6 +626,13 @@ fn render(value: &Value) -> String {
         counts["source_hits"],
         value["scope"]["restricted_material"].as_str().unwrap_or("")
     );
+    if let Some(root) = value["under"]["root"].as_str() {
+        text.push_str(&format!(" under {root}"));
+        let outside = value["under"]["matches_outside"].as_u64().unwrap_or(0);
+        if outside > 0 {
+            text.push_str(&format!("; {outside} more matches outside it"));
+        }
+    }
     if value["omitted_results"].as_u64().unwrap_or(0) > 0 {
         text.push_str(&format!("; next page: --offset {}", offset + shown));
     } else if offset > 0 && shown == 0 {

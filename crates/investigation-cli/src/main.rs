@@ -47,6 +47,7 @@ mod retrospective;
 mod review_packet;
 mod review_routes;
 mod schema;
+mod scope;
 mod search;
 mod selection;
 mod shortcuts;
