@@ -366,3 +366,169 @@ fn retrospective_record_cites_the_draft_and_closes_the_case() {
     );
     assert_eq!(closed["result"], "committed", "{closed:#}");
 }
+
+/// bn-2rss: each step and lesson cites the record IDs its own text names, not
+/// one set for all; an item that names none cites the draft's records, and an
+/// ID that is not a citable record of the case is refused at its flag. The
+/// case report shows each item's own support.
+#[test]
+fn each_retrospective_item_cites_the_records_its_text_names() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    run(root, &["init", ".", "--no-vault", "--json"], None, 0);
+    let created = record(
+        root,
+        "case",
+        &Value::Null,
+        "case.create",
+        json!({"title":"Why is the stage slow?","mode":"explain",
+               "expectations":{"expected_answer_or_choice":"The local queue grows.","surprising_outcomes":[]}}),
+        0,
+    );
+    let case = created["created"][0]["id"].as_str().unwrap().to_owned();
+    let run_of = |key: &str, status: &str, intent: &str| {
+        record(
+            root,
+            key,
+            &json!(case),
+            "run.record",
+            json!({"intent":{"kind":"exploration","intent":intent},"producer":"agent:producer",
+                   "artifact_refs":[],"execution_status":status,"evidence_completeness":"missing",
+                   "evidence_kind":"observational","variables_changed":[]}),
+            0,
+        )["created"][0]["id"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let failed = run_of("failed", "failed", "Trace one burst.");
+    let traced = run_of("traced", "completed", "Trace a second burst.");
+    let at = |args: &[&str], exit: i32| {
+        run(
+            root,
+            &[
+                &["--actor", ACTOR, "--case", case.as_str()][..],
+                args,
+                &["--json"],
+            ]
+            .concat(),
+            None,
+            exit,
+        )
+    };
+    let draft = at(&["retrospective", "draft"], 0);
+    // The draft's records: each item's and expectation's cite, once each.
+    let mut drawn: Vec<Value> = Vec::new();
+    for entry in ["items", "expected_versus_actual"]
+        .iter()
+        .flat_map(|key| draft[*key].as_array().unwrap())
+    {
+        if !drawn.contains(&entry["cite"]) {
+            drawn.push(entry["cite"].clone());
+        }
+    }
+    assert!(drawn.len() > 1, "{draft:#}");
+    let drawn = Value::Array(drawn);
+
+    let worked = format!("The second trace ({traced}) showed the queue growing.");
+    let misled = format!("The first trace ({failed}) failed before the burst.");
+    let lesson = format!("Keep a failed run ({failed}) beside a good one ({traced}, {failed}).");
+    let account = [
+        "retrospective",
+        "record",
+        "--method",
+        "Burst tracing",
+        "--worked",
+        &worked,
+        "--worked",
+        "Reading the queue length by hand.",
+        "--misled",
+        &misled,
+        "--costs",
+        "One synthetic session.",
+        "--lesson",
+        &lesson,
+    ];
+    let envelope = at(&[&account[..], &["--print-envelope"]].concat(), 0);
+    let payload = &envelope["operations"][0]["payload"];
+    assert_eq!(
+        payload["effective_steps"][0]["support_refs"],
+        json!([traced])
+    );
+    assert_eq!(payload["effective_steps"][1]["support_refs"], drawn);
+    assert_eq!(
+        payload["invalid_or_misleading_steps"][0]["support_refs"],
+        json!([failed])
+    );
+    assert_eq!(
+        payload["lessons"][0]["support_refs"],
+        json!([failed, traced]),
+        "named once each, in text order"
+    );
+
+    // An ID that is no record of this case is refused at its flag.
+    for (flag, text) in [
+        ("--worked", "The trace (obs-zzz9) helped.".to_owned()),
+        ("--lesson", "Trace first, as obs-zzz9 shows.".to_owned()),
+    ] {
+        let refused = at(
+            &[
+                "retrospective",
+                "record",
+                "--costs",
+                "c",
+                "--none-misled",
+                "n",
+                flag,
+                &text,
+                "--print-envelope",
+            ],
+            3,
+        );
+        assert_eq!(refused["error"]["code"], "UNKNOWN_REFERENCE", "{refused:#}");
+        assert_eq!(refused["error"]["path"], flag, "{refused:#}");
+        assert!(
+            refused["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("names obs-zzz9"),
+            "{refused:#}"
+        );
+    }
+
+    let recorded = at(&account, 0);
+    let retrospective = recorded["created"][0]["id"].as_str().unwrap().to_owned();
+    let shown = at(&["show", &retrospective, "--depth", "full"], 0);
+    let body = &shown["record"]["body"];
+    assert_eq!(body["effective_steps"][0]["support_refs"], json!([traced]));
+    assert_eq!(
+        body["invalid_or_misleading_steps"][0]["support_refs"],
+        json!([failed])
+    );
+
+    // The report's appendix shows each item's own support.
+    at(
+        &[
+            "export",
+            "--kind",
+            "case-report",
+            "--audience",
+            "internal",
+            "--out",
+            "exports/report",
+        ],
+        0,
+    );
+    let report = std::fs::read_to_string(root.join("exports/report/case-report.md")).unwrap();
+    let line = |start: &str| {
+        report
+            .lines()
+            .find(|line| line.contains(start))
+            .unwrap_or_else(|| panic!("no line with {start:?}:\n{report}"))
+            .to_owned()
+    };
+    let step = line("showed the queue growing");
+    assert!(step.contains(&traced) && !step.contains(&failed), "{step}");
+    let step = line("failed before the burst");
+    assert!(step.contains(&failed) && !step.contains(&traced), "{step}");
+}

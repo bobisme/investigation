@@ -1787,9 +1787,11 @@ fn close_answer(at: &Refs<'_>) -> Result<Value, Failure> {
 /// request-review` and `conclusion validate` pass as typed. None when a named
 /// record is not current in the snapshot (a batch label, or a stale revision):
 /// the operation then reports its own refusal, with the expected set.
-/// `retrospective record` (bn-3dld): the account bound to the case's head,
-/// each step and lesson citing the records the process digest cites. Finer
-/// citations go through `record --input`.
+/// `retrospective record` (bn-3dld): the account bound to the case's head.
+/// Each step and lesson cites the record IDs its text names, each one a
+/// same-case record at the snapshot (bn-2rss); one that names none cites the
+/// records the process digest cites. Finer citations go through
+/// `record --input`.
 fn retrospective_account(
     replay: &investigation_store::journal::CaseReplay,
     case: Id,
@@ -1812,28 +1814,62 @@ fn retrospective_account(
         }
     }
     let list = |id: &str| shortcut.lists.get(id).cloned().unwrap_or_default();
-    let cites = |flag: &str| -> Result<(), Failure> {
-        if support.is_empty() && shortcut.lists.contains_key(flag) {
+    // The records one item cites: the IDs its text names, else the digest's.
+    let cites = |flag: &str, text: &str| -> Result<Vec<Id>, Failure> {
+        let option = format!("--{}", flag.replace('_', "-"));
+        let mut named: Vec<Id> = Vec::new();
+        for name in investigation_view::text::ids_in(text) {
+            let cited = name
+                .parse::<Id>()
+                .ok()
+                .and_then(|id| replay.state.record_at(id, replay.snapshot.sequence))
+                .filter(|record| record.header.case_id == case)
+                .filter(|record| {
+                    !matches!(
+                        record.header.id.kind(),
+                        Kind::Annotation | Kind::Retrospective
+                    )
+                });
+            let Some(record) = cited else {
+                return Err(Failure::new(
+                    ErrorCode::UnknownReference,
+                    format!(
+                        "{option} names {name}, which is not a record of this case that a \
+                         retrospective can cite (annotations and retrospectives cannot be \
+                         cited). Correct the ID, or name none to cite the records \
+                         retrospective draft lists."
+                    ),
+                )
+                .at(option));
+            };
+            if !named.contains(&record.header.id) {
+                named.push(record.header.id);
+            }
+        }
+        if !named.is_empty() {
+            return Ok(named);
+        }
+        if support.is_empty() {
             return Err(Failure::new(
                 ErrorCode::InvalidInput,
                 format!(
-                    "--{} cites the records of the process digest, and retrospective draft lists \
-                     none for this case. Cite records yourself through record --input \
-                     (schema retrospective.record).",
-                    flag.replace('_', "-")
+                    "{option} names no record ID, so it would cite the records of the process \
+                     digest, and retrospective draft lists none for this case. Name the \
+                     records in its text, or cite them through record --input (schema \
+                     retrospective.record)."
                 ),
             )
-            .at(format!("--{}", flag.replace('_', "-"))));
+            .at(option));
         }
-        Ok(())
+        Ok(support.clone())
     };
-    for flag in ["worked", "misled", "lesson"] {
-        cites(flag)?;
-    }
-    let steps = |id: &str| -> Vec<Value> {
-        list(id)
+    let steps = |flag: &str| -> Result<Vec<Value>, Failure> {
+        list(flag)
             .into_iter()
-            .map(|description| json!({"description": description, "support_refs": support}))
+            .map(|description| {
+                let support = cites(flag, &description)?;
+                Ok(json!({"description": description, "support_refs": support}))
+            })
             .collect()
     };
     // Each --applies-when and --transfer-limits belongs to the --lesson
@@ -1875,15 +1911,16 @@ fn retrospective_account(
         .into_iter()
         .zip(details)
         .map(|(guidance, [applies_when, transfer_limits])| {
-            json!({
+            let support = cites("lesson", &guidance)?;
+            Ok(json!({
                 "guidance": guidance,
                 "applies_when": applies_when.unwrap_or_else(|| "Cases like this one.".to_owned()),
                 "support_refs": support,
                 "transfer_limits": transfer_limits
                     .unwrap_or_else(|| "Drawn from one case; not checked elsewhere.".to_owned()),
-            })
+            }))
         })
-        .collect();
+        .collect::<Result<_, Failure>>()?;
     let mut payload = json!({
         "case_ref": digest.record_template["case_ref"],
         "snapshot": digest.record_template["snapshot"],
@@ -1891,8 +1928,8 @@ fn retrospective_account(
             .into_iter()
             .map(|name| json!({"name": name, "inquiry_ref": null}))
             .collect::<Vec<_>>(),
-        "effective_steps": steps("worked"),
-        "invalid_or_misleading_steps": steps("misled"),
+        "effective_steps": steps("worked")?,
+        "invalid_or_misleading_steps": steps("misled")?,
         "none_observed_reason": shortcut.values.get("none_misled"),
         "costs_or_constraints": list("costs").join("; "),
         "residual_unknowns": list("residual"),

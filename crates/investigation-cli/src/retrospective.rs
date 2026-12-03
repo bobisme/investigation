@@ -18,7 +18,8 @@ Without flags, reads the case's current and superseded Retrospectives with exact
 references, bounded highlights and the review status of each proposed lesson.
 --draft computes the process digest (also retrospective draft): recorded process
 facts with stable item IDs, and recorded expectations beside recorded outcomes.
-retrospective record cites its records; record --input cites them one by one.
+retrospective record cites, for each step and lesson, the record IDs its text
+names, else the digest's records; record --input cites them one by one.
 
 A lesson is visible outside its source case only after lesson.admit there.
 --lessons lists the admitted lessons of other cases without their text.
@@ -65,8 +66,8 @@ pub(crate) struct Args {
 pub(crate) const DRAFT_AFTER_HELP: &str = "\
 The process digest of the case at its head: recorded process facts with stable
 item IDs and the record each cites, and recorded expectations beside recorded
-outcomes. retrospective record cites these records for you; the same digest is
-review retrospective --draft.
+outcomes. retrospective record cites these records for a step or lesson whose
+text names no record ID; the same digest is review retrospective --draft.
 
 Examples:
   investigation --case <ID> retrospective draft
