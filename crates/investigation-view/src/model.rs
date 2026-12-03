@@ -853,10 +853,7 @@ impl<'a> Model<'a> {
                 ),
             ] {
                 let ids: Vec<String> = list.iter().map(|e| e.id.clone()).collect();
-                let roles: Vec<Value> = list
-                    .iter()
-                    .map(|e| reasons(e, &crate::account::lifecycle_words(&e.lifecycle)))
-                    .collect();
+                let roles: Vec<Value> = list.iter().map(|e| reasons(e, &e.state_words())).collect();
                 bl.push(self.refs(Some(h), some(&ids), Some(roles), false, empty));
             }
             bl.push(items(

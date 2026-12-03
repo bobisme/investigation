@@ -277,7 +277,7 @@ investigation --workspace ./demo-case record --dry-run --input - <<'EOF'
  "operations": [
   {"op": "retrospective.record", "client_ref": "methods", "payload": {
     "case_ref": {"id": "case-ykn", "revision": 1},
-    "snapshot": {"sequence": 29, "head_hash": "sha256:37501b0ccc8902c218f55a2b07343aee279e120b86935aaf0d5ed83556882cd7"},
+    "snapshot": {"sequence": 29, "head_hash": "sha256:7ece96ad9b871c2e85f132c9810f2c75e71dd582560a6659c8029e8abce09f4d"},
     "methods_attempted": [{"name": "Compare a slow/control pair and a bounded toggle and reversal"}],
     "effective_steps": [{"description": "The same-build toggle and reversal separated the connection hold from the rival.",
       "support_refs": ["run-qbp", "run-2gy", "run-wbk"]}],

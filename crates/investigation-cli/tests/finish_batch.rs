@@ -277,13 +277,13 @@ fn one_batch_finishes_the_pool_case_and_its_resend_replays() {
         assert!(found.contains_key(label), "{label}: {receipt:#}");
     }
 
-    // The disposal cited the contradicting assessment's evidence, and said
-    // so; the self-review declared its context, so the only review warning
+    // The disposal cited the contradicting assessment and its evidence, and
+    // said so; the self-review declared its context, so the only review warning
     // is its low independence.
     let warnings = warnings(&receipt);
     assert!(
         warnings.iter().any(|warning| warning.contains(&format!(
-            "--evidence was omitted, so the disposal cites the evidence of the assessments that contradict {}",
+            "--evidence was omitted, so the disposal cites the assessments that contradict {}",
             evidence["h2"]
         )) && warning.contains(&evidence["o3"])),
         "{warnings:#?}"
@@ -495,8 +495,8 @@ fn normalized(text: &str, cwd: &Path) -> String {
 const CLOSE_REFUSAL: &str = "\
 /operations/0/payload/unresolved_questions: An answered close leaves these Questions open. For each one: answer it with `investigation question resolve Q_ID --answer TEXT --evidence CONCL_ID` (question.resolve; --disposition inconclusive, deferred or superseded with --reason WHY ends it unanswered), or list it in unresolved_questions (case close --unresolved Q_ID). Then take the draft (`investigation review retrospective --draft`), record the account and close; question.resolve, retrospective.record and case.close may share one batch, in that order.
 4 steps are left before the close, in order; the close itself needs steps 3, 4:
-1. Hypothesis hyp-1 is still proposed although every current assessment of it (assess-1) contradicts it: rule it out with that evidence.
-   Run: investigation --workspace WS/casework --case case-1 hypothesis dispose hyp-1 --lifecycle rejected_within_scope --reason TEXT --evidence obs-1
+1. Hypothesis hyp-1 is still proposed although every current assessment of it (assess-1) contradicts it: rule it out on those assessments and their evidence.
+   Run: investigation --workspace WS/casework --case case-1 hypothesis dispose hyp-1 --lifecycle rejected_within_scope --reason TEXT --evidence assess-1 --evidence obs-1
 2. Conclusion concl-1 is a candidate, not reviewed: request a review, review it and validate it.
    Run: investigation --workspace WS/casework --case case-1 conclusion request-review concl-1
    Run: investigation --workspace WS/casework --case case-1 review submit concl-1 --verdict VERDICT --method TEXT --isolation ISOLATION
@@ -516,7 +516,7 @@ const CLOSE_REFUSAL: &str = "\
    Run: investigation --workspace WS/casework --case case-1 retrospective draft
    Run: investigation --workspace WS/casework --case case-1 retrospective record --method NAME --worked TEXT --none-misled WHY --residual TEXT --costs TEXT --no-lesson-reason WHY
 Or take every step and the close in one batch: write these lines to FILE, put your own words in place of each word in capitals, and run investigation --workspace WS/casework --case case-1 batch FILE
-  hypothesis dispose hyp-1 --lifecycle rejected_within_scope --reason TEXT --evidence obs-1
+  hypothesis dispose hyp-1 --lifecycle rejected_within_scope --reason TEXT --evidence assess-1 --evidence obs-1
   conclusion request-review concl-1
   v1: review submit concl-1 --verdict VERDICT --method TEXT --isolation ISOLATION
   conclusion validate concl-1 --review @v1

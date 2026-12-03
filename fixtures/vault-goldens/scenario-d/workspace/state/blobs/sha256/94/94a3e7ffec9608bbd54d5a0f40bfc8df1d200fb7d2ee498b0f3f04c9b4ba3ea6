@@ -1,1 +1,0 @@
-{"actor":"agent:scenario-d","case_id":"case-mw9","command_id":"scenario-d-collect-2","extract_text":true,"paths":["trade-article.txt"],"schema_version":"inv.ingest.v1","source":{"format":"text/plain","title":"trade-article.txt"}}

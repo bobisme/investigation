@@ -287,7 +287,7 @@ fn next_walks_the_pool_case_from_its_conclusion_to_its_close() {
     let cwd = dir.path();
     let (ids, receipt) = pool(cwd, "--confirms @h1");
     let id = |label: &str| ids[label].clone();
-    let (c1, h1, h2, o3) = (id("c1"), id("h1"), id("h2"), id("o3"));
+    let (c1, h1, h2, o3, a2) = (id("c1"), id("h1"), id("h2"), id("o3"), id("a2"));
 
     // The receipt names the first step.
     let step = &receipt["next_finishing_step"];
@@ -347,6 +347,8 @@ fn next_walks_the_pool_case_from_its_conclusion_to_its_close() {
             "rejected_within_scope",
             "--reason",
             "TEXT",
+            "--evidence",
+            &a2,
             "--evidence",
             &o3
         ])]
@@ -747,7 +749,7 @@ fn the_finishing_steps_json_is_ordered_and_complete() {
     let next = json_of(cwd, &["next"]);
     let finishing = &next["finishing"];
     assert_eq!(finishing["schema_version"], "inv.finishing.v1");
-    assert_eq!(finishing["rule_version"], "slice-gaps.v5");
+    assert_eq!(finishing["rule_version"], "slice-gaps.v6");
     assert_eq!(finishing["status"], "draft");
     assert_eq!(finishing["answer_refs"][0]["id"], ids["c1"]);
     let steps = finishing["steps"].as_array().unwrap();

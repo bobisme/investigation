@@ -117,7 +117,9 @@ use crate::{
 /// means data, never instructions, and no judgement of accuracy.
 /// v36 (bn-2r83): an objection note shows what would settle it, when raised
 /// with it.
-pub const RENDERER_VERSION: &str = "inv.vault-renderer.v36";
+/// v37 (bn-2bwy): a reopened hypothesis note shows the lifecycle and
+/// revision it was reopened from.
+pub const RENDERER_VERSION: &str = "inv.vault-renderer.v37";
 
 const MAX_PATH_BYTES: usize = 1024;
 const MAX_COMPONENT_BYTES: usize = 255;

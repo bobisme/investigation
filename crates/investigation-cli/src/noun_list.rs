@@ -80,6 +80,16 @@ pub(crate) fn run(store: &mut Store, global: &Global, kind: Kind) -> Result<Outp
                 fields.insert((*key).to_owned(), json!(value));
             }
         }
+        // A reopened hypothesis says what it was reopened from (bn-2bwy).
+        if kind == Kind::Hypothesis
+            && let Some(from) = record
+                .body
+                .pointer("/reopened_from/lifecycle")
+                .and_then(Value::as_str)
+        {
+            line.push_str(&format!("  reopened_from {from}"));
+            fields.insert("reopened_from".to_owned(), json!(from));
+        }
         // An assessment names what it weighs and with what.
         if kind == Kind::Assessment {
             if let Some(subject) = record

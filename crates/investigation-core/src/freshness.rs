@@ -81,7 +81,12 @@ use crate::{
 /// assessment created after the conclusion's revision that contradicts a
 /// confirmed hypothesis or supports a ruled-out rival is new evidence against
 /// the conclusion's account ([`Trigger::ContraryAssessment`]).
-pub const FRESHNESS_RULES_VERSION: u32 = 11;
+/// Version 12 (bn-2bwy, ADR 0021 addendum): a hypothesis disposition may cite
+/// the assessments that judged it, through the same inherited
+/// `evidence_refs` edge, so retracting or superseding such an assessment makes
+/// the disposed hypothesis `needs_review`. A reopening's `reopened_from` is a
+/// lifecycle field, like the disposition it follows.
+pub const FRESHNESS_RULES_VERSION: u32 = 12;
 
 /// Change-only fields naming what a record judges or predicts about: ending
 /// the named record does not make the judgment `needs_review`.
@@ -902,7 +907,14 @@ fn lifecycle_fields(kind: Kind) -> &'static [&'static str] {
         ],
         // A disposition's evidence is its reason, recorded with the
         // disposition; the hypothesis' claim is unchanged (rules version 8).
-        Kind::Hypothesis => &["lifecycle", "rationale", "alternative_to", "evidence_refs"],
+        // A reopening names what it reopens (rules version 12).
+        Kind::Hypothesis => &[
+            "lifecycle",
+            "rationale",
+            "alternative_to",
+            "evidence_refs",
+            "reopened_from",
+        ],
         Kind::Inquiry => &[
             "lifecycle",
             "rationale",

@@ -36,7 +36,10 @@ use crate::{
 /// stop once a current review supports the answer, as they do once it is
 /// validated: an amend would make that review stale, so validating on it
 /// leads.
-pub const GAP_RULE_VERSION: &str = "slice-gaps.v5";
+/// v6 (bn-2bwy, ADR 0021 addendum): `hypothesis.disposition_needs_review`
+/// reports a rejected or retired hypothesis whose disposition reads
+/// `needs_review`, so `next` and the brief point at the reopening.
+pub const GAP_RULE_VERSION: &str = "slice-gaps.v6";
 
 /// The finishing rules (bn-2p6n, ADR 0031), in the order of the work:
 /// [`crate::finishing`] derives each step and emits these gaps for the steps
@@ -835,7 +838,88 @@ fn freshness_gaps(state: &State, case_id: Id, records: &[&Record], gaps: &mut Ve
             creation_sequence: record.header.acceptance_sequence,
         }));
     }
+    disposition_gaps(&index, records, gaps);
 }
+
+/// A rejected or retired Hypothesis whose disposition the freshness index
+/// marks `needs_review` (bn-2bwy): an assessment or evidence the disposition
+/// cites was retracted, superseded or withdrawn, so the record reads ended
+/// with no current basis. Reopen it, or reopen it and dispose of it again on
+/// current evidence.
+fn disposition_gaps(
+    index: &crate::freshness::FreshnessIndex,
+    records: &[&Record],
+    gaps: &mut Vec<Gap>,
+) {
+    for record in records.iter().copied().filter(|record| {
+        record.header.id.kind() == Kind::Hypothesis
+            && matches!(
+                field(&record.body, "lifecycle").and_then(Value::as_str),
+                Some("rejected_within_scope" | "retired")
+            )
+    }) {
+        let Some(result) = index
+            .get(record.header.id)
+            .filter(|result| result.needs_review())
+        else {
+            continue;
+        };
+        let reasons: Vec<_> = result
+            .reasons
+            .iter()
+            .filter(|reason| reason.freshness == crate::freshness::Freshness::NeedsReview)
+            .collect();
+        let lifecycle = match field(&record.body, "lifecycle").and_then(Value::as_str) {
+            Some("retired") => "retired",
+            _ => "rejected within scope",
+        };
+        let text = format!(
+            "This hypothesis was {lifecycle} on a basis that no longer holds: {}. Reopen it (lifecycle active, citing what changed), or reopen it and dispose of it again on current evidence.",
+            reasons
+                .iter()
+                .map(|reason| reason.describe())
+                .collect::<Vec<_>>()
+                .join("; ")
+        );
+        let subject = reference(record);
+        let mut read_set = Vec::new();
+        let prerequisites = reasons
+            .iter()
+            .map(|reason| {
+                let mut refs = vec![reason.cause];
+                refs.extend(reason.path.iter().map(|step| step.cites));
+                read_set.extend(refs.iter().copied());
+                prerequisite(
+                    "current_basis",
+                    PrerequisiteState::Unmet,
+                    &format!("Recheck the disposition against {}.", reason.describe()),
+                    refs,
+                )
+            })
+            .collect();
+        gaps.push(make_gap(GapFields {
+            rule_id: "hypothesis.disposition_needs_review",
+            subject_refs: vec![subject],
+            read_set: join_refs(vec![subject], read_set),
+            status: GapStatus::StaleDueToRevision,
+            reason: &text,
+            prerequisites,
+            suggested_operation: Some("hypothesis.disposition"),
+            unresolved_fields: vec![
+                "lifecycle".into(),
+                "rationale".into(),
+                "evidence_refs".into(),
+            ],
+            outcome_branches: vec![],
+            decision_effect: "could_discriminate",
+            time_sensitive: false,
+            creation_sequence: record.header.acceptance_sequence,
+        }));
+    }
+}
+
+/// See [`disposition_gaps`].
+pub const DISPOSITION_NEEDS_REVIEW: &str = "hypothesis.disposition_needs_review";
 
 pub(crate) struct GapFields<'a> {
     pub(crate) rule_id: &'a str,

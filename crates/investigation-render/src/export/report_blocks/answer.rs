@@ -879,13 +879,23 @@ impl<'a> Report<'_, 'a> {
                     )))
                 );
             }
-            (Rival::RuledOut, _) => {
-                line.push_str(
+            (Rival::RuledOut, _) => match explanation.reopened_from.as_deref() {
+                Some(from) => {
+                    let _ = write!(
+                        line,
+                        " **Ruled out by this answer, but reopened:** the explanation itself was {} and is open again.",
+                        investigation_view::account::lifecycle_words(from)
+                    );
+                }
+                None => line.push_str(
                     " **Ruled out by this answer;** the explanation itself is still open.",
-                );
-            }
+                ),
+            },
             (Rival::NamedAgainst, _) => {
                 line.push_str(" **Still open:** the answer does not rule it out.");
+                if let Some(reopened) = explanation.reopened_words() {
+                    let _ = write!(line, " It was {reopened}.");
+                }
             }
             (Rival::Unaddressed, _) => {
                 line.push_str(

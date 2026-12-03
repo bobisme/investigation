@@ -319,6 +319,18 @@ const RULES: &[RuleSpec] = &[
         persistence: "Stops when the Hypothesis is rejected or retired, a current Assessment that does not contradict it is recorded, or the case closes.",
     },
     RuleSpec {
+        rule_id: "hypothesis.disposition_needs_review",
+        subject_kinds: &[Kind::Hypothesis],
+        status: GapStatus::StaleDueToRevision,
+        condition: "A Hypothesis is rejected_within_scope or retired and its effective freshness is needs_review in the dependency index: an assessment or evidence its disposition cites was retracted, superseded or withdrawn, or another record it relies on changed (bn-2bwy).",
+        inspected_fields: &[
+            "lifecycle of the Hypothesis",
+            "evidence_refs of its disposition and the records they cite",
+        ],
+        suggested_operation: Some("hypothesis.disposition"),
+        persistence: "Stops when the Hypothesis is reopened (lifecycle active), which records reopened_from and keeps the earlier revisions readable.",
+    },
+    RuleSpec {
         rule_id: "hypothesis.no_assessment",
         subject_kinds: &[Kind::Hypothesis],
         status: GapStatus::RequiresSource,

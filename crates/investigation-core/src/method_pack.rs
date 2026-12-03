@@ -75,6 +75,7 @@ pub const GAP_RULE_TRIGGERS: &[&str] = &[
     "decision.proposed_not_accepted",
     "freshness.needs_review",
     "hypothesis.contradicted_still_live",
+    "hypothesis.disposition_needs_review",
     "hypothesis.no_assessment",
     "inquiry.confirmatory_plan_unfrozen",
     "observation.invalid_or_missing_source_match",

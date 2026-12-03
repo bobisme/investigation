@@ -112,6 +112,10 @@ pub struct Explanation {
     /// Its disposition, when it was rejected or retired.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disposition: Option<Disposition>,
+    /// The lifecycle it was reopened from, when a rejected or retired
+    /// hypothesis was reopened (bn-2bwy).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reopened_from: Option<String>,
     /// Current assessments that support it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub support: Vec<Reasoning>,
@@ -124,6 +128,26 @@ impl Explanation {
     /// Whether the hypothesis is still in play: `proposed` or `active`.
     pub fn live(&self) -> bool {
         live(&self.lifecycle)
+    }
+
+    /// How it came to be live again, in running text, when a rejected or
+    /// retired hypothesis was reopened (bn-2bwy): "reopened after it was
+    /// ruled out within this scope".
+    pub fn reopened_words(&self) -> Option<String> {
+        self.reopened_from
+            .as_deref()
+            .filter(|_| self.live())
+            .map(|from| format!("reopened after it was {}", lifecycle_words(from)))
+    }
+
+    /// Its state in running text: the lifecycle words, and for a reopened
+    /// hypothesis what it was reopened from.
+    pub fn state_words(&self) -> String {
+        let words = lifecycle_words(&self.lifecycle);
+        match self.reopened_words() {
+            Some(reopened) => format!("{words}, {reopened}"),
+            None => words,
+        }
     }
 }
 
@@ -443,6 +467,11 @@ impl<'a> Records<'a> {
             falsifiers: texts(body.at("possible_falsifiers")),
             via: None,
             disposition,
+            reopened_from: body
+                .at("reopened_from")
+                .at("lifecycle")
+                .as_str()
+                .map(str::to_owned),
             support,
             against,
         })
@@ -500,7 +529,7 @@ impl ConclusionAccount {
             lines.push(format!(
                 "Confirms: {} ({}{via})",
                 name(explanation),
-                lifecycle_words(&explanation.lifecycle)
+                explanation.state_words()
             ));
             if explanation.support.is_empty() {
                 lines.push("  Because: no current assessment supports it".to_owned());
@@ -515,7 +544,9 @@ impl ConclusionAccount {
             }
         }
         for explanation in &self.ruled_out {
-            let state = if explanation.live() {
+            let state = if let Some(reopened) = explanation.reopened_words() {
+                format!("the hypothesis itself is open again, {reopened}")
+            } else if explanation.live() {
                 "the hypothesis itself is still open".to_owned()
             } else {
                 lifecycle_words(&explanation.lifecycle)
@@ -541,7 +572,7 @@ impl ConclusionAccount {
             lines.push(format!(
                 "Named against it, not ruled out: {} ({})",
                 name(explanation),
-                lifecycle_words(&explanation.lifecycle)
+                explanation.state_words()
             ));
         }
         if self.would_change.is_empty() {
@@ -559,7 +590,7 @@ impl ConclusionAccount {
             lines.push(format!(
                 "Not addressed: {} ({}), another explanation of the same question",
                 name(explanation),
-                lifecycle_words(&explanation.lifecycle)
+                explanation.state_words()
             ));
         }
         for concern in &self.concerns {

@@ -1181,7 +1181,13 @@ impl Case<'_> {
                 }
             }
             let hyp = id.to_string();
-            let evidence_ids: Vec<String> = evidence.iter().map(|r| r.id.to_string()).collect();
+            // The assessments first: citing them makes the rejection
+            // needs_review if one is later retracted or superseded (bn-2bwy).
+            let evidence_ids: Vec<String> = current
+                .iter()
+                .map(|assessment| assessment.header.id.to_string())
+                .chain(evidence.iter().map(|r| r.id.to_string()))
+                .collect();
             let mut argv = vec![
                 "hypothesis",
                 "dispose",
@@ -1209,7 +1215,7 @@ impl Case<'_> {
                 subject_refs,
                 gap_subjects: vec![subject],
                 summary: format!(
-                    "Hypothesis {id} is still {} although every current assessment of it ({}) contradicts it: rule it out with that evidence.",
+                    "Hypothesis {id} is still {} although every current assessment of it ({}) contradicts it: rule it out on those assessments and their evidence.",
                     lifecycle_of(hypothesis),
                     ids_text(&assessments)
                 ),
@@ -1218,7 +1224,7 @@ impl Case<'_> {
                 unresolved: vec!["rationale".into()],
                 commands: vec![command(
                     &argv,
-                    "Rule the hypothesis out within this scope, citing the evidence that contradicts it.",
+                    "Rule the hypothesis out within this scope, citing the assessments that contradict it and their evidence.",
                 )],
                 creation_sequence: hypothesis.header.acceptance_sequence,
                 sort: self.key(id),

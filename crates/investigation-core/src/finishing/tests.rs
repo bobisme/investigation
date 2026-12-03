@@ -340,6 +340,8 @@ fn a_ruled_out_rival_still_proposed_is_disposed_with_its_evidence() {
             "--reason",
             "TEXT",
             "--evidence",
+            &id("assess", 7).to_string(),
+            "--evidence",
             &observation.to_string()
         ]
     );

@@ -1317,8 +1317,10 @@ pub(crate) fn build_operation_payload(
             "hypothesis.disposition" => {
                 let hypothesis = at.one("hypothesis", Some(Kind::Hypothesis))?;
                 let mut evidence = at.many("evidence", None)?;
-                // Ruled out with no --evidence: cite what the assessments that
-                // contradict it cite, and say so (bn-1ane).
+                // Ruled out with no --evidence: cite the assessments that
+                // contradict it and what they cite, and say so (bn-1ane). The
+                // assessments are cited too, so retracting one makes the
+                // rejection needs_review (bn-2bwy).
                 if evidence.is_empty()
                     && value(shortcut, "lifecycle") == "rejected_within_scope"
                     && let Some(id) = hypothesis["id"]
@@ -1335,12 +1337,16 @@ pub(crate) fn build_operation_payload(
                                 .join(", ")
                         };
                         notes.push(format!(
-                            "--evidence was omitted, so the disposal cites the evidence of the \
-                             assessments that contradict {id} ({}): {}.",
+                            "--evidence was omitted, so the disposal cites the assessments \
+                             that contradict {id} ({}) and their evidence: {}.",
                             ids(&assessments),
                             ids(&cited)
                         ));
-                        evidence = cited.iter().map(|reference| json!(reference)).collect();
+                        evidence = assessments
+                            .iter()
+                            .chain(&cited)
+                            .map(|reference| json!(reference))
+                            .collect();
                     }
                 }
                 json!({

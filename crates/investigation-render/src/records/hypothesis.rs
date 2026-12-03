@@ -29,6 +29,9 @@ const RELATIONS: &[(&str, &str)] = &[
 
 pub(super) fn sections(f: &mut Facts<'_, '_, '_>) -> Result<(), RenderError> {
     f.word("Lifecycle", "lifecycle");
+    // A reopening names what it reopened (bn-2bwy); that revision stays.
+    f.word_present("Reopened from", "reopened_from.lifecycle");
+    f.word_present("Reopened from revision", "reopened_from.revision");
     f.reference("Question", "question_ref")?;
     f.list(
         "Possible falsifiers",

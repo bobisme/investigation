@@ -69,7 +69,8 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// that `export` marks it in the manifest it writes beside the report,
 /// instead of naming export-manifest.json, which a printed report lacks.
 /// v13 (bn-2r83): an open objection that names what would settle it shows that under it.
-pub const VERSION: &str = "inv.export.analysis-report.v13";
+/// v14 (bn-2bwy): a rival reopened after it was ruled out or set aside says so.
+pub const VERSION: &str = "inv.export.analysis-report.v14";
 
 /// The report's file name.
 pub const FILE: &str = "analysis-report.md";

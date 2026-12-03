@@ -53,6 +53,7 @@ pub const WORDED_GAP_RULES: &[&str] = &[
     "decision.proposed_not_accepted",
     "freshness.needs_review",
     "hypothesis.contradicted_still_live",
+    "hypothesis.disposition_needs_review",
     "hypothesis.no_assessment",
     "inquiry.confirmatory_plan_unfrozen",
     "observation.invalid_or_missing_source_match",
@@ -206,6 +207,9 @@ pub(crate) fn plain_gap(c: &Case, g: &Value) -> String {
         "hypothesis.no_assessment" => {
             format!("Nobody has yet weighed any evidence for or against the explanation {names}.")
         }
+        "hypothesis.disposition_needs_review" => format!(
+            "The explanation {names} was ruled out or set aside on a basis that no longer holds. Reopen it, citing what changed, or reopen it and rule it out again on current evidence."
+        ),
         "inquiry.confirmatory_plan_unfrozen" => format!(
             "The planned check {names} is still a draft. Lock its predictions and controls before running it, so the results cannot reshape them."
         ),
@@ -688,6 +692,7 @@ pub(crate) fn gap_heading(c: &Case, g: &Value) -> Option<String> {
             }
         }
         "hypothesis.no_assessment" => format!("Weigh the evidence on {}", name(0)),
+        "hypothesis.disposition_needs_review" => format!("Reopen {}", name(0)),
         "inquiry.confirmatory_plan_unfrozen" => {
             format!("Lock the plan {} before running it", name(0))
         }

@@ -346,7 +346,13 @@ fn current<'a>(
     Ok(record)
 }
 
-const HYP_META: &[&str] = &["lifecycle", "rationale", "evidence_refs", "alternative_to"];
+const HYP_META: &[&str] = &[
+    "lifecycle",
+    "rationale",
+    "evidence_refs",
+    "alternative_to",
+    "reopened_from",
+];
 
 fn hypothesis_shape(payload: &HypothesisCreate) -> Result<(), Failure> {
     text(&payload.statement, "/statement")?;
@@ -472,7 +478,7 @@ fn hypothesis_amend(
     if !is_live(lifecycle) {
         return Err(blocked(
             "/hypothesis_ref",
-            "Create a new candidate if a revised explanation warrants reconsideration.",
+            "A rejected or retired hypothesis is not amended. Reopen it first (hypothesis.disposition, lifecycle active, with a reason and the evidence that withdrew the basis of its disposition), or create a new candidate for a different explanation.",
         ));
     }
     let mut body = hypothesis_content(payload.replacement, ctx, Some(payload.hypothesis_ref.id))?;
@@ -480,8 +486,70 @@ fn hypothesis_amend(
         &mut body,
         json!({"lifecycle": lifecycle, "rationale": payload.rationale}),
     )?;
+    if let Some(reopened) = record.body.get("reopened_from") {
+        metadata(&mut body, json!({"reopened_from": reopened}))?;
+    }
     ctx.update(payload.hypothesis_ref, body)?;
     Ok(())
+}
+
+/// What a hypothesis disposition may cite: the evidence kinds, and the
+/// assessments that judged the hypothesis (bn-2bwy). A cited assessment is an
+/// inherited basis, so retracting or superseding it makes the disposition
+/// `needs_review`.
+const DISPOSITION_EVIDENCE: &[Kind] = &[
+    Kind::Observation,
+    Kind::Artifact,
+    Kind::Source,
+    Kind::Comparison,
+    Kind::Run,
+    Kind::Assessment,
+];
+
+fn lifecycle_name(lifecycle: HypothesisLifecycle) -> &'static str {
+    match lifecycle {
+        HypothesisLifecycle::Proposed => "proposed",
+        HypothesisLifecycle::Active => "active",
+        HypothesisLifecycle::RejectedWithinScope => "rejected_within_scope",
+        HypothesisLifecycle::Retired => "retired",
+    }
+}
+
+/// The refusal of a transition the lifecycle does not have, naming the ones
+/// it has from where the hypothesis is (bn-2bwy).
+fn transition_refusal(from: HypothesisLifecycle, to: HypothesisLifecycle) -> String {
+    let from_name = lifecycle_name(from);
+    let supported = if is_live(from) {
+        let mut targets: Vec<_> = [
+            HypothesisLifecycle::Active,
+            HypothesisLifecycle::RejectedWithinScope,
+            HypothesisLifecycle::Retired,
+        ]
+        .into_iter()
+        .filter(|target| *target != from)
+        .map(lifecycle_name)
+        .collect();
+        let last = targets.pop().unwrap_or_default();
+        format!(
+            "From {from_name}, a hypothesis can become {} or {last}.",
+            targets.join(", ")
+        )
+    } else {
+        format!(
+            "From {from_name}, a hypothesis can only be reopened: lifecycle active, with a reason and the evidence that withdrew the basis of the {from_name} disposition. Its earlier revisions stay readable."
+        )
+    };
+    let wanted = if to == from {
+        format!("It is already {from_name}.")
+    } else if to == HypothesisLifecycle::Proposed {
+        "No disposition returns a hypothesis to proposed.".to_owned()
+    } else {
+        format!(
+            "There is no transition from {from_name} to {}.",
+            lifecycle_name(to)
+        )
+    };
+    format!("{wanted} {supported}")
 }
 
 fn hypothesis_disposition(
@@ -494,19 +562,55 @@ fn hypothesis_disposition(
         Kind::Hypothesis,
         "/hypothesis_ref",
     )?;
-    let lifecycle = decode(record.body.get("lifecycle").ok_or_else(integrity)?)?;
-    if !is_live(lifecycle)
-        || payload.lifecycle == lifecycle
-        || payload.lifecycle == HypothesisLifecycle::Proposed
-    {
+    let from: HypothesisLifecycle = decode(record.body.get("lifecycle").ok_or_else(integrity)?)?;
+    let to = payload.lifecycle;
+    // A rejected or retired hypothesis may be reopened when the basis of its
+    // disposition is withdrawn (bn-2bwy); no other transition leaves an
+    // ended lifecycle.
+    let reopening = !is_live(from) && to == HypothesisLifecycle::Active;
+    if (!is_live(from) && !reopening) || to == from || to == HypothesisLifecycle::Proposed {
+        return Err(blocked("/lifecycle", transition_refusal(from, to)));
+    }
+    pin_all(
+        ctx,
+        &mut payload.evidence_refs,
+        DISPOSITION_EVIDENCE,
+        "/evidence_refs",
+    )?;
+    if reopening && payload.evidence_refs.is_empty() {
         return Err(blocked(
-            "/lifecycle",
-            "Choose an attributed transition from a live hypothesis.",
+            "/evidence_refs",
+            format!(
+                "Cite what withdrew the basis of the {} disposition: the assessment it rested on, now retracted or superseded, or new evidence.",
+                lifecycle_name(from)
+            ),
         ));
     }
-    pin_all(ctx, &mut payload.evidence_refs, EVIDENCE, "/evidence_refs")?;
-    if payload.lifecycle == HypothesisLifecycle::RejectedWithinScope {
-        evidence_basis(ctx, &payload.evidence_refs, true)?;
+    let mut contradicting = false;
+    for (index, reference) in payload.evidence_refs.iter().enumerate() {
+        let reference = pinned(reference)?;
+        if reference.id.kind() != Kind::Assessment {
+            continue;
+        }
+        let path = format!("/evidence_refs/{index}");
+        let assessment = current(ctx, reference, Kind::Assessment, &path)?;
+        // A reopening cites the assessment that no longer holds.
+        if reopening {
+            continue;
+        }
+        if assessment.body["status"] != "current" {
+            return Err(blocked(
+                &path,
+                "This assessment was retracted or superseded, so it is no basis for a disposition. Cite a current assessment; only a reopening cites one that no longer holds.",
+            ));
+        }
+        contradicting |= assessment.body["relation"] == "contradicts"
+            && assessment.body["subject_ref"]["id"] == json!(payload.hypothesis_ref.id);
+    }
+    if to == HypothesisLifecycle::RejectedWithinScope {
+        // A current assessment that contradicts the hypothesis already rests
+        // on diagnostic evidence; otherwise cite a valid observation.
+        evidence_basis(ctx, &payload.evidence_refs, true, contradicting)?;
     }
     let mut body = record.body.clone();
     metadata(
@@ -517,6 +621,16 @@ fn hypothesis_disposition(
             "evidence_refs": payload.evidence_refs,
         }),
     )?;
+    let object = body.as_object_mut().ok_or_else(integrity)?;
+    if reopening {
+        // The reopening names what it reopens; that revision stays readable.
+        object.insert(
+            "reopened_from".into(),
+            json!({"lifecycle": from, "revision": record.header.revision}),
+        );
+    } else {
+        object.remove("reopened_from");
+    }
     ctx.update(payload.hypothesis_ref, body)?;
     Ok(())
 }
@@ -1303,12 +1417,16 @@ fn validity_remedy(validity: MeasurementValidity) -> &'static str {
     }
 }
 
+/// Check cited evidence. With `diagnostic`, each must have diagnostic force,
+/// and a valid observation is required unless `based` says the caller found
+/// another diagnostic basis (a contradicting assessment, bn-2bwy).
 fn evidence_basis(
     ctx: &OperationContext<'_>,
     evidence: &[Reference],
     diagnostic: bool,
+    based: bool,
 ) -> Result<(), Failure> {
-    let mut valid_observation = false;
+    let mut valid_observation = based;
     for (index, reference) in evidence.iter().enumerate() {
         let reference = pinned(reference)?;
         let path = format!("/evidence_refs/{index}");
@@ -1454,7 +1572,7 @@ fn assessment_body(
     );
     let rivals = live_rivals(ctx, subject)?;
     pin_expectations(ctx, &mut payload.rival_expectations, &rivals, diagnostic)?;
-    evidence_basis(ctx, &payload.evidence_refs, diagnostic)?;
+    evidence_basis(ctx, &payload.evidence_refs, diagnostic, false)?;
     if let Some(frozen) = &mut payload.frozen_basis {
         crate::evidence_reuse::pin_frozen_basis(ctx, frozen, "/frozen_basis")?;
     }
@@ -1723,12 +1841,12 @@ pub(crate) fn operations() -> Vec<OperationDescriptor> {
             "hypothesis.disposition",
             "explain",
             "Record an attributed lifecycle decision.",
-            "A live candidate merits activation, retirement, or rejection within scope.",
-            "Proposed or active hypothesis.",
-            "Append lifecycle rationale and the cited evidence.",
+            "A live candidate merits activation, retirement, or rejection within scope; or the basis of a rejection or retirement was withdrawn and the hypothesis is reopened (lifecycle active).",
+            "Proposed or active hypothesis; or a rejected_within_scope or retired one to reopen.",
+            "Append lifecycle rationale and the cited evidence. A reopening records reopened_from; earlier revisions stay readable.",
             "Updated Hypothesis revision.",
             "Supply the current exact hypothesis revision.",
-            "Explain the disposition and cite evidence for a scoped rejection.",
+            "Explain the disposition. Cite evidence for a scoped rejection: a valid observation or a current assessment that contradicts the hypothesis. A reopening cites what withdrew the basis, such as the retracted assessment.",
             ["assessment.add"],
             json!({"hypothesis_ref": exact_example(Kind::Hypothesis), "lifecycle": "retired", "rationale": "The sampled workload excludes this mechanism.", "evidence_refs": []}),
             |payload: &HypothesisDisposition| text(&payload.rationale, "/rationale"),
@@ -2318,6 +2436,181 @@ mod tests {
         let failure = case.submit("assessment.add", assessment).unwrap_err();
         assert_eq!(failure.error.code, ErrorCode::RevisionConflict);
         assert_eq!(failure.error.actual, Some(json!(latest.revision)));
+    }
+
+    /// bn-2bwy: a rejection resting on an assessment reads `needs_review`
+    /// once the assessment is retracted, `next` reports it, and the
+    /// hypothesis can be reopened and rejected again with every transition
+    /// kept in its history. Any other transition from an ended lifecycle is
+    /// refused with the one it has.
+    #[test]
+    fn a_rejection_whose_assessment_is_retracted_can_be_reopened() {
+        let mut case = Case::new();
+        let (_, subject, rival) = case.rival_pair();
+        let source = case.fixture_image(Kind::Source, json!({"access":"local_only"}), None);
+        let sha256 = digest(&json!("Synthetic fixture source")).unwrap();
+        let artifact = case.fixture_image(Kind::Artifact, json!({
+            "digest": sha256, "size_bytes": 24, "format": "text/plain", "source": source,
+            "transforms": [], "availability":"retained", "integrity":"verified", "sensitivity":"internal"
+        }), None);
+        let observation = case.fixture_image(Kind::Observation, json!({
+            "status":"active",
+            "value":{"kind":"text", "statement":"Queue depth grew during bursts."},
+            "basis":{"kind":"source", "artifact_ref": artifact,
+                "selector":{"schema_version":"inv.selector.v1", "artifact_digest":sha256, "selector":{"type":"whole"}, "validation":"verified"},
+                "text_quote":{"state":"not_applicable"}
+            },
+            "validity":"valid", "quality":[], "limitations":[], "variables_changed":[]
+        }), None);
+        let against = case.create("assessment.add", json!({
+            "subject_ref": subject, "evidence_refs":[observation], "relation":"contradicts",
+            "rival_expectations":[{"rival_ref":rival, "expectation":"not_assessed", "rationale":"Not measured."}],
+            "rationale":"The timing of the rise contradicts the proposed sequence."
+        }));
+        let case_id = case.case.unwrap();
+        let gap_on = |case: &Case| {
+            crate::gap_rules::case_gaps(&case.state, case_id)
+                .unwrap()
+                .into_iter()
+                .any(|gap| {
+                    gap.rule_id == crate::gap_rules::DISPOSITION_NEEDS_REVIEW
+                        && gap.subject_refs.iter().any(|s| s.id == subject.id)
+                })
+        };
+        let stale = |case: &Case| {
+            crate::freshness::FreshnessIndex::build(&case.state, case_id)
+                .get(subject.id)
+                .unwrap()
+                .needs_review()
+        };
+        let dispose = |case: &mut Case, lifecycle: &str, evidence: Value| {
+            let current = case.state.current(subject.id).unwrap().reference();
+            case.submit(
+                "hypothesis.disposition",
+                json!({
+                    "hypothesis_ref": current, "lifecycle": lifecycle,
+                    "rationale": format!("Now {lifecycle}."), "evidence_refs": evidence,
+                }),
+            )
+        };
+        // A current contradicting assessment is a basis for the rejection.
+        dispose(&mut case, "rejected_within_scope", json!([against])).unwrap();
+        assert!(!stale(&case));
+        assert!(!gap_on(&case));
+        // Retracting it leaves the rejection with no current basis.
+        let retracted = case.create(
+            "assessment.retract",
+            json!({
+                "assessment_ref": against, "rationale": "The traces mixed two hosts.",
+            }),
+        );
+        assert!(stale(&case), "the rejection needs review");
+        assert!(gap_on(&case), "next points at it");
+        // Other transitions from an ended lifecycle name the one it has.
+        for (lifecycle, said) in [
+            (
+                "retired",
+                "There is no transition from rejected_within_scope to retired.",
+            ),
+            (
+                "rejected_within_scope",
+                "It is already rejected_within_scope.",
+            ),
+            (
+                "proposed",
+                "No disposition returns a hypothesis to proposed.",
+            ),
+        ] {
+            let failure = dispose(&mut case, lifecycle, json!([observation])).unwrap_err();
+            assert_eq!(failure.error.code, ErrorCode::GateFailed);
+            let message = &failure.error.message;
+            assert!(message.starts_with(said), "{message}");
+            assert!(
+                message.contains("can only be reopened: lifecycle active"),
+                "{message}"
+            );
+        }
+        // A reopening cites what withdrew the basis.
+        let failure = dispose(&mut case, "active", json!([])).unwrap_err();
+        assert_eq!(
+            failure.error.path.as_deref(),
+            Some("/operations/0/payload/evidence_refs")
+        );
+        dispose(&mut case, "active", json!([retracted])).unwrap();
+        let body = &case.state.current(subject.id).unwrap().body;
+        assert_eq!(body["lifecycle"], "active");
+        assert_eq!(
+            body["reopened_from"],
+            json!({"lifecycle": "rejected_within_scope", "revision": 2})
+        );
+        assert!(!stale(&case));
+        assert!(!gap_on(&case));
+        // A retracted assessment is no basis for a second rejection.
+        let failure = dispose(&mut case, "rejected_within_scope", json!([retracted])).unwrap_err();
+        assert_eq!(
+            failure.error.path.as_deref(),
+            Some("/operations/0/payload/evidence_refs/0")
+        );
+        // From a live lifecycle the refusal lists the transitions it has.
+        let failure = dispose(&mut case, "proposed", json!([])).unwrap_err();
+        assert!(
+            failure.error.message.ends_with(
+                "From active, a hypothesis can become rejected_within_scope or retired."
+            ),
+            "{}",
+            failure.error.message
+        );
+        // Rejected again on a new assessment; superseding that one also
+        // leaves the rejection with no current basis.
+        let assessment = |case: &Case, rationale: &str| {
+            json!({
+                "subject_ref": case.state.current(subject.id).unwrap().reference(),
+                "evidence_refs":[observation], "relation":"contradicts",
+                "rival_expectations":[{"rival_ref":rival, "expectation":"not_assessed", "rationale":"Not measured."}],
+                "rationale": rationale
+            })
+        };
+        let added = assessment(&case, "The rise precedes the callback on this pool too.");
+        let again = case.create("assessment.add", added);
+        dispose(&mut case, "rejected_within_scope", json!([again])).unwrap();
+        assert!(!stale(&case));
+        let replacement = assessment(&case, "The rise precedes the callback only on one pool.");
+        case.create(
+            "assessment.supersede",
+            json!({
+                "assessment_ref": again,
+                "replacement": replacement,
+                "rationale": "Narrowed to the pool the trace shows.",
+            }),
+        );
+        assert!(stale(&case), "a superseded basis also needs review");
+        assert!(gap_on(&case));
+        let record = case.state.current(subject.id).unwrap();
+        assert_eq!(record.body["lifecycle"], "rejected_within_scope");
+        assert!(record.body.get("reopened_from").is_none());
+        // Created, rejected, reopened, rejected again: every revision stays.
+        assert_eq!(record.header.revision.0, 4);
+        let lifecycles: Vec<_> = (1..=4)
+            .map(|revision| {
+                case.state
+                    .revision(RevisionRef {
+                        id: subject.id,
+                        revision,
+                    })
+                    .unwrap()
+                    .body["lifecycle"]
+                    .clone()
+            })
+            .collect();
+        assert_eq!(
+            lifecycles,
+            [
+                json!("proposed"),
+                json!("rejected_within_scope"),
+                json!("active"),
+                json!("rejected_within_scope")
+            ]
+        );
     }
 
     /// bn-32z3: a partial measurement is refused as support with a message
