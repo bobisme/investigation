@@ -1006,7 +1006,8 @@ const REVIEW_SUBMIT_ARGS: &[ShortcutArgument] = &[
         "subject",
         "SUBJECT_ID",
         "The Conclusion or Decision reviewed. Its current revision, basis_digest and read set \
-         are filled in from show SUBJECT_ID --depth full.",
+         are filled in for you; show SUBJECT_ID --depth full lists that read set as \
+         review_basis.read_set.",
         &["subject_ref", "basis_digest", "read_set"],
         true,
     ),

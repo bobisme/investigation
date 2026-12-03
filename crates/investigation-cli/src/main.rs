@@ -1279,6 +1279,11 @@ pub(crate) fn show_pinned(
         text.push('\n');
         text.push_str(&line);
     }
+    if depth == ViewDepth::Summary {
+        let whole = view_text::show_full_argv(&prefix, id, at, &replay.snapshot);
+        let text = view_text::show_summary(&view, &text, &whole);
+        return Ok(Output::success("record_shown", view, text));
+    }
     Ok(Output::success("record_shown", view, text))
 }
 
@@ -1300,13 +1305,10 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
     let pinned = snapshot::resolve(store.case(case)?, &args.snapshot, retry)?;
     let replay = pinned.read();
     let today = pinned.today();
+    // The default (summary) depth: the case's state, caveats and evidence
+    // without the stored record (bn-2c08).
     let mut argv = prefix.clone();
-    argv.extend([
-        "show".into(),
-        case.to_string(),
-        "--depth".into(),
-        "full".into(),
-    ]);
+    argv.extend(["show".into(), case.to_string()]);
     argv.extend(snapshot::pin_argv(&replay.snapshot));
     argv.extend(["--format".into(), "json".into()]);
     let inventory = enumerate_gaps(&replay.state, &replay.snapshot, case)?;
@@ -2335,8 +2337,10 @@ fn parse_error(error: clap::Error, help: Vec<String>) -> Output {
 
 const SHOW_HELP: &str = "\
 Every depth shows the record's title, status, freshness and caveats. --depth
-summary adds its synopsis and the synopsis basis; full adds the whole record.
-These names differ from brief --level (compact, standard, deep), which sets how
+summary, the default, adds its synopsis, evidence references and the other
+computed sections; full adds the whole stored record and, for a Conclusion or
+Decision, review_basis: the read set a review cites. Read at the default depth;
+use full when you need a recorded field or that read set. These names differ from brief --level (compact, standard, deep), which sets how
 much of a whole case a brief includes.
 
 Without --case, in a workspace with several cases, the case is the one that
@@ -2345,8 +2349,7 @@ CASE_REQUIRED, which names the cases and gives the retry with --case.
 
 Examples:
   investigation --workspace ./casework show <ID>
-  investigation --workspace ./casework show <ID> --depth full
-  investigation --workspace ./casework --case <CASE_ID> show <ID> --depth full";
+  investigation --workspace ./casework --case <CASE_ID> show <ID>";
 
 const ROOT_PROSE_ADVICE: &str = "\
 investigation takes a command first, not free text. To start a case from a local file

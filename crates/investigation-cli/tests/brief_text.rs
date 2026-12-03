@@ -484,7 +484,7 @@ gaps  slice-next.v3  blocked_by_quality 0  deferred 0  ready_to_analyze 0  requi
 Limit: A detected structural gap is not proof that an unrecorded explanation exists.
 Limit: Zero detected gaps means no gap was emitted by this rule version; it does not mean the investigation is complete.
 Limit: Rules inspect committed typed fields only and never emit tests, scores, shell commands, or external execution.
-Next: investigation --workspace {workspace} --case {case} show {case} --depth full --snapshot 1 --head-hash {hash}
+Next: investigation --workspace {workspace} --case {case} show {case} --snapshot 1 --head-hash {hash}
 ",
         workspace = workspace.display()
     );

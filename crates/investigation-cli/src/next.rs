@@ -115,8 +115,6 @@ pub(crate) fn run(
                 case_id.to_string(),
                 "--at".into(),
                 revision.to_string(),
-                "--depth".into(),
-                "full".into(),
                 "--format".into(),
                 "json".into(),
             ]);

@@ -1030,10 +1030,26 @@ pub(crate) fn show_full_argv(
 /// `show` prints at summary depth, then the record's state, its other computed
 /// sections, its header and every recorded body field, and `next`.
 pub(crate) fn show_full(view: &Value, head: &str, next: &[String]) -> String {
+    show_lines(view, head, next, true)
+}
+
+/// The text form of `show ID` at summary depth (bn-2c08): the state line, the
+/// head, then the computed sections the JSON holds at that depth (caveats,
+/// contradiction, evidence and the like), without the notices or the stored
+/// record, and `whole`, the read of the whole record. The help says every
+/// depth shows status, freshness and caveats; before this the text left
+/// them out, which sent readers to --depth full.
+pub(crate) fn show_summary(view: &Value, head: &str, whole: &[String]) -> String {
+    show_lines(view, head, whole, false)
+}
+
+fn show_lines(view: &Value, head: &str, next: &[String], full: bool) -> String {
     let id = view["id"].as_str().unwrap_or("record");
     let mut first = vec![id.to_owned()];
     first.extend(state_fields(view));
-    first.push("depth full".to_owned());
+    if full {
+        first.push("depth full".to_owned());
+    }
     let mut out = vec![fields(first)];
     if let Some(policy) = view["historical_read"]["policy"].as_str() {
         out.push(fields([
@@ -1078,6 +1094,19 @@ pub(crate) fn show_full(view: &Value, head: &str, next: &[String]) -> String {
                 .into_iter()
                 .map(|line| line.strip_prefix("  ").map(str::to_owned).unwrap_or(line)),
         );
+        if !full {
+            if !next.is_empty() {
+                // A reviewer's read set is review_basis.read_set, which only
+                // the full depth prints.
+                let what = if matches!(view["type"].as_str(), Some("concl" | "dec")) {
+                    "Whole record, with review_basis (the read set a review cites)"
+                } else {
+                    "Whole record"
+                };
+                out.push(format!("{what}: {}", display_argv(next)));
+            }
+            return out.join("\n");
+        }
         for key in ["confidence", "review_independence", "selector_validation"] {
             if let Some(notice) = view[key]["notice"]
                 .as_str()

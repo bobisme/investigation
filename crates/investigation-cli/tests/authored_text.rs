@@ -400,9 +400,10 @@ fn hostile_authored_text_is_quoted_data_in_every_read_command_and_the_vault() {
     let shown = run(root, &["show", &observation, "--json"], None);
     assert_eq!(shown["content_trust"]["summary"], "untrusted_evidence");
     let text = invoke(root, &["show", &case, "--format", "text"], None);
+    // The state line comes first, then the title and the summary (bn-2c08).
     assert!(
         text.lines()
-            .nth(1)
+            .nth(2)
             .is_some_and(|line| line.starts_with("summary [authored_data]: \"Case ")),
         "{text}"
     );

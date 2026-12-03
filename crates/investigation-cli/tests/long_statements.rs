@@ -142,12 +142,22 @@ c1: conclusion add '{STATEMENT}' \\
     conclusions["records"][0]["id"].as_str().unwrap().to_owned()
 }
 
-/// The quoted title of `id` on its line of `output`, without the quotes.
+/// The quoted title of `id` on its line of `output`, without the quotes: the
+/// line that starts with the ID, or the title line right after `show`'s state
+/// line for it (bn-2c08).
 fn quoted_title<'a>(output: &'a str, id: &str) -> &'a str {
-    let line = output
-        .lines()
-        .find(|line| {
-            line.trim_start().starts_with(id) && line.contains("title [authored_data]: \"")
+    let lines: Vec<&str> = output.lines().collect();
+    let line = lines
+        .iter()
+        .enumerate()
+        .find_map(|(index, line)| {
+            let line = *line;
+            let own =
+                line.trim_start().starts_with(id) && line.contains("title [authored_data]: \"");
+            let after_state = line.starts_with("title [authored_data]: \"")
+                && index > 0
+                && lines[index - 1].starts_with(id);
+            (own || after_state).then_some(line)
         })
         .unwrap_or_else(|| panic!("no title line for {id}:\n{output}"));
     let start = line.find("title [authored_data]: \"").unwrap() + "title [authored_data]: \"".len();

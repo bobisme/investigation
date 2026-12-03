@@ -64,8 +64,8 @@ const TASKS: &[Task] = &[
         ],
     },
     Task {
-        heading: "Read one record in full",
-        commands: &["investigation --workspace ./casework show <ID> --depth full"],
+        heading: "Read one record: its state, caveats and evidence",
+        commands: &["investigation --workspace ./casework show <ID>"],
     },
     Task {
         heading: "Hand off to a successor agent or a reviewer: one brief; to pass files instead, export",

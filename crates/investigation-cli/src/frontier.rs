@@ -240,8 +240,6 @@ impl Base {
             self.case.clone(),
             "--at".into(),
             subject.revision.to_string(),
-            "--depth".into(),
-            "full".into(),
             "--format".into(),
             "json".into(),
         ]);
