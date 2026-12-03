@@ -490,7 +490,11 @@ fn a_compact_brief_of_a_forty_record_case_halves_a_full_traversal_and_keeps_ever
     );
     assert_eq!(compact["level"], "compact");
     assert_eq!(compact["omitted_items"]["outcomes"], 0);
-    assert_eq!(compact["omitted_items"]["evidence"], 0);
+    // Every outcome is kept; evidence fills the 1024-byte room (bn-2i3f).
+    assert_eq!(compact["cap"]["rule"], "compact_room");
+    assert!(compact["omitted_items"]["evidence"].as_u64().unwrap() > 0);
+    assert_eq!(omitted(&compact, "evidence").unwrap()["cause"], "budget");
+    assert!(compact["complete_read_argv"].is_array());
     assert_eq!(omitted(&compact, "inquiries").unwrap()["cause"], "level");
 
     // Every caveat, contradiction and status the standard brief shows is kept.
@@ -531,7 +535,14 @@ fn a_compact_brief_of_a_forty_record_case_halves_a_full_traversal_and_keeps_ever
         .filter(|entry| entry["contradiction"]["state"] == "known")
         .count();
     assert_eq!(contradicted, 3);
+    // The cap counts the evidence it leaves out; the complete read has it all.
     let evidence = compact["evidence"].as_array().unwrap();
+    assert_eq!(
+        evidence.len() as u64 + compact["omitted_items"]["evidence"].as_u64().unwrap(),
+        observations.len() as u64
+    );
+    let (uncapped, _) = work.brief(&["--level", "compact", "--max-bytes", "1000000"]);
+    let evidence = uncapped["evidence"].as_array().unwrap();
     assert_eq!(evidence.len(), observations.len());
     assert!(
         evidence

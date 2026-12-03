@@ -246,7 +246,9 @@ fn json_views_of_brief_and_full_show_are_unchanged() {
         actual.insert(name, output);
     }
     // One text read pinned byte for byte: the default brief, compact, which
-    // keeps each observation's validity and limitations (bn-36nm).
+    // keeps every outcome and cite line, then 1024 bytes of the rest
+    // (bn-2i3f); an evidence item it shows keeps its validity and
+    // limitations (bn-36nm).
     let compact_text = stdout(
         &workspace,
         &["--case", &case, "brief", "--format", "text"],

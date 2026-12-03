@@ -967,6 +967,15 @@ pub(crate) fn brief(view: &Value) -> String {
             out.push(format!("  Read: {argv}"));
         }
     }
+    // A compact brief with no budget given says what it always keeps and
+    // what the cap left out (bn-2i3f); the omitted lines above count it.
+    if let Some(room) = view["cap"]["room_bytes"].as_u64()
+        && view["complete_read_argv"].is_string() | view["complete_read_argv"].is_array()
+    {
+        out.push(format!(
+            "Capped: a compact brief keeps the header, status, gaps, every cite line and every outcome, then {room} bytes of the rest in order; the complete read prints it all."
+        ));
+    }
     if let Some(argv) = argv_line(&view["complete_read_argv"]) {
         out.push(format!("Complete read: {argv}"));
     }

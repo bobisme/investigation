@@ -1421,6 +1421,10 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
         } else {
             Default::default()
         },
+        // A compact brief with no budget given keeps the header and every
+        // cite line, then a fixed room (bn-2i3f).
+        compact_room: (args.max_bytes.is_none() && args.since.is_none())
+            .then_some(brief::COMPACT_ROOM),
         ..BriefInputs::default()
     };
     // A current read also names files in the import roots that the case
@@ -1433,7 +1437,8 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
     let reserved = unretained.as_ref().map_or(0, |section| {
         brief::encoded_len(&json!({"unretained": section}))
     });
-    let budget = args.max_bytes.saturating_sub(1 + reserved);
+    let max_bytes = args.max_bytes.unwrap_or(brief::DEFAULT_MAX_BYTES);
+    let budget = max_bytes.saturating_sub(1 + reserved);
     let view = match &args.since {
         Some(since) => {
             let since = brief_delta::resolve_since(replay, since, &prefix)?;
@@ -1446,7 +1451,7 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
             Failure::new(ErrorCode::BudgetTooSmall, error.to_string()).at("/max_bytes");
         let minimum = error.minimum_bytes + 1 + reserved;
         failure.error.expected = Some(json!({"minimum_bytes":minimum}));
-        failure.error.actual = Some(json!({"requested_bytes":args.max_bytes}));
+        failure.error.actual = Some(json!({"requested_bytes":max_bytes}));
         let minimum = minimum.to_string();
         let mut tail = vec!["brief", "--level", level.as_str(), "--max-bytes", &minimum];
         if let Some(since) = &args.since {
