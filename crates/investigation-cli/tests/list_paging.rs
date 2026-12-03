@@ -309,7 +309,7 @@ fn list_under_keeps_the_thread_and_counts_what_it_leaves_out() {
     assert_eq!(
         lines.next().unwrap(),
         format!(
-            "observations 1-1 of 1 under {question}; 1 more in the case, 1 of them linked to no record"
+            "observations 1-1 of 1 under {question} title [authored_data]: \"Which pool setting stalled?\"; 1 more in the case, 1 of them linked to no record"
         )
     );
     assert!(out.contains(&cited) && !out.contains(&uncited), "{out}");
@@ -318,6 +318,8 @@ fn list_under_keeps_the_thread_and_counts_what_it_leaves_out() {
     assert_eq!(ids(&json), std::slice::from_ref(&cited));
     assert_eq!(json["total"], 1);
     assert_eq!(json["under"]["root"], question.as_str());
+    assert_eq!(json["under"]["root_title"], "Which pool setting stalled?");
+    assert_eq!(json["under"]["root_kind"], "q");
     assert_eq!(json["under"]["outside_scope"], 1);
     assert_eq!(json["under"]["unlinked"], 1);
     assert!(json["under"]["records_in_thread"].as_u64().unwrap() >= 4);
@@ -341,7 +343,9 @@ fn list_under_keeps_the_thread_and_counts_what_it_leaves_out() {
     let none = text(&root, &["conclusion", "list", "--under", &question]);
     assert_eq!(
         none.lines().next().unwrap(),
-        format!("conclusions 0 of 0 under {question}")
+        format!(
+            "conclusions 0 of 0 under {question} title [authored_data]: \"Which pool setting stalled?\""
+        )
     );
 }
 
@@ -399,7 +403,7 @@ fn search_under_drops_matches_outside_the_thread_before_paging() {
     let header = out.lines().next().unwrap();
     assert!(
         header.contains(&format!(
-            " under {question}; {} more matches outside it",
+            " under {question} title [authored_data]: \"Which pool setting stalled?\"; {} more matches outside it",
             total - inside
         )),
         "{header}"

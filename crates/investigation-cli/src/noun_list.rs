@@ -235,7 +235,9 @@ pub(crate) fn run(
         }));
     }
     let omitted = total.saturating_sub(page.offset.saturating_add(rows.len()));
-    let under = scope.as_ref().map(|scope| scope.root);
+    let under = scope.as_ref().map(|scope| {
+        crate::scope::under_text(&scope.root.to_string(), scope.root_title.as_deref())
+    });
     let text = if total == 0 && under.is_none() {
         format!("{case}  no {plural} yet. {PROGRAM_NAME} {noun} add --help shows how to add one.")
     } else {
@@ -252,8 +254,8 @@ pub(crate) fn run(
                 page.offset + rows.len()
             )
         };
-        if let Some(root) = under {
-            header.push_str(&format!(" under {root}"));
+        if let Some(under) = under {
+            header.push_str(&under);
             if outside > 0 {
                 header.push_str(&format!("; {outside} more in the case"));
                 if unlinked > 0 {
@@ -282,13 +284,9 @@ pub(crate) fn run(
         "omitted_results": omitted,
     });
     if let Some(scope) = &scope {
-        value["under"] = json!({
-            "root": scope.root,
-            "records_in_thread": scope.thread.len(),
-            "records_by_kind": scope.by_kind(),
-            "outside_scope": outside,
-            "unlinked": unlinked,
-        });
+        value["under"] = scope.under_json();
+        value["under"]["outside_scope"] = json!(outside);
+        value["under"]["unlinked"] = json!(unlinked);
     }
     Ok(Output::success(&format!("{noun}_list"), value, text))
 }

@@ -17,6 +17,37 @@ pub(crate) struct Scope {
     pub(crate) root: Id,
     pub(crate) thread: BTreeSet<Id>,
     pub(crate) links: LinkIndex,
+    /// The root's title, when the audience may see it (bn-1hna).
+    pub(crate) root_title: Option<String>,
+}
+
+/// The longest root title a count line quotes.
+const TITLE_CUT: usize = 80;
+
+/// ` under ROOT title [authored_data]: "TITLE"` for a count line: the title cut at a
+/// word boundary near 80 characters, left out when withheld.
+pub(crate) fn under_text(root: &str, title: Option<&str>) -> String {
+    let Some(title) = title else {
+        return format!(" under {root}");
+    };
+    let cut = if title.chars().count() <= TITLE_CUT {
+        title.to_owned()
+    } else {
+        let head: String = title.chars().take(TITLE_CUT).collect();
+        let head = match head.rfind(' ') {
+            Some(space) if space > 0 => &head[..space],
+            _ => &head,
+        };
+        format!("{}…", head.trim_end_matches([' ', ',', ';', ':', '.']))
+    };
+    format!(
+        " under {root} {}",
+        investigation_core::authored_text::quoted(
+            "title",
+            investigation_core::authored_text::AUTHORED_DATA,
+            &cut
+        )
+    )
 }
 
 /// The option help every `--under` carries.
@@ -27,6 +58,17 @@ pub(crate) const UNDER_HELP: &str =
 const MAX_CANDIDATES: usize = 5;
 
 impl Scope {
+    /// The `under` JSON fields every scoped read shares.
+    pub(crate) fn under_json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "root": self.root,
+            "root_kind": self.root.kind().prefix(),
+            "root_title": self.root_title,
+            "records_in_thread": self.thread.len(),
+            "records_by_kind": self.by_kind(),
+        })
+    }
+
     /// How many records of each kind the thread holds, by kind prefix.
     pub(crate) fn by_kind(&self) -> serde_json::Value {
         let mut counts = std::collections::BTreeMap::new();
@@ -85,10 +127,17 @@ impl Scope {
         };
         let links = LinkIndex::build(state, case);
         let thread = links.thread(root);
+        let policy = AudiencePolicy::default();
+        let classifier = Classifier::new(state);
+        let root_title = state
+            .current(root)
+            .filter(|record| classifier.may_show(record, Field::Title, &policy))
+            .map(crate::views::record_title);
         Ok(Self {
             root,
             thread,
             links,
+            root_title,
         })
     }
 }
@@ -183,4 +232,24 @@ fn matching_questions(store: &mut Store, case: Id, selector: &str) -> Vec<(Id, O
             (id, title)
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::under_text;
+
+    #[test]
+    fn a_long_title_is_cut_at_a_word_and_a_withheld_one_is_left_out() {
+        let long = "Why does irrigation valve V-4 fail to open for about eight minutes at 06:00 each morning in the north field?";
+        let text = under_text("q-1od", Some(long));
+        assert_eq!(
+            text,
+            " under q-1od title [authored_data]: \"Why does irrigation valve V-4 fail to open for about eight minutes at 06:00…\""
+        );
+        assert_eq!(
+            under_text("q-1", Some("Short?")),
+            " under q-1 title [authored_data]: \"Short?\""
+        );
+        assert_eq!(under_text("q-1", None), " under q-1");
+    }
 }

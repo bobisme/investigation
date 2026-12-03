@@ -220,12 +220,8 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     });
     let mut value = value;
     if let Some(scope) = &thread_scope {
-        value["under"] = json!({
-            "root": scope.root,
-            "records_in_thread": scope.thread.len(),
-            "records_by_kind": scope.by_kind(),
-            "matches_outside": outside_scope,
-        });
+        value["under"] = scope.under_json();
+        value["under"]["matches_outside"] = json!(outside_scope);
     }
     if verified.is_empty()
         && let Some(hint) = hint(&args.query, &workspace, scope)
@@ -646,7 +642,10 @@ fn render(value: &Value) -> String {
         value["scope"]["restricted_material"].as_str().unwrap_or("")
     );
     if let Some(root) = value["under"]["root"].as_str() {
-        text.push_str(&format!(" under {root}"));
+        text.push_str(&crate::scope::under_text(
+            root,
+            value["under"]["root_title"].as_str(),
+        ));
         let outside = value["under"]["matches_outside"].as_u64().unwrap_or(0);
         if outside > 0 {
             text.push_str(&format!("; {outside} more matches outside it"));
