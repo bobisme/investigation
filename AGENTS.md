@@ -5,6 +5,8 @@ Tools: `bones`, `maw`
 
 <!-- Add project-specific context below: architecture, conventions, key files, etc. -->
 
+Eval diagnoses and other real investigations in this repository are run in `investigation`, and the write-up is its `report` output.
+
 <!-- edict:managed-start -->## Edict Workflow
 
 Tools teach their own commands: bones `bn tldr` · maw `maw tldr` (`maw --help`) · edict `edict protocol --help`. Some tool docs are out of date: where a tool's quick start differs from the Rules below, the Rules win. Identity: `$AGENT`, set by the launcher; manual sessions use `<project>-dev`.
