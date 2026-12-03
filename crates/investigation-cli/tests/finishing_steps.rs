@@ -797,3 +797,186 @@ fn the_finishing_steps_json_is_ordered_and_complete() {
     );
     assert_eq!(next["rule_version"], "slice-next.v3");
 }
+
+/// bn-1ut7 (dogfood case-28a): an amend keeps the pins it is not given, so a
+/// supporting observation corrected since stays cited at its old revision.
+/// The amend says so with the exact re-pin; the refused review names it; the
+/// finishing step leads with it. After the re-pin, a review of the amended
+/// claim validates once review is requested, and `next` says exactly that.
+#[test]
+fn a_corrected_support_is_re_pinned_before_review_and_validated_after_request_review() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (ids, _) = pool(cwd, "--confirms @h1 --rules-out @h2");
+    let id = |label: &str| ids[label].clone();
+    let (c1, o1, o2, o3) = (id("c1"), id("o1"), id("o2"), id("o3"));
+
+    // The second support is corrected; then a statement-only amend.
+    text(
+        cwd,
+        &[
+            "observation",
+            "correct",
+            &o2,
+            "The pool then ran out of connections, 0 free",
+            "--reason",
+            "Quote the count",
+        ],
+    );
+    let amended = json_of(
+        cwd,
+        &[
+            "conclusion",
+            "amend",
+            &c1,
+            "--statement",
+            "The callback wait held the only free connection",
+            "--reason",
+            "Sharper",
+        ],
+    );
+    let repin = v(&[
+        "conclusion",
+        "amend",
+        &c1,
+        "--support",
+        &o1,
+        "--support",
+        &o2,
+        "--support",
+        &o3,
+        "--reason",
+        &format!("Cite the current revision of {o2}"),
+    ]);
+    let warning = format!(
+        "conclusion.stale_pin: {c1} still cites an older revision: {o2} is cited at revision 1 in its support, but revision 2 is current (material revision). A review of {c1} is refused until it cites the current one. Read what changed, then re-pin: investigation conclusion amend {c1} --support {o1} --support {o2} --support {o3} --reason 'Cite the current revision of {o2}'."
+    );
+    assert!(
+        strings(&amended["warnings"]).contains(&warning),
+        "{:#}",
+        amended["warnings"]
+    );
+
+    // The review is refused, and the refusal names the re-pin.
+    let submit = [
+        "--workspace",
+        "casework",
+        "--actor",
+        ACTOR,
+        "--format",
+        "json",
+        "review",
+        "submit",
+        &c1,
+        "--verdict",
+        "supports",
+        "--method",
+        "Re-read the log",
+        "--isolation",
+        "same_session_self_review",
+    ];
+    let (code, stdout, _) = run(cwd, &submit, None);
+    assert_ne!(code, 0, "{stdout}");
+    let refused: Value = serde_json::from_str(&stdout).unwrap();
+    let error = &refused["error"];
+    assert_eq!(error["code"], "REVISION_CONFLICT", "{error:#}");
+    assert!(
+        error["message"].as_str().unwrap().contains(&format!(
+            "{c1} cites it at revision 1 in its support, and an amend keeps that pin until the list is given again. Re-pin it, then try again: investigation conclusion amend {c1} --support {o1}"
+        )),
+        "{error:#}"
+    );
+    let argv = strings(&error["repair"]["argv"]);
+    assert!(argv.ends_with(&repin), "{argv:?}");
+
+    // next leads the answer's step with the re-pin.
+    let next = Next::read(cwd);
+    let candidate = next.json["finishing"]["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|step| step["rule_id"] == CANDIDATE)
+        .unwrap_or_else(|| panic!("{:#}", next.json["finishing"]));
+    assert_eq!(strings(&candidate["commands"][0]["args"]), repin);
+    assert!(
+        candidate["summary"]
+            .as_str()
+            .unwrap()
+            .contains(&format!("{o2} is cited at revision 1 in its support")),
+        "{candidate:#}"
+    );
+
+    // Following it clears the pin: no warning, and the review is accepted.
+    let repinned = follow(cwd, &repin, &[]);
+    assert!(
+        !strings(&repinned["warnings"])
+            .iter()
+            .any(|warning| warning.starts_with("conclusion.stale_pin")),
+        "{:#}",
+        repinned["warnings"]
+    );
+    let (code, stdout, _) = run(cwd, &submit, None);
+    assert_eq!(code, 0, "{stdout}");
+    let review = serde_json::from_str::<Value>(&stdout).unwrap()["created"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    // Validate on a candidate names request-review.
+    let validate = [
+        "--workspace",
+        "casework",
+        "--actor",
+        ACTOR,
+        "--format",
+        "json",
+        "conclusion",
+        "validate",
+        &c1,
+        "--review",
+        &review,
+    ];
+    let (code, stdout, _) = run(cwd, &validate, None);
+    assert_ne!(code, 0, "{stdout}");
+    let error = serde_json::from_str::<Value>(&stdout).unwrap()["error"].clone();
+    assert!(
+        error["message"].as_str().unwrap().contains(&format!(
+            "Run investigation conclusion request-review {c1}, then validate again"
+        )),
+        "{error:#}"
+    );
+    assert!(
+        strings(&error["repair"]["argv"]).ends_with(&v(&["conclusion", "request-review", &c1])),
+        "{error:#}"
+    );
+
+    // next: request review, then validate on the review already recorded.
+    let next = Next::read(cwd);
+    let candidate = next.json["finishing"]["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|step| step["rule_id"] == CANDIDATE)
+        .unwrap_or_else(|| panic!("{:#}", next.json["finishing"]));
+    let commands: Vec<Vec<String>> = candidate["commands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|command| strings(&command["args"]))
+        .collect();
+    assert_eq!(
+        commands,
+        vec![
+            v(&["conclusion", "request-review", &c1]),
+            v(&["conclusion", "validate", &c1, "--review", &review]),
+        ]
+    );
+    for command in &commands {
+        follow(cwd, command, &[]);
+    }
+    let shown = json_of(cwd, &["show", &c1]);
+    assert_eq!(
+        shown["effective_status"]["recorded"], "validated",
+        "{shown:#}"
+    );
+}

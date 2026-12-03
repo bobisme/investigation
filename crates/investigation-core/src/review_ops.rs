@@ -383,6 +383,127 @@ fn links(record: &Record) -> Result<Vec<RevisionRef>, Failure> {
     crate::freshness::closure_links(record)
 }
 
+/// The lists of a Conclusion that pin evidence it rests on, with the
+/// `conclusion amend` flag that replaces each (bn-1ut7).
+const PINNED_LISTS: [(&str, &str); 2] = [
+    ("support_refs", "--support"),
+    ("contradiction_refs", "--contradiction"),
+];
+
+/// A Conclusion's own pin to a revision that has since changed in a way a
+/// review must recheck (bn-1ut7). A review of the conclusion, its request for
+/// review and its validation are refused until the conclusion cites the
+/// current revision; `conclusion amend` with the list again pins it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StalePin {
+    /// `support_refs` or `contradiction_refs`.
+    pub field: &'static str,
+    /// The pinned, older revision.
+    pub pinned: RevisionRef,
+    /// The current revision of the same record.
+    pub current: u64,
+    /// What changed, as the freshness index says it.
+    pub change: Option<String>,
+}
+
+/// The stale pins of `body`, a Conclusion body read by `reader` (the
+/// conclusion's record), in list order. A later revision that is benign to
+/// the reader (the same rule a promotion applies) is not stale.
+pub fn stale_pins(state: &State, reader: &Record, body: &Value) -> Vec<StalePin> {
+    let case = reader.header.case_id;
+    let mut pins = Vec::new();
+    for (field, _) in PINNED_LISTS {
+        for value in body[field].as_array().into_iter().flatten() {
+            let Ok(pinned) = serde_json::from_value::<RevisionRef>(value.clone()) else {
+                continue;
+            };
+            let Some(now) = state.current(pinned.id) else {
+                continue;
+            };
+            if now.header.revision.0 == pinned.revision
+                || cited(state, case, pinned, "", Some(reader)).is_ok()
+            {
+                continue;
+            }
+            pins.push(StalePin {
+                field,
+                pinned,
+                current: now.header.revision.0,
+                change: crate::freshness::successor_change_for(state, case, pinned, reader)
+                    .map(|trigger| trigger.describe()),
+            });
+        }
+    }
+    pins
+}
+
+/// The `conclusion amend` words (after the program name) that pin the
+/// current revision of each stale pin: each list that holds one, given
+/// again with every ID it names, and a reason that names what moved.
+pub fn repin_args(conclusion: Id, body: &Value, pins: &[StalePin]) -> Vec<String> {
+    let mut argv = vec![
+        "conclusion".to_owned(),
+        "amend".to_owned(),
+        conclusion.to_string(),
+    ];
+    for (field, flag) in PINNED_LISTS {
+        if !pins.iter().any(|pin| pin.field == field) {
+            continue;
+        }
+        for value in body[field].as_array().into_iter().flatten() {
+            if let Some(id) = value["id"].as_str() {
+                argv.extend([flag.to_owned(), id.to_owned()]);
+            }
+        }
+    }
+    let mut named: Vec<String> = Vec::new();
+    for pin in pins {
+        let id = pin.pinned.id.to_string();
+        if !named.contains(&id) {
+            named.push(id);
+        }
+    }
+    argv.extend([
+        "--reason".to_owned(),
+        format!("Cite the current revision of {}", named.join(", ")),
+    ]);
+    argv
+}
+
+/// One stale pin in words: "obs-1 is cited at revision 1 in its support,
+/// but revision 2 is current (material revision)".
+pub fn stale_pin_words(pin: &StalePin) -> String {
+    format!(
+        "{} is cited at revision {} in its {}, but revision {} is current{}",
+        pin.pinned.id,
+        pin.pinned.revision,
+        if pin.field == "support_refs" {
+            "support"
+        } else {
+            "contradictions"
+        },
+        pin.current,
+        pin.change
+            .as_ref()
+            .map(|change| format!(" ({change})"))
+            .unwrap_or_default()
+    )
+}
+
+/// The words of a command as one line, quoting a word with a space.
+fn command_line(argv: &[String]) -> String {
+    std::iter::once(PROGRAM_NAME.to_owned())
+        .chain(argv.iter().map(|word| {
+            if word.contains(' ') {
+                format!("'{word}'")
+            } else {
+                word.clone()
+            }
+        }))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 pub(crate) fn inactive(record: &Record) -> bool {
     let body = &record.body;
     body["retracted"] == true
@@ -586,7 +707,8 @@ fn dependency_closure(
                         Err(_) if self.tolerant => {
                             self.state.revision(reference).ok_or_else(integrity)?
                         }
-                        read => read?,
+                        Err(failure) => return Err(repin_repair(self.state, record, failure)),
+                        Ok(read) => read,
                     };
                 if inactive(child) {
                     self.refuse(&format!(
@@ -614,6 +736,58 @@ fn dependency_closure(
     };
     walk.visit(root)?;
     Ok(walk.seen.into_values().collect())
+}
+
+/// A refusal on a revision conflict that `conclusion`'s own pin causes
+/// (bn-1ut7): the message names the pin and the repair is the re-pin.
+fn repin_repair(state: &State, conclusion: &Record, mut failure: Failure) -> Failure {
+    if failure.error.code != ErrorCode::RevisionConflict
+        || conclusion.header.id.kind() != Kind::Conclusion
+    {
+        return failure;
+    }
+    let pins = stale_pins(state, conclusion, &conclusion.body);
+    if pins.is_empty() {
+        return failure;
+    }
+    let concl = conclusion.header.id;
+    let mut argv = repin_args(concl, &conclusion.body, &pins);
+    failure.error.message = format!(
+        "{} {concl} {}. Re-pin it, then try again: {}.",
+        failure
+            .error
+            .message
+            .trim_end_matches(" Inspect its current revision."),
+        stale_pins_clause(&pins),
+        command_line(&argv)
+    );
+    argv.splice(
+        0..0,
+        [
+            PROGRAM_NAME.to_owned(),
+            "--case".to_owned(),
+            conclusion.header.case_id.to_string(),
+        ],
+    );
+    failure.with_argv(argv)
+}
+
+fn stale_pins_clause(pins: &[StalePin]) -> String {
+    let first = &pins[0];
+    let more = if pins.len() > 1 {
+        format!(" (and {} more)", pins.len() - 1)
+    } else {
+        String::new()
+    };
+    format!(
+        "cites it at revision {} in its {}{more}, and an amend keeps that pin until the list is given again",
+        first.pinned.revision,
+        if first.field == "support_refs" {
+            "support"
+        } else {
+            "contradictions"
+        }
+    )
 }
 
 fn shape_conclusion(request: &ConclusionRequest) -> Result<(), Failure> {
@@ -778,7 +952,25 @@ fn conclusion_amend(
     let mut body = pin_conclusion(payload.replacement, ctx)?;
     body["change_reason"] = json!(payload.reason);
     let dropped = dropped_caveats(&kept, &body["caveats"]);
+    // Not a refusal (bn-1ut7): an amend keeps the pins it is given, and the
+    // shortcut gives the stored ones, so a corrected observation stays cited
+    // at its old revision. A review is then refused; the receipt says so.
+    let stale_pins = stale_pins(ctx.state(), previous, &body);
+    let repin =
+        (!stale_pins.is_empty()).then(|| repin_args(payload.conclusion_ref.id, &body, &stale_pins));
     ctx.update(payload.conclusion_ref, body)?;
+    if let Some(repin) = repin {
+        let concl = payload.conclusion_ref.id;
+        ctx.warn(format!(
+            "conclusion.stale_pin: {concl} still cites an older revision: {}. A review of {concl} is refused until it cites the current one. Read what changed, then re-pin: {}.",
+            stale_pins
+                .iter()
+                .map(stale_pin_words)
+                .collect::<Vec<_>>()
+                .join("; "),
+            command_line(&repin)
+        ));
+    }
     // Not a refusal (bn-rh35): a given caveat list replaces the stored one
     // (ADR 0029), so the receipt names each caveat the amend left out.
     if !dropped.is_empty() {
@@ -1910,10 +2102,24 @@ fn conclusion_validate(
         record.body["status"].as_str(),
         Some("review_ready" | "validated")
     ) {
+        // bn-1ut7: an amend returns the conclusion to candidate; a review
+        // of the amended claim still counts once review is requested.
+        let id = record.header.id.to_string();
+        let case = record.header.case_id.to_string();
         return Err(gate(
             "/conclusion_ref",
-            "Request review before validating a conclusion.",
-        ));
+            format!(
+                "Request review before validating a conclusion: {id} is a candidate (an amend makes it one again). Run {PROGRAM_NAME} conclusion request-review {id}, then validate again; a supporting review of the current claim still counts."
+            ),
+        )
+        .with_argv(vec![
+            PROGRAM_NAME.into(),
+            "--case".into(),
+            case,
+            "conclusion".into(),
+            "request-review".into(),
+            id,
+        ]));
     }
     let reads = ready(ctx.state(), record)?;
     crate::confidence::require_named_reasons(record, "/conclusion_ref")?;

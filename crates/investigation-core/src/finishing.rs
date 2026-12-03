@@ -772,7 +772,31 @@ impl<'a> Case<'a> {
                 field(body, "kind").and_then(Value::as_str) == Some("validation")
                     && field(body, "status").and_then(Value::as_str) == Some("submitted")
                     && field(body, "verdict").and_then(Value::as_str) == Some("supports")
-                    && exact_ref(field(body, "subject_ref")) == Some(subject.reference())
+                    && match exact_ref(field(body, "subject_ref")) {
+                        Some(reviewed) if reviewed == subject.reference() => true,
+                        // A review of an earlier revision of a conclusion
+                        // still validates it when the claim and its reads
+                        // are unchanged, such as across request-review
+                        // (bn-1ut7): the check validation applies.
+                        Some(reviewed) if reviewed.id == subject.header.id => subject
+                            .header
+                            .id
+                            .kind()
+                            == Kind::Conclusion
+                            && serde_json::from_value::<crate::review_ops::ValidationReviewBody>(
+                                review.body.clone(),
+                            )
+                            .is_ok_and(|parsed| {
+                                crate::review_ops::validation_review_current(
+                                    self.state,
+                                    subject,
+                                    review.header.id,
+                                    &parsed,
+                                )
+                                .is_ok()
+                            }),
+                        _ => false,
+                    }
             })
             .map(|review| review.reference())
     }
@@ -1285,6 +1309,25 @@ impl Case<'_> {
                 ],
                 "Review the answer against its cited evidence (verdict supports, objects or inconclusive; isolation says how independent the review is).",
             );
+            // bn-1ut7: a review is refused while the answer cites an older
+            // revision of a record that changed; the re-pin comes first.
+            let pins = crate::review_ops::stale_pins(self.state, record, &record.body);
+            let repin = (!pins.is_empty()).then(|| {
+                let argv = crate::review_ops::repin_args(id, &record.body, &pins);
+                (
+                    command(
+                        &words(&argv),
+                        "Cite the current revision of each record that changed since the answer pinned it: a review is refused until then. Read what changed first.",
+                    ),
+                    format!(
+                        " It first cites the current revision of what changed: {}.",
+                        pins.iter()
+                            .map(crate::review_ops::stale_pin_words)
+                            .collect::<Vec<_>>()
+                            .join("; ")
+                    ),
+                )
+            });
             let draft = |rule_id, operation, summary: String, reason: &str, commands| Draft {
                 review_routes: routes.clone(),
                 step: FinishingStepKind::AnswerNotReviewed,
@@ -1333,6 +1376,9 @@ impl Case<'_> {
                         .and_then(Value::as_array)
                         .is_none_or(Vec::is_empty);
                     let mut commands = Vec::new();
+                    if let Some((repin, _)) = &repin {
+                        commands.push(repin.clone());
+                    }
                     if uncaveated {
                         commands.push(command(
                             &[
@@ -1347,30 +1393,50 @@ impl Case<'_> {
                             "Record the answer's caveat: a review needs at least one limit stated.",
                         ));
                     }
-                    commands.extend([
-                        command(
-                            &["conclusion", "request-review", &target],
-                            "Put the answer up for review.",
-                        ),
-                        submit,
-                        command(
-                            &["conclusion", "validate", &target, "--review", REV_ID],
-                            "Validate the answer on the review the previous command created.",
-                        ),
-                    ]);
+                    let request = command(
+                        &["conclusion", "request-review", &target],
+                        "Put the answer up for review.",
+                    );
+                    // A review of the amended claim already supports it
+                    // (bn-1ut7): request review, then validate on it.
+                    let reviewed = review_id.as_ref().filter(|_| repin.is_none());
+                    match reviewed {
+                        Some(review) => commands.extend([
+                            request,
+                            command(
+                                &["conclusion", "validate", &target, "--review", review],
+                                "Validate the answer on the review that already supports this claim.",
+                            ),
+                        ]),
+                        None => commands.extend([
+                            request,
+                            submit,
+                            command(
+                                &["conclusion", "validate", &target, "--review", REV_ID],
+                                "Validate the answer on the review the previous command created.",
+                            ),
+                        ]),
+                    }
+                    let tail = repin.as_ref().map(|(_, tail)| tail.as_str()).unwrap_or("");
                     steps.push(draft(
                         CANDIDATE,
-                        if uncaveated {
+                        if uncaveated || repin.is_some() {
                             "conclusion.amend"
                         } else {
                             "conclusion.request_review"
                         },
-                        if uncaveated {
-                            format!("Conclusion {id} is a candidate, not reviewed, and states no caveat: add one, request a review, review it and validate it.")
-                        } else {
-                            format!("Conclusion {id} is a candidate, not reviewed: request a review, review it and validate it.")
+                        match (uncaveated, reviewed) {
+                            (true, _) => format!("Conclusion {id} is a candidate, not reviewed, and states no caveat: add one, request a review, review it and validate it.{tail}"),
+                            (false, Some(review)) => format!("Conclusion {id} is a candidate again after an amend, and review {review} supports this claim: request review, then validate it on {review}."),
+                            (false, None) => format!("Conclusion {id} is a candidate, not reviewed: request a review, review it and validate it.{tail}"),
                         },
-                        "The answer is a candidate with recorded support and nothing left to collect on its question, but no review has checked it.",
+                        if reviewed.is_some() {
+                            "The answer is a candidate with recorded support and a review that supports this claim, but review was not requested, so it cannot be validated yet."
+                        } else if repin.is_some() {
+                            "The answer is a candidate, and it cites an older revision of a record that changed since, so a review of it is refused until it cites the current one."
+                        } else {
+                            "The answer is a candidate with recorded support and nothing left to collect on its question, but no review has checked it."
+                        },
                         commands,
                     ));
                 }
@@ -1381,7 +1447,7 @@ impl Case<'_> {
                             "Validate the answer on the review.",
                         )
                     };
-                    let (summary, commands) = match &review_id {
+                    let (summary, mut commands) = match &review_id {
                         Some(review) => (
                             format!(
                                 "Conclusion {id} is ready for review and review {review} supports it: validate it on that review before any amend, which would make the review stale."
@@ -1395,6 +1461,11 @@ impl Case<'_> {
                             vec![submit, validate(REV_ID)],
                         ),
                     };
+                    let mut summary = summary;
+                    if let Some((repin, tail)) = &repin {
+                        commands.insert(0, repin.clone());
+                        summary.push_str(tail);
+                    }
                     steps.push(draft(
                         REVIEW_READY,
                         if review.is_some() {
@@ -1839,28 +1910,51 @@ impl Case<'_> {
             } else {
                 "needs review"
             };
+            let pins = if id.kind() == Kind::Conclusion {
+                crate::review_ops::stale_pins(self.state, record, &record.body)
+            } else {
+                Vec::new()
+            };
+            let mut commands = Vec::new();
+            let mut summary = format!(
+                "{} {id} {what}: review it again against what changed.",
+                kind_word(id)
+            );
+            if !pins.is_empty() {
+                // bn-1ut7: the review is refused until the pin moves.
+                let argv = crate::review_ops::repin_args(id, &record.body, &pins);
+                commands.push(command(
+                    &words(&argv),
+                    "Cite the current revision of each record that changed since the answer pinned it: a review is refused until then. The amend returns the answer to candidate.",
+                ));
+                summary = format!(
+                    "Conclusion {id} {what}: it cites an older revision ({}); re-pin it, then request a review, review it and validate it.",
+                    pins.iter()
+                        .map(crate::review_ops::stale_pin_words)
+                        .collect::<Vec<_>>()
+                        .join("; ")
+                );
+            }
+            commands.push(command(
+                &[
+                    "review",
+                    "submit",
+                    &target,
+                    "--verdict",
+                    VERDICT,
+                    "--method",
+                    TEXT,
+                    "--isolation",
+                    ISOLATION,
+                ],
+                "Review it against what changed or what the objection says.",
+            ));
             steps.push(mapped_step(
                 FinishingStepKind::AnswerNeedsReview,
                 gap,
                 record,
-                format!(
-                    "{} {id} {what}: review it again against what changed.",
-                    kind_word(id)
-                ),
-                vec![command(
-                    &[
-                        "review",
-                        "submit",
-                        &target,
-                        "--verdict",
-                        VERDICT,
-                        "--method",
-                        TEXT,
-                        "--isolation",
-                        ISOLATION,
-                    ],
-                    "Review it against what changed or what the objection says.",
-                )],
+                summary,
+                commands,
                 self.key(id),
             ));
             // One step per answer: a disputed answer is reviewed once.
