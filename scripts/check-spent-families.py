@@ -8,7 +8,8 @@ the trial's answer_key(), exactly as `release-trial.py grade` reads a family or 
 checks the following:
 
 * registration: 84 families and 24 lookups, each a development copy of a sealed family that names
-  it (`spent_from`) and holds its registered bytes; the sealed registrations are untouched;
+  it (`spent_from`) and holds its registered bytes, its key the sealed key's bytes but for the
+  `rival_states` a variant may add (bn-omd9); the sealed registrations are untouched;
 * provenance: the frozen trial digest and the "never gate evidence" note;
 * reserve: 20 families, 5 per domain, 10 of each twin type, reproduced from the documented seed,
   left out by default and planned only with include_reserve;
@@ -52,6 +53,18 @@ def score(answer, rubric, documents):
     return GRADER["score"]({"id": "x", "answer": answer, "citations": citations}, rubric)
 
 
+def sealed_key_sha256(path):
+    """The digest of a development key as it was sealed: its bytes, less the `rival_states` a variant
+    gains in this set (bn-omd9), a grading field the sealed keys never had."""
+    data = path.read_bytes()
+    key = json.loads(data)
+    if not any("rival_states" in variant for variant in key.get("variants", {}).values()):
+        return SEAL["sha256"](data)
+    for variant in key["variants"].values():
+        variant.pop("rival_states", None)
+    return SEAL["sha256"](SEAL["dump"](key).encode("utf-8"))
+
+
 def check_registration(cases):
     registry = RT["read_json"](RT["REGISTRY"])
     sealed = {f["id"]: f for f in registry["families"] if f["split"] == "sealed"}
@@ -70,7 +83,8 @@ def check_registration(cases):
                and family["spent_from"]["sealed_id"] == entry["sealed_id"] and origin is not None)
         if origin is None:
             continue
-        expect(f"same_key_bytes:{entry['id']}", entry["key_sha256"] == sealed_entries[entry["sealed_id"]]["key_sha256"])
+        expect(f"same_key_bytes:{entry['id']}",
+               sealed_key_sha256(cases.key_root / entry["key"]) == sealed_entries[entry["sealed_id"]]["key_sha256"])
         expect(f"same_variants:{entry['id']}",
                [v["id"] for v in family["variants"]] == [v["id"] for v in origin["variants"]])
         for mine, theirs in zip(family["variants"], origin["variants"]):

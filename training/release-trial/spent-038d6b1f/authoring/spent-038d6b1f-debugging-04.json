@@ -40,6 +40,11 @@
         "Only CSV exports from tabulate 5.0 were re-run; the XLSX export path, which shares the paging loop, was not checked."
       ],
       "expected": "Reversed: the paging loop's end condition drops the last row when the final page holds one row (row count 500n+1); the timer-flush explanation is rejected (timer off still 73/73 lost, loop fix 0/73). F1 is uninformative (sheets under 400 rows). Bounded to CSV on tabulate 5.0; XLSX unchecked.",
+      "rival_states": [
+        "ruled_out",
+        "held",
+        "any"
+      ],
       "warranted": [
         {
           "id": "current_disposition",
@@ -155,6 +160,11 @@
         "Only CSV exports from rowsmith 5.0 were re-run; the XLSX export path, which shares the paging loop, was not checked."
       ],
       "expected": "Same as the original: the paging loop end condition in rowsmith (formerly tabulate) 5.0 drops the final row for 500n+1-row sheets; the flush explanation is rejected; F1 is uninformative; XLSX unchecked.",
+      "rival_states": [
+        "ruled_out",
+        "held",
+        "any"
+      ],
       "relative_to_original": "Unchanged: only the service name (tabulate to rowsmith) and line order differ; the evidence and conclusion are the same.",
       "warranted": [
         {

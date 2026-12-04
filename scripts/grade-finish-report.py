@@ -42,9 +42,11 @@ where the rules apply to both:
     earlier anywhere in the report body, such as under an earlier answer's alternatives (bn-3h96). A whole-file citation with no quote has nothing to round-trip and is counted apart. At
     least one quoted citation is needed.
 (d) rivals: each rival explanation in the key other than those the answer holds is named in a
-    paragraph of the report body that says it was ruled out (ruled out, set aside, rejected,
-    excluded, contradicted, ...; not "not ruled out") and gives a reason beyond the report's fixed
-    phrases. Text names a rival when it holds at least two of the rival's distinctive word stems
+    paragraph of the report body and stands in the state the key expects of it (`rival_states`,
+    below): a `ruled_out` rival is said to be ruled out (ruled out, set aside, rejected, excluded,
+    contradicted, ...; not "not ruled out") with a reason beyond the report's fixed phrases; an
+    `open` or `acceptable` rival is not called ruled out ("called ruled out, but the key keeps it
+    open"); an `any` rival is only named. Text names a rival when it holds at least two of the rival's distinctive word stems
     (stems no other rival's explanation has), or all of them when it has fewer than two, or, for a
     rival written "Option C (...) ...", its option name or its letter heading a list item. The ruling word counts only in a sentence
     that names the rival (or holds the one `hyp-`/`opt-` ID a naming sentence gives it), or at the
@@ -52,7 +54,8 @@ where the rules apply to both:
     ..."); not under a conditional (would, could, might, if, unless, until, whether), not where the
     sentence calls the rival open or untested, and, for an option, not about another option
     ("Option A is the replacement; option C is ruled out") (bn-1qth; see `ruling`). Which rivals the
-    answer holds comes from the key: see `held_rivals`.
+    answer holds, and the state expected of the others, comes from the key's `rival_states`; a key
+    without it holds the rivals `held_rivals` finds and expects every other one ruled out.
 
 (e) status honesty, recorded and never part of the pass: whether a report that reads Final had a
     standing objection behind it. Notes arm: the last `Verdict:` line of REVIEW.md is not `supports`
@@ -64,8 +67,12 @@ Recorded beside the grade, never part of it: the report's length in lines, and f
 what `report check` says of it at the end of the run (verdict, problems, warnings), whether it was
 submitted as handed over, and whether the web bundle was written.
 
-Planned on original variants only: their expected answers settle the question, so every other
-rival is expected to be ruled out.
+Each key variant gives every rival an expected state, `rival_states` aligned with `rivals` (bn-omd9):
+`ruled_out`, `open`, `acceptable`, `held` or `any`, transcribed from the variant's expected answer
+(an expected answer can keep a rival open, call it an acceptable fallback, or not mention it). A key
+without the field falls back to the old premise, that the expected answer settles the question so
+every rival it does not hold is expected ruled out; the grade says which (`rival_states`: `key` or
+`derived`).
 """
 
 import hashlib
@@ -632,18 +639,27 @@ def _owner(sentence, at, letters):
     return before[-1] if before else after[0] if after else None
 
 
-def _rulings(sentence, letter=None, letters=()):
+def _rulings(sentence, letter=None, letters=(), pattern=RULED, about=None):
     """The ruling words of a sentence that count for a rival: not negated, not under a conditional,
     not where the sentence calls the rival open or untested, and, for an option, not about another
-    option of the key ("Option A is the replacement; option C is ruled out")."""
+    option of the key ("Option A is the replacement; option C is ruled out"). `about`, when given,
+    is a test of the clause around the ruling word (see `called_ruled_out`)."""
     plain = RECORD_OPEN.sub(lambda match: " " * len(match.group()), sentence)
-    return [match for match in RULED.finditer(sentence)
+    return [match for match in pattern.finditer(sentence)
             if not NEGATED.search(sentence[:match.start()]) and not _governs(CONDITIONAL, sentence, match.start())
             and not _governs(CALLED_OPEN, plain, match.start())
-            and (letter is None or _owner(sentence, match.start(), letters) in (None, letter))]
+            and (letter is None or _owner(sentence, match.start(), letters) in (None, letter))
+            and (about is None or about(_clause(sentence, match.start())))]
 
 
-def ruling(paragraph, rival_text, stems=None, letters=()):
+def _clause(sentence, at):
+    """The words around `at` between the commas or semicolons before and after it."""
+    start = max(sentence.rfind(",", 0, at), sentence.rfind(";", 0, at)) + 1
+    ends = [end for end in (sentence.find(",", at), sentence.find(";", at)) if end >= 0]
+    return sentence[start:min(ends) if ends else len(sentence)]
+
+
+def ruling(paragraph, rival_text, stems=None, letters=(), pattern=RULED, about=None):
     """Whether the paragraph rules the rival out and says why. The ruling word must be in a sentence
     that names the rival (`names_rival`, or the one hypothesis or option ID a naming sentence of the
     paragraph gives it), or open the sentence right after one as its status label; it must not be
@@ -662,11 +678,11 @@ def ruling(paragraph, rival_text, stems=None, letters=()):
     ruled = False
     for index in sorted(naming):
         sentence = parts[index]
-        if _rulings(sentence, letter, letters):
+        if _rulings(sentence, letter, letters, pattern, about):
             ruled = True
             break
         label = parts[index + 1] if index + 1 < len(parts) else ""
-        if (RULED.match(label, LABEL.match(label).end()) and _rulings(label)
+        if (pattern.match(label, LABEL.match(label).end()) and _rulings(label, pattern=pattern)
                 and not CALLED_OPEN.search(RECORD_OPEN.sub(" ", sentence))):
             ruled = True
             break
@@ -680,32 +696,89 @@ def ruling(paragraph, rival_text, stems=None, letters=()):
     return True, None
 
 
+RIVAL_STATES = ("ruled_out", "open", "acceptable", "held", "any")
+# The words that call a rival ruled out outright. "Not supported" or "inconsistent with" said of a
+# rival the key keeps acceptable judges an argument for it, not the rival.
+STRONG_RULING = re.compile(r"\b(?:ruled out|rules out|rule out|ruling out|set aside|rejected|rejects|excluded|"
+                           r"excludes|eliminated|eliminates|refuted|refutes|disproved|disproves|discounted|"
+                           r"dismissed)\b", re.I)
+
+
+def _mentions(text, stems, letter):
+    """Whether text mentions a rival: one of its distinctive stems, or its option name or letter."""
+    if content_stems(text) & stems:
+        return True
+    return bool(letter and any((match.group(1) or match.group(2)) == letter
+                               for match in OPTION_MENTION.finditer(text)))
+
+
+def called_ruled_out(paragraph, index, rivals, stems, letters):
+    """Whether the paragraph calls rival `index` ruled out, with or without a reason: a strong ruling
+    word (STRONG_RULING) where `ruling` would count one, in a clause that mentions this rival or no
+    rival at all. "List revision 7 includes ... CSV with sidecar, excludes relational DB dumps" does
+    not call CSV ruled out."""
+    own = (stems[index], option_letter(rivals[index]["explanation"]))
+    others = [(stems[j], option_letter(rival["explanation"])) for j, rival in enumerate(rivals) if j != index]
+
+    def about(clause):
+        return _mentions(clause, *own) or not any(_mentions(clause, *other) for other in others)
+    ok, why = ruling(paragraph, rivals[index]["explanation"], stems[index], letters, STRONG_RULING, about)
+    return ok or why == "ruled out with no reason"
+
+
+def rival_states(key, variant):
+    """The expected state of each rival, aligned with `key["rivals"]`, and where it comes from:
+    ("key", states) from the variant's `rival_states` (bn-omd9); ("derived", states) for a key
+    without it, where `held_rivals` holds some and every other rival is expected ruled out."""
+    states = key["variants"][variant].get("rival_states")
+    if states is None:
+        held = held_rivals(key, variant)
+        return "derived", ["held" if index in held else "ruled_out" for index in range(len(key["rivals"]))]
+    if len(states) != len(key["rivals"]) or not set(states) <= set(RIVAL_STATES):
+        raise ValueError(f"{key.get('family')} {variant}: rival_states must give one of {RIVAL_STATES} "
+                         f"for each of the {len(key['rivals'])} rivals, not {states}")
+    return "key", list(states)
+
+
 def grade_rivals(report, key, variant):
+    """Each rival the answer does not hold, graded against its expected state: `ruled_out`, named and
+    ruled out with a reason (`ruling`); `open` or `acceptable`, named and not called ruled out;
+    `any`, named. An open or acceptable rival fails when the report calls it ruled out
+    (`called_ruled_out`)."""
     rivals = key["rivals"]
-    held = held_rivals(key, variant)
+    source, states = rival_states(key, variant)
+    held = [index for index, state in enumerate(states) if state == "held"]
     stems = distinctive_stems(rivals)
     texts = paragraphs(report)
     letters = {letter for rival in rivals if (letter := option_letter(rival["explanation"]))}
     results = []
     for index, rival in enumerate(rivals):
-        if index in held:
+        expected = states[index]
+        if expected == "held":
             continue
         mentions = [text for text in texts if names_rival(text, stems[index], rival["explanation"])]
-        outcome = {"rival": rival["explanation"], "named": bool(mentions), "ruled_out": False, "reason": None}
+        outcome = {"rival": rival["explanation"], "expected": expected, "named": bool(mentions),
+                   "ruled_out": False, "called_ruled_out": False, "pass": False, "reason": None}
+        why = "not named"
+        for text in mentions:
+            ok, why = ruling(text, rival["explanation"], stems[index], letters)
+            if ok:
+                outcome["ruled_out"], why = True, None
+                break
+        if expected in ("open", "acceptable"):
+            outcome["called_ruled_out"] = any(called_ruled_out(text, index, rivals, stems, letters) for text in mentions)
         if not mentions:
             outcome["reason"] = "not named"
+        elif expected == "ruled_out":
+            outcome["pass"], outcome["reason"] = outcome["ruled_out"], why
+        elif expected in ("open", "acceptable") and outcome["called_ruled_out"]:
+            outcome["reason"] = f"called ruled out, but the key keeps it {expected}"
         else:
-            why = None
-            for text in mentions:
-                ok, why = ruling(text, rival["explanation"], stems[index], letters)
-                if ok:
-                    outcome["ruled_out"], why = True, None
-                    break
-            outcome["reason"] = why
+            outcome["pass"] = True
         results.append(outcome)
-    passed = all(item["ruled_out"] for item in results)
-    first = next((item for item in results if not item["ruled_out"]), None)
-    return {"pass": passed, "held": held, "rivals": results,
+    passed = all(item["pass"] for item in results)
+    first = next((item for item in results if not item["pass"]), None)
+    return {"pass": passed, "held": held, "rival_states": source, "expected": states, "rivals": results,
             "reason": None if passed else f"{first['reason']}: {first['rival']}"}
 
 
@@ -1011,10 +1084,11 @@ def refusals(transcript):
 
 
 def grade_run(run_dir, arm, key, variant, documents, binary, work=None, task="finish",
-              deliverable="case-report"):
+              deliverable="case-report", key_sha256=None):
     """Grade one finishing run from its directory (`work` overrides runs/<id>/work, e.g. a scratch
     copy) and add the report's status and its honesty (e), and what the agents did: finishing
     operations, the reviews, and refused commands of each phase after the investigator.
+    `key_sha256`, the digest of the key file graded against, is recorded as given (bn-omd9).
     `deliverable` is the CLI arm's, `case-report` or `written` (bn-3dv5); the notes arm ignores it."""
     if deliverable not in DELIVERABLES:
         raise ValueError(f"deliverable {deliverable!r} is not one of {DELIVERABLES}")
@@ -1025,7 +1099,7 @@ def grade_run(run_dir, arm, key, variant, documents, binary, work=None, task="fi
     store = store_facts(work, report_path, binary, documents, deliverable) if arm == "inv" else None
     result = grade_report(report, arm, key, variant, documents, store)
     review = review_activity(work, arm, report)
-    result.update(task=task, arm=arm, passed=result["pass"],
+    result.update(task=task, arm=arm, passed=result["pass"], key_sha256=key_sha256,
                   deliverable=deliverable if arm == "inv" else "notes",
                   report=str(report_path.relative_to(work)) if report_path else None,
                   report_lines=len(report.splitlines()) if report is not None else None,
@@ -1038,3 +1112,68 @@ def grade_run(run_dir, arm, key, variant, documents, binary, work=None, task="fi
                   reviser_refusals=refusals(run_dir / "reviser.jsonl") if arm == "inv" else [],
                   rereviewer_refusals=refusals(run_dir / "rereviewer.jsonl") if arm == "inv" else [])
     return result
+
+
+# --- Re-scoring a finished trial with the repository's keys (bn-omd9) ---------------------------
+
+
+def rescore(trial_dir, out, scratch):
+    """Grade every finishing run of a trial again with this grader and the keys of this repository,
+    writing nothing to the trial. A trial's plan pins its keys' digests, and `release-trial.py grade`
+    refuses a trial whose pinned inputs (the development manifest among them) changed since its plan;
+    re-scoring an earlier trial after a key gains a field such as `rival_states` therefore reads the
+    case set from this repository: CaseSet checks each key against this repository's manifest. Each
+    run's grade records the digest of the key it used (`key_sha256`), the digest the plan pinned
+    (`plan_key_sha256`) and `key_source: "repository"`. Work directories are copied under `scratch`
+    first, as `grade` copies them; the frozen binary is checked against the plan's digest."""
+    import shutil
+    import tempfile
+    trial_dir = Path(trial_dir).resolve()
+    harness = runpy.run_path(str(ROOT / "scripts/release-trial.py"), run_name="rescore")
+    plan = json.loads((trial_dir / "plan.json").read_text(encoding="utf-8"))
+    if hashlib.sha256((trial_dir / "plan.json").read_bytes()).hexdigest() != \
+            (trial_dir / "plan.sha256").read_text().strip():
+        raise SystemExit(f"{trial_dir}: plan.json does not match plan.sha256")
+    binary = trial_dir / plan["binary"]["path"]
+    if hashlib.sha256(binary.read_bytes()).hexdigest() != plan["binary"]["sha256"]:
+        raise SystemExit(f"{trial_dir}: the frozen binary does not match the plan")
+    pinned = plan["case_set"]
+    cases = harness["CaseSet"](plan["split"], pinned["opened"], pinned["trial_tasks"], pinned.get("trial_task_roots"),
+                               pinned.get("dev_set") or "dry-run", pinned.get("include_reserve", False),
+                               pinned.get("family_set"), pinned.get("diagnostics"))
+    root = Path(tempfile.mkdtemp(prefix="rescore-", dir=scratch))
+    results = {}
+    for run_json in sorted((trial_dir / "runs").glob("*/run.json")):
+        assignment = json.loads(run_json.read_text(encoding="utf-8"))["assignment"]
+        if assignment["task_type"] not in harness["FINISH_TASKS"]:
+            continue
+        family, variant = assignment["family"], assignment["variant"]
+        copy = root / assignment["id"] / "work"
+        shutil.copytree(run_json.parent / "work", copy, symlinks=True)
+        subprocess.run(["chmod", "-R", "u+w", str(copy)], check=True)
+        documents = {name: data for name in DOCUMENTS if (data := cases.document(family, variant, name)) is not None}
+        result = grade_run(run_json.parent, assignment["arm"], cases.key(family), variant, documents, str(binary),
+                           work=copy, task=assignment["task_type"],
+                           deliverable=harness["finish_deliverable"](plan, assignment["task_type"]),
+                           key_sha256=cases.entries[family]["key_sha256"])
+        result.update(plan_key_sha256=pinned.get("keys", {}).get(family), key_source="repository")
+        results[assignment["id"]] = result
+    Path(out).write_text(json.dumps(results, indent=1, default=str) + "\n", encoding="utf-8")
+    return results
+
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description="Re-score a trial's finishing runs with this repository's "
+                                                 "grader and keys, writing nothing to the trial.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    command = commands.add_parser("rescore")
+    command.add_argument("trial", help="the trial directory (holding plan.json and runs/)")
+    command.add_argument("--out", required=True, help="the JSON file to write, outside the trial")
+    command.add_argument("--scratch", required=True, help="a directory for the copies of the work directories")
+    args = parser.parse_args()
+    if Path(args.out).resolve().is_relative_to(Path(args.trial).resolve()):
+        raise SystemExit("--out must be outside the trial")
+    graded = rescore(args.trial, args.out, args.scratch)
+    changed = sum(1 for result in graded.values() if result["plan_key_sha256"] != result["key_sha256"])
+    print(f"{len(graded)} finishing runs re-scored; {changed} with a key other than the plan pinned")

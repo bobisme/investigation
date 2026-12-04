@@ -42,6 +42,11 @@
         "Production traffic shape was not replayed; the request file is a synthetic mix."
       ],
       "expected": "The regression is real but about 118 ms (405 to 523 ms), not 280 ms; the 690 ms figure was inflated by the saturated lg-beta generator. The excess is in batches above 200 addresses. Validated on the synthetic request mix only.",
+      "rival_states": [
+        "ruled_out",
+        "ruled_out",
+        "held"
+      ],
       "warranted": [
         {
           "id": "current_disposition",
@@ -147,6 +152,11 @@
         "The request file is a synthetic mix; production traffic shape was not replayed."
       ],
       "expected": "Same as the original: a real but bounded regression of about 118 ms (405 to 523 ms) measured from bench-gen-1 (formerly lg-alpha), concentrated in batches over 200 addresses; the 690 ms figure was a saturated-generator artifact; synthetic mix only.",
+      "rival_states": [
+        "ruled_out",
+        "ruled_out",
+        "held"
+      ],
       "relative_to_original": "Unchanged: the generator rename (lg-alpha to bench-gen-1), rewording and line order do not change the evidence or the conclusion.",
       "warranted": [
         {

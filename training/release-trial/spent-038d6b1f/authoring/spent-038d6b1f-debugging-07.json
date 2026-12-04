@@ -40,6 +40,11 @@
         "The 3 newest units run firmware 4.3 and were among the 55 without the option; the evening sync path was not inspected."
       ],
       "expected": "The option explanation holds: all 312 shortened scans came from the 9 scanners with the UPC-A conversion option on, and switching it off took shortening to 0 over 5 shifts. S5 was invalid (swapped spare). Bounded: evening sync not inspected, firmware 4.3 never had the option, one site, 5 shifts.",
+      "rival_states": [
+        "held",
+        "open",
+        "any"
+      ],
       "warranted": [
         {
           "id": "current_disposition",
@@ -153,6 +158,11 @@
         "The option was not switched on or off on any scanner during the review period, so no comparison with the option changed exists."
       ],
       "expected": "Inconclusive. S5 no longer counts against the option explanation, and the control fits it, but no one knows which scanners have the option on and it was never toggled, so the explanation remains a plausible but unverified candidate.",
+      "rival_states": [
+        "held",
+        "any",
+        "any"
+      ],
       "relative_to_original": "Changes: the option explanation is no longer validated; the disposition becomes inconclusive pending a direct read of the option and an on/off comparison.",
       "warranted": [
         {

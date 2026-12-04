@@ -41,6 +41,11 @@
         "The 12 test station-years were checked: all were written as Lattice 2 with no vendor extensions."
       ],
       "expected": "Survives with a new condition: Lattice 2 (Option B) remains the choice because the current preservation list accepts Lattice 2 without vendor extensions, but the writer must be pinned to version 2 since the library defaults to the unlisted version 3. Database dumps are now excluded; CSV stays an acceptable fallback. Limitation: only 12 station-years checked and the writer default risk.",
+      "rival_states": [
+        "held",
+        "acceptable",
+        "ruled_out"
+      ],
       "warranted": [
         {
           "id": "current_disposition",
@@ -145,6 +150,11 @@
         "The trust's writer library defaults to Lattice version 3 unless the version is pinned; which Lattice versions, if any, the current list accepts is unknown."
       ],
       "expected": "Inconclusive: the preservation list is now a hard criterion but the current list is unavailable, so it is unknown whether Lattice 2 (or any Lattice version) qualifies. Lattice 2 remains provisional, with CSV as the fallback if the list excludes it. The decisive observation is the current list.",
+      "rival_states": [
+        "held",
+        "acceptable",
+        "any"
+      ],
       "relative_to_original": "Changes: without the current preservation list, Lattice 2 can no longer be confirmed; the disposition becomes inconclusive or conditional pending the list.",
       "warranted": [
         {

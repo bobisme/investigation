@@ -2541,7 +2541,8 @@ def mechanics(trial, assignment, record, scratch, answer_row):
                      if (data := cases.document(assignment["family"], assignment["variant"], name)) is not None}
         return FINISH_GRADER["grade_run"](run_dir, assignment["arm"], cases.key(assignment["family"]),
                                           assignment["variant"], documents, binary, work=copy_root / "work",
-                                          task=task_type, deliverable=finish_deliverable(trial.plan, task_type))
+                                          task=task_type, deliverable=finish_deliverable(trial.plan, task_type),
+                                          key_sha256=cases.entries[assignment["family"]]["key_sha256"])
     if task_type in ("task-5", "task-6", "task-7"):
         shutil.copytree(work, copy_root / "work", symlinks=True)
         task = TT["staged"](trial.case_set.task(assignment["task"]), assignment["stage"])

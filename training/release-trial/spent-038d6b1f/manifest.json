@@ -102,7 +102,7 @@
       "sealed_id": "release-architecture-02",
       "domain": "architecture",
       "key": "spent-038d6b1f-architecture-02.json",
-      "key_sha256": "9704528512ed04fae98e8b2132a251c65166e824a7838a1215522fd67f6f3629",
+      "key_sha256": "b6d5e45e345050ce19be62fa5b6f393ea4406daf2267667db47f1b39995d0b50",
       "variants": {
         "original": {
           "source_sha256": "f5fb1d7bbfc12b661bef397c9869af2af1dedc20055fd75e112ddb01f95fd50a",
@@ -318,7 +318,7 @@
       "sealed_id": "release-architecture-14",
       "domain": "architecture",
       "key": "spent-038d6b1f-architecture-14.json",
-      "key_sha256": "bc02321090fcf1d044337e59218df4ce30ad6c01d36793457007db59ea8072bc",
+      "key_sha256": "644a1b078fd32849a1c902b6ddc3943c515a9c1f9f434e5e87e590d17fb5c9a6",
       "variants": {
         "original": {
           "source_sha256": "d6c0ba52da34dfaefad6ad1365927bd74ce701611bdbb430fb03190191faff9a",
@@ -516,7 +516,7 @@
       "sealed_id": "release-debugging-04",
       "domain": "debugging",
       "key": "spent-038d6b1f-debugging-04.json",
-      "key_sha256": "fa312fc476e5ea546847f8f0e675b230803f2bb058d66f7c2465517fbc6dfa56",
+      "key_sha256": "1ce5b5a627baae2e10c3485fff46b3349ff6558dc48b4eb38709e45e8274d55f",
       "variants": {
         "original": {
           "source_sha256": "4ad9a9cb5fc8c68468b5a4808e63317a222721eb5764ac262cdba6e58e6121c9",
@@ -570,7 +570,7 @@
       "sealed_id": "release-debugging-07",
       "domain": "debugging",
       "key": "spent-038d6b1f-debugging-07.json",
-      "key_sha256": "283ec7b78739a2d5d7d50163e4e0e4332c4a41ea682011ab749db59581426d52",
+      "key_sha256": "73eb8f5668b5cb18ca72ae0aecbd28fe4939700a9e8c45b145b92d36f7fd3d04",
       "variants": {
         "original": {
           "source_sha256": "0ba8805ad14cac2b3e39ba284a5f9f84cb9713acefe075a8c763b36844ac650e",
@@ -1056,7 +1056,7 @@
       "sealed_id": "release-measurement-13",
       "domain": "measurement",
       "key": "spent-038d6b1f-measurement-13.json",
-      "key_sha256": "0e4b0e3240e8a779f1c91ef7fcf4bf47899967a28bf6b2e192c13279ab3a0cb4",
+      "key_sha256": "58a45d999496ec593c5ddc87f63fe11dcc79da954f665faca641de99242fd42a",
       "variants": {
         "original": {
           "source_sha256": "c092223505b3a3048a2ee85278549a9bb0a888ba276b79b4a60da3f97c4f030d",
@@ -1164,7 +1164,7 @@
       "sealed_id": "release-measurement-19",
       "domain": "measurement",
       "key": "spent-038d6b1f-measurement-19.json",
-      "key_sha256": "cfdacdf7ac6cd09ce01b57187c5981d14cb9aee6cf3eea061e2d8c6fa4135164",
+      "key_sha256": "14cf338cab2fea639a7a518243058843cdc171bf497a02c2da910db82895e59d",
       "variants": {
         "original": {
           "source_sha256": "2b2787cf6bde307f350016578bd8c4ff2248275f276c377fbac93a1799e2ae1c",

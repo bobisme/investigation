@@ -25,7 +25,7 @@ The set follows the dry-run convention in `training/release-trial/dry-run`, whic
 | `fixtures/family-registry.json` | One `development` entry per family and lookup, with a new ID (`release-debugging-07` becomes `spent-038d6b1f-debugging-07`), plain objectives, source digests and `spent_from.sealed_id`. |
 | `fixtures/development/spent-038d6b1f/<id>/<variant>/` | `source.txt` and `update.txt`, byte for byte as sealed. A lookup has only `source.txt`. |
 | `manifest.json` (this directory) | The set manifest in the dry-run shape (`families` with `twin`, `lookup_tasks` with `kind` and `theme`). It adds `sealed_id` per entry, `provenance`, `reserve` and `trial_task_index`. |
-| `keys/<id>.json` | Grading keys, byte for byte as sealed. Their digests equal the sealed manifest's `key_sha256`. Inside, they still name the sealed ID. |
+| `keys/<id>.json` | Grading keys, byte for byte as sealed, except that the variants of six families (debugging-04 and -07, measurement-13 and -19, architecture-02 and -14) add `rival_states`, the state the expected answer gives each rival, for the finishing grader (bn-omd9). The field is in their `authoring/` specs too, so each key still regenerates from its spec, and the manifest pins the new digests. Without the field a key's digest equals the sealed manifest's `key_sha256`. Inside, they still name the sealed ID. |
 | `authoring/<id>.json` | The authored specifications that the keys were generated from. |
 | `trial-tasks/` | The opened task 5–10 tree in its sealed-instance layout (`trial-tasks.json` index, `task-N/`, `sources/`, `keys/`). Instance IDs are renamed `spent-038d6b1f-tN-NN` and `split` is set to `development`. Source bytes are unchanged. |
 
@@ -69,7 +69,7 @@ python3 scripts/release-trial.py grade /tmp/spent-run
   - every abstention and hedged answer misses `current_disposition`;
   - every task 5–7 rehearsal answer grades as its instance expects;
   - the reserve is left out by default;
-  - every copy matches its sealed bytes.
+  - every copy matches its sealed bytes (a key, once its added `rival_states` are taken out).
 
 ## Known effect on keyed `verify`
 

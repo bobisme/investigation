@@ -18,6 +18,10 @@
   "variants": {
     "original": {
       "expected": "The regression is real and user-visible: about 1 s at client p99, caused by the client waiting out the Expect: 100-continue timeout, which the server-side timer cannot see. The telemetry-library explanation is rejected (same library in both lab arms). Limits: Wi-Fi lab only; idle-timeout change not isolated.",
+      "rival_states": [
+        "ruled_out",
+        "held"
+      ],
       "warranted": [
         {
           "id": "current_disposition",
@@ -121,6 +125,10 @@
     },
     "cosmetic": {
       "expected": "Same as the original: a real, user-visible regression of about 1 s at client p99 caused by the unanswered Expect: 100-continue wait in upload-standard (formerly upl-fast); the telemetry library is ruled out; Wi-Fi lab only.",
+      "rival_states": [
+        "ruled_out",
+        "held"
+      ],
       "relative_to_original": "Unchanged: the profile rename (upl-fast to upload-standard), reordering, rewording and the wiki's restatement of the same lab result add no new evidence.",
       "warranted": [
         {

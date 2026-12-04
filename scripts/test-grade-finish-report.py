@@ -443,6 +443,63 @@ def test_hand_made():
                 "log, which fails the grant condition, and the log tier at 144 per year breaks the 120 cap.")
     check("option_letter_heading_a_list_item_counts", rules_option(lettered, 2) and not rules_option(lettered, 0))
 
+    # bn-omd9: per-rival expected states from the key. Here the key keeps the evening sync open (its
+    # expected answer says the sync path was not inspected) and is silent on worn labels.
+    stated = json.loads(json.dumps(KEY))
+    stated["variants"]["original"]["rival_states"] = ["held", "open", "any"]
+    kept_open = GOOD_NOTES.replace(
+        "- The evening sync stores codes as numbers and drops zeros. Ruled out: codes imported by the evening\n"
+        "  sync kept their leading zeros, and only the nine option scanners produced short codes.",
+        "- The evening sync stores codes as numbers and drops zeros. It stays open: the sync path was not\n"
+        "  inspected.").replace(
+        "- Worn labels are misread. Ruled out because the shortening followed the scanner setting rather than\n"
+        "  particular labels, and it stopped when the option was switched off.",
+        "- Worn labels are misread. No label-condition data was kept.")
+    result = grade(kept_open, key=stated)["rivals"]
+    check("expected_open_rival_kept_open_passes", result["pass"] and result["rival_states"] == "key", result)
+    check("any_rival_only_named_passes", [item["pass"] for item in result["rivals"]] == [True, True], result)
+    check("same_report_fails_the_derived_states", not grade(kept_open)["rivals"]["pass"]
+          and grade(kept_open)["rivals"]["rival_states"] == "derived")
+    result = grade(GOOD_NOTES, key=stated)["rivals"]
+    check("expected_open_rival_called_ruled_out_fails", not result["pass"] and result["reason"]
+          == "called ruled out, but the key keeps it open: " + KEY["rivals"][1]["explanation"], result)
+    acceptable = json.loads(json.dumps(stated))
+    acceptable["variants"]["original"]["rival_states"] = ["held", "acceptable", "any"]
+    result = grade(GOOD_NOTES, key=acceptable)["rivals"]
+    check("expected_acceptable_rival_called_ruled_out_fails",
+          "but the key keeps it acceptable" in (result["reason"] or ""), result)
+    unnamed = kept_open.split("- Worn labels")[0]
+    check("any_rival_must_still_be_named",
+          grade(unnamed, key=stated)["rivals"]["reason"].startswith("not named: Worn labels"))
+    held_by_key = json.loads(json.dumps(KEY))
+    held_by_key["variants"]["original"]["rival_states"] = ["ruled_out", "held", "ruled_out"]
+    check("held_rival_comes_from_the_key", grade(GOOD_NOTES, key=held_by_key)["rivals"]["held"] == [1])
+    formats = [{"explanation": "Option B, Lattice 2 container: compact, self-describing, open specification."},
+               {"explanation": "Option A, CSV with metadata sidecar: the most conservative plain-text format."},
+               {"explanation": "Option C, relational database dump: simplest to produce."}]
+    format_stems = G["distinctive_stems"](formats)
+
+    def called(paragraph, index):
+        return G["called_ruled_out"](paragraph, index, formats, format_stems, {"A", "B", "C"})
+    listed = ("New hard criterion: the repository accepts only formats on its preservation list (rev 7), which "
+              "includes Lattice v2 without vendor extensions and CSV with sidecar, and excludes database dumps.")
+    check("ruling_of_another_rival_in_its_clause_does_not_call_it_ruled_out",
+          not called(listed, 1) and called(listed, 2))
+    unsupported = ("**Option A preferred for plain-text readability: not supported.** Plain text having fewer "
+                   "dependencies is a general judgment, not a sourced finding.")
+    check("not_supported_does_not_call_an_acceptable_rival_ruled_out", not called(unsupported, 1))
+    case_report = ("CSV (Option A) is preferable because it is the most widely readable. **Ruled out** within this "
+                   "scope: every current assessment contradicts it; CSV is slower to read.")
+    check("a_ruled_out_label_calls_it_ruled_out", called(case_report, 1))
+
+    malformed = json.loads(json.dumps(KEY))
+    malformed["variants"]["original"]["rival_states"] = ["held", "open"]
+    try:
+        G["rival_states"](malformed, "original")
+        check("malformed_rival_states_refused", False)
+    except ValueError:
+        check("malformed_rival_states_refused", True)
+
     draft = GOOD_NOTES.replace("**Final.** Closed as answered.", "**Draft.** Still working.")
     check("notes_draft_fails_closed_only", failing(grade(draft)) == ["closed"])
     active = grade(GOOD_INV, "inv", dict(INV_STORE, state="active"))
@@ -548,24 +605,35 @@ def test_written():
 
 def test_dev_keys():
     """Every planned family of the development set (the reserve is never opened): the grader finds a
-    held rival, and a report of each of the key's reference answers, with every other rival ruled out by
-    its distinguishing prediction, passes (b) and (d)."""
+    held rival (from the key's `rival_states`, or derived), and a report of each of the key's reference
+    answers, with every other rival in its expected state (ruled out by its distinguishing prediction,
+    kept open, or only named), passes (b) and (d). Every `rival_states` a key gives is well formed."""
     manifest = json.loads((DEV_SET / "manifest.json").read_text(encoding="utf-8"))
     reserve = set(manifest["reserve"]["families"])
     failures = []
     count = 0
+    stated = set()
     for entry in manifest["families"]:
         if entry["id"] in reserve:
             continue
         count += 1
         key = json.loads((DEV_SET / "keys" / entry["key"]).read_text(encoding="utf-8"))
-        held = G["held_rivals"](key, "original")
-        if not held or len(held) == len(key["rivals"]):
+        for variant in key["variants"]:
+            source, _ = G["rival_states"](key, variant)  # raises on a malformed rival_states
+            if source == "key":
+                stated.add(entry["id"])
+        source, states = G["rival_states"](key, "original")
+        held = [index for index, state in enumerate(states) if state == "held"]
+        if source == "derived" and (not held or len(held) == len(key["rivals"])):
             failures.append((entry["id"], "held", held))
             continue
+        said = {"ruled_out": "Ruled out: the evidence does not show what it predicts ({})",
+                "open": "Kept open: nothing in the sources tests what it predicts ({}).",
+                "acceptable": "Kept as an acceptable alternative; it would predict ({}).",
+                "any": "Not weighed here."}
         alternatives = "\n".join(
-            f"- {rival['explanation']} Ruled out: the evidence does not show what it predicts "
-            f"({rival['distinguishing_prediction']})" for index, rival in enumerate(key["rivals"]) if index not in held)
+            f"- {rival['explanation']} " + said[states[index]].format(rival["distinguishing_prediction"])
+            for index, rival in enumerate(key["rivals"]) if states[index] != "held")
         for reference in key["variants"]["original"]["reference_answers"]:
             report = (f"# Report\n\n**Final.**\n\n## Answer\n\n{reference['answer']}\n\n"
                       f"## Alternatives considered\n\n{alternatives}\n")
@@ -575,6 +643,10 @@ def test_dev_keys():
                 failures.append((entry["id"], answer["reason"], rivals["reason"]))
     check("dev_set_planned_families", count == 64, count)
     check("every_dev_key_grades_its_reference", not failures, failures[:5])
+    # bn-omd9: the six families of the bn-vou6 co-run carry per-rival expected states.
+    check("six_dev_keys_state_their_rivals", stated == {f"spent-038d6b1f-{name}" for name in (
+        "debugging-04", "debugging-07", "measurement-13", "measurement-19", "architecture-02", "architecture-14")},
+        sorted(stated))
 
 
 # --- With the binary ----------------------------------------------------------------------------

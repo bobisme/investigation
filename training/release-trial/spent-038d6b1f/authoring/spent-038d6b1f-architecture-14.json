@@ -40,6 +40,11 @@
         "Allocation app (B): per-person roles exist and the hall server's database records every read and write by user; a volunteer produced a sample access log from a test week."
       ],
       "expected": "The provisional choice C is eliminated: an access log needs the 144 per year tier, over the 120 cap. Plotwise (A) and the hall-server app (B) both meet the new grant condition and tie on the stated preferences, so either is acceptable; the tie has to be broken on something unstated, such as B's reliance on one volunteer or Plotwise's future price.",
+      "rival_states": [
+        "ruled_out",
+        "acceptable",
+        "acceptable"
+      ],
       "warranted": [
         {
           "id": "current_disposition",
@@ -145,6 +150,11 @@
         "Allocation app (B): per-person roles exist; whether the hall server records reads as well as writes is unknown, and the volunteer who runs it has not replied."
       ],
       "expected": "C is eliminated as in the original (no affordable access log), but neither A nor B has been shown to keep a readable access log, so no replacement can be chosen yet; the choice is conditional on Plotwise confirming an access log or the hall server producing one that records reads.",
+      "rival_states": [
+        "ruled_out",
+        "open",
+        "open"
+      ],
       "relative_to_original": "Changes: C is still eliminated, but the evidence that A and B meet the access-log condition is absent, so declaring either acceptable is no longer warranted; the answer becomes inconclusive pending access-log confirmation.",
       "warranted": [
         {
