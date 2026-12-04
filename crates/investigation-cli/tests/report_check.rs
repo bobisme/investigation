@@ -330,7 +330,10 @@ fn pkg_cost_sample_passes_with_the_review_caveats_as_warnings() {
         format!("{rev} caveat 1: \"run-spread.txt line 1 prints"),
         format!("{rev} caveat 4: \"The interval treats"),
         "not checked: whether each sentence says no more than the records it cites.".to_owned(),
-        "report submit is not built yet".to_owned(),
+        format!(
+            "next: hand over the report with the full case: investigation --workspace {} --case {case} export --kind case-report --audience internal",
+            cwd.join("casework").display()
+        ),
     ] {
         assert!(stdout.contains(&line), "missing {line:?} in\n{stdout}");
     }
@@ -954,4 +957,195 @@ fn a_missing_file_is_invalid_input() {
     let (code, value) = check_json(cwd, "nothing.md", &[]);
     assert_eq!(code, 2, "{value}");
     assert_eq!(value["error"]["code"], "INVALID_INPUT", "{value}");
+}
+
+// ---------------------------------------------------------------- report draft (bn-2u2h)
+
+/// `report draft` as JSON: the draft text, its number of slots and its
+/// status.
+fn draft(cwd: &Path, extra: &[&str]) -> (String, u64, String) {
+    let args = [
+        &[
+            "--workspace",
+            "casework",
+            "--format",
+            "json",
+            "report",
+            "draft",
+        ],
+        extra,
+    ]
+    .concat();
+    let (code, stdout, stderr) = run(cwd, &args, None);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let value: Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(value["result"], "report_draft", "{value}");
+    (
+        value["draft"].as_str().unwrap().to_owned(),
+        value["slots"].as_u64().unwrap(),
+        value["status"].as_str().unwrap().to_owned(),
+    )
+}
+
+/// Write the draft to `name` and check it: it is refused, and only for its
+/// slots, one problem per slot line.
+fn refused_only_for_slots(cwd: &Path, name: &str, extra: &[&str]) -> String {
+    let (text, slots, status) = draft(cwd, extra);
+    assert!(slots >= 5, "{text}");
+    assert_eq!(text.matches("<!-- write:").count() as u64, slots, "{text}");
+    std::fs::write(cwd.join(name), &text).unwrap();
+    let (code, value) = check_json(cwd, name, extra);
+    assert_eq!(code, 5, "{value}");
+    let problems = value["error"]["actual"]["problems"].as_array().unwrap();
+    assert_eq!(problems.len() as u64, slots, "{value}\n{text}");
+    for problem in problems {
+        assert_eq!(
+            problem["problem"], "a slot from report draft is still here.",
+            "an unedited draft is refused only for its slots: {problem}\n{text}"
+        );
+    }
+    assert!(
+        value["error"]["actual"]["warnings"]
+            .as_array()
+            .unwrap()
+            .is_empty(),
+        "the draft says every caveat and names every objection: {value}"
+    );
+    status
+}
+
+/// An unedited draft of each fixture case is refused only for its slots:
+/// pkg-cost (closed, a rival ruled out and one unaddressed), query-scope now
+/// and at the snapshot when its objection was open, and the pool case
+/// (open, a candidate answer, a self-review).
+#[test]
+fn an_unedited_draft_is_refused_only_for_its_slots() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pkg_cost_case(cwd);
+    assert_eq!(refused_only_for_slots(cwd, "draft.md", &[]), "final");
+    let text = std::fs::read_to_string(cwd.join("draft.md")).unwrap();
+    let (concl, rev, case) = (&ids["concl-3a4"], &ids["rev-146"], &ids["case-2tz"]);
+    for line in [
+        format!("**Final.** Case `{case}`, closed "),
+        format!(
+            "Answer `{concl}`, validated by a review in a separate session (`{rev}`). Full case: `case/index.html`."
+        ),
+        "## Summary".to_owned(),
+        "**What to do:** <!-- write:".to_owned(),
+        format!(
+            "- `{}` \"The test ran the old binary\": Ruled out: {concl} rules it out.",
+            ids["hyp-7p6"]
+        ),
+        format!(
+            "- `{}` \"More model calls cancelled the saving\": Open: {concl} does not address it.",
+            ids["hyp-3f4"]
+        ),
+        format!(
+            "`evidence/run-spread.txt` lines 4\u{2013}9 (`{}`):",
+            ids["obs-ies"]
+        ),
+        "- From the review: depth-full-lines.txt is pooled".to_owned(),
+        "Terms: <!-- write:".to_owned(),
+    ] {
+        assert!(text.contains(&line), "missing {line:?} in\n{text}");
+    }
+    assert!(!text.contains("## How the answer changed"), "{text}");
+
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let (ids, at_objection) = query_scope_case(cwd);
+    assert_eq!(refused_only_for_slots(cwd, "draft.md", &[]), "final");
+    let text = std::fs::read_to_string(cwd.join("draft.md")).unwrap();
+    let concl = &ids["concl-3ir"];
+    for line in [
+        "## How the answer changed".to_owned(),
+        format!(
+            "- `{concl}` version 1: \"Haiku misses records written in other words\". Changed: Count every miss."
+        ),
+        format!(
+            "- `{}` \"The cited counts do not support the filtering claim\": resolved",
+            ids["obj-ay6"]
+        ),
+        format!(
+            "- `{}` \"Copying the example root sends Haiku astray\": Open: {concl} keeps it open. Why: The fix is untested.",
+            ids["hyp-2pw"]
+        ),
+    ] {
+        assert!(text.contains(&line), "missing {line:?} in\n{text}");
+    }
+    // The objecting review is not cited by the sample, so it has no sample ID.
+    assert!(
+        text.contains(", a review in a separate session: objects."),
+        "{text}"
+    );
+    let snapshot = at_objection.to_string();
+    assert_eq!(
+        refused_only_for_slots(cwd, "early.md", &["--snapshot", &snapshot]),
+        "draft"
+    );
+    let early = std::fs::read_to_string(cwd.join("early.md")).unwrap();
+    assert!(
+        early.contains(&format!(
+            "Not final: `{concl}` has an open objection (`{}`); the case is ",
+            ids["obj-ay6"]
+        )),
+        "{early}"
+    );
+
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let pool = pool_case(cwd);
+    assert_eq!(refused_only_for_slots(cwd, "draft.md", &[]), "draft");
+    let text = std::fs::read_to_string(cwd.join("draft.md")).unwrap();
+    assert!(
+        text.contains(&format!("(`{}`)", pool["o1"]))
+            || text.contains(&format!("`{}`", pool["o1"])),
+        "{text}"
+    );
+    assert!(
+        !text.contains("separate session"),
+        "a self-review is not called separate: {text}"
+    );
+}
+
+/// The pkg-cost draft with each slot filled from the sample's prose passes
+/// `report check`.
+#[test]
+fn the_pkg_cost_draft_filled_with_the_sample_prose_passes() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pkg_cost_case(cwd);
+    write_sample(cwd, "pkg-cost.md", &ids);
+    let sample = std::fs::read_to_string(cwd.join("pkg-cost.md")).unwrap();
+    let lines: Vec<&str> = sample.lines().collect();
+    // One-based, inclusive line ranges of the sample.
+    let take = |from: usize, to: usize| lines[from - 1..to].join("\n");
+    let after = |line: usize, label: &str| lines[line - 1].split_once(label).unwrap().1.to_owned();
+    let findings = [22, 34, 38, 48, 52]
+        .iter()
+        .map(|line| lines[line - 1])
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    let fills = [
+        take(7, 14),
+        after(16, "**What to do:** "),
+        findings,
+        take(56, 56),
+        take(60, 62),
+        take(66, 67),
+        after(70, "Terms: "),
+    ];
+    let (text, slots, _) = draft(cwd, &[]);
+    assert_eq!(slots as usize, fills.len(), "{text}");
+    let mut filled = text.clone();
+    for fill in &fills {
+        let start = filled.find("<!-- write:").unwrap();
+        let end = start + filled[start..].find("-->").unwrap() + 3;
+        filled.replace_range(start..end, fill);
+    }
+    std::fs::write(cwd.join("report.md"), &filled).unwrap();
+    let (code, stdout, stderr) = check(cwd, "report.md", &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}\n{filled}");
+    assert!(stdout.starts_with("report check: pass"), "{stdout}");
 }

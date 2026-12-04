@@ -5,7 +5,7 @@ Tools: `bones`, `maw`
 
 <!-- Add project-specific context below: architecture, conventions, key files, etc. -->
 
-Eval diagnoses and other real investigations in this repository are run in `investigation`, and the write-up is its `report` output.
+Eval diagnoses and other real investigations in this repository are run in `investigation`, and the write-up is a report the agent writes from `investigation report draft` and that passes `investigation report check`.
 
 <!-- edict:managed-start -->## Edict Workflow
 

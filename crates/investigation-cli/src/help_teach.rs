@@ -181,6 +181,7 @@ const TEACH: &[Teach] = &[
     t!(&["show"], ["investigation --workspace ./casework show <ID>"], "investigation --workspace ./casework explain <ID>"),
     t!(&["brief"], [], "investigation --workspace ./casework next"),
     t!(&["explain"], [], "investigation --workspace ./casework next"),
+    t!(&["report", "draft"], ["investigation --workspace ./casework report draft > report.md", "investigation --workspace ./casework report draft --audience public > report.md"], "investigation --workspace ./casework report check report.md"),
     t!(&["report", "check"], ["investigation --workspace ./casework report check report.md", "investigation --workspace ./casework report check report.md --audience public"], "investigation --workspace ./casework next"),
     t!(&["review"], ["investigation --workspace ./casework review packet <CONCL_ID>", "investigation --workspace ./casework review retrospective --draft"], "investigation --workspace ./casework brief"),
     t!(&["review", "packet"], [], "investigation --workspace ./casework record --input review.json"),

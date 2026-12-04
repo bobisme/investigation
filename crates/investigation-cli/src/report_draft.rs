@@ -1,0 +1,775 @@
+//! `report draft` (ADR 0035 item 5; bn-2u2h): print the material of a
+//! written report, in the shape of ADR 0035 item 2, filled from the case.
+//!
+//! The draft gives the status line with the true state, each conclusion
+//! statement, the supporting observations of each confirmed explanation
+//! with the one or two shortest line quotes already in citation form, each
+//! rival with its state words and the evidence that decided it, each caveat
+//! of a conclusion and of its validating review, the objections and
+//! revisions for "How the answer changed", and the `Full case:` line. Every
+//! place where the agent must write in its own words is a
+//! `<!-- write: … -->` slot, which `report check` refuses. A draft is a list
+//! of material, not a report.
+//!
+//! It reads the case with the rules `report check` uses (the same rivals,
+//! the same blockers of "Final.", the same source bytes and audience), so an
+//! unedited draft is refused only for its slots.
+
+use std::{collections::BTreeSet, fmt::Write as _};
+
+use investigation_core::{
+    classification::{Classifier, Field},
+    identity::{Id, Kind},
+    state::Record,
+    wire::{Digest, ErrorCode, Failure},
+};
+use investigation_render::{
+    Audience,
+    export::{ExportSnapshot, Pin},
+};
+use investigation_store::Store;
+use investigation_view::account::{self, Explanation, Reasoning};
+use serde_json::json;
+
+use crate::{
+    Global, Output,
+    export::AudienceArg,
+    report_check::{
+        Blocker, QUOTE_CHARS, QUOTE_LINES, RivalState, final_blockers, inactive, retained_text,
+        rivals, source_lines, strict_policy, strings,
+    },
+    selection::{select_case, workspace_argv},
+    snapshot::SnapshotArgs,
+};
+
+/// Quotes per confirmed explanation (ADR 0035 item 5: "the one or two
+/// shortest").
+const QUOTES_PER_EXPLANATION: usize = 2;
+
+#[derive(clap::Args)]
+pub(crate) struct Args {
+    /// Who the report is for: records withheld from this audience are left out.
+    #[arg(long, value_enum, value_name = "AUDIENCE", default_value = "internal")]
+    audience: AudienceArg,
+    #[command(flatten)]
+    snapshot: SnapshotArgs,
+}
+
+/// `report draft --help` text after the options.
+pub(crate) const AFTER_HELP: &str = "\
+Prints the material of a report you write for the person you answer to,
+filled from the case: the status line with the case's true state, each
+answer, the observations behind each confirmed explanation with the shortest
+quotes already in citation form, each rival with the words for its state and
+what decided it, the caveats, the objections and revisions, and the Full case
+line. Each <!-- write: ... --> slot marks text you write in your own words,
+in short, plain sentences: one idea per sentence, active voice, common words.
+Keep only the quotes that make each point, remove each slot, then run report
+check on the file. On an unedited draft, report check refuses only the
+slots. Nothing is written into the workspace.";
+
+/// Record text made safe to print in the draft: on one line, with no
+/// backtick (which would make a word a citation or a code span) and no
+/// HTML comment opener (which could read as a slot).
+fn plain(text: &str) -> String {
+    text.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .replace('`', "'")
+        .replace("<!--", "< !--")
+}
+
+fn slot(what: &str) -> String {
+    format!("<!-- write: {what} -->")
+}
+
+/// The words for how a review was isolated, safe beside its ID: a
+/// same-session review is never called independent or separate.
+fn isolation_words(review: &Record) -> &'static str {
+    match review.body["context_isolation"].as_str() {
+        Some("same_session_self_review") => "a self-review in the same session",
+        Some("fresh_context_unblinded" | "fresh_context_blinded") => {
+            "a review in a separate session"
+        }
+        Some("external_evidence_backed") => "a review backed by external evidence",
+        _ => "a review",
+    }
+}
+
+/// One quote ready to print: the citation line and the fenced block.
+struct QuoteText {
+    observation: String,
+    chars: usize,
+    text: String,
+}
+
+/// The fence for `lines`: longer than any run of backticks in them.
+fn fence(lines: &[&str]) -> String {
+    let longest = lines
+        .iter()
+        .flat_map(|line| line.split(|c| c != '`').map(str::len))
+        .max()
+        .unwrap_or(0);
+    "`".repeat((longest + 1).max(3))
+}
+
+fn ids(list: &[String]) -> String {
+    list.iter()
+        .map(|id| format!("`{id}`"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Output, Failure> {
+    let case = select_case(store, global.case.as_deref())?;
+    let audience = args.audience.audience();
+    let head_hash = args
+        .snapshot
+        .head_hash
+        .as_deref()
+        .map(str::parse::<Digest>)
+        .transpose()
+        .map_err(|error| Failure::new(ErrorCode::InvalidInput, error).at("--head-hash"))?;
+    let pin = Pin {
+        sequence: args.snapshot.snapshot,
+        head_hash,
+    };
+    let snapshot = ExportSnapshot::read(store, case, &pin)?;
+    let state = snapshot.case().state();
+    let head = snapshot.case().head().clone();
+    let classifier = Classifier::new(snapshot.today().unwrap_or(state));
+    let policy = strict_policy(audience);
+    let visible = |record: &Record, field: Field| classifier.may_show(record, field, &policy);
+    let records: Vec<(String, &Record)> = state
+        .records()
+        .filter(|record| record.header.case_id == case)
+        .map(|record| (record.header.id.to_string(), record))
+        .collect();
+    let shown_records: Vec<(String, &Record)> = records
+        .iter()
+        .filter(|(_, record)| visible(record, Field::Identity))
+        .map(|(id, record)| (id.clone(), *record))
+        .collect();
+    // A record the draft may cite: of this case and visible.
+    let cite = |id: &str| -> Option<&Record> {
+        let parsed: Id = id.parse().ok()?;
+        state
+            .current(parsed)
+            .filter(|record| record.header.case_id == case)
+            .filter(|record| visible(record, Field::Identity))
+    };
+    // Its text, when the audience may read it.
+    let text_of = |record: &Record, key: &str| -> Option<String> {
+        visible(record, Field::Content)
+            .then(|| record.body[key].as_str().map(plain))
+            .flatten()
+            .filter(|text| !text.is_empty())
+    };
+    let case_record = state.current(case);
+    let case_visible = case_record.is_some_and(|record| visible(record, Field::Identity));
+    let conclusions: Vec<&Record> = records
+        .iter()
+        .filter(|(_, record)| record.header.id.kind() == Kind::Conclusion)
+        .filter(|(_, record)| !inactive(&record.body))
+        .filter(|(_, record)| visible(record, Field::Identity))
+        .map(|(_, record)| *record)
+        .collect();
+    let blockers = final_blockers(state, case, &conclusions, &records);
+    let final_ = blockers.is_empty() && !conclusions.is_empty();
+    let account_records =
+        account::Records::new(records.iter().map(|(id, record)| account::Record {
+            id,
+            revision: record.header.revision.0,
+            body: &record.body,
+            visible: classifier.may_show(record, Field::Title, &policy),
+        }));
+    let mut slots = 0;
+    let mut slot = |what: &str| {
+        slots += 1;
+        slot(what)
+    };
+
+    let mut out = String::new();
+    let title = case_record
+        .filter(|record| visible(record, Field::Title))
+        .and_then(|record| record.body["title"].as_str().map(plain))
+        .unwrap_or_else(|| "Report".to_owned());
+    let _ = writeln!(out, "# {title}\n");
+
+    // The status line, with the true state.
+    let case_words = if case_visible {
+        format!("Case `{case}`")
+    } else {
+        "The case".to_owned()
+    };
+    let lifecycle = case_record
+        .and_then(|record| record.body["lifecycle"].as_str())
+        .unwrap_or("open");
+    let answer_words: Vec<String> = conclusions
+        .iter()
+        .map(|record| {
+            let id = record.header.id;
+            if record.body["status"] == "validated" {
+                let review = record.body["review_ref"]["id"].as_str().and_then(cite);
+                match review {
+                    Some(review) => format!(
+                        "`{id}`, validated by {} (`{}`)",
+                        isolation_words(review),
+                        review.header.id
+                    ),
+                    None => format!("`{id}`, validated"),
+                }
+            } else {
+                format!(
+                    "`{id}`, {}",
+                    record.body["status"].as_str().unwrap_or("recorded")
+                )
+            }
+        })
+        .collect();
+    let answers = match answer_words.len() {
+        0 => "No answer is recorded yet.".to_owned(),
+        1 => format!("Answer {}.", answer_words[0]),
+        _ => format!("Answers {}.", answer_words.join("; ")),
+    };
+    if final_ {
+        let day = case_record
+            .filter(|_| audience != Audience::Public)
+            .map(|record| {
+                let time = record.header.recorded_at.to_string();
+                format!(", closed {}", time.chars().take(10).collect::<String>())
+            })
+            .unwrap_or_else(|| ", closed".to_owned());
+        let _ = writeln!(
+            out,
+            "**Final.** {case_words}{day}. {answers} Full case: `case/index.html`.\n"
+        );
+    } else {
+        let reasons: Vec<String> = blockers
+            .iter()
+            .map(|blocker| match blocker {
+                Blocker::Objection {
+                    conclusion,
+                    objections,
+                } => format!("`{conclusion}` has an open objection ({})", ids(objections)),
+                Blocker::NeedsReview(conclusion) => format!("`{conclusion}` needs review"),
+                Blocker::NotValidated { conclusion, status } => {
+                    format!("`{conclusion}` is {status}, not validated")
+                }
+                Blocker::NotClosed => format!("the case is {lifecycle}, not closed"),
+            })
+            .collect();
+        let reasons = if conclusions.is_empty() {
+            "no answer is recorded".to_owned()
+        } else {
+            reasons.join("; ")
+        };
+        let _ = writeln!(
+            out,
+            "**Draft.** {case_words}, {lifecycle}. {answers} Not final: {reasons}. Full case: `case/index.html`.\n"
+        );
+    }
+
+    let _ = writeln!(out, "## Summary\n");
+    let _ = writeln!(
+        out,
+        "{}\n",
+        slot(
+            "the answer in one or two sentences, then the two or three things the reader must know"
+        )
+    );
+    let _ = writeln!(
+        out,
+        "**What to do:** {}\n",
+        slot("what the reader should do next")
+    );
+
+    // Findings: one per current conclusion.
+    let _ = writeln!(out, "## Findings\n");
+    let mut caveats: Vec<String> = Vec::new();
+    let mut review_caveats: Vec<String> = Vec::new();
+    let mut would_change: Vec<String> = Vec::new();
+    let mut all_rivals = Vec::new();
+    let mut history: Vec<String> = Vec::new();
+    for (index, record) in conclusions.iter().enumerate() {
+        let id = record.header.id.to_string();
+        let statement = text_of(record, "statement").unwrap_or_else(|| "(withheld)".to_owned());
+        let _ = writeln!(out, "### {}. {statement}\n", index + 1);
+        let _ = writeln!(
+            out,
+            "{}\n",
+            slot(
+                "this finding in short, plain sentences; keep only the quotes that make its point"
+            )
+        );
+        let scope = text_of(record, "scope")
+            .map(|scope| format!(" Scope: {scope}."))
+            .unwrap_or_default();
+        let _ = writeln!(out, "Answer `{id}`: \"{statement}\".{scope}\n");
+        let account = account_records.account(&id);
+        let mut quoted: BTreeSet<String> = BTreeSet::new();
+        let mut quotes: Vec<QuoteText> = Vec::new();
+        if let Some(account) = &account {
+            for explanation in &account.confirmed {
+                let Some(hypothesis) = cite(&explanation.id) else {
+                    continue;
+                };
+                let _ = writeln!(
+                    out,
+                    "- Confirmed: `{}` \"{}\".",
+                    explanation.id,
+                    text_of(hypothesis, "statement").unwrap_or_default()
+                );
+                for reasoning in &explanation.support {
+                    let _ = writeln!(out, "  - {}", reasoning_line("Because", reasoning, &cite));
+                }
+                let mut candidates: Vec<QuoteText> = explanation
+                    .support
+                    .iter()
+                    .flat_map(|reasoning| reasoning.evidence.iter())
+                    .filter(|evidence| !quoted.contains(*evidence))
+                    .filter_map(|evidence| {
+                        quote(store, state, &snapshot, evidence, &cite, &visible)
+                    })
+                    .collect();
+                candidates.sort_by_key(|quote| quote.chars);
+                candidates.dedup_by(|a, b| a.observation == b.observation);
+                for candidate in candidates.into_iter().take(QUOTES_PER_EXPLANATION) {
+                    quoted.insert(candidate.observation.clone());
+                    quotes.push(candidate);
+                }
+            }
+            would_change.extend(account.would_change.iter().map(|item| plain(&item.text)));
+            for rival in rivals(account, &shown_records) {
+                if !all_rivals
+                    .iter()
+                    .any(|known: &crate::report_check::Rival| known.id == rival.id)
+                {
+                    all_rivals.push(rival);
+                }
+            }
+        }
+        let support: Vec<String> = record.body["support_refs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|reference| reference["id"].as_str())
+            .filter(|id| cite(id).is_some())
+            .map(str::to_owned)
+            .collect();
+        if !support.is_empty() {
+            let _ = writeln!(out, "- Rests on: {}.", ids(&support));
+        }
+        if account
+            .as_ref()
+            .is_none_or(|account| account.confirmed.is_empty())
+        {
+            // No confirmed explanation: the shortest quotes of what the
+            // answer rests on.
+            let mut candidates: Vec<QuoteText> = support
+                .iter()
+                .filter_map(|evidence| quote(store, state, &snapshot, evidence, &cite, &visible))
+                .collect();
+            candidates.sort_by_key(|quote| quote.chars);
+            quotes.extend(candidates.into_iter().take(QUOTES_PER_EXPLANATION));
+        }
+        out.push('\n');
+        for quote in &quotes {
+            let _ = writeln!(out, "{}", quote.text);
+        }
+        if visible(record, Field::Content) {
+            caveats.extend(strings(&record.body["caveats"]).iter().map(|c| plain(c)));
+            would_change.extend(
+                strings(&record.body["would_change"])
+                    .iter()
+                    .map(|c| plain(c)),
+            );
+        }
+        if let Some(review) = record.body["review_ref"]["id"].as_str().and_then(cite)
+            && visible(review, Field::Content)
+        {
+            review_caveats.extend(strings(&review.body["caveats"]).iter().map(|c| plain(c)));
+        }
+        history.extend(changes(state, record, &records, &cite, &text_of));
+    }
+    if conclusions.is_empty() {
+        let _ = writeln!(out, "{}\n", slot("what the case found so far"));
+    }
+
+    // What else we considered: each rival with its state words.
+    if !all_rivals.is_empty() {
+        let _ = writeln!(out, "## What else we considered\n");
+        let _ = writeln!(
+            out,
+            "{}\n",
+            slot("each rival in plain words, with what decided it")
+        );
+        for rival in &all_rivals {
+            let record = cite(&rival.id);
+            let statement = record
+                .and_then(|record| text_of(record, "statement"))
+                .unwrap_or_default();
+            let words = match rival.state {
+                RivalState::RuledOut => "Ruled out",
+                RivalState::Open => "Open",
+                RivalState::SetAside => "Set aside",
+            };
+            let why = rival.why.trim_start_matches("still open; ");
+            let mut line = format!("- `{}` \"{statement}\": {words}: {}.", rival.id, plain(why));
+            let explanation = account_records
+                .account(&rival.conclusion)
+                .and_then(|account| {
+                    account
+                        .ruled_out
+                        .into_iter()
+                        .chain(account.kept_open)
+                        .chain(account.named_against)
+                        .chain(account.unaddressed)
+                        .find(|explanation| explanation.id == rival.id)
+                });
+            if let Some(explanation) = &explanation {
+                line.push_str(&decided(explanation, &cite));
+            } else if let Some(record) = record
+                && let Some(reason) = record.body["disposition"]["reason"]
+                    .as_str()
+                    .or_else(|| record.body["disposition_reason"].as_str())
+            {
+                let _ = write!(line, " {}.", plain(reason));
+            }
+            let _ = writeln!(out, "{line}");
+        }
+        out.push('\n');
+    }
+
+    // Superseded and retracted answers.
+    for (id, record) in &shown_records {
+        if record.header.id.kind() == Kind::Conclusion
+            && matches!(
+                record.body["status"].as_str(),
+                Some("superseded" | "retracted")
+            )
+        {
+            let statement = text_of(record, "statement").unwrap_or_default();
+            let how = match record.body["successor_ref"]["id"].as_str().and_then(cite) {
+                Some(successor) => format!("superseded by `{}`", successor.header.id),
+                None => record.body["status"]
+                    .as_str()
+                    .unwrap_or("withdrawn")
+                    .to_owned(),
+            };
+            let reason = text_of(record, "change_reason")
+                .map(|reason| format!(": {reason}"))
+                .unwrap_or_default();
+            history.push(format!("- `{id}` \"{statement}\": {how}{reason}."));
+        }
+    }
+    if !history.is_empty() {
+        let _ = writeln!(out, "## How the answer changed\n");
+        let _ = writeln!(
+            out,
+            "{}\n",
+            slot("one line per version: what it said, and what changed it")
+        );
+        for line in &history {
+            let _ = writeln!(out, "{line}");
+        }
+        out.push('\n');
+    }
+
+    let _ = writeln!(out, "## Limits\n");
+    let _ = writeln!(
+        out,
+        "{}\n",
+        slot("the limits in plain words; say or deal with each caveat below")
+    );
+    for caveat in &caveats {
+        let _ = writeln!(out, "- {caveat}");
+    }
+    for caveat in &review_caveats {
+        let _ = writeln!(out, "- From the review: {caveat}");
+    }
+    if !caveats.is_empty() || !review_caveats.is_empty() {
+        out.push('\n');
+    }
+
+    let _ = writeln!(out, "## What would change this\n");
+    let _ = writeln!(
+        out,
+        "{}\n",
+        slot("what evidence would change the answer, in plain words")
+    );
+    let mut seen = BTreeSet::new();
+    for item in would_change
+        .iter()
+        .filter(|item| seen.insert((*item).clone()))
+    {
+        let _ = writeln!(out, "- {item}");
+    }
+    if !seen.is_empty() {
+        out.push('\n');
+    }
+    let _ = writeln!(out, "---");
+    let _ = writeln!(
+        out,
+        "Terms: {}",
+        slot("define each word a reader outside the project would not know")
+    );
+
+    let mut prefix = workspace_argv(store.workspace());
+    prefix.extend(["--case".into(), case.to_string()]);
+    let mut check = prefix;
+    check.extend([
+        "report".to_owned(),
+        "check".to_owned(),
+        "report.md".to_owned(),
+        "--audience".to_owned(),
+        audience.as_str().to_owned(),
+    ]);
+    let value = json!({
+        "case": case.to_string(),
+        "snapshot": {"sequence": head.sequence, "head_hash": head.head_hash.to_string()},
+        "audience": audience.as_str(),
+        "status": if final_ { "final" } else { "draft" },
+        "slots": slots,
+        "draft": out,
+    });
+    let mut output = Output::success("report_draft", value, out.trim_end().to_owned());
+    output.set_field("next", json!([{"kind": "local_read", "argv": check}]));
+    Ok(output)
+}
+
+/// "Because (`assess-1`): REASON; evidence `obs-1`, `obs-2`."
+fn reasoning_line<'a>(
+    lead: &str,
+    reasoning: &Reasoning,
+    cite: &impl Fn(&str) -> Option<&'a Record>,
+) -> String {
+    let assessment = if cite(&reasoning.assessment).is_some() {
+        format!(" (`{}`)", reasoning.assessment)
+    } else {
+        String::new()
+    };
+    let evidence: Vec<String> = reasoning
+        .evidence
+        .iter()
+        .filter(|id| cite(id).is_some())
+        .cloned()
+        .collect();
+    let evidence = if evidence.is_empty() {
+        String::new()
+    } else {
+        format!("; evidence {}", ids(&evidence))
+    };
+    format!(
+        "{lead}{assessment}: {}{evidence}.",
+        plain(&reasoning.reason)
+    )
+}
+
+/// What decided a rival: its disposition, its kept-open reason and the
+/// assessments against it, on the same line.
+fn decided<'a>(explanation: &Explanation, cite: &impl Fn(&str) -> Option<&'a Record>) -> String {
+    let mut out = String::new();
+    if let Some(disposition) = &explanation.disposition {
+        let evidence: Vec<String> = disposition
+            .evidence
+            .iter()
+            .filter(|id| cite(id).is_some())
+            .cloned()
+            .collect();
+        let _ = write!(out, " Disposed: {}", plain(&disposition.reason));
+        if !evidence.is_empty() {
+            let _ = write!(out, " (evidence {})", ids(&evidence));
+        }
+        out.push('.');
+    }
+    if let Some(reason) = &explanation.open_reason {
+        let _ = write!(out, " Why: {}.", plain(reason));
+    }
+    for reasoning in &explanation.against {
+        let _ = write!(out, " {}", reasoning_line("Against it", reasoning, cite));
+    }
+    out
+}
+
+/// The "How the answer changed" lines of one conclusion: each version of
+/// its statement and what changed it, each review of it and each
+/// objection to it. Empty when no review objected, no objection was raised
+/// and the statement never changed.
+fn changes<'a>(
+    state: &'a investigation_core::state::State,
+    record: &Record,
+    records: &[(String, &'a Record)],
+    cite: &impl Fn(&str) -> Option<&'a Record>,
+    text_of: &impl Fn(&Record, &str) -> Option<String>,
+) -> Vec<String> {
+    let id = record.header.id.to_string();
+    let mut lines = Vec::new();
+    // Versions: the revisions where the statement changed, each with the
+    // reason the next one gave.
+    let mut versions: Vec<(String, Option<String>)> = Vec::new();
+    for revision in state.history(record.header.id) {
+        let Some(statement) = text_of(revision, "statement") else {
+            continue;
+        };
+        match versions.last_mut() {
+            Some((last, _)) if *last == statement => {}
+            Some((_, why)) => {
+                *why = text_of(revision, "change_reason");
+                versions.push((statement, None));
+            }
+            None => versions.push((statement, None)),
+        }
+    }
+    if versions.len() > 1 {
+        let count = versions.len();
+        for (index, (statement, why)) in versions.iter().enumerate() {
+            let after = if index + 1 == count {
+                " This is the current answer.".to_owned()
+            } else {
+                why.as_ref()
+                    .map(|why| format!(" Changed: {why}."))
+                    .unwrap_or_default()
+            };
+            lines.push(format!(
+                "- `{id}` version {}: \"{statement}\".{after}",
+                index + 1
+            ));
+        }
+    }
+    let about = |kind: Kind| -> Vec<&(String, &Record)> {
+        records
+            .iter()
+            .filter(|(other, _)| cite(other).is_some())
+            .filter(|(_, other)| {
+                other.header.id.kind() == kind && other.body["subject_ref"]["id"] == id.as_str()
+            })
+            .collect()
+    };
+    let reviews = about(Kind::Review);
+    let objections = about(Kind::Objection);
+    for (review_id, review) in &reviews {
+        let verdict = review.body["verdict"].as_str().unwrap_or("recorded");
+        let validated = record.body["review_ref"]["id"] == review_id.as_str();
+        lines.push(format!(
+            "- `{review_id}`, {}: {verdict}{}.",
+            isolation_words(review),
+            if validated {
+                "; it validated the answer"
+            } else {
+                ""
+            }
+        ));
+    }
+    for (objection_id, objection) in &objections {
+        let statement = text_of(objection, "statement").unwrap_or_default();
+        let status = objection.body["status"].as_str().unwrap_or("open");
+        let settled = text_of(objection, "resolution_reason")
+            .map(|reason| format!(": {reason}"))
+            .unwrap_or_default();
+        lines.push(format!(
+            "- `{objection_id}` \"{statement}\": {status}{settled}."
+        ));
+    }
+    let objected = !objections.is_empty()
+        || reviews
+            .iter()
+            .any(|(_, review)| review.body["verdict"] != "supports");
+    if objected || versions.len() > 1 || reviews.len() > 1 {
+        lines
+    } else {
+        Vec::new()
+    }
+}
+
+/// The shortest quote of one observation's first line passage, in
+/// citation form, when its source bytes are retained and visible and it
+/// fits the check's quote limits.
+fn quote<'a>(
+    store: &Store,
+    state: &investigation_core::state::State,
+    snapshot: &ExportSnapshot,
+    observation: &str,
+    cite: &impl Fn(&str) -> Option<&'a Record>,
+    visible: &impl Fn(&Record, Field) -> bool,
+) -> Option<QuoteText> {
+    let record = cite(observation)?;
+    if record.header.id.kind() != Kind::Observation
+        || !visible(record, Field::Content)
+        || inactive(&record.body)
+        || record.body["validity"].as_str().unwrap_or("unknown") != "valid"
+    {
+        return None;
+    }
+    let citation = snapshot
+        .citations()
+        .get(&record.header.id)?
+        .iter()
+        .find(|citation| citation.lines.is_some())?;
+    let span = citation.lines?;
+    let name = citation.source.as_ref()?.name.clone();
+    let source_visible = citation
+        .source
+        .as_ref()
+        .and_then(|source| source.id.parse::<Id>().ok())
+        .and_then(|id| state.current(id))
+        .is_none_or(|source| visible(source, Field::Content));
+    let artifact = citation
+        .artifact
+        .as_deref()
+        .and_then(|id| id.parse::<Id>().ok())
+        .and_then(|id| state.current(id));
+    if name.contains('`')
+        || !source_visible
+        || artifact.is_some_and(|artifact| !visible(artifact, Field::Content))
+    {
+        return None;
+    }
+    let text = retained_text(store, artifact)?;
+    let lines = source_lines(&text, span.start, span.end);
+    let wanted = usize::try_from(span.end - span.start + 1).ok()?;
+    let chars: usize = lines.iter().map(|line| line.chars().count()).sum();
+    if lines.len() != wanted
+        || lines.len() > QUOTE_LINES
+        || chars > QUOTE_CHARS
+        || lines.iter().any(|line| line.contains("<!-- write:"))
+    {
+        return None;
+    }
+    let label = if span.start == span.end {
+        format!("line {}", span.start)
+    } else {
+        format!("lines {}\u{2013}{}", span.start, span.end)
+    };
+    let fence = fence(&lines);
+    let mut out = format!("`{name}` {label} (`{observation}`):\n{fence}text\n");
+    for line in &lines {
+        out.push_str(line);
+        out.push('\n');
+    }
+    let _ = writeln!(out, "{fence}");
+    Some(QuoteText {
+        observation: observation.to_owned(),
+        chars,
+        text: out,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn record_text_cannot_cite_or_open_a_slot() {
+        assert_eq!(
+            plain("Rules out `hyp-1`\n  and <!-- write: x -->"),
+            "Rules out 'hyp-1' and < !-- write: x -->"
+        );
+    }
+
+    #[test]
+    fn a_fence_is_longer_than_any_backtick_run() {
+        assert_eq!(fence(&["plain"]), "```");
+        assert_eq!(fence(&["a ```` b"]), "`````");
+    }
+}

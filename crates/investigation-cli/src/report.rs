@@ -54,9 +54,13 @@ pub(crate) enum KindArg {
     Decision,
 }
 
-/// `report check` (bn-1fr8); `report` alone prints the generated report.
+/// `report draft` (bn-2u2h) and `report check` (bn-1fr8); `report` alone
+/// prints the generated report.
 #[derive(clap::Subcommand)]
 pub(crate) enum Command {
+    /// Print the material of a report you write: status, answers, quotes, rivals, caveats and slots.
+    #[command(after_help = crate::report_draft::AFTER_HELP)]
+    Draft(crate::report_draft::Args),
     /// Check a report you wrote against the case: citations, quotes, status, answers and rivals.
     #[command(after_help = crate::report_check::AFTER_HELP)]
     Check(crate::report_check::Args),
@@ -189,8 +193,10 @@ pub(crate) fn run(
     args: Args,
     format: Format,
 ) -> Result<Output, Failure> {
-    if let Some(Command::Check(check)) = args.command {
-        return crate::report_check::run(store, global, check);
+    match args.command {
+        Some(Command::Check(check)) => return crate::report_check::run(store, global, check),
+        Some(Command::Draft(draft)) => return crate::report_draft::run(store, global, draft),
+        None => {}
     }
     let case = select_case(store, global.case.as_deref())?;
     let mut prefix = workspace_argv(store.workspace());

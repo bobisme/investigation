@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v17 -->
+<!-- inv.agent-instructions.v18 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -77,10 +77,25 @@ Main loop (not a mandatory sequence):
    or record IDs; the same transaction can close the case. Never invent a
    failure. A small or abandoned case can waive it with a reason.
 10. Finish: follow `investigation next` until the case closes, or say what
-    is still left. Then run `investigation report` and give its output to the
-    person you answer to: a Draft or a Final, never withheld because the case
-    is not closed. `investigation brief` is only for handing the case to
-    another agent or a reviewer.
+    is still left. Then write the report for the person you answer to: a
+    Draft or a Final, never withheld because the case is not closed.
+    `investigation report draft > report.md` prints the material from the
+    case, with a `<!-- write: ... -->` slot wherever you must write. Write
+    each slot in short, plain sentences (ASD-STE100 style: one idea per
+    sentence, active voice, common words, one word for one thing), keep
+    only the quotes that make each point, and remove the slots. Then run
+    `investigation report check report.md` and fix each problem it names.
+    `investigation brief` is only for handing the case to another agent or
+    a reviewer.
+
+The report's shape: a title that asks the question; the status line
+("**Final.**" or "**Draft.**", the case ID, each answer's conclusion ID and
+the review that validated it); Summary, ending with "**What to do:**";
+Findings, one numbered heading per claim with only the quotes that make its
+point; What else we considered, each rival with its state (ruled out, open,
+set aside) and what decided it; How the answer changed, only after an
+objection or a revision; Limits; What would change this; a Terms line. Cite
+a record by its ID in backticks, and quote source lines as the draft does.
 
 What to record: the observations that decide the question, each with its
 caveats (`--caveat TEXT`, repeatable), and `--validity unknown` or
@@ -121,8 +136,9 @@ written together; a refused line, and any line that names its item, is listed
 with its repair and is not written. Resend only those lines: the written
 items keep their labels. The receipt lists the ID of each item and ends
 with the case's state: counts, open questions and conclusions, so no brief,
-next or show is needed after it. When you finish, run `investigation report`
-(`--out FILE` saves it). Run `investigation brief` only to hand off to
+next or show is needed after it. When you finish, write the report from
+`investigation report draft > report.md` and check it with
+`investigation report check report.md`. Run `investigation brief` only to hand off to
 another agent or a reviewer; `investigation brief > FILE` saves it as a
 handoff or review file, in the same command as the last batch. `start` prints the batch
 form, so you can record right after it.

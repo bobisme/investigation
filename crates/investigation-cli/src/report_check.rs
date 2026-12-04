@@ -33,7 +33,7 @@ use investigation_core::{
     evidence::ArtifactBody,
     freshness::{Freshness, FreshnessIndex},
     identity::{Id, Kind},
-    state::Record,
+    state::{Record, State},
     wire::{Digest, ErrorCode, Failure},
 };
 use investigation_render::export::{ExportSnapshot, Pin};
@@ -49,9 +49,9 @@ use crate::{
 };
 
 /// A quote longer than this many lines warns (ADR 0028 item 6's limit).
-const QUOTE_LINES: usize = 12;
+pub(crate) const QUOTE_LINES: usize = 12;
 /// A quote longer than this many characters warns.
-const QUOTE_CHARS: usize = 1200;
+pub(crate) const QUOTE_CHARS: usize = 1200;
 /// A body longer than this many lines before `Terms` warns.
 const BODY_LINES: usize = 120;
 
@@ -425,14 +425,14 @@ struct Warning {
 
 /// The state words a rival needs.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum RivalState {
+pub(crate) enum RivalState {
     RuledOut,
     Open,
     SetAside,
 }
 
 impl RivalState {
-    const fn words(self) -> &'static str {
+    pub(crate) const fn words(self) -> &'static str {
         match self {
             Self::RuledOut => "ruled out",
             Self::Open => "open",
@@ -441,20 +441,20 @@ impl RivalState {
     }
 }
 
-struct Rival {
-    conclusion: String,
-    id: String,
-    state: RivalState,
+pub(crate) struct Rival {
+    pub(crate) conclusion: String,
+    pub(crate) id: String,
+    pub(crate) state: RivalState,
     /// Why the case says so, in a few words.
-    why: String,
+    pub(crate) why: String,
     /// What it is, for a rival the report leaves out: "a rival that
     /// concl-3ir rules out".
-    role: String,
+    pub(crate) role: String,
 }
 
 /// The rivals of one conclusion (ADR 0035 item 4): the hypotheses of the
 /// question it answers that it does not confirm.
-fn rivals(account: &ConclusionAccount, records: &[(String, &Record)]) -> Vec<Rival> {
+pub(crate) fn rivals(account: &ConclusionAccount, records: &[(String, &Record)]) -> Vec<Rival> {
     let concl = &account.conclusion;
     let mut out: Vec<Rival> = Vec::new();
     let mut push = |id: &str, state: RivalState, why: String, role: String| {
@@ -538,8 +538,114 @@ fn disposed(rival: &Explanation) -> Option<(RivalState, String)> {
     }
 }
 
+/// What stands between the case and a report that says "Final." (ADR 0035
+/// item 4): per current conclusion an open objection, a validation that
+/// needs review or no validation, then a case that is not closed. Empty
+/// when "Final." is true. `report check` refuses each; `report draft`
+/// writes "Draft." and names them.
+pub(crate) enum Blocker {
+    Objection {
+        conclusion: Id,
+        objections: Vec<String>,
+    },
+    NeedsReview(Id),
+    NotValidated {
+        conclusion: Id,
+        status: String,
+    },
+    NotClosed,
+}
+
+pub(crate) fn final_blockers(
+    state: &State,
+    case: Id,
+    conclusions: &[&Record],
+    records: &[(String, &Record)],
+) -> Vec<Blocker> {
+    let freshness = FreshnessIndex::build(state, case);
+    let mut blockers = Vec::new();
+    for record in conclusions {
+        let id = record.header.id;
+        let objections: Vec<String> = records
+            .iter()
+            .filter(|(_, record)| record.header.id.kind() == Kind::Objection)
+            .filter(|(_, record)| record.body["subject_ref"]["id"] == id.to_string())
+            .filter(|(_, record)| record.body["status"] == "open")
+            .map(|(id, _)| id.clone())
+            .collect();
+        let validated = record.body["status"] == "validated";
+        let current = freshness
+            .get(id)
+            .is_none_or(|fresh| fresh.freshness == Freshness::Current && !fresh.needs_review());
+        if !objections.is_empty() {
+            blockers.push(Blocker::Objection {
+                conclusion: id,
+                objections,
+            });
+        } else if validated && !current {
+            blockers.push(Blocker::NeedsReview(id));
+        } else if !validated {
+            blockers.push(Blocker::NotValidated {
+                conclusion: id,
+                status: record.body["status"]
+                    .as_str()
+                    .unwrap_or("recorded")
+                    .to_owned(),
+            });
+        }
+    }
+    let closed = state
+        .current(case)
+        .and_then(|record| record.body["lifecycle"].as_str())
+        == Some("closed");
+    if !closed {
+        blockers.push(Blocker::NotClosed);
+    }
+    blockers
+}
+
+/// The strict policy of an export audience, as the check and the draft
+/// read the case.
+pub(crate) fn strict_policy(audience: investigation_render::Audience) -> AudiencePolicy {
+    use investigation_core::classification::Audience;
+    AudiencePolicy::strict(match audience {
+        investigation_render::Audience::Public => Audience::Public,
+        investigation_render::Audience::Internal => Audience::Internal,
+        investigation_render::Audience::Restricted => Audience::Restricted,
+    })
+}
+
+/// The retained bytes of an artifact as text, when they are here, match
+/// their digest and are UTF-8.
+pub(crate) fn retained_text(store: &Store, artifact: Option<&Record>) -> Option<String> {
+    artifact
+        .and_then(|artifact| serde_json::from_value::<ArtifactBody>(artifact.body.clone()).ok())
+        .and_then(|body| body.digest)
+        .and_then(|digest| {
+            store
+                .retained_bytes(&digest)
+                .ok()
+                .filter(|bytes| hash_bytes(bytes) == digest)
+        })
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+}
+
+/// Lines `start` to `end` (one-based) of `text`, without their line
+/// endings, as the check compares a quote with them.
+pub(crate) fn source_lines(text: &str, start: u64, end: u64) -> Vec<&str> {
+    text.split('\n')
+        .map(|line| line.strip_suffix('\r').unwrap_or(line))
+        .skip(
+            usize::try_from(start)
+                .unwrap_or(usize::MAX)
+                .saturating_sub(1),
+        )
+        .take(usize::try_from(end.saturating_sub(start) + 1).unwrap_or(usize::MAX))
+        .collect()
+}
+
 /// Whether a conclusion or other record no longer counts.
-fn inactive(body: &Value) -> bool {
+pub(crate) fn inactive(body: &Value) -> bool {
     body["retracted"] == true
         || matches!(
             body["status"].as_str(),
@@ -547,7 +653,7 @@ fn inactive(body: &Value) -> bool {
         )
 }
 
-fn strings(value: &Value) -> Vec<String> {
+pub(crate) fn strings(value: &Value) -> Vec<String> {
     value
         .as_array()
         .into_iter()
@@ -636,17 +742,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     let state = snapshot.case().state();
     let head = snapshot.case().head().clone();
     let classifier = Classifier::new(snapshot.today().unwrap_or(state));
-    let policy = AudiencePolicy::strict(match audience {
-        investigation_render::Audience::Public => {
-            investigation_core::classification::Audience::Public
-        }
-        investigation_render::Audience::Internal => {
-            investigation_core::classification::Audience::Internal
-        }
-        investigation_render::Audience::Restricted => {
-            investigation_core::classification::Audience::Restricted
-        }
-    });
+    let policy = strict_policy(audience);
     let report = Report::parse(&text);
     let file_name = args.file.to_string_lossy().into_owned();
 
@@ -847,15 +943,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
             });
             continue;
         }
-        let bytes = artifact
-            .and_then(|artifact| serde_json::from_value::<ArtifactBody>(artifact.body.clone()).ok())
-            .and_then(|body| body.digest)
-            .and_then(|digest| {
-                store
-                    .retained_bytes(&digest)
-                    .ok()
-                    .filter(|bytes| hash_bytes(bytes) == digest)
-            });
+        let text = retained_text(store, artifact);
         let source_read = {
             let id = citation
                 .source
@@ -871,7 +959,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
                 &format!("{}-{}", quote.start, quote.end),
             ])
         };
-        let Some(text) = bytes.and_then(|bytes| String::from_utf8(bytes).ok()) else {
+        let Some(text) = text else {
             problems.push(Problem {
                 line: Some(quote.line),
                 message: format!(
@@ -882,20 +970,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
             });
             continue;
         };
-        let source_lines: Vec<&str> = text
-            .split('\n')
-            .map(|line| line.strip_suffix('\r').unwrap_or(line))
-            .collect();
-        let wanted: Vec<&str> = source_lines
-            .iter()
-            .skip(
-                usize::try_from(quote.start)
-                    .unwrap_or(usize::MAX)
-                    .saturating_sub(1),
-            )
-            .take(usize::try_from(quote.end - quote.start + 1).unwrap_or(usize::MAX))
-            .copied()
-            .collect();
+        let wanted = source_lines(&text, quote.start, quote.end);
         let differs = block
             .iter()
             .zip(&wanted)
@@ -991,20 +1066,6 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     }
 
     // The status line.
-    let freshness = FreshnessIndex::build(state, case);
-    let closed = state
-        .current(case)
-        .and_then(|record| record.body["lifecycle"].as_str())
-        == Some("closed");
-    let open_objections = |subject: Id| -> Vec<String> {
-        records
-            .iter()
-            .filter(|(_, record)| record.header.id.kind() == Kind::Objection)
-            .filter(|(_, record)| record.body["subject_ref"]["id"] == subject.to_string())
-            .filter(|(_, record)| record.body["status"] == "open")
-            .map(|(id, _)| id.clone())
-            .collect()
-    };
     let status_words;
     match report.status() {
         None => {
@@ -1033,59 +1094,60 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
                 }
             }
             if final_ {
-                let mut fine = Vec::new();
-                for record in &conclusions {
-                    let id = record.header.id;
-                    let validated = record.body["status"] == "validated";
-                    let current = freshness.get(id).is_none_or(|fresh| {
-                        fresh.freshness == Freshness::Current && !fresh.needs_review()
-                    });
-                    let objections = open_objections(id);
-                    if let Some(objection) = objections.first() {
-                        let list = argv(&["objection", "list", "--under", &id.to_string()]);
-                        problems.push(Problem {
-                            line: Some(line),
-                            message: format!(
-                                "\"Final.\" but {id} has an open objection ({}).",
-                                objections.join(", ")
-                            ),
-                            fix: format!(
-                                "Write \"Draft.\", or settle {objection}: {}",
-                                shown(&list)
-                            ),
-                            argv: Some(list),
-                        });
-                    } else if !validated || !current {
-                        let status = record.body["status"].as_str().unwrap_or("recorded");
-                        let next = argv(&["next"]);
-                        problems.push(Problem {
-                            line: Some(line),
-                            message: if validated {
-                                format!("\"Final.\" but {id} is validated and needs review.")
-                            } else {
-                                format!("\"Final.\" but {id} is {status}, not validated.")
-                            },
-                            fix: format!("Write \"Draft.\", or finish it: {}", shown(&next)),
-                            argv: Some(next),
-                        });
-                    } else {
-                        fine.push(id.to_string());
-                    }
-                }
-                // After the answers' own problems: one problem per line, and
-                // an open objection or an unvalidated answer says more.
-                if !closed {
+                let blockers = final_blockers(state, case, &conclusions, &records);
+                for blocker in &blockers {
+                    let next = argv(&["next"]);
+                    let (message, fix, fix_argv) = match blocker {
+                        Blocker::Objection {
+                            conclusion,
+                            objections,
+                        } => {
+                            let list =
+                                argv(&["objection", "list", "--under", &conclusion.to_string()]);
+                            (
+                                format!(
+                                    "\"Final.\" but {conclusion} has an open objection ({}).",
+                                    objections.join(", ")
+                                ),
+                                format!(
+                                    "Write \"Draft.\", or settle {}: {}",
+                                    objections[0],
+                                    shown(&list)
+                                ),
+                                list,
+                            )
+                        }
+                        Blocker::NeedsReview(conclusion) => (
+                            format!("\"Final.\" but {conclusion} is validated and needs review."),
+                            format!("Write \"Draft.\", or finish it: {}", shown(&next)),
+                            next,
+                        ),
+                        Blocker::NotValidated { conclusion, status } => (
+                            format!("\"Final.\" but {conclusion} is {status}, not validated."),
+                            format!("Write \"Draft.\", or finish it: {}", shown(&next)),
+                            next,
+                        ),
+                        // After the answers' own problems: one problem per
+                        // line, and an open objection or an unvalidated
+                        // answer says more.
+                        Blocker::NotClosed => (
+                            format!("\"Final.\" but {case} is not closed."),
+                            format!("Write \"Draft.\", or finish the case: {}", shown(&next)),
+                            next,
+                        ),
+                    };
                     problems.push(Problem {
                         line: Some(line),
-                        message: format!("\"Final.\" but {case} is not closed."),
-                        fix: format!(
-                            "Write \"Draft.\", or finish the case: {}",
-                            shown(&argv(&["next"]))
-                        ),
-                        argv: Some(argv(&["next"])),
+                        message,
+                        fix,
+                        argv: Some(fix_argv),
                     });
                 }
-                status_words = if closed && fine.len() == conclusions.len() {
+                status_words = if blockers.is_empty() {
+                    let fine: Vec<String> = conclusions
+                        .iter()
+                        .map(|record| record.header.id.to_string())
+                        .collect();
                     format!(
                         "Final: {case} is closed and {} {} validated and current",
                         fine.join(", "),
@@ -1120,11 +1182,18 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     let mut caveat_lines = Vec::new();
     let mut history_lines = Vec::new();
     let mut all_rivals: Vec<Rival> = Vec::new();
+    // A rival withheld from the audience is not asked for: the report
+    // could not cite it.
+    let shown_records: Vec<(String, &Record)> = records
+        .iter()
+        .filter(|(_, record)| visible(record, Field::Identity))
+        .map(|(id, record)| (id.clone(), *record))
+        .collect();
     for answer in &cited_answers {
         let Some(account) = account_records.account(answer) else {
             continue;
         };
-        for rival in rivals(&account, &records) {
+        for rival in rivals(&account, &shown_records) {
             if !all_rivals.iter().any(|known| known.id == rival.id) {
                 all_rivals.push(rival);
             }
@@ -1499,18 +1568,22 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
             let _ = writeln!(text, "  {label:<9} {at}{}", warning.message);
         }
         let _ = writeln!(text, "  not checked: {NOT_CHECKED}");
+        // The next step names only what exists: the record companion of
+        // ADR 0035 item 1, which goes with the report (bn-2u2h).
+        let export = argv(&[
+            "export",
+            "--kind",
+            "case-report",
+            "--audience",
+            audience.as_str(),
+        ]);
         let _ = write!(
             text,
-            "next: hand over the report with the case; report submit is not built yet."
+            "next: hand over the report with the full case: {}",
+            shown(&export)
         );
         let mut output = Output::success("report_check", value, text);
-        output.set_field(
-            "next",
-            json!([{
-                "kind": "local_read",
-                "argv": argv(&["export", "--kind", "case-report", "--audience", audience.as_str(), "--format", "json"]),
-            }]),
-        );
+        output.set_field("next", json!([{"kind": "local_read", "argv": export}]));
         return Ok(output);
     }
     let _ = writeln!(

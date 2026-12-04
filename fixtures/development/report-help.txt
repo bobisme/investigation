@@ -1,8 +1,9 @@
 Print the case's report for the person the agent answers to
 
-Usage: investigation report [OPTIONS] | investigation report check <FILE> [OPTIONS]
+Usage: investigation report [OPTIONS] | investigation report draft [OPTIONS] | investigation report check <FILE> [OPTIONS]
 
 Commands:
+  draft  Print the material of a report you write: status, answers, quotes, rivals, caveats and slots
   check  Check a report you wrote against the case: citations, quotes, status, answers and rivals
   help   Print this message or the help of the given subcommand(s)
 

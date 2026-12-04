@@ -43,6 +43,7 @@ mod quote_hint;
 mod read_only;
 mod report;
 mod report_check;
+mod report_draft;
 mod retention;
 mod retrospective;
 mod review_packet;
@@ -571,7 +572,7 @@ enum Commands {
     #[command(
         after_help = report::AFTER_HELP,
         args_conflicts_with_subcommands = true,
-        override_usage = "investigation report [OPTIONS] | investigation report check <FILE> [OPTIONS]"
+        override_usage = "investigation report [OPTIONS] | investigation report draft [OPTIONS] | investigation report check <FILE> [OPTIONS]"
     )]
     Report(report::Args),
     /// Open a read-only case viewer in the browser.

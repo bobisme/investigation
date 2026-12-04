@@ -162,10 +162,14 @@ fn a_cold_reader_can_run_every_command_of_the_agent_instructions_in_order() {
         if argv.windows(2).any(|pair| pair == ["source", "add"]) {
             fs::write(cwd.join("FILE"), "retry succeeded after 2 seconds\n").unwrap();
         }
-        // A shell redirect to a file is the shell's, not the command's.
+        // A shell redirect to a file is the shell's, not the command's. The
+        // report draft (bn-2u2h) goes to the file the reader then checks.
+        let mut redirect = None;
         if let Some(at) = argv.iter().position(|w| w == ">") {
+            redirect = argv.get(at + 1).cloned();
             argv.truncate(at);
         }
+        let report_check = argv.windows(2).any(|pair| pair == ["report", "check"]);
         // A here-document batch (bn-h5r7) reads the same lines from a file.
         if let Some(at) = argv.iter().position(|w| w == "<<") {
             argv.truncate(at);
@@ -204,7 +208,32 @@ fn a_cold_reader_can_run_every_command_of_the_agent_instructions_in_order() {
             argv.extend(["--format".to_owned(), "json".to_owned()]);
         }
         let args: Vec<&str> = argv.iter().skip(1).map(String::as_str).collect();
+        if let Some(file) = &redirect {
+            let text: Vec<&str> = args
+                .iter()
+                .copied()
+                .filter(|w| *w != "--format" && *w != "json")
+                .collect();
+            let (code, stdout) = investigation(cwd, &text, &[("AGENT", ACTOR)]);
+            assert_eq!(code, 0, "`{shown}`: {stdout}");
+            fs::write(cwd.join(file), stdout).unwrap();
+        }
         let (code, stdout) = investigation(cwd, &args, &[("AGENT", ACTOR)]);
+        if report_check {
+            // The unedited draft is refused only for its slots.
+            let value: Value = serde_json::from_str(&stdout).unwrap();
+            assert_eq!(code, 5, "`{shown}`: {stdout}");
+            let problems = value["error"]["actual"]["problems"].as_array().unwrap();
+            assert!(!problems.is_empty(), "{stdout}");
+            assert!(
+                problems
+                    .iter()
+                    .all(|problem| problem["problem"] == "a slot from report draft is still here."),
+                "`{shown}` on the unedited draft: {stdout}"
+            );
+            ran.push(shown);
+            continue;
+        }
         assert_eq!(code, 0, "`{shown}` as {argv:?}: {stdout}");
         // Audit responses (inv.audit.v1) carry no `ok`; none may be a failure.
         let value: Value = serde_json::from_str(&stdout).unwrap();
