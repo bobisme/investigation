@@ -701,3 +701,181 @@ fn an_objection_names_what_would_settle_it() {
         "{stdout}{stderr}"
     );
 }
+
+/// bn-3rck: at the point of objecting, the receipt and the dry run put the
+/// sources an objection's evidence rests on beside the case's other sources,
+/// with what is recorded about each one's origin, and ask whether what would
+/// settle it can be obtained in the case. `show` of the objection carries the
+/// same rows. Nothing is refused, and one source alone gets no comparison.
+#[test]
+fn an_objection_shows_its_sources_beside_the_others() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    pool_case(cwd);
+    std::fs::write(
+        cwd.join("followup.txt"),
+        "Follow-up: conn-7 was the only connection configured for the pool.\n",
+    )
+    .unwrap();
+    let sources = || json_of(cwd, &["source", "list"])["sources"].clone();
+    let pool = sources()[0]["id"].as_str().unwrap().to_owned();
+    let raise = |statement: &str, extra: &[&str]| {
+        json_as(
+            cwd,
+            REVIEWER,
+            &[
+                &[
+                    "objection",
+                    "raise",
+                    "@c1",
+                    statement,
+                    "--scope",
+                    "Support",
+                    "--severity",
+                    "material",
+                ][..],
+                extra,
+            ]
+            .concat(),
+        )
+    };
+    let warning = |receipt: &Value, needle: &str| -> Option<String> {
+        receipt["warnings"]
+            .as_array()?
+            .iter()
+            .filter_map(Value::as_str)
+            .find(|line| line.contains(needle))
+            .map(str::to_owned)
+    };
+    let pool_row = format!(
+        "{pool} [authored_data]: \"pool.log\" (cited): origin not judged, claim origin traced for 0 of 3 observations"
+    );
+    let same = "Hold every source to the same standard: a limit they share, such as an origin nobody recorded, is a caveat on the answer, not an objection to one of them.";
+
+    // One source: the row and the question, no comparison.
+    let alone = raise(
+        "The log may be edited",
+        &[
+            "--evidence",
+            "@o1",
+            "--would-settle",
+            "The pool's own audit log",
+            "--dry-run",
+        ],
+    );
+    let line = warning(&alone, "Recorded about where each source").expect("{alone:#}");
+    assert!(line.contains(&pool_row), "{line}");
+    assert!(!line.contains(same), "{line}");
+    assert!(
+        line.contains(
+            "Can what --would-settle names be obtained in this case? If not, it is a caveat"
+        ),
+        "{line}"
+    );
+
+    // A second, later source: its rows side by side, the cited one first.
+    batch(
+        cwd,
+        "s2: source add ./followup.txt\no4: observation add 'conn-7 was the only pool connection' --source @s2 --lines 1\n",
+    );
+    let followup = sources()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|source| source["id"].as_str().unwrap().to_owned())
+        .find(|id| *id != pool)
+        .unwrap();
+    let late = raise(
+        "The follow-up's origin is not traced",
+        &[
+            "--evidence",
+            "@o4",
+            "--would-settle",
+            "The pool configuration it quotes",
+        ],
+    );
+    let line = warning(&late, "Recorded about where each source").expect("{late:#}");
+    let followup_row = format!(
+        "{followup} [authored_data]: \"followup.txt\" (cited): origin not judged, claim origin traced for 0 of 1 observations"
+    );
+    let pool_beside = format!(
+        "{pool} [authored_data]: \"pool.log\": origin not judged, claim origin traced for 0 of 3 observations"
+    );
+    assert!(
+        line.contains(&format!(
+            "rests on {followup} [authored_data]: \"followup.txt\"."
+        )),
+        "{line}"
+    );
+    assert!(
+        line.contains(&format!("{followup_row}; {pool_beside}.")),
+        "{line}"
+    );
+    assert!(line.contains(same), "{line}");
+    let objection_id = created(&late);
+    assert!(
+        line.contains(&format!("objection withdraw {objection_id} --reason TEXT")),
+        "{line}"
+    );
+    // Committed, not refused; show carries the rows in text and JSON.
+    assert_eq!(objection(cwd, &objection_id)["status"], "open");
+    let shown = text(cwd, &["show", &objection_id]);
+    assert!(
+        shown.contains(&format!("source_origins  {followup_row}; {pool_beside}")),
+        "{shown}"
+    );
+    let rows =
+        json_of(cwd, &["show", &objection_id])["objection"]["source_origins"]["sources"].clone();
+    assert_eq!(rows[0]["source_ref"]["id"], followup.as_str(), "{rows:#}");
+    assert_eq!(rows[0]["cited"], true);
+    assert_eq!(rows[1]["cited"], false);
+    assert_eq!(rows[1]["claims"], 3);
+
+    // A recorded origin judgment shows on its source's row.
+    let case = json_of(cwd, &["source", "list"])["case"]
+        .as_str()
+        .map(str::to_owned);
+    let envelope = serde_json::json!({
+        "schema_version":"inv.command.v1","command_id":"judge-pool-origin",
+        "case_id":case,"actor":ACTOR,"preconditions":[],
+        "operations":[{"op":"source.assess","payload":{
+            "source_ref":{"id":pool,"revision":1},
+            "origin":{"judgment":"primary","rationale":"The pool wrote it."}}}]
+    });
+    let args = ["--workspace", "casework", "record", "--input", "-"];
+    let (code, stdout, stderr) = run(cwd, &args, Some(&envelope.to_string()));
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let judged = raise(
+        "The pool log may be edited",
+        &[
+            "--evidence",
+            "@o4",
+            "--evidence",
+            "@o1",
+            "--would-settle",
+            "The pool's audit log",
+            "--dry-run",
+        ],
+    );
+    let line = warning(&judged, "Recorded about where each source").expect("{judged:#}");
+    assert!(
+        line.contains("\"pool.log\" (cited): origin judged primary"),
+        "{line}"
+    );
+    assert!(!line.contains(same), "both sources are cited: {line}");
+
+    // Without --would-settle the existing prompt covers it; no second question.
+    let bare = raise(
+        "The follow-up is unsigned",
+        &["--evidence", "@o4", "--dry-run"],
+    );
+    let line = warning(&bare, "Recorded about where each source").expect("{bare:#}");
+    assert!(!line.contains("Can what --would-settle names"), "{line}");
+    assert!(warning(&bare, "names nothing that would settle it").is_some());
+    // Evidence that rests on no source gets no rows.
+    let none = raise("Unsupported", &["--would-settle", "A check", "--dry-run"]);
+    assert!(
+        warning(&none, "Recorded about where each source").is_none(),
+        "{none:#}"
+    );
+}

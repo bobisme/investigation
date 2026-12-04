@@ -724,7 +724,7 @@ pub(crate) fn project_record(
             out.insert("challenges".into(), challenges);
         }
         if record.header.id.kind() == Kind::Objection {
-            out.insert("objection".into(), objection_view(record));
+            out.insert("objection".into(), objection_view(&replay.state, record));
         }
         if record.header.id.kind() == Kind::Decision {
             out.insert("choice".into(), record.body["choice"].clone());
@@ -978,7 +978,7 @@ pub fn challenges_text(view: &Value) -> String {
 
 /// What would settle an objection, for show's text (bn-2r83).
 pub(crate) fn objection_text(view: &Value) -> String {
-    view["objection"]["would_settle"]
+    let mut text = view["objection"]["would_settle"]
         .as_str()
         .map(|settle| {
             format!(
@@ -990,12 +990,20 @@ pub(crate) fn objection_text(view: &Value) -> String {
                 )
             )
         })
-        .unwrap_or_default()
+        .unwrap_or_default();
+    // What is recorded about each source's origin, side by side (bn-3rck).
+    if let Ok(origins) = serde_json::from_value::<investigation_core::source_origins::SourceOrigins>(
+        view["objection"]["source_origins"].clone(),
+    ) && !origins.is_empty()
+    {
+        text.push_str(&format!("\nsource_origins  {}", origins.text()));
+    }
+    text
 }
 
 /// Disposition of an objection, attributed to the revision that recorded it.
 /// Resolution and withdrawal are revisions; the original statement remains.
-fn objection_view(record: &Record) -> Value {
+fn objection_view(state: &State, record: &Record) -> Value {
     let body = &record.body;
     let mut view = json!({
         "subject_ref":body["subject_ref"],
@@ -1006,6 +1014,21 @@ fn objection_view(record: &Record) -> Value {
     // What would settle it, as raised (bn-2r83).
     if let Some(settle) = body.get("would_settle").filter(|value| value.is_string()) {
         view["would_settle"] = settle.clone();
+    }
+    // The sources its evidence rests on beside the case's others (bn-3rck).
+    if let Ok(investigation_core::header::Knowledge::Known(evidence)) =
+        serde_json::from_value::<investigation_core::header::Knowledge<Vec<RevisionRef>>>(
+            body["evidence_refs"].clone(),
+        )
+    {
+        let origins = investigation_core::source_origins::source_origins(
+            state,
+            record.header.case_id,
+            &evidence,
+        );
+        if !origins.is_empty() {
+            view["source_origins"] = json!(origins);
+        }
     }
     if body["status"] != "open" {
         view["disposition"] = json!({

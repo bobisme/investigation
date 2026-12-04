@@ -77,6 +77,7 @@ pub mod search_coverage;
 pub mod search_text;
 pub mod selector_attest;
 pub mod source_ops;
+pub mod source_origins;
 pub mod stall;
 pub mod state;
 pub mod synopsis;

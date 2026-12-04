@@ -146,3 +146,16 @@ Decision (the lead's, under the owner's delegation):
 
 Tests: CLI `objection_rounds.rs` (`would_settle` through raise, show, list, resolve and withdraw; the warning in the receipt and the dry run; a blank value refused), the report and handoff lines, and the vault row.
 
+
+## Addendum: an objection shows its sources beside the others (bn-3rck, 2026-12-04)
+
+Found in the close1 co-run (fe1f096a): about half of the open material objections said only that the late source's origin was not traced, though the case recorded nothing about the origin of the first source either. Every read printed the two sources alike, but one record at a time: a reviewer saw `origin.state unknown` only on the observations it checked, which were those of the late source the answer rested on, and nothing put the first source beside it. The would-settle text of these objections named material outside the case (a store, raw exports, a provenance trace), which by the guidance above makes them caveats. The guidance was in the prompt and in the `objection raise` help the reviewer read just before raising.
+
+Decision (the lead's, under the owner's delegation):
+
+1. *At the point of objecting, the sources side by side.* When an objection's evidence rests on one or more sources (an observation's or an artifact's acquisitions, a source itself, or the observations an assessment or comparison cites), the receipt and the dry run of `objection.raise` carry one warning that names those sources and lists every current source of the case, cited ones first, with the same recorded facts for each: the current origin judgments of its standing (`source.assess`), or "origin not judged", and how many of the active observations read from it carry a claim-origin trace (`origin.trace`). At most eight sources are listed; the rest are counted.
+2. *The rule, where it applies.* When the case has a source the evidence does not rest on, the warning adds that every source is held to the same standard and that a limit they share, such as an origin nobody recorded, is a caveat on the answer, not an objection to one of them. When the objection names what would settle it, the warning asks whether that can be obtained in the case, and if not, points to `objection withdraw OBJ_ID --reason TEXT` and `review submit --caveat TEXT`.
+3. *Never a refusal.* The objection commits as before. Nothing in the gates, gap rules or stored records changes. The rows state recorded facts only; they judge nothing.
+4. *Where it shows.* `show` of an objection: `objection.source_origins` in JSON (`sources`, each with `source_ref`, `name`, `cited`, `origin_judgments`, `claims`, `claims_traced`; and `omitted`), and a `source_origins` line in text.
+
+Tests: CLI `objection_rounds.rs` (`an_objection_shows_its_sources_beside_the_others`): one source gets its row and the question without the comparison; a later source is listed first beside the earlier one with the same-standard line and the withdraw command; `show` in text and JSON; a recorded origin judgment shows on its row; without `--would-settle` there is no second question; evidence on no source gets no rows.

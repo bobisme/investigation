@@ -2331,13 +2331,24 @@ fn objection_raise(payload: ObjectionRaise, ctx: &mut OperationContext<'_>) -> R
         would_settle: payload.would_settle,
     };
     let unsettled = body.would_settle.is_none();
+    let origins = match &body.evidence_refs {
+        Knowledge::Known(evidence) => {
+            crate::source_origins::source_origins(ctx.state(), case, evidence)
+        }
+        Knowledge::Unknown => Default::default(),
+    };
     let created = ctx.create(Kind::Objection, encode(body)?)?;
+    let id = created.id;
     // Optional but prompted (bn-2r83): not a refusal.
     if unsettled {
-        let id = created.id;
         ctx.warn(format!(
             "{id} names nothing that would settle it. Name the evidence or check that would, with --would-settle TEXT; a limit that nothing available can settle belongs on the answer as a caveat (conclusion amend --caveat TEXT), not as an objection."
         ));
+    }
+    // The cited sources beside the others, at the point of objecting
+    // (bn-3rck): not a refusal.
+    if let Some(warning) = crate::source_origins::objection_warning(id, &origins, !unsettled) {
+        ctx.warn(warning);
     }
     Ok(())
 }
