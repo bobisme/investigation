@@ -1,0 +1,18 @@
+$ investigation report check query-scope.md
+report check: pass. case-28a at snapshot 28 (head sha256:f81f15a43453...), audience internal
+  status    Final: case-28a is closed and concl-3ir is validated and current
+  records   20 cited, 20 resolve: 1 conclusion, 4 hypotheses, 11 observations, 1 assessment,
+            1 objection, 2 reviews
+  quotes    2 of 2 match their source bytes, inside the passage their observation recorded
+              line 23  evidence/failures-part8.txt line 5 (obs-qu9 records lines 3-8)
+              line 34  evidence/tables-part8.txt lines 13-15 (obs-lxl records lines 11-16)
+  answers   1 of 1 current conclusion cited: concl-3ir
+  rivals    2 of 2 named with their state
+              line 49  hyp-1eb "Ruled out" (concl-3ir rules it out)
+              line 50  hyp-2pw "Left open" (concl-3ir keeps it open)
+  caveats   4 of 4 caveats of concl-3ir found (lines 60, 61, 62, 63)
+            2 of 2 caveats of the validating review rev-2sv found (lines 32, 63)
+  history   1 objection on concl-3ir (obj-ay6, resolved) cited; 2 earlier reviews cited
+  not checked: whether each sentence says no more than the records it cites. A review of the
+            report checks that: investigation report request-review REPORT_ID (after report submit).
+next: investigation report submit query-scope.md

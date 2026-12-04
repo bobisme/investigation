@@ -1,0 +1,130 @@
+# ADR 0035 – The agent writes the final report, the tool checks it against the case, and the full case ships beside it
+
+Accepted with bn-1coz, 2026-12-03, by the lead under the owner's delegation. Changes plan §15.4 for the report a person reads first, and changes the role of ADR 0028's `case-report`. Keeps §16.1 and §16.3. [Samples](0035-samples/) · [Account](../../crates/investigation-view/src/account.rs) · [Thread index](../../crates/investigation-core/src/thread.rs) · [Citation rules today](../../scripts/grade-finish-report.py)
+
+**Problem.** The owner asked for help so that an agent can prepare a final report in which "the evidence pointing to that conclusion must be clear". We read plan §15.4 ("reports render deterministically, no model call") as applying to that report. The report track (bn-2ebe) therefore built a renderer. ADR 0028 gave it an answer-first layout. At `case-report.v22`, the pkg-cost dogfood report (`case-2tz`, bn-3udq) is 245 lines, and its answer starts at line 9. The owner read it:
+
+- "I'm impressed by how readable it is by being deterministically generated."
+- "It's still hard for me to read, especially being unfamiliar with the specifics. It's *a lot* of data."
+- "I imagined Investigation would help agents write reports with evidence instead of generating them."
+- "I'm thinking about pentest reports I've read. The authors didn't just dump a ton of evidence in there. They structured it and put just enough evidence in there to make the points clear. I imagined an agent would do the same thing and we'd have the full `web` evidence as an artifact that people and agents could explore if they wanted more."
+
+A renderer cannot choose. It cannot pick the two quotes that make a point and leave out the twenty that repeat it. It cannot write "we cannot tell" when that is the answer, or define a term for a reader who does not know the project. An agent can do all of that, but an agent can also say more than its evidence supports. The query-scope case (`case-28a`) shows this risk: its first answer said more than its evidence twice before review caught it. This ADR splits the work. The agent writes. The tool checks everything that can be checked without a model. A reviewer checks the rest. The full case goes beside the report.
+
+**Decision.**
+
+1. *Three parts.* The handover of a finished case is one directory:
+
+   ```text
+   REPORT_DIR/
+     report.md      the report the agent wrote, as submitted (item 6)
+     case/          export --kind web (item 8): index.html, one page per record, the sources,
+                    and case-report.md, the generated record of the case (ADR 0028)
+   ```
+
+   `report.md` is what a person reads first. `case/` is for a reader who wants more: every record, quote and source, with the same IDs. The generated `case-report` becomes the *record companion*. It is complete, deterministic, and inside the bundle. It is no longer the thing a person reads first.
+
+2. *The shape of a written report.* The agent instructions (v18) and `report draft` (item 5) give this shape. The check does not require headings:
+   1. `# Title`: the question in plain words.
+   2. The status line: "**Final.**" or "**Draft.**", the case ID, the close date when closed, each answer's conclusion ID, and the review that validated it.
+   3. `## Summary`: the answer in one or two sentences, the two or three things the reader must know, then "**What to do:**".
+   4. `## Findings`: one numbered heading per claim. Each finding has a short paragraph and only the quotes that make its point, usually one.
+   5. `## What else we considered`: each rival explanation with its state and the evidence that decided it.
+   6. `## How the answer changed`: only when a review objected or the answer was revised. Each version gets one line: what it said, and what changed it.
+   7. `## Limits`, then `## What would change this`.
+   8. A `Terms` line that defines each word a reader outside the project would not know.
+
+   The agent writes in short, plain sentences, in the style of ASD-STE100 Simplified Technical English: one idea per sentence, active voice, common words, one word for one thing. This follows the owner's note on the generated report: "It could probably do with an agent passover using ASD-STE100." The tool does not check style.
+
+3. *Citations.* A report cites the case in two ways, and the check reads both:
+   - *A record ID in backticks*, such as `` (`obs-1bw`) ``. Any backticked word with the form of a record ID is a citation: a record prefix of the workspace, a hyphen, then base36. Bone IDs (`bn-30cw`) and other words are not.
+   - *A quote*: a line of the form `` `FILE` lines A–B (`OBS`): ``, or `` `FILE` line A (`OBS`): ``, followed at once by a fenced `text` block. `FILE` is the source title the case recorded. The lines must lie inside one passage that `OBS` recorded (ADR 0034). The block must equal those source lines byte for byte, without their line endings. The report may quote fewer lines than the observation recorded. That is how it gives "just enough": `case-2tz` quotes lines 16–19 of an observation that recorded 15–20. The fence must be longer than any run of backticks in the quote (§16.1). Lines are never cut or joined. If a line is too long to quote, cite the observation by ID instead.
+
+   An observation that has no line passage (a byte range, a JSON pointer, a measurement) is cited by ID only. The bundle shows its full basis. Numbers and quoted words in sentences are not checked; the review checks them (item 7).
+
+4. *`report check FILE` (bn-1fr8).* Deterministic, with no model call. It reads the case at the head, or at `--snapshot N`, for one audience (`--audience`, the export default when not given). Its result is *refused*, *pass with warnings* or *pass*. It reports each problem with the report line and the fix.
+
+   | Refused: the report cannot be submitted | Warned: submitted, and the warning is kept with it |
+   |---|---|
+   | A backticked record ID that does not resolve in the case, or that is withheld from the audience | A caveat of a cited conclusion, or of the review that validated it, that no paragraph or list item matches (below) |
+   | A quote that does not equal its source bytes, lies outside the passage its observation recorded, or comes from a source withheld from the audience | A quote of more than 12 lines or 1,200 characters (ADR 0028 item 6's limit; "just enough") |
+   | No status line, or a status line that names another case | A quote from an observation that is not valid and active. The warning names its state, so the report can say so |
+   | "**Final.**" when the case is not closed, or when a cited current conclusion is not validated and current, or has an open objection | A superseded conclusion, or an objection to a cited conclusion, that the report does not name |
+   | A current conclusion of the case that the report does not cite | A body of more than 120 lines before `Terms` |
+   | A rival that the report does not name, or names with a state that contradicts the case (below) | |
+   | A review described with an isolation it does not have: "independent" or "in a separate session" for a self-review in the same session (ADR 0028 item 5's table) | |
+   | A slot left from `report draft` (`<!-- write: … -->`) | |
+
+   *Rivals.* For each cited conclusion, the rivals are the hypotheses of the question it answers that it does not confirm: those it rules out, those it keeps open (`--keeps-open`, bn-39v3), and those it does not address. `investigation_view::account` already derives this list (ADR 0029). The paragraph or list item where a rival's ID first appears must contain the words for its state:
+
+   | The case says | The words |
+   |---|---|
+   | Ruled out by the conclusion, or `rejected_within_scope` | "ruled out" |
+   | Kept open, or still open and not addressed | "open" ("Left open", "stays open", "still open") |
+   | `retired` | "set aside" |
+
+   A confirmed hypothesis needs no words. But it is refused when it is called "ruled out", and a ruled-out rival is refused when it is called "confirmed". The words are matched without regard to case.
+
+   *Caveats.* A caveat matches a paragraph or list item that holds at least half of the caveat's content words. Content words are lowercase words of three or more letters or digits, without a fixed list of common words. This rule is deterministic but cannot see paraphrase. On the samples it found all 7 conclusion caveats and 2 of the 6 review caveats; it missed `rev-146`'s caveat on the interval even though the report's Limits deal with it. That is why a caveat only warns, and why the warnings are kept for the reviewer.
+
+   The check also says what it did not check: whether each sentence says no more than the records it cites.
+
+5. *`report draft` (bn-2u2h).* It prints the shape of item 2, filled from the case. It gives the status line with the true state; the conclusion statements; per confirmed explanation, the supporting observations with the one or two shortest quotes already in citation form; each rival with its state words and the evidence that decided it; each caveat; each objection and revision. Every place where the agent must write in its own words is a `<!-- write: … -->` slot, which the check refuses. A draft is a list of material, not a report.
+
+6. *The report is a record (bn-2gmb).* `report submit FILE` runs the check. When the check passes, it stores the report bytes, their digest, the snapshot, the audience and the warnings as a `report` record. A new submit makes a new revision. The record does not make anything stale: it finishes the case, like ADR 0030 rule 9. It becomes stale itself when a record it cites, or any conclusion or hypothesis of the case, changes after its snapshot. A report can be submitted on a closed case, and `next` on a closed case with no current report gives the report as the step after close: `report draft`, `report check`, `report submit`, `export --kind web`. A Draft report can be submitted at any time, for example to hand over a case that is still open. The close itself does not need a report. ADR 0031's finishing steps stay as they are.
+
+7. *Review of the report.* `report request-review REPORT_ID` asks for a review, as `conclusion request-review` does for a conclusion. The reviewer reads the report against the case and records the result with `review submit` on the report record. This is the only guard against prose that says too much. The reviewer brief asks, sentence by sentence: Does a cited record carry this? Are the numbers the records' numbers? Do the strength words fit ("shows", "suggests", "we cannot tell")? Is something missing that a reader needs, such as a contrary result? An objection is answered by a new revision of the report, as for a conclusion (ADR 0030, ADR 0033). A report review is not needed to close or to export. The report does not state its own review, because the review comes after the submit. The bundle states it (item 8).
+
+8. *The bundle (bn-3jki).* `export --kind web` writes the case viewer (ADR 0025) at one snapshot as inert, self-contained HTML, with no server and no network. This is plan §15.4's optional inert HTML. When the case has a current report for the export's audience, the first page shows it, rendered from the stored bytes. Each cited ID is a link to its record, and above the report a generated banner shows:
+
+   > Report checked at snapshot 19 (pass, 4 warnings). Not reviewed. [The warnings](…)
+
+   Every record has a page with a stable anchor (`case/index.html#obs-ies`). Agents can read the bundle as files. The generated `case-report.md` is in the bundle, unchanged.
+
+9. *Audience.* A report is written for one audience. Every check, submit and export names it. A report that cites a record withheld from that audience is refused (item 4). It is not redacted: the agent writes a separate report for the narrower audience. For `public`, the §16.3 rules apply to the bundle as they do to every export.
+
+**What changes in the plan and in earlier ADRs.**
+
+- *Plan §15.4.* "Reports render deterministically, no model call" now covers the check, the draft, the bundle and every export kind. It does not cover the report a person reads first, which the agent writes. The export kinds and their contracts do not change. `web` is the optional inert HTML that §15.4 already allows.
+- *ADR 0028.* Its layout stays for `case-report`, which is now the record companion. Its 40-line budget and its "the reader reads this first" goal move to the written report, as guidance, with the warning at 120 lines. The renderer bones that only shorten the companion for a first-time reader stop. Bones that make the companion correct continue: bn-10oy (ordinal names, earlier reasoning shown as current, long quotes of a rival).
+- *ADR 0029, ADR 0034.* Unchanged; the check reads them.
+- *Goal bn-3n92.* "Finish and report" is done when an agent hands over the directory of item 1 and the report passes the check.
+
+**Samples.** In [`docs/adr/0035-samples/`](0035-samples/). They are written by hand from two real cases in the dogfood workspaces, so every ID and quote is real. A prototype of the check confirmed that all 33 cited IDs resolve and that all 4 quotes equal their source bytes inside the recorded passages. The caveat counts come from the matching rule of item 4, run on the samples.
+
+- [pkg-cost.md](0035-samples/pkg-cost.md), the report on `case-2tz` (70 lines; the generated report is 245). Two quotes, one rival ruled out, one explanation left open. Its check, [pkg-cost.check.txt](0035-samples/pkg-cost.check.txt), passes with four warnings for review caveats.
+- [query-scope.md](0035-samples/query-scope.md), the report on `case-28a`. This is a corrected answer: one objection, two revisions, three reviews. "How the answer changed" gives each version in one line. Its check, [query-scope.check.txt](0035-samples/query-scope.check.txt), passes. Writing it found a gap that is easy to miss in the generated report. `rev-2sv`'s caveat says that the noise estimate rests on one Luna swing, with no Haiku repeat. The first draft of the sample called a change of 3 noise and did not say this. The lead found it while listing the review caveats for the check output, and the sample now says it in finding 2.
+
+A refused check, for a report written from the first version of `case-28a`'s answer, before the objection (constructed for this ADR):
+
+```text
+$ report check first-draft.md
+report check: refused, 4 problems. case-28a at snapshot 21, audience internal
+  line 3   "Final." but concl-3ir has an open objection (obj-ay6). Write "Draft.", or settle obj-ay6:
+           investigation objection list --under concl-3ir
+  line 9   hyp-2pw is called "ruled out", but concl-3ir does not rule it out and it is still open.
+           Say "open", or record the ruling: investigation conclusion amend concl-3ir --rules-out hyp-2pw ...
+  line 14  the quote is not evidence/failures-part8.txt lines 3-4: line 3 differs from byte 288 on.
+           Copy the lines exactly, or quote fewer: investigation source read src-vrb --lines 3-4
+  -        hyp-1eb, a rival that concl-3ir rules out, is not named. Name it with "ruled out".
+```
+
+**Rejected alternatives.**
+
+- *Keep the renderer and shorten it further.* A renderer cannot choose the evidence. Each cut that the owner asked for (ADR 0028) made the report shorter, but it did not make the report readable for a reader who does not know the project.
+- *Have the tool call a model to write the report.* This would put a model call inside a deterministic tool, against §15.4 and the hosted-host rules for evals. The agent that ran the case already has the context and is already paying for it.
+- *Let the agent write prose with no check.* The `case-28a` answer said more than its evidence twice before review. A report without a check would repeat that, with nothing to show the reader that the quotes are real.
+- *Refuse on caveats.* The matching rule misses paraphrase (it missed 4 of 6 review caveats on the samples, one of them dealt with). If unmatched caveats were refused, agents would have to copy caveats word for word, and the report would read like the generated one again.
+- *Require a fixed set of headings.* The check is about evidence, not form. `report draft` gives the form, and reports for decisions or handovers can differ.
+- *Inline links in the Markdown (`[obs-1bw](case/index.html#obs-1bw)`).* These make the file hard to read as plain text, and an agent writes them wrong. The bundle adds the links when it renders the report.
+- *Let the report state its own review.* The review comes after the submit, so the text would always be out of date. The bundle's banner states it.
+
+**Consequences.**
+
+- *Order of work.* bn-1fr8 (check) first. It ports the citation rules of `scripts/grade-finish-report.py` (c) and `crates/investigation-cli/tests/citations.rs`, and it reuses `investigation_core::thread::LinkIndex` and `investigation_view::account`. Its golden tests are the two samples on fixture cases, and the refused example. Then bn-2u2h (draft), bn-2gmb (record), bn-3jki (bundle), and bn-3dv5 (the finishing eval's CLI arm hands over a written, checked report).
+- *Agent instructions v18* add the report step and the writing style of item 2. *AGENTS.md*: the line "the write-up is its `report` output" changes to the written, checked report when bn-1fr8 lands.
+- *Cost.* Writing a report costs model tokens, and rendering one did not. bn-3dv5 measures report length, grades and cost against the generated report on hosted Haiku.
+- *Risk.* A report can pass the check and still overclaim in its prose. The defences are the review (item 7), the warnings kept with the record, and the bundle, which lets any reader check a claim against the records. The check also does not stop an agent from citing many IDs to look thorough; the review judges whether the citations carry the sentences.
+- *Compatibility.* The export kinds, the manifest schema and the v1 contracts do not change. `report` is a new record kind. bn-2gmb raises the workspace format under ADR 0014, so that an older program does not write a workspace with records it cannot read. bn-1o1i shows what happens without that: an older binary drops fields it does not know.
+
+**Acceptance.** On 2026-12-02 the owner delegated design decisions to the lead ("Don't block on me to approve the samples. You know what we're trying to achieve and the constraints we have."). The owner gave the direction on 2026-12-03, in the quotes above. The lead accepted the samples as written. The owner sees the result in a dogfood report written to this ADR once bn-1fr8 and bn-3jki land.

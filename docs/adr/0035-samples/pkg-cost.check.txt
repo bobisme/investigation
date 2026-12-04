@@ -1,0 +1,21 @@
+$ investigation report check pkg-cost.md
+report check: pass with 4 warnings. case-2tz at snapshot 19 (head sha256:b16b905d18c6...), audience internal
+  status    Final: case-2tz is closed and concl-3a4 is validated and current
+  records   13 cited, 13 resolve: 1 conclusion, 2 hypotheses, 9 observations, 1 review
+  quotes    2 of 2 match their source bytes, inside the passage their observation recorded
+              line 24  evidence/run-spread.txt lines 4-9 (obs-ies records lines 4-9)
+              line 40  evidence/depth-provenance.txt lines 16-19 (obs-17k records lines 15-20)
+  answers   1 of 1 current conclusion cited: concl-3a4
+  rivals    2 of 2 named with their state
+              line 56  hyp-7p6 "Ruled out" (concl-3a4 rules it out)
+              line 52  hyp-3f4 "stays open" (still open; concl-3a4 does not address it)
+  caveats   3 of 3 caveats of concl-3a4 found (lines 62, 60, 52)
+  warnings  4 caveats of the validating review rev-146 are not found in the text. Say how each
+            is handled, or leave it for the report's reviewer:
+              rev-146 caveat 1: "run-spread.txt line 1 prints \"binary recorded in plan.json: old {} | new {}\"…"
+              rev-146 caveat 2: "obs-1uh (input per call -8.6%) is weak support against hyp-7p6…"
+              rev-146 caveat 3: "depth-full-lines.txt is pooled and unlabelled by trial…"
+              rev-146 caveat 4: "The interval treats the six families as exchangeable pairs…"
+  not checked: whether each sentence says no more than the records it cites. A review of the
+            report checks that: investigation report request-review REPORT_ID (after report submit).
+next: investigation report submit pkg-cost.md
