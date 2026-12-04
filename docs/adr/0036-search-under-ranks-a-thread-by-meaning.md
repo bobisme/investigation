@@ -1,6 +1,6 @@
 # ADR 0036 – `search --under` ranks a thread's records by meaning; an any-word ranking comes first
 
-Proposed with bn-2311, 2026-12-04, by the lead under the owner's delegation; amended with bn-1af1 the same day (model comparison, item 3). Not accepted until the session test in item 8 passes. Uses the "optional later" clause of plan §8.4. Keeps ADR 0007 (v1 contracts change only by addition). [Probe output](0036-evidence/) · [Thread walk](../../crates/investigation-core/src/thread.rs) · [Search](../../crates/investigation-cli/src/search.rs) · [Dogfood note](../../notes/dogfood/2026-12-03-query-scope.md)
+Proposed with bn-2311, 2026-12-04, by the lead under the owner's delegation; amended with bn-1af1 the same day (model comparison, item 3) and bn-eua9 (English only for now; the model is swappable). Not accepted until the session test in item 8 passes. Uses the "optional later" clause of plan §8.4. Keeps ADR 0007 (v1 contracts change only by addition). [Probe output](0036-evidence/) · [Thread walk](../../crates/investigation-core/src/thread.rs) · [Search](../../crates/investigation-cli/src/search.rs) · [Dogfood note](../../notes/dogfood/2026-12-03-query-scope.md)
 
 **Problem.** An agent must often find one record whose words differ from the words of its question. The query-scope work (bn-34a9, bn-2wg5, bn-2x13, case `case-28a`) measured this on a 3,060-record case with six questions, two of them paraphrases:
 
@@ -49,6 +49,10 @@ Limits of the evidence: one synthetic case, paraphrases written by the same auth
    - A pure-Rust runtime builds offline from the Cargo cache and adds no native library.
    - A thread is small: the program embeds at most a few hundred records and one query on a CPU, in about a second for this case. The shared GPU is not used.
    - On one build, the same bytes give the same ranking.
+
+   *English only, for now.* The owner chose English (2026-12-04). all-MiniLM-L6-v2 was trained on English and does not rank other languages reliably. Multilingual encoders (for example paraphrase-multilingual-MiniLM-L12-v2, multilingual-e5-small, the Granite multilingual models) are about five times larger and are not tested here.
+
+   *The model is swappable.* The program does not hard-wire one model. It accepts any installed encoder of the architecture it supports (a BERT-family encoder with mean pooling, and its WordPiece vocabulary), named by its SHA-256. Vectors are keyed by that digest (item 5), so installing another model re-embeds on the next scoped search, and the count line and JSON name the model that ranked (item 6). A later multilingual model, or a better English one, then needs no format change.
 
    The WordPiece tokenizer is implemented in the crate if a review of the `tokenizers` crate's dependency graph finds native code (bones hit a C runtime conflict from `esaxx-rs` on Windows). The dependency review in docs/dependencies.md applies to whichever runtime is chosen.
 
