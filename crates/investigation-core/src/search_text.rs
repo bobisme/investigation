@@ -279,6 +279,12 @@ pub fn contains_all(text: &str, terms: &[String]) -> bool {
     terms.iter().all(|term| present.contains(term))
 }
 
+/// The lower-cased whole tokens of `text`, in order, with repeats. This is the
+/// tokenizer the index and the query share, for ranking by term counts.
+pub fn word_tokens(text: &str) -> Vec<String> {
+    tokens(text).map(|(_, _, token)| token).collect()
+}
+
 /// A bounded window of `text` around the first matching term, with control
 /// characters replaced by spaces. Cut ends are marked with `…`.
 pub fn excerpt(text: &str, terms: &[String]) -> String {

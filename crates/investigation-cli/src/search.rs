@@ -17,6 +17,7 @@ use investigation_core::{
     lessons::{self, LessonKey},
     search_text::{
         SEARCH_TEXT_VERSION, TextLabel, contains_all, excerpt, indexed_texts, query_terms,
+        word_tokens,
     },
     state::{Record, State},
     wire::{ErrorCode, Failure},
@@ -55,7 +56,9 @@ Records above the default internal audience are left out unless you pass
 
 --under ID keeps only matches tied to that record by citations, in either
 direction (a question's thread), and the header counts the matches left out.
---offset N reads the next page.
+--offset N reads the next page. When no record in the thread has every word, search
+ranks the thread's records by BM25 over any word instead of returning nothing, says
+so in the count line and names the matched words in each row.
 
 Examples:
   investigation search 'connection pool'
@@ -144,6 +147,21 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         None => verified,
     };
     let outside_scope = before_scope - verified.len();
+    // `--under` found no record with every word: rank the thread by any word.
+    let all_words_matches = verified.len();
+    let ranked = match (&thread_scope, scope) {
+        (Some(thread), Some(case)) if verified.is_empty() => rank_any_word(
+            &snapshot,
+            &classifiers,
+            case,
+            &thread.thread,
+            &terms,
+            &policy,
+        ),
+        _ => Vec::new(),
+    };
+    let any_word = !ranked.is_empty();
+    let verified = if any_word { ranked } else { verified };
 
     let mut counts = BTreeMap::from([
         (TextLabel::EditorialSummary, 0usize),
@@ -202,10 +220,11 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
             "restricted_material":if args.include_restricted {"included"} else {"excluded"},
         },
         "snapshots":snapshots,
+        "ranking":if any_word { "any_word" } else { "all_words" },
         "results":results,
         "counts":{
             "results":results.len(),
-            "matching_records":verified.len(),
+            "matching_records":all_words_matches,
             "source_hits":source_hits,
             "matches_by_label":{
                 "editorial_summary":counts[&TextLabel::EditorialSummary],
@@ -219,6 +238,9 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         "notice":NOTICE,
     });
     let mut value = value;
+    if any_word {
+        value["counts"]["any_word_matches"] = json!(verified.len());
+    }
     if let Some(scope) = &thread_scope {
         value["under"] = scope.under_json();
         value["under"]["matches_outside"] = json!(outside_scope);
@@ -245,6 +267,8 @@ struct Hit {
     case_id: Id,
     record: RevisionRef,
     matches: Vec<Match>,
+    /// Query terms found in the record: set only by the any-word ranking.
+    matched_terms: Option<Vec<String>>,
 }
 
 /// The IDs `verify` keeps for one case, in rank order (bn-3skh).
@@ -335,10 +359,136 @@ fn verify(
                 case_id,
                 record: record.reference(),
                 matches,
+                matched_terms: None,
             });
         }
     }
     hits
+}
+
+const BM25_K1: f64 = 1.2;
+const BM25_B: f64 = 0.75;
+
+/// Rank the records of a thread by BM25 over any of `terms` (ADR 0036 item 2).
+///
+/// A document is one record: every indexed text field of its current
+/// revision, joined. Only records the audience may see are documents, so
+/// hidden records change neither a score nor the corpus statistics. N, df and
+/// the average length are taken over the thread's documents. Records with a
+/// score of 0 are left out; equal scores keep record ID order.
+fn rank_any_word(
+    snapshot: &SearchSnapshot,
+    classifiers: &BTreeMap<Id, Classifier<'_>>,
+    case: Id,
+    thread: &std::collections::BTreeSet<Id>,
+    terms: &[String],
+    policy: &AudiencePolicy,
+) -> Vec<Hit> {
+    let (Some(replay), Some(classifier)) = (snapshot.cases.get(&case), classifiers.get(&case))
+    else {
+        return Vec::new();
+    };
+    struct Doc<'a> {
+        record: &'a Record,
+        fields: Vec<investigation_core::search_text::IndexedText>,
+        length: usize,
+        frequency: Vec<usize>,
+    }
+    let mut docs: Vec<Doc<'_>> = Vec::new();
+    for id in thread {
+        let Some(record) = replay.state.current(*id) else {
+            continue;
+        };
+        let visible = [Field::Title, Field::Summary, Field::Content]
+            .into_iter()
+            .all(|field| classifier.may_show(record, field, policy));
+        if !visible {
+            continue;
+        }
+        let fields = indexed_texts(record);
+        let mut frequency = vec![0usize; terms.len()];
+        let mut length = 0;
+        for text in &fields {
+            for token in word_tokens(&text.text) {
+                length += 1;
+                if let Some(slot) = terms.iter().position(|term| *term == token) {
+                    frequency[slot] += 1;
+                }
+            }
+        }
+        docs.push(Doc {
+            record,
+            fields,
+            length,
+            frequency,
+        });
+    }
+    if docs.is_empty() {
+        return Vec::new();
+    }
+    let count = docs.len() as f64;
+    let average = (docs.iter().map(|doc| doc.length).sum::<usize>() as f64 / count).max(1.0);
+    let idf: Vec<f64> = (0..terms.len())
+        .map(|slot| {
+            let df = docs.iter().filter(|doc| doc.frequency[slot] > 0).count() as f64;
+            (1.0 + (count - df + 0.5) / (df + 0.5)).ln()
+        })
+        .collect();
+    let mut scored: Vec<(f64, Id, &Doc<'_>)> = docs
+        .iter()
+        .filter_map(|doc| {
+            let score: f64 = (0..terms.len())
+                .filter(|slot| doc.frequency[*slot] > 0)
+                .map(|slot| {
+                    let tf = doc.frequency[slot] as f64;
+                    idf[slot] * tf * (BM25_K1 + 1.0)
+                        / (tf + BM25_K1 * (1.0 - BM25_B + BM25_B * doc.length as f64 / average))
+                })
+                .sum();
+            (score > 0.0).then_some((score, doc.record.header.id, doc))
+        })
+        .collect();
+    scored.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    scored
+        .into_iter()
+        .map(|(_, _, doc)| {
+            let mut fields: Vec<(usize, &investigation_core::search_text::IndexedText)> = doc
+                .fields
+                .iter()
+                .map(|text| {
+                    let present: std::collections::BTreeSet<String> =
+                        word_tokens(&text.text).into_iter().collect();
+                    (terms.iter().filter(|t| present.contains(*t)).count(), text)
+                })
+                .filter(|(found, _)| *found > 0)
+                .collect();
+            // Fields with more of the words first; the stable sort keeps the
+            // record's own field order among equals.
+            fields.sort_by_key(|(found, _)| std::cmp::Reverse(*found));
+            Hit {
+                case_id: case,
+                record: doc.record.reference(),
+                matches: fields
+                    .into_iter()
+                    .take(3)
+                    .map(|(_, text)| Match {
+                        field: text.field.clone(),
+                        label: text.label,
+                        excerpt: Some(excerpt(&text.text, terms)),
+                        lesson: None,
+                    })
+                    .collect(),
+                matched_terms: Some(
+                    terms
+                        .iter()
+                        .zip(&doc.frequency)
+                        .filter(|(_, tf)| **tf > 0)
+                        .map(|(term, _)| term.clone())
+                        .collect(),
+                ),
+            }
+        })
+        .collect()
 }
 
 /// The lesson position of a Retrospective field under `lessons.N`.
@@ -488,6 +638,15 @@ fn result_value(context: &Context<'_>, hit: &Hit, position: usize, terms: &[Stri
         },
         "next":[{"kind":"local_read","argv":show}],
     });
+    if let Some(found) = &hit.matched_terms {
+        value["matched_terms"] = json!(found);
+        value["relevance"]["reason"] = json!(format!(
+            "{} of {} query term(s) appear in {}; the thread is ranked by BM25 over any word.",
+            found.len(),
+            terms.len(),
+            fields.join(", ")
+        ));
+    }
     crate::synopsis::search_fields(&mut value, &replay.state, index, record, classifier, policy);
     value
 }
@@ -634,13 +793,16 @@ fn render(value: &Value) -> String {
     } else {
         format!("{}-{}", offset + 1, offset + shown)
     };
-    let mut text = format!(
-        "{} of {} matching record(s), {} source hit(s); restricted material {}",
-        range,
-        counts["matching_records"],
-        counts["source_hits"],
-        value["scope"]["restricted_material"].as_str().unwrap_or("")
-    );
+    let any_word = value["ranking"] == "any_word";
+    let restricted = value["scope"]["restricted_material"].as_str().unwrap_or("");
+    let mut text = if any_word {
+        "0 of 0 records have every word".to_owned()
+    } else {
+        format!(
+            "{} of {} matching record(s), {} source hit(s); restricted material {}",
+            range, counts["matching_records"], counts["source_hits"], restricted
+        )
+    };
     if let Some(root) = value["under"]["root"].as_str() {
         text.push_str(&crate::scope::under_text(
             root,
@@ -649,6 +811,19 @@ fn render(value: &Value) -> String {
         let outside = value["under"]["matches_outside"].as_u64().unwrap_or(0);
         if outside > 0 {
             text.push_str(&format!("; {outside} more matches outside it"));
+        }
+        if any_word {
+            text.push_str(&format!(
+                "; {} of {} in the thread ranked by any word",
+                counts["any_word_matches"], value["under"]["records_in_thread"]
+            ));
+            if offset > 0 {
+                text.push_str(&format!(", showing {range}"));
+            }
+            text.push_str(&format!(
+                "; {} source hit(s); restricted material {}",
+                counts["source_hits"], restricted
+            ));
         }
     }
     if value["omitted_results"].as_u64().unwrap_or(0) > 0 {
@@ -665,6 +840,10 @@ fn render(value: &Value) -> String {
             result["type"].as_str().unwrap_or(""),
             quote(result["title"].as_str().unwrap_or(""))
         ));
+        if let Some(found) = result["matched_terms"].as_array() {
+            let found: Vec<&str> = found.iter().filter_map(Value::as_str).collect();
+            text.push_str(&format!("\n   matched: {}", found.join(", ")));
+        }
         // Text says each value once (bn-wp1b): a match that repeats the title
         // or an earlier line is named by its field only, and a synopsis made
         // only of values already shown is left out. JSON keeps them all.
