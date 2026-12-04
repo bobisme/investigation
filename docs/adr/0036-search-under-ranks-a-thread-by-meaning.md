@@ -1,6 +1,6 @@
 # ADR 0036 – `search --under` ranks a thread's records by meaning; an any-word ranking comes first
 
-Proposed with bn-2311, 2026-12-04, by the lead under the owner's delegation. Not accepted until the session test in item 8 passes. Uses the "optional later" clause of plan §8.4. Keeps ADR 0007 (v1 contracts change only by addition). [Probe output](0036-evidence/) · [Thread walk](../../crates/investigation-core/src/thread.rs) · [Search](../../crates/investigation-cli/src/search.rs) · [Dogfood note](../../notes/dogfood/2026-12-03-query-scope.md)
+Proposed with bn-2311, 2026-12-04, by the lead under the owner's delegation; amended with bn-1af1 the same day (model comparison, item 3). Not accepted until the session test in item 8 passes. Uses the "optional later" clause of plan §8.4. Keeps ADR 0007 (v1 contracts change only by addition). [Probe output](0036-evidence/) · [Thread walk](../../crates/investigation-core/src/thread.rs) · [Search](../../crates/investigation-cli/src/search.rs) · [Dogfood note](../../notes/dogfood/2026-12-03-query-scope.md)
 
 **Problem.** An agent must often find one record whose words differ from the words of its question. The query-scope work (bn-34a9, bn-2wg5, bn-2x13, case `case-28a`) measured this on a 3,060-record case with six questions, two of them paraphrases:
 
@@ -23,7 +23,18 @@ With Haiku's own 32 q13 queries and grep word lists, MiniLM ranks the answer fir
 
 1. In a thread, a ranking by meaning finds the paraphrased record. In the whole case it does not: near-copies in other lines of work rank above it. This is the lesson of part 5 again: scope first, then rank.
 2. The bones hybrid (reciprocal rank fusion of lexical and vector lists) is worse than vectors alone in a thread: the lexical list pulls the answer down from 1st to 5th.
-3. A static-embedding model (potion-base-8M) does as well as the transformer in a thread.
+3. Static-embedding models do well on the full question sentence but badly on the short keyword queries agents type. A second probe (amendment, bn-1af1) compared six models on the same corpus and thread, with the 30 q13 and 25 q14 queries and grep word lists Haiku typed (trial-ID-only queries left out), on a CPU in float32 ([output](0036-evidence/semprobe3-out.txt)). Answer ranked first in the thread, and in the top three:
+
+   | Model | Kind, size, license | q13 1st / top 3 (of 30) | q14 1st / top 3 (of 25) | q13 sentence, thread / case |
+   | --- | --- | --- | --- | --- |
+   | all-MiniLM-L6-v2 (2021) | transformer, 22M, Apache-2.0 | 27 / 27 | 18 / 21 | 1 / 11 |
+   | granite-embedding-small-english-r2 (2025) | transformer, 47M, Apache-2.0 | 11 / 27 | 18 / 21 | 1 / 35 |
+   | bge-small-en-v1.5 | transformer, 33M, MIT | 17 / 27 | 8 / 22 | 3 / 44 |
+   | potion-base-8M | static, 8M | 6 / 17 | 15 / 20 | 1 / 47 |
+   | potion-retrieval-32M | static, 32M | 0 / 7 | 5 / 9 | 5 / 360 |
+   | static-retrieval-mrl-en-v1 | static | 0 / 0 | 1 / 6 | 12 / 773 |
+
+   Newer and higher-scoring on public benchmarks does not mean better here. The three small transformers put the answer in the top three for about nine queries in ten. The static models do not.
 
 Limits of the evidence: one synthetic case, paraphrases written by the same author as the fixture, English only, and ranks, not agent answers.
 
@@ -33,19 +44,19 @@ Limits of the evidence: one synthetic case, paraphrases written by the same auth
 
 2. *An any-word ranking comes first and needs no model.* When a scoped search finds no record that has every word, it ranks the thread's records by BM25 over any of the words and says so in the count line, for example `0 records have every word; 25 under q-iz8 ranked by any word`. This ships first, on its own bone, and is the fallback when no model is present.
 
-3. *Static embeddings, not a transformer runtime.* The model is a static token-embedding model of the model2vec kind: a table lookup, a mean and a cosine, in plain Rust. Reasons:
-   - It needs no native runtime. `ort` is a pre-release, and by default it downloads ONNX Runtime at build time, which breaks the offline, reproducible build (docs/packaging.md).
-   - It is small (tens of MB) and fast on a CPU. The shared GPU is not used.
-   - The same build gives the same ranking for the same bytes.
-   - In the probe it ranked as well as MiniLM in a thread.
+3. *A small transformer encoder, run in pure Rust.* Static embeddings were the first choice and are rejected by evidence item 3: they fail on the keyword queries agents type. The model is a small BERT-family encoder (tens of millions of parameters, Apache-2.0 or MIT). all-MiniLM-L6-v2 ranked best in the probe; granite-embedding-small-english-r2 and bge-small-en-v1.5 come next and stay candidates. The paraphrase set of item 8 picks among them. Inference runs in a pure-Rust crate (`candle` or `tract` are the ones to review), not through `ort`:
+   - `ort` is a pre-release, and by default it downloads ONNX Runtime at build time, which breaks the offline, reproducible build (docs/packaging.md).
+   - A pure-Rust runtime builds offline from the Cargo cache and adds no native library.
+   - A thread is small: the program embeds at most a few hundred records and one query on a CPU, in about a second for this case. The shared GPU is not used.
+   - On one build, the same bytes give the same ranking.
 
-   The tokenizer is implemented in the crate if a review of the `tokenizers` crate's dependency graph finds native code (bones hit a C runtime conflict from `esaxx-rs` on Windows). Before implementation, a current survey picks the model: the names above come from what bones ships, not from a survey.
+   The WordPiece tokenizer is implemented in the crate if a review of the `tokenizers` crate's dependency graph finds native code (bones hit a C runtime conflict from `esaxx-rs` on Windows). The dependency review in docs/dependencies.md applies to whichever runtime is chosen.
 
 4. *No network.* The program never downloads a model. A model is a file the operator installs, verified by its SHA-256, at a path named in the workspace configuration or by an install command. A release can offer the model as a separate archive. When no model is installed, scoped search uses item 2 and prints one line that says so.
 
 5. *Derived data only.* Vectors live in the rebuildable index, keyed by record revision and model digest. They are never in the journal. `repair index` rebuilds them. Nothing else depends on them: not identity, correctness, deduplication, gaps, freshness or reports (plan §8.4).
 
-6. *What a reader sees.* A ranking changes order, not content. The count line names the ranking (`ranked by meaning, model potion-base-8M`). Results stay pointers, and verification still needs `show` or a source read. JSON adds `ranking` (`all_words`, `any_word` or `meaning`) and `model_sha256`, additive under ADR 0007.
+6. *What a reader sees.* A ranking changes order, not content. The count line names the ranking (`ranked by meaning, model all-MiniLM-L6-v2`). Results stay pointers, and verification still needs `show` or a source read. JSON adds `ranking` (`all_words`, `any_word` or `meaning`) and `model_sha256`, additive under ADR 0007.
 
 7. *Not decided here.* We do not add a hybrid in scoped search (item 2 of the evidence). We do not add ranking by meaning to case-wide search or to `NOUN list`. We do not add similarity thresholds: a thread is small, so the reader gets the whole ranked thread up to `--limit`.
 

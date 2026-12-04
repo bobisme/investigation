@@ -1,0 +1,6 @@
+MiniLM-L6-v2 (2021)          dim  384  embed 1606 docs    1.3s  sentence rank thread/case: 11:1/1  12:1/4  13:1/11  14:1/5  15:1/3  16:1/1 | Haiku q13 thread #1 27/30 top3 27 case-median 42 | q14 #1 18/25 top3 21 case-median 6
+potion-base-8M               dim  256  embed 1606 docs    0.0s  sentence rank thread/case: 11:1/1  12:1/3  13:1/47  14:1/35  15:1/57  16:1/2 | Haiku q13 thread #1 6/30 top3 17 case-median 278 | q14 #1 15/25 top3 20 case-median 8
+potion-retrieval-32M         dim  512  embed 1606 docs    0.0s  sentence rank thread/case: 11:1/1  12:1/3  13:5/360  14:11/244  15:2/6  16:1/2 | Haiku q13 thread #1 0/30 top3 7 case-median 611 | q14 #1 5/25 top3 9 case-median 148
+static-retrieval-mrl-en-v1   dim 1024  embed 1606 docs    0.0s  sentence rank thread/case: 11:1/1  12:1/3  13:12/773  14:10/260  15:4/9  16:1/3 | Haiku q13 thread #1 0/30 top3 0 case-median 768 | q14 #1 1/25 top3 6 case-median 408
+bge-small-en-v1.5            dim  384  embed 1606 docs    2.5s  sentence rank thread/case: 11:1/2  12:1/2  13:3/44  14:2/7  15:1/3  16:1/2 | Haiku q13 thread #1 17/30 top3 27 case-median 40 | q14 #1 8/25 top3 22 case-median 7
+granite-small-english-r2     dim  384  embed 1606 docs    4.2s  sentence rank thread/case: 11:1/1  12:1/3  13:1/35  14:1/7  15:1/3  16:1/2 | Haiku q13 thread #1 11/30 top3 27 case-median 215 | q14 #1 18/25 top3 21 case-median 13
