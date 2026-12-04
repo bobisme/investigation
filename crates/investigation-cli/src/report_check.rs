@@ -745,6 +745,36 @@ impl Report {
         self.cites.iter().any(|cite| cite.id == id)
     }
 
+    /// The first line where the prose writes `id` without backticks, as
+    /// a whole word, so the check does not read it as a citation
+    /// (bn-3vso).
+    fn bare(&self, id: &str) -> Option<usize> {
+        let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '-');
+        self.units.iter().find_map(|unit| {
+            unit.text
+                .match_indices(id)
+                .find(|(at, _)| {
+                    !word(unit.text[..*at].chars().next_back())
+                        && !word(unit.text[at + id.len()..].chars().next())
+                })
+                .map(|(at, _)| unit.line_at(at))
+        })
+    }
+
+    /// What a refusal or warning about `id` not being cited adds when the
+    /// prose writes it without backticks: " Line N writes it without
+    /// backticks: write it as `ID`, in backticks, so the check can find
+    /// it."
+    fn bare_note(&self, id: &str) -> String {
+        self.bare(id)
+            .map(|line| {
+                format!(
+                    " Line {line} writes it without backticks: write it as `{id}`, in backticks, so the check can find it."
+                )
+            })
+            .unwrap_or_default()
+    }
+
     /// The status line: the first line that opens with `**Final.**` or
     /// `**Draft.**`, before the first `## ` heading.
     fn status(&self) -> Option<(usize, bool)> {
@@ -1757,10 +1787,13 @@ the block as it is, and delete the block."
             problems.push(Problem {
                 line: None,
                 message: format!("{id}, a current conclusion of {case}, is not cited."),
-                fix: format!(
-                    "Cite it where the report gives the answer: {}",
-                    shown(&argv(&["show", &id]))
-                ),
+                fix: match report.bare(&id) {
+                    Some(_) => report.bare_note(&id).trim_start().to_owned(),
+                    None => format!(
+                        "Cite it where the report gives the answer: {}",
+                        shown(&argv(&["show", &id]))
+                    ),
+                },
                 argv: Some(argv(&["show", &id])),
             });
         }
@@ -1986,8 +2019,9 @@ the block as it is, and delete the block."
                 warnings.push(Warning {
                     line: None,
                     message: format!(
-                        "{id}, an objection to {answer} ({}), is not named. Say what it raised and how it was settled.",
-                        objection.body["status"].as_str().unwrap_or("open")
+                        "{id}, an objection to {answer} ({}), is not named. Say what it raised and how it was settled.{}",
+                        objection.body["status"].as_str().unwrap_or("open"),
+                        report.bare_note(id)
                     ),
                 });
             }
@@ -2045,7 +2079,7 @@ the block as it is, and delete the block."
             problems.push(Problem {
                 line: None,
                 message: format!("{}, {}, is not named.", rival.id, rival.role),
-                fix: format!("Name it with \"{words}\"."),
+                fix: format!("Name it with \"{words}\".{}", report.bare_note(&rival.id)),
                 argv: None,
             });
             continue;
@@ -2192,8 +2226,9 @@ To say something else, change the case first (settle the objection, or amend or 
             warnings.push(Warning {
                 line: None,
                 message: format!(
-                    "{id}, an earlier answer superseded by {}, is not named. Say what it said and what changed it.",
-                    record.body["successor_ref"]["id"].as_str().unwrap_or("a later one")
+                    "{id}, an earlier answer superseded by {}, is not named. Say what it said and what changed it.{}",
+                    record.body["successor_ref"]["id"].as_str().unwrap_or("a later one"),
+                    report.bare_note(id)
                 ),
             });
         }

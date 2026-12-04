@@ -1157,6 +1157,63 @@ fn every_line_citation_has_a_quote_the_check_verified() {
     );
 }
 
+/// A rival or answer written without backticks is not a citation, and the
+/// refusal says so, with the line and the backticked form (bn-3vso).
+#[test]
+fn an_id_written_without_backticks_is_named_in_the_fix() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pool_case(cwd);
+    let [case, o1, h1, h2, c1] = ["case", "o1", "h1", "h2", "c1"].map(|label| ids[label].clone());
+    let report = |answer: &str| {
+        format!(
+            "# What held the connection\n\
+             \n\
+             **Draft.** Case `{case}`. Answer {answer}, with the caveat: one log of one night.\n\
+             \n\
+             The job held conn-7 (`{o1}`). `{h1}` is confirmed.\n\
+             \n\
+             - {h2}, a pool too small, is ruled out.\n"
+        )
+    };
+    let fixes_of = |name: &str, text: String| -> Vec<(String, String)> {
+        std::fs::write(cwd.join(name), text).unwrap();
+        let (code, value) = check_json(cwd, name, &[]);
+        assert_eq!(code, 5, "{value}");
+        value["error"]["actual"]["problems"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|problem| {
+                (
+                    problem["problem"].as_str().unwrap().to_owned(),
+                    problem["fix"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect()
+    };
+    let fixes = fixes_of("bare.md", report(&c1));
+    assert_eq!(
+        fixes,
+        [(
+            format!("{c1}, a current conclusion of {case}, is not cited."),
+            format!(
+                "Line 3 writes it without backticks: write it as `{c1}`, in backticks, so the check can find it."
+            )
+        )]
+    );
+    // Once the answer is cited, its rival is asked for.
+    let fixes = fixes_of("bare-rival.md", report(&format!("`{c1}`")));
+    assert!(
+        fixes.iter().any(|(problem, fix)| problem.starts_with(&format!("{h2}, "))
+            && *fix
+                == format!(
+                    "Name it with \"ruled out\". Line 7 writes it without backticks: write it as `{h2}`, in backticks, so the check can find it."
+                )),
+        "{fixes:?}"
+    );
+}
+
 /// A file that is not there is invalid input, before any case is read.
 #[test]
 fn a_missing_file_is_invalid_input() {
