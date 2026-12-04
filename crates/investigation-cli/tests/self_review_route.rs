@@ -216,7 +216,10 @@ fn an_answer_only_its_author_acted_on_names_both_review_routes() {
     assert_eq!(code, 5, "{refused}");
     assert_both_routes(&refused, &conclusion);
 
-    // Another reviewer acts: the routes are gone, whatever the verdict.
+    // Another reviewer acts without supporting the answer: no self-review
+    // route while that review bears on the claim as it stands, since it
+    // would overrule them alone (bn-3t9d); another reviewer is the route,
+    // and nothing says no one else has checked it.
     let (code, out) = inv(cwd, LEAD, &["conclusion", "request-review", &conclusion]);
     assert_eq!(code, 0, "{out}");
     let (code, out) = inv(
@@ -236,16 +239,23 @@ fn an_answer_only_its_author_acted_on_names_both_review_routes() {
     );
     assert_eq!(code, 0, "{out}");
     let (_, text) = inv(cwd, LEAD, &["next"]);
-    assert!(!text.contains("Review routes"), "{text}");
-    let next = json(cwd, LEAD, &["next"]);
+    assert!(!text.contains("same_session_self_review"), "{text}");
+    assert!(!text.contains("no one else has checked"), "{text}");
     assert!(
-        next["finishing"]["steps"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|step| step.get("review_routes").is_none()),
-        "{next:#}"
+        text.contains(
+            "Self-review: No self-review while someone else disputes the answer as it stands"
+        ),
+        "{text}"
     );
+    let next = json(cwd, LEAD, &["next"]);
+    for step in next["finishing"]["steps"].as_array().unwrap() {
+        if let Some(routes) = step.get("review_routes") {
+            assert!(routes.get("self_review").is_none(), "{next:#}");
+            assert!(routes["self_review_withheld"].is_string(), "{next:#}");
+            assert_eq!(routes["earlier_reviews"][0]["reviewer"], REVIEWER);
+            assert_eq!(routes["earlier_reviews"][0]["verdict"], "inconclusive");
+        }
+    }
 }
 
 /// The pool case finished alone: `--require-final` refuses the draft and
@@ -366,4 +376,200 @@ fn the_pool_case_finished_alone_by_self_review_reads_final_and_says_so() {
         )),
         "{answer}"
     );
+}
+
+/// The step whose review routes name `conclusion`, from `next --format json`.
+fn routes_of(next: &Value) -> Value {
+    next["finishing"]["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find_map(|step| step.get("review_routes").cloned())
+        .unwrap_or_else(|| panic!("no review routes: {next:#}"))
+}
+
+/// bn-3t9d: another reviewer objects and raises an objection; the author
+/// amends the answer for it. Before the amendment, `next` names another
+/// reviewer as the route (answering the objection) and withholds the
+/// self-review, which would overrule the reviewer alone. After it, both
+/// routes are named, each review answers the objection, and the summary
+/// names the earlier review. The author's self-review resolves the
+/// objection, validates the answer, and the report says that its author
+/// reviewed it last, after a review by someone else that objected.
+#[test]
+fn after_another_reviewer_objects_an_amendment_opens_the_disclosed_self_review() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let conclusion = pool(cwd);
+
+    let (code, out) = inv(cwd, LEAD, &["conclusion", "request-review", &conclusion]);
+    assert_eq!(code, 0, "{out}");
+    let objecting = created(&json(
+        cwd,
+        REVIEWER,
+        &[
+            "review",
+            "submit",
+            &conclusion,
+            "--verdict",
+            "objects",
+            "--method",
+            "Read the log",
+            "--isolation",
+            "fresh_context_unblinded",
+        ],
+    ));
+    let objection = created(&json(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "raise",
+            &conclusion,
+            "The scope does not say that the log covers one job only",
+            "--scope",
+            "Scope",
+            "--severity",
+            "material",
+            "--review",
+            &objecting,
+            "--would-settle",
+            "A scope that names job 41",
+        ],
+    ));
+
+    // Before an amendment: another reviewer, answering the objection; no
+    // self-review.
+    let next = json(cwd, LEAD, &["next"]);
+    let routes = routes_of(&next);
+    assert!(routes.get("self_review").is_none(), "{routes:#}");
+    let withheld = routes["self_review_withheld"].as_str().unwrap();
+    assert!(withheld.contains(&objection), "{withheld}");
+    assert!(withheld.contains(&objecting), "{withheld}");
+    assert_eq!(routes["answers"][0]["id"], objection.as_str());
+    assert_eq!(
+        routes["earlier_reviews"][0]["review_ref"]["id"],
+        objecting.as_str()
+    );
+    assert_eq!(routes["earlier_reviews"][0]["verdict"], "objects");
+    let theirs: Vec<&str> = routes["independent"]["commands"][1]["argv"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|word| word.as_str().unwrap())
+        .collect();
+    assert!(
+        theirs.ends_with(&[
+            "--isolation",
+            "fresh_context_unblinded",
+            "--answers",
+            &objection
+        ]),
+        "{theirs:?}"
+    );
+    let (_, text) = inv(cwd, LEAD, &["next"]);
+    assert!(!text.contains("same_session_self_review"), "{text}");
+    assert!(text.contains("The route takes the place"), "{text}");
+
+    // The author amends the answer for the objection: both routes.
+    let (code, out) = inv(
+        cwd,
+        LEAD,
+        &[
+            "conclusion",
+            "amend",
+            &conclusion,
+            "--scope",
+            "Job 41 in this log",
+            "--reason",
+            "The objection: the log covers one job",
+        ],
+    );
+    assert_eq!(code, 0, "{out}");
+    let after_others = "Reviewed last by its author, in the same session (low independence), after a review by someone else that objected; no one else has checked this version.";
+    let next = json(cwd, LEAD, &["next"]);
+    let routes = routes_of(&next);
+    assert!(routes.get("self_review_withheld").is_none(), "{routes:#}");
+    assert_eq!(routes["self_review"]["report_says"], after_others);
+    let summary = routes["summary"].as_str().unwrap();
+    assert!(
+        summary.contains(&format!("{objecting} by {REVIEWER} objects (revision ")),
+        "{summary}"
+    );
+    assert!(summary.contains("has changed since"), "{summary}");
+    let mine: Vec<&str> = routes["self_review"]["commands"][0]["argv"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|word| word.as_str().unwrap())
+        .collect();
+    assert!(
+        mine.ends_with(&[
+            "--isolation",
+            "same_session_self_review",
+            "--answers",
+            &objection
+        ]),
+        "{mine:?}"
+    );
+    let (_, text) = inv(cwd, LEAD, &["next"]);
+    assert!(
+        text.contains(&format!("The report then says: \"{after_others}\"")),
+        "{text}"
+    );
+    assert!(!text.contains(SELF_REVIEWED), "{text}");
+
+    // The self-review answers the objection and validates the answer.
+    let review = created(&json(
+        cwd,
+        LEAD,
+        &[
+            "review",
+            "submit",
+            &conclusion,
+            "--verdict",
+            "supports",
+            "--method",
+            "Re-read the cited log lines against the amended scope",
+            "--isolation",
+            "same_session_self_review",
+            "--answers",
+            &objection,
+        ],
+    ));
+    let next = json(cwd, LEAD, &["next"]);
+    let first = &next["finishing"]["steps"][0];
+    assert!(first.get("review_routes").is_none(), "{next:#}");
+    for words in [
+        vec!["conclusion", "request-review", conclusion.as_str()],
+        vec!["conclusion", "validate", &conclusion, "--review", &review],
+        vec![
+            "question",
+            "resolve",
+            "--answer",
+            "The callback wait held conn-7",
+            "--evidence",
+            &conclusion,
+        ],
+    ] {
+        let (code, out) = inv(cwd, LEAD, &words);
+        assert_eq!(code, 0, "{words:?}\n{out}");
+    }
+    let (code, out) = inv(
+        cwd,
+        LEAD,
+        &[
+            "export",
+            "--kind",
+            "case-report",
+            "--audience",
+            "internal",
+            "--out",
+            "draft",
+        ],
+    );
+    assert_eq!(code, 0, "{out}");
+    let report = std::fs::read_to_string(cwd.join("draft/case-report.md")).unwrap();
+    assert!(report.contains(after_others), "{report}");
+    assert!(!report.contains("Reviewed once:"), "{report}");
 }

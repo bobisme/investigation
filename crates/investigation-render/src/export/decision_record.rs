@@ -77,7 +77,12 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError, records::refs};
 /// that `export` marks it in the manifest it writes beside the report,
 /// instead of naming export-manifest.json, which a printed report lacks.
 /// v15 (bn-2r83): an open objection that names what would settle it shows that under it.
-pub const VERSION: &str = "inv.export.decision-record.v15";
+/// v16 (bn-3t9d): an answer its author reviewed last, after reviews by
+/// someone else, reads "Reviewed last by its author, in the same session
+/// (low independence), after 2 reviews by someone else (2 objected); no one
+/// else has checked this version." (a self-review), in place of "Reviewed
+/// once:".
+pub const VERSION: &str = "inv.export.decision-record.v16";
 
 /// The record's file name.
 pub const FILE: &str = "decision-record.md";

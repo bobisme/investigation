@@ -195,30 +195,61 @@ pub struct FinishingStep {
     pub summary: String,
     /// The commands that take the step, in order.
     pub commands: Vec<FinishingCommand>,
-    /// On an answer no one but its author has reviewed (bn-13gs): the two
-    /// honest ways to the review the step needs, and what the report then
-    /// says.
+    /// On an answer no one but its author has reviewed (bn-13gs), or one
+    /// that someone else has reviewed without supporting it and that needs
+    /// a review again (bn-3t9d): the honest ways to the review the step
+    /// needs, and what the report then says.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub review_routes: Option<ReviewRoutes>,
 }
 
-/// The two ways to review an answer that only its author has acted on
-/// (bn-13gs): hand it to another reviewer, or record a self-review, which
+/// The ways to review an answer that only its author has acted on
+/// (bn-13gs), or that someone else reviewed without supporting it
+/// (bn-3t9d): hand it to another reviewer, or record a self-review, which
 /// is recorded as such, keeps its low-independence warning and is
-/// disclosed in the report. Neither changes a gate: the validation or
-/// acceptance that follows checks the review as it always does.
+/// disclosed in the report with the earlier reviews. Neither changes a
+/// gate: the validation or acceptance that follows checks the review as it
+/// always does.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ReviewRoutes {
     /// The actor who recorded the answer.
     pub author: String,
-    /// One sentence: who has reviewed the answer, and that either route is
-    /// open.
+    /// Who has reviewed the answer, and which routes are open.
     pub summary: String,
+    /// The reviews of the answer by someone other than its author, none of
+    /// which supports its current version (bn-3t9d).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub earlier_reviews: Vec<EarlierReview>,
+    /// The open objections on the answer: each route's review names them
+    /// with `--answers`, and a supporting review resolves them (bn-3t9d).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub answers: Vec<RevisionRef>,
     /// Another reviewer reviews the answer from a handoff.
     pub independent: ReviewRoute,
     /// The author reviews the answer and records it as a self-review.
-    pub self_review: ReviewRoute,
+    /// Absent while someone else's review or objection disputes the
+    /// current version: a self-review would overrule it alone
+    /// (`self_review_withheld` says so).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub self_review: Option<ReviewRoute>,
+    /// Why there is no self-review route, and what opens it: an amendment
+    /// of the answer for what the others found (bn-3t9d).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub self_review_withheld: Option<String>,
+}
+
+/// A review of an answer by someone other than its author (bn-3t9d).
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EarlierReview {
+    pub review_ref: RevisionRef,
+    /// The actor who recorded the review.
+    pub reviewer: String,
+    /// `supports`, `objects` or `inconclusive`.
+    pub verdict: String,
+    /// The version of the answer the review read.
+    pub subject_ref: RevisionRef,
 }
 
 /// One way to the review of [`ReviewRoutes`].
@@ -667,10 +698,27 @@ impl<'a> Case<'a> {
             .collect()
     }
 
-    /// The two honest routes to a review of `answer` when no reviewer other
-    /// than its author (the actor of its first revision) has reviewed it
-    /// (bn-13gs): a handoff to another reviewer, or a self-review recorded
-    /// as such. `None` once anyone else has reviewed it.
+    /// True when the claim of `answer` at `earlier` is the claim it makes
+    /// now: the substantive basis is the same, whatever status changes
+    /// (a request for review) came between. Unknown counts as unchanged.
+    fn unchanged_since(&self, answer: &Record, earlier: RevisionRef) -> bool {
+        let digest = crate::basis::basis_digest;
+        match (self.state.revision(earlier), digest(answer)) {
+            (Some(then), Ok(now)) => !digest(then).is_ok_and(|then| then != now),
+            _ => true,
+        }
+    }
+
+    /// The honest routes to a review of `answer` (bn-13gs, bn-3t9d): a
+    /// handoff to another reviewer, or a self-review recorded as such.
+    /// When no reviewer other than its author (the actor of its first
+    /// revision) has reviewed it, both. When someone else has, the routes
+    /// name those reviews, and the self-review is withheld while a review
+    /// or an open objection by someone else disputes the claim as it stands:
+    /// a self-review never overrules another reviewer alone, and an
+    /// amendment for what they found opens it. Each route's review answers
+    /// the open objections (`--answers`). `None` once someone else's review
+    /// supports the claim as it stands.
     fn review_routes(&self, answer: &Record) -> Option<ReviewRoutes> {
         let id = answer.header.id;
         let author = &self
@@ -678,29 +726,65 @@ impl<'a> Case<'a> {
             .revision(RevisionRef { id, revision: 1 })?
             .header
             .recorded_by;
-        let reviewed_by_another = self.records.iter().any(|review| {
-            review.header.id.kind() == Kind::Review
-                && exact_ref(field(&review.body, "subject_ref"))
-                    .is_some_and(|subject| subject.id == id)
-                && review.header.recorded_by != *author
-        });
-        if reviewed_by_another {
-            return None;
+        let mut earlier_reviews = Vec::new();
+        let mut disputing = Vec::new();
+        for review in &self.records {
+            if review.header.id.kind() != Kind::Review || review.header.recorded_by == *author {
+                continue;
+            }
+            let Some(subject) =
+                exact_ref(field(&review.body, "subject_ref")).filter(|subject| subject.id == id)
+            else {
+                continue;
+            };
+            let verdict = field(&review.body, "verdict")
+                .and_then(Value::as_str)
+                .unwrap_or("recorded")
+                .to_owned();
+            let unchanged = self.unchanged_since(answer, subject);
+            if unchanged && verdict == "supports" {
+                return None;
+            }
+            if unchanged {
+                disputing.push(format!("{} {verdict}", review.header.id));
+            }
+            earlier_reviews.push(EarlierReview {
+                review_ref: review.reference(),
+                reviewer: review.header.recorded_by.to_string(),
+                verdict,
+                subject_ref: subject,
+            });
         }
+        let open =
+            crate::objection_policy::open_objections(self.state, self.case.header.id, &[id].into())
+                .unwrap_or_default();
+        for objection in &open {
+            let raised_by = self
+                .state
+                .revision(RevisionRef {
+                    id: objection.objection_ref.id,
+                    revision: 1,
+                })
+                .map(|first| &first.header.recorded_by);
+            if raised_by.is_some_and(|actor| actor != author)
+                && self.unchanged_since(answer, objection.subject_ref)
+            {
+                disputing.push(format!("{} open", objection.objection_ref.id));
+            }
+        }
+        let answers: Vec<RevisionRef> = open
+            .iter()
+            .map(|objection| objection.objection_ref)
+            .collect();
         let target = id.to_string();
         let what = if id.kind() == Kind::Decision {
             "choice"
         } else {
             "answer"
         };
-        let report_says = |isolation: &str, author_only: bool| {
-            format!(
-                "{}.",
-                investigation_view::vocab::review_head(Some(isolation), author_only)
-            )
-        };
+        let answer_ids: Vec<String> = answers.iter().map(|o| o.id.to_string()).collect();
         let submit = |isolation: &str| {
-            vec![
+            let mut argv: Vec<String> = [
                 "review",
                 "submit",
                 &target,
@@ -713,50 +797,140 @@ impl<'a> Case<'a> {
             ]
             .into_iter()
             .map(str::to_owned)
-            .collect::<Vec<String>>()
+            .collect();
+            for objection in &answer_ids {
+                argv.extend(["--answers".to_owned(), objection.clone()]);
+            }
+            argv
         };
+        let answering = if answers.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " --answers names each open objection ({}); with --verdict supports the review resolves them.",
+                ids_text(&answers)
+            )
+        };
+        let earlier_ids: Vec<RevisionRef> = earlier_reviews
+            .iter()
+            .map(|review| review.review_ref)
+            .collect();
         let mut theirs = vec!["--actor".to_owned(), REVIEWER.to_owned()];
         theirs.extend(submit("fresh_context_unblinded"));
+        let handoff = if earlier_reviews.is_empty() {
+            format!(
+                "Write the case as a handoff: save the output to {HANDOFF_FILE} and give that file to another reviewer."
+            )
+        } else {
+            format!(
+                "Write the case as a handoff: save the output to {HANDOFF_FILE} and give that file to another reviewer, the same one again or someone new, with the earlier reviews to check the {what} against ({}; show ID prints each).",
+                ids_text(&earlier_ids)
+            )
+        };
         let independent = ReviewRoute {
             commands: vec![
-                command(
-                    &["brief"],
-                    &format!(
-                        "Write the case as a handoff: save the output to {HANDOFF_FILE} and give that file to another reviewer."
-                    ),
-                ),
+                command(&["brief"], &handoff),
                 command(
                     &words(&theirs),
                     &format!(
-                        "The other reviewer, under their own actor and in their own session, reviews the {what} against its cited evidence (fresh_context_blinded if they did not see the {what} first)."
+                        "The other reviewer, under their own actor and in their own session, reviews the {what} against its cited evidence (fresh_context_blinded if they did not see the {what} first).{answering}"
                     ),
                 ),
             ],
             save_output_to: Some(HANDOFF_FILE.to_owned()),
             recorded_as: "A review by another actor, with the isolation that reviewer declares."
                 .to_owned(),
-            report_says: report_says("fresh_context_unblinded", false),
+            report_says: format!(
+                "{}.",
+                investigation_view::vocab::review_head(Some("fresh_context_unblinded"), false)
+            ),
         };
-        let self_review = ReviewRoute {
-            commands: vec![command(
-                &words(&submit("same_session_self_review")),
-                &format!(
-                    "Review your own {what} against its cited evidence and record it as a self-review."
-                ),
-            )],
-            save_output_to: None,
-            recorded_as: "A self-review: isolation same_session_self_review and kind self_review, \
-                          shown with its low-independence warning wherever the review is read."
-                .to_owned(),
-            report_says: report_says("same_session_self_review", true),
+        let self_isolation = "same_session_self_review";
+        let self_says = if earlier_reviews.is_empty() {
+            investigation_view::vocab::review_head(Some(self_isolation), true)
+        } else {
+            let verdicts: Vec<&str> = earlier_reviews
+                .iter()
+                .map(|review| review.verdict.as_str())
+                .collect();
+            investigation_view::vocab::review_head_after_others(
+                Some(self_isolation),
+                &verdicts,
+                &[],
+            )
         };
+        let (self_review, self_review_withheld) = if disputing.is_empty() {
+            (
+                Some(ReviewRoute {
+                    commands: vec![command(
+                        &words(&submit(self_isolation)),
+                        &format!(
+                            "Review your own {what} against its cited evidence and record it as a self-review.{answering}"
+                        ),
+                    )],
+                    save_output_to: None,
+                    recorded_as: "A self-review: isolation same_session_self_review and kind \
+                                  self_review, shown with its low-independence warning wherever \
+                                  the review is read."
+                        .to_owned(),
+                    report_says: format!("{self_says}."),
+                }),
+                None,
+            )
+        } else {
+            let amend = if id.kind() == Kind::Decision {
+                "revise the choice"
+            } else {
+                "amend the answer (conclusion amend)"
+            };
+            (
+                None,
+                Some(format!(
+                    "No self-review while someone else disputes the {what} as it stands ({}): it would overrule them alone. If they name an error in the record, {amend} for it; after that change a self-review is honest too, and the report names their reviews.",
+                    disputing.join(", ")
+                )),
+            )
+        };
+        let reviewed = if earlier_reviews.is_empty() {
+            format!("No reviewer other than its author, {author}, has reviewed {id}.")
+        } else {
+            let reviews: Vec<String> = earlier_reviews
+                .iter()
+                .map(|review| {
+                    format!(
+                        "{} by {} {} (revision {})",
+                        review.review_ref.id,
+                        review.reviewer,
+                        review.verdict,
+                        review.subject_ref.revision
+                    )
+                })
+                .collect();
+            format!(
+                "{author} recorded {id}, and no review by anyone else supports it as it stands: {}.",
+                reviews.join(", ")
+            )
+        };
+        let routes = match (&self_review, earlier_reviews.is_empty()) {
+            (Some(_), true) => "Two routes are honest: hand it to another reviewer, or review it yourself and record a self-review, which the report discloses.".to_owned(),
+            (Some(_), false) => format!("The {what} has changed since. Two routes are honest: hand it to another reviewer, or review it yourself and record a self-review, which the report discloses with those reviews."),
+            (None, _) => "The honest route now is another reviewer; a self-review waits for a change that answers them.".to_owned(),
+        };
+        let mut summary = format!("{reviewed} {routes}");
+        if !answers.is_empty() {
+            summary.push_str(&format!(
+                " Each route's review names the open objections with --answers ({}); a supporting review resolves them.",
+                ids_text(&answers)
+            ));
+        }
         Some(ReviewRoutes {
             author: author.to_string(),
-            summary: format!(
-                "No reviewer other than its author, {author}, has reviewed {id}. Two routes are honest: hand it to another reviewer, or review it yourself and record a self-review, which the report discloses."
-            ),
+            summary,
+            earlier_reviews,
+            answers,
             independent,
             self_review,
+            self_review_withheld,
         })
     }
 
@@ -1290,7 +1464,9 @@ impl Case<'_> {
             let target = id.to_string();
             let review = self.supporting_review(record);
             let review_id = review.map(|review| review.id.to_string());
-            let routes = if review.is_none() {
+            // A disputed or stale answer's routes are on its review-again
+            // step, which comes first (bn-3t9d).
+            let routes = if review.is_none() && !self.needs_review_again(id) {
                 self.review_routes(record)
             } else {
                 None
@@ -1889,6 +2065,14 @@ impl Case<'_> {
         }
     }
 
+    /// True when `id` has a step 4: a dispute or freshness gap that asks
+    /// for a review again.
+    fn needs_review_again(&self, id: Id) -> bool {
+        ["conclusion.disputed", "freshness.needs_review"]
+            .iter()
+            .any(|rule| self.mapped.contains_key(&(*rule, id)))
+    }
+
     /// Step 4 on `record`, from the freshness and dispute gaps.
     fn needs_review_step(
         &self,
@@ -1949,14 +2133,18 @@ impl Case<'_> {
                 ],
                 "Review it against what changed or what the objection says.",
             ));
-            steps.push(mapped_step(
+            let mut draft = mapped_step(
                 FinishingStepKind::AnswerNeedsReview,
                 gap,
                 record,
                 summary,
                 commands,
                 self.key(id),
-            ));
+            );
+            // bn-3t9d: the honest routes to that review, with the open
+            // objections it answers.
+            draft.review_routes = self.review_routes(record);
+            steps.push(draft);
             // One step per answer: a disputed answer is reviewed once.
             break;
         }

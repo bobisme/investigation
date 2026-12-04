@@ -196,7 +196,7 @@ Measurements that no finding uses.
 
 ## Appendix: records and verification
 
-- Case `case-3lo`, snapshot 76, head `sha256:d26f8123db22e5122b92c04f8d76f797db23e67ec5bc18f483c56847fd6b36f6`. Rendered as `analysis-report` by `inv.export.analysis-report.v15` from this snapshot alone, with no model call.
+- Case `case-3lo`, snapshot 76, head `sha256:d26f8123db22e5122b92c04f8d76f797db23e67ec5bc18f483c56847fd6b36f6`. Rendered as `analysis-report` by `inv.export.analysis-report.v16` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-3lo` revision 2, status `closed`, outcome `inconclusive`, mode `explain`.
   - Decision relevance: Whether to keep slab-v2 and ship arena reuse on this workload.

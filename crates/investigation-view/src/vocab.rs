@@ -1200,6 +1200,82 @@ pub fn review_head(isolation: Option<&str>, author_only: bool) -> String {
     }
 }
 
+/// How a report opens its sentence about the review that validated or
+/// accepted an answer when the answer's author recorded that review after
+/// someone else had reviewed the answer (bn-3t9d), without the full stop.
+/// `earlier` holds the verdicts of the other reviewers' reviews of earlier
+/// versions of the answer, `this_version` those of the version the author
+/// reviewed. A self-review reads "Reviewed last by its author, in the same
+/// session (low independence), after 2 reviews by someone else (2
+/// objected); no one else has checked this version": it never reads as
+/// independent, and it names what the others found.
+pub fn review_head_after_others(
+    isolation: Option<&str>,
+    earlier: &[&str],
+    this_version: &[&str],
+) -> String {
+    let mut line = match isolation {
+        Some("same_session_self_review") => {
+            "Reviewed last by its author, in the same session (low independence)".to_owned()
+        }
+        _ => format!(
+            "Reviewed last by its author: {}",
+            isolation.map_or_else(
+                || "how separate it was from the work is not recorded".to_owned(),
+                |word| phrase_or_word(Of::Isolation, word),
+            )
+        ),
+    };
+    if !earlier.is_empty() {
+        line.push_str(&format!(
+            ", after {}",
+            others_reviews(earlier, "by someone else")
+        ));
+    }
+    if this_version.is_empty() {
+        line.push_str("; no one else has checked this version");
+    } else {
+        line.push_str(&format!(
+            "; {}",
+            others_reviews(this_version, "of this version by someone else")
+        ));
+    }
+    line
+}
+
+/// "a review by someone else that objected", or "2 reviews by someone else
+/// (1 objected, 1 inconclusive)": the reviews of `verdicts`, `whose` after
+/// the noun.
+fn others_reviews(verdicts: &[&str], whose: &str) -> String {
+    let past = |verdict: &str| match verdict {
+        "objects" => "objected".to_owned(),
+        "supports" => "supported it".to_owned(),
+        "inconclusive" => "was inconclusive".to_owned(),
+        other => phrase_or_word(Of::Verdict, other),
+    };
+    if let [only] = verdicts {
+        return format!("a review {whose} that {}", past(only));
+    }
+    let mut counts: Vec<(&str, usize)> = Vec::new();
+    for verdict in verdicts {
+        match counts.iter_mut().find(|(seen, _)| seen == verdict) {
+            Some((_, count)) => *count += 1,
+            None => counts.push((verdict, 1)),
+        }
+    }
+    let parts: Vec<String> = counts
+        .iter()
+        .map(|(verdict, count)| {
+            let word = match *verdict {
+                "inconclusive" => "inconclusive".to_owned(),
+                other => past(other),
+            };
+            format!("{count} {word}")
+        })
+        .collect();
+    format!("{} reviews {whose} ({})", verdicts.len(), parts.join(", "))
+}
+
 /// [`phrase`] in running text: its first letter in lower case and no full
 /// stop ("still open").
 pub fn running(of: Of, word: &str) -> Option<String> {
@@ -1236,6 +1312,41 @@ pub fn body_name(prefix: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod report_tests {
     use super::*;
+
+    /// bn-3t9d: an author's review after someone else's never reads as
+    /// independent, and says what the others found.
+    #[test]
+    fn a_review_by_the_author_after_others_names_them() {
+        let self_review = Some("same_session_self_review");
+        assert_eq!(
+            review_head_after_others(self_review, &["objects", "objects"], &[]),
+            "Reviewed last by its author, in the same session (low independence), after 2 reviews by someone else (2 objected); no one else has checked this version"
+        );
+        assert_eq!(
+            review_head_after_others(self_review, &["inconclusive"], &[]),
+            "Reviewed last by its author, in the same session (low independence), after a review by someone else that was inconclusive; no one else has checked this version"
+        );
+        assert_eq!(
+            review_head_after_others(
+                self_review,
+                &["objects", "inconclusive", "objects"],
+                &["objects"]
+            ),
+            "Reviewed last by its author, in the same session (low independence), after 3 reviews by someone else (2 objected, 1 inconclusive); a review of this version by someone else that objected"
+        );
+        let other = review_head_after_others(Some("fresh_context_unblinded"), &["objects"], &[]);
+        assert!(
+            other.starts_with("Reviewed last by its author: in a separate session"),
+            "{other}"
+        );
+        for line in [
+            review_head_after_others(self_review, &["objects"], &[]),
+            review_head_after_others(self_review, &[], &["supports"]),
+        ] {
+            assert!(!line.contains("Reviewed once"), "{line}");
+            assert!(line.contains("low independence"), "{line}");
+        }
+    }
 
     #[test]
     fn report_phrases_follow_adr_0028_and_reuse_the_view_labels() {

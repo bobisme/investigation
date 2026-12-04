@@ -122,7 +122,12 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// v22 (bn-39v3): a rival the answer keeps open is under "Alternatives
 /// considered" as "Left open:" with the answer's reason, never as "Not
 /// addressed", and is shown when its hypothesis has since ended.
-pub const VERSION: &str = "inv.export.case-report.v22";
+/// v23 (bn-3t9d): an answer its author reviewed last, after reviews by
+/// someone else, reads "Reviewed last by its author, in the same session
+/// (low independence), after 2 reviews by someone else (2 objected); no one
+/// else has checked this version." (a self-review), in place of "Reviewed
+/// once:".
+pub const VERSION: &str = "inv.export.case-report.v23";
 
 /// The report's file name.
 pub const FILE: &str = "case-report.md";

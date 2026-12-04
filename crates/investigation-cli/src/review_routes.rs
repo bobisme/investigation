@@ -1,5 +1,6 @@
-//! The two honest routes to a review of an answer that only its author has
-//! acted on (bn-13gs), as `next`, a refused `case close` and a refused
+//! The honest routes to a review of an answer that only its author has
+//! acted on (bn-13gs), or that someone else reviewed without supporting it
+//! (bn-3t9d), as `next`, a refused `case close` and a refused
 //! `export --require-final` print them.
 //!
 //! An agent alone stopped at an unreviewed answer because nothing said a
@@ -25,9 +26,12 @@ pub(crate) fn routes_json(
 ) -> Value {
     let mut value = json!(routes);
     for (key, route) in [
-        ("independent", &routes.independent),
-        ("self_review", &routes.self_review),
+        ("independent", Some(&routes.independent)),
+        ("self_review", routes.self_review.as_ref()),
     ] {
+        let Some(route) = route else {
+            continue;
+        };
         for (index, command) in route.commands.iter().enumerate() {
             value[key]["commands"][index]["argv"] = json!(full(command));
         }
@@ -47,6 +51,12 @@ pub(crate) fn routes_text(routes: &Value, indent: &str) -> String {
         ("self_review", "Self-review"),
     ] {
         let route = &routes[key];
+        if !route.is_object() {
+            if let Some(withheld) = routes["self_review_withheld"].as_str() {
+                text.push_str(&format!("{indent}  {label}: {withheld}\n"));
+            }
+            continue;
+        }
         text.push_str(&format!("{indent}  {label}:\n"));
         let save = route["save_output_to"].as_str();
         for (index, command) in route["commands"]
@@ -78,7 +88,12 @@ pub(crate) fn routes_text(routes: &Value, indent: &str) -> String {
         ));
     }
     text.push_str(&format!(
-        "{indent}  Either route takes the place of the step's review submit command; then validate or accept on the review it creates.\n"
+        "{indent}  {} the place of the step's review submit command; then validate or accept on the review it creates.\n",
+        if routes["self_review"].is_object() {
+            "Either route takes"
+        } else {
+            "The route takes"
+        }
     ));
     text
 }

@@ -409,10 +409,15 @@ impl<'a> Report<'_, 'a> {
         let reference = refs(record.body.get("review_ref")).first().copied()?;
         let review = self.shown(reference.id)?;
         let body = &review.body;
-        let mut line = vocab::review_head(
-            text_at(body, "context_isolation"),
-            self.author_only(record, review),
-        );
+        let isolation = text_at(body, "context_isolation");
+        let mut line = match self.reviewers(record, review) {
+            Reviewers::Other => vocab::review_head(isolation, false),
+            Reviewers::AuthorAlone => vocab::review_head(isolation, true),
+            Reviewers::AuthorAfter {
+                earlier,
+                this_version,
+            } => vocab::review_head_after_others(isolation, &earlier, &this_version),
+        };
         if let Some(verdict) = text_at(body, "verdict").filter(|verdict| *verdict != "supports") {
             let _ = write!(line, "; it {}", vocab::phrase_or_word(Of::Verdict, verdict));
         }
@@ -427,29 +432,56 @@ impl<'a> Report<'_, 'a> {
         Some(line)
     }
 
-    /// True when the author of `answer` (its first revision) recorded
-    /// `review` and every review of `answer` in the case, shown or not. A
-    /// withheld review by someone else keeps the plain "Reviewed once"
-    /// wording, which names no one.
-    fn author_only(&self, answer: &Record, review: &Record) -> bool {
+    /// Who reviewed `answer` besides `review`, the review that validated or
+    /// accepted it. When the answer's author (its first revision) recorded
+    /// `review`: alone (bn-13gs), or after reviews by someone else, with
+    /// their verdicts split by whether they read the version `review` read
+    /// (bn-3t9d). A withheld review by someone else keeps the plain
+    /// "Reviewed once" wording, which names no one.
+    fn reviewers(&self, answer: &Record, review: &Record) -> Reviewers<'a> {
         let state = self.state();
         let id = answer.header.id;
         let Some(first) =
             state.revision(investigation_core::command::RevisionRef { id, revision: 1 })
         else {
-            return false;
+            return Reviewers::Other;
         };
         let author = &first.header.recorded_by;
-        review.header.recorded_by == *author
-            && state
-                .records()
-                .filter(|record| record.header.id.kind() == Kind::Review)
-                .filter(|record| {
-                    refs(record.body.get("subject_ref"))
-                        .first()
-                        .is_some_and(|subject| subject.id == id)
-                })
-                .all(|record| record.header.recorded_by == *author)
+        if review.header.recorded_by != *author {
+            return Reviewers::Other;
+        }
+        let reviewed = refs(review.body.get("subject_ref")).first().copied();
+        let mut earlier = Vec::new();
+        let mut this_version = Vec::new();
+        for other in state
+            .records()
+            .filter(|record| record.header.id.kind() == Kind::Review)
+            .filter(|record| record.header.recorded_by != *author)
+        {
+            let Some(subject) = refs(other.body.get("subject_ref")).first().copied() else {
+                continue;
+            };
+            if subject.id != id {
+                continue;
+            }
+            let Some(shown) = self.shown(other.header.id) else {
+                return Reviewers::Other;
+            };
+            let verdict = text_at(&shown.body, "verdict").unwrap_or("recorded");
+            if reviewed.is_some_and(|reviewed| reviewed.revision == subject.revision) {
+                this_version.push(verdict);
+            } else {
+                earlier.push(verdict);
+            }
+        }
+        if earlier.is_empty() && this_version.is_empty() {
+            Reviewers::AuthorAlone
+        } else {
+            Reviewers::AuthorAfter {
+                earlier,
+                this_version,
+            }
+        }
     }
 
     /// `Why`: each confirmed explanation, the causal test when one is
@@ -1535,6 +1567,22 @@ enum Rival {
     LeftOpen,
     NamedAgainst,
     Unaddressed,
+}
+
+/// Who reviewed an answer, for the sentence about the review that validated
+/// or accepted it ([`Report::reviewers`]).
+enum Reviewers<'a> {
+    /// Someone other than the author recorded that review, or a review by
+    /// someone else is withheld.
+    Other,
+    /// The author recorded it, and no one else has reviewed the answer.
+    AuthorAlone,
+    /// The author recorded it after reviews by someone else: their verdicts
+    /// on earlier versions and on the version the author reviewed.
+    AuthorAfter {
+        earlier: Vec<&'a str>,
+        this_version: Vec<&'a str>,
+    },
 }
 
 #[cfg(test)]
