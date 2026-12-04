@@ -1,0 +1,20 @@
+corpus 1606 observations; q-iz8 thread 25; near-set decoys (tier A/B) 40
+q    scope  |               BM25 |             MiniLM |             potion |   RRF(BM25,MiniLM) | real search
+q11  case   |                  1 |                  1 |                  1 |                  1 |   0 matches
+q11  q-iz8  |                  1 |                  1 |                  1 |                  1 | 
+     query: Which observation reports how many CLI calls the notes-arm runs averaged in the candidate trial
+q12  case   |                  1 |   4 [3 decoy above] |   3 [2 decoy above] |                  1 |   0 matches
+q12  q-iz8  |                  1 |                  1 |                  1 |                  1 | 
+     query: Which observation says that luna and haiku notes accuracy correlate across trials
+q13  case   | 428 [21 decoy above] |  12 [6 decoy above] |  47 [6 decoy above] |  39 [8 decoy above] |   0 matches
+q13  q-iz8  |                 16 |                  1 |                  1 |                  5 | 
+     query: Which observation reports that nothing went wrong mechanically in the two compared tests: no job exceeded its clock limit, none died, and no log was c
+q14  case   |        -  (of 202) |   5 [4 decoy above] |  35 [4 decoy above] |  30 [5 decoy above] |   0 matches
+q14  q-iz8  |          -  (of 5) |                  1 |                  1 |                  5 | 
+     query: Which observation shows that previous experiments, executed during an identical overnight window, nonetheless produced different scores
+q15  case   |   2 [1 decoy above] |   3 [2 decoy above] |  57 [6 decoy above] |   2 [1 decoy above] |   0 matches
+q15  q-iz8  |                  1 |                  1 |                  1 |                  1 | 
+     query: Find the observation that reports what happens to the spread when the two tested trials are left out
+q16  case   |   2 [1 decoy above] |   2 [1 decoy above] |   2 [1 decoy above] |   2 [1 decoy above] |   0 matches
+q16  q-iz8  |                  1 |                  1 |                  1 |                  1 | 
+     query: Find the observation about the haiku-only reruns of the crashed trials

@@ -1,0 +1,41 @@
+q     n |       BM25 case/thread |     MiniLM case/thread |        RRF case/thread | query
+q13   5 |                  338/3 |                   49/1 |                   72/2 | no job exceeded clock limit none died log cut short
+q13   4 |                  345/4 |                  100/1 |                  140/2 | main-7c7253b9-4e-f48 cand-922d75d3-4e-f48 no job exceeded clock limit none died 
+q13   3 |   -  (of 10)/-  (of 1) |                  587/6 |  -  (of 308)/-  (of 3) | cand-922d75d3-4e-f48
+q13   2 |                  250/2 |                   27/1 |                   34/1 | GREP: mechanic clock died cut short exceeded no job nothing went wrong
+q13   2 |                  338/3 |                   37/1 |                   59/2 | no job exceeded clock limit none died no log cut short
+q13   2 |                  345/4 |                   94/1 |                  135/2 | main-7c7253b9-4e-f48 cand-922d75d3-4e-f48 no job exceeded clock limit none died 
+q13   2 |                  327/3 |                   38/1 |                   57/2 | no job exceeded clock limit no job died no log cut short
+q13   1 |  -  (of 137)/-  (of 1) |                   71/1 |                  178/2 | clock limit exceeded died log cut short
+q13   1 |                  258/4 |                   57/1 |                   67/2 | cand-922d75d3-4e-f48 main-7c7253b9-4e-f48 no job exceeded clock limit none died
+q13   1 |   -  (of 14)/-  (of 0) |                   58/2 |                   71/2 | GREP: exceeded died cut short
+q13   1 |                  374/4 |                   38/1 |                   63/2 | no job exceeded its clock limit none died no log cut short main-7c7253b9-4e-f48 
+q13   1 |   -  (of 28)/-  (of 1) |                   96/1 |                  116/2 | GREP: clock died cut short mechanic 7c7253b9.*cand cand-922d75d3.*7c7253b9
+q13   1 |                  250/2 |                   24/1 |                   32/1 | GREP: mechanical clock died cut short exceeded no job nothing went wrong
+q13   1 |                  59/16 |                 134/14 |                  53/15 | cand-922d75d3-4e-f48 main-7c7253b9-4e-f48 notes-arm accuracy
+q13   1 |   -  (of 93)/-  (of 0) |                 836/18 |  -  (of 288)/-  (of 4) | GREP: cite obs- linked under
+q13   1 |   -  (of 33)/-  (of 1) |                   32/1 |                   58/2 | exceeded clock limit died cut short
+q13   1 |                  244/2 |                   27/1 |                   30/1 | GREP: no job exceeded died cut short clock mechanical complete
+q13   1 |   -  (of 12)/-  (of 0) |                   19/1 |                   28/1 | nothing went wrong mechanically
+q13   1 |                  248/2 |                   19/1 |                   29/1 | GREP: exceed died cut clock mechanic no job nothing went wrong completed
+q13   1 |   -  (of 22)/-  (of 1) |                  427/6 |                  433/6 | mechanically clock limit
+q13   1 |   -  (of 24)/-  (of 0) |                   41/1 |                   58/1 | GREP: mechanic clock died cut short exceed
+q13   1 |                  259/3 |                   45/1 |                   45/2 | GREP: clock limit no job died cut short mechanically nothing went wrong
+q13   1 |   -  (of 34)/-  (of 0) |                   24/1 |                   50/1 | GREP: mechanic clock died cut short exceed nothing went wrong
+q13   1 |  -  (of 130)/-  (of 1) |                  113/1 |                  159/2 | main-7c7253b9-4e-f48 cand-922d75d3-4e-f48 job clock log
+q13   1 |                  257/4 |                   93/1 |                  100/2 | cand-922d75d3-4e-f48 no job exceeded clock limit none died
+q13   1 |                  435/8 |                  192/1 |                  241/1 | main-7c7253b9-4e-f48 no log was cut short
+q13   1 |   -  (of 40)/-  (of 2) |                  119/1 |                  144/3 | cand-922d75d3-4e-f48 main-7c7253b9-4e-f48 mechanically clock limit died cut shor
+q13   1 |                  96/10 |                    7/1 |                   23/5 | no job exceeded its clock limit none died no log cut short notes runs
+q13   1 |   -  (of 10)/-  (of 0) |                  730/8 |  -  (of 385)/-  (of 3) | main-7c7253b9-4e-f48
+q13   1 |                 493/10 |                   45/1 |                   76/2 | no job exceeded its clock limit none died no log was cut short main-7c7253b9-4e-
+q13   1 |   -  (of 24)/-  (of 0) |                   33/1 |                   51/1 | GREP: clock died cut short exceeded mechanical
+q13   1 |                  84/17 |                   33/1 |                   18/6 | cand-922d75d3-4e-f48 notes arm clock limit died cut short
+q14   7 |   -  (of 38)/-  (of 1) |                    9/2 |                   36/2 | identical overnight window different scores
+q14   2 |   -  (of 51)/-  (of 1) |                    9/1 |                   45/2 | GREP: identical overnight window previous different score
+q14   2 |   -  (of 30)/-  (of 0) |                   41/2 |                   61/2 | identical overnight window
+q14   1 |                  27/12 |                  34/10 |                  27/13 | notes-arm accuracy 7c7253b9 922d75d3
+q14   1 |   -  (of 46)/-  (of 1) |                    7/2 |                   40/3 | overnight window identical previous experiments different scores
+q14   1 |                   21/2 |                    9/2 |                    9/2 | GREP: overnight identical window same hours different scores
+q14   1 |   -  (of 11)/-  (of 1) | -  (of 1433)/-  (of 16) |  -  (of 332)/-  (of 3) | cand-922d75d3-4e-f48 main-7c7253b9-4e-f48
+q14   1 |                   99/8 |                    5/1 |                   15/1 | previous experiments same overnight window scores differed
