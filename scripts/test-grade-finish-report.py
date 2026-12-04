@@ -305,6 +305,52 @@ def test_hand_made():
     check("shortened_quote_round_trips", grade(shortened, "inv", INV_STORE)["citations"]["pass"],
           grade(shortened, "inv", INV_STORE)["citations"])
 
+    # bn-3moc: an inline quote, the double-quoted words of the citation's sentence, as report check reads it.
+    inline_evidence = GOOD_NOTES.split("## Evidence")[0] + "## Evidence\n\n{}\n\n## Alternatives" + \
+        GOOD_NOTES.split("## Alternatives")[1]
+    inline = inline_evidence.format(
+        'All shortened scans came from the option scanners: `update.txt` line 2 (`obs-1ab`) says "Nine scanners '
+        'have the UPC-A conversion option on; all 312 shortened scans came from those nine." Switching it off '
+        'ended it, `update.txt` line 3: “shortened codes fell from 312 to 0 over 5 shifts”.')
+    result = grade(inline)
+    check("inline_quote_matches", result["citations"]["pass"] and result["citations"]["quoted_checked"] == 2,
+          result["citations"])
+    cut = inline_evidence.format(
+        'In `update.txt` lines 2–3, "Nine scanners have the UPC-A conversion option on … shortened codes '
+        'fell from 312 to 0..."; the zeros came back.')
+    result = grade(cut)
+    check("inline_quote_with_a_cut_matches", result["citations"]["pass"], result["citations"])
+    out_of_order = inline_evidence.format(
+        'In `update.txt` lines 2–3, "shortened codes fell from 312 to 0 … Nine scanners have"; the zeros '
+        'came back.')
+    check("inline_quote_parts_out_of_order_fail", not grade(out_of_order)["citations"]["pass"])
+    mismatch = inline_evidence.format(
+        '`update.txt` line 2 says "all 400 shortened scans came from those nine".')
+    result = grade(mismatch)
+    check("inline_quote_mismatch_fails", failing(result) == ["citations"]
+          and "do not hold the quoted words 'all 400" in result["citations"]["reason"], result["citations"])
+    other_lines = inline_evidence.format('`update.txt` line 3 says "all 312 shortened scans came from those nine".')
+    check("inline_quote_of_other_lines_fails", not grade(other_lines)["citations"]["pass"])
+    title = inline_evidence.format('`hyp-2x1` "Nine scanners have the UPC-A conversion option on" fits '
+                                   '`update.txt` line 2.')
+    result = grade(title)
+    check("quote_after_a_record_id_is_its_title", result["citations"]["reason"] == "no quote under the citation",
+          result["citations"])
+    next_sentence = inline_evidence.format('See `update.txt` line 2. "Nine scanners have the UPC-A conversion '
+                                           'option on" is what it says.')
+    check("inline_quote_in_another_sentence_is_not_its_quote",
+          grade(next_sentence)["citations"]["reason"] == "no quote under the citation")
+    quote_first = inline_evidence.format('"Nine scanners have the UPC-A conversion option on", says '
+                                         '`update.txt` line 2.')
+    check("inline_quote_before_its_citation_matches", grade(quote_first)["citations"]["pass"],
+          grade(quote_first)["citations"])
+    two = inline_evidence.format('`update.txt` line 2: "Nine scanners have the UPC-A conversion option on." '
+                                 '`update.txt` line 3: "shortened codes fell from 312 to 7".')
+    result = grade(two)
+    check("each_citation_of_a_line_has_its_inline_quote", result["citations"]["quoted_checked"] == 2
+          and len(result["citations"]["failures"]) == 1 and "'shortened codes fell from 312 to 7'"
+          in result["citations"]["reason"], result["citations"])
+
     unnamed = GOOD_NOTES.split("- Worn labels")[0]
     result = grade(unnamed)
     check("unnamed_rival_fails_rivals_only", failing(result) == ["rivals"]

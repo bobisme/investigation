@@ -30,7 +30,10 @@ where the rules apply to both:
     `crates/investigation-cli/tests/citations.rs` (`line_citations`, `round_trip`): a citation line
     `` `name` line N `` or `` lines N–M ``, a fence under it, and lines N–M of the cited document
     contain the fenced text; a shortened quote is checked line by line, and a line-number gutter
-    copied with the quote (`cat -n`) is dropped when it numbers exactly the cited lines. The document
+    copied with the quote (`cat -n`) is dropped when it numbers exactly the cited lines. With no fence
+    under it, a citation's quote may be the double-quoted words of its sentence, as `report check`
+    reads them since bn-34jv (bn-3moc, see `inline_quotes`): the words must be in the cited lines
+    joined by a space, with "…" or "..." marking a cut. The document
     is read from the original bytes staged for the participant, not from the store, so a quote of a
     changed copy fails, and so does a citation of any other file (the participant's own notes).
     A citation by line with no quote under it fails unless a round-tripped quote in the section covers
@@ -231,16 +234,20 @@ def report_citations(report):
                 if WHOLE.search(line) and "`" in line:
                     found.append({"line": line.strip(), "kind": "whole", "evidence": evidence, "order": len(found)})
                 continue
-            place = places[-1]
-            name = (place.group("quoted") or place.group("bare")).strip()
-            start = int(place.group("start") or place.group("cstart"))
-            end = int(place.group("end") or place.group("cend") or start)
-            item = {"line": line.strip(), "name": name, "start": start, "end": end, "quote": [], "shortened": False,
-                    "evidence": evidence, "order": len(found)}
             blocks, cursor, shortened = _quote_blocks(lines, index)
+            inline = {} if blocks else inline_quotes(line, places)
+            # A citation before the last one on its line is graded only when its sentence quotes it.
+            for place in places[:-1]:
+                if inline.get(place.start()):
+                    found.append(_citation(line, place, evidence, len(found), inline=inline[place.start()]))
+            place = places[-1]
+            item = _citation(line, place, evidence, len(found))
             if blocks:
                 item.update(quote=blocks, shortened=shortened)
                 index = cursor
+                item["kind"] = "unverified" if UNVERIFIED.search(line) else "quoted"
+            elif inline.get(place.start()):
+                item.update(inline=inline[place.start()])
                 item["kind"] = "unverified" if UNVERIFIED.search(line) else "quoted"
             elif re.search(r"\babove\b", line, re.I):
                 item["kind"] = "above"
@@ -248,6 +255,117 @@ def report_citations(report):
                 item["kind"] = "unverified" if UNVERIFIED.search(line) else "unquoted"
             found.append(item)
     return found
+
+
+def _citation(line, place, evidence, order, inline=None):
+    name = (place.group("quoted") or place.group("bare")).strip()
+    start = int(place.group("start") or place.group("cstart"))
+    end = int(place.group("end") or place.group("cend") or start)
+    item = {"line": line.strip(), "name": name, "start": start, "end": end, "quote": [], "shortened": False,
+            "evidence": evidence, "order": order}
+    if inline:
+        item.update(inline=inline, kind="unverified" if UNVERIFIED.search(line) else "quoted")
+    return item
+
+
+# --- Inline quotes (bn-3moc), the rule of `report check` since bn-34jv (docs/schema-v1.md, "Checking a
+# report the agent wrote"; crates/investigation-cli/src/report_check.rs `line_citations`,
+# `inline_mismatch`). A line citation's quote may be the double-quoted words ("…" or “…”) of its
+# sentence; each quote belongs to the nearest citation before it in the sentence, or else the first
+# after it; a quote right after a backticked record ID (with a colon between or not) is that record's
+# title. The words must appear in the cited lines joined by a space; "…" or "..." marks a cut, and the
+# parts appear in that order; a full stop, comma, colon, semicolon, "!" or "?" ending a part may be
+# the report's own. The grader reads one line of the report as the unit (its reports keep a paragraph
+# or list item on one line), and does not check the observation passage, which it has no store for.
+
+RECORD_ID = re.compile(r"(?:q|src|art|obs|hyp|asm|opt|crit|cmp|assess|concl|dec|rev|obj|ann|retro|inq|run|rpt|"
+                       r"case)-[0-9a-z]+")
+ABBREVIATIONS = ("e.g", "i.e", "vs", "cf")
+
+
+def _code_spans(text):
+    """(start, open, close, end) of each backticked span, as report check reads them."""
+    return [(m.start(), m.start(2), m.end(2), m.end()) for m in re.finditer(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", text)]
+
+
+def _inside(ranges, at):
+    return any(start <= at < end for start, _, _, end in ranges)
+
+
+def _quoted_spans(text, code):
+    spans, open_ = [], None
+    for at, char in enumerate(text):
+        if _inside(code, at):
+            continue
+        if open_ is None and char in "\"“":
+            open_ = (at, char)
+        elif open_ and ((open_[1] == '"' and char == '"') or (open_[1] == "“" and char == "”")):
+            spans.append((open_[0], open_[0] + 1, at, at + 1))
+            open_ = None
+    return spans
+
+
+def _sentence_ends(text, code, quoted):
+    def spaced(at):
+        return at >= len(text) or text[at].isspace()
+    ends = []
+    for at, char in enumerate(text):
+        if char not in ".!?" or _inside(code, at) or _inside(quoted, at):
+            continue
+        word = (text[:at].split() or [""])[-1] if not text[:at].endswith(tuple(" \t")) else ""
+        if spaced(at + 1) and word.lstrip("(").lower() not in ABBREVIATIONS:
+            ends.append(at + 1)
+    for _, start, end, outer in quoted:
+        if text[start:end].rstrip().endswith((".", "!", "?")) and spaced(outer):
+            ends.append(outer)
+    return sorted(set(ends + [len(text)]))
+
+
+def inline_quotes(text, places):
+    """{place start: [quoted words]} for the line citations `places` (PLACE matches) of one line."""
+    code = _code_spans(text)
+    quoted = _quoted_spans(text, code)
+    if not quoted:
+        return {}
+    ends = _sentence_ends(text, code, quoted)
+
+    def sentence(at):
+        return (max([end for end in ends if end <= at], default=0),
+                min([end for end in ends if end > at], default=len(text)))
+    cites = [place.start() for place in places if not _inside(quoted, place.start())
+             and not RECORD_ID.fullmatch((place.group("quoted") or "").strip())]
+    out = {}
+    for start, open_, close, _ in quoted:
+        before = text[:start].rstrip()
+        before = before[:-1].rstrip() if before.endswith(":") else before
+        if any(end == len(before) and RECORD_ID.fullmatch(text[inner:inner_end].strip())
+               for _, inner, inner_end, end in code):
+            continue  # a record's title
+        low, high = sentence(start)
+        near = [cite for cite in cites if low <= cite < start]
+        near = near[-1:] or [cite for cite in cites if start < cite < high][:1]
+        if near and re.search(r"\w", text[open_:close]):
+            out.setdefault(near[0], []).append(text[open_:close])
+    return out
+
+
+def inline_mismatch(quote, lines):
+    """None when the quoted words are in the lines joined by a space, else the first part that is not."""
+    text, at = " ".join(lines), 0
+    for part in re.split(r"…|\.\.\.", quote):
+        part = part.strip()
+        if not part:
+            continue
+        bare = part.rstrip(".,;:!?")
+        found = text.find(part, at)
+        if found >= 0:
+            at = found + len(part)
+            continue
+        found = text.find(bare, at) if bare else -1
+        if found < 0:
+            return part
+        at = found + len(bare)
+    return None
 
 
 def _quote_blocks(lines, index):
@@ -296,6 +414,12 @@ def round_trip(item, documents, titles):
     start, end = item["start"], item["end"]
     if not 1 <= start <= end <= len(lines):
         return f"{document} has {len(lines)} lines, not {start}-{end}"
+    if item.get("inline"):
+        for words_ in item["inline"]:
+            part = inline_mismatch(words_, lines[start - 1:end])
+            if part is not None:
+                return f"{document} lines {start}-{end} do not hold the quoted words {part!r}"
+        return None
     span = "\n".join(lines[start - 1:end])
     quote = [without_gutter(block, start, end) for block in item["quote"]]
     if not quote or not "".join(quote).strip():
