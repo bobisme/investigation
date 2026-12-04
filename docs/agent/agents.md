@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v19 -->
+<!-- inv.agent-instructions.v20 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -82,10 +82,11 @@ Main loop (not a mandatory sequence):
     `investigation report draft > report.md` prints the material from the
     case, with a `<!-- write: ... -->` slot wherever you must write. Write
     each slot in short, plain sentences (ASD-STE100 style: one idea per
-    sentence, active voice, common words, one word for one thing), keep
-    only the quotes that make each point, and remove the slots. Then run
-    `investigation report check report.md` and fix each problem it names,
-    until it passes. Record the report with
+    sentence, active voice, common words, one word for one thing). Each
+    `~~~material` block holds notes to choose from, not text: move out
+    only the quote that makes each point, as it is, and delete the block.
+    Then run `investigation report check report.md` and fix each problem
+    it names, until it passes. Record the report with
     `investigation report submit report.md`, then write the full case
     beside it with `investigation export --kind web --audience internal --out case`
     and hand over report.md and case/ together. `investigation brief` is

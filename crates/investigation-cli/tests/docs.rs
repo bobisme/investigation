@@ -224,15 +224,18 @@ fn a_cold_reader_can_run_every_command_of_the_agent_instructions_in_order() {
         }
         let (code, stdout) = investigation(cwd, &args, &[("AGENT", ACTOR)]);
         if report_check {
-            // The unedited draft is refused only for its slots.
+            // The unedited draft is refused only for its slots and its
+            // material blocks (v20, bn-313r).
             let value: Value = serde_json::from_str(&stdout).unwrap();
             assert_eq!(code, 5, "`{shown}`: {stdout}");
             let problems = value["error"]["actual"]["problems"].as_array().unwrap();
             assert!(!problems.is_empty(), "{stdout}");
             assert!(
-                problems
-                    .iter()
-                    .all(|problem| problem["problem"] == "a slot from report draft is still here."),
+                problems.iter().all(|problem| {
+                    let said = problem["problem"].as_str().unwrap_or_default();
+                    said == "a slot from report draft is still here."
+                        || said.starts_with("a block of material from report draft is still here")
+                }),
                 "`{shown}` on the unedited draft: {stdout}"
             );
             ran.push(shown);

@@ -153,3 +153,13 @@ Decisions made while building item 8, by the lead's delegation:
 - *Sources* are pages of numbered lines for originals and derivatives; ingest manifests are not shown. An observation's section links the lines it quotes.
 - *The vault shows a Report* as its own note (`Reports/rpt-….md`, vault renderer v38): the summary in words, when it was checked, the records it cites, the warnings and the text as an inert block, with its reviews and objections. A review whose subject is a report therefore links to it, in the working vault, the review vault and the bundle.
 - *Compatibility.* `web` is a new export kind (product `review`); the manifest schema and the other kinds are unchanged, except that every manifest names policy v3. Two omission contents (`source_text`, `written_report`) and one reason (`not_text`) are added to the publisher's receipt, which is not a published schema.
+
+## Addendum: the draft marks its material (bn-313r, 2026-12-04)
+
+Decided by the lead's delegation, after the bn-3dv5 hosted eval (trial `finish-written-cand-fa6a528b`). Closers kept the draft's notes as report text: the `Because (assess-…)` lines and `Rests on:` lists, the whole conclusion statement as a Findings heading, the caveat bullets under their own Limits prose, and in one run all 8 draft quotes. Item 5 said "a list of material, not a report", but only the slots showed it. Plain list items read as finished text.
+
+- *Material blocks.* Everything the agent chooses from is inside a `~~~material` fence: per answer its statement, the explanations it names, the assessments behind them, the evidence it cites and the shortest quotes in citation form; the rivals; the history; the caveats; what would change the answer. Item 4's refusals gain one: a material block left in. A quote moved out of its block as it is passes the check, so the pre-cited quotes keep their value. The title and status line stay outside, ready to keep.
+- *Finding headings are slots.* The draft does not give the conclusion statement as a heading.
+- *The answer's own words.* A confirmed explanation is printed as "Answer `concl-…` names `hyp-…`", not "Confirmed:", which contradicted an answer that called itself a candidate.
+- *Versions name their revisions.* "How the answer changed" numbers versions of the statement and gives the record revisions each spans ("version 3 (revisions 8–9 of the record)"), so a record's "rev 8" and the draft's "version 3" can be matched.
+- *Agent instructions v20* say what to do with a material block.

@@ -1052,6 +1052,30 @@ fn a_missing_file_is_invalid_input() {
 
 // ---------------------------------------------------------------- report draft (bn-2u2h)
 
+/// `text` with each `~~~material` block of `report draft` taken out whole
+/// (`keep` false), or with only its fence lines taken out (`keep` true).
+fn material_blocks(text: &str, keep: bool) -> String {
+    let mut out = Vec::new();
+    let mut fence: Option<String> = None;
+    for line in text.split('\n') {
+        if let Some(close) = &fence {
+            if line == close {
+                fence = None;
+            } else if keep {
+                out.push(line);
+            }
+            continue;
+        }
+        let tildes = line.chars().take_while(|c| *c == '~').count();
+        if tildes >= 3 && &line[tildes..] == "material" {
+            fence = Some("~".repeat(tildes));
+            continue;
+        }
+        out.push(line);
+    }
+    out.join("\n")
+}
+
 /// `report draft` as JSON: the draft text, its number of slots and its
 /// status.
 fn draft(cwd: &Path, extra: &[&str]) -> (String, u64, String) {
@@ -1078,21 +1102,48 @@ fn draft(cwd: &Path, extra: &[&str]) -> (String, u64, String) {
     )
 }
 
-/// Write the draft to `name` and check it: it is refused, and only for its
-/// slots, one problem per slot line.
+/// Write the draft to `name` and check it: it is refused, at a line only
+/// for its slots and material blocks, one problem per slot line and per
+/// block (bn-313r). Then check it with the blocks' fences taken out and their
+/// notes kept: the notes are correct material, so it is refused only for
+/// its slots, with no warning.
 fn refused_only_for_slots(cwd: &Path, name: &str, extra: &[&str]) -> String {
     let (text, slots, status) = draft(cwd, extra);
     assert!(slots >= 5, "{text}");
     assert_eq!(text.matches("<!-- write:").count() as u64, slots, "{text}");
+    let blocks = text.matches("~~~material\n").count();
+    assert!(blocks >= 2, "{text}");
     std::fs::write(cwd.join(name), &text).unwrap();
     let (code, value) = check_json(cwd, name, extra);
     assert_eq!(code, 5, "{value}");
+    // Problems of the whole report (a rival not named) follow from the
+    // notes being fenced; each problem at a line is a slot or a block.
+    let problems: Vec<&Value> = value["error"]["actual"]["problems"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|problem| !problem["line"].is_null())
+        .collect();
+    assert_eq!(problems.len(), slots as usize + blocks, "{value}\n{text}");
+    for problem in problems {
+        let said = problem["problem"].as_str().unwrap();
+        assert!(
+            said == "a slot from report draft is still here."
+                || said.starts_with("a block of material from report draft is still here (lines "),
+            "an unedited draft is refused only for its slots and material: {problem}\n{text}"
+        );
+    }
+    let unfenced = material_blocks(&text, true);
+    let unfenced_name = format!("unfenced-{name}");
+    std::fs::write(cwd.join(&unfenced_name), &unfenced).unwrap();
+    let (code, value) = check_json(cwd, &unfenced_name, extra);
+    assert_eq!(code, 5, "{value}");
     let problems = value["error"]["actual"]["problems"].as_array().unwrap();
-    assert_eq!(problems.len() as u64, slots, "{value}\n{text}");
+    assert_eq!(problems.len() as u64, slots, "{value}\n{unfenced}");
     for problem in problems {
         assert_eq!(
             problem["problem"], "a slot from report draft is still here.",
-            "an unedited draft is refused only for its slots: {problem}\n{text}"
+            "the material is check-clean once unfenced: {problem}\n{unfenced}"
         );
     }
     assert!(
@@ -1152,7 +1203,7 @@ fn an_unedited_draft_is_refused_only_for_its_slots() {
     for line in [
         "## How the answer changed".to_owned(),
         format!(
-            "- `{concl}` version 1: \"Haiku misses records written in other words\". Changed: Count every miss."
+            "- `{concl}` version 1 (revisions 1\u{2013}2 of the record): \"Haiku misses records written in other words\". Changed: Count every miss."
         ),
         format!(
             "- `{}` \"The cited counts do not support the filtering claim\": resolved",
@@ -1260,23 +1311,88 @@ fn the_pkg_cost_draft_filled_with_the_sample_prose_passes() {
     // One-based, inclusive line ranges of the sample.
     let take = |from: usize, to: usize| lines[from - 1..to].join("\n");
     let after = |line: usize, label: &str| lines[line - 1].split_once(label).unwrap().1.to_owned();
-    let findings = [22, 34, 38, 48, 52]
-        .iter()
-        .map(|line| lines[line - 1])
-        .collect::<Vec<_>>()
-        .join("\n\n");
+    let (text, slots, _) = draft(cwd, &[]);
+    // The writer moves the quote that makes finding 1's point out of the
+    // material as it is, trims the other to the lines it needs (as the
+    // sample does), and deletes the material blocks.
+    let citation = format!(
+        "`evidence/run-spread.txt` lines 4\u{2013}9 (`{}`):",
+        ids["obs-ies"]
+    );
+    let at = text.find(&citation).expect("the draft quotes obs-ies");
+    let close = at + text[at..].find("\n```\n").unwrap() + 4;
+    let moved = &text[at..close];
+    assert_eq!(moved, take(24, 32), "the draft's quote is the sample's");
+    let findings = [take(22, 22), moved.to_owned(), take(34, 52)].join("\n\n");
     let fills = [
         take(7, 14),
         after(16, "**What to do:** "),
+        after(20, "### 1. "),
         findings,
         take(56, 56),
         take(60, 62),
         take(66, 67),
         after(70, "Terms: "),
     ];
-    let (text, slots, _) = draft(cwd, &[]);
     assert_eq!(slots as usize, fills.len(), "{text}");
-    let mut filled = text.clone();
+    let mut filled = material_blocks(&text, false);
+    for fill in &fills {
+        let start = filled.find("<!-- write:").unwrap();
+        let end = start + filled[start..].find("-->").unwrap() + 3;
+        filled.replace_range(start..end, fill);
+    }
+    std::fs::write(cwd.join("report.md"), &filled).unwrap();
+    let (code, stdout, stderr) = check(cwd, "report.md", &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}\n{filled}");
+    assert!(stdout.starts_with("report check: pass"), "{stdout}");
+}
+
+/// query-scope.md written from its draft: each slot filled with the
+/// sample's prose, which quotes fewer lines than the observations recorded,
+/// and the material blocks deleted, passes `report check` (bn-313r). The
+/// draft names the answer's explanations in its own words, not
+/// "Confirmed:", and gives each version its record revisions.
+#[test]
+fn the_query_scope_draft_filled_with_the_sample_prose_passes() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let (ids, _) = query_scope_case(cwd);
+    write_sample(cwd, "query-scope.md", &ids);
+    let sample = std::fs::read_to_string(cwd.join("query-scope.md")).unwrap();
+    let lines: Vec<&str> = sample.lines().collect();
+    let take = |from: usize, to: usize| lines[from - 1..to].join("\n");
+    let after = |line: usize, label: &str| lines[line - 1].split_once(label).unwrap().1.to_owned();
+    let (text, slots, _) = draft(cwd, &[]);
+    let concl = &ids["concl-3ir"];
+    assert!(
+        text.contains(&format!(
+            "Answer `{concl}` names `{}`: \"Haiku filters with the question words\".",
+            ids["hyp-2x1"]
+        )),
+        "{text}"
+    );
+    assert!(!text.contains("Confirmed:"), "{text}");
+    assert!(!text.contains("Because"), "{text}");
+    assert!(!text.contains("Rests on"), "{text}");
+    assert!(
+        text.contains(&format!(
+            "- `{concl}` version 3 (revisions 5\u{2013}7 of the record): "
+        )),
+        "{text}"
+    );
+    let fills = [
+        take(7, 13),
+        after(15, "**What to do:** "),
+        after(19, "### 1. "),
+        take(21, 45),
+        take(49, 50),
+        take(54, 56),
+        take(60, 64),
+        take(68, 69),
+        after(72, "Terms: "),
+    ];
+    assert_eq!(slots as usize, fills.len(), "{text}");
+    let mut filled = material_blocks(&text, false);
     for fill in &fills {
         let start = filled.find("<!-- write:").unwrap();
         let end = start + filled[start..].find("-->").unwrap() + 3;

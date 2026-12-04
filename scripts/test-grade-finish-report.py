@@ -584,8 +584,11 @@ def close_pool_case(binary, cwd, ids):
 
 
 def written_report(binary, cwd):
-    """The closer's steps (bn-3dv5): report draft, each slot written, into report/report.md."""
+    """The closer's steps (bn-3dv5): report draft, each slot written, into report/report.md. The notes of each
+    ~~~material block are kept as they are, with the block's fences removed (bn-313r): the quotes and rival
+    lines are what the grader reads."""
     draft = cli(binary, cwd, "report", "draft", fmt=False)
+    draft = re.sub(r"(?ms)^(~{3,})material\n(.*?)\n\1$", r"\2", draft)
     summary = "The callback wait held the only connection: job 41 kept conn-7 until the callback came."
     text = draft.replace("<!-- write: the answer in one or two sentences, then the two or three things the reader "
                          "must know -->", summary, 1)

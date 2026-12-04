@@ -82,7 +82,8 @@ it) equals those source lines byte for byte, inside a passage OBS recorded;
 current with no open objection; every current conclusion is cited; every
 rival explanation is named with the words for its state (\"ruled out\",
 \"open\", \"set aside\"); no self-review is called independent; no draft slot
-is left. Those are refused, each with its report line and the fix.
+or ~~~material block is left. Those are refused, each with its report
+line and the fix.
 
 Warnings do not refuse: a caveat of a cited conclusion or of its validating
 review that no paragraph or list item matches (half of its words of three or
@@ -134,6 +135,9 @@ struct Report {
     quotes: Vec<Quote>,
     /// Lines of a quote line with no fenced block under it.
     bare_quotes: Vec<usize>,
+    /// The first and last line of each `material` block from `report
+    /// draft` (bn-313r).
+    material: Vec<(usize, usize)>,
 }
 
 /// A fence opening: its character and length.
@@ -278,16 +282,21 @@ impl Report {
         let mut cites = Vec::new();
         let mut quotes = Vec::new();
         let mut bare_quotes = Vec::new();
+        let mut material = Vec::new();
         let mut index = 0;
         while index < lines.len() {
             let line = &lines[index];
             let number = index + 1;
             if let Some(fence) = fence_open(line) {
                 // A fence no quote line introduced: skip its body.
+                let info = line.trim_start().trim_start_matches(fence.0).trim();
                 open = None;
                 index += 1;
                 while index < lines.len() && !fence_close(&lines[index], fence) {
                     index += 1;
+                }
+                if info == "material" {
+                    material.push((number, (index + 1).min(lines.len())));
                 }
                 index += 1;
                 continue;
@@ -353,6 +362,7 @@ impl Report {
             cites,
             quotes,
             bare_quotes,
+            material,
         }
     }
 
@@ -931,6 +941,21 @@ send only stdout to the file (report draft > report.md, without 2>&1)."
                 argv: None,
             });
         }
+    }
+
+    // Material blocks: notes to choose from, not text.
+    for (first, last) in &report.material {
+        problems.push(Problem {
+            line: Some(*first),
+            message: format!(
+                "a block of material from report draft is still here (lines {first}-{last})."
+            ),
+            fix:
+                "Say what the reader needs from it in your own words, move a quote you keep out of \
+the block as it is, and delete the block."
+                    .to_owned(),
+            argv: None,
+        });
     }
 
     // Quotes.

@@ -1,19 +1,24 @@
 //! `report draft` (ADR 0035 item 5; bn-2u2h): print the material of a
 //! written report, in the shape of ADR 0035 item 2, filled from the case.
 //!
-//! The draft gives the status line with the true state, each conclusion
-//! statement, the supporting observations of each confirmed explanation
-//! with the one or two shortest line quotes already in citation form, each
-//! rival with its state words and the evidence that decided it, each caveat
-//! of a conclusion and of its validating review, the objections and
-//! revisions for "How the answer changed", and the `Full case:` line. Every
-//! place where the agent must write in its own words is a
-//! `<!-- write: … -->` slot, which `report check` refuses. A draft is a list
-//! of material, not a report.
+//! The draft gives the title and the status line with the true state, ready
+//! to keep. Everything else from the case is material to choose from, in
+//! `~~~material` blocks: each conclusion statement, the explanations it
+//! names and the assessments behind them, the one or two shortest line
+//! quotes of each named explanation's evidence already in citation form,
+//! each rival with its state words and the evidence that decided it, each
+//! caveat of a conclusion and of its validating review, the objections and
+//! revisions for "How the answer changed" and what would change the answer.
+//! Every place where the agent must write in its own words, the finding
+//! headings included, is a `<!-- write: … -->` slot. `report check` refuses
+//! a slot and a material block, so the agent chooses what to keep: an
+//! eval's closers kept the draft's notes verbatim when they were plain list
+//! items (bn-313r). A draft is a list of material, not a report.
 //!
 //! It reads the case with the rules `report check` uses (the same rivals,
 //! the same blockers of "Final.", the same source bytes and audience), so an
-//! unedited draft is refused only for its slots.
+//! unedited draft is refused only for its slots and material blocks, and
+//! with the material blocks' fences taken away, only for its slots.
 
 use std::{collections::BTreeSet, fmt::Write as _};
 
@@ -58,15 +63,18 @@ pub(crate) struct Args {
 /// `report draft --help` text after the options.
 pub(crate) const AFTER_HELP: &str = "\
 Prints the material of a report you write for the person you answer to,
-filled from the case: the status line with the case's true state, each
-answer, the observations behind each confirmed explanation with the shortest
-quotes already in citation form, each rival with the words for its state and
-what decided it, the caveats, the objections and revisions, and the Full case
-line. Each <!-- write: ... --> slot marks text you write in your own words,
-in short, plain sentences: one idea per sentence, active voice, common words.
-Keep only the quotes that make each point, remove each slot, then run report
-check on the file. On an unedited draft, report check refuses only the
-slots. Nothing is written into the workspace.";
+filled from the case. The title and the status line, with the case's true
+state and the Full case line, are ready to keep. Each <!-- write: ... -->
+slot marks text you write in your own words, in short, plain sentences: one
+idea per sentence, active voice, common words. Each ~~~material block holds
+notes to choose from, not text: each answer, the explanations it names and
+the assessments behind them, the shortest quotes of their evidence already in
+citation form, each rival with the words for its state and what decided it,
+the caveats, the objections and revisions, what would change the answer.
+Move only the quote that makes each point out of its block, as it is; say
+the rest in your own words where the reader needs it; delete each block and
+each slot, then run report check on the file. It refuses a slot or a material
+block left in. Nothing is written into the workspace.";
 
 /// Record text made safe to print in the draft: on one line, with no
 /// backtick (which would make a word a citation or a code span) and no
@@ -81,6 +89,21 @@ fn plain(text: &str) -> String {
 
 fn slot(what: &str) -> String {
     format!("<!-- write: {what} -->")
+}
+
+/// A block of material: notes from the case for the agent to choose from,
+/// in a `~~~material` fence longer than any run of tildes in them, which
+/// `report check` refuses if left in (bn-313r). The quotes inside are in
+/// citation form, so one moved out as it is passes the check.
+fn material(body: &str) -> String {
+    let body = body.trim_end();
+    let longest = body
+        .lines()
+        .flat_map(|line| line.split(|c| c != '~').map(str::len))
+        .max()
+        .unwrap_or(0);
+    let fence = "~".repeat((longest + 1).max(3));
+    format!("{fence}material\n{body}\n{fence}\n")
 }
 
 /// The words for how a review was isolated, safe beside its ID: a
@@ -286,6 +309,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
 
     // Findings: one per current conclusion.
     let _ = writeln!(out, "## Findings\n");
+    let mut blocks = 0;
     let mut caveats: Vec<String> = Vec::new();
     let mut review_caveats: Vec<String> = Vec::new();
     let mut would_change: Vec<String> = Vec::new();
@@ -294,18 +318,24 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     for (index, record) in conclusions.iter().enumerate() {
         let id = record.header.id.to_string();
         let statement = text_of(record, "statement").unwrap_or_else(|| "(withheld)".to_owned());
-        let _ = writeln!(out, "### {}. {statement}\n", index + 1);
+        let _ = writeln!(
+            out,
+            "### {}. {}\n",
+            index + 1,
+            slot("what this finding shows, as a short claim in plain words")
+        );
         let _ = writeln!(
             out,
             "{}\n",
             slot(
-                "this finding in short, plain sentences; keep only the quotes that make its point"
+                "this finding in short, plain sentences, from the material below; add a numbered finding for each further point. Move the one quote that makes each point out of the material as it is, then delete the material block"
             )
         );
         let scope = text_of(record, "scope")
             .map(|scope| format!(" Scope: {scope}."))
             .unwrap_or_default();
-        let _ = writeln!(out, "Answer `{id}`: \"{statement}\".{scope}\n");
+        // The notes of this finding, inside its material block.
+        let mut notes = format!("Answer `{id}` says: \"{statement}\".{scope}\n");
         let account = account_records.account(&id);
         let mut quoted: BTreeSet<String> = BTreeSet::new();
         let mut quotes: Vec<QuoteText> = Vec::new();
@@ -314,14 +344,24 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
                 let Some(hypothesis) = cite(&explanation.id) else {
                     continue;
                 };
+                // The answer's own relation, not a verdict of the draft's:
+                // a hedged answer names a candidate (bn-313r).
                 let _ = writeln!(
-                    out,
-                    "- Confirmed: `{}` \"{}\".",
+                    notes,
+                    "Answer `{id}` names `{}`{}: \"{}\".",
                     explanation.id,
+                    match explanation.via {
+                        Some(account::Via::CausalFactors) => " as a causal factor",
+                        _ => "",
+                    },
                     text_of(hypothesis, "statement").unwrap_or_default()
                 );
                 for reasoning in &explanation.support {
-                    let _ = writeln!(out, "  - {}", reasoning_line("Because", reasoning, &cite));
+                    let _ = writeln!(
+                        notes,
+                        "- {}",
+                        reasoning_line("supports it", reasoning, &cite)
+                    );
                 }
                 let mut candidates: Vec<QuoteText> = explanation
                     .support
@@ -358,7 +398,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
             .map(str::to_owned)
             .collect();
         if !support.is_empty() {
-            let _ = writeln!(out, "- Rests on: {}.", ids(&support));
+            let _ = writeln!(notes, "Evidence the answer cites: {}.", ids(&support));
         }
         if account
             .as_ref()
@@ -373,10 +413,14 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
             candidates.sort_by_key(|quote| quote.chars);
             quotes.extend(candidates.into_iter().take(QUOTES_PER_EXPLANATION));
         }
-        out.push('\n');
-        for quote in &quotes {
-            let _ = writeln!(out, "{}", quote.text);
+        if !quotes.is_empty() {
+            notes.push_str("\nQuotes in citation form, shortest first:\n");
         }
+        for quote in &quotes {
+            let _ = write!(notes, "\n{}", quote.text);
+        }
+        blocks += 1;
+        let _ = writeln!(out, "{}", material(&notes));
         if visible(record, Field::Content) {
             caveats.extend(strings(&record.body["caveats"]).iter().map(|c| plain(c)));
             would_change.extend(
@@ -402,8 +446,11 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         let _ = writeln!(
             out,
             "{}\n",
-            slot("each rival in plain words, with what decided it")
+            slot(
+                "each rival in plain words where you first name it, with the case's word for its state (ruled out, open, set aside) and the evidence that decided it; then delete the material block"
+            )
         );
+        let mut notes = String::new();
         for rival in &all_rivals {
             let record = cite(&rival.id);
             let statement = record
@@ -436,9 +483,10 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
             {
                 let _ = write!(line, " {}.", plain(reason));
             }
-            let _ = writeln!(out, "{line}");
+            let _ = writeln!(notes, "{line}");
         }
-        out.push('\n');
+        blocks += 1;
+        let _ = writeln!(out, "{}", material(&notes));
     }
 
     // Superseded and retracted answers.
@@ -468,45 +516,57 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         let _ = writeln!(
             out,
             "{}\n",
-            slot("one line per version: what it said, and what changed it")
+            slot(
+                "one line per version: what it said, and what changed it; then delete the material block"
+            )
         );
-        for line in &history {
-            let _ = writeln!(out, "{line}");
-        }
-        out.push('\n');
+        blocks += 1;
+        let _ = writeln!(out, "{}", material(&history.join("\n")));
     }
 
     let _ = writeln!(out, "## Limits\n");
+    let limits: Vec<String> = caveats
+        .iter()
+        .map(|caveat| format!("- {caveat}"))
+        .chain(
+            review_caveats
+                .iter()
+                .map(|caveat| format!("- From the review: {caveat}")),
+        )
+        .collect();
     let _ = writeln!(
         out,
         "{}\n",
-        slot("the limits in plain words; say or deal with each caveat below")
+        slot(if limits.is_empty() {
+            "the limits in plain words"
+        } else {
+            "the limits in plain words: say or deal with each caveat of the material below once, in your own words; then delete the material block"
+        })
     );
-    for caveat in &caveats {
-        let _ = writeln!(out, "- {caveat}");
-    }
-    for caveat in &review_caveats {
-        let _ = writeln!(out, "- From the review: {caveat}");
-    }
-    if !caveats.is_empty() || !review_caveats.is_empty() {
-        out.push('\n');
+    if !limits.is_empty() {
+        blocks += 1;
+        let _ = writeln!(out, "{}", material(&limits.join("\n")));
     }
 
     let _ = writeln!(out, "## What would change this\n");
+    let mut seen = BTreeSet::new();
+    let changes: Vec<String> = would_change
+        .iter()
+        .filter(|item| seen.insert((*item).clone()))
+        .map(|item| format!("- {item}"))
+        .collect();
     let _ = writeln!(
         out,
         "{}\n",
-        slot("what evidence would change the answer, in plain words")
+        slot(if changes.is_empty() {
+            "what evidence would change the answer, in plain words"
+        } else {
+            "what evidence would change the answer, in plain words, from the material below; then delete the material block"
+        })
     );
-    let mut seen = BTreeSet::new();
-    for item in would_change
-        .iter()
-        .filter(|item| seen.insert((*item).clone()))
-    {
-        let _ = writeln!(out, "- {item}");
-    }
-    if !seen.is_empty() {
-        out.push('\n');
+    if !changes.is_empty() {
+        blocks += 1;
+        let _ = writeln!(out, "{}", material(&changes.join("\n")));
     }
     let _ = writeln!(out, "---");
     let _ = writeln!(
@@ -531,6 +591,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         "audience": audience.as_str(),
         "status": if final_ { "final" } else { "draft" },
         "slots": slots,
+        "material": blocks,
         "draft": out,
     });
     let mut output = Output::success("report_draft", value, out.trim_end().to_owned());
@@ -538,16 +599,16 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     Ok(output)
 }
 
-/// "Because (`assess-1`): REASON; evidence `obs-1`, `obs-2`."
+/// "`assess-1` supports it: REASON; evidence `obs-1`, `obs-2`."
 fn reasoning_line<'a>(
-    lead: &str,
+    relation: &str,
     reasoning: &Reasoning,
     cite: &impl Fn(&str) -> Option<&'a Record>,
 ) -> String {
     let assessment = if cite(&reasoning.assessment).is_some() {
-        format!(" (`{}`)", reasoning.assessment)
+        format!("`{}` {relation}", reasoning.assessment)
     } else {
-        String::new()
+        format!("An assessment {relation}")
     };
     let evidence: Vec<String> = reasoning
         .evidence
@@ -560,10 +621,7 @@ fn reasoning_line<'a>(
     } else {
         format!("; evidence {}", ids(&evidence))
     };
-    format!(
-        "{lead}{assessment}: {}{evidence}.",
-        plain(&reasoning.reason)
-    )
+    format!("{assessment}: {}{evidence}.", plain(&reasoning.reason))
 }
 
 /// What decided a rival: its disposition, its kept-open reason and the
@@ -587,9 +645,33 @@ fn decided<'a>(explanation: &Explanation, cite: &impl Fn(&str) -> Option<&'a Rec
         let _ = write!(out, " Why: {}.", plain(reason));
     }
     for reasoning in &explanation.against {
-        let _ = write!(out, " {}", reasoning_line("Against it", reasoning, cite));
+        let _ = write!(
+            out,
+            " {}",
+            reasoning_line("argues against it", reasoning, cite)
+        );
     }
     out
+}
+
+/// One version of a conclusion's statement: the record revisions it spans
+/// and why the next version changed it.
+struct Version {
+    statement: String,
+    first: u64,
+    last: u64,
+    why: Option<String>,
+}
+
+impl Version {
+    const fn new(statement: String, revision: u64) -> Self {
+        Self {
+            statement,
+            first: revision,
+            last: revision,
+            why: None,
+        }
+    }
 }
 
 /// The "How the answer changed" lines of one conclusion: each version of
@@ -606,34 +688,44 @@ fn changes<'a>(
     let id = record.header.id.to_string();
     let mut lines = Vec::new();
     // Versions: the revisions where the statement changed, each with the
-    // reason the next one gave.
-    let mut versions: Vec<(String, Option<String>)> = Vec::new();
+    // reason the next one gave and the record revisions it spans, so that
+    // "version 3" and a record's "rev 8" can be told apart (bn-313r).
+    let mut versions: Vec<Version> = Vec::new();
     for revision in state.history(record.header.id) {
         let Some(statement) = text_of(revision, "statement") else {
             continue;
         };
+        let number = revision.header.revision.0;
         match versions.last_mut() {
-            Some((last, _)) if *last == statement => {}
-            Some((_, why)) => {
-                *why = text_of(revision, "change_reason");
-                versions.push((statement, None));
+            Some(last) if last.statement == statement => last.last = number,
+            Some(last) => {
+                last.why = text_of(revision, "change_reason");
+                versions.push(Version::new(statement, number));
             }
-            None => versions.push((statement, None)),
+            None => versions.push(Version::new(statement, number)),
         }
     }
     if versions.len() > 1 {
         let count = versions.len();
-        for (index, (statement, why)) in versions.iter().enumerate() {
+        for (index, version) in versions.iter().enumerate() {
             let after = if index + 1 == count {
                 " This is the current answer.".to_owned()
             } else {
-                why.as_ref()
+                version
+                    .why
+                    .as_ref()
                     .map(|why| format!(" Changed: {why}."))
                     .unwrap_or_default()
             };
+            let revisions = if version.first == version.last {
+                format!("revision {}", version.first)
+            } else {
+                format!("revisions {}\u{2013}{}", version.first, version.last)
+            };
             lines.push(format!(
-                "- `{id}` version {}: \"{statement}\".{after}",
-                index + 1
+                "- `{id}` version {} ({revisions} of the record): \"{}\".{after}",
+                index + 1,
+                version.statement
             ));
         }
     }

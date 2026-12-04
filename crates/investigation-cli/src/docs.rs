@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use crate::Output;
 
 /// Version of the agent instructions (the `agents` snippet and the `skill`).
-pub(crate) const AGENT_INSTRUCTIONS_VERSION: &str = "inv.agent-instructions.v19";
+pub(crate) const AGENT_INSTRUCTIONS_VERSION: &str = "inv.agent-instructions.v20";
 
 /// Version of the producer onboarding page.
 pub(crate) const PRODUCER_ONBOARDING_VERSION: &str = "inv.producer-onboarding.v3";
@@ -442,6 +442,16 @@ mod tests {
             "skill",
             "inv.agent-instructions.v19",
             "sha256:b8c24405faafc68646efa9a4d4df091d37bba4d05eadb0aa0a2b3697166b7fd7",
+        ),
+        (
+            "agents",
+            "inv.agent-instructions.v20",
+            "sha256:32cf7e594c85e858382d1d72f9ac8eed5e8feaa3fc7189a5da03ba5b838d03fb",
+        ),
+        (
+            "skill",
+            "inv.agent-instructions.v20",
+            "sha256:e1d7b214876aa2f6fc6c46a9f7e4d28ce818933860475761a50274e943d3b0de",
         ),
         (
             "producer",
