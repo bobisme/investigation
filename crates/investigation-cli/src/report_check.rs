@@ -73,7 +73,8 @@ pub(crate) struct Args {
 
 /// `report check --help` text after the options.
 pub(crate) const AFTER_HELP: &str = "\
-Checks a report you wrote against the case, without a model: every
+Checks a report you wrote against the case, without a model: it opens
+with its # title (nothing above it, such as a notice from stderr); every
 backticked record ID resolves in the case and is visible to the audience;
 every quote (a line `FILE` lines A-B (`OBS`): and a fenced text block under
 it) equals those source lines byte for byte, inside a passage OBS recorded;
@@ -115,6 +116,14 @@ struct Quote {
     end: u64,
     observation: String,
     block: Option<Vec<String>>,
+}
+
+/// Why the report does not open with a `# ` title.
+enum TitleProblem {
+    /// No line holds text.
+    Empty,
+    /// The first line with text, and that text.
+    Stray { line: usize, text: String },
 }
 
 /// The report, read as lines, units, citations and quotes.
@@ -376,6 +385,23 @@ impl Report {
             }
         }
         None
+    }
+
+    /// What is wrong with the opening, when the first non-blank line is not
+    /// a `# ` title.
+    fn title_problem(&self) -> Option<TitleProblem> {
+        let Some((index, line)) = self
+            .lines
+            .iter()
+            .enumerate()
+            .find(|(_, line)| !line.trim().is_empty())
+        else {
+            return Some(TitleProblem::Empty);
+        };
+        (!line.starts_with("# ")).then(|| TitleProblem::Stray {
+            line: index + 1,
+            text: line.trim().to_owned(),
+        })
     }
 
     /// Lines before the `Terms` line, or every line.
@@ -843,6 +869,31 @@ pub(crate) fn evaluate(
         }
     }
     let resolved: usize = by_kind.values().sum();
+
+    // The title: a report opens with it (ADR 0035 item 2). A stray first
+    // line is most often a command's notice that went into the file with
+    // the draft (bn-1fmq).
+    match report.title_problem() {
+        Some(TitleProblem::Empty) => problems.push(Problem {
+            line: None,
+            message: "the report is empty.".to_owned(),
+            fix: "Write the report from report draft, opening with its \"# \" title.".to_owned(),
+            argv: None,
+        }),
+        Some(TitleProblem::Stray { line, text }) => problems.push(Problem {
+            line: Some(line),
+            message: format!(
+                "the report must open with its \"# \" title, but its first line is \"{}\".",
+                short(&text)
+            ),
+            fix: "Remove the lines above the title, or add one. A command's notice on stderr, \
+such as \"Workspace: ./casework (found in the working directory)\", is not part of the report: \
+send only stdout to the file (report draft > report.md, without 2>&1)."
+                .to_owned(),
+            argv: None,
+        }),
+        None => {}
+    }
 
     // Draft slots.
     for (index, line) in report.lines.iter().enumerate() {
@@ -1838,6 +1889,28 @@ mod tests {
             "Intro.\n\n- Each call sends the conversation so far again, so calls and tokens are linked.\n",
         );
         assert_eq!(caveat_line(&report, caveat), Some(3));
+    }
+
+    #[test]
+    fn a_report_opens_with_its_title() {
+        assert!(
+            Report::parse("\n# T\n\n**Draft.** x\n")
+                .title_problem()
+                .is_none()
+        );
+        assert!(matches!(
+            Report::parse(" \n\n").title_problem(),
+            Some(TitleProblem::Empty)
+        ));
+        let stray = Report::parse("Workspace: ./casework (found in the working directory)\n# T\n")
+            .title_problem();
+        assert!(matches!(
+            stray,
+            Some(TitleProblem::Stray { line: 1, ref text })
+                if text.starts_with("Workspace: ./casework")
+        ));
+        // A second-level heading first is not a title.
+        assert!(Report::parse("## Summary\n").title_problem().is_some());
     }
 
     #[test]

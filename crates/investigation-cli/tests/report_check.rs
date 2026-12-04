@@ -904,7 +904,7 @@ fn each_refusal_names_its_line_and_fix() {
     // An answer the report leaves out is a problem of the whole report.
     std::fs::write(
         cwd.join("uncited.md"),
-        format!("**Draft.** Case `{case}`.\n"),
+        format!("# Pool\n\n**Draft.** Case `{case}`.\n"),
     )
     .unwrap();
     let (code, value) = check_json(cwd, "uncited.md", &[]);
@@ -1106,6 +1106,53 @@ fn an_unedited_draft_is_refused_only_for_its_slots() {
     assert!(
         !text.contains("separate session"),
         "a self-review is not called separate: {text}"
+    );
+}
+
+/// A draft printed in a directory whose one child is the workspace names
+/// that workspace on stderr, so `report draft > report.md` holds only the
+/// report; a report whose first line is that notice is refused at line 1,
+/// and the refusal names the line and says stderr is not part of the
+/// report (bn-1fmq).
+#[test]
+fn the_report_opens_with_its_title_and_the_workspace_notice_is_not_part_of_it() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    pkg_cost_case(cwd);
+    let (code, stdout, stderr) = run(cwd, &["report", "draft"], None);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    assert!(stdout.starts_with("# "), "{stdout}");
+    assert!(
+        stderr.contains("Workspace: ./casework (found in the working directory)"),
+        "{stderr}"
+    );
+
+    let notice = "Workspace: ./casework (found in the working directory)";
+    std::fs::write(cwd.join("both.md"), format!("{notice}\n{stdout}")).unwrap();
+    let (code, value) = check_json(cwd, "both.md", &[]);
+    assert_eq!(code, 5, "{value}");
+    let problems = value["error"]["actual"]["problems"].as_array().unwrap();
+    let first = &problems[0];
+    assert_eq!(first["line"], 1, "{value}");
+    assert_eq!(
+        first["problem"],
+        format!("the report must open with its \"# \" title, but its first line is \"{notice}\"."),
+        "{value}"
+    );
+    let fix = first["fix"].as_str().unwrap();
+    assert!(fix.contains("is not part of the report"), "{fix}");
+    assert!(fix.contains("without 2>&1"), "{fix}");
+
+    std::fs::write(cwd.join("empty.md"), "\n\n").unwrap();
+    let (code, value) = check_json(cwd, "empty.md", &[]);
+    assert_eq!(code, 5, "{value}");
+    assert!(
+        value["error"]["actual"]["problems"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|problem| problem["problem"] == "the report is empty."),
+        "{value}"
     );
 }
 

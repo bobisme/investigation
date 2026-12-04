@@ -2258,16 +2258,21 @@ fn main() -> ExitCode {
         text_commands(output.text.trim_end())
     };
     // A workspace found among the working directory's children is named
-    // once, ahead of the text (bn-xy53), or on stderr ahead of a report;
+    // once, ahead of the text (bn-xy53), or on stderr ahead of a report or
+    // a report draft, whose stdout an agent sends to a file (bn-1fmq);
     // onboard names it itself.
     let (commands, notice) = match selection::take_discovered() {
-        Some(display) if output.value["result"] == "report" => (
-            commands,
-            format!(
-                "Workspace: {display} (found in the working directory)\n{}",
-                output.notice
-            ),
-        ),
+        Some(display)
+            if output.value["result"] == "report" || output.value["result"] == "report_draft" =>
+        {
+            (
+                commands,
+                format!(
+                    "Workspace: {display} (found in the working directory)\n{}",
+                    output.notice
+                ),
+            )
+        }
         Some(display) => (
             format!("Workspace: {display} (found in the working directory)\n{commands}"),
             output.notice.clone(),
