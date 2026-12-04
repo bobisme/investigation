@@ -50,9 +50,12 @@ pub(crate) fn under_text(root: &str, title: Option<&str>) -> String {
     )
 }
 
-/// The option help every `--under` carries.
-pub(crate) const UNDER_HELP: &str =
-    "Only records tied to this record by citations, in either direction";
+/// The `--under` help of `NOUN list`. A scoped list is short, and its records
+/// often word the question differently, so grepping it for the question's
+/// words drops the answer (bn-2x13).
+pub(crate) const LIST_UNDER_HELP: &str = "Only records tied to this record by citations, in either \
+     direction. The list is usually short: read it whole rather than grep it for the question's \
+     words, which its records may phrase differently";
 
 /// The most questions an unresolved `--under` failure lists.
 const MAX_CANDIDATES: usize = 5;

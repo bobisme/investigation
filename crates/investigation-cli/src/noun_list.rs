@@ -71,7 +71,7 @@ pub(crate) fn leaf(noun: &str) -> Option<Command> {
                 Arg::new("under")
                     .long("under")
                     .value_name("ID")
-                    .help(crate::scope::UNDER_HELP),
+                    .help(crate::scope::LIST_UNDER_HELP),
             )
             .arg(
                 Arg::new("offset")
