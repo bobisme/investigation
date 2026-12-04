@@ -425,13 +425,38 @@ fn content_words(text: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// Whether `text` holds `word` as a whole word, ignoring case.
-fn has_word(text: &str, word: &str) -> bool {
+/// Words that, just before a state word in the same clause, deny it:
+/// "not ruled out", "has not yet been ruled out", "never confirmed", "no
+/// longer open".
+const NEGATIONS: [&str; 5] = ["not", "never", "no", "cannot", "nor"];
+
+/// Whether `text` says `words` as a state: a whole-word match, ignoring
+/// case, that no negation in the three words before it, in the same clause,
+/// denies. "Not ruled out" does not say "ruled out" (bn-pfa8).
+fn says(text: &str, words: &str) -> bool {
     let lower = text.to_lowercase();
-    lower.match_indices(word).any(|(at, _)| {
+    lower.match_indices(words).any(|(at, _)| {
         let before = lower[..at].chars().next_back();
-        let after = lower[at + word.len()..].chars().next();
-        !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
+        let after = lower[at + words.len()..].chars().next();
+        if before.is_some_and(char::is_alphanumeric) || after.is_some_and(char::is_alphanumeric) {
+            return false;
+        }
+        // The clause before the match: back to the last , ; : . ( or dash.
+        let clause = lower[..at]
+            .rsplit(|c: char| {
+                matches!(
+                    c,
+                    ',' | ';' | ':' | '.' | '(' | ')' | '\u{2013}' | '\u{2014}'
+                )
+            })
+            .next()
+            .unwrap_or_default();
+        !clause
+            .split(|c: char| !(c.is_alphanumeric() || c == '\''))
+            .filter(|word| !word.is_empty())
+            .rev()
+            .take(3)
+            .any(|word| NEGATIONS.contains(&word) || word.ends_with("n't"))
     })
 }
 
@@ -1293,8 +1318,8 @@ send only stdout to the file (report draft > report.md, without 2>&1)."
         // A confirmed explanation called "ruled out".
         for confirmed in &account.confirmed {
             if let Some(unit) = report.first_unit(&confirmed.id)
-                && has_word(&unit.text, "ruled out")
-                && !has_word(&unit.text, "confirmed")
+                && says(&unit.text, "ruled out")
+                && !says(&unit.text, "confirmed")
             {
                 problems.push(Problem {
                     line: Some(unit.line),
@@ -1413,6 +1438,22 @@ send only stdout to the file (report draft > report.md, without 2>&1)."
             ));
         }
     }
+    // Open objections to the conclusion that rules a rival out, or to the
+    // rival itself: they contest the ruling, and the report names them
+    // beside the case's words (bn-pfa8).
+    let contesting = |conclusion: &str, rival: &str| -> Vec<String> {
+        records
+            .iter()
+            .filter(|(_, record)| record.header.id.kind() == Kind::Objection)
+            .filter(|(_, record)| record.body["status"] == "open")
+            .filter(|(_, record)| {
+                let subject = &record.body["subject_ref"]["id"];
+                *subject == conclusion || *subject == rival
+            })
+            .filter(|(_, record)| visible(record, Field::Identity))
+            .map(|(id, _)| id.clone())
+            .collect()
+    };
     for rival in &all_rivals {
         rival_count += 1;
         let words = rival.state.words();
@@ -1425,7 +1466,7 @@ send only stdout to the file (report draft > report.md, without 2>&1)."
             });
             continue;
         };
-        let has = |words: &str| has_word(&unit.text, words);
+        let has = |words: &str| says(&unit.text, words);
         // A unit that says the rival's state words names it with its
         // state; "confirmed" there may be about the answer's own
         // explanation.
@@ -1471,6 +1512,42 @@ send only stdout to the file (report draft > report.md, without 2>&1)."
                 format!("Say \"{words}\"."),
                 None,
             ),
+            (_, RivalState::RuledOut) if !contesting(&rival.conclusion, &rival.id).is_empty() => {
+                let objections = contesting(&rival.conclusion, &rival.id);
+                let named: Vec<String> = objections.iter().map(|id| format!("`{id}`")).collect();
+                let list = argv(&["objection", "list", "--under", &rival.conclusion]);
+                (
+                    format!(
+                        "{} is {}; the case says {}, and {} {} it (open).",
+                        rival.id,
+                        called.map_or_else(
+                            || "named without its state".to_owned(),
+                            |word| format!("called \"{word}\"")
+                        ),
+                        rival.why,
+                        objections.join(", "),
+                        if objections.len() == 1 {
+                            "contests"
+                        } else {
+                            "contest"
+                        }
+                    ),
+                    format!(
+                        "Keep the case's words and name the objection, for example: \"`{}` is ruled out by `{}`; {} {} this (open)\". \
+To say something else, change the case first (settle the objection, or amend or reopen the answer): {}",
+                        rival.id,
+                        rival.conclusion,
+                        named.join(", "),
+                        if objections.len() == 1 {
+                            "contests"
+                        } else {
+                            "contest"
+                        },
+                        shown(&list)
+                    ),
+                    Some(list),
+                )
+            }
             (None, _) => (
                 format!(
                     "{} is named without its state; the case says {}.",
@@ -1914,10 +1991,34 @@ mod tests {
     }
 
     #[test]
+    fn a_denied_state_word_does_not_say_the_state() {
+        assert!(says(
+            "`hyp-1ca` is ruled out by `concl-2ho`; `obj-me4` contests this (open).",
+            "ruled out"
+        ));
+        assert!(!says("`hyp-1ca` is weakened, not ruled out.", "ruled out"));
+        assert!(!says("It has not yet been ruled out.", "ruled out"));
+        assert!(!says("It isn't ruled out.", "ruled out"));
+        assert!(!says("It is no longer open.", "open"));
+        // A negation in an earlier clause does not deny it.
+        assert!(says("The fix was not tested, so it stays open.", "open"));
+        assert!(says(
+            "Not the cause: ruled out by this answer.",
+            "ruled out"
+        ));
+        // One plain use is enough.
+        assert!(says(
+            "Not ruled out at first; later ruled out by `concl-1`.",
+            "ruled out"
+        ));
+        assert!(says("**Ruled out by this answer.**", "ruled out"));
+    }
+
+    #[test]
     fn state_words_are_whole_words_in_any_case() {
-        assert!(has_word("Left open. The fix", "open"));
-        assert!(!has_word("It was reopened", "open"));
-        assert!(has_word("**Ruled out by this answer.**", "ruled out"));
+        assert!(says("Left open. The fix", "open"));
+        assert!(!says("It was reopened", "open"));
+        assert!(says("**Ruled out by this answer.**", "ruled out"));
         assert_eq!(
             phrase("- **X (`hyp-2pw`).** Left open. The", "open"),
             "Left open"

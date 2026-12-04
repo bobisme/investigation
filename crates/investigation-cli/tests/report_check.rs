@@ -948,6 +948,97 @@ fn each_refusal_names_its_line_and_fix() {
     assert_eq!(code, 0, "{stdout}\n{stderr}");
 }
 
+/// A rival the answer rules out keeps the case's words while an open
+/// objection contests the ruling: "not ruled out" is refused, and the
+/// refusal shows the form that names the objection beside the state, which
+/// passes (bn-pfa8).
+#[test]
+fn a_contested_ruling_keeps_the_state_words_and_names_the_objection() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pool_case(cwd);
+    let [case, o1, h1, h2, c1] = ["case", "o1", "h1", "h2", "c1"].map(|label| ids[label].clone());
+    let objecting = created(&json_as(
+        cwd,
+        REVIEWER,
+        &[
+            "review",
+            "submit",
+            &c1,
+            "--verdict",
+            "objects",
+            "--method",
+            "Read the pool size",
+            "--isolation",
+            "fresh_context_unblinded",
+        ],
+    ));
+    let objection = created(&json_as(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "raise",
+            &c1,
+            "One timeout does not rule out a small pool",
+            "--scope",
+            "The ruling on the pool size",
+            "--severity",
+            "material",
+            "--review",
+            &objecting,
+        ],
+    ));
+    let report = |rival: &str| {
+        format!(
+            "# What held the connection\n\
+             \n\
+             **Draft.** Case `{case}`. Answer `{c1}`, with the caveat: one log of one night.\n\
+             \n\
+             The job held conn-7 (`{o1}`). `{h1}` is confirmed.\n\
+             \n\
+             - {rival}\n"
+        )
+    };
+
+    std::fs::write(
+        cwd.join("weakened.md"),
+        report(&format!(
+            "`{h2}`, a pool too small, is weakened, not ruled out."
+        )),
+    )
+    .unwrap();
+    let (code, value) = check_json(cwd, "weakened.md", &[]);
+    assert_eq!(code, 5, "{value}");
+    let problems = value["error"]["actual"]["problems"].as_array().unwrap();
+    assert_eq!(problems.len(), 1, "{value}");
+    assert_eq!(problems[0]["line"], 7, "{value}");
+    assert_eq!(
+        problems[0]["problem"],
+        format!(
+            "{h2} is named without its state; the case says {c1} rules it out, and {objection} contests it (open)."
+        ),
+        "{value}"
+    );
+    let fix = problems[0]["fix"].as_str().unwrap();
+    let form = format!("`{h2}` is ruled out by `{c1}`; `{objection}` contests this (open)");
+    assert!(fix.contains(&format!("\"{form}\"")), "{fix}");
+    assert!(fix.contains("change the case first"), "{fix}");
+    assert_eq!(
+        problems[0]["argv"].as_array().unwrap().last().unwrap(),
+        &json!(c1),
+        "{value}"
+    );
+
+    std::fs::write(cwd.join("contested.md"), report(&format!("{form}."))).unwrap();
+    let (code, stdout, stderr) = check(cwd, "contested.md", &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    assert!(
+        stdout.contains(&format!("{h2} \"ruled out\" ({c1} rules it out)")),
+        "{stdout}"
+    );
+}
+
 /// A file that is not there is invalid input, before any case is read.
 #[test]
 fn a_missing_file_is_invalid_input() {
