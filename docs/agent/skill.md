@@ -2,7 +2,7 @@
 name: investigation
 description: Record evidence, rival explanations, options and decisions with the local investigation CLI. Use when a question needs several observations, the explanation of a failure, controlled measurements, a comparison of sources or options, or a handoff to another agent. Skip it for one-shot lookups and ordinary coding tasks.
 ---
-<!-- inv.agent-instructions.v18 -->
+<!-- inv.agent-instructions.v19 -->
 # Investigation
 
 The full instructions are in the binary and work offline:
@@ -51,7 +51,11 @@ The full instructions are in the binary and work offline:
    or a Final: `investigation report draft > report.md` gives the material
    and a `<!-- write: ... -->` slot for each part you write in short, plain
    sentences (ASD-STE100 style); keep only the quotes that make each point,
-   then fix what `investigation report check report.md` names. Run `investigation brief` only to hand the case to another
+   then fix what `investigation report check report.md` names until it
+   passes. Record it with `investigation report submit report.md`, write
+   the full case beside it with
+   `investigation export --kind web --audience internal --out case`, and
+   hand over report.md and case/ together. Run `investigation brief` only to hand the case to another
    agent or a reviewer (`investigation brief > FILE` saves it as a handoff or
    review file), or to read its cite lines. To cite, copy one brief cite line
    per quote, `FILE line N "QUOTE"`, exactly as printed; never merge lines

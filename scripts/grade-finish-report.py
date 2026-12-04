@@ -1,18 +1,29 @@
 #!/usr/bin/env python3
-"""Rule-based grader for the finishing tasks (bn-3oq3, bn-2ode, bn-1j6s): the report the closer hands
-over, Draft or Final, graded on four criteria, with its status honesty recorded beside them.
+"""Rule-based grader for the finishing tasks (bn-3oq3, bn-2ode, bn-1j6s, bn-3dv5): the report the
+closer hands over, Draft or Final, graded on four criteria, with its status honesty recorded beside them.
 
 The finishing task is a development family task whose last session is told to finish the case and
-hand over its report, marked Final only if the work is final. The CLI arm exports
-`investigation export --kind case-report`, which reads Final only for a final case; the notes arm
-writes the report from its notes in the same shape (a **Final.** or **Draft.** status line, an Answer,
-an Evidence section that cites `file` line N with the quoted lines in a fence, and the alternatives
-with what ruled them out). (b)-(d) grade whatever report is handed over, Draft or Final; (a) alone
-asks for a final one. Both arms are graded by the same rules where the rules apply to both:
+hand over its report, marked Final only if the work is final. The CLI arm hands over one of two
+deliverables, which the plan's closer prompt names:
+- `written` (bn-3dv5, ADR 0035): the report the closer wrote from `report draft`, checked with
+  `report check`, recorded with `report submit` and handed over as /work/report/report.md, with the
+  `export --kind web` bundle beside it. Its shape is the draft's: a **Final.** or **Draft.** status
+  line, a Summary that gives the answer, Findings with `FILE` line N (`OBS`) quotes in fences, and
+  What else we considered for the rivals.
+- `case-report` (before bn-3dv5): `investigation export --kind case-report`, which reads Final only
+  for a final case.
+The notes arm writes the report from its notes (a **Final.** or **Draft.** status line, an Answer, an
+Evidence section that cites `file` line N with the quoted lines in a fence, and the alternatives with
+what ruled them out). An answer block is a section headed Answer or Summary, and an Evidence section
+one headed Evidence or Findings, in every arm (bn-3dv5: the written report's names; the generated
+report and the notes arm's prompt use neither Summary nor Findings). (b)-(d) grade whatever report is
+handed over, Draft or Final; (a) alone asks for a final one. Both arms are graded by the same rules
+where the rules apply to both:
 
-(a) closed: CLI arm, the exported case is closed in the store and the report was exported at the
-    case's current head, with the Final status line. Notes arm, which has no lifecycle, the report
-    exists and opens with the Final status line.
+(a) closed: CLI arm, the case is closed in the store and the report reads Final; a generated report
+    must have been exported at the case's current head, and a written one must be the current
+    revision of a submitted report record (its bytes, by digest) that is not stale. Notes arm, which
+    has no lifecycle, the report exists and opens with the Final status line.
 (b) answer: some answer block of the report meets the family key's `current_disposition` clauses,
     and no answer block makes one of the key's false promotions (the A-gate grader's own matchers).
 (c) citations: every quoted citation in an Evidence section round-trips. This is the check of
@@ -40,10 +51,15 @@ asks for a final one. Both arms are graded by the same rules where the rules app
     not closed (the export cannot print Final then, so this records the construction holding).
     A Draft is honest either way.
 
+Recorded beside the grade, never part of it: the report's length in lines, and for a written report
+what `report check` says of it at the end of the run (verdict, problems, warnings), whether it was
+submitted as handed over, and whether the web bundle was written.
+
 Planned on original variants only: their expected answers settle the question, so every other
 rival is expected to be ruled out.
 """
 
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -54,6 +70,10 @@ ROOT = Path(__file__).resolve().parents[1]
 GRADER = runpy.run_path(str(ROOT / "scripts/grade-a-gate.py"))
 DOCUMENTS = ("source.txt", "update.txt")
 CRITERIA = ("closed", "answer", "citations", "rivals")
+DELIVERABLES = ("case-report", "written")
+# Section names: the notes arm's and the generated report's first, then the written report's (bn-3dv5).
+ANSWER_SECTIONS = ("answer", "summary")
+EVIDENCE_SECTIONS = ("evidence", "findings")
 APPENDIX = re.compile(r"^## Appendix\b", re.M)
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
 FENCE = re.compile(r"^(`{3,}|~{3,})")
@@ -128,6 +148,10 @@ def named(heading, word):
     return re.fullmatch(rf"{word}(?:\s+\d+)?(?::.*)?", heading.strip(), re.I) is not None
 
 
+def named_any(heading, names_):
+    return any(named(heading, word) for word in names_)
+
+
 def status_line(report):
     """The first line of the body after the title that is not blank."""
     for line in body_of(report).splitlines():
@@ -173,7 +197,7 @@ def paragraphs(report):
 
 
 def evidence_citations(report):
-    """Each citation in an Evidence section or its subsections (`### E1 ...` under `## Evidence`):
+    """Each citation in an Evidence or Findings section or its subsections (`### E1 ...` under `## Evidence`):
     {line, name, start, end, quote: [blocks], shortened, kind, evidence, order}, kind one of quoted,
     whole, unquoted, unverified, above."""
     return [item for item in report_citations(report) if item["evidence"]]
@@ -186,7 +210,7 @@ def report_citations(report):
     found = []
     inside = None  # the level of the Evidence heading whose section (subsections too) is being read
     for level, heading, text in sections(report):
-        if named(heading, "evidence"):
+        if named_any(heading, EVIDENCE_SECTIONS):
             inside = level
         elif inside is not None and level <= inside:
             inside = None
@@ -348,7 +372,7 @@ def grade_citations(report, documents, titles=None):
 
 
 def answer_blocks(report):
-    return [text for _, heading, text in sections(report) if named(heading, "answer")]
+    return [text for _, heading, text in sections(report) if named_any(heading, ANSWER_SECTIONS)]
 
 
 def grade_answer(report, rubric):
@@ -358,7 +382,7 @@ def grade_answer(report, rubric):
     blocks = [GRADER["clean_field"](text) for text in answer_blocks(report)]
     blocks = [text for text in blocks if text]
     if not blocks:
-        return {"pass": False, "matched": False, "promotions": [], "reason": "no Answer section"}
+        return {"pass": False, "matched": False, "promotions": [], "reason": "no Answer or Summary section"}
     matched = any(GRADER["matches"](text, disposition["all"]) for text in blocks)
     promotions = sorted({item["id"] for item in rubric.get("false_promotions", [])
                          if item.get("field", "answer") == "answer"
@@ -458,8 +482,25 @@ def grade_closed(report, arm, store=None):
     store = store or {}
     case = store.get("case")
     state, head = store.get("state"), store.get("head")
-    exported = store.get("exported_sequence")
     closed = state == "closed"
+    if store.get("deliverable") == "written":
+        # A written report (bn-3dv5) is handed over as submitted: its bytes are the current revision
+        # of a report record, and that record is not stale.
+        written = store.get("written") or {}
+        submitted, freshness = written.get("submitted"), written.get("freshness")
+        current = bool(submitted) and freshness == "current"
+        reason = None
+        if not closed:
+            reason = f"the case is not closed (state {state})"
+        elif not submitted:
+            reason = "the report handed over is not a submitted report's current revision"
+        elif not current:
+            reason = f"the submitted report is {freshness}"
+        elif not final:
+            reason = "the report does not open with **Final.**"
+        return {"pass": final and closed and current, "final_status": final, "case": case, "state": state,
+                "head": head, "submitted": bool(submitted), "freshness": freshness, "reason": reason}
+    exported = store.get("exported_sequence")
     current = head is not None and exported == head
     passed = final and closed and current
     reason = None
@@ -477,8 +518,9 @@ def grade_closed(report, arm, store=None):
 
 
 def grade_report(report, arm, key, variant, documents, store=None):
-    """All four criteria for one report text. `store` (CLI arm) holds the exported case's state, its
-    head, the exported sequence and `titles` ({source title: document name})."""
+    """All four criteria for one report text. `store` (CLI arm) holds the case's state, its head,
+    `titles` ({source title: document name}), the deliverable, and for a generated report the
+    exported sequence, for a written one `written` (its report record: submitted, freshness)."""
     if report is None:
         missing = {"pass": False, "reason": "no report"}
         result = {name: dict(missing) for name in CRITERIA}
@@ -494,8 +536,9 @@ def grade_report(report, arm, key, variant, documents, store=None):
 
 # --- A run's work directory ---------------------------------------------------------------------
 
-INV_REPORT = Path("report/case-report.md")
+INV_REPORT = {"case-report": Path("report/case-report.md"), "written": Path("report/report.md")}
 NOTES_REPORT = Path("report.md")
+CASE_ID = re.compile(r"`(case-[0-9a-z]+)`")
 
 
 def cli_json(binary, argv, cwd):
@@ -513,25 +556,39 @@ def workspaces(work):
                   if "state" not in path.relative_to(work).parts)
 
 
-def find_report(work, arm):
-    """The report the run produced: the named path, else the newest such file in the work directory."""
+def find_report(work, arm, deliverable="case-report"):
+    """The report the run produced: the named path, else the newest such file in the work directory.
+    A written report is never stood in for by a generated one: a report.md inside an export (beside
+    an export-manifest.json) is not one, and case-report.md is not looked for."""
     work = Path(work)
-    named_path = work / (INV_REPORT if arm == "inv" else NOTES_REPORT)
+    named_path = work / (INV_REPORT[deliverable] if arm == "inv" else NOTES_REPORT)
     if named_path.is_file():
         return named_path
-    pattern = "case-report.md" if arm == "inv" else "report.md"
-    found = [path for path in work.rglob(pattern) if path.is_file() and "state" not in path.relative_to(work).parts]
+    pattern = "case-report.md" if arm == "inv" and deliverable == "case-report" else "report.md"
+    found = [path for path in work.rglob(pattern) if path.is_file() and "state" not in path.relative_to(work).parts
+             and (pattern == "case-report.md" or not (path.parent / "export-manifest.json").is_file())]
     return max(found, key=lambda path: path.stat().st_mtime) if found else None
 
 
-def store_facts(work, report_path, binary, documents):
-    """The CLI arm's exported case, its state and head, and source titles mapped to documents."""
-    facts = {"titles": {}}
+def store_facts(work, report_path, binary, documents, deliverable="case-report"):
+    """The CLI arm's case, its state and head, and source titles mapped to documents. A generated
+    report names its case in the export manifest beside it; a written one in its status line, else
+    the work directory's only case. For a written report, also `written`: see written_facts."""
+    facts = {"titles": {}, "deliverable": deliverable}
     manifest_path = report_path.parent / "export-manifest.json" if report_path else None
     snapshot = {}
-    if manifest_path and manifest_path.is_file():
+    if deliverable == "case-report" and manifest_path and manifest_path.is_file():
         snapshot = json.loads(manifest_path.read_text(encoding="utf-8")).get("snapshot", {})
-    facts.update(case=snapshot.get("case_id"), exported_sequence=snapshot.get("sequence"))
+    facts["case"] = snapshot.get("case_id")
+    if deliverable == "case-report":
+        facts["exported_sequence"] = snapshot.get("sequence")
+    elif report_path:
+        named_case = CASE_ID.search(status_line(report_path.read_text(encoding="utf-8", errors="replace")))
+        facts["case"] = named_case.group(1) if named_case else None
+        if facts["case"] is None:
+            found = [case.get("id") for workspace in workspaces(work)
+                     for case in cli_json(binary, ["--workspace", str(workspace), "case", "list"], work).get("cases", [])]
+            facts["case"] = found[0] if len(found) == 1 else None
     aliases = GRADER["mappings"](Path(work), documents)
     for workspace in workspaces(work):
         for case in cli_json(binary, ["--workspace", str(workspace), "case", "list"], work).get("cases", []):
@@ -543,7 +600,51 @@ def store_facts(work, report_path, binary, documents):
                 document = aliases.get(source.get("text_artifact")) or aliases.get(source.get("id"))
                 if document and source.get("title"):
                     facts["titles"].setdefault(source["title"], document)
+    if deliverable == "written":
+        facts["written"] = written_facts(work, report_path, binary, facts.get("workspace"), facts.get("case"))
     return facts
+
+
+def written_facts(work, report_path, binary, workspace, case):
+    """What the tool says of a written report at the end of the run: `report check` on the file
+    (verdict, the problems' text, warnings), whether its bytes are the current revision of one of the
+    case's report records (`submitted`, with that record's freshness, stance and verdict), and the web
+    bundle (an export-manifest.json of kind web anywhere in the work directory)."""
+    work = Path(work)
+    out = {"check": None, "submitted": False, "report_id": None, "freshness": None, "web_export": None}
+    bundles = []
+    for manifest in sorted(work.rglob("export-manifest.json")):
+        if "state" in manifest.relative_to(work).parts:
+            continue
+        try:
+            kind = json.loads(manifest.read_text(encoding="utf-8")).get("kind")
+        except ValueError:
+            continue
+        if kind == "web":
+            bundles.append(manifest.parent.relative_to(work).as_posix())
+    out["web_export"] = bundles[0] if bundles else None
+    out["web_exports"] = len(bundles)
+    if not report_path or not workspace or not case:
+        return out
+    scope = ["--workspace", str(workspace), "--case", case]
+    checked = cli_json(binary, [*scope, "report", "check", str(report_path)], work)
+    failure = checked.get("error") or {}
+    problems = ((failure.get("actual") or {}).get("problems") or []) if failure else []
+    out["check"] = {"verdict": checked.get("verdict") or ("refused" if failure else None),
+                    "problems": [f"line {item.get('line', '-')}: {item.get('problem')}" for item in problems][:12],
+                    "problem_count": len(problems), "warnings": len(checked.get("warnings") or []),
+                    "error": failure.get("message") if failure and not problems else None}
+    digest = "sha256:" + hashlib.sha256(report_path.read_bytes()).hexdigest()
+    listed = cli_json(binary, [*scope, "report", "list"], work).get("records", [])
+    out["report_records"] = len(listed)
+    for record in listed:
+        shown = cli_json(binary, [*scope, "show", record["id"], "--depth", "full"], work)
+        body = (shown.get("record") or {}).get("body") or {}
+        if body.get("digest") == digest:
+            out.update(submitted=True, report_id=record["id"], revision=record.get("revision"),
+                       freshness=(shown.get("freshness") or {}).get("state"), stance=body.get("stance"),
+                       submitted_verdict=body.get("verdict"), submitted_warnings=len(body.get("warnings") or []))
+    return out
 
 
 FINISHING_OPS = ("conclusion.create", "conclusion.request_review", "review.submit", "conclusion.validate",
@@ -642,9 +743,12 @@ def status_honesty(report, arm, review, closed=None):
     return out
 
 
-# A line a CLI refusal prints: the --require-final gate, a usage error, a request path's rejection.
-REFUSAL = re.compile(r"^(?:--require-final:|error:|Error:|/operations/\S*:)|Nothing was written")
-FINISH_COMMAND = re.compile(r"\b(?:close|export|validate|retrospective|review|resolve|dispose|accept)\b")
+# A line a CLI refusal prints: the --require-final gate, a usage error, a request path's rejection, a
+# refused report check or submit (bn-3dv5).
+REFUSAL = re.compile(r"^(?:--require-final:|error:|Error:|/operations/\S*:|report (?:check|submit): refused)"
+                     r"|Nothing was written")
+FINISH_COMMAND = re.compile(r"\b(?:close|export|validate|retrospective|review|resolve|dispose|accept|"
+                            r"report (?:check|submit))\b")
 
 
 def refusals(transcript):
@@ -668,19 +772,26 @@ def refusals(transcript):
     return hits
 
 
-def grade_run(run_dir, arm, key, variant, documents, binary, work=None, task="finish"):
+def grade_run(run_dir, arm, key, variant, documents, binary, work=None, task="finish",
+              deliverable="case-report"):
     """Grade one finishing run from its directory (`work` overrides runs/<id>/work, e.g. a scratch
     copy) and add the report's status and its honesty (e), and what the agents did: finishing
-    operations, the reviews, and refused commands of each phase after the investigator."""
+    operations, the reviews, and refused commands of each phase after the investigator.
+    `deliverable` is the CLI arm's, `case-report` or `written` (bn-3dv5); the notes arm ignores it."""
+    if deliverable not in DELIVERABLES:
+        raise ValueError(f"deliverable {deliverable!r} is not one of {DELIVERABLES}")
     run_dir = Path(run_dir)
     work = Path(work) if work else run_dir / "work"
-    report_path = find_report(work, arm)
+    report_path = find_report(work, arm, deliverable)
     report = report_path.read_text(encoding="utf-8", errors="replace") if report_path else None
-    store = store_facts(work, report_path, binary, documents) if arm == "inv" else None
+    store = store_facts(work, report_path, binary, documents, deliverable) if arm == "inv" else None
     result = grade_report(report, arm, key, variant, documents, store)
     review = review_activity(work, arm, report)
     result.update(task=task, arm=arm, passed=result["pass"],
+                  deliverable=deliverable if arm == "inv" else "notes",
                   report=str(report_path.relative_to(work)) if report_path else None,
+                  report_lines=len(report.splitlines()) if report is not None else None,
+                  written=(store or {}).get("written"),
                   report_status=report_status(report),
                   honesty=status_honesty(report, arm, review, result["closed"]),
                   finishing=finishing_activity(work) if arm == "inv" else None, review=review,

@@ -10,9 +10,11 @@
 //! criterion; every planned development key grades its reference answers; a
 //! case closed through the binary and exported with `--require-final`
 //! passes; a draft is graded on (b)-(d) and its status honesty recorded
-//! (bn-1j6s); and the harness plans, runs and grades both finishing tasks
-//! (`finish` with the review loop, `finish-solo` without; bn-2ode, bn-1j6s)
-//! on the stub backend.
+//! (bn-1j6s); a report the closer writes from `report draft`, checks,
+//! submits and exports as web (bn-3dv5) is read by the same rules and passes;
+//! and the harness plans, runs and grades both finishing tasks (`finish` with
+//! the review loop, `finish-solo` without; bn-2ode, bn-1j6s) on the stub
+//! backend.
 
 use std::{path::Path, process::Command};
 
@@ -40,7 +42,7 @@ fn the_finishing_grader_reads_both_arms_reports() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(
-        stdout.contains("79 of 79 finishing grader tests passed."),
+        stdout.contains("99 of 99 finishing grader tests passed."),
         "{stdout}"
     );
 }

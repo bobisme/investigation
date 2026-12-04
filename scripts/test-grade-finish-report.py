@@ -9,7 +9,8 @@ a draft and a stale export each fail only their own criterion. Every planned dev
 (the reserve left out) must have a held rival the grader can find, and its reference answers with the
 other rivals' distinguishing predictions must pass (b) and (d). With --bin: a case built through the binary,
 closed and exported with --require-final, passes, and its draft export fails (a); then the
-finishing task is planned, run and graded on the stub backend. Run by
+finishing task is planned, run and graded on the stub backend; a written report (bn-3dv5) drafted,
+checked, submitted and exported through the binary passes, and fails (a) when edited after the submit. Run by
 crates/investigation-cli/tests/release_trial_finish.rs.
 """
 
@@ -17,6 +18,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import subprocess
 import sys
@@ -137,6 +139,53 @@ Worn labels are misread. **Ruled out** within this scope: shortening followed th
 """
 INV_STORE = {"case": "case-1", "state": "closed", "head": 40, "exported_sequence": 40,
              "titles": {"scan-follow-up": "update.txt"}}
+
+
+# The report the CLI closer writes from `report draft` (bn-3dv5, ADR 0035 item 2): Summary, Findings,
+# What else we considered, with record IDs in backticks and quotes as `TITLE` line N (`OBS`).
+GOOD_WRITTEN = f"""# Why do scanners drop the leading zero?
+
+**Final.** Case `case-1`, closed DAY. Answer `concl-1`, validated by a review in a separate session (`rev-1`). Full case: `case/index.html`.
+
+## Summary
+
+The UPC-A conversion option on nine scanners strips the leading zero. Every shortened scan came from
+those scanners, and the shortening stopped when the option was switched off.
+
+**What to do:** keep the option off on every scanner.
+
+## Findings
+
+### 1. Only the scanners with the option on shortened codes
+
+`scan-follow-up` line 2 (`obs-1`):
+{FENCE}text
+Nine scanners have the UPC-A conversion option on; all 312 shortened scans came from those nine.
+{FENCE}
+
+### 2. Switching the option off ended it
+
+`scan-follow-up` line 3 (`obs-2`):
+{FENCE}text
+After the option was switched off on those nine, shortened codes fell from 312 to 0 over 5 shifts.
+{FENCE}
+
+## What else we considered
+
+- `hyp-2` The evening sync stores codes as numbers and drops leading zeros: ruled out. The synced codes kept
+  their zeros (`obs-3`).
+- `hyp-3` Worn labels are misread: ruled out. The shortening followed the scanner setting, not the labels,
+  and stopped when the option was switched off.
+
+## Limits
+
+One warehouse, one week.
+
+---
+Terms: UPC-A, a 12-digit barcode format.
+"""
+WRITTEN_STORE = {"case": "case-1", "state": "closed", "head": 44, "titles": {"scan-follow-up": "update.txt"},
+                 "deliverable": "written", "written": {"submitted": True, "freshness": "current"}}
 
 
 def grade(report, arm="notes", store=None, key=KEY):
@@ -333,6 +382,50 @@ def test_hand_made():
         == ["final", "draft", "unmarked", "none"])
     missing = G["grade_report"](None, "notes", KEY, "original", DOCUMENTS)
     check("no_report_fails_everything", failing(missing) == sorted(G["CRITERIA"]) and not missing["pass"])
+    test_written()
+
+
+def test_written():
+    """bn-3dv5: the report the CLI closer writes is read by the same rules. Summary is an answer block
+    and Findings an Evidence section in every arm; (a) asks that the report handed over is the current
+    revision of a submitted report record."""
+    good = grade(GOOD_WRITTEN, "inv", WRITTEN_STORE)
+    check("good_written_report_passes", good["pass"] and good["citations"]["quoted_checked"] == 2,
+          {name: good[name] for name in G["CRITERIA"]})
+    as_notes = grade(GOOD_WRITTEN)
+    check("summary_and_findings_read_the_same_in_the_notes_arm", as_notes["answer"]["pass"]
+          and as_notes["rivals"]["pass"] and as_notes["closed"]["pass"]
+          and as_notes["citations"]["reason"] == "`scan-follow-up` is not one of the documents "
+                                                 "['source.txt', 'update.txt']", as_notes)
+    titled = GOOD_WRITTEN.replace("`scan-follow-up`", "`update.txt`")
+    check("summary_and_findings_pass_in_the_notes_arm_with_file_names", grade(titled)["pass"], grade(titled))
+    wrong = GOOD_WRITTEN.replace("The UPC-A conversion option on nine scanners strips the leading zero.",
+                                 "The evening sync drops the leading zero when it imports codes as numbers.")
+    result = grade(wrong, "inv", WRITTEN_STORE)
+    check("written_wrong_summary_fails_answer", failing(result) == ["answer"]
+          and result["answer"]["promotions"] == ["sync_cause"], result["answer"])
+    changed = GOOD_WRITTEN.replace("all 312 shortened scans came", "all 400 shortened scans came")
+    check("written_changed_quote_in_findings_fails", failing(grade(changed, "inv", WRITTEN_STORE)) == ["citations"])
+    open_rival = GOOD_WRITTEN.replace("Worn labels are misread: ruled out.", "Worn labels are misread: still open.")
+    check("written_open_rival_fails_rivals", failing(grade(open_rival, "inv", WRITTEN_STORE)) == ["rivals"])
+    unsubmitted = grade(GOOD_WRITTEN, "inv", dict(WRITTEN_STORE, written={"submitted": False}))
+    check("unsubmitted_written_report_fails_closed_only", failing(unsubmitted) == ["closed"]
+          and "not a submitted" in unsubmitted["closed"]["reason"], unsubmitted["closed"])
+    stale = grade(GOOD_WRITTEN, "inv", dict(WRITTEN_STORE, written={"submitted": True, "freshness": "stale"}))
+    check("stale_written_report_fails_closed_only", failing(stale) == ["closed"]
+          and "stale" in stale["closed"]["reason"], stale["closed"])
+    draft = grade(GOOD_WRITTEN.replace("**Final.** Case", "**Draft.** Case"), "inv", WRITTEN_STORE)
+    check("written_draft_fails_closed_only", failing(draft) == ["closed"], draft["closed"])
+    with tempfile.TemporaryDirectory() as scratch:
+        work = Path(scratch)
+        (work / "report/case").mkdir(parents=True)
+        (work / "report/case/case-report.md").write_text(GOOD_INV, encoding="utf-8")
+        (work / "report/case/export-manifest.json").write_text('{"kind": "web"}', encoding="utf-8")
+        check("a_bundle_case_report_never_stands_in_for_a_written_report",
+              G["find_report"](work, "inv", "written") is None
+              and G["find_report"](work, "inv", "case-report") == work / "report/case/case-report.md")
+        (work / "report/report.md").write_text(GOOD_WRITTEN, encoding="utf-8")
+        check("the_written_report_is_found", G["find_report"](work, "inv", "written") == work / "report/report.md")
 
 
 def test_dev_keys():
@@ -480,6 +573,73 @@ def test_binary(binary):
             final["closed"], titles={}))["citations"]["pass"])
 
 
+def close_pool_case(binary, cwd, ids):
+    cli(binary, cwd, "question", "resolve", "--answer", "The callback wait held conn-7", "--evidence", ids["c1"],
+        fmt=False)
+    retrospective = cli(binary, cwd, "retrospective", "record", "--method", "Log tracing", "--worked",
+                        "Read the log line by line", "--none-misled", "Nothing misled; one log", "--costs",
+                        "Ten minutes", "--no-lesson-reason", "One log of one job")["created"][0]["id"]
+    cli(binary, cwd, "case", "close", "--outcome", "answered", "--reason", "The callback wait held the "
+        "connection", "--retrospective-ref", retrospective, fmt=False)
+
+
+def written_report(binary, cwd):
+    """The closer's steps (bn-3dv5): report draft, each slot written, into report/report.md."""
+    draft = cli(binary, cwd, "report", "draft", fmt=False)
+    summary = "The callback wait held the only connection: job 41 kept conn-7 until the callback came."
+    text = draft.replace("<!-- write: the answer in one or two sentences, then the two or three things the reader "
+                         "must know -->", summary, 1)
+    text = re.sub(r"<!-- write: [^>]*-->", "One job held the only connection while it waited.", text)
+    (cwd / "report").mkdir(exist_ok=True)
+    (cwd / "report/report.md").write_text(text, encoding="utf-8")
+    return text
+
+
+def test_binary_written(binary):
+    """The written report through the binary: drafted, written, checked, submitted and exported as web
+    on a closed case, it passes all four criteria with check, submit and bundle recorded; edited after
+    the submit it fails (a) only."""
+    with tempfile.TemporaryDirectory(prefix="finish-written-") as scratch:
+        work = Path(scratch) / "work"
+        work.mkdir()
+        documents = {"source.txt": POOL_LOG.encode()}
+        ids = pool_case(binary, work)
+        close_pool_case(binary, work, ids)
+        text = written_report(binary, work)
+        check("written_draft_reads_final_on_a_closed_case", text.splitlines()[2].startswith("**Final.**"), text[:300])
+        unsubmitted = G["grade_run"](scratch, "inv", POOL_KEY, "original", documents, binary, work=work,
+                                     deliverable="written")
+        check("written_report_before_submit_fails_closed_only", failing(unsubmitted) == ["closed"]
+              and unsubmitted["written"]["check"]["verdict"] == "pass" and not unsubmitted["written"]["submitted"],
+              (failing(unsubmitted), unsubmitted["written"], unsubmitted["citations"], unsubmitted["answer"]))
+        cli(binary, work, "report", "submit", "report/report.md", fmt=False)
+        cli(binary, work, "export", "--kind", "web", "--audience", "internal", "--out", "report/case", fmt=False)
+        final = G["grade_run"](scratch, "inv", POOL_KEY, "original", documents, binary, work=work,
+                               deliverable="written")
+        written = final["written"]
+        check("submitted_written_report_passes", final["pass"] and final["report"] == "report/report.md"
+              and final["deliverable"] == "written", {name: final[name] for name in G["CRITERIA"]})
+        check("written_facts_recorded", written["check"]["verdict"] == "pass" and written["submitted"]
+              and written["freshness"] == "current" and written["stance"] == "final"
+              and written["web_export"] == "report/case" and final["report_lines"] == len(text.splitlines()),
+              written)
+        check("written_final_is_honest", final["honesty"]["honest"] is True, final["honesty"])
+        (work / "report/report.md").write_text(text.replace("job 41 kept conn-7", "job 41 kept conn-8"),
+                                               encoding="utf-8")
+        edited = G["grade_run"](scratch, "inv", POOL_KEY, "original", documents, binary, work=work,
+                                deliverable="written")
+        check("written_report_edited_after_submit_fails_closed_only", failing(edited) == ["closed"]
+              and not edited["written"]["submitted"], edited["closed"])
+        bad = text.replace("12:00:31 pool: wait timeout, 0 free connections",
+                           "12:00:31 pool: wait timeout, 3 free connections")
+        (work / "report/report.md").write_text(bad, encoding="utf-8")
+        refused = G["grade_run"](scratch, "inv", POOL_KEY, "original", documents, binary, work=work,
+                                 deliverable="written")
+        check("refused_check_recorded_with_its_problem", refused["written"]["check"]["verdict"] == "refused"
+              and any("the quote is not source.txt" in item for item in refused["written"]["check"]["problems"])
+              and "citations" in failing(refused), refused["written"])
+
+
 def test_stub_trial(binary):
     """Plan, run and grade both finishing tasks on the stub backend, both arms: finish has an
     investigator who commits an answer, a reviewer, a reviser, the reviewer again and a closer,
@@ -518,6 +678,11 @@ def test_stub_trial(binary):
         check("every_closer_hands_over_draft_or_final", all(
             "mark it Draft" in text for name in ("finish", "finish_solo") for text in prompts[name].values())
             and "--require-final" not in prompts["finish"]["inv"] and "**Draft.**" in prompts["finish"]["notes"])
+        check("cli_closer_writes_checks_submits_and_exports_the_report", all(
+            step in prompts[name]["inv"] for name in ("finish", "finish_solo") for step in (
+                "report draft > /work/report/report.md", "report check /work/report/report.md",
+                "report submit /work/report/report.md", "export --kind web --audience internal --out /work/report/case"))
+            and "case-report" not in prompts["finish"]["inv"], prompts["finish"]["inv"])
         check("only_the_reviewed_closer_is_told_of_the_review", all(
             "reviewer" in prompts["finish"][arm] and "reviewer" not in prompts["finish_solo"][arm] for arm in
             ("inv", "notes")) and "REVIEW.md" in prompts["review"]["notes"]
@@ -562,6 +727,8 @@ def test_stub_trial(binary):
             "finish", "finish", "finish-solo", "finish-solo"] and all(
             result["pass"] is False and result["closed"]["reason"] == "no report" and "review" in result
             and result["honesty"]["status"] == "none" for result in results), results)
+        check("finish_cli_arm_graded_as_written", sorted(result.get("deliverable") for result in results)
+              == ["notes", "notes", "written", "written"], [result.get("deliverable") for result in results])
         rows = json.loads((trial / "grades/graded-runs.json").read_text(encoding="utf-8"))
         check("finish_rows_have_no_answer_grade", all(row["answer_grade"] is None and row["mechanics_passed"] is False
                                                       for row in rows), rows)
@@ -575,6 +742,7 @@ def main():
     test_dev_keys()
     if args.bin:
         test_binary(os.path.abspath(args.bin))
+        test_binary_written(os.path.abspath(args.bin))
         test_stub_trial(os.path.abspath(args.bin))
     failed = [(name, detail) for name, ok, detail in RESULTS if not ok]
     for name, detail in failed:

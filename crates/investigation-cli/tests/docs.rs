@@ -169,7 +169,11 @@ fn a_cold_reader_can_run_every_command_of_the_agent_instructions_in_order() {
             redirect = argv.get(at + 1).cloned();
             argv.truncate(at);
         }
-        let report_check = argv.windows(2).any(|pair| pair == ["report", "check"]);
+        // `report submit` runs the same check (bn-3dv5), so on the unedited
+        // draft it is refused for the same slots and records nothing.
+        let report_check = argv
+            .windows(2)
+            .any(|pair| pair == ["report", "check"] || pair == ["report", "submit"]);
         // A here-document batch (bn-h5r7) reads the same lines from a file.
         if let Some(at) = argv.iter().position(|w| w == "<<") {
             argv.truncate(at);
@@ -264,6 +268,16 @@ fn a_cold_reader_can_run_every_command_of_the_agent_instructions_in_order() {
         "{ran:#?}"
     );
     assert!(ran.iter().any(|c| c.contains(" receipt KEY")), "{ran:#?}");
+    // The closing step (v19, bn-3dv5): draft, check, submit, then the web bundle.
+    for step in [
+        " report draft ",
+        " report check ",
+        " report submit ",
+        " export --kind web ",
+    ] {
+        assert!(ran.iter().any(|c| c.contains(step)), "{step}: {ran:#?}");
+    }
+    assert!(cwd.join("case/index.html").is_file());
 }
 
 /// The text of `source` from the line starting with `from` up to the line

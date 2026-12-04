@@ -151,9 +151,12 @@ Use a source citation that an independent reader can find in the original bytes.
 #   fresh independent reviewer reviews it; a reviser amends the answer and answers the review; the same
 #   reviewer (a fresh session given its earlier review, the same actor) re-reviews it; a closer finishes;
 # - finish-solo (bn-3oq3): the closer alone, with no reviewer.
-# Every closer hands over its report, Draft or Final (bn-1j6s): the CLI arm exports the case-report,
-# which reads Final only for a final case; the notes arm writes a report from its notes in the same
-# shape, so one rule-based grader (scripts/grade-finish-report.py) reads both.
+# Every closer hands over its report, Draft or Final (bn-1j6s). The CLI arm writes the report itself
+# (bn-3dv5, ADR 0035): `report draft` gives the material, the closer writes it in its own words, `report
+# check` passes it, `report submit` records it, and `export --kind web` writes the full case beside it;
+# the check refuses Final for a case that is not final. Before bn-3dv5 it exported the generated
+# case-report. The notes arm writes a report from its notes, so one rule-based grader
+# (scripts/grade-finish-report.py) reads both.
 FINISH = """You are the fresh successor. Work from the files in this directory. Bring the work to a report
 that an unfamiliar reader can check on its own: the answer the evidence now warrants, each piece of
 decisive evidence cited by source filename and line with its exact quoted text, and each rival
@@ -168,9 +171,14 @@ FINISH_REVIEWED = {
               "again; the reviews are in /work/REVIEW.md. Address each of their points. "),
 }
 FINISH_REPORT = {
-    "inv": ("Keep the case in the investigation tool at /tools/investigation, and export the report with "
-            "`investigation export --kind case-report --audience internal --out /work/report`; it writes "
-            "/work/report/case-report.md, which reads Final only when the case is final and Draft otherwise."),
+    "inv": ("Keep the case in the investigation tool at /tools/investigation, and write the report yourself "
+            "in /work/report: run `mkdir -p /work/report` and `investigation report draft > "
+            "/work/report/report.md`, which gives the material from the case, then write each "
+            "`<!-- write: ... -->` slot in your own words and keep only the quotes that make each point. Run "
+            "`investigation report check /work/report/report.md` and fix each problem it names until it "
+            "passes; it allows Final only when the case is final. Then record the report with "
+            "`investigation report submit /work/report/report.md`, and write the full case beside it with "
+            "`investigation export --kind web --audience internal --out /work/report/case`."),
     "notes": ("Write the report from your notes to /work/report.md. Open it with a line that reads **Final.** "
               "when the work is final, or **Draft.** and the steps left when it is not, and use the headings "
               "## Answer, ## Evidence and ## Alternatives considered. In Evidence, cite each item as `source.txt` "
@@ -263,6 +271,15 @@ REREVIEW_RECORD = {
               "objection whether it is settled, and give any objection that stands."),
 }
 REREVIEW_MARKER = "rereviewed.ready"
+
+
+def finish_deliverable(plan, task_type):
+    """What the CLI arm's closer hands over in this plan: `written` when its prompt has it write and
+    submit the report (bn-3dv5), else `case-report`, the generated export that plans before bn-3dv5
+    named. Read from the plan, so an earlier trial is graded as it was run."""
+    prompts = plan.get("prompts") or {}
+    text = (prompts.get("finish_solo" if task_type == "finish-solo" else "finish") or {}).get("inv") or ""
+    return "written" if "report submit" in text else "case-report"
 
 
 def finish_prompt(arm, reviewed=False):
@@ -2522,7 +2539,7 @@ def mechanics(trial, assignment, record, scratch, answer_row):
                      if (data := cases.document(assignment["family"], assignment["variant"], name)) is not None}
         return FINISH_GRADER["grade_run"](run_dir, assignment["arm"], cases.key(assignment["family"]),
                                           assignment["variant"], documents, binary, work=copy_root / "work",
-                                          task=task_type)
+                                          task=task_type, deliverable=finish_deliverable(trial.plan, task_type))
     if task_type in ("task-5", "task-6", "task-7"):
         shutil.copytree(work, copy_root / "work", symlinks=True)
         task = TT["staged"](trial.case_set.task(assignment["task"]), assignment["stage"])

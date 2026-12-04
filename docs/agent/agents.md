@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v18 -->
+<!-- inv.agent-instructions.v19 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -84,9 +84,12 @@ Main loop (not a mandatory sequence):
     each slot in short, plain sentences (ASD-STE100 style: one idea per
     sentence, active voice, common words, one word for one thing), keep
     only the quotes that make each point, and remove the slots. Then run
-    `investigation report check report.md` and fix each problem it names.
-    `investigation brief` is only for handing the case to another agent or
-    a reviewer.
+    `investigation report check report.md` and fix each problem it names,
+    until it passes. Record the report with
+    `investigation report submit report.md`, then write the full case
+    beside it with `investigation export --kind web --audience internal --out case`
+    and hand over report.md and case/ together. `investigation brief` is
+    only for handing the case to another agent or a reviewer.
 
 The report's shape: a title that asks the question; the status line
 ("**Final.**" or "**Draft.**", the case ID, each answer's conclusion ID and
@@ -137,8 +140,9 @@ with its repair and is not written. Resend only those lines: the written
 items keep their labels. The receipt lists the ID of each item and ends
 with the case's state: counts, open questions and conclusions, so no brief,
 next or show is needed after it. When you finish, write the report from
-`investigation report draft > report.md` and check it with
-`investigation report check report.md`. Run `investigation brief` only to hand off to
+`investigation report draft > report.md`, check it with
+`investigation report check report.md`, submit it and export the case
+beside it, as step 10 says. Run `investigation brief` only to hand off to
 another agent or a reviewer; `investigation brief > FILE` saves it as a
 handoff or review file, in the same command as the last batch. `start` prints the batch
 form, so you can record right after it.
