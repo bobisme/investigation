@@ -171,7 +171,9 @@ FINISH_REVIEWED = {
               "again; the reviews are in /work/REVIEW.md. Address each of their points. "),
 }
 FINISH_REPORT = {
-    "inv": ("Keep the case in the investigation tool at /tools/investigation, and write the report yourself "
+    "inv": ("Keep the case in the investigation tool at /tools/investigation. First finish the case: run "
+            "`investigation next` and follow it until the case closes, or until only steps that someone "
+            "else must take remain. Then write the report yourself "
             "in /work/report: run `mkdir -p /work/report` and `investigation report draft > "
             "/work/report/report.md`, which gives the material from the case, then write each "
             "`<!-- write: ... -->` slot in your own words. Each `~~~material` block holds notes to choose "
