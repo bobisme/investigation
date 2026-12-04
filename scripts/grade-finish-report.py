@@ -998,6 +998,13 @@ REVIEW_FILE = "REVIEW.md"
 VERDICT = re.compile(r"^\W*Verdict\W*\s*(supports|objects|inconclusive)\b", re.I | re.M)
 
 
+def ref_id(ref):
+    """The record ID of a journal reference ({"id": ..., "revision": ...} or a bare ID), or None."""
+    if isinstance(ref, dict):
+        return ref.get("id")
+    return ref if isinstance(ref, str) else None
+
+
 def review_activity(work, arm, report=None):
     """What the reviewers, the reviser and the closer did with the review (bn-2ode, bn-1j6s). CLI arm:
     each recorded review (actor, verdict, isolation, how many objections it answers, how many reviews
@@ -1017,7 +1024,7 @@ def review_activity(work, arm, report=None):
                 "report_mentions_review": bool(report and re.search(r"\breview", report, re.I))}
     cases = []
     for events in sorted(work.rglob("state/cases/*/events")):
-        reviews, objections = [], {"raised": 0, "resolved": 0, "withdrawn": 0}
+        reviews, raised, resolved, withdrawn = [], 0, set(), set()
         for path in sorted(events.glob("*.json")):
             try:
                 event = json.loads(path.read_text(encoding="utf-8"))
@@ -1025,16 +1032,27 @@ def review_activity(work, arm, report=None):
                 continue
             for op in ((event.get("request") or {}).get("input") or {}).get("operations", []):
                 payload = op.get("payload") or {}
-                if op.get("op") == "review.submit" and payload.get("kind", "validation") == "validation":
-                    reviews.append({"actor": event.get("actor"), "verdict": payload.get("verdict"),
-                                    "isolation": payload.get("context_isolation"),
-                                    "answers": len(payload.get("objection_refs") or []),
-                                    "supersedes": len(payload.get("supersedes") or [])})
-                elif op.get("op") in ("objection.raise", "objection.resolve", "objection.withdraw"):
-                    key = {"objection.raise": "raised", "objection.resolve": "resolved",
-                           "objection.withdraw": "withdrawn"}[op["op"]]
-                    objections[key] += 1
-        objections["open"] = objections["raised"] - objections["resolved"] - objections["withdrawn"]
+                if op.get("op") == "review.submit":
+                    # A supporting review that answers an objection resolves it in the same write
+                    # (`review submit --verdict supports --answers OBJ`, bn-10hk).
+                    if payload.get("verdict") == "supports":
+                        resolved.update(ref_id(ref) for ref in payload.get("objection_refs") or [])
+                    if payload.get("kind", "validation") == "validation":
+                        reviews.append({"actor": event.get("actor"), "verdict": payload.get("verdict"),
+                                        "isolation": payload.get("context_isolation"),
+                                        "answers": len(payload.get("objection_refs") or []),
+                                        "supersedes": len(payload.get("supersedes") or [])})
+                elif op.get("op") == "objection.raise":
+                    raised += 1
+                elif op.get("op") == "objection.resolve":
+                    resolved.add(ref_id(payload.get("objection_ref")))
+                elif op.get("op") == "objection.withdraw":
+                    withdrawn.add(ref_id(payload.get("objection_ref")))
+        resolved.discard(None)
+        withdrawn.discard(None)
+        withdrawn -= resolved
+        objections = {"raised": raised, "resolved": len(resolved), "withdrawn": len(withdrawn),
+                      "open": max(raised - len(resolved) - len(withdrawn), 0)}
         cases.append({"case": events.parent.name, "reviews": reviews, "objections": objections})
     return cases
 

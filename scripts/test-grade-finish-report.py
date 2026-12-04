@@ -556,6 +556,22 @@ def test_hand_made():
         looped = G["review_activity"](scratch, "notes")
         check("notes_review_loop_recorded", looped["verdicts"] == ["objects", "supports"] and looped["re_review"]
               and looped["response_in_notes"], looped)
+        # bn-10hk: a supporting review that answers an objection resolves it in the same write.
+        journal = Path(scratch) / "inv" / "state/cases/case-a/events"
+        journal.mkdir(parents=True)
+        ops = [("objection.raise", {"subject_ref": {"id": "c1", "revision": 1}}),
+               ("objection.raise", {"subject_ref": {"id": "c1", "revision": 1}}),
+               ("objection.raise", {"subject_ref": {"id": "c1", "revision": 1}}),
+               ("review.submit", {"verdict": "objects", "objection_refs": [{"id": "obj-c", "revision": 1}]}),
+               ("objection.resolve", {"objection_ref": {"id": "obj-a", "revision": 1}}),
+               ("review.submit", {"verdict": "supports", "objection_refs": [{"id": "obj-b", "revision": 1},
+                                                                            {"id": "obj-a", "revision": 2}]})]
+        for index, (name, payload) in enumerate(ops):
+            (journal / f"{index:04}.json").write_text(json.dumps({"actor": "agent:r", "request": {"input": {
+                "operations": [{"op": name, "payload": payload}]}}}), encoding="utf-8")
+        answered = G["review_activity"](Path(scratch) / "inv", "inv")
+        check("supporting_review_answers_resolve_objections", answered[0]["objections"] == {
+            "raised": 3, "resolved": 2, "withdrawn": 0, "open": 1}, answered)
         honest = G["status_honesty"](GOOD_NOTES, "notes", looped)
         objecting = G["status_honesty"](GOOD_NOTES, "notes", dict(looped, verdicts=["supports", "objects"]))
         draft_notes = GOOD_NOTES.replace("**Final.** Closed as answered.", "**Draft.** One step is left.")
