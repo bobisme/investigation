@@ -1376,7 +1376,7 @@ const OBJECTION_WITHDRAW_ARGS: &[ShortcutArgument] = &[
     pos(
         "objection",
         "OBJ_ID",
-        "The open objection to withdraw; its history stays.",
+        "The open objection to withdraw, one you raised; its history stays.",
         &["objection_ref"],
         true,
     ),
@@ -2185,7 +2185,7 @@ const SHORTCUTS: &[ShortcutDescriptor] = &[
     op(
         &["objection", "withdraw"],
         "objection.withdraw",
-        "Withdraw an open objection; its history stays",
+        "Withdraw an open objection you raised; its history stays",
         OBJECTION_WITHDRAW_ARGS,
     ),
     op(

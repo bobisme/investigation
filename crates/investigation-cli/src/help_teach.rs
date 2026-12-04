@@ -124,7 +124,9 @@ A supporting review that answers an objection resolves it: review submit
 objection in one write, and that review stays current for conclusion validate.
 --resolution TEXT gives the reason; the default names the review's method. To settle
 an objection otherwise, objection resolve cites the review or evidence that
-answers it, and objection withdraw drops it with a reason.
+answers it, and objection withdraw drops it with a reason. Only the actor who
+raised an objection can withdraw it; the answer's author amends the answer for
+it and records a review that answers it, as next lists.
 
 Several writes in one call: put one command per line in a file and run batch
 FILE. o1: at the start of a line labels its item, and @o1 names it in later
@@ -198,7 +200,7 @@ const TEACH: &[Teach] = &[
     t!(&["objection"], ["investigation --workspace ./casework objection raise <CONCL_ID> 'The log covers one region only' --scope 'Region coverage' --severity material --would-settle 'The same error in a log from a second region'", "investigation --workspace ./casework objection list"], "investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Checked region coverage' --isolation fresh_context_unblinded --answers <OBJ_ID>", OBJECTIONS),
     t!(&["objection", "raise"], ["investigation --workspace ./casework objection raise <CONCL_ID> 'The log covers one region only' --scope 'Region coverage' --severity material --evidence <OBS_ID> --would-settle 'The same error in a log from a second region'"], "investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Checked region coverage' --isolation fresh_context_unblinded --answers <OBJ_ID>", OBJECTIONS),
     t!(&["objection", "resolve"], ["investigation --workspace ./casework objection resolve <OBJ_ID> --reason 'The amended scope names the eu region only' --review <REV_ID>", "investigation --workspace ./casework objection resolve <OBJ_ID> --reason 'The second region log shows the same error' --evidence <OBS_ID>"], "investigation --workspace ./casework brief", OBJECTIONS),
-    t!(&["objection", "withdraw"], ["investigation --workspace ./casework objection withdraw <OBJ_ID> --reason 'It concerned an earlier statement'"], "investigation --workspace ./casework brief", WRITES),
+    t!(&["objection", "withdraw"], ["investigation --workspace ./casework objection withdraw <OBJ_ID> --reason 'It concerned an earlier statement'"], "investigation --workspace ./casework brief", OBJECTIONS),
     t!(&["objection", "list"], ["investigation --workspace ./casework objection list"], "investigation --workspace ./casework show <OBJ_ID>"),
     t!(&["review", "submit"], ["investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Re-read the cited log lines' --isolation fresh_context_unblinded --caveat 'One log source' --saw-conclusion yes --new-evidence no", "investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Checked the objection against the log' --isolation fresh_context_unblinded --answers <OBJ_ID>"], "investigation --workspace ./casework conclusion validate <CONCL_ID> --review <REV_ID>", REVIEWING),
     t!(&["search"], [], "investigation --workspace ./casework show <ID>"),

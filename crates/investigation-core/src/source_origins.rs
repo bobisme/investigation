@@ -241,7 +241,7 @@ pub fn objection_warning(objection: Id, origins: &SourceOrigins, settles: bool) 
     if settles {
         text.push_str(&format!(
             " Can what --would-settle names be obtained in this case? If not, it is a caveat: \
-             withdraw the objection (objection withdraw {objection} --reason TEXT) and state the \
+             withdraw your objection (objection withdraw {objection} --reason TEXT) and state the \
              limit with review submit --caveat TEXT."
         ));
     }

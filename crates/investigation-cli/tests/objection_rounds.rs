@@ -609,9 +609,10 @@ fn an_objection_names_what_would_settle_it() {
     );
 
     // The handoff shows it under the strongest outstanding objection, once
-    // the objection without one is withdrawn.
-    text(
+    // the objection without one is withdrawn, by its raiser.
+    text_as(
         cwd,
+        REVIEWER,
         &[
             "objection",
             "withdraw",
@@ -671,8 +672,9 @@ fn an_objection_names_what_would_settle_it() {
         "The clock may drift",
         &["--would-settle", "A second clock"],
     ));
-    text(
+    text_as(
         cwd,
+        REVIEWER,
         &["objection", "withdraw", &again, "--reason", "One clock"],
     );
     assert_eq!(objection(cwd, &again)["would_settle"], "A second clock");
@@ -878,4 +880,88 @@ fn an_objection_shows_its_sources_beside_the_others() {
         warning(&none, "Recorded about where each source").is_none(),
         "{none:#}"
     );
+}
+
+/// bn-7nnv (ADR 0030 addendum): withdrawing an objection is the raiser's
+/// act. The answer's author cannot drop a reviewer's objection, as a noun
+/// command or a batch line; the refusal names the route `next` lists
+/// (amend the answer, then a review that answers it). The raiser may.
+#[test]
+fn only_the_raiser_withdraws_an_objection() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    pool_case(cwd);
+    let raised = created(&json_as(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "raise",
+            "@c1",
+            "One job is thin",
+            "--scope",
+            "Statement",
+            "--severity",
+            "material",
+        ],
+    ));
+    let conclusion = objection(cwd, &raised)["subject_ref"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let refused = |output: &str| {
+        for expected in [
+            format!(
+                "Only {REVIEWER}, who raised {raised}, can withdraw it; this command runs as {ACTOR}."
+            ),
+            format!("conclusion amend {conclusion} --add-caveat TEXT --reason TEXT"),
+            format!("review submit {conclusion} --verdict supports"),
+            format!("--answers {raised}"),
+            "next lists the review routes".to_owned(),
+        ] {
+            assert!(output.contains(&expected), "{expected}\n{output}");
+        }
+    };
+    // As a noun command.
+    let args = [
+        "--workspace",
+        "casework",
+        "--actor",
+        ACTOR,
+        "objection",
+        "withdraw",
+        &raised,
+        "--reason",
+        "A shared limit, recorded as a caveat",
+    ];
+    let (code, stdout, stderr) = run(cwd, &args, None);
+    assert_ne!(code, 0);
+    refused(&format!("{stdout}{stderr}"));
+    assert_eq!(objection(cwd, &raised)["status"], "open");
+    // As a batch line: the same operation, the same refusal, nothing written.
+    let lines = format!(
+        "conclusion amend @c1 --add-caveat 'Only job 41 was traced' --reason 'The objection names a limit'\n\
+         objection withdraw {raised} --reason 'A shared limit, recorded as a caveat'\n"
+    );
+    let args = ["--workspace", "casework", "--actor", ACTOR, "batch", "-"];
+    let (code, stdout, stderr) = run(cwd, &args, Some(&lines));
+    assert_ne!(code, 0);
+    refused(&format!("{stdout}{stderr}"));
+    assert_eq!(objection(cwd, &raised)["status"], "open");
+    let answer = json_of(cwd, &["show", &conclusion, "--depth", "full"])["record"].clone();
+    assert_eq!(answer["header"]["revision"], 1, "{answer}");
+    // The raiser may withdraw their own objection.
+    text_as(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "withdraw",
+            &raised,
+            "--reason",
+            "Both sources share this limit; it is a caveat",
+        ],
+    );
+    let body = objection(cwd, &raised);
+    assert_eq!(body["status"], "withdrawn", "{body}");
 }

@@ -21,7 +21,7 @@ use crate::{
     },
     freshness::{Freshness, FreshnessIndex},
     guardrails::GuardedOperation,
-    header::Knowledge,
+    header::{Actor, Knowledge},
     identity::{Id, Kind},
     objection_policy::{open_objections, raised_after_review},
     pack_policy::{self, Gate, Subject},
@@ -2434,6 +2434,16 @@ fn objection_change(
     if body.status != ObjectionStatus::Open {
         return Err(gate("/objection_ref", "The objection is no longer open."));
     }
+    // Withdrawing is the raiser's act (bn-7nnv, ADR 0030 addendum): another
+    // actor would drop the challenge alone, with no review and no disclosure.
+    if status == ObjectionStatus::Withdrawn && record.header.created_by != *ctx.actor() {
+        return Err(withdraw_by_other(
+            record.header.id,
+            &record.header.created_by,
+            ctx.actor(),
+            body.subject_ref.id,
+        ));
+    }
     let evidence = refs(ctx, &payload.evidence_refs, EVIDENCE, "/evidence_refs")?;
     for reference in &evidence {
         current(
@@ -2479,6 +2489,29 @@ fn objection_change(
     body.resolution_review_ref = review_ref;
     ctx.update(payload.objection_ref, encode(body)?)?;
     Ok(())
+}
+
+/// The refusal of a withdrawal by anyone but the raiser, with the honest
+/// route `next` lists: change the disputed record for the objection, then a
+/// review that answers it.
+fn withdraw_by_other(objection: Id, raiser: &Actor, actor: &Actor, subject: Id) -> Failure {
+    let change = if subject.kind() == Kind::Conclusion {
+        format!(
+            "amend the answer for it ({PROGRAM_NAME} conclusion amend {subject} --add-caveat TEXT --reason TEXT, when it names a limit the answer should carry)"
+        )
+    } else {
+        format!("change {subject} for it")
+    };
+    gate(
+        "/objection_ref",
+        format!(
+            "Only {raiser}, who raised {objection}, can withdraw it; this command runs as {actor}. \
+             Withdrawing someone else's objection would overrule them alone. Instead, {change}, \
+             then record a review that answers it ({PROGRAM_NAME} review submit {subject} \
+             --verdict supports --method TEXT --isolation ISOLATION --answers {objection}); \
+             {PROGRAM_NAME} next lists the review routes open to you."
+        ),
+    )
 }
 
 /// Effective status against this exact State. Record lifecycle stays canonical;
@@ -2763,11 +2796,11 @@ pub(crate) fn operations() -> Vec<OperationDescriptor> {
         ),
         op!(
             "objection.withdraw",
-            "Withdraw a challenge with an attributed reason.",
+            "Withdraw a challenge you raised, with an attributed reason.",
             "The challenge should cease to block review.",
             "Append a withdrawal and preserve the original challenge.",
             "Updated Objection revision.",
-            "Supply the exact open objection.",
+            "Supply the exact open objection, as the actor who raised it.",
             "Explain why the original challenge is withdrawn.",
             ["review.submit"],
             json!({"objection_ref": exact(Kind::Objection),"reason":"The objection was based on an unrelated scope.","evidence_refs":[]}),

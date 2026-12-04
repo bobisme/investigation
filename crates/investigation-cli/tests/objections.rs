@@ -400,7 +400,19 @@ fn critical_objections_block_validation_and_material_ones_stay_visible() {
 
     // An objection raised after validation disputes the conclusion.
     let validated = json!({"id":ready["id"],"revision":3});
-    let late = case.objection("late", &validated, "material");
+    // Raised by agent:raiser, who alone may withdraw it (bn-7nnv).
+    let late = case.submit(
+        "late",
+        "agent:raiser",
+        "objection.raise",
+        json!({
+            "subject_ref":validated,"statement":"A material concern.",
+            "scope":"The recorded reading.","severity":"material","evidence_refs":{"state":"unknown"}
+        }),
+        json!([]),
+        0,
+    );
+    let late = json!({"id":late["created"][0]["id"],"revision":late["created"][0]["revision"]});
     let shown = case.show(&validated, "summary");
     assert_eq!(shown["effective_status"]["state"], "disputed");
     assert_eq!(shown["effective_status"]["recorded"], "validated");
