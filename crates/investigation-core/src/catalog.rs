@@ -1743,6 +1743,69 @@ const CONCLUSION_VALIDATE_ARGS: &[ShortcutArgument] = &[
         false,
     ),
 ];
+const CONCLUSION_SUPERSEDE_ARGS: &[ShortcutArgument] = &[
+    pos(
+        "conclusion",
+        "CONCL_ID",
+        "The conclusion a later one replaces.",
+        &["conclusion_ref"],
+        true,
+    ),
+    flag(
+        "by",
+        "by",
+        "CONCL_ID",
+        "The active conclusion that replaces it.",
+        &["successor_ref"],
+        true,
+        false,
+    ),
+    flag(
+        "reason",
+        "reason",
+        "TEXT",
+        "Why it is replaced.",
+        &["reason"],
+        true,
+        false,
+    ),
+    flag(
+        "evidence",
+        "evidence",
+        "ID",
+        "A record that grounds the change (repeatable).",
+        &["evidence_refs"],
+        false,
+        true,
+    ),
+];
+const CONCLUSION_RETRACT_ARGS: &[ShortcutArgument] = &[
+    pos(
+        "conclusion",
+        "CONCL_ID",
+        "The conclusion its author withdraws.",
+        &["conclusion_ref"],
+        true,
+    ),
+    flag(
+        "reason",
+        "reason",
+        "TEXT",
+        "Why it no longer counts.",
+        &["reason"],
+        true,
+        false,
+    ),
+    flag(
+        "evidence",
+        "evidence",
+        "ID",
+        "A record that grounds the change (repeatable).",
+        &["evidence_refs"],
+        false,
+        true,
+    ),
+];
 const QUESTION_ADD_ARGS: &[ShortcutArgument] = &[
     pos(
         "wording",
@@ -2075,6 +2138,20 @@ const SHORTCUTS: &[ShortcutDescriptor] = &[
         "Validate a reviewed conclusion",
         CONCLUSION_VALIDATE_ARGS,
     ),
+    // Two commands write conclusion.disposition; each fixes its status
+    // (bn-3o68). `rejected` has no command: a review rejects.
+    op(
+        &["conclusion", "supersede"],
+        "conclusion.disposition",
+        "Replace a conclusion with a later one; its history stays",
+        CONCLUSION_SUPERSEDE_ARGS,
+    ),
+    op(
+        &["conclusion", "retract"],
+        "conclusion.disposition",
+        "Retract a conclusion; its history stays",
+        CONCLUSION_RETRACT_ARGS,
+    ),
     op(
         &["question", "add"],
         "question.create",
@@ -2187,7 +2264,7 @@ pub const SHORTCUT_PARENTS: &[(&str, &str)] = &[
     ),
     (
         "conclusion",
-        "Bounded claims and their review: add, request-review, validate, list",
+        "Bounded claims and their review: add, amend, request-review, validate, supersede, retract, list",
     ),
     (
         "question",

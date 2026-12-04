@@ -1996,6 +1996,7 @@ const SUMMARIES: &[&str] = &[
     "conclusion.amend",
     "conclusion.request_review",
     "conclusion.validate",
+    "conclusion.disposition",
     "decision.propose",
     "decision.accept",
     "hypothesis.disposition",

@@ -1,0 +1,73 @@
+$ investigation conclusion supersede --help
+Replace a conclusion with a later one; its history stays
+
+Usage: investigation conclusion supersede [OPTIONS] --by <CONCL_ID> --reason <TEXT> <CONCL_ID>
+
+Arguments:
+  <CONCL_ID>  The conclusion a later one replaces
+
+Options:
+      --command-id <KEY>  Stable idempotency key; generated if omitted
+      --print-envelope    Print the exact one-operation request without submitting it
+      --dry-run           Validate against the current snapshot and print the would-be receipt; commit nothing
+      --by <CONCL_ID>     The active conclusion that replaces it
+      --reason <TEXT>     Why it is replaced
+      --evidence <ID>     A record that grounds the change (repeatable)
+  -h, --help              Print help
+
+Global options:
+      --workspace <PATH>   Open this workspace instead of discovering the nearest investigation.toml
+  Also --case, --actor, --session, --format, --read-only, --verbose, --quiet; investigation --help describes them
+
+The earlier conclusion becomes superseded, names its successor and keeps its
+history; the report lists it under Earlier answers. The successor must be a
+different active conclusion: record it first, or label it in the same batch:
+  c2: conclusion add 'Both factors slowed the warm path' --support <OBS_ID>
+  conclusion supersede <CONCL_ID> --by @c2 --reason 'It names both factors'
+
+Several writes in one call: put one command per line in a file and run batch
+FILE. o1: at the start of a line labels its item, and @o1 names it in later
+lines and later batches of the case. A write needs no brief after it. To finish,
+follow next until the case closes, or say what is left, then run report; brief
+is for a handoff or a review.
+
+Examples:
+  investigation --workspace ./casework conclusion supersede <CONCL_ID> --by <NEW_CONCL_ID> --reason 'The later answer names both factors'
+
+Next: investigation --workspace ./casework next
+
+$ investigation conclusion retract --help
+Retract a conclusion; its history stays
+
+Usage: investigation conclusion retract [OPTIONS] --reason <TEXT> <CONCL_ID>
+
+Arguments:
+  <CONCL_ID>  The conclusion its author withdraws
+
+Options:
+      --command-id <KEY>  Stable idempotency key; generated if omitted
+      --print-envelope    Print the exact one-operation request without submitting it
+      --dry-run           Validate against the current snapshot and print the would-be receipt; commit nothing
+      --reason <TEXT>     Why it no longer counts
+      --evidence <ID>     A record that grounds the change (repeatable)
+  -h, --help              Print help
+
+Global options:
+      --workspace <PATH>   Open this workspace instead of discovering the nearest investigation.toml
+  Also --case, --actor, --session, --format, --read-only, --verbose, --quiet; investigation --help describes them
+
+The conclusion becomes retracted: it no longer counts as an answer and keeps its
+history; the report lists it under Earlier answers. To replace an answer with a
+better one, record the new one and use conclusion supersede instead.
+
+Several writes in one call: put one command per line in a file and run batch
+FILE. o1: at the start of a line labels its item, and @o1 names it in later
+lines and later batches of the case. A write needs no brief after it. To finish,
+follow next until the case closes, or say what is left, then run report; brief
+is for a handoff or a review.
+
+Examples:
+  investigation --workspace ./casework conclusion retract <CONCL_ID> --reason 'The log it rested on came from another host' --evidence <OBS_ID>
+
+Next: investigation --workspace ./casework next
+

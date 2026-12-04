@@ -2192,9 +2192,19 @@ fn conclusion_disposition(
         "/conclusion_ref",
     )?;
     if inactive(record) {
+        // Name the status and, for a superseded one, its successor, so the
+        // refusal says where the answer went (bn-3o68).
+        let status = record.body["status"].as_str().unwrap_or("inactive");
+        let successor = record.body["successor_ref"]["id"]
+            .as_str()
+            .map(|id| format!(" by {id}"))
+            .unwrap_or_default();
         return Err(gate(
             "/conclusion_ref",
-            "Only an active conclusion can receive a disposition.",
+            format!(
+                "Conclusion {} is already {status}{successor}; only an active conclusion can be superseded or retracted.",
+                payload.conclusion_ref.id
+            ),
         ));
     }
     let evidence = refs(ctx, &payload.evidence_refs, EVIDENCE, "/evidence_refs")?;
@@ -2217,19 +2227,29 @@ fn conclusion_disposition(
             "Provide a different conclusion only when superseding.",
         ));
     }
-    if let Some(successor) = successor
-        && (successor.id == payload.conclusion_ref.id
-            || inactive(current(
-                ctx.state(),
-                record.header.case_id,
-                successor,
+    if let Some(successor) = successor {
+        if successor.id == payload.conclusion_ref.id {
+            return Err(gate(
                 "/successor_ref",
-            )?))
-    {
-        return Err(gate(
+                "A conclusion cannot supersede itself: name the later conclusion that replaces it.",
+            ));
+        }
+        let later = current(
+            ctx.state(),
+            record.header.case_id,
+            successor,
             "/successor_ref",
-            "Use a different active successor conclusion.",
-        ));
+        )?;
+        if inactive(later) {
+            let status = later.body["status"].as_str().unwrap_or("inactive");
+            return Err(gate(
+                "/successor_ref",
+                format!(
+                    "Successor {} is {status}; the successor must be an active conclusion.",
+                    successor.id
+                ),
+            ));
+        }
     }
     let mut body = record.body.clone();
     body["status"] = json!(payload.status);

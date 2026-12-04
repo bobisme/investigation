@@ -247,10 +247,11 @@ pub(crate) fn describe(args: Args, global: &Global) -> Result<Output, Failure> {
 /// positional that names a record takes `subject` when it is of that
 /// record's kind; every other required argument is its placeholder.
 /// `None` when no noun command writes the operation.
+/// `None` too when several commands write it: `conclusion supersede` and
+/// `conclusion retract` both write `conclusion.disposition`, and only the
+/// status tells them apart, so a suggestion never guesses the word (bn-3o68).
 pub(crate) fn noun_words(operation: &str, subject: Option<&str>) -> Option<Vec<String>> {
-    let spec = investigation_core::catalog::shortcuts().iter().find(|spec| {
-        matches!(spec.target, investigation_core::catalog::ShortcutTarget::Operation(op) if op == operation)
-    })?;
+    let spec = only_command(operation)?;
     let subject = subject.and_then(|id| {
         let kind = id.parse::<investigation_core::identity::Id>().ok()?.kind();
         Some((id, format!("{kind:?}").to_lowercase()))
@@ -283,13 +284,21 @@ pub(crate) fn noun_words(operation: &str, subject: Option<&str>) -> Option<Vec<S
 
 /// The noun command words of `operation` without its arguments, for a line
 /// that names what to record: `question add` for `question.create`.
+/// `None` when no command, or more than one, writes it (see [`noun_words`]).
 pub(crate) fn noun_name(operation: &str) -> Option<String> {
-    investigation_core::catalog::shortcuts()
-        .iter()
-        .find(|spec| {
-            matches!(spec.target, investigation_core::catalog::ShortcutTarget::Operation(op) if op == operation)
-        })
-        .map(|spec| spec.path.join(" "))
+    only_command(operation).map(|spec| spec.path.join(" "))
+}
+
+/// The one noun command that writes `operation`, or `None` when there is
+/// none or more than one.
+fn only_command(
+    operation: &str,
+) -> Option<&'static investigation_core::catalog::ShortcutDescriptor> {
+    let mut specs = investigation_core::catalog::shortcuts().iter().filter(|spec| {
+        matches!(spec.target, investigation_core::catalog::ShortcutTarget::Operation(op) if op == operation)
+    });
+    let spec = specs.next()?;
+    specs.next().is_none().then_some(spec)
 }
 
 /// The noun commands that write `operation`.
@@ -326,23 +335,24 @@ fn compact(descriptor: &OperationDescriptor, name: &str) -> String {
     for command in &commands {
         report.push_str(&format!("\nCommand: {command}"));
     }
+    // One line for every command's options; commands that share an
+    // operation share options once (bn-3o68).
+    let mut options: Vec<String> = Vec::new();
     for spec in investigation_core::catalog::shortcuts().iter().filter(|spec| {
         matches!(spec.target, investigation_core::catalog::ShortcutTarget::Operation(op) if op == name)
     }) {
-        let options: Vec<String> = spec
-            .arguments
-            .iter()
-            .filter(|argument| !argument.required)
-            .filter_map(|argument| {
-                argument.long.map(|long| {
-                    let repeat = if argument.multiple { " (repeatable)" } else { "" };
-                    format!("--{long} {}{repeat}", argument.value_name)
-                })
-            })
-            .collect();
-        if !options.is_empty() {
-            report.push_str(&format!("\nOptions: {}", options.join(", ")));
+        for argument in spec.arguments.iter().filter(|argument| !argument.required) {
+            if let Some(long) = argument.long {
+                let repeat = if argument.multiple { " (repeatable)" } else { "" };
+                let option = format!("--{long} {}{repeat}", argument.value_name);
+                if !options.contains(&option) {
+                    options.push(option);
+                }
+            }
         }
+    }
+    if !options.is_empty() {
+        report.push_str(&format!("\nOptions: {}", options.join(", ")));
     }
     if !commands.is_empty() {
         report.push_str(
@@ -825,5 +835,58 @@ fn substitute_references(
             }
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use investigation_core::catalog::{ShortcutTarget, shortcuts};
+
+    /// bn-3o68: two commands write `conclusion.disposition`. A suggestion
+    /// built from the operation alone cannot know the status, so it names
+    /// no command rather than the wrong one; each command fixes its status.
+    #[test]
+    fn an_operation_two_commands_write_is_never_suggested_by_guess() {
+        let conclusion = "concl-000000000001";
+        assert_eq!(noun_words("conclusion.disposition", Some(conclusion)), None);
+        assert_eq!(noun_name("conclusion.disposition"), None);
+        // An operation one command writes is still suggested.
+        assert_eq!(
+            noun_words("conclusion.validate", Some(conclusion)).unwrap(),
+            ["conclusion", "validate", conclusion, "--review", "REV_ID"]
+        );
+        // Every operation several commands write is refused the same way.
+        let mut shared = Vec::new();
+        for spec in shortcuts() {
+            let ShortcutTarget::Operation(operation) = spec.target else {
+                continue;
+            };
+            let writers = shortcuts()
+                .iter()
+                .filter(|other| matches!(other.target, ShortcutTarget::Operation(op) if op == operation))
+                .count();
+            if writers > 1 {
+                assert_eq!(noun_words(operation, None), None, "{operation}");
+                shared.push(spec.path.join(" "));
+            }
+        }
+        assert_eq!(shared, ["conclusion supersede", "conclusion retract"]);
+        // Each command that writes the disposition names its own status.
+        for path in &shared {
+            let words: Vec<&str> = path.split(' ').collect();
+            assert!(
+                crate::shortcuts::disposition_status(&words).is_some(),
+                "{path} names no status"
+            );
+        }
+        assert_eq!(
+            crate::shortcuts::disposition_status(&["conclusion", "supersede"]),
+            Some("superseded")
+        );
+        assert_eq!(
+            crate::shortcuts::disposition_status(&["conclusion", "retract"]),
+            Some("retracted")
+        );
     }
 }

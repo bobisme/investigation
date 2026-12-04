@@ -372,7 +372,14 @@ fn generated_fields(
             .collect();
         fields.extend(fields_at(schema, "source", &mapped_source, &[], None));
     } else {
-        fields.extend(fields_at(schema, "", &mapped_roots, &["role"], example));
+        // The command word of `conclusion supersede` and `conclusion retract`
+        // fixes the status, and only supersede names a successor (bn-3o68).
+        let excluded: &[&str] = if disposition_status(spec.path).is_some() {
+            &["role", "status", "successor_ref"]
+        } else {
+            &["role"]
+        };
+        fields.extend(fields_at(schema, "", &mapped_roots, excluded, example));
     }
     fields
 }
@@ -1648,6 +1655,22 @@ pub(crate) fn build_operation_payload(
                 "conclusion_ref": at.one("conclusion", Some(Kind::Conclusion))?,
                 "review_ref": at.one("review", Some(Kind::Review))?,
             }),
+            // `conclusion supersede` and `conclusion retract` (bn-3o68): the
+            // command word fixes the status.
+            "conclusion.disposition" => {
+                let status = disposition_status(&shortcut.path)
+                    .expect("a conclusion.disposition command names its status");
+                let mut payload = json!({
+                    "conclusion_ref": at.one("conclusion", Some(Kind::Conclusion))?,
+                    "status": status,
+                    "reason": value(shortcut, "reason"),
+                    "evidence_refs": at.many("evidence", None)?,
+                });
+                if status == "superseded" {
+                    payload["successor_ref"] = at.one("by", Some(Kind::Conclusion))?;
+                }
+                payload
+            }
             "decision.propose" => {
                 let chosen = at.optional("option", Some(Kind::Option))?;
                 let choice = match (&chosen, shortcut.values.get("defer")) {
@@ -3133,6 +3156,22 @@ pub(crate) fn source_holds_file(
         }))
 }
 
+/// The status a `conclusion.disposition` command writes, by its command
+/// word: `supersede` writes `superseded`, `retract` writes `retracted`
+/// (bn-3o68). `None` for any other path.
+pub(crate) fn disposition_status(path: &[impl AsRef<str>]) -> Option<&'static str> {
+    match path
+        .iter()
+        .map(AsRef::as_ref)
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
+        ["conclusion", "supersede"] => Some("superseded"),
+        ["conclusion", "retract"] => Some("retracted"),
+        _ => None,
+    }
+}
+
 /// Operations that revise a record they read from the case: their target
 /// must be committed, not an item of the same batch.
 pub(crate) const REVISES: &[&str] = &[
@@ -3147,6 +3186,7 @@ pub(crate) const REVISES: &[&str] = &[
     "comparison.revise",
     "conclusion.request_review",
     "conclusion.validate",
+    "conclusion.disposition",
     "decision.accept",
     "source.withdraw",
     "question.resolve",

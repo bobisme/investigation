@@ -41,6 +41,32 @@ lines and later batches of the case. A write needs no brief after it. To finish,
 follow next until the case closes, or say what is left, then run report; brief
 is for a handoff or a review.";
 
+/// What `conclusion supersede` does, in its help (bn-3o68).
+const SUPERSEDE: &str = "\
+The earlier conclusion becomes superseded, names its successor and keeps its
+history; the report lists it under Earlier answers. The successor must be a
+different active conclusion: record it first, or label it in the same batch:
+  c2: conclusion add 'Both factors slowed the warm path' --support <OBS_ID>
+  conclusion supersede <CONCL_ID> --by @c2 --reason 'It names both factors'
+
+Several writes in one call: put one command per line in a file and run batch
+FILE. o1: at the start of a line labels its item, and @o1 names it in later
+lines and later batches of the case. A write needs no brief after it. To finish,
+follow next until the case closes, or say what is left, then run report; brief
+is for a handoff or a review.";
+
+/// What `conclusion retract` does, in its help (bn-3o68).
+const RETRACT: &str = "\
+The conclusion becomes retracted: it no longer counts as an answer and keeps its
+history; the report lists it under Earlier answers. To replace an answer with a
+better one, record the new one and use conclusion supersede instead.
+
+Several writes in one call: put one command per line in a file and run batch
+FILE. o1: at the start of a line labels its item, and @o1 names it in later
+lines and later batches of the case. A write needs no brief after it. To finish,
+follow next until the case closes, or say what is left, then run report; brief
+is for a handoff or a review.";
+
 /// What each `--relation` means, in the assessment help.
 const RELATIONS: &str = "\
 Relations: supports, contradicts (evidence against the subject), non_diagnostic
@@ -225,6 +251,8 @@ const TEACH: &[Teach] = &[
     t!(&["conclusion", "amend"], ["investigation --workspace ./casework conclusion amend <CONCL_ID> --scope 'The 14:02 deploy only' --reason 'Narrowed to the retained log'", "investigation --workspace ./casework conclusion amend <CONCL_ID> --rules-out <RIVAL_HYP_ID> --reason 'The rerun rules out the cache'"], "investigation --workspace ./casework brief", CONCLUSION),
     t!(&["conclusion", "request-review"], ["investigation --workspace ./casework conclusion request-review <CONCL_ID>"], "investigation --workspace ./casework review packet <CONCL_ID>", WRITES),
     t!(&["conclusion", "validate"], ["investigation --workspace ./casework conclusion validate <CONCL_ID> --review <REV_ID>"], "investigation --workspace ./casework brief", WRITES),
+    t!(&["conclusion", "supersede"], ["investigation --workspace ./casework conclusion supersede <CONCL_ID> --by <NEW_CONCL_ID> --reason 'The later answer names both factors'"], "investigation --workspace ./casework next", SUPERSEDE),
+    t!(&["conclusion", "retract"], ["investigation --workspace ./casework conclusion retract <CONCL_ID> --reason 'The log it rested on came from another host' --evidence <OBS_ID>"], "investigation --workspace ./casework next", RETRACT),
     t!(&["question"], ["investigation --workspace ./casework question resolve --answer 'Migration 0042 broke the deploy' --evidence <CONCL_ID>", "investigation --workspace ./casework question list"], "investigation --workspace ./casework retrospective draft"),
     t!(&["question", "add"], ["investigation --workspace ./casework question add 'Why did only the eu region fail?' --parent <Q_ID>"], "investigation --workspace ./casework hypothesis add 'STATEMENT' --question <Q_ID>", WRITES),
     t!(&["question", "resolve"], ["investigation --workspace ./casework question resolve --answer 'Migration 0042 broke the deploy' --evidence <CONCL_ID>", "investigation --workspace ./casework question resolve <Q_ID> --disposition inconclusive --reason 'The log covers one run only'", "investigation --workspace ./casework question resolve <Q_ID> --disposition deferred --reason 'Waiting for the vendor log'"], "investigation --workspace ./casework retrospective draft", QUESTION_RESOLVE),

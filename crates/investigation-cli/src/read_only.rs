@@ -178,6 +178,14 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
         Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
     ),
     (
+        "conclusion supersede",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
+        "conclusion retract",
+        Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
+    ),
+    (
         "decision propose",
         Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
     ),
