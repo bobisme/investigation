@@ -66,7 +66,7 @@
           "type": "boolean"
         },
         "version": {
-          "description": "The audience policy version: `inv.export-policy.v2` is positive\ninclusion by effective classification at the pinned and the current\nrevision, plus fixed caveats (internal, restricted) or withholding\n(public) for records that rest on or are challenged by withheld\nmaterial.",
+          "description": "The audience policy version: `inv.export-policy.v3` is positive\ninclusion by effective classification at the pinned and the current\nrevision, plus fixed caveats (internal, restricted) or withholding\n(public) for records that rest on or are challenged by withheld\nmaterial, and withholding for a written report that cites withheld\nmaterial.",
           "type": "string"
         }
       },

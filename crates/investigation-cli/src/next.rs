@@ -318,6 +318,7 @@ fn report_step(
             {"step": "draft", "purpose": "Print the outline: save it as report.md and write each slot in your own words.", "argv": with(&["report", "draft"])},
             {"step": "check", "purpose": "Check the report against the case.", "argv": with(&["report", "check", "report.md"])},
             {"step": "submit", "purpose": "Record it as the case's report.", "argv": with(&["report", "submit", "report.md"])},
+            {"step": "export", "purpose": "Hand over the case with the report first: inert HTML with every record and source.", "argv": with(&["export", "--kind", "web", "--audience", "internal"])},
         ],
     }))
 }

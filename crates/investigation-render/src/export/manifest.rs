@@ -105,10 +105,11 @@ pub struct ManifestSnapshot {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ManifestPolicy {
-    /// The audience policy version: `inv.export-policy.v2` is positive
+    /// The audience policy version: `inv.export-policy.v3` is positive
     /// inclusion by effective classification at the pinned and the current
     /// revision, plus fixed caveats (internal, restricted) or withholding
     /// (public) for records that rest on or are challenged by withheld
+    /// material, and withholding for a written report that cites withheld
     /// material.
     pub version: String,
     /// `public`, `internal` or `restricted`.

@@ -131,6 +131,16 @@ boards shown records rely on appear as captured (Human Files.md, bytes under
 human/sha256/), never as they are now. It is written only into a directory
 that does not exist yet, and cannot resume the case.
 
+--kind web writes the case as inert HTML to read offline, in a browser or as
+files: index.html opens with the written report for the audience (report
+submit), under a banner of its check, review and objections, with each cited
+record ID a link; without one it says so and shows the case overview.
+case/index.html holds every shown record, each at its ID
+(case/index.html#obs-ies), sources/ the retained text with an anchor per line
+(sources/art-x.html#L12), and case-report.md the generated report. No page
+runs a script or loads anything. Like a review copy, it is written only into
+a directory that does not exist yet, and cannot resume the case.
+
 --kind workspace-archive copies the canonical state of every case instead:
 each journal to its verified head, the blobs they require, the workspace
 identity, investigation.toml, the vault's human folders and the v1 schemas.
@@ -171,6 +181,7 @@ Examples:
   investigation export --kind case-report --audience internal --remap-ids --case <ID>
   investigation export --kind case-report --audience public --case <ID> --out ./report --id-map ./report-ids.json
   investigation export --kind review-vault --audience internal --case <ID> --out ./review
+  investigation export --kind web --audience internal --case <ID> --out ./case-web
   investigation export --kind workspace-archive --audience restricted --out ./backup
   investigation export --kind producer-bundle --audience internal --case <ID> --out ./runs
 
@@ -899,7 +910,8 @@ const MAX_PIN_ROUNDS: usize = 4;
 
 /// The retained bytes a case export reads before planning, sorted: the
 /// captured bytes of the human files records rely on (W11.14), for a review
-/// copy the reviewed derivatives it may attach, and for a producer bundle
+/// copy the reviewed derivatives it may attach, for a web export the
+/// retained sources it shows as pages, and for a producer bundle
 /// the retained artifacts its Runs name. Each is checked against its digest
 /// when read; the planner copies only those the audience may see.
 pub(crate) fn required_digests(
@@ -910,6 +922,9 @@ pub(crate) fn required_digests(
     let mut digests = snapshot_digests(snapshot);
     if spec.product == Product::Review {
         digests.extend(review_vault::attachment_digests(snapshot, audience));
+    }
+    if spec.name == export::web::KIND {
+        digests.extend(export::web::source_digests(snapshot, audience));
     }
     if spec.name == producer_bundle::KIND {
         digests.extend(producer_bundle::required_digests(

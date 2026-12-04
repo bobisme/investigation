@@ -1250,7 +1250,7 @@ pub(crate) fn record_summary(record: &Record) -> String {
         Kind::Objection => &["statement", "basis", "impact"],
         Kind::Annotation => &["content.text", "text"],
         Kind::Retrospective => &["summary", "lessons", "follow_ups"],
-        Kind::Report => &["title", "stance", "audience", "verdict", "status"],
+        Kind::Report => &["title"],
         Kind::Inquiry => &["question", "method", "predicted_outcomes"],
         Kind::Run => &["operation", "summary", "status"],
         Kind::Transaction => &["command_id", "summary"],
@@ -1300,6 +1300,11 @@ pub(crate) fn record_summary(record: &Record) -> String {
                 }
             }
         }
+    }
+    // A report says what it is in words, not its enum fields (bn-3jki).
+    if record.header.id.kind() == Kind::Report {
+        let words = investigation_core::report_ops::plain_summary(&record.body);
+        parts.push((None, words.into()));
     }
     // Deterministic UTF-8 field-boundary truncation: a field is included whole
     // or omitted whole. Text is never elided inside a source field. Fields

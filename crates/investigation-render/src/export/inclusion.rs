@@ -25,7 +25,10 @@
 //!    [`caveats_approved`] holds. Otherwise the record itself is withheld
 //!    (`challenge_withheld`, `basis_withheld`), and so, in turn, is every
 //!    record that rests on or is challenged by it: the layer is iterated to
-//!    a fixed point. A statement whose closure cannot be walked is withheld
+//!    a fixed point. A written report (bn-3jki) whose `cited_refs` name a
+//!    withheld record is withheld for every audience (`cites_withheld`): its
+//!    text names that record, and a caveat cannot stand in for text (ADR
+//!    0035 item 9). A statement whose closure cannot be walked is withheld
 //!    (`basis_unverifiable`) whenever anything is withheld at all, since a
 //!    caveat could not say truthfully what it rests on.
 //!
@@ -128,8 +131,9 @@ pub struct Exclusion {
     /// above the audience at the pinned snapshot), `audience_today` (only
     /// today's classification withholds it), `challenge_withheld` or
     /// `basis_withheld` (material bearing on it is withheld and this
-    /// audience gets no caveat), or `basis_unverifiable` (its dependency
-    /// closure could not be walked while something is withheld).
+    /// audience gets no caveat), `basis_unverifiable` (its dependency
+    /// closure could not be walked while something is withheld), or
+    /// `cites_withheld` (a written report citing a withheld record).
     pub reason: &'static str,
 }
 
@@ -146,6 +150,10 @@ struct Bearing {
     challenges: BTreeSet<Id>,
     /// The dependency closure; `None` when it could not be walked.
     basis: Option<BTreeSet<Id>>,
+    /// The records a written report cites (bn-3jki): its text names them,
+    /// and no caveat can stand in for text, so a report citing a withheld
+    /// record is withheld for every audience (ADR 0035 item 9).
+    cites: BTreeSet<Id>,
 }
 
 /// The inclusion and caveat decisions of one export.
@@ -220,7 +228,13 @@ impl<'a> Inclusion<'a> {
                 if self.withheld.contains_key(id) {
                     continue;
                 }
-                let reason = if bearing.basis.is_none() {
+                let reason = if bearing
+                    .cites
+                    .iter()
+                    .any(|id| self.withheld.contains_key(id))
+                {
+                    Some("cites_withheld")
+                } else if bearing.basis.is_none() {
                     Some("basis_unverifiable")
                 } else if approved {
                     None
@@ -371,9 +385,19 @@ fn bearing(state: &State, record: &Record, (all, objections): &Challenges) -> Be
     let id = record.header.id;
     let mut challenges: BTreeSet<Id> = all.get(&id).into_iter().flatten().copied().collect();
     if !statement(id.kind()) {
+        let cites = if id.kind() == Kind::Report {
+            serde_json::from_value::<Vec<RevisionRef>>(record.body["cited_refs"].clone())
+                .unwrap_or_default()
+                .into_iter()
+                .map(|reference| reference.id)
+                .collect()
+        } else {
+            BTreeSet::new()
+        };
         return Bearing {
             challenges,
             basis: Some(BTreeSet::new()),
+            cites,
         };
     }
     // A closure member that does not resolve here cannot be judged, so the
@@ -462,5 +486,9 @@ fn bearing(state: &State, record: &Record, (all, objections): &Challenges) -> Be
         }
     }
     challenges.remove(&id);
-    Bearing { challenges, basis }
+    Bearing {
+        challenges,
+        basis,
+        cites: BTreeSet::new(),
+    }
 }

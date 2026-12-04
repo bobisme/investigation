@@ -36,6 +36,7 @@ const REVIEWABLE: &[Kind] = &[
     Kind::Decision,
     Kind::Hypothesis,
     Kind::Comparison,
+    Kind::Report,
 ];
 
 /// Freshness reasons shown per review on a subject note.

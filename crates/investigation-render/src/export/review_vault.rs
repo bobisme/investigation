@@ -444,12 +444,12 @@ fn extension(format: &str) -> &'static str {
 
 /// What a copied attachment must not hold: every record ID of the case,
 /// and the hex of its head hash.
-struct Identifiers {
+pub(super) struct Identifiers {
     ids: BTreeSet<Id>,
     head: String,
 }
 
-fn case_identifiers(input: &ExportInput<'_>) -> Identifiers {
+pub(super) fn case_identifiers(input: &ExportInput<'_>) -> Identifiers {
     Identifiers {
         ids: input
             .case
@@ -466,7 +466,7 @@ fn hex(digest: &Digest) -> &str {
 }
 
 /// The IDs `bytes` hold in any letter case (ADR 0026).
-fn ids_in(bytes: &[u8]) -> impl Iterator<Item = Id> {
+pub(super) fn ids_in(bytes: &[u8]) -> impl Iterator<Item = Id> {
     let lower = bytes.to_ascii_lowercase();
     super::identifiers::id_tokens(&lower)
         .map(|(_, _, id)| id)
@@ -476,7 +476,7 @@ fn ids_in(bytes: &[u8]) -> impl Iterator<Item = Id> {
 
 /// Whether `bytes` hold, in any letter case, a record ID of the case, any
 /// other ID whose hash has a digit, or the case head hash.
-fn holds_identifiers(bytes: &[u8], identifiers: &Identifiers) -> bool {
+pub(super) fn holds_identifiers(bytes: &[u8], identifiers: &Identifiers) -> bool {
     if ids_in(bytes)
         .any(|id| identifiers.ids.contains(&id) || id.hash().bytes().any(|b| b.is_ascii_digit()))
     {
@@ -488,7 +488,7 @@ fn holds_identifiers(bytes: &[u8], identifiers: &Identifiers) -> bool {
 
 /// The ID of every withheld record. The case's own ID is the export's
 /// subject and is excepted.
-fn withheld_forms(inclusion: &Inclusion<'_>, case_id: Id) -> BTreeSet<Id> {
+pub(super) fn withheld_forms(inclusion: &Inclusion<'_>, case_id: Id) -> BTreeSet<Id> {
     inclusion
         .exclusions()
         .iter()
@@ -498,7 +498,7 @@ fn withheld_forms(inclusion: &Inclusion<'_>, case_id: Id) -> BTreeSet<Id> {
 }
 
 /// Refuse a planned file that names a withheld record in its path or bytes.
-fn guard(path: &str, bytes: &[u8], withheld: &BTreeSet<Id>) -> Result<(), RenderError> {
+pub(super) fn guard(path: &str, bytes: &[u8], withheld: &BTreeSet<Id>) -> Result<(), RenderError> {
     if withheld.is_empty() {
         return Ok(());
     }

@@ -68,6 +68,7 @@ mod objection;
 mod option;
 pub(crate) mod overview;
 mod question;
+mod report;
 mod retrospective;
 mod review;
 pub(crate) mod reviews;
@@ -91,6 +92,7 @@ const fn heading(kind: Kind) -> &'static str {
         Kind::Review => "Review",
         Kind::Objection => "Objection",
         Kind::Retrospective => "Retrospective",
+        Kind::Report => "Report",
         Kind::Annotation => "Annotation",
         _ => "Record",
     }
@@ -134,6 +136,7 @@ pub(crate) fn sections(
                 Kind::Review => review::sections(&mut facts)?,
                 Kind::Objection => objection::sections(&mut facts)?,
                 Kind::Retrospective => retrospective::sections(&mut facts)?,
+                Kind::Report => report::sections(&mut facts)?,
                 Kind::Annotation => annotation::sections(&mut facts)?,
                 _ => facts
                     .out

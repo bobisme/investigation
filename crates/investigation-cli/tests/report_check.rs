@@ -12,7 +12,7 @@
 //! -- --nocapture` shows them.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
@@ -331,7 +331,7 @@ fn pkg_cost_sample_passes_with_the_review_caveats_as_warnings() {
         format!("{rev} caveat 4: \"The interval treats"),
         "not checked: whether each sentence says no more than the records it cites.".to_owned(),
         format!(
-            "next: record it: investigation --workspace {ws} --case {case} report submit pkg-cost.md --audience internal; hand over the full case beside it: investigation --workspace {ws} --case {case} export --kind case-report --audience internal",
+            "next: record it: investigation --workspace {ws} --case {case} report submit pkg-cost.md --audience internal; then hand over the case with it: investigation --workspace {ws} --case {case} export --kind web --audience internal",
             ws = cwd.join("casework").display()
         ),
     ] {
@@ -1485,7 +1485,8 @@ fn a_report_is_reviewed_and_an_objection_is_answered_by_a_new_submit() {
 }
 
 /// `next` on a closed case with no current report gives the report step:
-/// draft, check, submit. A submitted report ends it.
+/// draft, check, submit, then the web export (bn-3jki). A submitted report
+/// ends it.
 #[test]
 fn next_after_close_gives_the_report_step_until_a_report_is_submitted() {
     let temp = tempfile::tempdir().unwrap();
@@ -1506,6 +1507,7 @@ fn next_after_close_gives_the_report_step_until_a_report_is_submitted() {
         "report draft",
         "report check report.md",
         "report submit report.md",
+        "export --kind web --audience internal",
     ] {
         assert!(before.contains(words), "missing {words:?} in\n{before}");
     }
@@ -1516,7 +1518,12 @@ fn next_after_close_gives_the_report_step_until_a_report_is_submitted() {
             .iter()
             .map(|step| step["step"].clone())
             .collect::<Vec<_>>(),
-        vec![json!("draft"), json!("check"), json!("submit")],
+        vec![
+            json!("draft"),
+            json!("check"),
+            json!("submit"),
+            json!("export")
+        ],
         "{value}"
     );
 
@@ -1524,4 +1531,465 @@ fn next_after_close_gives_the_report_step_until_a_report_is_submitted() {
     assert_eq!(code, 0, "{stdout}\n{stderr}");
     let after = next(cwd);
     assert!(!after.contains("Report:"), "{after}");
+}
+
+/// `export --kind web --audience A --out DIR` in the case workspace, as
+/// JSON; asserts exit 0 and returns the receipt.
+fn export_web(cwd: &Path, audience: &str, out: &str) -> Value {
+    json_as(
+        cwd,
+        ACTOR,
+        &[
+            "export",
+            "--kind",
+            "web",
+            "--audience",
+            audience,
+            "--out",
+            out,
+        ],
+    )
+}
+
+/// Every file under `dir` by its relative path, with its bytes.
+fn tree(dir: &Path) -> BTreeMap<String, Vec<u8>> {
+    let mut files = BTreeMap::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(next) = pending.pop() {
+        for entry in std::fs::read_dir(&next).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                let name = path
+                    .strip_prefix(dir)
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned();
+                files.insert(name, std::fs::read(&path).unwrap());
+            }
+        }
+    }
+    files
+}
+
+/// Nothing in an HTML page loads or runs anything: no script, stylesheet
+/// link, image, frame, object, form, font or `url(`, no plain-HTTP
+/// address, and an https address only as the target of a link.
+fn assert_inert(name: &str, html: &str) {
+    let lower = html.to_ascii_lowercase();
+    for term in [
+        "<script",
+        "<link",
+        "<img",
+        "<iframe",
+        "<object",
+        "<embed",
+        "<form",
+        "<audio",
+        "<video",
+        "<source",
+        "src=",
+        "srcset",
+        "url(",
+        "@import",
+        "http://",
+        "fetch(",
+        "xmlhttprequest",
+        "javascript:",
+        " on",
+    ] {
+        let found = if term == " on" {
+            // An event handler attribute: ` onclick=`, ` onload=`.
+            lower.match_indices(" on").any(|(at, _)| {
+                lower[at + 3..]
+                    .split(|c: char| !c.is_ascii_alphabetic())
+                    .next()
+                    .is_some_and(|word| !word.is_empty())
+                    && lower[at + 3..]
+                        .trim_start_matches(|c: char| c.is_ascii_alphabetic())
+                        .starts_with('=')
+            })
+        } else {
+            lower.contains(term)
+        };
+        assert!(!found, "{name} holds {term:?}");
+    }
+    for (at, _) in lower.match_indices("https://") {
+        assert!(
+            lower[..at].ends_with("href=\""),
+            "{name}: an https address outside a link at byte {at}"
+        );
+    }
+}
+
+/// Every `href` of a page names a file of the bundle (and, with a
+/// fragment, an `id` in it), or an https address.
+fn assert_links_resolve(name: &str, html: &str, files: &BTreeMap<String, Vec<u8>>) {
+    let base = Path::new(name).parent().unwrap();
+    for link in html.split("href=\"").skip(1) {
+        let target = &link[..link.find('"').unwrap()];
+        if target.starts_with("https://") {
+            continue;
+        }
+        let (path, fragment) = target.split_once('#').unwrap_or((target, ""));
+        let file = if path.is_empty() {
+            name.to_owned()
+        } else {
+            let mut parts: Vec<&str> = base
+                .to_str()
+                .unwrap()
+                .split('/')
+                .filter(|part| !part.is_empty())
+                .collect();
+            for part in path.split('/') {
+                if part == ".." {
+                    parts.pop();
+                } else {
+                    parts.push(part);
+                }
+            }
+            parts.join("/")
+        };
+        let held = files
+            .get(&file)
+            .unwrap_or_else(|| panic!("{name}: {target} names no file of the bundle"));
+        if !fragment.is_empty() {
+            let text = String::from_utf8_lossy(held);
+            let id = target.rsplit_once('#').unwrap().1;
+            assert!(
+                text.contains(&format!("id=\"{id}\"")),
+                "{name}: {target} names no id in {file}"
+            );
+        }
+    }
+}
+
+/// `text` with the fixture's record IDs named by the sample IDs they stand
+/// for, every other record ID of the case (`case`) numbered in order of
+/// appearance, and every
+/// SHA-256 digest elided, so a golden holds no generated value.
+fn normalized(text: &str, ids: &BTreeMap<&str, String>, case: &BTreeSet<String>) -> String {
+    let named: BTreeMap<&str, &str> = ids
+        .iter()
+        .map(|(sample, fixture)| (fixture.as_str(), *sample))
+        .collect();
+    let mut numbered: BTreeMap<String, String> = BTreeMap::new();
+    let mut out = String::new();
+    let mut word = String::new();
+    let mut flush = |word: &mut String, out: &mut String| {
+        let id_like = case.contains(word.as_str());
+        if let Some(sample) = named.get(word.as_str()) {
+            out.push_str(sample);
+        } else if id_like {
+            let prefix = word.split('-').next().unwrap().to_owned();
+            let next = numbered.len() + 1;
+            let shown = numbered
+                .entry(word.clone())
+                .or_insert_with(|| format!("{prefix}-n{next}"));
+            out.push_str(shown);
+        } else {
+            out.push_str(word);
+        }
+        word.clear();
+    };
+    for c in text.chars() {
+        if c.is_ascii_alphanumeric() || (c == '-' && !word.is_empty() && !word.ends_with('-')) {
+            word.push(c);
+        } else {
+            flush(&mut word, &mut out);
+            out.push(c);
+        }
+    }
+    flush(&mut word, &mut out);
+    let mut elided = String::new();
+    let mut rest = out.as_str();
+    while let Some(at) = rest.find("sha256:") {
+        let (before, after) = rest.split_at(at + 7);
+        elided.push_str(before);
+        let hex = after.bytes().take_while(u8::is_ascii_hexdigit).count();
+        elided.push_str(if hex == 64 { "<digest>" } else { "" });
+        rest = &after[if hex == 64 { 64 } else { 0 }..];
+    }
+    elided.push_str(rest);
+    elided
+}
+
+/// The golden at `fixtures/development/web-export/NAME`, rewritten when
+/// `INVESTIGATION_BLESS_WEB` is set.
+fn assert_golden(name: &str, actual: &str) {
+    let path = repo().join("fixtures/development/web-export").join(name);
+    if std::env::var_os("INVESTIGATION_BLESS_WEB").is_some() {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, actual).unwrap();
+    }
+    let expected = std::fs::read_to_string(&path).unwrap_or_else(|error| {
+        panic!(
+            "{}: {error}; bless with INVESTIGATION_BLESS_WEB=1",
+            path.display()
+        )
+    });
+    assert_eq!(
+        actual, expected,
+        "{name} changed; bless with INVESTIGATION_BLESS_WEB=1"
+    );
+}
+
+/// bn-3jki: the web export of the pkg-cost case with its submitted report
+/// opens with the report under its banner, links every cited ID to its
+/// record, shows the sources as numbered lines, carries the generated
+/// report byte for byte, loads nothing, and is the same bytes for the same
+/// snapshot. The banner follows the report's review and freshness.
+#[test]
+fn the_web_export_shows_the_report_first_and_links_each_cited_record() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pkg_cost_case(cwd);
+    write_sample(cwd, "pkg-cost.md", &ids);
+    let (code, stdout, stderr) = submit(cwd, "pkg-cost.md", &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let report = stdout
+        .split_whitespace()
+        .find(|word| word.starts_with("rpt-"))
+        .unwrap()
+        .to_owned();
+    assert!(
+        stdout.contains("export --kind web --audience internal"),
+        "{stdout}"
+    );
+
+    let receipt = export_web(cwd, "internal", "web-1");
+    assert_eq!(receipt["result"], "exported", "{receipt}");
+    let files = tree(&cwd.join("web-1"));
+    let text = |name: &str| {
+        String::from_utf8(
+            files
+                .get(name)
+                .unwrap_or_else(|| panic!("no {name} in {:?}", files.keys()))
+                .clone(),
+        )
+        .unwrap()
+    };
+    let index = text("index.html");
+    let records = text("case/index.html");
+    assert!(
+        index.contains("Report checked at snapshot") && index.contains("(pass, 4 warnings)"),
+        "{index}"
+    );
+    assert!(index.contains("Not reviewed."), "{index}");
+    assert!(
+        index.contains("<a href=\"#warnings\">The warnings</a>"),
+        "{index}"
+    );
+    assert!(
+        index.contains("Final report for internal, check passed with 4 warnings"),
+        "{index}"
+    );
+    // Every record the report cites is a link to its section.
+    let cited: Vec<String> = show(cwd, &report)["record"]["body"]["cited_refs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|reference| reference["id"].as_str().unwrap().to_owned())
+        .collect();
+    assert!(cited.len() > 5, "{cited:?}");
+    for id in &cited {
+        assert!(
+            index.contains(&format!(
+                "<a href=\"case/index.html#{id}\"><code>{id}</code></a>"
+            )),
+            "{id} is not a link in index.html"
+        );
+        assert!(
+            records.contains(&format!("<section id=\"{id}\">")),
+            "{id} has no section"
+        );
+    }
+    // obs-ies links the lines it quotes in a source page with an anchor per
+    // line.
+    let link = "#L4\">evidence/run-spread.txt lines 4\u{2013}9</a>";
+    let at = records.find(link).unwrap_or_else(|| panic!("no {link}"));
+    let spread = records[..at]
+        .rsplit("href=\"../")
+        .next()
+        .unwrap()
+        .to_owned();
+    assert!(spread.starts_with("sources/art-"), "{spread}");
+    let page = text(&spread);
+    assert!(page.contains("<span id=\"L4\">"), "{page}");
+    assert!(
+        page.contains("<h1>evidence/run-spread.txt (derivative)</h1>"),
+        "{page}"
+    );
+    // The generated report is the case-report export's, byte for byte.
+    json_as(
+        cwd,
+        ACTOR,
+        &[
+            "export",
+            "--kind",
+            "case-report",
+            "--audience",
+            "internal",
+            "--out",
+            "report-1",
+        ],
+    );
+    assert_eq!(
+        files["case-report.md"],
+        std::fs::read(cwd.join("report-1/case-report.md")).unwrap()
+    );
+    for (name, bytes) in &files {
+        if name.ends_with(".html") {
+            let html = String::from_utf8(bytes.clone()).unwrap();
+            assert_inert(name, &html);
+            assert_links_resolve(name, &html, &files);
+        }
+    }
+    // The same snapshot gives the same bytes.
+    export_web(cwd, "internal", "web-2");
+    assert_eq!(files, tree(&cwd.join("web-2")));
+    // A public export is remapped: the internal report is not its report,
+    // and its links still resolve.
+    let public = export_web(cwd, "public", "web-public");
+    assert_eq!(public["identifiers"], "remapped", "{public}");
+    let shared = tree(&cwd.join("web-public"));
+    for (name, bytes) in &shared {
+        assert!(
+            !String::from_utf8_lossy(bytes).contains(&report),
+            "{name} names {report}"
+        );
+        if name.ends_with(".html") {
+            let html = String::from_utf8(bytes.clone()).unwrap();
+            assert_inert(name, &html);
+            assert_links_resolve(name, &html, &shared);
+        }
+    }
+    let first = String::from_utf8(shared["index.html"].clone()).unwrap();
+    assert!(
+        first.contains("This export holds no written report for the <code>public</code> audience."),
+        "{first}"
+    );
+    let mut ids = ids;
+    ids.insert("rpt-report", report.clone());
+    // The case's record IDs: each has a section on the page of records.
+    let case_ids: BTreeSet<String> = records
+        .split("<section id=\"")
+        .skip(1)
+        .map(|rest| rest[..rest.find('"').unwrap()].to_owned())
+        .collect();
+    assert_golden("pkg-cost-index.html", &normalized(&index, &ids, &case_ids));
+    assert_golden(
+        "pkg-cost-run-spread.html",
+        &normalized(&page, &ids, &case_ids),
+    );
+
+    // A review shows in the banner; a new hypothesis makes it need review.
+    let review = json_as(
+        cwd,
+        REVIEWER,
+        &[
+            "review",
+            "submit",
+            &report,
+            "--verdict",
+            "supports",
+            "--method",
+            "Read each sentence against the records it cites",
+            "--isolation",
+            "fresh_context_unblinded",
+        ],
+    );
+    let rev = created(&review);
+    export_web(cwd, "internal", "web-3");
+    let index = std::fs::read_to_string(cwd.join("web-3/index.html")).unwrap();
+    assert!(
+        index.contains(&format!(
+            "Reviewed: <a href=\"case/index.html#{rev}\"><code>{rev}</code></a> supports it."
+        )),
+        "{index}"
+    );
+    batch(cwd, "hypothesis add 'The families differ in size'\n");
+    export_web(cwd, "internal", "web-4");
+    let index = std::fs::read_to_string(cwd.join("web-4/index.html")).unwrap();
+    assert!(index.contains("Needs review:"), "{index}");
+}
+
+/// bn-3jki, ADR 0035 item 9: a report that cites a record withheld from
+/// the audience is not shown, and the withheld record appears nowhere; the
+/// publisher's receipt names the report as withheld for that reason.
+#[test]
+fn a_web_export_leaves_out_a_report_that_cites_a_withheld_record() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pkg_cost_case(cwd);
+    write_sample(cwd, "pkg-cost.md", &ids);
+    let (code, stdout, stderr) = submit(cwd, "pkg-cost.md", &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let report = stdout
+        .split_whitespace()
+        .find(|word| word.starts_with("rpt-"))
+        .unwrap()
+        .to_owned();
+    let observation = &ids["obs-3m2"];
+    let current = show(cwd, observation)["record"]["header"]["revision"].clone();
+    let command = json!({
+        "schema_version": "inv.command.v1",
+        "command_id": "raise-obs-3m2",
+        "case_id": ids["case-2tz"],
+        "actor": ACTOR,
+        "preconditions": [],
+        "operations": [{"op": "classification.raise", "payload": {
+            "subject_ref": {"id": observation, "revision": current},
+            "level": "restricted",
+            "reason": "Names a private binary"
+        }}]
+    });
+    let (code, stdout, stderr) = run(
+        cwd,
+        &[
+            "--workspace",
+            "casework",
+            "--format",
+            "json",
+            "record",
+            "--input",
+            "-",
+        ],
+        Some(&command.to_string()),
+    );
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+
+    let receipt = export_web(cwd, "internal", "web-internal");
+    let withheld = receipt["publisher_receipt"]["exclusions"]
+        .as_array()
+        .unwrap_or_else(|| panic!("no exclusions in {receipt:#}"));
+    assert!(
+        withheld
+            .iter()
+            .any(|exclusion| exclusion["id"] == json!(report)
+                && exclusion["reason"] == "cites_withheld"),
+        "{receipt:#}"
+    );
+    let files = tree(&cwd.join("web-internal"));
+    let index = String::from_utf8(files["index.html"].clone()).unwrap();
+    assert!(
+        index.contains(
+            "This export holds no written report for the <code>internal</code> audience."
+        ),
+        "{index}"
+    );
+    for (name, bytes) in &files {
+        let text = String::from_utf8_lossy(bytes);
+        assert!(
+            !text.contains(observation.as_str()),
+            "{name} names {observation}"
+        );
+        assert!(!text.contains(report.as_str()), "{name} names {report}");
+        if name.ends_with(".html") {
+            assert_inert(name, &text);
+        }
+    }
+    let manifest: Value = serde_json::from_slice(&files["export-manifest.json"]).unwrap();
+    assert_eq!(manifest["completeness"], "incomplete", "{manifest:#}");
 }

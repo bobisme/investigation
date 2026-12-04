@@ -119,7 +119,9 @@ use crate::{
 /// with it.
 /// v37 (bn-2bwy): a reopened hypothesis note shows the lifecycle and
 /// revision it was reopened from.
-pub const RENDERER_VERSION: &str = "inv.vault-renderer.v37";
+/// v38 (bn-3jki): a written report has its own note under `Reports/`, and a
+/// review or objection of a report links to it.
+pub const RENDERER_VERSION: &str = "inv.vault-renderer.v38";
 
 const MAX_PATH_BYTES: usize = 1024;
 const MAX_COMPONENT_BYTES: usize = 255;

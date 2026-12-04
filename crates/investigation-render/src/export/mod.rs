@@ -129,6 +129,7 @@ mod snapshot;
 pub mod source;
 mod status;
 pub mod verify;
+pub mod web;
 mod write;
 
 use std::fmt;
@@ -177,8 +178,9 @@ pub const FRAMEWORK_VERSION: &str = "inv.export.v3";
 /// with no placeholders for withheld records. v2 (W11.02): also the
 /// dependent-record layer, so a record that rests on or is challenged by
 /// withheld material carries a fixed caveat (internal, restricted) or is
-/// withheld itself (public).
-pub const POLICY_VERSION: &str = "inv.export-policy.v2";
+/// withheld itself (public). v3 (bn-3jki): a written report that cites a
+/// withheld record is withheld for every audience (`cites_withheld`).
+pub const POLICY_VERSION: &str = "inv.export-policy.v3";
 
 /// The manifest's file name inside every export. It is written last.
 pub const MANIFEST_FILE: &str = "export-manifest.json";
@@ -336,6 +338,13 @@ pub const KINDS: &[KindSpec] = &[
         purpose: "Hand recorded runs to another tool.",
         contains: "Versioned structured records, mappings, original lineage, completeness.",
         renderer: Some(&producer_bundle::ProducerBundleRenderer),
+    },
+    KindSpec {
+        name: web::KIND,
+        product: Product::Review,
+        purpose: "Hand over the case with its written report, for people and agents to read offline.",
+        contains: "The written report first with a banner of its check and review, every shown record with a stable anchor, retained sources as numbered lines, and the generated case report; inert HTML.",
+        renderer: Some(&web::Web),
     },
 ];
 

@@ -1609,9 +1609,8 @@ pub(crate) fn evaluate(
             let _ = writeln!(text, "  {label:<9} {at}{}", warning.message);
         }
         let _ = writeln!(text, "  not checked: {NOT_CHECKED}");
-        // The next steps name only what exists: record the report
-        // (bn-2gmb), then the record companion of ADR 0035 item 1, which
-        // goes with it (bn-2u2h).
+        // Record the report (bn-2gmb), then hand it over in the bundle that
+        // shows it first, with every record beside it (bn-3jki).
         let submit = argv(&[
             "report",
             "submit",
@@ -1619,16 +1618,10 @@ pub(crate) fn evaluate(
             "--audience",
             audience.as_str(),
         ]);
-        let export = argv(&[
-            "export",
-            "--kind",
-            "case-report",
-            "--audience",
-            audience.as_str(),
-        ]);
+        let export = argv(&["export", "--kind", "web", "--audience", audience.as_str()]);
         let _ = write!(
             text,
-            "next: record it: {}; hand over the full case beside it: {}",
+            "next: record it: {}; then hand over the case with it: {}",
             shown(&submit),
             shown(&export)
         );

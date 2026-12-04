@@ -703,7 +703,7 @@ fn listed_ids(receipt: &Value, list: &str) -> Vec<String> {
 /// is listed with exactly the caveat lines the receipt reports for it.
 fn assert_receipt_matches_export(label: &str, out: &Path, case: &str, value: &Value) {
     let receipt = &value["publisher_receipt"];
-    assert_eq!(receipt["policy"], "inv.export-policy.v2", "{label}");
+    assert_eq!(receipt["policy"], "inv.export-policy.v3", "{label}");
     let excluded = listed_ids(receipt, "exclusions");
     let count = receipt["exclusion_count"].as_u64().unwrap() as usize;
     assert!(count >= excluded.len(), "{label}");

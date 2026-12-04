@@ -1,4 +1,4 @@
-//! The export audience policy (`inv.export-policy.v2`, W11.02) on one small
+//! The export audience policy (`inv.export-policy.v3`, W11.02) on one small
 //! case built through real operations.
 //!
 //! - A public Decision whose decisive (critical) objection is restricted.
@@ -571,7 +571,7 @@ fn internal_carries_the_fixed_caveat_where_restricted_material_bears() {
     }
     assert_nothing_withheld_leaks(&plan, fixture.case, &[RESTRICTED]);
     let manifest = &plan.manifest();
-    assert_eq!(manifest.policy.version, "inv.export-policy.v2");
+    assert_eq!(manifest.policy.version, "inv.export-policy.v3");
     assert!(manifest.statements.disclosure.contains("fixed caveat"));
 }
 

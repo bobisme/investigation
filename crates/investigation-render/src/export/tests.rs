@@ -59,6 +59,8 @@ fn export_planner_sources_have_no_filesystem_clock_or_randomness() {
         ("export/human_files.rs", include_str!("human_files.rs")),
         ("export/handoff.rs", include_str!("handoff.rs")),
         ("export/review_vault.rs", include_str!("review_vault.rs")),
+        ("export/web.rs", include_str!("web.rs")),
+        ("export/web/markdown.rs", include_str!("web/markdown.rs")),
     ];
     let forbidden = [
         ["std", "::fs"].concat(),
@@ -143,6 +145,9 @@ fn no_export_source_reaches_the_network_a_process_or_a_model() {
         ("export/human_files.rs", include_str!("human_files.rs")),
         ("human_files.rs", include_str!("../human_files.rs")),
         ("export/review_vault.rs", include_str!("review_vault.rs")),
+        // `web/markdown.rs` is left out: it names the https scheme to decide
+        // which authored links a report keeps, and opens nothing.
+        ("export/web.rs", include_str!("web.rs")),
     ];
     let forbidden = [
         ["std", "::net"].concat(),
@@ -174,6 +179,7 @@ fn the_registry_lists_every_section_15_4_kind_once() {
             "review-vault",
             "workspace-archive",
             "producer-bundle",
+            "web",
         ]
     );
     assert_eq!(
@@ -186,7 +192,8 @@ fn the_registry_lists_every_section_15_4_kind_once() {
             "method-retrospective",
             "review-vault",
             "workspace-archive",
-            "producer-bundle"
+            "producer-bundle",
+            "web"
         ]
     );
     assert_eq!(

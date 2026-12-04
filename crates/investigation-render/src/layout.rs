@@ -190,6 +190,7 @@ pub const RECORD_FOLDERS: &[(Kind, &str, &str)] = &[
     (Kind::Review, "Reviews", "review"),
     (Kind::Objection, "Objections", "objection"),
     (Kind::Retrospective, "Retrospectives", "retrospective"),
+    (Kind::Report, "Reports", "report"),
     (Kind::Decision, "Decisions", "decision"),
     (Kind::Annotation, "Annotations", "annotation"),
 ];
@@ -365,6 +366,7 @@ pub const fn kind_name(kind: Kind) -> &'static str {
         Kind::Objection => "objection",
         Kind::Annotation => "annotation",
         Kind::Retrospective => "retrospective",
+        Kind::Report => "report",
         Kind::Inquiry => "inquiry",
         Kind::Run => "run",
         // Kinds without a note keep their ID prefix.

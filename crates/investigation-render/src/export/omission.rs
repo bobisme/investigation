@@ -74,6 +74,10 @@ pub enum Omitted {
     Envelope,
     /// The captured bytes of a human file a record relies on.
     HumanFileBytes,
+    /// The retained text of an artifact a web export would show as a page.
+    SourceText,
+    /// The written report a web export would show first.
+    WrittenReport,
 }
 
 impl Omitted {
@@ -94,6 +98,8 @@ impl Omitted {
             Self::CaptureManifest => "capture_manifest",
             Self::Envelope => "envelope",
             Self::HumanFileBytes => "human_file_bytes",
+            Self::SourceText => "source_text",
+            Self::WrittenReport => "written_report",
         }
     }
 }
@@ -115,6 +121,8 @@ pub enum OmissionReason {
     IdentifiersRemapped,
     /// Its retained bytes were not read for this export.
     BytesNotRead,
+    /// Its bytes are not UTF-8 text, and the kind shows text only.
+    NotText,
 }
 
 impl OmissionReason {
@@ -125,6 +133,7 @@ impl OmissionReason {
             Self::BytesHoldIdentifiers => "bytes_hold_identifiers",
             Self::IdentifiersRemapped => "identifiers_remapped",
             Self::BytesNotRead => "bytes_not_read",
+            Self::NotText => "not_text",
         }
     }
 }

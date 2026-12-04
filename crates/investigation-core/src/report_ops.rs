@@ -145,6 +145,28 @@ pub fn current_report(state: &State, case: Id, audience: ClassificationLevel) ->
     reports(state, case).find(|record| record.header.classification.level == audience)
 }
 
+/// What a report record is, in plain words (bn-3jki): "Final report for
+/// internal, check passed with 4 warnings". Read from the stored body, so a
+/// summary, a note and the bundle's banner say it the same way.
+pub fn plain_summary(body: &Value) -> String {
+    let stance = match body["stance"].as_str() {
+        Some("final") => "Final report",
+        Some("draft") => "Draft report",
+        _ => "Report",
+    };
+    let audience = body["audience"]
+        .as_str()
+        .filter(|level| matches!(*level, "public" | "internal" | "restricted"))
+        .unwrap_or("an unrecorded audience");
+    let warnings = body["warnings"].as_array().map_or(0, Vec::len);
+    let check = match warnings {
+        0 => "check passed".to_owned(),
+        1 => "check passed with 1 warning".to_owned(),
+        n => format!("check passed with {n} warnings"),
+    };
+    format!("{stance} for {audience}, {check}")
+}
+
 /// The current report records of `case`, in creation order.
 pub fn reports(state: &State, case: Id) -> impl Iterator<Item = &Record> {
     state

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Why did the token-cost package seem to save only 3.4%?</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:52rem;margin:1rem auto;padding:0 1rem;color:#1b1b1b;background:#fff}nav.top{font-size:.9rem;border-bottom:1px solid #ccc;padding-bottom:.5rem}section{border-top:1px solid #ddd;margin-top:2rem}.banner{background:#f4f1e8;border:1px solid #d8cfb0;padding:.5rem 1rem}.caveat{font-weight:bold}pre{overflow-x:auto;background:#f6f6f6;padding:.5rem}pre.source span:target{background:#fff3b0}pre.source a{color:#777;text-decoration:none}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:.2rem .4rem;vertical-align:top}blockquote{border-left:4px solid #ccc;margin-left:0;padding-left:1rem}@media (prefers-color-scheme:dark){body{color:#e6e6e6;background:#161616}.banner{background:#2a271d;border-color:#5a5136}pre{background:#222}pre.source span:target{background:#4a4320}}</style>
+</head>
+<body>
+<nav class="top"><a href="index.html">Report</a> · <a href="case/index.html">Records</a> · <a href="case-report.md">Generated report</a> · <a href="export-manifest.json">Manifest</a></nav>
+<h1>Why did the token-cost package seem to save only 3.4%?</h1>
+<p class="basis">Case <a href="case/index.html#case-2tz"><code>case-2tz</code></a> at snapshot 9, for the <code>internal</code> audience; the export is complete (export-manifest.json lists every file with its digest). Records: <a href="case/index.html">case/index.html</a>. The generated report: <a href="case-report.md">case-report.md</a>.</p>
+<p class="copy">A read-only copy of one case at one verified snapshot, for one audience. It shows only what that audience may see, cannot resume the investigation, and nothing edited here is recorded.</p>
+<section id="report-banner" class="banner">
+<p>Report checked at snapshot 8 (pass, 4 warnings). Not reviewed. <a href="#warnings">The warnings</a>.</p>
+<p>Final report for internal, check passed with 4 warnings. Record <a href="case/index.html#rpt-report"><code>rpt-report</code></a> revision 1, digest <code>sha256:<digest></code>.</p>
+</section>
+<article id="report">
+<h1>Why the token-cost package seemed to save only 3.4%</h1>
+<p><strong>Final.</strong> Case <a href="case/index.html#case-2tz"><code>case-2tz</code></a>, closed 2026-12-03. Answer <a href="case/index.html#concl-3a4"><code>concl-3a4</code></a>, validated by a review in a separate session (<a href="case/index.html#rev-146"><code>rev-146</code></a>). Full case: <a href="case/index.html"><code>case/index.html</code></a>.</p>
+<h2>Summary</h2>
+<p>We cannot tell how much the package saved. The test was too small to measure it.</p>
+<p>The package was expected to cut the tokens agents read by 6 to 13%. The test ran each of six tasks once before the package and once after. Between those two runs, the same task often changed by 29 to 92%, and nothing we control explains it. A 3.4% drop in the total is well inside that noise.</p>
+<p>Two things the test does show:</p>
+<ol>
+<li><strong>Agents still read whole records when a short one would do.</strong> This limits what the package can save, whatever its true size.</li>
+<li><strong>Agents made more model calls after the change.</strong> This may cancel part of the saving, or it may be noise too.</li>
+</ol>
+<p><strong>What to do:</strong> repeat the test with several runs per task before judging the package. We also fixed one place where the tool itself told agents to read whole records (bn-30cw).</p>
+<h2>Findings</h2>
+<h3>1. The test cannot measure an effect of 6 to 13%</h3>
+<p>Each of the six tasks ran once in each trial. Their input changed by between −38% and +92%:</p>
+<p><code>evidence/run-spread.txt</code> lines 4–9 (<a href="case/index.html#obs-ies"><code>obs-ies</code></a>):</p>
+<pre><code>| spent-038d6b1f-architecture-02 | 0.82 -&gt; 1.12 | +36% |
+| spent-038d6b1f-architecture-14 | 1.28 -&gt; 0.82 | -36% |
+| spent-038d6b1f-debugging-04 | 0.46 -&gt; 0.88 | +92% |
+| spent-038d6b1f-debugging-07 | 0.94 -&gt; 0.59 | -38% |
+| spent-038d6b1f-measurement-13 | 0.67 -&gt; 0.98 | +47% |
+| spent-038d6b1f-measurement-19 | 1.40 -&gt; 1.00 | -29% |
+</code></pre>
+<p>With this much spread, the 95% interval for the mean change per task is −39% to +70% (<a href="case/index.html#obs-3f4"><code>obs-3f4</code></a>). That interval holds a 13% saving, no saving, and a large increase. The 3.4% total is not evidence for or against the package.</p>
+<h3>2. Agents mostly read whole records by choice</h3>
+<p>The package made the short view of a record shorter, but that only helps when agents use the short view. In the trial after the change, agents read whole records 87 times and short ones 20 times (<a href="case/index.html#obs-1bw"><code>obs-1bw</code></a>). For most of the whole-record reads, nothing in the tool&#39;s output had pointed them there:</p>
+<p><code>evidence/depth-provenance.txt</code> lines 16–19 (<a href="case/index.html#obs-17k"><code>obs-17k</code></a>):</p>
+<pre><code>show --depth full calls by where the argv came from:
+    63  agent&#39;s own choice (no earlier line held it)
+    18  brief &#39;Cut:&#39; line
+     3  show summary &#39;Whole record&#39; line
+</code></pre>
+<p>The 18 reads that followed a &quot;Cut:&quot; line were the tool&#39;s own doing. That line now points at the short view when the short view holds the whole text (bn-30cw).</p>
+<h3>3. Agents made more model calls, which may cancel part of any saving</h3>
+<p>Each model call read 8.6% fewer tokens, but there were 5.7% more calls (<a href="case/index.html#obs-1uh"><code>obs-1uh</code></a>). Most of the extra calls were investigators recording more (<a href="case/index.html#obs-c9q"><code>obs-c9q</code></a>, <a href="case/index.html#obs-1v2"><code>obs-1v2</code></a>). These counts are as noisy as the totals in finding 1, so we cannot say whether the package caused them. This explanation stays open (<a href="case/index.html#hyp-3f4"><code>hyp-3f4</code></a>).</p>
+<h2>What else we considered</h2>
+<ul>
+<li><strong>The test ran the old binary, so the cuts never reached it (<a href="case/index.html#hyp-7p6"><code>hyp-7p6</code></a>).</strong> Ruled out. The two trials recorded different binaries (<a href="case/index.html#obs-3m2"><code>obs-3m2</code></a>), and the later trial printed a line that only the new binary prints, 22 times (<a href="case/index.html#obs-3c2"><code>obs-3c2</code></a>).</li>
+</ul>
+<h2>Limits</h2>
+<ul>
+<li>The package changed the binary, the agent instructions and the reviewer prompt at the same time. Nothing here separates their effects.</li>
+<li>The interval in finding 1 treats the six tasks as alike. They differ in kind and size.</li>
+<li>&quot;Fewer tokens per call&quot; and &quot;more calls&quot; are linked, because each call sends the conversation so far again.</li>
+</ul>
+<h2>What would change this</h2>
+<ul>
+<li>A repeat with several runs per task, if the per-task changes agree within about 10%: then the trial pair can measure the package.</li>
+<li>A trial in which most reads use the short view: then the package&#39;s saving would reach most reads.</li>
+</ul>
+<hr>
+<p>Terms: <em>task</em> is one eval family (a fixed investigation the agent must finish). <em>Input</em> is the tokens the model reads. <em>Whole record</em> is <code>show --depth full</code>; <em>short view</em> is the default <code>show</code>.</p>
+</article>
+<section id="warnings">
+<h2>Warnings of the check</h2>
+<ul>
+<li>a caveat of the validating review is not found in the text: rev-146 caveat 1: &quot;run-spread.txt line 1 prints &quot;binary recorded in plan.json: old {} | new {}&quot;, bu…&quot;</li>
+<li>a caveat of the validating review is not found in the text: rev-146 caveat 2: &quot;obs-1uh (input per call -8.6%) is weak support against hyp-7p6: it mixes phases;…&quot;</li>
+<li>a caveat of the validating review is not found in the text: rev-146 caveat 3: &quot;depth-full-lines.txt is pooled and unlabelled by trial; only depth-provenance sh…&quot;</li>
+<li>a caveat of the validating review is not found in the text: rev-146 caveat 4: &quot;The interval treats the six families as exchangeable pairs; the conclusion is th…&quot;</li>
+</ul>
+</section>
+</body>
+</html>

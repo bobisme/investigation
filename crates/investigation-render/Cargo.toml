@@ -14,13 +14,14 @@ investigation-core.workspace = true
 investigation-store.workspace = true
 # The wording of citations (bn-1sob): one projection for every read surface.
 investigation-view.workspace = true
+# The web export (bn-3jki) parses report and note Markdown and writes every
+# event itself, escaped; no `html` feature, so no raw-HTML writer is linked.
+pulldown-cmark = { version = "=0.13.6", default-features = false }
 rustix = { version = "=1.1.6", features = ["fs"] }
 schemars = "=1.2.3"
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = "=1.0.149"
 
 [dev-dependencies]
-# Parses generated Markdown in tests to prove authored text stays inert.
-pulldown-cmark = { version = "=0.13.6", default-features = false }
 yaml_serde = "=0.10.7"
 tempfile = "=3.27.0"

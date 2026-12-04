@@ -207,7 +207,7 @@ pub(crate) fn submit(
         case.to_string(),
         "export".into(),
         "--kind".into(),
-        "case-report".into(),
+        "web".into(),
         "--audience".into(),
         audience.as_str().into(),
     ]);
@@ -249,7 +249,7 @@ pub(crate) fn submit(
         ));
     }
     lines.push(format!(
-        "next: ask for a review: {}; hand over the full case beside it: {}",
+        "next: ask for a review: {}; hand over the case with it: {}",
         display_argv(&argv),
         display_argv(&bundle)
     ));
