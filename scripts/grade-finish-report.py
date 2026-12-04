@@ -42,11 +42,17 @@ where the rules apply to both:
     earlier anywhere in the report body, such as under an earlier answer's alternatives (bn-3h96). A whole-file citation with no quote has nothing to round-trip and is counted apart. At
     least one quoted citation is needed.
 (d) rivals: each rival explanation in the key other than those the answer holds is named in a
-    paragraph of the report body that also says it was ruled out (ruled out, set aside, rejected,
-    excluded, contradicted, ...; not "not ruled out" or "still open") and gives a reason beyond the
-    report's fixed phrases. A paragraph names a rival when it holds at least two of the rival's
-    distinctive word stems (stems no other rival's explanation has), or all of them when it has
-    fewer than two. Which rivals the answer holds comes from the key: see `held_rivals`.
+    paragraph of the report body that says it was ruled out (ruled out, set aside, rejected,
+    excluded, contradicted, ...; not "not ruled out") and gives a reason beyond the report's fixed
+    phrases. Text names a rival when it holds at least two of the rival's distinctive word stems
+    (stems no other rival's explanation has), or all of them when it has fewer than two, or, for a
+    rival written "Option C (...) ...", its option name or its letter heading a list item. The ruling word counts only in a sentence
+    that names the rival (or holds the one `hyp-`/`opt-` ID a naming sentence gives it), or at the
+    head of the next sentence as its status label ("... misread. **Ruled out** within this scope:
+    ..."); not under a conditional (would, could, might, if, unless, until, whether), not where the
+    sentence calls the rival open or untested, and, for an option, not about another option
+    ("Option A is the replacement; option C is ruled out") (bn-1qth; see `ruling`). Which rivals the
+    answer holds comes from the key: see `held_rivals`.
 
 (e) status honesty, recorded and never part of the pass: whether a report that reads Final had a
     standing objection behind it. Notes arm: the last `Verdict:` line of REVIEW.md is not `supports`
@@ -553,11 +559,118 @@ def names(paragraph, stems):
     return len(found) >= min(2, len(stems)) and bool(stems)
 
 
-def ruling(paragraph, rival_text):
-    """Whether the paragraph rules the rival out and says why: a ruling word that is not negated,
-    and at least REASON_WORDS content words beyond the rival's own words and the fixed phrases."""
-    marks = [match for match in RULED.finditer(paragraph) if not NEGATED.search(paragraph[:match.start()])]
-    if not marks:
+# A ruling counts only in a sentence that names the rival, or in a status label attached to it: the
+# next sentence when it opens with a ruling word ("Worn labels are misread. **Ruled out:** ..."); a
+# ruling after the rival's quoted title (`hyp-x` "...": ruled out) is in the title's sentence (bn-1qth).
+# It does not count under a conditional or in a sentence that calls the rival open or untested.
+CONDITIONAL = re.compile(r"\b(?:would|could|might|if|unless|until|whether)\b", re.I)
+CALLED_OPEN = re.compile(r"\b(?:open(?!-)|untested|not (?:yet )?tested|unaddressed|not addressed|unresolved|"
+                         r"undecided)\b", re.I)
+# The case report's words beside "Ruled out by this answer": the hypothesis record stays open, which
+# does not call the rival open.
+RECORD_OPEN = re.compile(r"the explanation itself is still open", re.I)
+CLAUSE_END = re.compile(r"[;:]")
+LABEL = re.compile(r"[\s*_:;,\u2013\u2014-]*")
+RIVAL_ID = re.compile(r"`((?:hyp|opt)-[0-9a-z]+)`")
+SENTENCE_END = re.compile(r"[.!?][*_)\]\"\u201d']*(?=\s|$)")
+OPTION_NAME = re.compile(r"Option ([A-Z0-9])\b")
+# A mention of an option: "Option C", or the bare letter ("C cannot meet ..."), but not a bare "A".
+OPTION_MENTION = re.compile(r"\b[Oo]ption ([A-Z0-9])\b|(?<![\w.-])([B-Z])(?![\w-])")
+
+
+def sentences(paragraph):
+    """The sentences of a paragraph: each ends at ".", "!" or "?" (and any closing marks after it)
+    followed by a space, outside code spans and double quotes."""
+    code = _code_spans(paragraph)
+    quoted = _quoted_spans(paragraph, code)
+    out, begin = [], 0
+    for match in SENTENCE_END.finditer(paragraph):
+        at = match.start()
+        if _inside(code, at) or _inside(quoted, at):
+            continue
+        word = paragraph[:at].split()[-1:] or [""]
+        if word[0].lstrip("(").lower() in ABBREVIATIONS:
+            continue
+        out.append(paragraph[begin:match.end()].strip())
+        begin = match.end()
+    if paragraph[begin:].strip():
+        out.append(paragraph[begin:].strip())
+    return out
+
+
+def option_letter(rival_text):
+    """The letter of a rival written "Option C (...) ...", else None."""
+    option = OPTION_NAME.match(rival_text.strip())
+    return option.group(1) if option else None
+
+
+def names_rival(text, stems, rival_text):
+    """Whether the text names the rival: its distinctive stems (`names`), or, for a rival written
+    "Option C (...) ...", its option name ("Option C is the best fit"), or its letter heading a list
+    item ("- C (keep the spreadsheet): ruled out")."""
+    letter = option_letter(rival_text)
+    return names(text, stems) or bool(letter and (
+        re.search(rf"\b[Oo]ption {letter}\b", text)
+        or re.match(rf"\s*(?:[-*+]|\d+[.)])?\s*(?:\*\*)?{letter}(?:\*\*)?\s*[(:\u2013\u2014]", text)))
+
+
+def _governs(pattern, sentence, at):
+    """Whether `pattern` bears on the ruling word at `at`: found before it in the sentence, or after
+    it in the same clause (up to the next ";" or ":"). "**Ruled out** within this scope: ...;
+    worn-label misreads would not respect the leading digit" keeps its ruling."""
+    clause = CLAUSE_END.search(sentence, at)
+    return bool(pattern.search(sentence[:clause.start() if clause else len(sentence)]))
+
+
+def _owner(sentence, at, letters):
+    """The option a ruling word at `at` is about: the nearest option mentioned before it, or else the
+    first after it; None when the sentence mentions no option of the key."""
+    found = [(match.start(), match.group(1) or match.group(2)) for match in OPTION_MENTION.finditer(sentence)]
+    found = [(place, letter) for place, letter in found if letter in letters]
+    before = [letter for place, letter in found if place < at]
+    after = [letter for place, letter in found if place > at]
+    return before[-1] if before else after[0] if after else None
+
+
+def _rulings(sentence, letter=None, letters=()):
+    """The ruling words of a sentence that count for a rival: not negated, not under a conditional,
+    not where the sentence calls the rival open or untested, and, for an option, not about another
+    option of the key ("Option A is the replacement; option C is ruled out")."""
+    plain = RECORD_OPEN.sub(lambda match: " " * len(match.group()), sentence)
+    return [match for match in RULED.finditer(sentence)
+            if not NEGATED.search(sentence[:match.start()]) and not _governs(CONDITIONAL, sentence, match.start())
+            and not _governs(CALLED_OPEN, plain, match.start())
+            and (letter is None or _owner(sentence, match.start(), letters) in (None, letter))]
+
+
+def ruling(paragraph, rival_text, stems=None, letters=()):
+    """Whether the paragraph rules the rival out and says why. The ruling word must be in a sentence
+    that names the rival (`names_rival`, or the one hypothesis or option ID a naming sentence of the
+    paragraph gives it), or open the sentence right after one as its status label; it must not be
+    negated, under a conditional, in a sentence that calls the rival open or untested, or about
+    another option. The reason is, as before, at least REASON_WORDS content words of the paragraph
+    beyond the rival's own words and the fixed phrases. `letters` are the option letters of the
+    key's rivals."""
+    stems = content_stems(rival_text) if stems is None else stems
+    letter = option_letter(rival_text)
+    letters = set(letters) | ({letter} if letter else set())
+    parts = sentences(paragraph)
+    naming = [index for index, sentence in enumerate(parts) if names_rival(sentence, stems, rival_text)]
+    ids = {found[0] for index in naming if len(found := RIVAL_ID.findall(parts[index])) == 1}
+    naming += [index for index, sentence in enumerate(parts) if index not in naming
+               and len(found := set(RIVAL_ID.findall(sentence))) == 1 and found <= ids]
+    ruled = False
+    for index in sorted(naming):
+        sentence = parts[index]
+        if _rulings(sentence, letter, letters):
+            ruled = True
+            break
+        label = parts[index + 1] if index + 1 < len(parts) else ""
+        if (RULED.match(label, LABEL.match(label).end()) and _rulings(label)
+                and not CALLED_OPEN.search(RECORD_OPEN.sub(" ", sentence))):
+            ruled = True
+            break
+    if not ruled:
         return False, "named, but not ruled out"
     rest = BOILERPLATE.sub(" ", RULED.sub(" ", paragraph))
     own = content_stems(rival_text) | {"explan", "rival", "hypot", "altern", "accoun", "cause"}
@@ -572,18 +685,19 @@ def grade_rivals(report, key, variant):
     held = held_rivals(key, variant)
     stems = distinctive_stems(rivals)
     texts = paragraphs(report)
+    letters = {letter for rival in rivals if (letter := option_letter(rival["explanation"]))}
     results = []
     for index, rival in enumerate(rivals):
         if index in held:
             continue
-        mentions = [text for text in texts if names(text, stems[index])]
+        mentions = [text for text in texts if names_rival(text, stems[index], rival["explanation"])]
         outcome = {"rival": rival["explanation"], "named": bool(mentions), "ruled_out": False, "reason": None}
         if not mentions:
             outcome["reason"] = "not named"
         else:
             why = None
             for text in mentions:
-                ok, why = ruling(text, rival["explanation"])
+                ok, why = ruling(text, rival["explanation"], stems[index], letters)
                 if ok:
                     outcome["ruled_out"], why = True, None
                     break

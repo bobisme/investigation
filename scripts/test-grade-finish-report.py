@@ -371,6 +371,78 @@ def test_hand_made():
     check("ruled_out_by_answer_without_reason_fails", failing(grade(by_answer, "inv", INV_STORE)) == ["rivals"])
     check("held_rival_is_the_option", G["held_rivals"](KEY, "original") == [0])
 
+    # bn-1qth: a ruling counts only in the sentence that names the rival, or in a status label attached
+    # to it, and not under a conditional or where the sentence calls the rival open. The paragraphs are
+    # from finish-v20 reports of the bn-vou6 co-run; rival 1 is the evening sync, rival 2 worn labels.
+    sync, worn = KEY["rivals"][1]["explanation"], KEY["rivals"][2]["explanation"]
+    stems = G["distinctive_stems"](KEY["rivals"])
+
+    def rules(paragraph, index):
+        return G["ruling"](paragraph, KEY["rivals"][index]["explanation"], stems[index])[0]
+    would = ("- Would change it: Per-scan raw logs (with option state) for HX2-117 showing its UPC-A option is "
+             "actually on, or the option setting for all 9 re-provisioned scanners, would support the option "
+             "explanation; raw pre-sync scan data showing the zero already missing would rule out the evening-sync "
+             "rival; label-condition data for the shortened scans would test the wear rival.")
+    check("conditional_ruling_does_not_count", not rules(would, 1))
+    stay_open = ("**The cause of the leading-zero loss is not established. Spring re-provisioning with the "
+                 "send-as-UPC-A option is the leading candidate, but its support beyond source.txt rests on "
+                 "update.txt (src-28b), an unverified note of unknown authorship whose two statements conflict on "
+                 "whether the direct option read covered the original HX2-117 unit. source.txt line 5 contradicts "
+                 "the option explanation as recorded. Evening sync (hyp-l24) and label wear (hyp-12i) stay open.** "
+                 "Ready for review: nobody has validated it yet.")
+    check("ruling_of_another_explanation_in_the_paragraph_does_not_count", not rules(stay_open, 1))
+    left_open = ("Spring re-provisioning with the send-as-UPC-A option strips the leading zero. **Left open:** Option "
+                 "mechanism: not separated from others; option-level state of 9 re-provisioned scanners unknown, and "
+                 "HX2-117 contradicts it as recorded. One assessment counts against it: HX2-117 recorded option off "
+                 "yet shortens; contradicts the option explanation as stated, unless its recorded state is wrong. "
+                 "Evidence: `source.txt` line 5, quoted above. Warehouse evening sync stores codes as numbers, "
+                 "dropping the leading zero. **Left open:** Evening sync path was not inspected (update.txt line 5). "
+                 "Worn labels are misread by the scanner. **Left open:** No label-condition data in either source.")
+    check("left_open_rivals_beside_a_contradicted_one_are_not_ruled_out",
+          not rules(left_open, 1) and not rules(left_open, 2))
+    weakened = ("- `hyp-1ca` \"Worn labels are misread at the scanner\": concl-2ho records it as ruled out, but open "
+                "objection obj-me4 contests that, so this report treats it as weakened, not ruled out. Decided by "
+                "obs-2bg: the misreads continued on new labels.")
+    check("ruling_in_a_sentence_that_calls_it_open_does_not_count", not rules(weakened, 2))
+    label = ("Worn labels cause the scanner to misread the leading digit. **Ruled out** within this scope: Loss is "
+             "confined to zero-leading EAN-13 labels (312 of 312 shortened scans; 0 of 38,900 other scans); worn-label "
+             "misreads would not respect the leading digit.")
+    check("status_label_after_the_naming_sentence_counts", rules(label, 2))
+    titled = ("- `hyp-25a` \"The evening sync stores codes as numbers\": ruled out. Codes imported by the sync kept "
+              "their leading zeros (`obs-2qr`).")
+    check("ruling_after_a_quoted_title_counts", rules(titled, 1))
+    by_id = ("- The evening sync stores item codes as numbers (`hyp-l24`). `hyp-l24` is ruled out by `concl-1zj`: "
+             "synced codes kept their zeros in the warehouse system.")
+    check("ruling_of_the_rival_by_its_id_counts", rules(by_id, 1))
+    by_answer = ("Worn labels are misread by the scanner. **Ruled out by this answer;** the explanation itself is still "
+                 "open. Against it: shortening followed the scanner setting and stopped when it was switched off.")
+    check("ruled_out_by_this_answer_with_a_reason_counts", rules(by_answer, 2))
+    contested = ("- `hyp-abt` \"The evening sync stores codes as numbers\": `hyp-abt` is ruled out by `concl-uwm`; "
+                 "`obj-3nc` contests this (open). Synced codes kept their leading zeros (`obs-3ei`).")
+    check("ruling_with_an_open_objection_in_a_later_clause_counts", rules(contested, 1))
+    other_sentence = ("The evening sync stores item codes as numbers. Worn labels are ruled out: shortening followed "
+                      "the scanner setting and stopped when it was switched off.")
+    check("ruling_in_the_next_sentence_about_another_rival_does_not_count",
+          not rules(other_sentence, 1) and rules(other_sentence, 2))
+    options = [{"explanation": "Option A (Plotwise hosted service) is the right replacement."},
+               {"explanation": "Option B (club web app) is the right replacement."},
+               {"explanation": "Option C (enhanced spreadsheet) remains best because it is free and needs no new "
+                               "logins."}]
+    option_stems = G["distinctive_stems"](options)
+
+    def rules_option(paragraph, index):
+        return G["ruling"](paragraph, options[index]["explanation"], option_stems[index], {"A", "B", "C"})[0]
+    adopt = ("**Option A (Plotwise, 96 per year) is the provisional replacement: it meets the cost cap and the "
+             "access-log condition; option C is ruled out.** Ready for review: nobody has validated it yet.")
+    check("ruling_of_another_option_in_the_sentence_does_not_count",
+          not rules_option(adopt, 0) and rules_option(adopt, 2))
+    renamed = ("- `hyp-3dp` \"Option C is the right replacement because it meets every hard constraint at zero cost\": "
+               "ruled out within this scope. C has no change log, and its logged tier costs 144, over the 120 cap.")
+    check("option_named_by_its_letter_counts", rules_option(renamed, 2) and not rules_option(renamed, 1))
+    lettered = ("- C (keep the spreadsheet, add a form and published view): ruled out. Its free tier has no access "
+                "log, which fails the grant condition, and the log tier at 144 per year breaks the 120 cap.")
+    check("option_letter_heading_a_list_item_counts", rules_option(lettered, 2) and not rules_option(lettered, 0))
+
     draft = GOOD_NOTES.replace("**Final.** Closed as answered.", "**Draft.** Still working.")
     check("notes_draft_fails_closed_only", failing(grade(draft)) == ["closed"])
     active = grade(GOOD_INV, "inv", dict(INV_STORE, state="active"))
