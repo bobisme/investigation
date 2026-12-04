@@ -21,7 +21,7 @@
       ]
     },
     "Id": {
-      "pattern": "^(case|q|src|art|obs|hyp|asm|opt|crit|cmp|assess|concl|dec|rev|obj|ann|retro|inq|run|tx|handle|checkpoint|import|ws)-[0-9a-z]{3,12}$",
+      "pattern": "^(case|q|src|art|obs|hyp|asm|opt|crit|cmp|assess|concl|dec|rev|obj|ann|retro|inq|run|rpt|tx|handle|checkpoint|import|ws)-[0-9a-z]{3,12}$",
       "type": "string"
     },
     "RevisionRef": {

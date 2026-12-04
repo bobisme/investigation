@@ -688,7 +688,9 @@ impl Workspace {
             genesis_sequence: 0,
             demo,
             fork: None,
-            format: None,
+            // A new workspace starts at the format this program writes
+            // (ADR 0014; format 2, bn-2gmb).
+            format: Some(WorkspaceFormat::INITIAL),
         };
         let marker_bytes = serde_json::to_vec_pretty(&marker)
             .map_err(|error| WorkspaceError::Serialization(error.to_string()))?;
@@ -710,7 +712,7 @@ impl Workspace {
             genesis_sequence: marker.genesis_sequence,
             demo: marker.demo,
             fork: None,
-            format: WorkspaceFormat::BASELINE,
+            format: WorkspaceFormat::INITIAL,
         })
     }
 

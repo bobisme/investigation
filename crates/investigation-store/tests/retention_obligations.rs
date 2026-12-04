@@ -205,7 +205,7 @@ fn reclamation_is_refused_while_the_format_on_disk_forbids_writes() {
     let marker = root.join("state/workspace.json");
     let original = fs::read(&marker).unwrap();
     let mut value: serde_json::Value = serde_json::from_slice(&original).unwrap();
-    value["format"] = json!({"version": 2, "read_requires": 1, "write_requires": 2});
+    value["format"] = json!({"version": 3, "read_requires": 1, "write_requires": 3});
     fs::write(&marker, serde_json::to_vec_pretty(&value).unwrap()).unwrap();
     let digests = BTreeSet::from([digest.clone()]);
     let refused = store.reclaim_blobs(&digests).unwrap_err();
@@ -405,7 +405,7 @@ fn a_workspace_sweep_rechecks_every_withdrawn_digest_and_removes_only_when_appli
     let marker = root.join("state/workspace.json");
     let original = fs::read(&marker).unwrap();
     let mut value: serde_json::Value = serde_json::from_slice(&original).unwrap();
-    value["format"] = json!({"version": 2, "read_requires": 1, "write_requires": 2});
+    value["format"] = json!({"version": 3, "read_requires": 1, "write_requires": 3});
     fs::write(&marker, serde_json::to_vec_pretty(&value).unwrap()).unwrap();
     assert!(store.reclaim_withdrawn(true).is_err());
     assert!(blob.is_file());

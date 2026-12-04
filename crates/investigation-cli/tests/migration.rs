@@ -9,11 +9,15 @@
 //! synthetic workspaces in the current format with this build ([`synthetic`]).
 //! The first release adds a workspace it wrote, kept byte for byte.
 //!
-//! No migration ships today, so the framework is exercised with a test
-//! migration ([`Probe`]) that writes one file under `cache/` and one under
-//! `local/` and raises the write requirement to format 2. This build
-//! understands format 1, so after the probe it refuses writes, which is the
-//! simulated future version the framework must respect.
+//! One migration ships: format 2 (bn-2gmb), which allows report records and
+//! changes no file. New workspaces start at format 2, and the synthetic
+//! workspaces are at format 2; a format-1 workspace migrates to it
+//! ([`a_format_1_workspace_refuses_a_report_until_it_migrates`]). The
+//! framework is exercised with a test migration ([`Probe`]), format 3, that
+//! writes one file under `cache/` and one under `local/` and raises the write
+//! requirement to format 3. This build understands format 2, so after the
+//! probe it refuses writes, which is the simulated future version the
+//! framework must respect.
 //!
 //! Every binary run clears the environment and puts an empty folder on
 //! `PATH`.
@@ -32,7 +36,7 @@ use investigation_render::migrate::{self, MigrationPlan, Step, Stopped};
 use investigation_store::{
     Store, Workspace,
     journal::hash_bytes,
-    migration::{Area, Migration, MigrationError, Registry},
+    migration::{Area, Migration, MigrationError, Registry, ReportRecords},
     workspace::WorkspaceFormat,
 };
 use serde_json::{Value, json};
@@ -101,6 +105,9 @@ fn synthetic(name: &str, target: &Path) -> PathBuf {
                 &repository().join("fixtures/vault-goldens/scenario-c/workspace"),
                 target,
             );
+            // The fixture was written at format 1; as the others, it is at
+            // the format this build writes.
+            set_format(target, current_format(), None);
             for directory in LAYOUT.iter().chain(&HUMAN) {
                 fs::create_dir_all(target.join(directory)).unwrap();
             }
@@ -316,6 +323,11 @@ fn human(root: &Path) -> BTreeMap<String, Vec<u8>> {
         .collect()
 }
 
+/// The format this build writes, as `init` puts it in the marker.
+fn current_format() -> Value {
+    json!({"version": 2, "read_requires": 2, "write_requires": 2})
+}
+
 fn set_format(workspace: &Path, format: Value, extra: Option<(&str, Value)>) {
     let path = workspace.join("state/workspace.json");
     let mut marker: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
@@ -369,11 +381,11 @@ fn every_synthetic_workspace_opens_replays_checks_and_renders_under_this_build()
         assert_eq!(check["structurally_valid"], true, "{name}");
         assert_eq!(
             check["format"],
-            json!({"version": 1, "read_requires": 1, "write_requires": 1}),
-            "{name}: format 1, with no section in the marker"
+            current_format(),
+            "{name}: format 2, in the marker"
         );
         assert!(
-            !fs::read_to_string(workspace.join("state/workspace.json"))
+            fs::read_to_string(workspace.join("state/workspace.json"))
                 .unwrap()
                 .contains("\"format\"")
         );
@@ -511,11 +523,11 @@ fn a_newer_required_write_format_blocks_every_write_and_says_why_while_reads_wor
         // A store opened before the marker changes still refuses: a commit
         // reads the format under the lock.
         let mut early = Store::open(Workspace::open(&workspace).unwrap());
-        // A newer program wrote this: format 2, which it needs to write,
+        // A newer program wrote this: format 3, which it needs to write,
         // and a marker field this build does not know.
         set_format(
             &workspace,
-            json!({"version": 2, "read_requires": 1, "write_requires": 2}),
+            json!({"version": 3, "read_requires": 2, "write_requires": 3}),
             Some(("added_later", json!({"anything": 1}))),
         );
         warm(cwd, &workspace);
@@ -527,7 +539,7 @@ fn a_newer_required_write_format_blocks_every_write_and_says_why_while_reads_wor
         let (exit, check) = run(cwd, &workspace, &["workspace", "check"]);
         assert_eq!(exit, 0, "{name}: {check}");
         assert!(issue_codes(&check).contains(&"WORKSPACE_FORMAT_NEWER".to_owned()));
-        assert_eq!(check["format"]["write_requires"], 2);
+        assert_eq!(check["format"]["write_requires"], 3);
 
         let refusals = [
             note(cwd, &workspace, &case, "blocked-note"),
@@ -544,7 +556,7 @@ fn a_newer_required_write_format_blocks_every_write_and_says_why_while_reads_wor
             let message = refused["error"]["message"].as_str().unwrap();
             assert!(message.starts_with("WORKSPACE_FORMAT_NEWER:"), "{message}");
             assert!(
-                message.contains("format 2") && message.contains("up to format 1"),
+                message.contains("format 3") && message.contains("up to format 2"),
                 "{message}"
             );
             assert!(message.contains("Reads still work"), "{message}");
@@ -576,7 +588,7 @@ fn a_newer_required_write_format_blocks_every_write_and_says_why_while_reads_wor
         // A format this build cannot read refuses reads too, and says so.
         set_format(
             &workspace,
-            json!({"version": 3, "read_requires": 3, "write_requires": 3}),
+            json!({"version": 4, "read_requires": 4, "write_requires": 4}),
             None,
         );
         let before = tree(&workspace);
@@ -589,8 +601,8 @@ fn a_newer_required_write_format_blocks_every_write_and_says_why_while_reads_wor
             let message = refused["error"]["message"].as_str().unwrap();
             assert!(
                 message.contains("WORKSPACE_FORMAT_NEWER")
-                    && message.contains("format 3")
-                    && message.contains("up to format 1"),
+                    && message.contains("format 4")
+                    && message.contains("up to format 2"),
                 "{message}"
             );
         }
@@ -603,28 +615,31 @@ fn a_newer_required_write_format_blocks_every_write_and_says_why_while_reads_wor
     }
 }
 
-/// A test migration: format 2 writes `cache/format-probe` and then
-/// `local/format-probe`, and needs format 2 to write. With `fail_once`, the
-/// first run stops between the two files.
+/// A test migration: format 3 writes `cache/format-probe` and then
+/// `local/format-probe`, and needs format 3 to write. With `fail_once`, the
+/// first run stops between the two files. It follows the builtin format 2.
 struct Probe {
     fail_once: AtomicBool,
 }
 
 impl Probe {
     fn registry(fail_once: bool) -> Registry {
-        Registry::new(vec![Box::new(Probe {
-            fail_once: AtomicBool::new(fail_once),
-        })])
+        Registry::new(vec![
+            Box::new(ReportRecords),
+            Box::new(Probe {
+                fail_once: AtomicBool::new(fail_once),
+            }),
+        ])
         .unwrap()
     }
 }
 
 impl Migration for Probe {
     fn version(&self) -> u32 {
-        2
+        3
     }
     fn name(&self) -> &'static str {
-        "0002-test-probe"
+        "0003-test-probe"
     }
     fn summary(&self) -> &'static str {
         "Test migration: write a probe file under cache/ and local/."
@@ -633,7 +648,7 @@ impl Migration for Probe {
         &[Area::Cache, Area::Local]
     }
     fn requires(&self) -> (u32, u32) {
-        (1, 2)
+        (2, 3)
     }
     fn describe(&self, workspace: &Workspace) -> Result<Vec<String>, MigrationError> {
         Ok(vec![format!(
@@ -643,7 +658,7 @@ impl Migration for Probe {
     }
     fn apply(&self, workspace: &Workspace) -> Result<(), MigrationError> {
         let write = |relative: &str| {
-            fs::write(workspace.root().join(relative), b"format 2\n")
+            fs::write(workspace.root().join(relative), b"format 3\n")
                 .map_err(|error| MigrationError(error.to_string()))
         };
         write("cache/format-probe")?;
@@ -706,7 +721,7 @@ fn a_migration_runs_its_dry_run_plan_after_a_verified_backup_and_reverses_exactl
         );
         assert_eq!(
             (plan.status, plan.from, plan.to),
-            ("migration_available", 1, 2)
+            ("migration_available", 2, 3)
         );
         assert_eq!(plan.migrations.len(), 1);
         assert_eq!(plan.migrations[0].touches, ["cache", "local"]);
@@ -740,7 +755,7 @@ fn a_migration_runs_its_dry_run_plan_after_a_verified_backup_and_reverses_exactl
         assert!(applied.backup.starts_with(workspace.join("exports")));
         assert_eq!(
             marker_format(&workspace),
-            json!({"version": 2, "read_requires": 1, "write_requires": 2})
+            json!({"version": 3, "read_requires": 2, "write_requires": 3})
         );
         let mut migrated = canonical(&workspace);
         let marker = migrated.remove("state/workspace.json").unwrap();
@@ -813,7 +828,7 @@ fn a_migration_stopped_at_any_step_is_accepted_or_refused_by_check_and_a_retry_f
         (Step::BackedUp, false),
         (Step::Verified, false),
         (Step::Marked, true),
-        (Step::Applied(2), true),
+        (Step::Applied(3), true),
         (Step::Rebuilt, true),
         (Step::Checked, true),
         (Step::Published, false),
@@ -929,7 +944,7 @@ fn a_change_after_the_dry_run_voids_the_plan_and_nothing_is_marked_or_backed_up(
         }
         other => panic!("{other:?}"),
     }
-    assert_eq!(marker_format(&workspace), json!(null));
+    assert_eq!(marker_format(&workspace), current_format());
     assert_eq!(fs::read_dir(workspace.join("exports")).unwrap().count(), 0);
 }
 
@@ -990,8 +1005,8 @@ fn a_migration_this_program_does_not_know_is_refused_clearly() {
     let workspace = synthetic("scenario-c", &cwd.join("unknown"));
     set_format(
         &workspace,
-        json!({"version": 1, "read_requires": 1, "write_requires": 1, "migrating": {
-            "from": 1, "to": 7, "plan_id": "mig_elsewhere", "backup_export_id": "exp_elsewhere"}}),
+        json!({"version": 2, "read_requires": 2, "write_requires": 2, "migrating": {
+            "from": 2, "to": 7, "plan_id": "mig_elsewhere", "backup_export_id": "exp_elsewhere"}}),
         None,
     );
     warm(cwd, &workspace);
@@ -1014,7 +1029,109 @@ fn a_migration_this_program_does_not_know_is_refused_clearly() {
     assert_eq!(exit, 6, "{check}");
     assert!(issue_codes(&check).contains(&"MIGRATION_INCOMPLETE".to_owned()));
     assert_unchanged(&before, &tree(&workspace), "unchanged");
-    // The builtin registry has no migration: format 1 is current.
-    assert_eq!(Registry::builtin().latest(), 1);
+    // The builtin registry has one migration: format 2 is current.
+    assert_eq!(Registry::builtin().latest(), 2);
     assert_eq!(WorkspaceFormat::BASELINE.version, 1);
+    assert_eq!(WorkspaceFormat::INITIAL.version, 2);
+}
+
+/// bn-2gmb, ADR 0035: a report record needs format 2. A format-1 workspace
+/// (as every workspace before format 2 is) reads and writes as before, but a
+/// report is refused until `workspace migrate --apply` moves it to format
+/// 2, which changes no canonical byte but the marker. A program that
+/// understands only format 1 refuses to write the migrated workspace.
+#[test]
+fn a_format_1_workspace_refuses_a_report_until_it_migrates() {
+    let directory = tempfile::tempdir().unwrap();
+    let cwd = directory.path();
+    let workspace = synthetic("one-case", &cwd.join("format-1"));
+    let path = workspace.join("state/workspace.json");
+    let mut marker: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    marker.as_object_mut().unwrap().remove("format");
+    fs::write(&path, serde_json::to_vec_pretty(&marker).unwrap()).unwrap();
+    let case = case_ids(&workspace)[0].clone();
+
+    let (exit, check) = run(cwd, &workspace, &["workspace", "check"]);
+    assert_eq!(exit, 0, "{check}");
+    assert!(issue_codes(&check).contains(&"MIGRATION_AVAILABLE".to_owned()));
+    // Ordinary writes still work at format 1.
+    let (exit, noted) = note(cwd, &workspace, &case, "at-format-1");
+    assert_eq!(exit, 0, "{noted}");
+
+    let submit = |key: &str| {
+        let (exit, shown) = run(cwd, &workspace, &["--case", &case, "show", &case]);
+        assert_eq!(exit, 0, "{shown}");
+        let text = format!("# Why does the alarm fire late?\n\n**Draft.** Case `{case}`.\n");
+        let digest = format!("sha256:{}", {
+            use sha2::Digest as _;
+            format!("{:x}", sha2::Sha256::digest(text.as_bytes()))
+        });
+        let command = json!({
+            "schema_version": "inv.command.v1", "actor": ACTOR, "command_id": key,
+            "case_id": case, "preconditions": [],
+            "operations": [{"op": "report.submit", "payload": {
+                "report_ref": null, "audience": "internal", "stance": "draft",
+                "text": text, "digest": digest,
+                "snapshot": shown["snapshot"]["sequence"], "verdict": "pass",
+                "cited_refs": [], "warnings": [],
+            }}],
+        });
+        let mut args = vec!["--workspace", workspace.to_str().unwrap()];
+        args.extend(["record", "--input", "-"]);
+        run_with(cwd, &args, Some(&command.to_string()))
+    };
+    let before = tree(&workspace);
+    let (exit, refused) = submit("report-at-format-1");
+    assert_ne!(exit, 0, "{refused}");
+    let message = refused["error"]["message"].as_str().unwrap();
+    assert!(
+        message.starts_with("MIGRATION_REQUIRED:") && message.contains("format 2"),
+        "{message}"
+    );
+    assert!(refused.to_string().contains("migrate"), "{refused}");
+    assert_unchanged(
+        &before,
+        &tree(&workspace),
+        "a refused report changed a file",
+    );
+
+    // The real migration: a dry run, then apply its plan.
+    let (exit, plan) = run(cwd, &workspace, &["workspace", "migrate"]);
+    assert_eq!(exit, 0, "{plan}");
+    assert_eq!(plan["status"], "migration_available", "{plan}");
+    let plan_id = plan["plan_id"].as_str().unwrap().to_owned();
+    let original = canonical(&workspace);
+    let (exit, applied) = run(
+        cwd,
+        &workspace,
+        &["workspace", "migrate", "--apply", "--plan", &plan_id],
+    );
+    assert_eq!(exit, 0, "{applied}");
+    assert_eq!(marker_format(&workspace), current_format());
+    let mut migrated = canonical(&workspace);
+    migrated.remove("state/workspace.json");
+    let mut expected = original;
+    expected.remove("state/workspace.json");
+    assert_eq!(migrated, expected, "only the marker changed");
+
+    let (exit, recorded) = submit("report-at-format-2");
+    assert_eq!(exit, 0, "{recorded}");
+    assert!(
+        recorded["created"][0]["id"]
+            .as_str()
+            .unwrap()
+            .starts_with("rpt-"),
+        "{recorded}"
+    );
+
+    // A program that understands only format 1 refuses to write it, and,
+    // since format 2 is needed to read it, to read it too.
+    let format = WorkspaceFormat::INITIAL;
+    let refusal = format
+        .write_refusal(1, None)
+        .expect("an older program refuses writes");
+    assert_eq!(refusal.code, "WORKSPACE_FORMAT_NEWER");
+    assert!(refusal.message.contains("format 2"), "{}", refusal.message);
+    assert_eq!(format.read_requires, 2);
+    assert_eq!(format.write_refusal(2, None), None);
 }

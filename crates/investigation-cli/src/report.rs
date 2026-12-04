@@ -54,8 +54,9 @@ pub(crate) enum KindArg {
     Decision,
 }
 
-/// `report draft` (bn-2u2h) and `report check` (bn-1fr8); `report` alone
-/// prints the generated report.
+/// `report draft` (bn-2u2h), `report check` (bn-1fr8), `report submit` and
+/// `report request-review` (bn-2gmb); `report` alone prints the generated
+/// report.
 #[derive(clap::Subcommand)]
 pub(crate) enum Command {
     /// Print the material of a report you write: status, answers, quotes, rivals, caveats and slots.
@@ -64,6 +65,12 @@ pub(crate) enum Command {
     /// Check a report you wrote against the case: citations, quotes, status, answers and rivals.
     #[command(after_help = crate::report_check::AFTER_HELP)]
     Check(crate::report_check::Args),
+    /// Record a report the check passes as the case's report for the audience; a new submit is a new revision.
+    #[command(after_help = crate::report_submit::SUBMIT_AFTER_HELP)]
+    Submit(crate::report_submit::SubmitArgs),
+    /// Ask for a review of a submitted report.
+    #[command(after_help = crate::report_submit::REQUEST_REVIEW_AFTER_HELP)]
+    RequestReview(crate::report_submit::RequestReviewArgs),
 }
 
 #[derive(clap::Args)]
@@ -196,6 +203,12 @@ pub(crate) fn run(
     match args.command {
         Some(Command::Check(check)) => return crate::report_check::run(store, global, check),
         Some(Command::Draft(draft)) => return crate::report_draft::run(store, global, draft),
+        Some(Command::Submit(submit)) => {
+            return crate::report_submit::submit(store, global, submit);
+        }
+        Some(Command::RequestReview(request)) => {
+            return crate::report_submit::request_review(store, global, request);
+        }
         None => {}
     }
     let case = select_case(store, global.case.as_deref())?;

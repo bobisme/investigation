@@ -27,6 +27,9 @@ pub(crate) const LISTED: &[(&str, Kind, &str)] = &[
     ("decision", Kind::Decision, "decisions"),
     ("question", Kind::Question, "questions"),
     ("objection", Kind::Objection, "objections"),
+    // Written reports (bn-2gmb): `report` is a derived command, and
+    // `augment` adds this leaf to it.
+    ("report", Kind::Report, "reports"),
 ];
 
 /// The body fields a line shows beside the ID, when they hold a string.

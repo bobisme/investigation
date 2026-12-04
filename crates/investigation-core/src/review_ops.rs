@@ -65,6 +65,17 @@ const SUBJECTS: &[Kind] = &[
     Kind::Hypothesis,
     Kind::Comparison,
 ];
+/// What an objection may dispute: a review subject, or a written report
+/// (ADR 0035 item 7), which a new submit answers.
+const OBJECTION_SUBJECTS: &[Kind] = &[
+    Kind::Case,
+    Kind::Question,
+    Kind::Conclusion,
+    Kind::Decision,
+    Kind::Hypothesis,
+    Kind::Comparison,
+    Kind::Report,
+];
 
 /// The review body stores exact references and attributed review statements.
 /// Memberships are computed at acceptance, including empty scoped sets.
@@ -1417,6 +1428,18 @@ fn review_argv(id: Id) -> Vec<String> {
 /// or Decision. A `review.submit` refusal names this read instead of copying
 /// its values into `expected` (ADR 0018).
 fn packet_argv(id: Id) -> Vec<String> {
+    // A written report has no blinded packet: its review basis is on `show`.
+    if id.kind() == Kind::Report {
+        return vec![
+            PROGRAM_NAME.into(),
+            "show".into(),
+            id.to_string(),
+            "--depth".into(),
+            "full".into(),
+            "--format".into(),
+            "json".into(),
+        ];
+    }
     vec![
         PROGRAM_NAME.into(),
         "review".into(),
@@ -1727,7 +1750,12 @@ fn review_submit(payload: ReviewSubmit, ctx: &mut OperationContext<'_>) -> Resul
             let subject_ref = resolve(
                 ctx,
                 &subject_ref,
-                &[Kind::Conclusion, Kind::Decision, Kind::Comparison],
+                &[
+                    Kind::Conclusion,
+                    Kind::Decision,
+                    Kind::Comparison,
+                    Kind::Report,
+                ],
                 "/subject_ref",
             )?;
             let supersedes = superseded_reviews(ctx, &supersedes, subject_ref.id)?;
@@ -1746,9 +1774,9 @@ fn review_submit(payload: ReviewSubmit, ctx: &mut OperationContext<'_>) -> Resul
                 // produces, so the refusal names the read (ADR 0018).
                 return Err(gate(
                     "/basis_digest",
-                    "The declared review basis differs from this exact claim or decision. Read \
-                     review_basis with review-packet (or show --depth full for a Conclusion or \
-                     Decision) and cite its basis_digest and read_set.",
+                    "The declared review basis differs from this exact claim, decision or \
+                     report. Read review_basis with review-packet (or show --depth full for a \
+                     Conclusion, Decision or Report) and cite its basis_digest and read_set.",
                 )
                 .with_argv(packet_argv(subject_ref.id)));
             }
@@ -2261,7 +2289,12 @@ fn conclusion_disposition(
 }
 
 fn objection_raise(payload: ObjectionRaise, ctx: &mut OperationContext<'_>) -> Result<(), Failure> {
-    let subject_ref = resolve(ctx, &payload.subject_ref, SUBJECTS, "/subject_ref")?;
+    let subject_ref = resolve(
+        ctx,
+        &payload.subject_ref,
+        OBJECTION_SUBJECTS,
+        "/subject_ref",
+    )?;
     let case = ctx.case_id().ok_or_else(integrity)?;
     current(ctx.state(), case, subject_ref, "/subject_ref")?;
     let review_ref = payload

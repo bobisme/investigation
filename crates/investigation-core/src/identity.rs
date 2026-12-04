@@ -27,7 +27,7 @@ pub const MAX_HASH_LEN: usize = 12;
 const ADAPTIVE_MAX_HASH_LEN: usize = 8;
 
 /// The published pattern of every ID.
-pub const ID_PATTERN: &str = "^(case|q|src|art|obs|hyp|asm|opt|crit|cmp|assess|concl|dec|rev|obj|ann|retro|inq|run|tx|handle|checkpoint|import|ws)-[0-9a-z]{3,12}$";
+pub const ID_PATTERN: &str = "^(case|q|src|art|obs|hyp|asm|opt|crit|cmp|assess|concl|dec|rev|obj|ann|retro|inq|run|rpt|tx|handle|checkpoint|import|ws)-[0-9a-z]{3,12}$";
 
 impl schemars::JsonSchema for Id {
     fn schema_name() -> std::borrow::Cow<'static, str> {
@@ -60,6 +60,8 @@ pub enum Kind {
     Retrospective,
     Inquiry,
     Run,
+    /// A report the agent wrote and `report check` passed (ADR 0035, bn-2gmb).
+    Report,
     Transaction,
     Handle,
     Checkpoint,
@@ -87,6 +89,7 @@ impl Kind {
         Self::Retrospective,
         Self::Inquiry,
         Self::Run,
+        Self::Report,
         Self::Transaction,
         Self::Handle,
         Self::Checkpoint,
@@ -114,6 +117,7 @@ impl Kind {
             Self::Retrospective => "retro",
             Self::Inquiry => "inq",
             Self::Run => "run",
+            Self::Report => "rpt",
             Self::Transaction => "tx",
             Self::Handle => "handle",
             Self::Checkpoint => "checkpoint",

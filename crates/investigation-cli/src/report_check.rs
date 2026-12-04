@@ -707,7 +707,47 @@ fn lines_label(start: u64, end: u64) -> String {
 }
 
 pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Output, Failure> {
-    let bytes = fs::read(&args.file).map_err(|error| {
+    evaluate(store, global, &args.file, args.audience, &args.snapshot).map(|(output, _)| output)
+}
+
+/// What a passing check found, for `report submit` to record (bn-2gmb).
+pub(crate) struct Passed {
+    /// The report, byte for byte.
+    pub(crate) text: String,
+    pub(crate) case: Id,
+    /// The journal sequence the check read.
+    pub(crate) snapshot: u64,
+    pub(crate) audience: investigation_render::Audience,
+    /// The status line says "Final.".
+    pub(crate) final_: bool,
+    /// Every cited record but the case, at the revision the check read.
+    pub(crate) cited: Vec<investigation_core::command::RevisionRef>,
+    /// Each warning with its report line.
+    pub(crate) warnings: Vec<(Option<usize>, String)>,
+    /// The case argv prefix the check used.
+    pub(crate) prefix: Vec<String>,
+}
+
+/// Run the check. The output is what `report check` prints; `Passed` is
+/// there exactly when the check passed.
+pub(crate) fn evaluate(
+    store: &mut Store,
+    global: &Global,
+    file: &std::path::Path,
+    audience: AudienceArg,
+    snapshot: &SnapshotArgs,
+) -> Result<(Output, Option<Passed>), Failure> {
+    struct Args<'a> {
+        file: &'a std::path::Path,
+        audience: AudienceArg,
+        snapshot: &'a SnapshotArgs,
+    }
+    let args = Args {
+        file,
+        audience,
+        snapshot,
+    };
+    let bytes = fs::read(args.file).map_err(|error| {
         let mut failure = Failure::new(
             ErrorCode::InvalidInput,
             format!("Could not read the report file: {error}"),
@@ -745,6 +785,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     let policy = strict_policy(audience);
     let report = Report::parse(&text);
     let file_name = args.file.to_string_lossy().into_owned();
+    let report_text = text.clone();
 
     let argv = |words: &[&str]| -> Vec<String> {
         let mut argv = prefix.clone();
@@ -1568,8 +1609,16 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
             let _ = writeln!(text, "  {label:<9} {at}{}", warning.message);
         }
         let _ = writeln!(text, "  not checked: {NOT_CHECKED}");
-        // The next step names only what exists: the record companion of
-        // ADR 0035 item 1, which goes with the report (bn-2u2h).
+        // The next steps name only what exists: record the report
+        // (bn-2gmb), then the record companion of ADR 0035 item 1, which
+        // goes with it (bn-2u2h).
+        let submit = argv(&[
+            "report",
+            "submit",
+            &file_name,
+            "--audience",
+            audience.as_str(),
+        ]);
         let export = argv(&[
             "export",
             "--kind",
@@ -1579,12 +1628,38 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         ]);
         let _ = write!(
             text,
-            "next: hand over the report with the full case: {}",
+            "next: record it: {}; hand over the full case beside it: {}",
+            shown(&submit),
             shown(&export)
         );
         let mut output = Output::success("report_check", value, text);
-        output.set_field("next", json!([{"kind": "local_read", "argv": export}]));
-        return Ok(output);
+        output.set_field(
+            "next",
+            json!([
+                {"kind": "local_write", "argv": submit},
+                {"kind": "local_read", "argv": export},
+            ]),
+        );
+        let cited = seen
+            .iter()
+            .filter_map(|id| of_case(id))
+            .filter(|record| record.header.id.kind() != Kind::Case)
+            .map(Record::reference)
+            .collect();
+        let passed = Passed {
+            text: report_text,
+            case,
+            snapshot: head.sequence,
+            audience,
+            final_: report.status().is_some_and(|(_, final_)| final_),
+            cited,
+            warnings: warnings
+                .iter()
+                .map(|warning| (warning.line, warning.message.clone()))
+                .collect(),
+            prefix,
+        };
+        return Ok((output, Some(passed)));
     }
     let _ = writeln!(
         text,
@@ -1618,7 +1693,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     )
     .at("FILE");
     failure.error.actual = Some(value);
-    Ok(Output::refusal_with_text(failure, text))
+    Ok((Output::refusal_with_text(failure, text), None))
 }
 
 /// `1 problem`, `4 problems`.

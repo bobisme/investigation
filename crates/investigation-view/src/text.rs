@@ -7,7 +7,7 @@ fn word_char(character: char) -> bool {
 }
 
 /// The record ID prefixes (ADR 0026; `Kind::prefix` in investigation-core).
-const PREFIXES: [&str; 24] = [
+const PREFIXES: [&str; 25] = [
     "case",
     "q",
     "src",
@@ -27,6 +27,7 @@ const PREFIXES: [&str; 24] = [
     "retro",
     "inq",
     "run",
+    "rpt",
     "tx",
     "handle",
     "checkpoint",

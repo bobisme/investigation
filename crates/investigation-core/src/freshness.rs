@@ -86,7 +86,15 @@ use crate::{
 /// `evidence_refs` edge, so retracting or superseding such an assessment makes
 /// the disposed hypothesis `needs_review`. A reopening's `reopened_from` is a
 /// lifecycle field, like the disposition it follows.
-pub const FRESHNESS_RULES_VERSION: u32 = 12;
+/// Version 13 (bn-2gmb, ADR 0035 item 6) judges a written Report. It stales
+/// nothing: no record inherits through it, and only its own reviews and
+/// objections name it. Its `cited_refs` are change-only edges, so a cited
+/// record changed in substance makes it `needs_review`. Any Conclusion or
+/// Hypothesis of the case whose current revision was accepted after the
+/// report's `snapshot`, cited or not, does too
+/// ([`Trigger::ChangedAfterReport`]): the report's account of the answers and
+/// the rivals no longer matches the case.
+pub const FRESHNESS_RULES_VERSION: u32 = 13;
 
 /// Change-only fields naming what a record judges or predicts about: ending
 /// the named record does not make the judgment `needs_review`.
@@ -209,6 +217,10 @@ pub enum Trigger {
     /// contradicts a hypothesis it confirms or supports a rival it rules out.
     /// The cause is the assessment (rules version 11).
     ContraryAssessment,
+    /// A conclusion or hypothesis of the case changed after the snapshot a
+    /// written report was checked at. The cause is that record (rules
+    /// version 13).
+    ChangedAfterReport,
     /// A blindspot review read a structural audit whose check set differs
     /// from the registered one. The cause is the review itself.
     CheckSetChanged,
@@ -738,6 +750,12 @@ pub fn dependency_edges(record: &Record) -> Result<Vec<DependencyEdge>, Failure>
             out.add(body, "case_ref", "case_ref", ChangeOnly)?;
             out.add(body, "read_set", "read_set", Inherit)?;
         }
+        // What a report cites, as an account of the case: the records'
+        // own changes, not their bases (rules version 13).
+        Kind::Report => {
+            out.closure = false;
+            out.add(body, "cited_refs", "cited_refs", ChangeOnly)?;
+        }
         Kind::Question => {
             out.closure = false;
             out.add(body, "parent", "parent", ChangeOnly)?;
@@ -936,7 +954,7 @@ fn lifecycle_fields(kind: Kind) -> &'static [&'static str] {
             "closure",
             "transition_reason",
         ],
-        Kind::Review | Kind::Annotation => &["status"],
+        Kind::Review | Kind::Annotation | Kind::Report => &["status"],
         Kind::Retrospective => &["status", "successor_ref", "superseded_reason"],
         _ => &[],
     }
@@ -1085,6 +1103,40 @@ fn contrary_assessments(state: &State, case: Id, record: &Record) -> Vec<Freshne
         }
     }
     reasons
+}
+
+/// Conclusions and hypotheses of the case whose current revision was accepted
+/// after a Report's snapshot (rules version 13). Each is a reason of its own,
+/// with the report as the step, so the reader sees what changed.
+fn changed_after_report(state: &State, case: Id, record: &Record) -> Vec<FreshnessReason> {
+    if record.header.id.kind() != Kind::Report {
+        return Vec::new();
+    }
+    let Some(snapshot) = crate::report_ops::snapshot_of(&record.body) else {
+        return vec![FreshnessReason::local(
+            Trigger::UnreadableBasis,
+            record.reference(),
+            Vec::new(),
+        )];
+    };
+    state
+        .records_of_kind(Kind::Conclusion)
+        .chain(state.records_of_kind(Kind::Hypothesis))
+        .filter(|changed| {
+            changed.header.case_id == case && changed.header.acceptance_sequence > snapshot
+        })
+        .map(|changed| {
+            FreshnessReason::local(
+                Trigger::ChangedAfterReport,
+                changed.reference(),
+                vec![DependencyStep {
+                    record: record.header.id,
+                    field: "snapshot".to_owned(),
+                    cites: changed.reference(),
+                }],
+            )
+        })
+        .collect()
 }
 
 /// An edge by which a record addresses a Question: a hypothesis, inquiry,
@@ -1600,6 +1652,7 @@ impl Node {
         }
         local.extend(review_basis(state, case, record));
         local.extend(contrary_assessments(state, case, record));
+        local.extend(changed_after_report(state, case, record));
         if crate::blindspot_review::check_set_changed(record) {
             local.push(FreshnessReason::local(
                 Trigger::CheckSetChanged,
@@ -1898,10 +1951,12 @@ impl FreshnessIndex {
         {
             dirty.extend(self.dependents(record.header.id).collect::<Vec<_>>());
         }
+        // A report reads every conclusion and hypothesis of the case at its
+        // snapshot (rules version 13).
         dirty.extend(
             self.nodes
                 .keys()
-                .filter(|id| id.kind() == Kind::Review)
+                .filter(|id| matches!(id.kind(), Kind::Review | Kind::Report))
                 .copied(),
         );
         let mut seeds = changed;

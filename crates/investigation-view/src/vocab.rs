@@ -638,6 +638,7 @@ pub(crate) fn kind_name(kind: &str) -> Option<&'static str> {
         "cmp" => "Comparison",
         "crit" => "Criterion",
         "asm" => "Assumption",
+        "rpt" => "Report",
         "obj" => "Objection",
         _ => return None,
     })
@@ -697,6 +698,7 @@ pub(crate) const FIELD_PHRASE: &[(&str, &str)] = &[
         "places it in a coverage cell",
     ),
     ("comparison_refs", "weighs this comparison"),
+    ("cited_refs", "cites it in the written report"),
     (
         "acceptance_challenges.uncertain_comparisons",
         "was accepted although this is uncertain",
@@ -1134,6 +1136,11 @@ const PHRASES: &[(Of, &str, &str)] = &[
         Of::Trigger,
         "contrary_assessment",
         "was recorded later and weighs against what the answer confirms or rules out",
+    ),
+    (
+        Of::Trigger,
+        "changed_after_report",
+        "changed after the report was checked",
     ),
     (
         Of::Trigger,

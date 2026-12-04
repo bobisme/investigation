@@ -255,9 +255,71 @@ pub(crate) fn run(
             Some((reference.id.to_string(), crate::views::record_title(record)))
         })
         .collect();
+    if let Some(step) = report_step(&replay.state, case_id, &case_argv) {
+        value["report_step"] = step;
+    }
     let text = render_text(&value, &response, &titles);
     investigation_store::store::free_later(inventory);
     Ok(Output::new(value, text))
+}
+
+/// The report step after close (ADR 0035 item 6, bn-2gmb): on a closed case
+/// with no current written report, write one, check it and submit it. A
+/// report that needs review is named with why. `None` on an open or paused
+/// case, or when a report is current.
+fn report_step(
+    state: &investigation_core::state::State,
+    case_id: investigation_core::identity::Id,
+    case_argv: &[String],
+) -> Option<Value> {
+    let closed = state
+        .current(case_id)
+        .is_some_and(|case| case.body["lifecycle"] == "closed");
+    if !closed {
+        return None;
+    }
+    let index = investigation_core::freshness::FreshnessIndex::build(state, case_id);
+    let reports: Vec<_> = investigation_core::report_ops::reports(state, case_id).collect();
+    if reports
+        .iter()
+        .any(|report| !index.assess(state, report).needs_review())
+    {
+        return None;
+    }
+    let stale: Vec<Value> = reports
+        .iter()
+        .map(|report| {
+            let freshness = index.assess(state, report);
+            json!({
+                "report_ref": report.reference(),
+                "freshness": freshness.label(),
+                "reasons": freshness
+                    .reasons
+                    .iter()
+                    .map(|reason| reason.describe())
+                    .collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    let with = |words: &[&str]| {
+        let mut argv = case_argv.to_vec();
+        argv.extend(words.iter().map(|word| (*word).to_owned()));
+        argv
+    };
+    let reason = if stale.is_empty() {
+        "The case is closed and has no written report. Write one for the person you answer to, check it and submit it (ADR 0035)."
+    } else {
+        "The case is closed and its written report needs review: the case changed after it was checked. Check it again and submit a new revision."
+    };
+    Some(json!({
+        "reason": reason,
+        "reports": stale,
+        "steps": [
+            {"step": "draft", "purpose": "Print the outline: save it as report.md and write each slot in your own words.", "argv": with(&["report", "draft"])},
+            {"step": "check", "purpose": "Check the report against the case.", "argv": with(&["report", "check", "report.md"])},
+            {"step": "submit", "purpose": "Record it as the case's report.", "argv": with(&["report", "submit", "report.md"])},
+        ],
+    }))
 }
 
 /// A finishing command in full: the program, workspace and case, then its
@@ -472,6 +534,41 @@ fn render_text(
             .map(|recommendation| recommendation.gap_id.as_str())
             .collect();
         text.push_str(&finishing_text(finishing, &value["finishing"], &shown));
+    }
+    if let Some(reason) = value["report_step"]["reason"].as_str() {
+        text.push_str(&format!("Report: {reason}\n"));
+        for report in value["report_step"]["reports"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            let reasons: Vec<&str> = report["reasons"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .take(3)
+                .collect();
+            text.push_str(&format!(
+                "   {} is {}: {}\n",
+                report["report_ref"]["id"].as_str().unwrap_or_default(),
+                report["freshness"].as_str().unwrap_or_default(),
+                reasons.join("; ")
+            ));
+        }
+        for (index, step) in value["report_step"]["steps"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .enumerate()
+        {
+            text.push_str(&format!(
+                "   {}. {}  {}\n",
+                index + 1,
+                argv_text(&step["argv"]).unwrap_or_default(),
+                step["purpose"].as_str().unwrap_or_default()
+            ));
+        }
     }
     text.push_str(&format!(
         "Counts: source {}, external {}, quality-blocked {}, stale {}, deferred {}\n",

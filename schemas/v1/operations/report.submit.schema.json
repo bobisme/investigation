@@ -1,0 +1,169 @@
+{
+  "$defs": {
+    "ClassificationLevel": {
+      "enum": [
+        "public",
+        "internal",
+        "restricted"
+      ],
+      "type": "string"
+    },
+    "ClientRef": {
+      "additionalProperties": false,
+      "description": "An alias of a record created by an earlier operation in this transaction.",
+      "properties": {
+        "client_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "client_ref"
+      ],
+      "type": "object"
+    },
+    "Digest": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "Id": {
+      "pattern": "^(case|q|src|art|obs|hyp|asm|opt|crit|cmp|assess|concl|dec|rev|obj|ann|retro|inq|run|rpt|tx|handle|checkpoint|import|ws)-[0-9a-z]{3,12}$",
+      "type": "string"
+    },
+    "Reference": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RevisionRef"
+        },
+        {
+          "$ref": "#/$defs/ClientRef"
+        }
+      ]
+    },
+    "ReportStance": {
+      "description": "What the report's status line says.",
+      "enum": [
+        "final",
+        "draft"
+      ],
+      "type": "string"
+    },
+    "ReportVerdict": {
+      "description": "The check's result for a report it let through.",
+      "enum": [
+        "pass",
+        "pass_with_warnings"
+      ],
+      "type": "string"
+    },
+    "ReportWarning": {
+      "additionalProperties": false,
+      "description": "One warning of the check, kept with the report for its reviewer.",
+      "properties": {
+        "line": {
+          "description": "The report line, when the warning has one.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "warning": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "warning"
+      ],
+      "type": "object"
+    },
+    "RevisionRef": {
+      "additionalProperties": false,
+      "description": "An exact revision already issued by the store.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "revision": {
+          "format": "uint64",
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "revision"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "urn:investigation:schema:v1:operation:report.submit",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "audience": {
+      "$ref": "#/$defs/ClassificationLevel"
+    },
+    "change_reason": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "cited_refs": {
+      "items": {
+        "$ref": "#/$defs/Reference"
+      },
+      "type": "array"
+    },
+    "digest": {
+      "$ref": "#/$defs/Digest"
+    },
+    "report_ref": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Reference"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The current revision of this audience's report, to submit a new\nrevision of it; null for the case's first report for the audience."
+    },
+    "snapshot": {
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "stance": {
+      "$ref": "#/$defs/ReportStance"
+    },
+    "text": {
+      "type": "string"
+    },
+    "verdict": {
+      "$ref": "#/$defs/ReportVerdict"
+    },
+    "warnings": {
+      "items": {
+        "$ref": "#/$defs/ReportWarning"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "audience",
+    "stance",
+    "text",
+    "digest",
+    "snapshot",
+    "verdict",
+    "cited_refs",
+    "warnings"
+  ],
+  "title": "ReportSubmit",
+  "type": "object"
+}

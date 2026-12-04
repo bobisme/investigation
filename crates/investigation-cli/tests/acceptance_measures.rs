@@ -457,6 +457,12 @@ const SAME_PATH_AS_FUZZED: &[&str] = &[
     // `select_case` picks from --case, and a line naming another case is
     // refused (bn-2kek).
     "batch",
+    // The case comes from `select_case`, as for the fuzzed noun commands;
+    // `report check` refuses an ID that does not resolve in that case, and
+    // `report.submit` and `report.request_review` refuse a record of
+    // another case (bn-2gmb; tests/report_check.rs).
+    "report submit",
+    "report request-review",
 ];
 
 /// Commands `read_only::EFFECTS` declares able to write.

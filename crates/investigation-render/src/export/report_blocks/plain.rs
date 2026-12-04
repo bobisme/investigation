@@ -743,6 +743,7 @@ mod tests {
             T::BasisExpanded,
             T::RivalReopened,
             T::ContraryAssessment,
+            T::ChangedAfterReport,
             T::CheckSetChanged,
             T::MissingDependency,
             T::CircularBasis,
@@ -768,6 +769,7 @@ mod tests {
                 | T::BasisExpanded
                 | T::RivalReopened
                 | T::ContraryAssessment
+                | T::ChangedAfterReport
                 | T::CheckSetChanged
                 | T::MissingDependency
                 | T::CircularBasis

@@ -45,6 +45,50 @@ impl<F: DurableFs> Store<F> {
         }
     }
 
+    /// Refuse a transaction that writes a report record while the marker
+    /// on disk lets a program before format 2 write the workspace: that
+    /// program cannot read the record (bn-2gmb, ADR 0035). The caller holds
+    /// the coordination lock.
+    pub(super) fn refuse_report_below_format(
+        &self,
+        accepted: &investigation_core::state::AcceptedTransaction,
+    ) -> Result<(), Failure> {
+        if !accepted
+            .records
+            .iter()
+            .any(|record| record.header.id.kind() == investigation_core::identity::Kind::Report)
+        {
+            return Ok(());
+        }
+        let format = self.workspace.current_format().map_err(marker_failure)?;
+        if format.write_requires >= migration::REPORT_FORMAT {
+            return Ok(());
+        }
+        let mut failure = Failure::new(
+            ErrorCode::GateFailed,
+            format!(
+                "MIGRATION_REQUIRED: This workspace is at format {}, and a report record needs \
+                 format {} so that a program before it, which cannot read the record, does not \
+                 write here. Nothing was changed. Run migrate to see the plan, then migrate \
+                 --apply with its plan ID, and submit again.",
+                format.version,
+                migration::REPORT_FORMAT
+            ),
+        );
+        failure.error.expected = Some(json!({
+            "reason": "MIGRATION_REQUIRED",
+            "write_requires": migration::REPORT_FORMAT,
+        }));
+        failure.error.actual = Some(json!({ "format": format }));
+        Err(failure.with_argv(vec![
+            investigation_core::PROGRAM_NAME.to_owned(),
+            "workspace".to_owned(),
+            "migrate".to_owned(),
+            "--format".to_owned(),
+            "json".to_owned(),
+        ]))
+    }
+
     /// The format on disk now and where it stands for this program.
     pub fn format_status(&self) -> Result<(WorkspaceFormat, FormatStatus), Failure> {
         let format = self.workspace.current_format().map_err(marker_failure)?;

@@ -247,6 +247,10 @@ pub(crate) fn basis_fields(
             ],
             &[],
         ),
+        Kind::Report => (
+            crate::report_ops::BASIS_FIELDS,
+            crate::report_ops::LIFECYCLE_FIELDS,
+        ),
         Kind::Objection => (
             &[
                 "subject_ref",
@@ -1058,6 +1062,11 @@ mod tests {
                 Kind::Decision,
                 "DecisionBody",
                 body(schemars::schema_for!(DecisionBody)),
+            ),
+            (
+                Kind::Report,
+                "ReportBody",
+                body(schemars::schema_for!(crate::report_ops::ReportBody)),
             ),
         ];
         for kind in Kind::ALL {

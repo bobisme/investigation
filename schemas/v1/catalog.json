@@ -59,6 +59,8 @@
     "origin.trace": "operations/origin.trace.schema.json",
     "question.create": "operations/question.create.schema.json",
     "question.resolve": "operations/question.resolve.schema.json",
+    "report.request_review": "operations/report.request_review.schema.json",
+    "report.submit": "operations/report.submit.schema.json",
     "retrospective.record": "operations/retrospective.record.schema.json",
     "retrospective.supersede": "operations/retrospective.supersede.schema.json",
     "review.submit": "operations/review.submit.schema.json",
@@ -186,6 +188,8 @@
         "objection.raise",
         "objection.resolve",
         "objection.withdraw",
+        "report.request_review",
+        "report.submit",
         "review.submit"
       ],
       "stage": "review"

@@ -62,6 +62,7 @@ mod parallel;
 pub mod producer_run;
 pub mod receipt_check;
 pub mod replay_seams;
+pub mod report_ops;
 pub mod retention_ops;
 pub mod retrospective;
 pub mod retrospective_digest;

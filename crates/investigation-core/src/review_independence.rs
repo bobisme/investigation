@@ -60,6 +60,7 @@ const SUBJECTS: &[Kind] = &[
     Kind::Decision,
     Kind::Hypothesis,
     Kind::Comparison,
+    Kind::Report,
 ];
 
 /// A declaration as read back: absent from the record, explicitly unknown, or

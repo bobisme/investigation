@@ -331,8 +331,8 @@ fn pkg_cost_sample_passes_with_the_review_caveats_as_warnings() {
         format!("{rev} caveat 4: \"The interval treats"),
         "not checked: whether each sentence says no more than the records it cites.".to_owned(),
         format!(
-            "next: hand over the report with the full case: investigation --workspace {} --case {case} export --kind case-report --audience internal",
-            cwd.join("casework").display()
+            "next: record it: investigation --workspace {ws} --case {case} report submit pkg-cost.md --audience internal; hand over the full case beside it: investigation --workspace {ws} --case {case} export --kind case-report --audience internal",
+            ws = cwd.join("casework").display()
         ),
     ] {
         assert!(stdout.contains(&line), "missing {line:?} in\n{stdout}");
@@ -1148,4 +1148,380 @@ fn the_pkg_cost_draft_filled_with_the_sample_prose_passes() {
     let (code, stdout, stderr) = check(cwd, "report.md", &[]);
     assert_eq!(code, 0, "{stdout}\n{stderr}\n{filled}");
     assert!(stdout.starts_with("report check: pass"), "{stdout}");
+}
+
+/// `report submit FILE` in the case workspace with `extra` flags.
+fn submit(cwd: &Path, file: &str, extra: &[&str]) -> (i32, String, String) {
+    let args = [
+        &[
+            "--workspace",
+            "casework",
+            "--actor",
+            ACTOR,
+            "report",
+            "submit",
+            file,
+        ],
+        extra,
+    ]
+    .concat();
+    run(cwd, &args, None)
+}
+
+/// `show ID --depth full` as JSON.
+fn show(cwd: &Path, id: &str) -> Value {
+    json_as(cwd, ACTOR, &["show", id, "--depth", "full"])
+}
+
+/// The record's freshness label as `show` reports it.
+fn freshness(record: &Value) -> String {
+    record["freshness"]["effective"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no freshness in {record}"))
+        .to_owned()
+}
+
+/// bn-2gmb: the pkg-cost sample is submitted on the closed case and read
+/// back byte for byte, with what the check found; the case stays closed.
+/// A second submit is a new revision of the same record.
+#[test]
+fn a_submitted_report_reads_back_and_a_second_submit_is_a_revision() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pkg_cost_case(cwd);
+    write_sample(cwd, "pkg-cost.md", &ids);
+    let case = &ids["case-2tz"];
+    let text = std::fs::read_to_string(cwd.join("pkg-cost.md")).unwrap();
+
+    let (code, stdout, stderr) = submit(cwd, "pkg-cost.md", &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    assert!(
+        stdout.contains("report submit: recorded rpt-") && stdout.contains("revision 1."),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("audience internal, pass with 4 warnings"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("Final, 13 records cited"), "{stdout}");
+    assert!(stdout.contains("report request-review rpt-"), "{stdout}");
+    let report = stdout
+        .split_whitespace()
+        .find(|word| word.starts_with("rpt-"))
+        .unwrap()
+        .to_owned();
+
+    let shown = show(cwd, &report);
+    let body = &shown["record"]["body"];
+    assert_eq!(body["text"], json!(text), "{shown}");
+    assert_eq!(body["bytes"], json!(text.len()), "{shown}");
+    assert_eq!(body["audience"], "internal", "{shown}");
+    assert_eq!(body["stance"], "final", "{shown}");
+    assert_eq!(body["verdict"], "pass_with_warnings", "{shown}");
+    assert_eq!(body["status"], "submitted", "{shown}");
+    assert_eq!(body["warnings"].as_array().unwrap().len(), 4, "{shown}");
+    assert_eq!(body["cited_refs"].as_array().unwrap().len(), 13, "{shown}");
+    assert!(
+        body["digest"].as_str().unwrap().starts_with("sha256:"),
+        "{shown}"
+    );
+    assert_eq!(freshness(&shown), "current", "{shown}");
+
+    // Submitting did not reopen the case or make its answer need review.
+    let closed = show(cwd, case);
+    assert_eq!(closed["record"]["body"]["lifecycle"], "closed", "{closed}");
+    let answer = show(cwd, &ids["concl-3a4"]);
+    assert_eq!(freshness(&answer), "current", "{answer}");
+
+    // The list read path shows it.
+    let listed = json_as(cwd, ACTOR, &["report", "list"]);
+    assert!(listed.to_string().contains(&report), "{listed}");
+
+    // A new submit is a new revision of the same record.
+    let (code, stdout, stderr) = submit(cwd, "pkg-cost.md", &["--reason", "Resubmitted unchanged"]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    assert!(
+        stdout.contains(&format!("recorded {report} revision 2.")),
+        "{stdout}"
+    );
+    let shown = show(cwd, &report);
+    assert_eq!(
+        shown["record"]["body"]["change_reason"], "Resubmitted unchanged",
+        "{shown}"
+    );
+
+    // Withheld from an audience that may not see it.
+    let (code, stdout, stderr) = run(
+        cwd,
+        &[
+            "--workspace",
+            "casework",
+            "--format",
+            "json",
+            "report",
+            "list",
+        ],
+        None,
+    );
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let (code, stdout, stderr) = submit(cwd, "pkg-cost.md", &["--audience", "public"]);
+    assert_eq!(
+        code, 5,
+        "a public report citing internal records is refused\n{stdout}\n{stderr}"
+    );
+}
+
+/// A report the check refuses is not recorded, with the check's exit code.
+#[test]
+fn submit_refuses_exactly_when_the_check_refuses() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pkg_cost_case(cwd);
+    write_sample(cwd, "pkg-cost.md", &ids);
+    let text = std::fs::read_to_string(cwd.join("pkg-cost.md")).unwrap();
+    std::fs::write(
+        cwd.join("bad.md"),
+        text.replacen("**Final.**", "**Final.** See `obs-zzzzzz`.", 1),
+    )
+    .unwrap();
+    let (check_code, check_out, _) = check(cwd, "bad.md", &[]);
+    assert_eq!(check_code, 5, "{check_out}");
+    let (code, stdout, stderr) = submit(cwd, "bad.md", &[]);
+    assert_eq!(code, 5, "{stdout}\n{stderr}");
+    let all = format!("{stdout}{stderr}");
+    assert!(all.contains("nothing recorded"), "{all}");
+    assert!(all.contains("obs-zzzzzz does not resolve"), "{all}");
+    let listed = json_as(cwd, ACTOR, &["report", "list"]);
+    assert!(!listed.to_string().contains("rpt-"), "{listed}");
+}
+
+/// Freshness rule 13: a later correction of a cited observation makes the
+/// report need review, and so does a change to any conclusion or hypothesis;
+/// a new record that changes neither does not.
+#[test]
+fn a_report_needs_review_when_a_cited_record_changes_and_not_for_unrelated_records() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pkg_cost_case(cwd);
+    write_sample(cwd, "pkg-cost.md", &ids);
+    let (code, stdout, stderr) = submit(cwd, "pkg-cost.md", &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let report = stdout
+        .split_whitespace()
+        .find(|word| word.starts_with("rpt-"))
+        .unwrap()
+        .to_owned();
+
+    // An unrelated record: a note on the case.
+    json_as(
+        cwd,
+        ACTOR,
+        &[
+            "note",
+            "add",
+            "Shared the report with the team.",
+            "--on",
+            &ids["case-2tz"],
+        ],
+    );
+    let shown = show(cwd, &report);
+    assert_eq!(freshness(&shown), "current", "{shown}");
+
+    // A new hypothesis, which the report does not cite: the account of the
+    // rivals no longer matches the case (rules version 13).
+    let added = json_as(
+        cwd,
+        ACTOR,
+        &["hypothesis", "add", "The cache was cold in the first trial"],
+    );
+    let hypothesis = added["created"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|change| change["id"].as_str())
+        .find(|id| id.starts_with("hyp-"))
+        .unwrap()
+        .to_owned();
+    let shown = show(cwd, &report);
+    assert_eq!(freshness(&shown), "needs_review", "{shown}");
+    let reasons = shown["freshness"]["reasons"].to_string();
+    assert!(
+        reasons.contains("changed_after_report") && reasons.contains(&hypothesis),
+        "{hypothesis}: {reasons}"
+    );
+
+    // A correction of a cited observation.
+    let observation = &ids["obs-1uh"];
+    json_as(
+        cwd,
+        ACTOR,
+        &[
+            "observation",
+            "correct",
+            observation,
+            "Input per call fell by 8.6%, mixing phases",
+            "--reason",
+            "Name the size and the mixing",
+        ],
+    );
+    let shown = show(cwd, &report);
+    assert_eq!(freshness(&shown), "needs_review", "{shown}");
+    let reasons = shown["freshness"]["reasons"].to_string();
+    assert!(
+        reasons.contains("material_revision") && reasons.contains(observation.as_str()),
+        "the reason names the observation\n{reasons}"
+    );
+    let (code, stdout, stderr) = run(
+        cwd,
+        &[
+            "--workspace",
+            "casework",
+            "--actor",
+            ACTOR,
+            "report",
+            "request-review",
+            &report,
+        ],
+        None,
+    );
+    assert_eq!(
+        code, 5,
+        "a stale report is not sent to review\n{stdout}\n{stderr}"
+    );
+}
+
+/// A review of the report: request-review, an objection, a new submit that
+/// answers it, and a supporting review that resolves it.
+#[test]
+fn a_report_is_reviewed_and_an_objection_is_answered_by_a_new_submit() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pkg_cost_case(cwd);
+    write_sample(cwd, "pkg-cost.md", &ids);
+    let (code, stdout, stderr) = submit(cwd, "pkg-cost.md", &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let report = stdout
+        .split_whitespace()
+        .find(|word| word.starts_with("rpt-"))
+        .unwrap()
+        .to_owned();
+    let requested = json_as(cwd, ACTOR, &["report", "request-review", &report]);
+    assert_eq!(
+        requested["result"], "report_review_requested",
+        "{requested}"
+    );
+    assert_eq!(
+        show(cwd, &report)["record"]["body"]["status"],
+        "review_ready"
+    );
+
+    let objection = created(&json_as(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "raise",
+            &report,
+            "Finding 1 says the test cannot tell without naming the interval",
+            "--scope",
+            "Finding 1",
+            "--severity",
+            "material",
+            "--would-settle",
+            "The interval named in finding 1",
+        ],
+    ));
+    // A supporting review that does not answer the objection is refused.
+    let review = |answers: bool| {
+        let mut args = vec![
+            "--workspace",
+            "casework",
+            "--actor",
+            REVIEWER,
+            "review",
+            "submit",
+            report.as_str(),
+            "--verdict",
+            "supports",
+            "--method",
+            "Read each sentence against the records it cites",
+            "--isolation",
+            "fresh_context_unblinded",
+        ];
+        if answers {
+            args.extend(["--answers", objection.as_str()]);
+        }
+        run(cwd, &args, None)
+    };
+    let (code, stdout, stderr) = review(false);
+    assert_ne!(code, 0, "{stdout}\n{stderr}");
+
+    // The new submit answers it; the supporting review resolves it.
+    let text = std::fs::read_to_string(cwd.join("pkg-cost.md")).unwrap();
+    std::fs::write(
+        cwd.join("pkg-cost.md"),
+        format!("{text}\nThe interval is -39% to +70%.\n"),
+    )
+    .unwrap();
+    let (code, stdout, stderr) = submit(
+        cwd,
+        "pkg-cost.md",
+        &[
+            "--reason",
+            &format!("Answers {objection}: the interval is named"),
+        ],
+    );
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    assert!(
+        stdout.contains(&format!("open objection on {report}: {objection}")),
+        "{stdout}"
+    );
+    let (code, stdout, stderr) = review(true);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let settled = show(cwd, &objection);
+    assert_eq!(settled["record"]["body"]["status"], "resolved", "{settled}");
+    let shown = show(cwd, &report);
+    assert_eq!(freshness(&shown), "current", "{shown}");
+}
+
+/// `next` on a closed case with no current report gives the report step:
+/// draft, check, submit. A submitted report ends it.
+#[test]
+fn next_after_close_gives_the_report_step_until_a_report_is_submitted() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pkg_cost_case(cwd);
+    write_sample(cwd, "pkg-cost.md", &ids);
+    let next = |cwd: &Path| {
+        let (code, stdout, stderr) = run(cwd, &["--workspace", "casework", "next"], None);
+        assert_eq!(code, 0, "{stdout}\n{stderr}");
+        stdout
+    };
+    let before = next(cwd);
+    assert!(
+        before.contains("Report: The case is closed and has no written report."),
+        "{before}"
+    );
+    for words in [
+        "report draft",
+        "report check report.md",
+        "report submit report.md",
+    ] {
+        assert!(before.contains(words), "missing {words:?} in\n{before}");
+    }
+    let value = json_as(cwd, ACTOR, &["next"]);
+    let steps = value["report_step"]["steps"].as_array().unwrap();
+    assert_eq!(
+        steps
+            .iter()
+            .map(|step| step["step"].clone())
+            .collect::<Vec<_>>(),
+        vec![json!("draft"), json!("check"), json!("submit")],
+        "{value}"
+    );
+
+    let (code, stdout, stderr) = submit(cwd, "pkg-cost.md", &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let after = next(cwd);
+    assert!(!after.contains("Report:"), "{after}");
 }

@@ -454,7 +454,7 @@ fn review_submit_fills_the_basis_and_the_review_validates() {
             ]
             .map(str::to_owned)
             .to_vec(),
-            "Conclusion or Decision",
+            "Conclusion, Decision or Report",
         ),
         (
             review_args(&["--saw-conclusion", "maybe"]),

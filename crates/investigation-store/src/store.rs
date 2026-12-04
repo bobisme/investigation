@@ -577,6 +577,9 @@ impl<F: DurableFs> Store<F> {
             }
         };
 
+        // A report record needs format 2 (bn-2gmb, ADR 0035): a program
+        // before it cannot read one, so the workspace must say so first.
+        self.refuse_report_below_format(&accepted)?;
         // Exercise the same replay checks before touching canonical bytes.
         let mut projected = original.clone();
         projected.apply(&accepted)?;

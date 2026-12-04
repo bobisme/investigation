@@ -2203,7 +2203,7 @@ const SHORTCUTS: &[ShortcutDescriptor] = &[
     op(
         &["review", "submit"],
         "review.submit",
-        "Record a validation review of a conclusion or decision",
+        "Record a validation review of a conclusion, decision or report",
         REVIEW_SUBMIT_ARGS,
     ),
     op(
@@ -2597,6 +2597,7 @@ pub fn standard_catalog() -> Catalog {
         .chain(crate::evaluate_ops::operations())
         .chain(crate::explain_ops::operations())
         .chain(crate::review_ops::operations())
+        .chain(crate::report_ops::operations())
         .chain(crate::decision_ops::operations())
         .chain(crate::retrospective_ops::operations())
         .chain(crate::lessons_ops::operations())

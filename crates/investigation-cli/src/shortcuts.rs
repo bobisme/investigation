@@ -136,6 +136,13 @@ pub(crate) fn augment(command: Command) -> Command {
             root = root.subcommand(leaves.into_iter().fold(parent, Command::subcommand));
         }
     }
+    // `report list` (bn-2gmb): the written reports, beside the derived
+    // `report` subcommands.
+    if let Some(list) = crate::noun_list::leaf("report")
+        && root.find_subcommand("report").is_some()
+    {
+        root = root.mut_subcommand("report", |report| report.subcommand(list));
+    }
     root
 }
 
@@ -2233,8 +2240,8 @@ fn review_submission(
         .ok_or_else(|| {
             Failure::new(
                 ErrorCode::InvalidInput,
-                "review submit reviews a committed Conclusion or Decision. Commit the subject, \
-                 then submit the review in a later command or batch.",
+                "review submit reviews a committed Conclusion, Decision or Report. Commit the \
+                 subject, then submit the review in a later command or batch.",
             )
             .at("SUBJECT_ID")
         })?;
@@ -2242,7 +2249,7 @@ fn review_submission(
         Failure::new(
             ErrorCode::InvalidInput,
             format!(
-                "review submit reviews a Conclusion or Decision; {} is a {:?}.",
+                "review submit reviews a Conclusion, Decision or Report; {} is a {:?}.",
                 record.header.id,
                 record.header.id.kind()
             ),

@@ -44,6 +44,7 @@ mod read_only;
 mod report;
 mod report_check;
 mod report_draft;
+mod report_submit;
 mod retention;
 mod retrospective;
 mod review_packet;
@@ -206,6 +207,11 @@ const INDEX_WIDTH: usize = 100;
 /// default help does not (neutrality X3, `scripts/check-neutrality.py`).
 const INDEX_NAMES_ONLY: &[&str] = &["Workspace"];
 
+/// Verbs the short root help's index leaves out, each still listed by its
+/// noun's help and by `docs help`: `report`'s line stays one line (bn-2gmb,
+/// the root-help gate on the first 60 lines).
+const INDEX_OMITTED: &[(&str, &str)] = &[("report", "request-review"), ("report", "list")];
+
 /// One entry of the short root help's index: the command, and for a noun
 /// its visible verbs, read from the live tree so the index cannot go stale.
 pub(crate) fn index_entry(root: &clap::Command, heading: &str, name: &str) -> String {
@@ -218,6 +224,7 @@ pub(crate) fn index_entry(root: &clap::Command, heading: &str, name: &str) -> St
             command
                 .get_subcommands()
                 .filter(|verb| !verb.is_hide_set() && verb.get_name() != "help")
+                .filter(|verb| !INDEX_OMITTED.contains(&(name, verb.get_name())))
                 .map(clap::Command::get_name)
                 .collect()
         })
@@ -572,7 +579,7 @@ enum Commands {
     #[command(
         after_help = report::AFTER_HELP,
         args_conflicts_with_subcommands = true,
-        override_usage = "investigation report [OPTIONS] | investigation report draft [OPTIONS] | investigation report check <FILE> [OPTIONS]"
+        override_usage = "investigation report [OPTIONS] | investigation report draft [OPTIONS] | investigation report check <FILE> [OPTIONS] | investigation report submit <FILE> [OPTIONS] | investigation report request-review <REPORT_ID> | investigation report list [OPTIONS]"
     )]
     Report(report::Args),
     /// Open a read-only case viewer in the browser.

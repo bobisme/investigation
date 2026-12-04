@@ -6,7 +6,7 @@ Accepted with W11.15 (bn-10xc); 2026-11-24. Refines plan §3.6 and §10.7, and b
 
 **Problem.** Plan §10.7 asks for migrations that are versioned, reversible through a backup and tested against historical fixtures. It also asks that a newer required version stops writes and that an ordinary read never migrates. Before this change, the on-disk versions were scattered and none of them could stop a write. The marker had a single version, `inv.workspace.v1`. An unknown version refused every command, reads included. Each derived store had its own version: index 5, render manifest v0, renderer v25, `inv.blob-verdict.v1` and the kept-head format. Those stores are rebuilt when their version changes. Nothing recorded which layout a workspace was at, and a newer program had no way to tell an older one to leave its workspace alone.
 
-**No migration is needed today.** Every format written so far is read as it is. Legacy `inv.event.v0-alpha` events are upcast on read. Older indexes, render records, verdicts and kept heads are rebuilt. So this program ships an empty migration registry, and its workspace format is 1. The framework is exercised end to end by a test migration in `crates/investigation-cli/tests/migration.rs`.
+**No migration was needed when this was decided** (format 2 is the first; see the addendum at the end). Every format written so far is read as it is. Legacy `inv.event.v0-alpha` events are upcast on read. Older indexes, render records, verdicts and kept heads are rebuilt. So this program ships an empty migration registry, and its workspace format is 1. The framework is exercised end to end by a test migration in `crates/investigation-cli/tests/migration.rs`.
 
 ## Decision 1: the format lives in the marker, as three numbers
 
@@ -117,3 +117,13 @@ One distinction matters for "`brief` changes no file". Each entry in `cache/blob
 - `check` JSON always carries `format`. Format 1 appears as `{"version": 1, "read_requires": 1, "write_requires": 1}`.
 - `migrate` is a new command (`ReadUnlessFlag(apply)`). With the built-in registry it reports `current`.
 - The first real migration adds itself to `Registry::builtin()` and raises `FORMAT_VERSION`. It needs a new directory in `fixtures/historical/` (recreated then; see the ADR 0026 amendment above) with a workspace from the last release. It must also make `init` write the new format. The full checklist is in the [migration module doc](../../crates/investigation-store/src/migration.rs). A unit test already keeps `FORMAT_VERSION` equal to the builtin registry's latest format.
+
+## Addendum: format 2, report records (bn-2gmb, 2026-12-03)
+
+The first real migration is `0002-report-records` (`ReportRecords` in the [migration module](../../crates/investigation-store/src/migration.rs)), for the written report record of [ADR 0035](0035-the-agent-writes-the-final-report-and-the-tool-checks-it.md) item 6 (`rpt-`). A program before format 2 cannot parse a report record's ID, so reading a workspace that holds one would fail as an integrity error rather than explain itself, and writing it would add records beside ones it cannot read. Format 2 therefore requires format 2 to read and to write (`read_requires` 2, `write_requires` 2): an older program refuses the workspace with `WORKSPACE_FORMAT_NEWER`.
+
+- *Nothing on disk changes.* The migration touches `cache/` only through the orchestrator's index rebuild; `apply` writes nothing. The marker's `format` section is the change.
+- *New workspaces start at format 2.* `init` writes `{"version": 2, "read_requires": 2, "write_requires": 2}` (`WorkspaceFormat::INITIAL`).
+- *A format-1 workspace stays usable.* It is not `required_before_writes`: every write works as before, and `check` reports `MIGRATION_AVAILABLE`. Only a transaction that writes a report record is refused there (`MIGRATION_REQUIRED`, `GATE_FAILED`, with the `workspace migrate` command), so no report record can reach a workspace an older program may still write.
+- *Checklist step 1 did not apply.* No release has been made, so no last-release workspace exists to keep in `fixtures/historical/`. The migration tests run on synthetic workspaces at format 2, one stripped to format 1 for the real migration, and the framework's test migration is now format 3.
+- bn-317n (an older binary's amend silently drops fields it does not know) is the general problem this format avoids for report records; it is not fixed here.

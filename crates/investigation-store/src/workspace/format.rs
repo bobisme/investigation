@@ -5,9 +5,9 @@
 //! The format lives in the workspace marker, `state/workspace.json`, as an
 //! optional `format` section, additive like `demo` and `fork`. A marker
 //! without it is at [`WorkspaceFormat::BASELINE`], format 1, which every
-//! workspace made so far is. Only a migration adds or changes the section
-//! (see [`crate::migration`]); `init` never writes it, so a new workspace
-//! keeps the marker bytes earlier builds wrote.
+//! workspace made before format 2 is. `init` writes the section at the
+//! format this program writes ([`WorkspaceFormat::INITIAL`]); after that only
+//! a migration changes it (see [`crate::migration`]).
 //!
 //! The section carries three numbers, in the way a filesystem carries
 //! compatible, read-only-compatible and incompatible feature sets:
@@ -40,7 +40,7 @@ use super::{GENESIS_FILE, Workspace, WorkspaceError, WorkspaceGenesis, io_at, sy
 /// number of built-in migrations ([`crate::migration::Registry::builtin`]).
 /// Raising it is step 4 of the first-migration checklist in
 /// [`crate::migration`].
-pub const FORMAT_VERSION: u32 = 1;
+pub const FORMAT_VERSION: u32 = 2;
 /// Where a replacement marker is staged before it replaces the marker.
 const STAGED_MARKER: &str = "state/tmp/format-marker";
 /// Longest plan ID or export ID a marker holds.
@@ -139,6 +139,16 @@ impl fmt::Display for FormatRefusal {
 }
 
 impl WorkspaceFormat {
+    /// What `init` writes: the format this program writes, which a program
+    /// must understand to read or write the workspace (format 2 may hold
+    /// report records, bn-2gmb).
+    pub const INITIAL: Self = Self {
+        version: FORMAT_VERSION,
+        read_requires: FORMAT_VERSION,
+        write_requires: FORMAT_VERSION,
+        migrating: None,
+    };
+
     /// Every workspace without a `format` section.
     pub const BASELINE: Self = Self {
         version: 1,

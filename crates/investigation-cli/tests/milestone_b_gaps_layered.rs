@@ -76,7 +76,8 @@ fn is_case_record(kind: Kind) -> bool {
         | Kind::Annotation
         | Kind::Retrospective
         | Kind::Inquiry
-        | Kind::Run => true,
+        | Kind::Run
+        | Kind::Report => true,
         // Journal transactions, capture handles, checkpoints, imports and
         // the workspace are identifiers, not records `show` reads.
         Kind::Transaction | Kind::Handle | Kind::Checkpoint | Kind::Import | Kind::Workspace => {
@@ -415,7 +416,20 @@ fn build() -> Fixture {
     let mut retrospective = example(&root, "retrospective.record");
     retrospective["case_ref"] = exact(&case, 1);
     retrospective["snapshot"] = receipt["snapshot"].clone();
-    fixture.one("retrospective.record", retrospective);
+    let receipt = fixture.record(&case, vec![("retrospective.record", retrospective)]);
+
+    // A written report (bn-2gmb), checked at this snapshot.
+    let text = format!("# Does the queue meet the latency limit?\n\n**Draft.** Case `{case}`.\n");
+    let digest = {
+        use sha2::Digest as _;
+        format!("sha256:{:x}", sha2::Sha256::digest(text.as_bytes()))
+    };
+    fixture.one(
+        "report.submit",
+        json!({"report_ref":null,"audience":"internal","stance":"draft","text":text,
+            "digest":digest,"snapshot":receipt["snapshot"]["sequence"],"verdict":"pass",
+            "cited_refs":[exact(&conclusion, 1)],"warnings":[]}),
+    );
 
     // The restricted Artifact; its text derivative inherits the level.
     let raise = json!({"subject_ref":exact(&fixture.secret_raw, 1),"level":"restricted",

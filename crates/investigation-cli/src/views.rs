@@ -335,7 +335,11 @@ fn withdrawn_since(state: &State, today: &State, references: &[RevisionRef]) -> 
 }
 
 pub fn review_basis(replay: &CaseReplay, record: &Record) -> Option<Value> {
-    if !matches!(record.header.id.kind(), Kind::Conclusion | Kind::Decision) {
+    // A written report is reviewed like an answer (ADR 0035 item 7).
+    if !matches!(
+        record.header.id.kind(),
+        Kind::Conclusion | Kind::Decision | Kind::Report
+    ) {
         return None;
     }
     let basis = || -> Result<Value, investigation_core::wire::Failure> {
@@ -1169,6 +1173,7 @@ fn title_fields(kind: Kind) -> &'static [&'static str] {
         // An annotation, synopsis or note, is titled by its own text.
         Kind::Annotation => &["content.text", "text", "title"],
         Kind::Retrospective => &["title", "summary", "lesson"],
+        Kind::Report => &["title"],
         Kind::Inquiry => &["title", "question", "description"],
         Kind::Run => &["title", "operation", "status"],
         Kind::Transaction => &["title", "command_id", "summary"],
@@ -1245,6 +1250,7 @@ pub(crate) fn record_summary(record: &Record) -> String {
         Kind::Objection => &["statement", "basis", "impact"],
         Kind::Annotation => &["content.text", "text"],
         Kind::Retrospective => &["summary", "lessons", "follow_ups"],
+        Kind::Report => &["title", "stance", "audience", "verdict", "status"],
         Kind::Inquiry => &["question", "method", "predicted_outcomes"],
         Kind::Run => &["operation", "summary", "status"],
         Kind::Transaction => &["command_id", "summary"],
@@ -1768,6 +1774,7 @@ mod tests {
             Kind::Conclusion,
             Kind::Objection,
             Kind::Annotation,
+            Kind::Report,
         ];
         for &kind in Kind::ALL {
             let record = record_of(kind, body_at(title_fields(kind)[0], long));

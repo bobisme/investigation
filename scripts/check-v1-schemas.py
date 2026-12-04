@@ -33,6 +33,8 @@ OPEN_ENUMS = {
 # IDs changed from typed UUIDv7 (`obs_01a2...`) to short terseid IDs (`obs-a7x`) before
 # any v1 release. A pattern may change only from the old ID form to the new one, so no
 # other validation rule of a published ID can drift under this exception.
+# A pattern may also only gain record prefixes (`rpt` for the written report, bn-2gmb,
+# ADR 0035): every ID valid before stays valid ([`added_id_prefixes`]).
 UUIDV7_TAIL = "_[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
 TERSEID_TAIL = "-[0-9a-z]{3,12}$"
 
@@ -42,6 +44,21 @@ def replaced_id_pattern(old, new):
     return (isinstance(old, str) and isinstance(new, str) and old.endswith(UUIDV7_TAIL)
             and new.endswith(TERSEID_TAIL)
             and old.removesuffix(UUIDV7_TAIL) == new.removesuffix(TERSEID_TAIL))
+
+
+def added_id_prefixes(old, new):
+    """Whether `old` -> `new` only adds record prefixes to the ID pattern, as `rpt` does
+    (bn-2gmb, ADR 0035): the same terseid tail, and every old prefix still accepted. Every
+    value the old pattern accepted, the new one accepts."""
+    def prefixes(pattern):
+        if not (isinstance(pattern, str) and pattern.startswith("^(") and pattern.endswith(TERSEID_TAIL)):
+            return None
+        head = pattern.removeprefix("^(").removesuffix(TERSEID_TAIL)
+        if not head.endswith(")"):
+            return None
+        return set(head.removesuffix(")").split("|"))
+    earlier, later = prefixes(old), prefixes(new)
+    return earlier is not None and later is not None and earlier < later
 
 
 class BreakingChange(ValueError):
@@ -78,7 +95,8 @@ def compare_schema(old, new, path):
             require(isinstance(new[key], list) and len(set(map(json.dumps, new[key]))) == len(new[key])
                     and all(value in new[key] for value in old[key]),
                     keyword_path, "removed or duplicated a value of an open enum")
-        elif key == "pattern" and replaced_id_pattern(old[key], new[key]):
+        elif key == "pattern" and (replaced_id_pattern(old[key], new[key])
+                                   or added_id_prefixes(old[key], new[key])):
             pass
         else:
             require(old[key] == new[key], keyword_path, "changed validation rule")

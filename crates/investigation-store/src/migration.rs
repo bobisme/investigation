@@ -29,15 +29,19 @@
 //! changes nothing here; they report a pending migration (`check`,
 //! `doctor`, `migrate` without `--apply`).
 //!
-//! No migration is needed today: every format written since ADR 0026 is
-//! read by the current readers (older indexes are rebuilt), so
-//! [`Registry::builtin`] is empty and [`FORMAT_VERSION`] is 1. The tests
-//! run the whole path with a test migration on synthetic workspaces.
-//! Workspaces from before ADR 0026 hold the old IDs and are not read at
-//! all; no migration covers them.
+//! One migration is built in: [`ReportRecords`], format 2 (bn-2gmb, ADR
+//! 0035). It changes no file. Format 2 says that the workspace may hold
+//! report records (`rpt-`), which a program before format 2 cannot read, so
+//! it requires format 2 to read and to write. New workspaces start at format
+//! 2; a format-1 workspace stays as it is, readable and writable, until it
+//! is migrated, and only a report record needs the migration first. The
+//! tests also run the whole path with test migrations on synthetic
+//! workspaces. Workspaces from before ADR 0026 hold the old IDs and are not
+//! read at all; no migration covers them.
 //!
-//! **Checklist for the first real migration** (ADR 0014). Do all of it in
-//! one change:
+//! **Checklist for a migration** (ADR 0014), written for the first one and
+//! followed by [`ReportRecords`] (step 1 did not apply: no release has been
+//! made, so no last-release workspace exists). Do all of it in one change:
 //!
 //! 1. Before changing any code, create `fixtures/historical/` (ADR 0026
 //!    retired the pre-release one) and add a directory with a workspace
@@ -175,12 +179,48 @@ impl fmt::Debug for Registry {
     }
 }
 
+/// The format that may hold report records (bn-2gmb, ADR 0035).
+pub const REPORT_FORMAT: u32 = 2;
+
+/// Format 2: the workspace may hold report records. Nothing on disk
+/// changes; the orchestrator rebuilds the index and publishes the format,
+/// which requires format 2 to read and to write, so a program before it
+/// refuses the workspace instead of failing on a record ID it cannot parse
+/// or writing beside records it cannot read.
+pub struct ReportRecords;
+
+impl Migration for ReportRecords {
+    fn version(&self) -> u32 {
+        REPORT_FORMAT
+    }
+    fn name(&self) -> &'static str {
+        "0002-report-records"
+    }
+    fn summary(&self) -> &'static str {
+        "Allow report records (rpt-), which programs before format 2 cannot read"
+    }
+    fn touches(&self) -> &'static [Area] {
+        &[Area::Cache]
+    }
+    fn requires(&self) -> (u32, u32) {
+        (REPORT_FORMAT, REPORT_FORMAT)
+    }
+    fn describe(&self, _: &Workspace) -> Result<Vec<String>, MigrationError> {
+        Ok(vec![
+            "No file changes: the index is rebuilt, and the format says that the workspace may \
+             hold report records, so a program before format 2 refuses it."
+                .to_owned(),
+        ])
+    }
+    fn apply(&self, _: &Workspace) -> Result<(), MigrationError> {
+        Ok(())
+    }
+}
+
 impl Registry {
-    /// The migrations this program ships: none today.
+    /// The migrations this program ships.
     pub fn builtin() -> Self {
-        Self {
-            migrations: Vec::new(),
-        }
+        Self::new(vec![Box::new(ReportRecords)]).expect("the builtin registry is in order")
     }
 
     /// A registry of `migrations`, which must be numbered 2, 3, ... in
