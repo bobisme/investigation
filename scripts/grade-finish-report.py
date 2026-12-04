@@ -16,7 +16,8 @@ The notes arm writes the report from its notes (a **Final.** or **Draft.** statu
 Evidence section that cites `file` line N with the quoted lines in a fence, and the alternatives with
 what ruled them out). An answer block is a section headed Answer or Summary, and an Evidence section
 one headed Evidence or Findings, in every arm (bn-3dv5: the written report's names; the generated
-report and the notes arm's prompt use neither Summary nor Findings). (b)-(d) grade whatever report is
+report and the notes arm's prompt use neither Summary nor Findings), with up to three words before the
+name, such as "Decisive evidence" (bn-ady8). (b)-(d) grade whatever report is
 handed over, Draft or Final; (a) alone asks for a final one. Both arms are graded by the same rules
 where the rules apply to both:
 
@@ -40,7 +41,8 @@ where the rules apply to both:
     its lines (a pointer back, "quoted above"); so does a quote the report says is not verified. A
     "quoted above" also holds when a quote of the same document and lines that round-trips appears
     earlier anywhere in the report body, such as under an earlier answer's alternatives (bn-3h96). A whole-file citation with no quote has nothing to round-trip and is counted apart. At
-    least one quoted citation is needed.
+    least one quoted citation is needed. A file name in double quotes (`"source.txt" line 3: "..."`)
+    is not a citation, as `report check` does not read one inside quote marks (bn-ady8).
 (d) rivals: each rival explanation in the key other than those the answer holds is named in a
     paragraph of the report body and stands in the state the key expects of it (`rival_states`,
     below): a `ruled_out` rival is said to be ruled out (ruled out, set aside, rejected, excluded,
@@ -168,6 +170,14 @@ def named_any(heading, names_):
     return any(named(heading, word) for word in names_)
 
 
+def evidence_heading(heading):
+    """An Evidence section's heading: "Evidence", "Findings 2: ...", or one with up to three words before
+    the name, such as "Decisive evidence" or "Key findings" (bn-ady8). A heading that goes on after the
+    name, such as "Evidence that would change the answer", is not one."""
+    return any(re.fullmatch(rf"(?:[\w'-]+\s+){{0,3}}{word}(?:\s+\d+)?(?::.*)?", heading.strip(), re.I)
+               for word in EVIDENCE_SECTIONS)
+
+
 def status_line(report):
     """The first line of the body after the title that is not blank."""
     for line in body_of(report).splitlines():
@@ -226,7 +236,7 @@ def report_citations(report):
     found = []
     inside = None  # the level of the Evidence heading whose section (subsections too) is being read
     for level, heading, text in sections(report):
-        if named_any(heading, EVIDENCE_SECTIONS):
+        if evidence_heading(heading):
             inside = level
         elif inside is not None and level <= inside:
             inside = None

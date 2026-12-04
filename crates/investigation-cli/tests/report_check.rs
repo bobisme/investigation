@@ -1157,6 +1157,75 @@ fn every_line_citation_has_a_quote_the_check_verified() {
     );
 }
 
+/// A source name the case recorded, in quote marks before `line N`, is not a
+/// line citation, so its quote would go unread: the check refuses it, with
+/// the line and the backticked form (bn-ady8). A quoted name the case did
+/// not record is prose.
+#[test]
+fn a_source_name_in_quote_marks_before_its_lines_is_refused() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pool_case(cwd);
+    let [case, h1, h2, c1, v1] = ["case", "h1", "h2", "c1", "v1"].map(|label| ids[label].clone());
+    let report = |body: &str| {
+        format!(
+            "# What held the connection\n\
+             \n\
+             **Draft.** Case `{case}`. Answer `{c1}`, with the caveat: one log of one night.\n\
+             \n\
+             ## Evidence\n\
+             \n\
+             {body}\n\
+             \n\
+             - `{h1}` is confirmed.\n\
+             - `{h2}`, a pool too small, is ruled out.\n\
+             \n\
+             The self-review `{v1}` read the log again.\n"
+        )
+    };
+
+    let other = report("Our \"notes.txt\" line 2: \"look at the pool\".");
+    std::fs::write(cwd.join("other.md"), &other).unwrap();
+    let (code, value) = check_json(cwd, "other.md", &[]);
+    assert_eq!(code, 0, "a name the case did not record is prose: {value}");
+
+    let quoted = report(
+        "\"pool.log\" line 1: \"checkout conn-7 for job 41\"\n\
+         \n\
+         The pool then gave up, \u{201c}pool.log\u{201d} lines 2\u{2013}3.",
+    );
+    std::fs::write(cwd.join("quoted.md"), &quoted).unwrap();
+    let (code, value) = check_json(cwd, "quoted.md", &[]);
+    assert_eq!(code, 5, "{value}");
+    let problems = value["error"]["actual"]["problems"].as_array().unwrap();
+    let said: Vec<(u64, &str, &str)> = problems
+        .iter()
+        .map(|problem| {
+            (
+                problem["line"].as_u64().unwrap(),
+                problem["problem"].as_str().unwrap(),
+                problem["fix"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(said.len(), 2, "{value}");
+    assert_eq!(said[0].0, 7);
+    assert_eq!(
+        said[0].1,
+        "\"pool.log\" line 1 gives the source's name in quote marks, so the check does not read it as a line citation and cannot verify its quote."
+    );
+    assert_eq!(
+        said[0].2,
+        "Write the name in backticks, `pool.log` line 1, with its quote in a ```text block right under its line or in the quoted words of its sentence."
+    );
+    assert_eq!(said[1].0, 9);
+    assert!(
+        said[1].2.contains("`pool.log` lines 2\u{2013}3,"),
+        "{}",
+        said[1].2
+    );
+}
+
 /// A rival or answer written without backticks is not a citation, and the
 /// refusal says so, with the line and the backticked form (bn-3vso).
 #[test]

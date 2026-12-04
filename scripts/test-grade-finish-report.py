@@ -351,6 +351,31 @@ def test_hand_made():
           and len(result["citations"]["failures"]) == 1 and "'shortened codes fell from 312 to 7'"
           in result["citations"]["reason"], result["citations"])
 
+    # bn-ady8, from two close1 reports report check passed. A heading with a qualifier before
+    # "evidence" is an Evidence section; one that goes on after it is not.
+    decisive = inline_evidence.replace("## Evidence\n", "## Decisive evidence\n").format(
+        '- `update.txt` line 2: "Nine scanners have the UPC-A conversion option on; all 312 shortened scans '
+        'came from those nine."\n- `update.txt` line 3: "After the option was switched off on those nine, '
+        'shortened codes fell from 312 to 0 over 5 shifts."')
+    result = grade(decisive)
+    check("qualified_evidence_heading_is_graded", result["citations"]["pass"]
+          and result["citations"]["quoted_checked"] == 2, result["citations"])
+    check("qualified_evidence_heading_quotes_are_checked",
+          not grade(decisive.replace("312 to 0", "312 to 7"))["citations"]["pass"])
+    check("evidence_heading_names", [G["evidence_heading"](h) for h in (
+        "Evidence", "Findings", "Evidence 2: the log", "Decisive evidence", "Key findings",
+        "Evidence that would change the answer", "No evidence here")] == [True] * 5 + [False, False])
+    # A file name in double quotes is not a line citation: report check reads none inside quote marks,
+    # so it verified none of these quotes, and the grader finds no quoted citation.
+    double_quoted = inline_evidence.format(
+        '"update.txt" line 2: "Nine scanners have the UPC-A conversion option on; all 312 shortened scans '
+        'came from those nine."\n\n"update.txt" line 3: "After the option was switched off on those nine, '
+        'shortened codes fell from 312 to 0 over 5 shifts."')
+    result = grade(double_quoted)
+    check("double_quoted_file_name_is_not_a_citation", failing(result) == ["citations"]
+          and result["citations"]["quoted_checked"] == 0
+          and result["citations"]["reason"] == "no quoted citation in an Evidence section", result["citations"])
+
     unnamed = GOOD_NOTES.split("- Worn labels")[0]
     result = grade(unnamed)
     check("unnamed_rival_fails_rivals_only", failing(result) == ["rivals"]

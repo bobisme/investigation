@@ -42,7 +42,7 @@ fn the_finishing_grader_reads_both_arms_reports() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(
-        stdout.contains("133 of 133 finishing grader tests passed."),
+        stdout.contains("137 of 137 finishing grader tests passed."),
         "{stdout}"
     );
 }

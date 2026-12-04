@@ -15,7 +15,8 @@
 //! words of its sentence, which must appear in the cited lines, with "…"
 //! for a cut. A citation with no quote holds only when a verified quote
 //! shows its lines elsewhere in the report, and a plain-text fence with no
-//! citation line above it is refused.
+//! citation line above it is refused. So is a source name in quote marks
+//! before its lines (`"source.txt" line 3`), which is no citation (bn-ady8).
 //!
 //! The result is refused, pass with warnings, or pass. A refusal is what
 //! the report cannot say (an ID that does not resolve or is withheld from
@@ -215,6 +216,9 @@ struct Report {
     line_cites: Vec<LineCite>,
     /// Fenced blocks with no line citation right above them.
     loose_fences: Vec<Fence>,
+    /// Each source name written in double quotes before `line N`: its
+    /// line, what it wrote and the backticked form (bn-ady8).
+    quoted_names: Vec<(usize, String, String)>,
     /// The first and last line of each `material` block from `report
     /// draft` (bn-313r).
     material: Vec<(usize, usize)>,
@@ -454,6 +458,27 @@ fn cited_lines(rest: &str) -> Option<(Vec<(u64, u64)>, usize)> {
         }
     }
     Some((ranges, at))
+}
+
+/// A source name the case recorded, written in double quotes and
+/// followed by `line N` or `lines A–B` (bn-ady8): "source.txt" line 3. It
+/// is not a line citation, so the check refuses it rather than leave its
+/// quote unread. The offset of its opening quote mark, the words as
+/// written and the backticked form to write instead.
+fn quoted_name_citations(text: &str, names: &[String]) -> Vec<(usize, String, String)> {
+    let code = code_ranges(text);
+    quoted_ranges(text, &code)
+        .into_iter()
+        .filter(|(_, open, close, _)| names.iter().any(|name| name == &text[*open..*close]))
+        .filter_map(|(start, open, close, end)| {
+            let (_, used) = cited_lines(&text[end..])?;
+            Some((
+                start,
+                text[start..end + used].to_owned(),
+                format!("`{}`{}", &text[open..close], &text[end..end + used]),
+            ))
+        })
+        .collect()
 }
 
 /// A line citation found in a unit's text, before it is placed on a line.
@@ -714,6 +739,14 @@ impl Report {
                     })
             })
             .collect();
+        let quoted_names = units
+            .iter()
+            .flat_map(|unit| {
+                quoted_name_citations(&unit.text, names)
+                    .into_iter()
+                    .map(move |(offset, written, form)| (unit.line_at(offset), written, form))
+            })
+            .collect();
         // A fence right under a line that holds a line citation is the
         // quote of the last citation on that line.
         let mut loose_fences = Vec::new();
@@ -732,6 +765,7 @@ impl Report {
             cites,
             line_cites,
             loose_fences,
+            quoted_names,
             material,
         }
     }
@@ -1718,6 +1752,20 @@ the block as it is, and delete the block."
                     .unwrap_or_default()
             ),
             argv: read,
+        });
+    }
+    // A source name in quote marks before `line N` is not a line citation,
+    // so its quote would go unread (bn-ady8).
+    for (line, written, form) in &report.quoted_names {
+        problems.push(Problem {
+            line: Some(*line),
+            message: format!(
+                "{written} gives the source's name in quote marks, so the check does not read it as a line citation and cannot verify its quote."
+            ),
+            fix: format!(
+                "Write the name in backticks, {form}, with its quote in a ```text block right under its line or in the quoted words of its sentence."
+            ),
+            argv: None,
         });
     }
     // A fenced block of plain text with no citation line above it, unless
