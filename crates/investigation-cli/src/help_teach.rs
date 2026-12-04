@@ -125,8 +125,10 @@ objection in one write, and that review stays current for conclusion validate.
 --resolution TEXT gives the reason; the default names the review's method. To settle
 an objection otherwise, objection resolve cites the review or evidence that
 answers it, and objection withdraw drops it with a reason. Only the actor who
-raised an objection can withdraw it; the answer's author amends the answer for
-it and records a review that answers it, as next lists.
+raised an objection can withdraw it or resolve it on evidence; another actor
+resolves it only with --review, citing a supporting review that answers it,
+recorded by someone else. The answer's author amends the answer for it and
+records a review that answers it, as next lists.
 
 Several writes in one call: put one command per line in a file and run batch
 FILE. o1: at the start of a line labels its item, and @o1 names it in later

@@ -390,8 +390,10 @@ fn a_resolution_by_another_hand_still_stales_the_review() {
         &["--answers", &raised],
     ));
     assert_eq!(objection(cwd, &raised)["status"], "open");
-    text(
+    // Settled on evidence by its raiser, who alone may (bn-2e02).
+    text_as(
         cwd,
+        REVIEWER,
         &[
             "objection",
             "resolve",
@@ -653,9 +655,10 @@ fn an_objection_names_what_would_settle_it() {
         "{note}"
     );
 
-    // Kept through resolve and withdraw.
-    text(
+    // Kept through resolve and withdraw, each by the raiser (bn-2e02).
+    text_as(
         cwd,
+        REVIEWER,
         &[
             "objection",
             "resolve",
@@ -964,4 +967,154 @@ fn only_the_raiser_withdraws_an_objection() {
     );
     let body = objection(cwd, &raised);
     assert_eq!(body["status"], "withdrawn", "{body}");
+}
+
+/// bn-2e02 (ADR 0030 addendum): resolving someone else's objection takes a
+/// supporting review that answered it, recorded by another actor. The
+/// answer's author cannot settle a reviewer's objection on evidence, nor on
+/// a review that does not support, as a noun command or a batch line; the
+/// refusal names the route `next` lists. The raiser may resolve on evidence,
+/// and the author's disclosed self-review with `--answers` still resolves it.
+#[test]
+fn only_the_raiser_resolves_an_objection_without_another_reviewer() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    pool_case(cwd);
+    let raise = |statement: &str| {
+        created(&json_as(
+            cwd,
+            REVIEWER,
+            &[
+                "objection",
+                "raise",
+                "@c1",
+                statement,
+                "--scope",
+                "Statement",
+                "--severity",
+                "material",
+            ],
+        ))
+    };
+    let raised = raise("One job is thin");
+    let other = raise("The clock may drift");
+    let conclusion = objection(cwd, &raised)["subject_ref"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let refused = |output: &str| {
+        for expected in [
+            format!(
+                "Only {REVIEWER}, who raised {raised}, can resolve it on evidence or any review; \
+                 this command runs as {ACTOR}."
+            ),
+            format!(
+                "Another actor resolves it only with --review, citing a supporting review that \
+                 answers it, recorded by someone other than {ACTOR}."
+            ),
+            format!("conclusion amend {conclusion} --add-caveat TEXT --reason TEXT"),
+            format!("review submit {conclusion} --verdict supports"),
+            format!("--answers {raised}"),
+            "next lists the review routes".to_owned(),
+        ] {
+            assert!(output.contains(&expected), "{expected}\n{output}");
+        }
+    };
+    let as_author = |extra: &[&str]| {
+        let args = [
+            &[
+                "--workspace",
+                "casework",
+                "--actor",
+                ACTOR,
+                "objection",
+                "resolve",
+                &raised,
+                "--reason",
+                "The amended statement names job 41",
+            ][..],
+            extra,
+        ]
+        .concat();
+        let (code, stdout, stderr) = run(cwd, &args, None);
+        assert_ne!(code, 0);
+        format!("{stdout}{stderr}")
+    };
+    // On evidence, even evidence the answer cites.
+    refused(&as_author(&["--evidence", "@o3"]));
+    // On a review that answered it but does not support.
+    let objecting = created(&review(
+        cwd,
+        "objects",
+        "Read pool.log",
+        &["--answers", &raised],
+    ));
+    let output = as_author(&["--review", &objecting]);
+    refused(&output);
+    assert!(
+        output.contains(&format!("{objecting} does not support.")),
+        "{output}"
+    );
+    assert_eq!(objection(cwd, &raised)["status"], "open");
+    // As a batch line: the same operation, the same refusal, nothing written.
+    let lines = format!(
+        "conclusion amend @c1 --add-caveat 'Only job 41 was traced' --reason 'The objection names a limit'\n\
+         objection resolve {raised} --reason 'Recorded as a caveat' --evidence @o3\n"
+    );
+    let args = ["--workspace", "casework", "--actor", ACTOR, "batch", "-"];
+    let (code, stdout, stderr) = run(cwd, &args, Some(&lines));
+    assert_ne!(code, 0);
+    refused(&format!("{stdout}{stderr}"));
+    assert_eq!(objection(cwd, &raised)["status"], "open");
+    let answer = json_of(cwd, &["show", &conclusion, "--depth", "full"])["record"].clone();
+    assert_eq!(answer["header"]["revision"], 1, "{answer}");
+    // The raiser may resolve on evidence.
+    text_as(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "resolve",
+            &other,
+            "--reason",
+            "Both lines come from one clock",
+            "--evidence",
+            "@o3",
+        ],
+    );
+    assert_eq!(objection(cwd, &other)["status"], "resolved");
+    // The route the refusal names: amend, then a review that answers it. The
+    // author's own supporting review is that review (bn-3t9d), disclosed in
+    // the report; it resolves the objection through review submit.
+    text(
+        cwd,
+        &[
+            "conclusion",
+            "amend",
+            "@c1",
+            "--add-caveat",
+            "Only job 41 was traced",
+            "--reason",
+            "The objection names a limit",
+        ],
+    );
+    let own = created(&json_of(
+        cwd,
+        &[
+            "review",
+            "submit",
+            "@c1",
+            "--verdict",
+            "supports",
+            "--method",
+            "Checked the caveat against pool.log",
+            "--isolation",
+            "same_session_self_review",
+            "--answers",
+            &raised,
+        ],
+    ));
+    let body = objection(cwd, &raised);
+    assert_eq!(body["status"], "resolved", "{body}");
+    assert_eq!(body["resolution_review_ref"]["id"], own.as_str(), "{body}");
 }

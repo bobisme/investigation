@@ -2458,6 +2458,33 @@ fn objection_change(
         .as_ref()
         .map(|entry| resolve(ctx, entry, &[Kind::Review], "/review_ref"))
         .transpose()?;
+    // Resolving someone else's objection takes a supporting review that
+    // answered it, recorded by another actor (bn-2e02, ADR 0030 addendum):
+    // someone other than the actor settling it checked the answer.
+    let raiser = &record.header.created_by;
+    if status == ObjectionStatus::Resolved && raiser != ctx.actor() {
+        let shortfall = match review_ref {
+            None => None,
+            Some(reference) => Some(review_shortfall(
+                ctx.state(),
+                record.header.case_id,
+                reference,
+                record.header.id,
+                ctx.actor(),
+            )?),
+        };
+        if shortfall != Some(None) {
+            return Err(resolve_by_other(
+                record.header.id,
+                raiser,
+                ctx.actor(),
+                body.subject_ref.id,
+                review_ref
+                    .map(|reference| reference.id)
+                    .zip(shortfall.flatten()),
+            ));
+        }
+    }
     // A review that answered the objection is a basis of its own (ADR 0030).
     if status == ObjectionStatus::Resolved && evidence.is_empty() && review_ref.is_none() {
         return Err(gate(
@@ -2491,10 +2518,9 @@ fn objection_change(
     Ok(())
 }
 
-/// The refusal of a withdrawal by anyone but the raiser, with the honest
-/// route `next` lists: change the disputed record for the objection, then a
-/// review that answers it.
-fn withdraw_by_other(objection: Id, raiser: &Actor, actor: &Actor, subject: Id) -> Failure {
+/// The honest route `next` lists for an objection someone else raised:
+/// change the disputed record for it, then a review that answers it.
+fn answer_route(objection: Id, subject: Id) -> String {
     let change = if subject.kind() == Kind::Conclusion {
         format!(
             "amend the answer for it ({PROGRAM_NAME} conclusion amend {subject} --add-caveat TEXT --reason TEXT, when it names a limit the answer should carry)"
@@ -2502,14 +2528,77 @@ fn withdraw_by_other(objection: Id, raiser: &Actor, actor: &Actor, subject: Id) 
     } else {
         format!("change {subject} for it")
     };
+    format!(
+        "Instead, {change}, then record a review that answers it ({PROGRAM_NAME} review submit \
+         {subject} --verdict supports --method TEXT --isolation ISOLATION --answers {objection}); \
+         {PROGRAM_NAME} next lists the review routes open to you."
+    )
+}
+
+/// The refusal of a withdrawal by anyone but the raiser, with the honest
+/// route `next` lists.
+fn withdraw_by_other(objection: Id, raiser: &Actor, actor: &Actor, subject: Id) -> Failure {
     gate(
         "/objection_ref",
         format!(
             "Only {raiser}, who raised {objection}, can withdraw it; this command runs as {actor}. \
-             Withdrawing someone else's objection would overrule them alone. Instead, {change}, \
-             then record a review that answers it ({PROGRAM_NAME} review submit {subject} \
-             --verdict supports --method TEXT --isolation ISOLATION --answers {objection}); \
-             {PROGRAM_NAME} next lists the review routes open to you."
+             Withdrawing someone else's objection would overrule them alone. {}",
+            answer_route(objection, subject)
+        ),
+    )
+}
+
+/// Why a cited review cannot settle someone else's objection for `actor`
+/// (bn-2e02): it must be a supporting validation review that answered the
+/// objection (cited it in `objection_refs`), recorded by another actor.
+/// `None` when it can.
+fn review_shortfall(
+    state: &State,
+    case: Id,
+    reference: RevisionRef,
+    objection: Id,
+    actor: &Actor,
+) -> Result<Option<String>, Failure> {
+    let review = current(state, case, reference, "/review_ref")?;
+    if review.body["verdict"] != "supports" {
+        return Ok(Some("does not support".to_owned()));
+    }
+    let answered = review.body["objection_refs"]
+        .as_array()
+        .is_some_and(|cited| cited.iter().any(|entry| entry["id"] == json!(objection)));
+    if !answered {
+        return Ok(Some(format!("does not answer {objection}")));
+    }
+    if review.header.created_by == *actor {
+        return Ok(Some(format!("was recorded by {actor} too")));
+    }
+    Ok(None)
+}
+
+/// The refusal of a resolution by anyone but the raiser without a review that
+/// lets them settle it, with what the cited review lacks and the honest route.
+fn resolve_by_other(
+    objection: Id,
+    raiser: &Actor,
+    actor: &Actor,
+    subject: Id,
+    cited: Option<(Id, String)>,
+) -> Failure {
+    let lacks = cited
+        .map(|(review, why)| format!(" {review} {why}."))
+        .unwrap_or_default();
+    gate(
+        if lacks.is_empty() {
+            "/objection_ref"
+        } else {
+            "/review_ref"
+        },
+        format!(
+            "Only {raiser}, who raised {objection}, can resolve it on evidence or any review; this \
+             command runs as {actor}. Another actor resolves it only with --review, citing a \
+             supporting review that answers it, recorded by someone other than {actor}.{lacks} \
+             Settling someone else's objection alone would overrule them. {}",
+            answer_route(objection, subject)
         ),
     )
 }
@@ -2787,7 +2876,8 @@ pub(crate) fn operations() -> Vec<OperationDescriptor> {
             "New evidence addresses the stated challenge.",
             "Append a resolution and preserve the original challenge.",
             "Updated Objection revision.",
-            "Supply the exact objection and its supporting evidence.",
+            "Supply the exact objection and its supporting evidence; for an objection another \
+             actor raised, a supporting review by someone else that answers it.",
             "Cite evidence and explain how it addresses the objection.",
             ["review.submit"],
             json!({"objection_ref": exact(Kind::Objection),"reason":"The baseline trace was independently recovered.","evidence_refs":[exact(Kind::Observation)]}),

@@ -1339,7 +1339,7 @@ const OBJECTION_RESOLVE_ARGS: &[ShortcutArgument] = &[
     pos(
         "objection",
         "OBJ_ID",
-        "The open objection to resolve.",
+        "The open objection to resolve; without --review, one you raised.",
         &["objection_ref"],
         true,
     ),
@@ -1357,7 +1357,8 @@ const OBJECTION_RESOLVE_ARGS: &[ShortcutArgument] = &[
         "review",
         "REV_ID",
         "A review of the disputed subject that answered it (ID, prefix or batch @item); with \
-         one, --evidence is optional.",
+         one, --evidence is optional. For an objection someone else raised, a supporting \
+         review that answers it, recorded by another actor.",
         &["review_ref"],
         false,
         false,
@@ -1366,7 +1367,8 @@ const OBJECTION_RESOLVE_ARGS: &[ShortcutArgument] = &[
         "evidence",
         "evidence",
         "ID",
-        "A record that answers it (repeatable); needed without --review.",
+        "A record that answers it (repeatable); needed without --review. Alone, only for an \
+         objection you raised.",
         &["evidence_refs"],
         false,
         true,
