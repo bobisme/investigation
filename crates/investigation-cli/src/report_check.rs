@@ -9,6 +9,14 @@
 //!   byte, without their line endings, inside one passage `OBS` recorded
 //!   (ADR 0034's [`ObservationBasis::quotes`] through the case's citations).
 //!
+//! Every line citation (`` `FILE` line N ``, or a source name written bare
+//! with the same words) needs its quote, and the check verifies it
+//! (bn-34jv): the fenced block right under its line, or the double-quoted
+//! words of its sentence, which must appear in the cited lines, with "…"
+//! for a cut. A citation with no quote holds only when a verified quote
+//! shows its lines elsewhere in the report, and a plain-text fence with no
+//! citation line above it is refused.
+//!
 //! The result is refused, pass with warnings, or pass. A refusal is what
 //! the report cannot say (an ID that does not resolve or is withheld from
 //! the audience, a quote that is not its source, a "Final." the case does
@@ -78,6 +86,10 @@ with its # title (nothing above it, such as a notice from stderr); every
 backticked record ID resolves in the case and is visible to the audience;
 every quote (a line `FILE` lines A-B (`OBS`): and a fenced text block under
 it) equals those source lines byte for byte, inside a passage OBS recorded;
+every line citation (`FILE` line N) has its quote: that fenced block, or
+\"quoted words\" in its sentence that appear in the cited lines (mark a cut
+with ...), or a verified quote of the same lines elsewhere; a ```text block
+needs its citation line right above it;
 \"Final.\" only when the case is closed and each answer is validated and
 current with no open objection; every current conclusion is cited; every
 rival explanation is named with the words for its state (\"ruled out\",
@@ -100,6 +112,20 @@ struct Unit {
     /// One-based line of its first line.
     line: usize,
     text: String,
+    /// The byte offset in `text` where each of its report lines starts,
+    /// with that line.
+    starts: Vec<(usize, usize)>,
+}
+
+impl Unit {
+    /// The report line that holds byte `offset` of the unit's text.
+    fn line_at(&self, offset: usize) -> usize {
+        self.starts
+            .iter()
+            .rev()
+            .find(|(start, _)| *start <= offset)
+            .map_or(self.line, |(_, line)| *line)
+    }
 }
 
 /// One backticked record ID.
@@ -109,15 +135,64 @@ struct Cite {
     id: String,
 }
 
-/// One quote: its citation line and the fenced block under it.
-struct Quote {
+/// One line citation (bn-34jv): `` `FILE` line N `` or `` `FILE` lines A–B ``,
+/// or a source name the case recorded written bare with the same words.
+/// Its quote is a fenced block right under its line, or the double-quoted
+/// words of its sentence.
+struct LineCite {
+    /// The report line where it starts.
     line: usize,
     file: String,
+    /// The cited lines: `lines 2 and 3` is two ranges.
+    ranges: Vec<(u64, u64)>,
+    /// The record IDs that may name its observation: those in the
+    /// parenthesis right after the lines, then the other observations its
+    /// sentence cites.
+    observations: Vec<String>,
+    /// The fenced block right under its line.
+    fenced: Option<Vec<String>>,
+    /// The double-quoted words of its sentence that belong to it.
+    inline: Vec<String>,
+}
+
+impl LineCite {
+    /// The first and last cited line.
+    fn span(&self) -> (u64, u64) {
+        let start = self.ranges.iter().map(|range| range.0).min().unwrap_or(0);
+        let end = self.ranges.iter().map(|range| range.1).max().unwrap_or(0);
+        (start, end)
+    }
+
+    fn quoted(&self) -> bool {
+        self.fenced.is_some() || !self.inline.is_empty()
+    }
+}
+
+/// A fenced block that is not a `material` block.
+struct Fence {
+    /// The line of its opening fence.
+    line: usize,
+    /// Its info string, such as `text`.
+    info: String,
+    body: Vec<String>,
+    /// The line right above the opening fence, when it is prose.
+    above: Option<usize>,
+}
+
+/// One passage an observation recorded, by lines of a named source.
+struct Passage {
+    observation: String,
+    /// The source's name, as a citation gives it.
+    file: String,
+    /// The ID `source read` takes for these lines.
+    read_id: String,
+    artifact: Option<String>,
     start: u64,
     end: u64,
-    observation: String,
-    block: Option<Vec<String>>,
 }
+
+/// Info strings of a fence that holds plain text, as a quote does.
+const TEXT_FENCES: [&str; 5] = ["", "text", "txt", "plain", "plaintext"];
 
 /// Why the report does not open with a `# ` title.
 enum TitleProblem {
@@ -132,9 +207,10 @@ struct Report {
     lines: Vec<String>,
     units: Vec<Unit>,
     cites: Vec<Cite>,
-    quotes: Vec<Quote>,
-    /// Lines of a quote line with no fenced block under it.
-    bare_quotes: Vec<usize>,
+    /// Every line citation in prose, in report order.
+    line_cites: Vec<LineCite>,
+    /// Fenced blocks with no line citation right above them.
+    loose_fences: Vec<Fence>,
     /// The first and last line of each `material` block from `report
     /// draft` (bn-313r).
     material: Vec<(usize, usize)>,
@@ -176,24 +252,25 @@ fn list_item(line: &str) -> bool {
     }
 }
 
-/// The backticked spans of one line: a run of backticks opens a span that
-/// the next run of the same length closes.
-fn code_spans(line: &str) -> Vec<String> {
-    let chars: Vec<char> = line.chars().collect();
+/// The backticked spans of `text`, as byte offsets: the opening run's
+/// start, the content's start and end, and the closing run's end. A run of
+/// backticks opens a span that the next run of the same length closes.
+fn code_ranges(text: &str) -> Vec<(usize, usize, usize, usize)> {
+    let bytes = text.as_bytes();
     let mut spans = Vec::new();
     let mut at = 0;
-    while at < chars.len() {
-        if chars[at] != '`' {
+    while at < bytes.len() {
+        if bytes[at] != b'`' {
             at += 1;
             continue;
         }
-        let length = chars[at..].iter().take_while(|c| **c == '`').count();
+        let length = bytes[at..].iter().take_while(|b| **b == b'`').count();
         let open = at + length;
         let mut cursor = open;
         let mut closed = None;
-        while cursor < chars.len() {
-            if chars[cursor] == '`' {
-                let run = chars[cursor..].iter().take_while(|c| **c == '`').count();
+        while cursor < bytes.len() {
+            if bytes[cursor] == b'`' {
+                let run = bytes[cursor..].iter().take_while(|b| **b == b'`').count();
                 if run == length {
                     closed = Some(cursor);
                     break;
@@ -205,19 +282,21 @@ fn code_spans(line: &str) -> Vec<String> {
         }
         match closed {
             Some(close) => {
-                spans.push(
-                    chars[open..close]
-                        .iter()
-                        .collect::<String>()
-                        .trim()
-                        .to_owned(),
-                );
+                spans.push((at, open, close, close + length));
                 at = close + length;
             }
             None => at = open,
         }
     }
     spans
+}
+
+/// The backticked spans of one line, trimmed.
+fn code_spans(line: &str) -> Vec<String> {
+    code_ranges(line)
+        .into_iter()
+        .map(|(_, start, end, _)| line[start..end].trim().to_owned())
+        .collect()
 }
 
 /// Whether `word` has the form of a record ID: a record prefix, a hyphen,
@@ -241,38 +320,304 @@ fn record_kind(kind: Kind) -> bool {
     )
 }
 
-/// A quote line, `` `FILE` lines A–B (`OBS`): `` or `` `FILE` line A (`OBS`): ``.
-fn quote_line(line: &str) -> Option<(String, u64, u64, String)> {
-    let rest = line.trim().strip_prefix('`')?;
-    let (file, rest) = rest.split_once('`')?;
-    let rest = rest.trim_start();
-    let rest = rest
-        .strip_prefix("lines ")
-        .or_else(|| rest.strip_prefix("line "))?;
-    let digits = |text: &str| -> Option<(u64, usize)> {
-        let count = text.chars().take_while(char::is_ascii_digit).count();
+/// Whether byte `at` lies inside one of `ranges` (start inclusive, end
+/// exclusive, the first and last of each tuple).
+fn inside(ranges: &[(usize, usize, usize, usize)], at: usize) -> bool {
+    ranges
+        .iter()
+        .any(|(start, _, _, end)| *start <= at && at < *end)
+}
+
+/// The double-quoted spans of `text` outside code spans, straight ("…")
+/// or curly (“…”), as byte offsets like [`code_ranges`]. A quote mark left
+/// open opens nothing.
+fn quoted_ranges(
+    text: &str,
+    code: &[(usize, usize, usize, usize)],
+) -> Vec<(usize, usize, usize, usize)> {
+    let mut spans = Vec::new();
+    let mut open: Option<(usize, char)> = None;
+    for (at, c) in text.char_indices() {
+        if inside(code, at) {
+            continue;
+        }
+        match open {
+            None if matches!(c, '"' | '\u{201c}') => open = Some((at, c)),
+            Some((start, mark))
+                if (mark == '"' && c == '"') || (mark == '\u{201c}' && c == '\u{201d}') =>
+            {
+                spans.push((start, start + mark.len_utf8(), at, at + c.len_utf8()));
+                open = None;
+            }
+            _ => {}
+        }
+    }
+    spans
+}
+
+/// Words before a full stop that do not end a sentence.
+const ABBREVIATIONS: [&str; 4] = ["e.g", "i.e", "vs", "cf"];
+
+/// Where each sentence of `text` ends: after a `.`, `!` or `?` followed by
+/// a space or the end, outside code and quotes, and after a closing quote
+/// mark whose words end with one of them.
+fn sentence_ends(
+    text: &str,
+    code: &[(usize, usize, usize, usize)],
+    quoted: &[(usize, usize, usize, usize)],
+) -> Vec<usize> {
+    let spaced = |at: usize| text[at..].chars().next().is_none_or(char::is_whitespace);
+    let mut ends = Vec::new();
+    for (at, c) in text.char_indices() {
+        if !matches!(c, '.' | '!' | '?') || inside(code, at) || inside(quoted, at) {
+            continue;
+        }
+        let word = text[..at]
+            .rsplit(char::is_whitespace)
+            .next()
+            .unwrap_or_default()
+            .trim_start_matches('(')
+            .to_lowercase();
+        if spaced(at + 1) && !ABBREVIATIONS.contains(&word.as_str()) {
+            ends.push(at + 1);
+        }
+    }
+    for (_, start, end, outer) in quoted {
+        if text[*start..*end].trim_end().ends_with(['.', '!', '?']) && spaced(*outer) {
+            ends.push(*outer);
+        }
+    }
+    ends.push(text.len());
+    ends.sort_unstable();
+    ends.dedup();
+    ends
+}
+
+/// The cited lines after a source's name: `,`, then `line N` or `lines
+/// A–B` (an en dash, hyphen, em dash or "to"), then more numbers or ranges
+/// after ", " or " and ". The ranges, and the bytes read.
+fn cited_lines(rest: &str) -> Option<(Vec<(u64, u64)>, usize)> {
+    let number = |text: &str| -> Option<(u64, usize)> {
+        let count = text.bytes().take_while(u8::is_ascii_digit).count();
         (count > 0).then(|| text[..count].parse().ok().map(|n| (n, count)))?
     };
-    let (start, used) = digits(rest)?;
-    let mut rest = &rest[used..];
-    let mut end = start;
-    let trimmed = rest.trim_start();
-    if let Some(after) = trimmed
-        .strip_prefix('\u{2013}')
-        .or_else(|| trimmed.strip_prefix('-'))
-    {
-        let after = after.trim_start();
-        let (last, used) = digits(after)?;
-        end = last;
-        rest = &after[used..];
+    let spaces = |text: &str| text.len() - text.trim_start_matches(' ').len();
+    let mut at = usize::from(rest.starts_with(','));
+    let gap = spaces(&rest[at..]);
+    if gap == 0 {
+        return None;
     }
-    let inner = rest.trim().strip_prefix("(`")?.strip_suffix("`):")?;
-    (!file.is_empty() && start <= end && record_form(inner))
-        .then(|| (file.to_owned(), start, end, inner.to_owned()))
+    at += gap;
+    let word = rest.get(at..at + 6).unwrap_or_default().to_lowercase();
+    let word = if word.starts_with("lines ") {
+        6
+    } else if word.starts_with("line ") {
+        5
+    } else {
+        return None;
+    };
+    at += word;
+    at += spaces(&rest[at..]);
+    let mut ranges = Vec::new();
+    loop {
+        let (first, used) = number(&rest[at..])?;
+        at += used;
+        let mut last = first;
+        let after = &rest[at..];
+        let skipped = spaces(after);
+        let dash = ["\u{2013}", "-", "\u{2014}", "to "]
+            .into_iter()
+            .find(|dash| after[skipped..].starts_with(*dash));
+        if let Some(dash) = dash {
+            let from = at + skipped + dash.len();
+            let from = from + spaces(&rest[from..]);
+            if let Some((end, used)) = number(&rest[from..]) {
+                last = end;
+                at = from + used;
+            }
+        }
+        if first > last {
+            return None;
+        }
+        ranges.push((first, last));
+        let more = [", and ", " and ", ", "].into_iter().find(|joint| {
+            rest[at..].starts_with(*joint)
+                && rest[at + joint.len()..].starts_with(|c: char| c.is_ascii_digit())
+        });
+        match more {
+            Some(joint) => at += joint.len(),
+            None => break,
+        }
+    }
+    Some((ranges, at))
+}
+
+/// A line citation found in a unit's text, before it is placed on a line.
+struct Found {
+    offset: usize,
+    file: String,
+    ranges: Vec<(u64, u64)>,
+    observations: Vec<String>,
+    inline: Vec<String>,
+}
+
+/// The line citations of one unit's text (bn-34jv). A citation is a
+/// backticked name, or a source name in `names` written bare, followed by
+/// `line N` or `lines A–B`, outside quotes. Its quote is the double-quoted
+/// words of its sentence: each quote belongs to the nearest citation before
+/// it in the sentence, or else the first after it. A quote right after a
+/// backticked record ID (`` `hyp-1` "…" ``) is that record's title, not a
+/// quote of a source.
+fn line_citations(text: &str, names: &[String]) -> Vec<Found> {
+    let code = code_ranges(text);
+    let quoted = quoted_ranges(text, &code);
+    let ends = sentence_ends(text, &code, &quoted);
+    let sentence = |at: usize| -> (usize, usize) {
+        let end = ends
+            .iter()
+            .copied()
+            .find(|end| *end > at)
+            .unwrap_or(text.len());
+        let start = ends
+            .iter()
+            .copied()
+            .rev()
+            .find(|end| *end <= at)
+            .unwrap_or(0);
+        (start, end)
+    };
+    // The offset, file, ranges and end of each citation's lines.
+    type Place = (usize, String, Vec<(u64, u64)>, usize);
+    let mut places: Vec<Place> = Vec::new();
+    for (start, open, close, end) in &code {
+        let name = text[*open..*close].trim();
+        if name.is_empty() || record_form(name) || inside(&quoted, *start) {
+            continue;
+        }
+        if let Some((ranges, used)) = cited_lines(&text[*end..]) {
+            places.push((*start, name.to_owned(), ranges, end + used));
+        }
+    }
+    let mut names: Vec<&String> = names.iter().collect();
+    names.sort_by_key(|name| std::cmp::Reverse(name.len()));
+    for name in names {
+        for (at, _) in text.match_indices(name.as_str()) {
+            let end = at + name.len();
+            let bounded =
+                |c: Option<char>| c.is_none_or(|c| !(c.is_alphanumeric() || "/_-.`".contains(c)));
+            if !bounded(text[..at].chars().next_back())
+                || inside(&code, at)
+                || inside(&quoted, at)
+                || places
+                    .iter()
+                    .any(|(start, _, _, stop)| *start <= at && at < *stop)
+            {
+                continue;
+            }
+            if let Some((ranges, used)) = cited_lines(&text[end..]) {
+                places.push((at, name.clone(), ranges, end + used));
+            }
+        }
+    }
+    places.sort_by_key(|place| place.0);
+    let ids_in = |from: usize, to: usize| -> Vec<String> {
+        code.iter()
+            .filter(|(start, _, _, end)| from <= *start && *end <= to)
+            .map(|(_, open, close, _)| text[*open..*close].trim())
+            .filter(|word| record_form(word))
+            .map(str::to_owned)
+            .collect()
+    };
+    let mut found: Vec<Found> = places
+        .into_iter()
+        .map(|(offset, file, ranges, after)| {
+            let (from, to) = sentence(offset);
+            let rest = &text[after..];
+            let paren = rest.len() - rest.trim_start().len();
+            let mut observations = if rest.trim_start().starts_with('(') {
+                let open = after + paren;
+                let close = text[open..].find(')').map_or(to, |close| open + close);
+                ids_in(open, close)
+            } else {
+                Vec::new()
+            };
+            for id in ids_in(from, to) {
+                if id.starts_with("obs-") && !observations.contains(&id) {
+                    observations.push(id);
+                }
+            }
+            Found {
+                offset,
+                file,
+                ranges,
+                observations,
+                inline: Vec::new(),
+            }
+        })
+        .collect();
+    for (start, open, close, _) in &quoted {
+        let before = text[..*start].trim_end();
+        let before = before.strip_suffix(':').unwrap_or(before).trim_end();
+        let title = code.iter().any(|(_, inner, inner_end, end)| {
+            *end == before.len() && record_form(text[*inner..*inner_end].trim())
+        });
+        if title {
+            continue;
+        }
+        let (from, to) = sentence(*start);
+        let near = found
+            .iter()
+            .rposition(|cite| from <= cite.offset && cite.offset < *start)
+            .or_else(|| {
+                found
+                    .iter()
+                    .position(|cite| *start < cite.offset && cite.offset < to)
+            });
+        if let Some(cite) = near {
+            found[cite].inline.push(text[*open..*close].to_owned());
+        }
+    }
+    found
+}
+
+/// Where an inline quote is not the cited lines: the first of its parts,
+/// split at an elision ("…" or "..."), that does not appear after the part
+/// before it in the lines joined by a space. A full stop, comma, colon,
+/// semicolon or mark at the end of a part may be the report's own.
+fn inline_mismatch<'q>(quote: &'q str, lines: &[&str]) -> Option<&'q str> {
+    let text = lines.join(" ");
+    let mut from = 0;
+    for part in quote.split('\u{2026}').flat_map(|part| part.split("...")) {
+        let part = part.trim();
+        if part.is_empty() {
+            continue;
+        }
+        let bare = part.trim_end_matches(['.', ',', ';', ':', '!', '?']);
+        let at = text[from..]
+            .find(part)
+            .map(|at| at + part.len())
+            .or_else(|| {
+                (!bare.is_empty())
+                    .then(|| text[from..].find(bare).map(|at| at + bare.len()))
+                    .flatten()
+            });
+        match at {
+            Some(at) => from += at,
+            None => return Some(part),
+        }
+    }
+    None
 }
 
 impl Report {
+    #[cfg(test)]
     fn parse(text: &str) -> Self {
+        Self::read(text, &[])
+    }
+
+    /// Read the report; `names` are the source names the case recorded,
+    /// which a line citation may give without backticks.
+    fn read(text: &str, names: &[String]) -> Self {
         let lines: Vec<String> = text
             .split('\n')
             .map(|line| line.strip_suffix('\r').unwrap_or(line).to_owned())
@@ -280,42 +625,61 @@ impl Report {
         let mut units: Vec<Unit> = Vec::new();
         let mut open: Option<usize> = None;
         let mut cites = Vec::new();
-        let mut quotes = Vec::new();
-        let mut bare_quotes = Vec::new();
+        let mut fences = Vec::new();
         let mut material = Vec::new();
+        let mut prose_above: Option<usize> = None;
         let mut index = 0;
         while index < lines.len() {
             let line = &lines[index];
             let number = index + 1;
             if let Some(fence) = fence_open(line) {
-                // A fence no quote line introduced: skip its body.
-                let info = line.trim_start().trim_start_matches(fence.0).trim();
+                let info = line
+                    .trim_start()
+                    .trim_start_matches(fence.0)
+                    .trim()
+                    .to_owned();
+                let above = prose_above.filter(|above| *above + 1 == number);
                 open = None;
+                prose_above = None;
                 index += 1;
+                let mut body = Vec::new();
                 while index < lines.len() && !fence_close(&lines[index], fence) {
+                    body.push(lines[index].clone());
                     index += 1;
                 }
                 if info == "material" {
                     material.push((number, (index + 1).min(lines.len())));
+                } else {
+                    fences.push(Fence {
+                        line: number,
+                        info,
+                        body,
+                        above,
+                    });
                 }
                 index += 1;
                 continue;
             }
             if line.trim().is_empty() || line.trim() == "---" {
                 open = None;
+                prose_above = None;
                 index += 1;
                 continue;
             }
+            prose_above = Some(number);
             let starts = heading(line) || list_item(line) || open.is_none();
             if starts {
                 units.push(Unit {
                     line: number,
                     text: line.trim().to_owned(),
+                    starts: vec![(0, number)],
                 });
                 open = Some(units.len() - 1);
             } else if let Some(unit) = open {
-                units[unit].text.push(' ');
-                units[unit].text.push_str(line.trim());
+                let unit = &mut units[unit];
+                unit.text.push(' ');
+                unit.starts.push((unit.text.len(), number));
+                unit.text.push_str(line.trim());
             }
             if heading(line) {
                 open = None;
@@ -330,38 +694,40 @@ impl Report {
                 }
             }
             index += 1;
-            if let Some((file, start, end, observation)) = quote_line(line) {
-                open = None;
-                let fence = lines.get(index).and_then(|next| fence_open(next));
-                let block = fence.map(|fence| {
-                    let mut body = Vec::new();
-                    index += 1;
-                    while index < lines.len() && !fence_close(&lines[index], fence) {
-                        body.push(lines[index].clone());
-                        index += 1;
-                    }
-                    index += 1;
-                    body
-                });
-                if block.is_none() {
-                    bare_quotes.push(number);
-                }
-                quotes.push(Quote {
-                    line: number,
-                    file,
-                    start,
-                    end,
-                    observation,
-                    block,
-                });
+        }
+        let mut line_cites: Vec<LineCite> = units
+            .iter()
+            .flat_map(|unit| {
+                line_citations(&unit.text, names)
+                    .into_iter()
+                    .map(move |found| LineCite {
+                        line: unit.line_at(found.offset),
+                        file: found.file,
+                        ranges: found.ranges,
+                        observations: found.observations,
+                        fenced: None,
+                        inline: found.inline,
+                    })
+            })
+            .collect();
+        // A fence right under a line that holds a line citation is the
+        // quote of the last citation on that line.
+        let mut loose_fences = Vec::new();
+        for fence in fences {
+            let cite = fence
+                .above
+                .and_then(|above| line_cites.iter_mut().rev().find(|cite| cite.line == above));
+            match cite {
+                Some(cite) => cite.fenced = Some(fence.body),
+                None => loose_fences.push(fence),
             }
         }
         Self {
             lines,
             units,
             cites,
-            quotes,
-            bare_quotes,
+            line_cites,
+            loose_fences,
             material,
         }
     }
@@ -844,7 +1210,17 @@ pub(crate) fn evaluate(
     let head = snapshot.case().head().clone();
     let classifier = Classifier::new(snapshot.today().unwrap_or(state));
     let policy = strict_policy(audience);
-    let report = Report::parse(&text);
+    // The names a line citation may give without backticks: the sources
+    // the case's observations quote.
+    let source_names: Vec<String> = snapshot
+        .citations()
+        .values()
+        .flatten()
+        .filter_map(|citation| citation.source.as_ref().map(|source| source.name.clone()))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let report = Report::read(&text, &source_names);
     let file_name = args.file.to_string_lossy().into_owned();
     let report_text = text.clone();
 
@@ -958,40 +1334,96 @@ the block as it is, and delete the block."
         });
     }
 
-    // Quotes.
+    // Quotes (bn-34jv): every line citation has a quote the check verifies,
+    // fenced under its line or double-quoted in its sentence.
     let mut quote_lines: Vec<String> = Vec::new();
+    let mut quotes_checked = 0;
     let mut quotes_ok = 0;
-    for line in &report.bare_quotes {
-        problems.push(Problem {
-            line: Some(*line),
-            message: "a quote line with no fenced block under it.".to_owned(),
-            fix: "Put the quoted lines in a ```text block right under it, or cite the observation by ID only."
-                .to_owned(),
-            argv: None,
-        });
-    }
-    for quote in &report.quotes {
-        let Some(block) = &quote.block else {
+    // The lines of each passage an observation recorded, with its source:
+    // (observation, source name, read ID, artifact, start, end).
+    let recorded: Vec<Passage> = snapshot
+        .citations()
+        .iter()
+        .filter(|(id, _)| {
+            state
+                .current(**id)
+                .is_some_and(|record| visible(record, Field::Identity))
+        })
+        .flat_map(|(id, citations)| {
+            citations.iter().filter_map(move |citation| {
+                let span = citation.lines.as_ref()?;
+                let source = citation.source.as_ref()?;
+                Some(Passage {
+                    observation: id.to_string(),
+                    file: source.name.clone(),
+                    read_id: citation
+                        .read_id
+                        .clone()
+                        .or_else(|| citation.artifact.clone())
+                        .unwrap_or_else(|| source.id.clone()),
+                    artifact: citation.artifact.clone(),
+                    start: span.start,
+                    end: span.end,
+                })
+            })
+        })
+        .collect();
+    // The observations that recorded `file` lines `start` to `end`.
+    let recorded_by = |file: &str, start: u64, end: u64| -> Vec<&Passage> {
+        recorded
+            .iter()
+            .filter(|passage| passage.file == file && passage.start <= start && end <= passage.end)
+            .collect()
+    };
+    // Each quote that matched its bytes: the file and its lines.
+    let mut verified: Vec<(String, u64, u64)> = Vec::new();
+    let mut verified_blocks: Vec<&Vec<String>> = Vec::new();
+    for cite in &report.line_cites {
+        if !cite.quoted() {
+            continue;
+        }
+        quotes_checked += 1;
+        let (start, end) = cite.span();
+        let place = format!("{} {}", cite.file, lines_label(start, end));
+        // The observation: the first named one that recorded these lines,
+        // or else the first named, whose problem the check gives. A quote
+        // that names none is read in a passage some observation recorded.
+        let by = recorded_by(&cite.file, start, end);
+        let named = cite
+            .observations
+            .iter()
+            .find(|id| by.iter().any(|passage| passage.observation == **id))
+            .or_else(|| cite.observations.first());
+        let Some(observation_id) = named.or_else(|| by.first().map(|passage| &passage.observation))
+        else {
+            problems.push(Problem {
+                line: Some(cite.line),
+                message: format!(
+                    "{place} is quoted, but no observation of the case recorded these lines."
+                ),
+                fix: "Quote lines an observation recorded, or cite the observation by ID only."
+                    .to_owned(),
+                argv: None,
+            });
             continue;
         };
-        let place = format!("{} {}", quote.file, lines_label(quote.start, quote.end));
-        let Some(observation) = of_case(&quote.observation) else {
+        let observation_id = observation_id.as_str();
+        let Some(observation) = of_case(observation_id) else {
             // The ID check above refuses it.
             continue;
         };
         if observation.header.id.kind() != Kind::Observation {
             problems.push(Problem {
-                line: Some(quote.line),
+                line: Some(cite.line),
                 message: format!(
-                    "{} is not an observation, so it records no passage to quote.",
-                    quote.observation
+                    "{observation_id} is not an observation, so it records no passage to quote."
                 ),
                 fix: "Name the observation that recorded these lines.".to_owned(),
                 argv: None,
             });
             continue;
         }
-        let read = argv(&["show", &quote.observation]);
+        let read = argv(&["show", observation_id]);
         let passages: Vec<_> = snapshot
             .citations()
             .get(&observation.header.id)
@@ -1003,10 +1435,9 @@ the block as it is, and delete the block."
             .collect();
         if located.is_empty() {
             problems.push(Problem {
-                line: Some(quote.line),
+                line: Some(cite.line),
                 message: format!(
-                    "{} records no line passage, so it cannot be quoted by line.",
-                    quote.observation
+                    "{observation_id} records no line passage, so it cannot be quoted by line."
                 ),
                 fix: format!(
                     "Cite it by ID only; the bundle shows its basis: {}",
@@ -1016,38 +1447,49 @@ the block as it is, and delete the block."
             });
             continue;
         }
-        let source_name = located[0]
+        let source_name = located
+            .iter()
+            .find(|(citation, _)| {
+                citation
+                    .source
+                    .as_ref()
+                    .is_some_and(|source| source.name == cite.file)
+            })
+            .unwrap_or(&located[0])
             .0
             .source
             .as_ref()
             .map(|source| source.name.clone())
             .unwrap_or_default();
-        if source_name != quote.file {
+        if source_name != cite.file {
             problems.push(Problem {
-                line: Some(quote.line),
+                line: Some(cite.line),
                 message: format!(
-                    "`{}` is not the source {} quotes: it recorded `{source_name}`.",
-                    quote.file, quote.observation
+                    "`{}` is not the source {observation_id} quotes: it recorded `{source_name}`.",
+                    cite.file
                 ),
                 fix: format!("Name the source as the case recorded it: {}", shown(&read)),
                 argv: Some(read),
             });
             continue;
         }
-        let Some((citation, span)) = located
-            .iter()
-            .find(|(_, span)| span.start <= quote.start && quote.end <= span.end)
-        else {
-            let recorded: Vec<String> = located
+        let Some((citation, span)) = located.iter().find(|(citation, span)| {
+            citation
+                .source
+                .as_ref()
+                .is_some_and(|source| source.name == cite.file)
+                && span.start <= start
+                && end <= span.end
+        }) else {
+            let spans: Vec<String> = located
                 .iter()
                 .map(|(_, span)| lines_label(span.start, span.end))
                 .collect();
             problems.push(Problem {
-                line: Some(quote.line),
+                line: Some(cite.line),
                 message: format!(
-                    "{place} lies outside the passage {} recorded ({}).",
-                    quote.observation,
-                    recorded.join(", ")
+                    "{place} lies outside the passage {observation_id} recorded ({}).",
+                    spans.join(", ")
                 ),
                 fix: format!(
                     "Quote lines inside it, or cite the observation that recorded these lines: {}",
@@ -1074,7 +1516,7 @@ the block as it is, and delete the block."
             || artifact.is_some_and(|artifact| !visible(artifact, Field::Content))
         {
             problems.push(Problem {
-                line: Some(quote.line),
+                line: Some(cite.line),
                 message: format!(
                     "{place} comes from a source withheld from the {} audience.",
                     audience.as_str()
@@ -1093,77 +1535,100 @@ the block as it is, and delete the block."
                 .map(|source| source.id.clone())
                 .or_else(|| citation.artifact.clone())
                 .unwrap_or_default();
-            argv(&[
-                "source",
-                "read",
-                &id,
-                "--lines",
-                &format!("{}-{}", quote.start, quote.end),
-            ])
+            argv(&["source", "read", &id, "--lines", &format!("{start}-{end}")])
         };
         let Some(text) = text else {
             problems.push(Problem {
-                line: Some(quote.line),
+                line: Some(cite.line),
                 message: format!(
                     "the bytes of {place} are not retained here as text, so the quote cannot be checked."
                 ),
-                fix: format!("Cite {} by ID only.", quote.observation),
+                fix: format!("Cite {observation_id} by ID only."),
                 argv: None,
             });
             continue;
         };
-        let wanted = source_lines(&text, quote.start, quote.end);
-        let differs = block
-            .iter()
-            .zip(&wanted)
-            .position(|(written, source)| written != source);
-        let fix = format!(
-            "Copy the lines exactly, or quote fewer: {}",
-            shown(&source_read)
-        );
-        if let Some(at) = differs {
-            let number = quote.start + at as u64;
-            problems.push(Problem {
-                line: Some(quote.line),
-                message: format!(
-                    "the quote is not {place}: line {number} differs from byte {} on.",
-                    first_difference(&block[at], wanted[at])
-                ),
-                fix,
-                argv: Some(source_read),
-            });
-            continue;
+        let wanted = source_lines(&text, start, end);
+        if let Some(block) = &cite.fenced {
+            let differs = block
+                .iter()
+                .zip(&wanted)
+                .position(|(written, source)| written != source);
+            let fix = format!(
+                "Copy the lines exactly, or quote fewer: {}",
+                shown(&source_read)
+            );
+            if let Some(at) = differs {
+                let number = start + at as u64;
+                problems.push(Problem {
+                    line: Some(cite.line),
+                    message: format!(
+                        "the quote is not {place}: line {number} differs from byte {} on.",
+                        first_difference(&block[at], wanted[at])
+                    ),
+                    fix,
+                    argv: Some(source_read),
+                });
+                continue;
+            }
+            if block.len() != wanted.len() {
+                problems.push(Problem {
+                    line: Some(cite.line),
+                    message: format!(
+                        "the quote is not {place}: it has {} line(s), and the citation names {}.",
+                        block.len(),
+                        wanted.len()
+                    ),
+                    fix,
+                    argv: Some(source_read),
+                });
+                continue;
+            }
+            let chars: usize = block.iter().map(|line| line.chars().count()).sum();
+            if block.len() > QUOTE_LINES || chars > QUOTE_CHARS {
+                warnings.push(Warning {
+                    line: Some(cite.line),
+                    message: format!(
+                        "the quote of {place} is {} lines and {chars} characters, over {QUOTE_LINES} lines or {QUOTE_CHARS} characters. Quote just the lines that make the point.",
+                        block.len()
+                    ),
+                });
+            }
         }
-        if block.len() != wanted.len() {
+        if let Some(part) = cite
+            .inline
+            .iter()
+            .find_map(|quote| inline_mismatch(quote, &wanted))
+        {
             problems.push(Problem {
-                line: Some(quote.line),
+                line: Some(cite.line),
                 message: format!(
-                    "the quote is not {place}: it has {} line(s), and the citation names {}.",
-                    block.len(),
-                    wanted.len()
+                    "the quoted words are not in {place}: \"{}\" is not there, in this order.",
+                    short(part)
                 ),
-                fix,
+                fix: format!(
+                    "Copy the words exactly and mark a cut with \"…\", or quote the lines in a ```text block right under the citation: {}",
+                    shown(&source_read)
+                ),
                 argv: Some(source_read),
             });
             continue;
         }
         quotes_ok += 1;
+        verified.push((cite.file.clone(), start, end));
+        if let Some(block) = &cite.fenced {
+            verified_blocks.push(block);
+        }
         quote_lines.push(format!(
-            "line {}  {place} ({} records {})",
-            quote.line,
-            quote.observation,
+            "line {}  {place}{} ({observation_id} records {})",
+            cite.line,
+            if cite.fenced.is_some() {
+                ""
+            } else {
+                ", in the text"
+            },
             lines_label(span.start, span.end)
         ));
-        let chars: usize = block.iter().map(|line| line.chars().count()).sum();
-        if block.len() > QUOTE_LINES || chars > QUOTE_CHARS {
-            warnings.push(Warning {
-                line: Some(quote.line),
-                message: format!(
-                    "the quote of {place} is {} lines and {chars} characters, over {QUOTE_LINES} lines or {QUOTE_CHARS} characters. Quote just the lines that make the point.",
-                    block.len()
-                ),
-            });
-        }
         let validity = observation.body["validity"].as_str().unwrap_or("unknown");
         if validity != "valid" || inactive(&observation.body) {
             let status = if inactive(&observation.body) {
@@ -1172,13 +1637,107 @@ the block as it is, and delete the block."
                 validity
             };
             warnings.push(Warning {
-                line: Some(quote.line),
+                line: Some(cite.line),
                 message: format!(
-                    "{} is {status}, not valid and active. Say so where the report quotes it.",
-                    quote.observation
+                    "{observation_id} is {status}, not valid and active. Say so where the report quotes it."
                 ),
             });
         }
+    }
+    // A line citation with no quote of its own holds only when a quote
+    // the check verified shows the same lines elsewhere in the report.
+    for cite in report.line_cites.iter().filter(|cite| !cite.quoted()) {
+        let covered = cite.ranges.iter().all(|(start, end)| {
+            verified
+                .iter()
+                .any(|(file, from, to)| *file == cite.file && from <= start && end <= to)
+        });
+        if covered {
+            continue;
+        }
+        let (start, end) = cite.span();
+        let by = recorded_by(&cite.file, start, end);
+        let id_only = match by.first() {
+            Some(passage) => format!(" (`{}`)", passage.observation),
+            None => String::new(),
+        };
+        let read = by.first().map(|passage| {
+            argv(&[
+                "source",
+                "read",
+                &passage.read_id,
+                "--lines",
+                &format!("{start}-{end}"),
+            ])
+        });
+        problems.push(Problem {
+            line: Some(cite.line),
+            message: format!(
+                "{} {} is cited with no quote, so the check cannot verify it.",
+                cite.file,
+                lines_label(start, end)
+            ),
+            fix: format!(
+                "A line citation needs its quote: a ```text block right under its line (report draft's material has it ready), or the quoted words in its sentence. Or cite the observation by ID only{id_only}.{}",
+                read.as_ref()
+                    .map(|read| format!(" The lines: {}", shown(read)))
+                    .unwrap_or_default()
+            ),
+            argv: read,
+        });
+    }
+    // A fenced block of plain text with no citation line above it, unless
+    // it repeats a quote the check verified.
+    for fence in &report.loose_fences {
+        if !TEXT_FENCES.contains(&fence.info.as_str())
+            || verified_blocks.iter().any(|block| **block == fence.body)
+            || fence.body.iter().all(|line| line.trim().is_empty())
+        {
+            continue;
+        }
+        // The lines it may be, from the passages the case recorded.
+        let mut texts: BTreeMap<String, Option<String>> = BTreeMap::new();
+        let place = recorded.iter().find_map(|passage| {
+            let Passage {
+                observation: id,
+                file,
+                artifact,
+                start: from,
+                end: to,
+                ..
+            } = passage;
+            let text = texts
+                .entry(artifact.clone().unwrap_or_default())
+                .or_insert_with(|| {
+                    retained_text(
+                        store,
+                        artifact
+                            .as_deref()
+                            .and_then(|id| id.parse::<Id>().ok())
+                            .and_then(|id| state.current(id)),
+                    )
+                })
+                .as_deref()?;
+            let lines = source_lines(text, *from, *to);
+            let at = lines.windows(fence.body.len().max(1)).position(|window| {
+                window
+                    .iter()
+                    .zip(&fence.body)
+                    .all(|(a, b)| *a == b.as_str())
+            })?;
+            let first = *from + at as u64;
+            let last = first + fence.body.len() as u64 - 1;
+            Some(format!("`{file}` {} (`{id}`):", lines_label(first, last)))
+        });
+        problems.push(Problem {
+            line: Some(fence.line),
+            message: "a ```text block with no citation line right above it, so the check cannot tell what it quotes.".to_owned(),
+            fix: match place {
+                Some(place) => format!("Put its citation line right above it: {place}"),
+                None => "Put its citation line right above it, `FILE` lines A-B (`OBS`):, or cite the observation by ID only. If it is not source text, such as a command, give the fence its language, such as ```sh.".to_owned(),
+            },
+            argv: None,
+        });
     }
 
     // Answers: every current conclusion is cited.
@@ -1698,7 +2257,7 @@ To say something else, change the case first (settle the objection, or amend or 
         "verdict": verdict,
         "status": status_words,
         "records": {"cited": distinct, "resolved": resolved},
-        "quotes": {"checked": report.quotes.len(), "match": quotes_ok, "lines": quote_lines},
+        "quotes": {"checked": quotes_checked, "match": quotes_ok, "lines": quote_lines},
         "answers": {"current": conclusions.len(), "cited": cited_answers},
         "rivals": {"count": rival_count, "named": rivals_named, "lines": rival_lines},
         "caveats": caveat_lines,
@@ -1725,8 +2284,7 @@ To say something else, change the case first (settle the objection, or amend or 
         );
         let _ = writeln!(
             text,
-            "  quotes    {quotes_ok} of {} match their source bytes, inside the passage their observation recorded",
-            report.quotes.len()
+            "  quotes    {quotes_ok} of {quotes_checked} match their source bytes, inside the passage their observation recorded"
         );
         for line in &quote_lines {
             let _ = writeln!(text, "              {line}");
@@ -1926,28 +2484,131 @@ fn kind_words(kind: Kind, count: usize) -> String {
 mod tests {
     use super::*;
 
+    /// The citations of a one-unit text: (file, ranges, observations,
+    /// inline quotes).
+    type Cited = (String, Vec<(u64, u64)>, Vec<String>, Vec<String>);
+
+    fn found(text: &str) -> Vec<Cited> {
+        line_citations(text, &["source.txt".to_owned()])
+            .into_iter()
+            .map(|found| (found.file, found.ranges, found.observations, found.inline))
+            .collect()
+    }
+
     #[test]
-    fn a_quote_line_reads_its_file_lines_and_observation() {
+    fn a_line_citation_reads_its_file_lines_and_observation() {
+        let one = |text: &str| found(text).into_iter().next();
         assert_eq!(
-            quote_line("`evidence/run-spread.txt` lines 4\u{2013}9 (`obs-ies`):"),
+            one("`evidence/run-spread.txt` lines 4\u{2013}9 (`obs-ies`):"),
             Some((
                 "evidence/run-spread.txt".to_owned(),
-                4,
-                9,
-                "obs-ies".to_owned()
+                vec![(4, 9)],
+                vec!["obs-ies".to_owned()],
+                vec![]
             ))
         );
         assert_eq!(
-            quote_line("`a.txt` line 5 (`obs-qu9`):"),
-            Some(("a.txt".to_owned(), 5, 5, "obs-qu9".to_owned()))
+            one("`a.txt` line 5 (`obs-qu9`, unattributed):").map(|f| (f.1, f.2)),
+            Some((vec![(5, 5)], vec!["obs-qu9".to_owned()]))
         );
         assert_eq!(
-            quote_line("`a.txt` lines 3-4 (`obs-1`):").map(|q| q.2),
-            Some(4)
+            one("`a.txt` lines 3-4 (`obs-1`):").map(|f| f.1),
+            Some(vec![(3, 4)])
         );
-        assert_eq!(quote_line("`a.txt` lines 5-4 (`obs-1`):"), None);
-        assert_eq!(quote_line("`a.txt` line 5 (`bn-30cw`):"), None);
-        assert_eq!(quote_line("See `a.txt` line 5."), None);
+        assert_eq!(
+            one("(`a.txt`, lines 2 and 3)").map(|f| f.1),
+            Some(vec![(2, 2), (3, 3)])
+        );
+        assert_eq!(
+            one("`a.txt` lines 3, 6").map(|f| f.1),
+            Some(vec![(3, 3), (6, 6)])
+        );
+        assert_eq!(
+            one("`a.txt` line 2, and the rest").map(|f| f.1),
+            Some(vec![(2, 2)])
+        );
+        assert_eq!(one("`a.txt` lines 5-4 (`obs-1`):"), None);
+        assert_eq!(one("`obs-1` line 5"), None);
+        assert_eq!(one("See `a.txt`, then line 5."), None);
+        // A source name the case recorded counts without backticks.
+        assert_eq!(
+            one("CSV is on the list (source.txt line 3).").map(|f| (f.0, f.1)),
+            Some(("source.txt".to_owned(), vec![(3, 3)]))
+        );
+        assert_eq!(one("in mysource.txt line 3"), None);
+        // Words inside a quote are not a citation.
+        assert_eq!(one("`obj-1` \"It ignores source.txt line 4\": open."), None);
+    }
+
+    #[test]
+    fn a_quote_belongs_to_the_citation_of_its_sentence() {
+        let cites = found(
+            "Server p99 rose. `source.txt` line 2 (`obs-1`): \"Server-side p99: 220 ms.\" \
+             The size \"matched within 3 percent\" (`source.txt` line 8). \
+             The lab run (`source.txt` line 3) argues against it.",
+        );
+        type Quotes = (Vec<(u64, u64)>, Vec<String>);
+        let quotes: Vec<Quotes> = cites.into_iter().map(|cite| (cite.1, cite.3)).collect();
+        assert_eq!(
+            quotes,
+            [
+                (vec![(2, 2)], vec!["Server-side p99: 220 ms.".to_owned()]),
+                (vec![(8, 8)], vec!["matched within 3 percent".to_owned()]),
+                (vec![(3, 3)], vec![]),
+            ]
+        );
+        // A record's title after its ID is not a quote of the source; curly
+        // quotes are quotes; the observation may be named anywhere in the
+        // sentence.
+        let cites = found(
+            "- `hyp-2k4` \"Option C stays\": ruled out, because the tier costs 144 (`obs-d6n`; \
+             `source.txt` line 3: \u{201c}costs 144 per year\u{201d}).",
+        );
+        assert_eq!(cites.len(), 1);
+        assert_eq!(cites[0].2, ["obs-d6n"]);
+        assert_eq!(cites[0].3, ["costs 144 per year"]);
+    }
+
+    #[test]
+    fn an_inline_quote_is_its_lines_with_cuts_marked() {
+        let lines = [
+            "Hard constraints: run by volunteers;",
+            "cost at most 120 per year.",
+        ];
+        assert_eq!(inline_mismatch("run by volunteers", &lines), None);
+        assert_eq!(
+            inline_mismatch("Hard constraints: \u{2026} 120 per year", &lines),
+            None
+        );
+        assert_eq!(inline_mismatch("volunteers; cost at most", &lines), None);
+        assert_eq!(inline_mismatch("cost at most 120 per year,", &lines), None);
+        assert_eq!(
+            inline_mismatch("120 per year ... Hard", &lines),
+            Some("Hard")
+        );
+        assert_eq!(
+            inline_mismatch("run by a volunteer", &lines),
+            Some("run by a volunteer")
+        );
+    }
+
+    #[test]
+    fn a_fence_under_a_citation_is_its_quote() {
+        let report = Report::read(
+            "# T\n\n`source.txt` lines 2\u{2013}3 (`obs-1`), the control:\n```text\nA\nB\n```\n\nIn `source.txt`:\n\n```text\nC\n```\n\n```sh\nls\n```\n",
+            &["source.txt".to_owned()],
+        );
+        assert_eq!(report.line_cites.len(), 1);
+        assert_eq!(
+            report.line_cites[0].fenced,
+            Some(vec!["A".to_owned(), "B".to_owned()])
+        );
+        let loose: Vec<(usize, &str)> = report
+            .loose_fences
+            .iter()
+            .map(|fence| (fence.line, fence.info.as_str()))
+            .collect();
+        assert_eq!(loose, [(11, "text"), (15, "sh")]);
     }
 
     #[test]

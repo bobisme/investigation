@@ -183,8 +183,13 @@ fn start(cwd: &Path, question: &str, first: &str, second: &str) -> (String, Stri
 fn write_sample(cwd: &Path, name: &str, ids: &BTreeMap<&str, String>) {
     let mut text =
         std::fs::read_to_string(repo().join("docs/adr/0035-samples").join(name)).unwrap();
-    for (sample, fixture) in ids {
-        text = text.replace(&format!("`{sample}`"), &format!("`{fixture}`"));
+    // Through placeholders: a fixture's random ID may equal another
+    // sample ID, which a second pass would rewrite again.
+    for (index, sample) in ids.keys().enumerate() {
+        text = text.replace(&format!("`{sample}`"), &format!("`\u{0}{index}\u{0}`"));
+    }
+    for (index, fixture) in ids.values().enumerate() {
+        text = text.replace(&format!("`\u{0}{index}\u{0}`"), &format!("`{fixture}`"));
     }
     std::fs::write(cwd.join(name), text).unwrap();
 }
@@ -1036,6 +1041,119 @@ fn a_contested_ruling_keeps_the_state_words_and_names_the_objection() {
     assert!(
         stdout.contains(&format!("{h2} \"ruled out\" ({c1} rules it out)")),
         "{stdout}"
+    );
+}
+
+/// Every line citation has a quote the check verified (bn-34jv): quoted
+/// words in its sentence are checked like a fenced quote, with "…" for a
+/// cut; a citation with no quote is refused unless a verified quote shows
+/// its lines elsewhere; a plain-text fence with no citation line above it is
+/// refused, and its fix names the citation; a shell block is not read.
+#[test]
+fn every_line_citation_has_a_quote_the_check_verified() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pool_case(cwd);
+    let [case, o1, o2, h1, h2, c1, v1] =
+        ["case", "o1", "o2", "h1", "h2", "c1", "v1"].map(|label| ids[label].clone());
+    let report = |body: &str| {
+        format!(
+            "# What held the connection\n\
+             \n\
+             **Draft.** Case `{case}`. Answer `{c1}`, with the caveat: one log of one night.\n\
+             \n\
+             {body}\n\
+             \n\
+             - `{h1}` is confirmed.\n\
+             - `{h2}`, a pool too small, is ruled out.\n\
+             \n\
+             The self-review `{v1}` read the log again.\n"
+        )
+    };
+
+    let good = report(&format!(
+        "The job took the connection: `pool.log` line 1 (`{o1}`) says \"checkout conn-7 for job 41\". \
+         The pool then gave up (pool.log line 2: \u{201c}wait timeout, \u{2026} free connections\u{201d}).\n\
+         \n\
+         The checkout (`pool.log` line 1) came first, and the timeout followed (`{o2}`).\n\
+         \n\
+         ```sh\n\
+         investigation source read pool.log --lines 1-2\n\
+         ```"
+    ));
+    std::fs::write(cwd.join("good.md"), &good).unwrap();
+    let (code, value) = check_json(cwd, "good.md", &[]);
+    assert_eq!(code, 0, "{value}");
+    assert_eq!(value["quotes"]["checked"], 2, "{value}");
+    assert_eq!(value["quotes"]["match"], 2, "{value}");
+    assert_eq!(
+        value["quotes"]["lines"][1],
+        format!("line 5  pool.log line 2, in the text ({o2} records line 2)"),
+        "a quote that names no observation is read in one that recorded its lines: {value}"
+    );
+
+    let bad = report(&format!(
+        "`pool.log` line 1 (`{o1}`) says \"checkout conn-9 for job 41\".\n\
+         \n\
+         The pool timed out (`pool.log` line 2).\n\
+         \n\
+         In the log:\n\
+         \n\
+         ```text\n\
+         12:00:31 pool: wait timeout, 0 free connections\n\
+         ```\n\
+         \n\
+         It was released at the end (`{o1}`; pool.log line 3)."
+    ));
+    std::fs::write(cwd.join("bad.md"), &bad).unwrap();
+    let (code, value) = check_json(cwd, "bad.md", &[]);
+    assert_eq!(code, 5, "{value}");
+    let problems = value["error"]["actual"]["problems"].as_array().unwrap();
+    let said: Vec<(u64, &str, &str)> = problems
+        .iter()
+        .map(|problem| {
+            (
+                problem["line"].as_u64().unwrap(),
+                problem["problem"].as_str().unwrap(),
+                problem["fix"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(said.len(), 4, "{value}");
+    assert_eq!(said[0].0, 5);
+    assert_eq!(
+        said[0].1,
+        "the quoted words are not in pool.log line 1: \"checkout conn-9 for job 41\" is not there, in this order."
+    );
+    assert!(said[0].2.contains("mark a cut with \"…\""), "{}", said[0].2);
+    assert_eq!(said[1].0, 7);
+    assert_eq!(
+        said[1].1,
+        "pool.log line 2 is cited with no quote, so the check cannot verify it."
+    );
+    assert!(
+        said[1]
+            .2
+            .starts_with("A line citation needs its quote: a ```text block right under its line")
+            && said[1]
+                .2
+                .contains(&format!("cite the observation by ID only (`{o2}`)")),
+        "{}",
+        said[1].2
+    );
+    assert_eq!(said[2].0, 11);
+    assert_eq!(
+        said[2].1,
+        "a ```text block with no citation line right above it, so the check cannot tell what it quotes."
+    );
+    assert_eq!(
+        said[2].2,
+        format!("Put its citation line right above it: `pool.log` line 2 (`{o2}`):")
+    );
+    assert_eq!(said[3].0, 15);
+    assert_eq!(
+        said[3].1,
+        "pool.log line 3 is cited with no quote, so the check cannot verify it."
     );
 }
 

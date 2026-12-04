@@ -163,3 +163,11 @@ Decided by the lead's delegation, after the bn-3dv5 hosted eval (trial `finish-w
 - *The answer's own words.* A confirmed explanation is printed as "Answer `concl-…` names `hyp-…`", not "Confirmed:", which contradicted an answer that called itself a candidate.
 - *Versions name their revisions.* "How the answer changed" numbers versions of the statement and gives the record revisions each spans ("version 3 (revisions 8–9 of the record)"), so a record's "rev 8" and the draft's "version 3" can be matched.
 - *Agent instructions v20* say what to do with a material block.
+
+## Addendum: every line citation has a quote the check verified (bn-34jv, 2026-12-04)
+
+Decided by the lead's delegation, after the bn-3dv5 hosted eval. Four written reports passed `report check` with quotes it never read: quoted words in a sentence after `` `source.txt` line 7 (`obs-b7v`): ``, a line citation used as a pointer with no quote, and fenced source text with no citation line above it. Item 3's "quoted words in sentences are not checked" left that hole. The grader (`scripts/grade-finish-report.py`) failed each of them.
+
+- *A line citation needs its quote.* `` `FILE` line N `` (or a source name the case recorded, without backticks) has its quote in the fenced block right under its line, or in the double-quoted words of its sentence. Quoted words must appear in the cited lines, with "…" for a cut, inside a passage an observation recorded. A citation with no quote is refused unless a verified quote shows the same lines elsewhere in the report, as the grader allows a pointer back. The rule, and where a sentence ends, is in [schema-v1](../schema-v1.md#checking-a-report-the-agent-wrote).
+- *A plain-text fence needs its citation line.* A `text` or untagged block with no line citation right above it is refused, unless it repeats a verified quote. A block with another tag, such as `sh`, is not read: the check cannot tell a command from source text, and a reviewer reads it.
+- *Unchanged.* A record cited by ID alone needs no quote. Numbers and quoted words in a sentence with no line citation are not checked.
