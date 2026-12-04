@@ -1,0 +1,25 @@
+== finish-loop-6f-20261202
+show --depth full calls by where the argv came from:
+    58  agent's own choice (no earlier line held it)
+    16  a Next: line
+    10  brief 'Cut:' line
+     1  other line: Show: investigation --workspace /work/casework show concl-3p
+     1  other line: 72	Next: investigation --workspace /work/casework --case cas
+     1  other line: Inspect: investigation --workspace /work/casework show hyp-2
+     1  other line: Inspect: investigation --workspace /work/casework show concl
+     1  other line: 65	Next: investigation --workspace /work/casework --case cas
+     1  other line: 23	Next: investigation --workspace /work/casework --case cas
+     1  other line: 20	Cut: 3 titles stop at a word (…): case-1v3, concl-2f2, q-
+phases that used show --depth full: 23; of those, the first full read came before any summary show: 22
+brief --max-bytes calls by where the argv came from:
+== finish-loop-6f-pkg-4bc997be
+show --depth full calls by where the argv came from:
+    63  agent's own choice (no earlier line held it)
+    18  brief 'Cut:' line
+     3  show summary 'Whole record' line
+     2  a Next: line
+     1  other line: 41	Cut: the title of concl-ump stops at a word (…); investig
+phases that used show --depth full: 21; of those, the first full read came before any summary show: 16
+brief --max-bytes calls by where the argv came from:
+     6  brief 'Complete read' line
+     1  refusal 'Retry or inspect' argv

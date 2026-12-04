@@ -619,6 +619,32 @@ An archive holds every journal event and retained byte. A hash chain cannot leav
 
 `investigation archive verify DIR [--scratch FOLDER]` needs no workspace. It checks that every listed member is present, a regular file and has its digest and size, that nothing else is in DIR, and that the manifest's `export_id` matches its own fields. For a workspace archive it checks `archive.json` against the manifest and the recovery head, then restores a private copy below `--scratch` (default: the system temporary folder) and runs `check` there, which replays and hash-checks every chain, checks workspace-wide uniqueness and hashes every blob. The restored heads must equal the archived ones; the copy is removed and DIR is never written. Exit 6 lists the problems: `MEMBER_MISSING`, `MEMBER_EXTRA`, `MEMBER_UNSAFE`, `MEMBER_CORRUPTED`, `MANIFEST_ALTERED`, `INDEX_MISMATCH`, `HEAD_MISMATCH` or a `CHECK_` code. Publishing a restore into a new workspace and forks are a separate command; pinning the recovery head against blob reclamation is planned with it.
 
+### Checking a report the agent wrote
+
+`investigation report check FILE [--audience AUDIENCE] [--snapshot SEQUENCE [--head-hash DIGEST]]` (bn-1fr8, [ADR 0035](adr/0035-the-agent-writes-the-final-report-and-the-tool-checks-it.md) items 3 and 4) checks a Markdown report the agent wrote against the case at one snapshot, for one audience (internal by default). It is deterministic, calls no model, writes nothing and runs under `--read-only`. A backticked word of record-ID form (a record prefix, a hyphen, base36) is a citation; a bone ID such as `bn-30cw` is not. A quote is a line `` `FILE` lines A–B (`OBS`): `` or `` `FILE` line A (`OBS`): `` followed at once by a fenced block that equals those source lines byte for byte, without their line endings, inside one passage OBS recorded; FILE is the source's name as the case recorded it. The check refuses (exit 5, `GATE_FAILED`): an ID that does not resolve in the case or is withheld from the audience; a quote that differs from its bytes, lies outside the passage, or comes from a withheld source; no `**Final.**` or `**Draft.**` status line, or one naming another case; "Final." when the case is not closed or a current conclusion is not validated and current or has an open objection; a current conclusion not cited; a rival not named, or named without the words for its state in the first paragraph or list item that cites it ("ruled out" for one ruled out or `rejected_within_scope`, "open" for one kept open or unaddressed and live, "set aside" for one `retired`), and a confirmed explanation called "ruled out"; "independent" or "in a separate session" beside a `same_session_self_review`; a `<!-- write:` slot. It warns, and still passes: a caveat of a cited conclusion or of its validating review that no paragraph or list item matches (one matches when it holds at least half of the caveat's distinct lowercase words of three or more letters or digits); a quote over 12 lines or 1,200 characters; a quote of an observation that is not valid and active; an objection on a cited conclusion or a superseded conclusion the report does not name; a body over 120 lines before `Terms`. One problem is given per report line, the first found, with its fix and, where one command makes it, that command's argv; a problem of the whole report has no line. Every result says what was not checked: whether each sentence says no more than the records it cites. Text output prints a pass to stdout and a refusal to stderr; `--format json` returns result `report_check` with `verdict` (`pass`, `pass_with_warnings`), `status`, `records`, `quotes`, `answers`, `rivals`, `caveats`, `history`, `problems`, `warnings` and `not_checked`, and a refusal carries the same object, with verdict `refused`, in `error.actual`. A file that cannot be read is `INVALID_INPUT` (exit 2). `report submit` is not built yet.
+
+Example, the ADR's first draft of the query-scope report, checked against the fixture case of `crates/investigation-cli/tests/report_check.rs` at the snapshot when the objection was open (IDs shown as labels). The draft says "Final.", calls the kept-open rival "Ruled out", changes one byte of a quoted line and leaves out the ruled-out rival:
+
+```text
+report check: refused, 4 problems. <CASE> at snapshot <N> (head <HASH>...), audience internal
+  line 3   "Final." but <C1> has an open objection (<OBJ1>).
+           Write "Draft.", or settle <OBJ1>: investigation --workspace ./casework --case <CASE> objection list --under <C1>
+  line 9   <H_OPEN> is called "ruled out", but <C1> does not rule it out and it is still open.
+           Say "open", or record the ruling: investigation --workspace ./casework --case <CASE> conclusion amend <C1> --rules-out <H_OPEN> --reason TEXT
+  line 14  the quote is not evidence/failures-part8.txt lines 3-4: line 3 differs from byte 288 on.
+           Copy the lines exactly, or quote fewer: investigation --workspace ./casework --case <CASE> source read <SRC1> --lines 3-4
+  -        <H_OUT>, a rival that <C1> rules out, is not named.
+           Name it with "ruled out".
+  warning  a caveat of <C1> is not found in the text: "4 repetitions per question, correlated; parts 7 and 8 are separate runs and Luna…"
+  warning  a caveat of <C1> is not found in the text: "The frozen grader counts extra IDs named in prose as wrong; no answer was regrad…"
+  warning  a caveat of <C1> is not found in the text: "Two Luna q14 misses came from the 4096-byte output cap cutting the scoped list, …"
+  warning  a caveat of <C1> is not found in the text: "hyp-2x1 names only filtering inside the right thread; the finding is wider: sear…"
+  warning  <OBJ1>, an objection to <C1> (open), is not named. Say what it raised and how it was settled.
+Fix each problem and run report check again. Not checked: whether each sentence says no more than the records it cites. A review of the report checks that.
+```
+
+The samples in `docs/adr/0035-samples/` pass against their fixture cases: `pkg-cost.md` with four warnings, the caveats of its validating review that the report leaves for its reviewer, and `query-scope.md` with none.
+
 ### Producer bundles
 
 `investigation export --kind producer-bundle --audience AUDIENCE --case ID [--out DIR]` writes the case's recorded Runs in Investigation's own producer contract, so another tool can read them, and another workspace can re-import them, without the journal format:

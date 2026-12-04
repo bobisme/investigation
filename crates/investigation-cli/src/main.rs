@@ -42,6 +42,7 @@ mod onboard;
 mod quote_hint;
 mod read_only;
 mod report;
+mod report_check;
 mod retention;
 mod retrospective;
 mod review_packet;
@@ -567,7 +568,11 @@ enum Commands {
     #[command(after_help = brief::AFTER_HELP)]
     Brief(brief::Args),
     /// Print the case's report for the person the agent answers to.
-    #[command(after_help = report::AFTER_HELP)]
+    #[command(
+        after_help = report::AFTER_HELP,
+        args_conflicts_with_subcommands = true,
+        override_usage = "investigation report [OPTIONS] | investigation report check <FILE> [OPTIONS]"
+    )]
     Report(report::Args),
     /// Open a read-only case viewer in the browser.
     #[command(after_help = web::AFTER_HELP)]
@@ -773,6 +778,17 @@ impl Output {
         object.insert("ok".into(), json!(true));
         object.insert("result".into(), json!(result));
         Self::new(value, text)
+    }
+
+    /// A refusal whose text the command wrote itself: the JSON is the
+    /// failure, the text is `text` on stderr, and the exit code is the
+    /// failure's (`report check` lists each problem with its fix).
+    pub(crate) fn refusal_with_text(failure: Failure, text: String) -> Self {
+        let exit = failure.exit_code();
+        Self {
+            exit,
+            ..Self::new(failure, text)
+        }
     }
 
     fn failure(failure: Failure) -> Self {

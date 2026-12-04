@@ -1,0 +1,20 @@
+# part 8 tables (tables6.py, out8/, 48 sessions). Baseline part 5 cli-big: haiku 16/24, luna 9/24 (its guide example differed: hyp-1bc / q-iz8, a target-thread example)
+
+| model / arm | right/24 | blind (right) | right of non-blind | cmds/q | out tok/q | total tok/q | 6-reply | no answer | cut cmds (sessions) |
+|---|---|---|---|---|---|---|---|---|---|
+| haiku / cli-under | 16/24 | 0 (0) | 16/24 | 4.0 | 721 | 16992 | 9 | 1 | 5 (5) |
+| gpt-6-luna / cli-under | 17/24 | 1 (0) | 17/23 | 2.5 | 246 | 53139 | 1 | 0 | 35 (19) |
+
+## per question (right/4)
+| q | haiku cli-under | gpt-6 cli-under |
+|---|---|---|---|---|
+| q11 | 4/4 | 4/4 |
+| q12 | 4/4 | 3/4 |
+| q13 | 0/4 | 4/4 |
+| q14 | 1/4 | 2/4 |
+| q15 | 3/4 | 0/4 |
+| q16 | 4/4 | 4/4 |
+
+## near-set records on the OBSERVATION line (tier)
+haiku cli-under: 5 sessions  {'obs-2yx8f (tier B)': 3, 'obs-3ayzp (tier A)': 1, 'obs-nagq1 (tier B)': 1}
+gpt-6-luna cli-under: 0 sessions  {}

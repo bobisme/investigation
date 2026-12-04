@@ -54,8 +54,18 @@ pub(crate) enum KindArg {
     Decision,
 }
 
+/// `report check` (bn-1fr8); `report` alone prints the generated report.
+#[derive(clap::Subcommand)]
+pub(crate) enum Command {
+    /// Check a report you wrote against the case: citations, quotes, status, answers and rivals.
+    #[command(after_help = crate::report_check::AFTER_HELP)]
+    Check(crate::report_check::Args),
+}
+
 #[derive(clap::Args)]
 pub(crate) struct Args {
+    #[command(subcommand)]
+    command: Option<Command>,
     /// Write the report to FILE, a new file outside the workspace's state, instead of stdout.
     #[arg(long, value_name = "FILE")]
     out: Option<PathBuf>,
@@ -179,6 +189,9 @@ pub(crate) fn run(
     args: Args,
     format: Format,
 ) -> Result<Output, Failure> {
+    if let Some(Command::Check(check)) = args.command {
+        return crate::report_check::run(store, global, check);
+    }
     let case = select_case(store, global.case.as_deref())?;
     let mut prefix = workspace_argv(store.workspace());
     prefix.extend(["--case".into(), case.to_string()]);

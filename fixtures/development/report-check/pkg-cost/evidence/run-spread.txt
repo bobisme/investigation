@@ -1,0 +1,10 @@
+binary recorded in plan.json: old {} | new {}
+| family | input M old -> new | change |
+|---|---|---|
+| spent-038d6b1f-architecture-02 | 0.82 -> 1.12 | +36% |
+| spent-038d6b1f-architecture-14 | 1.28 -> 0.82 | -36% |
+| spent-038d6b1f-debugging-04 | 0.46 -> 0.88 | +92% |
+| spent-038d6b1f-debugging-07 | 0.94 -> 0.59 | -38% |
+| spent-038d6b1f-measurement-13 | 0.67 -> 0.98 | +47% |
+| spent-038d6b1f-measurement-19 | 1.40 -> 1.00 | -29% |
+arm total change -3.4%; per-family log-ratio sd 0.49; mean per-family change +1% with 95% interval -39% to +70% (n=6 pairs, t with 5 df)

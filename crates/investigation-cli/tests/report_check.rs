@@ -1,0 +1,957 @@
+//! bn-1fr8: `report check FILE` verifies a report an agent wrote against
+//! the case (ADR 0035, items 3 and 4). The two samples in
+//! `docs/adr/0035-samples/` are checked against fixture cases that
+//! reproduce the records they cite, built here from the sources in
+//! `fixtures/development/report-check/`; each sample's record IDs are
+//! mapped onto the fixture's before the check. pkg-cost passes with the
+//! four caveats of its validating review as warnings; query-scope passes;
+//! the ADR's refused first draft gives its four problems. A small pool case
+//! covers the other refusals. The refused draft is the executable example
+//! of `docs/schema-v1.md` ("Checking a report the agent wrote"). Each step
+//! logs its command, exit code and output; `cargo test --test report_check
+//! -- --nocapture` shows them.
+
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+};
+
+use serde_json::{Value, json};
+
+const ACTOR: &str = "agent:investigator";
+const REVIEWER: &str = "agent:reviewer";
+
+/// One logged run of the binary in `cwd`: its exit code, stdout and stderr.
+fn run(cwd: &Path, args: &[&str], stdin: Option<&str>) -> (i32, String, String) {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_investigation"))
+        .current_dir(cwd)
+        .env_remove("AGENT")
+        .env_remove("FORMAT")
+        .env_remove("INVESTIGATION_SESSION")
+        .args(args)
+        .stdin(if stdin.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    if let Some(text) = stdin {
+        use std::io::Write as _;
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(text.as_bytes())
+            .unwrap();
+    }
+    let output = child.wait_with_output().unwrap();
+    let code = output.status.code().unwrap_or(-1);
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    println!("$ investigation {}", args.join(" "));
+    if let Some(text) = stdin {
+        println!("  stdin:\n{text}");
+    }
+    println!("  exit {code}\n  stdout:\n{stdout}\n  stderr:\n{stderr}");
+    (code, stdout, stderr)
+}
+
+/// `args` in the case workspace as `actor`, as JSON; asserts exit 0 and
+/// returns the receipt.
+fn json_as(cwd: &Path, actor: &str, args: &[&str]) -> Value {
+    let args = [
+        &[
+            "--workspace",
+            "casework",
+            "--actor",
+            actor,
+            "--format",
+            "json",
+        ],
+        args,
+    ]
+    .concat();
+    let (code, stdout, stderr) = run(cwd, &args, None);
+    assert_eq!(code, 0, "{args:?}\n{stdout}\n{stderr}");
+    serde_json::from_str(&stdout).unwrap_or_else(|error| panic!("{error}: {stdout}"))
+}
+
+fn created(receipt: &Value) -> String {
+    receipt["created"][0]["id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("nothing created in {receipt}"))
+        .to_owned()
+}
+
+/// One batch; asserts exit 0 and returns the item IDs by label.
+fn batch(cwd: &Path, lines: &str) -> BTreeMap<String, String> {
+    let args = [
+        "--workspace",
+        "casework",
+        "--actor",
+        ACTOR,
+        "--format",
+        "json",
+        "batch",
+        "-",
+    ];
+    let (code, stdout, stderr) = run(cwd, &args, Some(lines));
+    assert_eq!(code, 0, "{lines}\n{stdout}\n{stderr}");
+    let receipt: Value =
+        serde_json::from_str(&stdout).unwrap_or_else(|error| panic!("{error}: {stdout}"));
+    receipt["items"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(label, id)| (label.clone(), id.as_str().unwrap().to_owned()))
+        .collect()
+}
+
+/// `report check FILE` with `extra` flags: exit code, stdout, stderr.
+fn check(cwd: &Path, file: &str, extra: &[&str]) -> (i32, String, String) {
+    let args = [&["--workspace", "casework", "report", "check", file], extra].concat();
+    run(cwd, &args, None)
+}
+
+/// The same, as the JSON envelope (on stdout, refused or not).
+fn check_json(cwd: &Path, file: &str, extra: &[&str]) -> (i32, Value) {
+    let args = [
+        &[
+            "--workspace",
+            "casework",
+            "--format",
+            "json",
+            "report",
+            "check",
+            file,
+        ],
+        extra,
+    ]
+    .concat();
+    let (code, stdout, stderr) = run(cwd, &args, None);
+    let value =
+        serde_json::from_str(&stdout).unwrap_or_else(|error| panic!("{error}: {stdout}\n{stderr}"));
+    (code, value)
+}
+
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// Copy a fixture's evidence files into `cwd/evidence`, so the sources are
+/// named `evidence/FILE` as the samples quote them.
+fn copy_evidence(cwd: &Path, fixture: &str) {
+    let from = repo()
+        .join("fixtures/development/report-check")
+        .join(fixture)
+        .join("evidence");
+    std::fs::create_dir_all(cwd.join("evidence")).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        std::fs::copy(entry.path(), cwd.join("evidence").join(entry.file_name())).unwrap();
+    }
+}
+
+/// Start a case on `first`, add `second` as a source; the case and both
+/// source IDs.
+fn start(cwd: &Path, question: &str, first: &str, second: &str) -> (String, String, String) {
+    let (code, stdout, stderr) = run(
+        cwd,
+        &[
+            "start", question, "--attach", first, "--actor", ACTOR, "--format", "json",
+        ],
+        None,
+    );
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let started: Value = serde_json::from_str(&stdout).unwrap();
+    let case = created(&started);
+    let source = started["items"][0]["source_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let added = json_as(cwd, ACTOR, &["source", "add", second]);
+    let other = added["items"][0]["source_id"].as_str().unwrap().to_owned();
+    (case, source, other)
+}
+
+/// A sample report with its record IDs mapped onto the fixture's, written
+/// to `cwd/NAME`.
+fn write_sample(cwd: &Path, name: &str, ids: &BTreeMap<&str, String>) {
+    let mut text =
+        std::fs::read_to_string(repo().join("docs/adr/0035-samples").join(name)).unwrap();
+    for (sample, fixture) in ids {
+        text = text.replace(&format!("`{sample}`"), &format!("`{fixture}`"));
+    }
+    std::fs::write(cwd.join(name), text).unwrap();
+}
+
+const PKG_CAVEATS: [&str; 3] = [
+    "Model calls and input per call are not independent: each call re-sends the conversation so far.",
+    "The package changed the binary, the agent instructions (v14 to v17) and the reviewer prompt at once; nothing here separates them.",
+    "hyp-3f4 (more model calls cancelled the per-call cut) stays open: it fits the totals, but the call counts are as noisy as the input.",
+];
+
+const PKG_REVIEW_CAVEATS: [&str; 4] = [
+    "run-spread.txt line 1 prints \"binary recorded in plan.json: old {} | new {}\", but plan.json does record binaries (old commit a8ad33cb, new 4bc997be, different sha256). The script drops dict values. The strongest evidence against hyp-7p6 is therefore not cited, and the printed line reads as if nothing was recorded.",
+    "obs-1uh (input per call -8.6%) is weak support against hyp-7p6: it mixes phases; investigator per-call input rose 32% while reviser and closer fell, and per-call input also depends on conversation length. The Whole record line (obs-3c2, obs-17k: 3 summary-prompted full reads, none in the old trial) is the sound evidence.",
+    "depth-full-lines.txt is pooled and unlabelled by trial; only depth-provenance shows the Whole record line occurs in the new trial alone.",
+    "The interval treats the six families as exchangeable pairs; the conclusion is that the pair cannot resolve a 6-13% effect, which holds, but it does not show the package had no effect.",
+];
+
+/// The pkg-cost case: answered, validated by a fresh-context review with
+/// four caveats, closed; `hyp-3f4` stays open and unaddressed.
+fn pkg_cost_case(cwd: &Path) -> BTreeMap<&'static str, String> {
+    copy_evidence(cwd, "pkg-cost");
+    let (case, spread, depth) = start(
+        cwd,
+        "Why did the token-cost package seem to save only 3.4%?",
+        "./evidence/run-spread.txt",
+        "./evidence/depth-provenance.txt",
+    );
+    let quote = |text: &str| format!("'{}'", text.replace('\'', "'\\''"));
+    let caveats: String = PKG_CAVEATS
+        .iter()
+        .map(|caveat| format!(" --caveat {}", quote(caveat)))
+        .collect();
+    let items = batch(
+        cwd,
+        &format!(
+            "\
+ies: observation add 'Six families changed by -38% to +92%' --source {spread} --lines 4-9
+f34: observation add 'The 95% interval is -39% to +70%' --source {spread} --lines 10
+bw1: observation add 'Agents read whole records 87 times' --source {depth} --lines 16-17
+k17: observation add 'Most whole-record reads were unprompted' --source {depth} --lines 15-20
+uh1: observation add 'Input per call fell' --source {spread} --lines 10
+q9c: observation add 'Investigators recorded more' --source {depth} --lines 22
+v21: observation add 'More calls in the investigator phase' --source {depth} --lines 13
+m23: observation add 'The trials recorded different binaries' --source {spread} --lines 1
+c23: observation add 'A line only the new binary prints' --source {depth} --lines 19
+td1: hypothesis add 'One run per family cannot resolve a 6 to 13% effect'
+gis: hypothesis add 'Agents still read whole records'
+p76: hypothesis add 'The test ran the old binary' --falsifier 'A line only the new binary prints'
+f3h: hypothesis add 'More model calls cancelled the saving'
+assessment add @td1 --relation supports --evidence @ies --evidence @f34 --reason 'The spread is far wider than the effect'
+assessment add @gis --relation supports --evidence @bw1 --evidence @k17 --reason 'Most reads were whole records'
+assessment add @p76 --relation contradicts --evidence @m23 --evidence @c23 --reason 'The new binary ran'
+hypothesis dispose @p76 --lifecycle rejected_within_scope --reason 'The new binary ran'
+a3: conclusion add 'The 3.4% is not a measured effect of the package' --support @ies --support @f34 --support @bw1 --support @k17 --support @uh1 --scope 'Two development trials' --confirms @td1 --confirms @gis --rules-out @p76{caveats} --would-change 'A repeat with several runs per family'
+conclusion request-review @a3
+"
+        ),
+    );
+    let answer = items["a3"].clone();
+    let mut review = vec![
+        "review",
+        "submit",
+        &answer,
+        "--verdict",
+        "supports",
+        "--method",
+        "Read every cited file",
+        "--isolation",
+        "fresh_context_unblinded",
+    ];
+    for caveat in PKG_REVIEW_CAVEATS {
+        review.extend(["--caveat", caveat]);
+    }
+    let rev = created(&json_as(cwd, REVIEWER, &review));
+    batch(
+        cwd,
+        &format!(
+            "\
+conclusion validate {answer} --review {rev}
+r1: retrospective record --method 'Trial comparison' --worked 'Per-family spread' --none-misled 'Every step held' --residual 'One run per family' --costs 'An hour' --no-lesson-reason 'Nothing portable'
+case close --outcome answered --answer 'The test cannot tell' --reason 'The spread settles it' --retrospective-ref @r1
+"
+        ),
+    );
+    let mut ids = BTreeMap::from([("case-2tz", case), ("concl-3a4", answer), ("rev-146", rev)]);
+    for (sample, label) in [
+        ("hyp-7p6", "p76"),
+        ("hyp-3f4", "f3h"),
+        ("obs-ies", "ies"),
+        ("obs-3f4", "f34"),
+        ("obs-1bw", "bw1"),
+        ("obs-17k", "k17"),
+        ("obs-1uh", "uh1"),
+        ("obs-c9q", "q9c"),
+        ("obs-1v2", "v21"),
+        ("obs-3m2", "m23"),
+        ("obs-3c2", "c23"),
+    ] {
+        ids.insert(sample, items[label].clone());
+    }
+    ids
+}
+
+/// pkg-cost.md passes with four warnings: the caveats of the validating
+/// review, which the report leaves for its reviewer (its .check.txt).
+#[test]
+fn pkg_cost_sample_passes_with_the_review_caveats_as_warnings() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pkg_cost_case(cwd);
+    write_sample(cwd, "pkg-cost.md", &ids);
+    let (concl, rev, case) = (&ids["concl-3a4"], &ids["rev-146"], &ids["case-2tz"]);
+
+    let (code, stdout, stderr) = check(cwd, "pkg-cost.md", &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    for line in [
+        format!("report check: pass with 4 warnings. {case} at snapshot "),
+        "audience internal".to_owned(),
+        format!("status    Final: {case} is closed and {concl} is validated and current"),
+        "records   13 cited, 13 resolve: 9 observations, 2 hypotheses, 1 conclusion, 1 review"
+            .to_owned(),
+        "quotes    2 of 2 match their source bytes".to_owned(),
+        format!(
+            "line 24  evidence/run-spread.txt lines 4-9 ({} records lines 4-9)",
+            ids["obs-ies"]
+        ),
+        format!(
+            "line 40  evidence/depth-provenance.txt lines 16-19 ({} records lines 15-20)",
+            ids["obs-17k"]
+        ),
+        format!("answers   1 of 1 current conclusion(s) cited: {concl}"),
+        "rivals    2 of 2 named with their state".to_owned(),
+        format!(
+            "line 56  {} \"Ruled out\" ({concl} rules it out)",
+            ids["hyp-7p6"]
+        ),
+        format!(
+            "line 52  {} \"stays open\" (still open; {concl} does not address it)",
+            ids["hyp-3f4"]
+        ),
+        format!("caveats   3 of 3 caveats of {concl} found (lines 62, 60, 52)"),
+        format!("0 of 4 caveats of the validating review {rev} found"),
+        format!("{rev} caveat 1: \"run-spread.txt line 1 prints"),
+        format!("{rev} caveat 4: \"The interval treats"),
+        "not checked: whether each sentence says no more than the records it cites.".to_owned(),
+        "report submit is not built yet".to_owned(),
+    ] {
+        assert!(stdout.contains(&line), "missing {line:?} in\n{stdout}");
+    }
+
+    let (code, value) = check_json(cwd, "pkg-cost.md", &[]);
+    assert_eq!(code, 0, "{value}");
+    assert_eq!(value["result"], "report_check", "{value}");
+    assert_eq!(value["verdict"], "pass_with_warnings", "{value}");
+    assert_eq!(value["problems"], json!([]), "{value}");
+    let warnings = value["warnings"].as_array().unwrap();
+    assert_eq!(warnings.len(), 4, "{value}");
+    for (index, warning) in warnings.iter().enumerate() {
+        let text = warning["warning"].as_str().unwrap();
+        assert!(
+            text.contains(&format!("{rev} caveat {}", index + 1)),
+            "{warning}"
+        );
+    }
+    assert_eq!(
+        value["records"],
+        json!({"cited": 13, "resolved": 13}),
+        "{value}"
+    );
+}
+
+const QUERY_CAVEATS: [&str; 4] = [
+    "4 repetitions per question, correlated; parts 7 and 8 are separate runs and Luna moved from 20 to 17 of 24 with no change on its path, so differences of about 3 are noise",
+    "The frozen grader counts extra IDs named in prose as wrong; no answer was regraded by hand",
+    "Two Luna q14 misses came from the 4096-byte output cap cutting the scoped list, a harness choice",
+    "hyp-2x1 names only filtering inside the right thread; the finding is wider: search hits outside it count too",
+];
+
+/// The query-scope case: a first review objects and raises a material
+/// objection; a second review answers it; the conclusion is amended and
+/// validated by a third that supersedes the second; closed. Returns the
+/// sample-to-fixture IDs and the snapshot sequence just after the
+/// objection, when the ADR's first draft was checked.
+fn query_scope_case(cwd: &Path) -> (BTreeMap<&'static str, String>, u64) {
+    copy_evidence(cwd, "query-scope");
+    let (case, failures, tables) = start(
+        cwd,
+        "Why does Haiku find fewer records than Luna with --under?",
+        "./evidence/failures-part8.txt",
+        "./evidence/tables-part8.txt",
+    );
+    let caveats: String = QUERY_CAVEATS
+        .iter()
+        .map(|caveat| format!(" --caveat '{caveat}'"))
+        .collect();
+    let items = batch(
+        cwd,
+        &format!(
+            "\
+qu9: observation add 'Haiku q14 grepped the right list with the question words' --source {failures} --lines 3-8
+v16: observation add 'Every wrong Haiku session that reached the list filtered it' --source {failures} --lines 9
+i25: observation add 'Before the fixes Haiku 16 and Luna 20' --source {tables} --lines 1
+se2: observation add 'After the fixes Haiku 16 and Luna 17' --source {tables} --lines 5-6
+lxl: observation add 'The models miss different questions' --source {tables} --lines 11-16
+ok2: observation add 'All 6 cited-by greps kept the rows' --source {failures} --lines 10
+j38: observation add 'Three q13 sessions never scoped the right question' --source {failures} --lines 11
+aw3: observation add 'One wrong session stopped with a reply left' --source {failures} --lines 12
+ad1: observation add 'Luna misses stopped with replies left' --source {failures} --lines 15
+hv9: observation add 'Haiku 9 of 12 on another root' --source {tables} --lines 3-4
+g03: observation add 'Two Luna q14 misses came from the output limit' --source {failures} --lines 16
+x21: hypothesis add 'Haiku filters with the question words'
+jr1: hypothesis add 'grep dropped the cited-by rows'
+eb1: hypothesis add 'The 6-reply limit stops Haiku'
+pw2: hypothesis add 'Copying the example root sends Haiku astray'
+assessment add @x21 --relation supports --evidence @qu9 --evidence @v16 --reason 'Seven of eight misses'
+c88: assessment add @jr1 --relation supports --evidence @ok2 --reason 'The citing question went to 8 of 8'
+assessment add @eb1 --relation contradicts --evidence @aw3 --evidence @ad1 --reason 'Sessions stopped with replies left'
+hypothesis dispose @eb1 --lifecycle rejected_within_scope --reason 'Sessions stopped with replies left'
+ir3: conclusion add 'Haiku misses records written in other words' --support @qu9 --support @v16 --support @se2 --scope 'Part 8' --confirms @x21 --confirms @jr1 --rules-out @eb1 --keeps-open @pw2 --open-reason 'The fix is untested'{caveats} --would-change 'Haiku reads the scoped list without a filter and still misses'
+conclusion request-review @ir3
+"
+        ),
+    );
+    let answer = items["ir3"].clone();
+    let objecting = created(&json_as(
+        cwd,
+        REVIEWER,
+        &[
+            "review",
+            "submit",
+            &answer,
+            "--verdict",
+            "objects",
+            "--method",
+            "Recounted the misses",
+            "--isolation",
+            "fresh_context_unblinded",
+        ],
+    ));
+    let raised = json_as(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "raise",
+            &answer,
+            "The cited counts do not support the filtering claim",
+            "--scope",
+            "The filtering claim",
+            "--severity",
+            "material",
+            "--review",
+            &objecting,
+        ],
+    );
+    let objection = created(&raised);
+    let at_objection = raised["snapshot"]["sequence"].as_u64().unwrap();
+    json_as(
+        cwd,
+        ACTOR,
+        &[
+            "conclusion",
+            "amend",
+            &answer,
+            "--statement",
+            "Haiku misses records written in other words: 7 of 8",
+            "--reason",
+            "Count every miss",
+        ],
+    );
+    json_as(cwd, ACTOR, &["conclusion", "request-review", &answer]);
+    let earlier = created(&json_as(
+        cwd,
+        REVIEWER,
+        &[
+            "review",
+            "submit",
+            &answer,
+            "--verdict",
+            "supports",
+            "--method",
+            "Recounted again",
+            "--isolation",
+            "fresh_context_unblinded",
+            "--answers",
+            &objection,
+            "--caveat",
+            "The part 7 gap of 4 is above the noise caveat",
+        ],
+    ));
+    json_as(
+        cwd,
+        ACTOR,
+        &[
+            "conclusion",
+            "amend",
+            &answer,
+            "--statement",
+            "Haiku misses records written in other words; the gap of 1 is within the one observed swing",
+            "--reason",
+            "Correct the three faults",
+        ],
+    );
+    json_as(cwd, ACTOR, &["conclusion", "request-review", &answer]);
+    let validating = created(&json_as(
+        cwd,
+        REVIEWER,
+        &[
+            "review",
+            "submit",
+            &answer,
+            "--verdict",
+            "supports",
+            "--method",
+            "Read every cited record",
+            "--isolation",
+            "fresh_context_unblinded",
+            "--supersedes",
+            &earlier,
+            "--caveat",
+            "Spread rests on a single observed Luna swing (20 to 17); there is no Haiku repeat run, so spread is not estimated",
+            "--caveat",
+            "hyp-2x1 text names only in-thread filtering; the conclusion caveat already says search hits count too",
+        ],
+    ));
+    batch(
+        cwd,
+        &format!(
+            "\
+conclusion validate {answer} --review {validating}
+r1: retrospective record --method 'Session reading' --worked 'Reading every miss' --none-misled 'Every step held' --residual 'No Haiku repeat' --costs 'A day' --no-lesson-reason 'Nothing portable'
+case close --outcome answered --answer 'Haiku filters with the question words' --reason 'The misses settle it' --retrospective-ref @r1
+"
+        ),
+    );
+    let mut ids = BTreeMap::from([
+        ("case-28a", case),
+        ("concl-3ir", answer),
+        ("obj-ay6", objection),
+        ("rev-1ob", earlier),
+        ("rev-2sv", validating),
+    ]);
+    for (sample, label) in [
+        ("hyp-1jr", "jr1"),
+        ("hyp-1eb", "eb1"),
+        ("hyp-2pw", "pw2"),
+        ("hyp-2x1", "x21"),
+        ("assess-c88", "c88"),
+        ("obs-qu9", "qu9"),
+        ("obs-1v6", "v16"),
+        ("obs-2i5", "i25"),
+        ("obs-2se", "se2"),
+        ("obs-lxl", "lxl"),
+        ("obs-2ok", "ok2"),
+        ("obs-38j", "j38"),
+        ("obs-3aw", "aw3"),
+        ("obs-1ad", "ad1"),
+        ("obs-9hv", "hv9"),
+        ("obs-3g0", "g03"),
+    ] {
+        ids.insert(sample, items[label].clone());
+    }
+    (ids, at_objection)
+}
+
+/// query-scope.md passes: every caveat of the answer and of its validating
+/// review is in the text, and the objection and an earlier review are
+/// cited (its .check.txt). The ADR's first draft, checked at the snapshot
+/// when the objection was open, is refused with its four problems.
+#[test]
+fn query_scope_sample_passes_and_the_first_draft_gives_four_problems() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let (ids, at_objection) = query_scope_case(cwd);
+    write_sample(cwd, "query-scope.md", &ids);
+    let (concl, case) = (&ids["concl-3ir"], &ids["case-28a"]);
+
+    let (code, stdout, stderr) = check(cwd, "query-scope.md", &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    for line in [
+        format!("report check: pass. {case} at snapshot "),
+        format!("status    Final: {case} is closed and {concl} is validated and current"),
+        "quotes    2 of 2 match their source bytes".to_owned(),
+        format!(
+            "line 23  evidence/failures-part8.txt line 5 ({} records lines 3-8)",
+            ids["obs-qu9"]
+        ),
+        format!(
+            "line 34  evidence/tables-part8.txt lines 13-15 ({} records lines 11-16)",
+            ids["obs-lxl"]
+        ),
+        format!(
+            "line 49  {} \"Ruled out\" ({concl} rules it out)",
+            ids["hyp-1eb"]
+        ),
+        format!(
+            "line 50  {} \"Left open\" ({concl} keeps it open)",
+            ids["hyp-2pw"]
+        ),
+        format!("caveats   4 of 4 caveats of {concl} found (lines 60, 61, 62, 63)"),
+        format!(
+            "2 of 2 caveats of the validating review {} found (lines 32, 63)",
+            ids["rev-2sv"]
+        ),
+        format!(
+            "history   1 of 1 objection(s) on {concl} cited ({}, resolved)",
+            ids["obj-ay6"]
+        ),
+    ] {
+        assert!(stdout.contains(&line), "missing {line:?} in\n{stdout}");
+    }
+    assert!(!stdout.contains("warning"), "{stdout}");
+    let (code, value) = check_json(cwd, "query-scope.md", &[]);
+    assert_eq!(code, 0, "{value}");
+    assert_eq!(value["verdict"], "pass", "{value}");
+
+    // The ADR's refused example: "Final." with the objection open, the
+    // kept-open rival called "Ruled out", a quote with one byte changed
+    // (byte 288 of source line 3), and the ruled-out rival left out.
+    let source = std::fs::read_to_string(cwd.join("evidence/failures-part8.txt")).unwrap();
+    let lines: Vec<&str> = source.split('\n').collect();
+    let changed = format!("{}X{}", &lines[2][..287], &lines[2][288..]);
+    let draft = format!(
+        "# Why Haiku finds fewer records than Luna with `--under`\n\
+         \n\
+         **Final.** Case `{case}`. Answer `{concl}`, validated by a review in a separate session.\n\
+         \n\
+         ## Summary\n\
+         \n\
+         Haiku looks for records with the question's own words, and the scope root is not the cause.\n\
+         \n\
+         - **Copying the guide's example root sends Haiku into the wrong thread (`{pw2}`).** Ruled out.\n\
+         \n\
+         ## Findings\n\
+         \n\
+         One session shows the pattern:\n\
+         `evidence/failures-part8.txt` lines 3\u{2013}4 (`{qu9}`):\n\
+         ```text\n\
+         {changed}\n\
+         {line4}\n\
+         ```\n",
+        pw2 = ids["hyp-2pw"],
+        qu9 = ids["obs-qu9"],
+        line4 = lines[3],
+    );
+    std::fs::write(cwd.join("first-draft.md"), draft).unwrap();
+    let snapshot = at_objection.to_string();
+    let (code, stdout, stderr) = check(cwd, "first-draft.md", &["--snapshot", &snapshot]);
+    assert_eq!(code, 5, "{stdout}\n{stderr}");
+    for line in [
+        format!("report check: refused, 4 problems. {case} at snapshot {snapshot} "),
+        format!(
+            "line 3   \"Final.\" but {concl} has an open objection ({}).",
+            ids["obj-ay6"]
+        ),
+        format!("objection list --under {concl}"),
+        format!(
+            "line 9   {} is called \"ruled out\", but {concl} does not rule it out and it is still open.",
+            ids["hyp-2pw"]
+        ),
+        format!("conclusion amend {concl} --rules-out {}", ids["hyp-2pw"]),
+        "line 14  the quote is not evidence/failures-part8.txt lines 3-4: line 3 differs from byte 288 on."
+            .to_owned(),
+        "source read ".to_owned(),
+        format!("-        {}, a rival that {concl} rules out, is not named.", ids["hyp-1eb"]),
+    ] {
+        assert!(stderr.contains(&line), "missing {line:?} in\n{stderr}");
+    }
+
+    // The documented example is this output, with IDs as labels.
+    let mut labelled = stderr.replace(&cwd.join("casework").display().to_string(), "./casework");
+    for (sample, label) in [
+        ("case-28a", "<CASE>"),
+        ("concl-3ir", "<C1>"),
+        ("obj-ay6", "<OBJ1>"),
+        ("hyp-2pw", "<H_OPEN>"),
+        ("hyp-1eb", "<H_OUT>"),
+        ("obs-qu9", "<O1>"),
+    ] {
+        labelled = labelled.replace(ids[sample].as_str(), label);
+    }
+    let labelled = labelled
+        .split_once(" at snapshot ")
+        .map(|(head, rest)| {
+            let rest = rest.split_once("), ").map_or(rest, |(_, tail)| tail);
+            format!("{head} at snapshot <N> (head <HASH>...), {rest}")
+        })
+        .unwrap();
+    let labelled: String = labelled
+        .lines()
+        .map(|line| {
+            line.split_once(" source read src-")
+                .map_or(line.to_owned(), |(head, tail)| {
+                    let rest = tail.split_once(' ').map_or("", |(_, rest)| rest);
+                    format!("{head} source read <SRC1> {rest}")
+                })
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    println!("labelled:\n{labelled}");
+    let doc = std::fs::read_to_string(repo().join("docs/schema-v1.md")).unwrap();
+    let block = doc
+        .split("### Checking a report the agent wrote")
+        .nth(1)
+        .expect("the schema document has the section")
+        .split("```text\n")
+        .nth(1)
+        .and_then(|rest| rest.split("\n```").next())
+        .expect("the section quotes report check's output");
+    assert_eq!(
+        block, labelled,
+        "docs/schema-v1.md quotes report check as it prints"
+    );
+
+    let (code, value) = check_json(cwd, "first-draft.md", &["--snapshot", &snapshot]);
+    assert_eq!(code, 5, "{value}");
+    assert_eq!(value["error"]["code"], "GATE_FAILED", "{value}");
+    let problems = value["error"]["actual"]["problems"].as_array().unwrap();
+    let lines: Vec<Value> = problems
+        .iter()
+        .map(|problem| problem["line"].clone())
+        .collect();
+    assert_eq!(
+        lines,
+        [json!(3), json!(9), json!(14), Value::Null],
+        "{value}"
+    );
+    for problem in problems {
+        assert!(
+            problem["fix"].as_str().is_some_and(|fix| !fix.is_empty()),
+            "{problem}"
+        );
+    }
+    assert_eq!(
+        problems[0]["argv"].as_array().unwrap().last().unwrap(),
+        &json!(concl),
+        "{value}"
+    );
+}
+
+const POOL_LOG: &str = "\
+12:00:01 pool: checkout conn-7 for job 41
+12:00:31 pool: wait timeout, 0 free connections
+12:00:45 job 41: callback received, conn-7 released
+";
+
+/// A pool case with a self-reviewed candidate answer; the labels' IDs.
+fn pool_case(cwd: &Path) -> BTreeMap<String, String> {
+    std::fs::write(cwd.join("pool.log"), POOL_LOG).unwrap();
+    let (code, stdout, stderr) = run(
+        cwd,
+        &[
+            "start",
+            "What held the connection?",
+            "--attach",
+            "./pool.log",
+            "--actor",
+            ACTOR,
+            "--format",
+            "json",
+        ],
+        None,
+    );
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let started: Value = serde_json::from_str(&stdout).unwrap();
+    let source = started["items"][0]["source_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let mut items = batch(
+        cwd,
+        &format!(
+            "\
+o1: observation add 'Job 41 held conn-7' --source {source} --lines 1
+o2: observation add 'The pool then timed out' --source {source} --lines 2
+h1: hypothesis add 'The job held the connection through its wait'
+h2: hypothesis add 'The pool was too small'
+assessment add @h2 --relation contradicts --evidence @o2 --reason 'One job held the only connection'
+c1: conclusion add 'The job held conn-7 through its wait' --support @o1 --support @o2 --scope 'This log' --confirms @h1 --rules-out @h2 --caveat 'One log of one night'
+conclusion request-review @c1
+"
+        ),
+    );
+    let review = created(&json_as(
+        cwd,
+        ACTOR,
+        &[
+            "review",
+            "submit",
+            &items["c1"],
+            "--verdict",
+            "supports",
+            "--method",
+            "Read the log again",
+            "--isolation",
+            "same_session_self_review",
+        ],
+    ));
+    items.insert("v1".to_owned(), review);
+    items.insert("case".to_owned(), created(&started));
+    items
+}
+
+/// The other refusals, each at its report line: an ID that does not
+/// resolve, a slot from `report draft`, a quote outside the passage its
+/// observation recorded, a confirmed explanation called "ruled out", a
+/// self-review called independent, "Final." on an open case with a
+/// candidate answer, a record withheld from the audience, an answer left
+/// uncited; and a Draft that names everything passes.
+#[test]
+fn each_refusal_names_its_line_and_fix() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pool_case(cwd);
+    let [case, o1, o2, h1, h2, c1, v1] =
+        ["case", "o1", "o2", "h1", "h2", "c1", "v1"].map(|label| ids[label].clone());
+
+    let draft = format!(
+        "# What held the connection\n\
+         \n\
+         **Draft.** Case `{case}`. Answer `{c1}`, with the caveat: one log of one night.\n\
+         \n\
+         The job held conn-7 (`{o1}`), and the pool then timed out (`{o2}`).\n\
+         \n\
+         `pool.log` line 1 (`{o1}`):\n\
+         ```text\n\
+         12:00:01 pool: checkout conn-7 for job 41\n\
+         ```\n\
+         \n\
+         - `{h1}` is confirmed.\n\
+         - `{h2}`, a pool too small, is ruled out (bn-30cw tracks the fix).\n\
+         \n\
+         The self-review `{v1}` read the log again.\n"
+    );
+    std::fs::write(cwd.join("draft.md"), &draft).unwrap();
+    let (code, stdout, stderr) = check(cwd, "draft.md", &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    assert!(stdout.starts_with("report check: pass."), "{stdout}");
+    assert!(
+        stdout.contains(&format!("status    Draft: {case} is ")),
+        "{stdout}"
+    );
+
+    let bad = format!(
+        "# What held the connection\n\
+         \n\
+         **Final.** Case `{case}`. Answer `{c1}`.\n\
+         \n\
+         The job held conn-7 (`{o1}`, `obs-zzzz9`).\n\
+         \n\
+         <!-- write: what the pool did -->\n\
+         \n\
+         `pool.log` line 3 (`{o1}`):\n\
+         ```text\n\
+         12:00:45 job 41: callback received, conn-7 released\n\
+         ```\n\
+         \n\
+         - `{h1}` is ruled out.\n\
+         - `{h2}` is ruled out.\n\
+         \n\
+         An independent review (`{v1}`) agreed.\n"
+    );
+    std::fs::write(cwd.join("bad.md"), &bad).unwrap();
+    let (code, value) = check_json(cwd, "bad.md", &[]);
+    assert_eq!(code, 5, "{value}");
+    let problems = value["error"]["actual"]["problems"].as_array().unwrap();
+    let by_line: Vec<(Value, String)> = problems
+        .iter()
+        .map(|problem| {
+            (
+                problem["line"].clone(),
+                problem["problem"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect();
+    let expected = [
+        (json!(3), format!("\"Final.\" but {c1} is ")),
+        (json!(5), format!("obs-zzzz9 does not resolve in {case}.")),
+        (
+            json!(7),
+            "a slot from report draft is still here.".to_owned(),
+        ),
+        (
+            json!(9),
+            "pool.log line 3 lies outside the passage".to_owned(),
+        ),
+        (
+            json!(14),
+            format!("{h1} is called \"ruled out\", but {c1} confirms it."),
+        ),
+        (
+            json!(17),
+            format!(
+                "{v1} is a self-review in the same session, but the text calls it \"independent\"."
+            ),
+        ),
+    ];
+    assert_eq!(by_line.len(), expected.len(), "{value}");
+    for ((line, problem), (want_line, want)) in by_line.iter().zip(&expected) {
+        assert_eq!(line, want_line, "{value}");
+        assert!(
+            problem.contains(want.as_str()),
+            "{problem:?} lacks {want:?}"
+        );
+    }
+    // "Final." on an open case is said once the answer's own problem is
+    // fixed: one problem per line.
+    assert!(by_line[0].1.contains("not validated"), "{value}");
+    assert!(
+        problems[0]["fix"].as_str().unwrap().contains("Draft."),
+        "{value}"
+    );
+
+    // An answer the report leaves out is a problem of the whole report.
+    std::fs::write(
+        cwd.join("uncited.md"),
+        format!("**Draft.** Case `{case}`.\n"),
+    )
+    .unwrap();
+    let (code, value) = check_json(cwd, "uncited.md", &[]);
+    assert_eq!(code, 5, "{value}");
+    let problems = &value["error"]["actual"]["problems"];
+    assert_eq!(problems.as_array().unwrap().len(), 1, "{value}");
+    assert_eq!(problems[0]["line"], Value::Null, "{value}");
+    assert_eq!(
+        problems[0]["problem"],
+        format!("{c1}, a current conclusion of {case}, is not cited."),
+        "{value}"
+    );
+    assert_eq!(
+        problems[0]["argv"].as_array().unwrap().last().unwrap(),
+        &json!(c1)
+    );
+
+    // A record raised to restricted is withheld from the internal
+    // audience, and shown to the restricted one.
+    let command = json!({
+        "schema_version": "inv.command.v1", "command_id": "raise-o2", "case_id": case,
+        "actor": ACTOR, "preconditions": [], "operations": [{"op": "classification.raise",
+            "payload": {"subject_ref": {"id": o2, "revision": 1}, "level": "restricted",
+                "reason": "The pool log names a customer"}}]
+    });
+    let (code, stdout, stderr) = run(
+        cwd,
+        &["--workspace", "casework", "record", "--input", "-"],
+        Some(&command.to_string()),
+    );
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let (code, stdout, stderr) = check(cwd, "draft.md", &[]);
+    assert_eq!(code, 5, "{stdout}\n{stderr}");
+    assert!(
+        stderr.contains(&format!(
+            "line 5   {o2} is withheld from the internal audience."
+        )),
+        "{stderr}"
+    );
+    let (code, stdout, stderr) = check(cwd, "draft.md", &["--audience", "restricted"]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+}
+
+/// A file that is not there is invalid input, before any case is read.
+#[test]
+fn a_missing_file_is_invalid_input() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    pool_case(cwd);
+    let (code, value) = check_json(cwd, "nothing.md", &[]);
+    assert_eq!(code, 2, "{value}");
+    assert_eq!(value["error"]["code"], "INVALID_INPUT", "{value}");
+}
