@@ -193,16 +193,7 @@ pub(crate) fn run(
         let full = |command: &investigation_core::finishing::FinishingCommand| {
             finishing_argv(&case_argv, &command.args)
         };
-        for (index, step) in finishing.steps.iter().enumerate() {
-            for (number, command) in step.commands.iter().enumerate() {
-                value["finishing"]["steps"][index]["commands"][number]["argv"] =
-                    json!(full(command));
-            }
-            if let Some(routes) = &step.review_routes {
-                value["finishing"]["steps"][index]["review_routes"] =
-                    crate::review_routes::routes_json(routes, &full);
-            }
-        }
+        value["finishing"] = finishing_json(finishing, &case_argv);
         for (index, recommendation) in response.recommendations.iter().enumerate() {
             if let Some(step) = finishing
                 .steps
@@ -321,6 +312,30 @@ fn report_step(
             {"step": "export", "purpose": "Hand over the case with the report first: inert HTML with every record and source.", "argv": with(&["export", "--kind", "web", "--audience", "internal"])},
         ],
     }))
+}
+
+/// The finishing steps as JSON, each command and each review route's
+/// commands with its whole `argv` (the workspace and case from
+/// `case_argv`). `next`, and `report draft` on an unfinished case
+/// (bn-1z3i), give the same object.
+pub(crate) fn finishing_json(
+    finishing: &investigation_core::finishing::FinishingSteps,
+    case_argv: &[String],
+) -> Value {
+    let full = |command: &investigation_core::finishing::FinishingCommand| {
+        finishing_argv(case_argv, &command.args)
+    };
+    let mut value = json!(finishing);
+    for (index, step) in finishing.steps.iter().enumerate() {
+        for (number, command) in step.commands.iter().enumerate() {
+            value["steps"][index]["commands"][number]["argv"] = json!(full(command));
+        }
+        if let Some(routes) = &step.review_routes {
+            value["steps"][index]["review_routes"] =
+                crate::review_routes::routes_json(routes, &full);
+        }
+    }
+    value
 }
 
 /// A finishing command in full: the program, workspace and case, then its
@@ -632,47 +647,7 @@ pub(crate) fn finishing_text(
         if count == 1 { "" } else { "s" }
     );
     for step in &finishing.steps {
-        let when = if step.ready {
-            if step.gap_status == Some(investigation_core::gap_rules::GapStatus::Deferred) {
-                "deferred".to_owned()
-            } else {
-                "now".to_owned()
-            }
-        } else if let Some(position) = step.waits_for.and_then(|kind| {
-            // The earlier step of that kind on one of this step's records,
-            // else the first of that kind.
-            let shares = |earlier: &&investigation_core::finishing::FinishingStep| {
-                earlier
-                    .subject_refs
-                    .iter()
-                    .any(|reference| step.subject_refs.iter().any(|own| own.id == reference.id))
-            };
-            let of_kind = || {
-                finishing
-                    .steps
-                    .iter()
-                    .filter(|earlier| earlier.step == kind)
-            };
-            of_kind()
-                .find(shares)
-                .or_else(|| of_kind().next())
-                .map(|earlier| earlier.position)
-        }) {
-            format!("after step {position}")
-        } else if !step.open_inquiry_refs.is_empty() {
-            format!(
-                "after inquiry {}",
-                step.open_inquiry_refs
-                    .iter()
-                    .map(|reference| reference.id.to_string())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            )
-        } else {
-            // Not ready and waiting on nothing recorded: the question has no
-            // answer yet, which the rest of `next` works toward.
-            "once answered".to_owned()
-        };
+        let when = step_when(finishing, step);
         text.push_str(&format!("  {}. {when}: {}\n", step.position, step.summary));
         let routes = &value["steps"][step.position - 1]["review_routes"];
         if routes.is_object()
@@ -682,6 +657,89 @@ pub(crate) fn finishing_text(
                 .is_some_and(|gap| shown.contains(gap))
         {
             text.push_str(&crate::review_routes::routes_text(routes, "     "));
+        }
+    }
+    text
+}
+
+/// When a finishing step can be taken: "now", "deferred", "after step N",
+/// "after inquiry ID" or "once answered".
+fn step_when(
+    finishing: &investigation_core::finishing::FinishingSteps,
+    step: &investigation_core::finishing::FinishingStep,
+) -> String {
+    if step.ready {
+        if step.gap_status == Some(investigation_core::gap_rules::GapStatus::Deferred) {
+            "deferred".to_owned()
+        } else {
+            "now".to_owned()
+        }
+    } else if let Some(position) = step.waits_for.and_then(|kind| {
+        // The earlier step of that kind on one of this step's records,
+        // else the first of that kind.
+        let shares = |earlier: &&investigation_core::finishing::FinishingStep| {
+            earlier
+                .subject_refs
+                .iter()
+                .any(|reference| step.subject_refs.iter().any(|own| own.id == reference.id))
+        };
+        let of_kind = || {
+            finishing
+                .steps
+                .iter()
+                .filter(|earlier| earlier.step == kind)
+        };
+        of_kind()
+            .find(shares)
+            .or_else(|| of_kind().next())
+            .map(|earlier| earlier.position)
+    }) {
+        format!("after step {position}")
+    } else if !step.open_inquiry_refs.is_empty() {
+        format!(
+            "after inquiry {}",
+            step.open_inquiry_refs
+                .iter()
+                .map(|reference| reference.id.to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    } else {
+        // Not ready and waiting on nothing recorded: the question has no
+        // answer yet, which the rest of `next` works toward.
+        "once answered".to_owned()
+    }
+}
+
+/// The finishing steps of an unfinished case as `report draft` prints them
+/// (bn-1z3i): one numbered line per step, as `finishing_text` words it,
+/// then the commands that take it and its review routes. `value` is
+/// [`finishing_json`]'s object. Each line starts with `indent`.
+pub(crate) fn finishing_plan_text(
+    finishing: &investigation_core::finishing::FinishingSteps,
+    value: &Value,
+    indent: &str,
+) -> String {
+    let mut text = String::new();
+    for step in &finishing.steps {
+        text.push_str(&format!(
+            "{indent}{}. {}: {}\n",
+            step.position,
+            step_when(finishing, step),
+            step.summary
+        ));
+        let json = &value["steps"][step.position - 1];
+        let routes = &json["review_routes"];
+        for argv in json["commands"].as_array().into_iter().flatten() {
+            if let Some(command) = argv_text(&argv["argv"]) {
+                text.push_str(&format!("{indent}   Run: {command}\n"));
+            }
+        }
+        if routes.is_object() {
+            text.push_str(&crate::review_routes::routes_text(
+                routes,
+                &format!("{indent}   "),
+            ));
         }
     }
     text

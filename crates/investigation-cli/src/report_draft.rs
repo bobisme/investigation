@@ -74,7 +74,12 @@ the caveats, the objections and revisions, what would change the answer.
 Move only the quote that makes each point out of its block, as it is; say
 the rest in your own words where the reader needs it; delete each block and
 each slot, then run report check on the file. It refuses a slot or a material
-block left in. Nothing is written into the workspace.";
+block left in. Nothing is written into the workspace.
+
+When the case is not finished, a block under the status line, and stderr,
+list the finishing steps next gives, with their commands. Take them first,
+then draft again. Hand over a Draft only for the steps that need someone
+else, and say which.";
 
 /// Record text made safe to print in the draft: on one line, with no
 /// backtick (which would make a word a citation or a code span) and no
@@ -143,7 +148,12 @@ fn ids(list: &[String]) -> String {
         .join(", ")
 }
 
-pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Output, Failure> {
+pub(crate) fn run(
+    store: &mut Store,
+    global: &Global,
+    args: Args,
+    format: crate::Format,
+) -> Result<Output, Failure> {
     let case = select_case(store, global.case.as_deref())?;
     let audience = args.audience.audience();
     let head_hash = args
@@ -292,6 +302,18 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
             "**Draft.** {case_words}, {lifecycle}. {answers} Not final: {reasons}. Full case: `case/index.html`.\n"
         );
     }
+    // On an unfinished case, the finishing steps `next` gives, under the
+    // status line and on stderr (bn-1z3i): a closer that drafted without
+    // running `next` handed over a Draft it could have finished.
+    let mut case_argv = workspace_argv(store.workspace());
+    case_argv.extend(["--case".into(), case.to_string()]);
+    let finishing = investigation_core::finishing::case_finishing_steps(state, case)?;
+    let finishing_value = crate::next::finishing_json(&finishing, &case_argv);
+    let unfinished = (!final_ && !finishing.steps.is_empty())
+        .then(|| unfinished_text(&finishing, &finishing_value, &case_argv));
+    if let Some(text) = &unfinished {
+        let _ = writeln!(out, "{}", material(text));
+    }
 
     let _ = writeln!(out, "## Summary\n");
     let _ = writeln!(
@@ -309,7 +331,8 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
 
     // Findings: one per current conclusion.
     let _ = writeln!(out, "## Findings\n");
-    let mut blocks = 0;
+    // The status line's block of finishing steps counts too.
+    let mut blocks = usize::from(unfinished.is_some());
     let mut caveats: Vec<String> = Vec::new();
     let mut review_caveats: Vec<String> = Vec::new();
     let mut would_change: Vec<String> = Vec::new();
@@ -596,7 +619,37 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     });
     let mut output = Output::success("report_draft", value, out.trim_end().to_owned());
     output.set_field("next", json!([{"kind": "local_read", "argv": check}]));
+    if let Some(text) = unfinished {
+        output.set_field("finishing", finishing_value);
+        if format != crate::Format::Json {
+            output.set_notice(text);
+        }
+    }
     Ok(output)
+}
+
+/// The lead sentence of an unfinished case's finishing steps in a draft.
+pub(crate) const UNFINISHED_LEAD: &str = "The case is not finished. Finish it first, then draft again; hand over a Draft only for the steps that need someone else, and say which.";
+
+/// What `report draft` says of an unfinished case (bn-1z3i): the lead, then
+/// each finishing step `next` gives, numbered, with its commands and review
+/// routes. `value` is `next::finishing_json`'s object.
+fn unfinished_text(
+    finishing: &investigation_core::finishing::FinishingSteps,
+    value: &serde_json::Value,
+    case_argv: &[String],
+) -> String {
+    let count = finishing.steps.len();
+    let mut next = case_argv.to_vec();
+    next.push("next".into());
+    format!(
+        "{UNFINISHED_LEAD}\n{count} finishing step{} remain{}, as next gives {}:\n{}After each step, run {} to see what is left.\n",
+        if count == 1 { "" } else { "s" },
+        if count == 1 { "s" } else { "" },
+        if count == 1 { "it" } else { "them" },
+        crate::next::finishing_plan_text(finishing, value, ""),
+        crate::display_argv(&next)
+    )
 }
 
 /// "`assess-1` supports it: REASON; evidence `obs-1`, `obs-2`."

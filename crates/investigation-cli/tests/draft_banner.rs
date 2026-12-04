@@ -758,3 +758,244 @@ fn every_demo_report_lists_the_steps_next_lists() {
         }
     }
 }
+
+/// The lead of `report draft`'s finishing steps on an unfinished case.
+const UNFINISHED: &str = "The case is not finished. Finish it first, then draft again; hand over a Draft only for the steps that need someone else, and say which.";
+
+/// `report check` on `report`, written to `file`: asserts a pass and
+/// returns its stdout.
+fn check_passes(cwd: &Path, file: &str, report: &str) -> String {
+    std::fs::write(cwd.join(file), report).unwrap();
+    text(cwd, "casework", &["report", "check", file])
+}
+
+/// bn-1z3i: on an unfinished case, `report draft` names the finishing steps
+/// `next` gives, numbered, with their commands and review routes (the
+/// disclosed self-review among them), in a material block under the status
+/// line and on stderr; its JSON carries next's `finishing` object. `report
+/// check` still passes a Draft and adds one line with the count. On the
+/// closed case neither says anything of the kind.
+#[test]
+fn report_draft_and_check_name_the_finishing_steps_until_the_case_is_closed() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (ids, case) = pool(cwd);
+    let id = |label: &str| ids[label].clone();
+
+    // Before: the conclusion alone.
+    let next = json_of(cwd, "casework", &["next"]);
+    let steps = next["finishing"]["steps"].as_array().unwrap().clone();
+    assert!(!steps.is_empty());
+    let words = args("casework", &["report", "draft"]);
+    let (code, draft, stderr) = run(cwd, &words, None);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(stderr.starts_with(UNFINISHED), "{stderr}");
+    assert!(
+        stderr.contains(&format!("{} finishing steps remain", steps.len())),
+        "{stderr}"
+    );
+    // The block sits right under the status line and holds the same text.
+    let status = draft.find("\n**Draft.** ").unwrap();
+    let after = &draft[status..];
+    let block = after.find("~~~material\n").unwrap();
+    assert!(after[block..].starts_with(&format!("~~~material\n{UNFINISHED}\n")));
+    assert!(!after[..block].contains("## "), "{after}");
+    assert!(draft.contains(stderr.trim_end()), "{draft}\n{stderr}");
+    // Every step, every command and both review routes, as next gives them.
+    for step in &steps {
+        assert!(
+            draft.contains(&format!("{}. ", step["position"].as_u64().unwrap()))
+                && draft.contains(step["summary"].as_str().unwrap()),
+            "{step}"
+        );
+        for command in step["commands"].as_array().unwrap() {
+            let argv: Vec<&str> = command["argv"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|word| word.as_str().unwrap())
+                .collect();
+            let tail = argv[argv.len() - 2..].join(" ");
+            assert!(draft.contains(&tail), "{tail}\n{draft}");
+        }
+        if let Some(routes) = step.get("review_routes") {
+            assert!(draft.contains("Self-review:"), "{draft}");
+            let says = routes["self_review"]["report_says"].as_str().unwrap();
+            assert!(draft.contains(says), "{says}\n{draft}");
+        }
+    }
+    assert!(
+        steps.iter().any(|step| step.get("review_routes").is_some()),
+        "{steps:?}"
+    );
+    let json = json_of(cwd, "casework", &["report", "draft"]);
+    assert_eq!(json["finishing"], next["finishing"]);
+    assert_eq!(json["status"], "draft");
+
+    // A Draft still passes, with one line that counts the steps.
+    let report = format!(
+        "# What held the connection?\n\n\
+         **Draft.** Case `{case}`, open. Answer `{c1}`, candidate.\n\n\
+         ## Summary\n\nThe callback wait held the connection (`{c1}`). One job in one log.\n\n\
+         ## What else we considered\n\n- `{h2}`, a leak elsewhere, is open.\n",
+        c1 = id("c1"),
+        h2 = id("h2"),
+    );
+    let passed = check_passes(cwd, "draft-1.md", &report);
+    let checked = json_of(cwd, "casework", &["report", "check", "draft-1.md"]);
+    assert_eq!(checked["finishing"]["remaining"], json!(steps.len()));
+    let next_argv: Vec<&str> = checked["finishing"]["argv"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|word| word.as_str().unwrap())
+        .collect();
+    assert_eq!(
+        next_argv[next_argv.len() - 3..],
+        ["--case", case.as_str(), "next"]
+    );
+    let line = format!(
+        "Draft: {} finishing steps remain ({}); a Draft is right only for steps you cannot take.",
+        steps.len(),
+        next_argv.join(" ")
+    );
+    assert_eq!(checked["finishing"]["line"], json!(line));
+    assert!(
+        passed.contains(&format!("\n            {line}\n")),
+        "{passed}"
+    );
+
+    // Finish the case: rival ruled out, self-review, validate, resolve,
+    // retrospective, close.
+    text(
+        cwd,
+        "casework",
+        &[
+            "conclusion",
+            "amend",
+            &id("c1"),
+            "--confirms",
+            &id("h1"),
+            "--rules-out",
+            &id("h2"),
+            "--reason",
+            "The release line rules out the leak",
+        ],
+    );
+    text(
+        cwd,
+        "casework",
+        &[
+            "hypothesis",
+            "dispose",
+            &id("h2"),
+            "--lifecycle",
+            "rejected_within_scope",
+            "--reason",
+            "conn-7 came back",
+            "--evidence",
+            &id("o3"),
+        ],
+    );
+    text(
+        cwd,
+        "casework",
+        &["conclusion", "request-review", &id("c1")],
+    );
+    let review = json_of(
+        cwd,
+        "casework",
+        &[
+            "review",
+            "submit",
+            &id("c1"),
+            "--verdict",
+            "supports",
+            "--method",
+            "Re-read the log",
+            "--isolation",
+            "same_session_self_review",
+        ],
+    );
+    let review = review["created"][0]["id"].as_str().unwrap().to_owned();
+    text(
+        cwd,
+        "casework",
+        &["conclusion", "validate", &id("c1"), "--review", &review],
+    );
+    text(
+        cwd,
+        "casework",
+        &[
+            "question",
+            "resolve",
+            "--answer",
+            "The callback wait held conn-7",
+            "--evidence",
+            &id("c1"),
+        ],
+    );
+    let retrospective = json_of(
+        cwd,
+        "casework",
+        &[
+            "retrospective",
+            "record",
+            "--method",
+            "Log tracing",
+            "--worked",
+            "Read the log line by line",
+            "--none-misled",
+            "Nothing misled; one log",
+            "--costs",
+            "Ten minutes",
+            "--no-lesson-reason",
+            "One log of one job",
+        ],
+    );
+    let retrospective = retrospective["created"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    text(
+        cwd,
+        "casework",
+        &[
+            "case",
+            "close",
+            "--outcome",
+            "answered",
+            "--reason",
+            "The callback wait held the connection",
+            "--retrospective-ref",
+            &retrospective,
+        ],
+    );
+
+    // After: no finishing steps, no block, nothing on stderr about them.
+    let next = json_of(cwd, "casework", &["next"]);
+    assert!(next.get("finishing").is_none_or(Value::is_null), "{next}");
+    let (code, draft, stderr) = run(cwd, &words, None);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(draft.contains("\n**Final.** "), "{draft}");
+    assert!(!draft.contains(UNFINISHED), "{draft}");
+    assert!(!stderr.contains(UNFINISHED), "{stderr}");
+    assert!(
+        json_of(cwd, "casework", &["report", "draft"])
+            .get("finishing")
+            .is_none()
+    );
+    // A Draft of the closed case passes with no such line.
+    let report = format!(
+        "# What held the connection?\n\n\
+         **Draft.** Case `{case}`, closed. Answer `{c1}`, validated by a self-review in the same session (`{review}`).\n\n\
+         ## Summary\n\nThe callback wait held the connection (`{c1}`). One job in one log.\n\n\
+         ## What else we considered\n\n- `{h2}`, a leak elsewhere, is ruled out.\n",
+        c1 = id("c1"),
+        h2 = id("h2"),
+    );
+    let passed = check_passes(cwd, "draft-2.md", &report);
+    assert!(!passed.contains("finishing step"), "{passed}");
+    let checked = json_of(cwd, "casework", &["report", "check", "draft-2.md"]);
+    assert!(checked.get("finishing").is_none(), "{checked}");
+}

@@ -202,7 +202,9 @@ pub(crate) fn run(
 ) -> Result<Output, Failure> {
     match args.command {
         Some(Command::Check(check)) => return crate::report_check::run(store, global, check),
-        Some(Command::Draft(draft)) => return crate::report_draft::run(store, global, draft),
+        Some(Command::Draft(draft)) => {
+            return crate::report_draft::run(store, global, draft, format);
+        }
         Some(Command::Submit(submit)) => {
             return crate::report_submit::submit(store, global, submit);
         }

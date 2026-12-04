@@ -103,6 +103,10 @@ more letters), a quote over 12 lines or 1,200 characters, a quote of an
 observation that is not valid and active, an objection or superseded answer
 the report does not name, a body over 120 lines before Terms.
 
+A Draft passes. When the case is not finished, the pass says how many
+finishing steps next still gives. A Draft is right only for the steps you
+cannot take.
+
 It does not check whether each sentence says no more than the records it
 cites; a review of the report does. Exit 0 on pass, with or without
 warnings; exit 5 when refused, with every problem in error.actual.problems.";
@@ -1801,6 +1805,9 @@ the block as it is, and delete the block."
 
     // The status line.
     let status_words;
+    // On a Draft of an unfinished case, the finishing steps `next` gives
+    // still to take (bn-1z3i). A Draft is never refused for them.
+    let mut remaining: Option<usize> = None;
     match report.status() {
         None => {
             status_words = "none".to_owned();
@@ -1891,6 +1898,10 @@ the block as it is, and delete the block."
                     "Final: refused".to_owned()
                 };
             } else {
+                let steps = investigation_core::finishing::case_finishing_steps(state, case)?
+                    .steps
+                    .len();
+                remaining = (steps > 0).then_some(steps);
                 status_words = format!(
                     "Draft: {case} is {}",
                     state
@@ -2284,7 +2295,16 @@ To say something else, change the case first (settle the objection, or amend or 
         .iter()
         .map(|warning| json!({"line": warning.line, "warning": warning.message}))
         .collect();
-    let value = json!({
+    let next_argv = argv(&["next"]);
+    let remaining_line = remaining.map(|steps| {
+        format!(
+            "Draft: {steps} finishing step{} remain{} ({}); a Draft is right only for steps you cannot take.",
+            if steps == 1 { "" } else { "s" },
+            if steps == 1 { "s" } else { "" },
+            shown(&next_argv)
+        )
+    });
+    let mut value = json!({
         "file": file_name,
         "case": case.to_string(),
         "snapshot": {"sequence": head.sequence, "head_hash": head_hash},
@@ -2302,6 +2322,9 @@ To say something else, change the case first (settle the objection, or amend or 
         "body_lines": body,
         "not_checked": NOT_CHECKED,
     });
+    if let (Some(steps), Some(line)) = (remaining, &remaining_line) {
+        value["finishing"] = json!({"remaining": steps, "argv": next_argv, "line": line});
+    }
 
     let mut text = String::new();
     if problems.is_empty() {
@@ -2312,6 +2335,9 @@ To say something else, change the case first (settle the objection, or amend or 
         };
         let _ = writeln!(text, "report check: {head_line}. {where_}");
         let _ = writeln!(text, "  status    {status_words}");
+        if let Some(line) = &remaining_line {
+            let _ = writeln!(text, "            {line}");
+        }
         let _ = writeln!(
             text,
             "  records   {distinct} cited, {resolved} resolve: {}",
