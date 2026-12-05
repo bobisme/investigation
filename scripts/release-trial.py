@@ -2487,6 +2487,24 @@ def crash_reason(message):
     return "host_stall" if "host_stall" in str(message) else "backend_error"
 
 
+def counted_runs(directory):
+    """The attempt each assignment counts, by run directory (bn-2rki): runs/<id>/ holds the last
+    attempt, which is the one graded. An infrastructure rerun moves the failed attempt out to
+    reruns/<id>-<n>/ before the next attempt starts in a fresh runs/<id>/, so reruns/ holds only
+    earlier attempts, kept for the report and never graded; a counted rerun's run.json names them under
+    `rerun.earlier`. An assignment with a kept attempt but no runs/<id>/run.json (the rerun did not
+    finish) counts nothing and is not_run. `grade` and `grade-finish-report.py rescore` both use this."""
+    return {path.parent.name: path.parent for path in sorted((Path(directory) / "runs").glob("*/run.json"))}
+
+
+def counted_attempt(record):
+    """Which attempt a counted run.json is (1 unless it is a rerun) and the earlier attempts it replaced."""
+    rerun = record.get("rerun") or {}
+    return {"attempt": rerun.get("attempt", 1), "status": record.get("status"),
+            "earlier": [{"path": item.get("path"), "status": item.get("status"),
+                         "crash_reasons": item.get("crash_reasons")} for item in rerun.get("earlier", [])]}
+
+
 def earlier_attempts(trial, assignment):
     """The failed attempts already kept for an assignment (a resumed run continues the count)."""
     reruns = trial.dir / "reruns"
@@ -2633,7 +2651,8 @@ def grade_trial(directory, opened=None, seed=8103):
     grades.mkdir()
     planned = {assignment["id"]: assignment for assignment in trial.plan["assignments"]}
     records = {}
-    for run_json in sorted((trial.dir / "runs").glob("*/run.json")):
+    for run_dir in counted_runs(trial.dir).values():
+        run_json = run_dir / "run.json"
         record = read_json(run_json)
         if record["plan_sha256"] != trial.plan_sha256:
             raise HarnessError(f"{run_json} belongs to another plan")

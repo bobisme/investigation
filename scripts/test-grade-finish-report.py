@@ -10,7 +10,8 @@ a draft and a stale export each fail only their own criterion. Every planned dev
 other rivals' distinguishing predictions must pass (b) and (d). With --bin: a case built through the binary,
 closed and exported with --require-final, passes, and its draft export fails (a); then the
 finishing task is planned, run and graded on the stub backend; a written report (bn-3dv5) drafted,
-checked, submitted and exported through the binary passes, and fails (a) when edited after the submit. Run by
+checked, submitted and exported through the binary passes, and fails (a) when edited after the submit; a
+staged infrastructure rerun is graded and re-scored from the attempt the harness counts (bn-2rki). Run by
 crates/investigation-cli/tests/release_trial_finish.rs.
 """
 
@@ -20,6 +21,7 @@ import os
 from pathlib import Path
 import re
 import runpy
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -974,6 +976,19 @@ def test_stub_trial(binary):
             ("finish-solo", "inv"): False, ("finish-solo", "notes"): False}, told)
         check("reviewer_sees_the_workspace_path", "in the workspace /work/casework;" in shown.get("inv", "")
               and all({"reviewed", "revised", "rereviewed"} <= set(record["snapshots"]) for record in reviewed), shown)
+        # bn-2rki: stage an infrastructure rerun of the reviewed CLI run as the harness leaves one: the
+        # failed first attempt kept under reruns/<id>-1/ (its work directory gone, so grading it would
+        # fail) and the counted second attempt in runs/<id>/, naming the earlier one.
+        rerun_id = next(record["assignment"]["id"] for record in reviewed if record["assignment"]["arm"] == "inv")
+        kept = trial / "reruns" / f"{rerun_id}-1"
+        shutil.copytree(trial / "runs" / rerun_id, kept, symlinks=True, ignore=shutil.ignore_patterns("work"))
+        counted_json = trial / "runs" / rerun_id / "run.json"
+        first = json.loads(counted_json.read_text(encoding="utf-8"))
+        (kept / "run.json").write_text(json.dumps({**first, "status": "crashed"}), encoding="utf-8")
+        counted_json.write_text(json.dumps({**first, "rerun": {
+            "attempt": 2, "reason": "infrastructure", "earlier": [{
+                "path": f"reruns/{rerun_id}-1", "status": "crashed", "session_ids": [], "backend_errors": ["stall"],
+                "crash_reasons": ["host_stall"]}]}}), encoding="utf-8")
         graded = subprocess.run([sys.executable, "-B", str(harness), "grade", str(trial)], capture_output=True,
                                 text=True, check=False)
         check("finish_grade_succeeds", graded.returncode == 0, graded.stderr[-2000:])
@@ -995,6 +1010,55 @@ def test_stub_trial(binary):
         rows = json.loads((trial / "grades/graded-runs.json").read_text(encoding="utf-8"))
         check("finish_rows_have_no_answer_grade", all(row["answer_grade"] is None and row["mechanics_passed"] is False
                                                       for row in rows), rows)
+        check("grade_counts_the_rerun", [row["assignment"]["id"] for row in rows if row["rerun"]] == [rerun_id]
+              and json.loads((trial / "grades/reconcile.json").read_text(encoding="utf-8"))[
+                  "infrastructure_reruns"] == [f"{rerun_id}-1"], rows)
+        # rescore grades the attempt grade counts, by the same rule, and says which attempt it is.
+        out = Path(scratch) / "rescored.json"
+        (Path(scratch) / "rescore-scratch").mkdir()
+        rescored = subprocess.run([sys.executable, "-B", str(ROOT / "scripts/grade-finish-report.py"), "rescore",
+                                   str(trial), "--out", str(out), "--scratch", str(Path(scratch) / "rescore-scratch")],
+                                  capture_output=True, text=True, check=False)
+        check("rescore_succeeds_with_a_kept_attempt", rescored.returncode == 0, rescored.stderr[-2000:])
+        again = json.loads(out.read_text(encoding="utf-8")) if out.is_file() else {}
+        check("rescore_grades_every_counted_run", sorted(again) == sorted(
+            record["assignment"]["id"] for record in records), sorted(again))
+        attempts = {key: value.get("counted_attempt") for key, value in again.items()}
+        check("rescore_names_the_counted_attempt", attempts.get(rerun_id) == {
+            "attempt": 2, "status": "completed", "earlier": [
+                {"path": f"reruns/{rerun_id}-1", "status": "crashed", "crash_reasons": ["host_stall"]}]}
+              and all(value == {"attempt": 1, "status": "completed", "earlier": []}
+                      for key, value in attempts.items() if key != rerun_id), attempts)
+        by_id = {result["assignment"]: result for result in (
+            dict(json.loads(path.read_text(encoding="utf-8")), assignment=path.stem)
+            for path in trial.glob("grades/mechanics/*.json"))}
+        check("rescore_agrees_with_grade_on_the_counted_attempt", all(
+            again[key]["pass"] == by_id[key]["pass"] and again[key]["closed"] == by_id[key]["closed"]
+            for key in again), {key: (again[key]["pass"], by_id[key]["pass"]) for key in again})
+
+
+def test_counted_runs():
+    """The harness's counted-attempt rule (bn-2rki): runs/<id>/ is the counted, last attempt; a kept
+    attempt under reruns/ is never counted, also when its rerun did not finish."""
+    harness = runpy.run_path(str(ROOT / "scripts/release-trial.py"), run_name="counted")
+    with tempfile.TemporaryDirectory(prefix="counted-") as scratch:
+        trial = Path(scratch)
+        for directory, record in (("runs/r0001", {"status": "completed", "rerun": {"attempt": 2, "earlier": [
+                {"path": "reruns/r0001-1", "status": "crashed", "crash_reasons": ["backend_error"]}]}}),
+                                  ("reruns/r0001-1", {"status": "crashed"}),
+                                  ("runs/r0002", {"status": "completed"}),
+                                  ("reruns/r0003-1", {"status": "crashed"})):
+            (trial / directory).mkdir(parents=True)
+            (trial / directory / "run.json").write_text(json.dumps(record), encoding="utf-8")
+        counted = harness["counted_runs"](trial)
+        check("counted_runs_are_the_run_directories", {key: path.relative_to(trial).as_posix()
+                                                        for key, path in counted.items()}
+              == {"r0001": "runs/r0001", "r0002": "runs/r0002"}, counted)
+        first = json.loads((trial / "runs/r0001/run.json").read_text(encoding="utf-8"))
+        check("counted_attempt_of_a_rerun", harness["counted_attempt"](first) == {
+            "attempt": 2, "status": "completed",
+            "earlier": [{"path": "reruns/r0001-1", "status": "crashed", "crash_reasons": ["backend_error"]}]}
+              and harness["counted_attempt"]({"status": "completed"})["attempt"] == 1)
 
 
 def main():
@@ -1003,6 +1067,7 @@ def main():
     args = parser.parse_args()
     test_hand_made()
     test_dev_keys()
+    test_counted_runs()
     if args.bin:
         test_binary(os.path.abspath(args.bin))
         test_binary_written(os.path.abspath(args.bin))

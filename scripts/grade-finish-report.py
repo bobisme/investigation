@@ -1212,7 +1212,10 @@ def rescore(trial_dir, out, scratch):
     case set from this repository: CaseSet checks each key against this repository's manifest. Each
     run's grade records the digest of the key it used (`key_sha256`), the digest the plan pinned
     (`plan_key_sha256`) and `key_source: "repository"`. Work directories are copied under `scratch`
-    first, as `grade` copies them; the frozen binary is checked against the plan's digest."""
+    first, as `grade` copies them; the frozen binary is checked against the plan's digest. It grades
+    the attempt the harness counts, by the harness's own rule (`counted_runs`: runs/<id>/, the last
+    attempt; reruns/<id>-<n>/ are earlier failed attempts and are not graded), and each result says
+    which attempt that is under `counted_attempt` (bn-2rki)."""
     import shutil
     import tempfile
     trial_dir = Path(trial_dir).resolve()
@@ -1230,8 +1233,10 @@ def rescore(trial_dir, out, scratch):
                                pinned.get("family_set"), pinned.get("diagnostics"))
     root = Path(tempfile.mkdtemp(prefix="rescore-", dir=scratch))
     results = {}
-    for run_json in sorted((trial_dir / "runs").glob("*/run.json")):
-        assignment = json.loads(run_json.read_text(encoding="utf-8"))["assignment"]
+    for run_dir in harness["counted_runs"](trial_dir).values():
+        run_json = run_dir / "run.json"
+        record = json.loads(run_json.read_text(encoding="utf-8"))
+        assignment = record["assignment"]
         if assignment["task_type"] not in harness["FINISH_TASKS"]:
             continue
         family, variant = assignment["family"], assignment["variant"]
@@ -1243,7 +1248,8 @@ def rescore(trial_dir, out, scratch):
                            work=copy, task=assignment["task_type"],
                            deliverable=harness["finish_deliverable"](plan, assignment["task_type"]),
                            key_sha256=cases.entries[family]["key_sha256"])
-        result.update(plan_key_sha256=pinned.get("keys", {}).get(family), key_source="repository")
+        result.update(plan_key_sha256=pinned.get("keys", {}).get(family), key_source="repository",
+                      counted_attempt=harness["counted_attempt"](record))
         results[assignment["id"]] = result
     Path(out).write_text(json.dumps(results, indent=1, default=str) + "\n", encoding="utf-8")
     return results
