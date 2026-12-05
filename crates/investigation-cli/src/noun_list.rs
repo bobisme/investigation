@@ -52,16 +52,114 @@ pub(crate) struct Page {
     offset: usize,
     /// `--under`: only the thread of this record (bn-34a9).
     under: Option<String>,
+    /// `--newest`: the most recently created records first.
+    newest: bool,
+    /// `--unassessed` (hypotheses only): those no current assessment weighs.
+    unassessed: bool,
+}
+
+/// Current assessments on one hypothesis, by relation (bn-3jbt).
+#[derive(Default, Clone, Copy)]
+struct Evidence {
+    supports: usize,
+    contradicts: usize,
+    non_diagnostic: usize,
+    inconclusive: usize,
+}
+
+impl Evidence {
+    fn total(self) -> usize {
+        self.supports + self.contradicts + self.non_diagnostic + self.inconclusive
+    }
+
+    fn json(self) -> Value {
+        json!({
+            "total": self.total(),
+            "supports": self.supports,
+            "contradicts": self.contradicts,
+            "non_diagnostic": self.non_diagnostic,
+            "inconclusive": self.inconclusive,
+        })
+    }
+
+    /// `assessed 3 (supports 2, contradicts 1)`, or `assessed 0`.
+    fn text(self) -> String {
+        let parts: Vec<String> = [
+            ("supports", self.supports),
+            ("contradicts", self.contradicts),
+            ("non_diagnostic", self.non_diagnostic),
+            ("inconclusive", self.inconclusive),
+        ]
+        .iter()
+        .filter(|(_, count)| *count > 0)
+        .map(|(name, count)| format!("{name} {count}"))
+        .collect();
+        if parts.is_empty() {
+            "assessed 0".to_owned()
+        } else {
+            format!("assessed {} ({})", self.total(), parts.join(", "))
+        }
+    }
+}
+
+/// The current assessments on each hypothesis, by relation. A superseded,
+/// withdrawn or retracted assessment is not counted, as `next` and the brief
+/// leave it out.
+fn evidence_by_hypothesis(
+    state: &investigation_core::state::State,
+) -> std::collections::BTreeMap<String, Evidence> {
+    let mut map = std::collections::BTreeMap::<String, Evidence>::new();
+    for record in state.records_of_kind(Kind::Assessment) {
+        let body = &record.body;
+        if body["retracted"] == true
+            || matches!(
+                body["status"].as_str(),
+                Some("retracted" | "withdrawn" | "superseded")
+            )
+            || body["lifecycle"].as_str() == Some("superseded")
+        {
+            continue;
+        }
+        let Some(subject) = body.pointer("/subject_ref/id").and_then(Value::as_str) else {
+            continue;
+        };
+        let entry = map.entry(subject.to_owned()).or_default();
+        match body["relation"].as_str() {
+            Some("supports") => entry.supports += 1,
+            Some("contradicts") => entry.contradicts += 1,
+            Some("non_diagnostic") => entry.non_diagnostic += 1,
+            _ => entry.inconclusive += 1,
+        }
+    }
+    map
 }
 
 /// The `list` leaf of `noun`.
 pub(crate) fn leaf(noun: &str) -> Option<Command> {
     let (_, _, plural) = LISTED.iter().find(|(name, _, _)| *name == noun)?;
+    let mut command = Command::new("list");
+    if noun == "hypothesis" {
+        command = command
+            .about("List the case's current hypotheses, one line each: ID, state, assessment counts, title")
+            .arg(
+                Arg::new("unassessed")
+                    .long("unassessed")
+                    .action(clap::ArgAction::SetTrue)
+                    .help("Only hypotheses no current assessment weighs"),
+            );
+    } else {
+        command = command.about(format!(
+            "List the case's current {plural}, one line each: ID, state and title"
+        ));
+    }
     Some(
-        Command::new("list")
-            .about(format!(
-                "List the case's current {plural}, one line each: ID, state and title"
-            ))
+        command
+            .arg(
+                Arg::new("newest")
+                    .long("newest")
+                    .action(clap::ArgAction::SetTrue)
+                    .help("Newest records first (default: oldest first)"),
+            )
             .arg(
                 Arg::new("limit")
                     .long("limit")
@@ -97,6 +195,13 @@ pub(crate) fn from_matches(matches: &mut ArgMatches) -> Option<(Kind, Global, Pa
     let kind = *kind;
     let page = Page {
         under: list.get_one::<String>("under").cloned(),
+        newest: list.get_flag("newest"),
+        unassessed: list
+            .try_get_one::<bool>("unassessed")
+            .ok()
+            .flatten()
+            .copied()
+            .unwrap_or(false),
         limit: usize::from(
             list.get_one::<u16>("limit")
                 .copied()
@@ -139,11 +244,25 @@ pub(crate) fn run(
             )
         })
         .transpose()?;
+    let evidence = (kind == Kind::Hypothesis).then(|| evidence_by_hypothesis(&replay.state));
     let mut total = 0usize;
     // Records of this kind outside the scope, and those among them tied to no
     // record at all (bn-34a9).
     let (mut outside, mut unlinked) = (0usize, 0usize);
-    for record in replay.state.records_of_kind(kind) {
+    let mut ordered: Vec<&investigation_core::state::Record> =
+        replay.state.records_of_kind(kind).collect();
+    if page.newest {
+        ordered.reverse();
+    }
+    for record in ordered {
+        let weighed = evidence.as_ref().map(|map| {
+            map.get(&record.header.id.to_string())
+                .copied()
+                .unwrap_or_default()
+        });
+        if page.unassessed && weighed.is_some_and(|weighed| weighed.total() > 0) {
+            continue;
+        }
         if let Some(scope) = &scope
             && !scope.thread.contains(&record.header.id)
         {
@@ -174,6 +293,10 @@ pub(crate) fn run(
         {
             line.push_str(&format!("  reopened_from {from}"));
             fields.insert("reopened_from".to_owned(), json!(from));
+        }
+        // How the evidence stands on a hypothesis (bn-3jbt).
+        if let Some(weighed) = weighed {
+            line.push_str(&format!("  {}", weighed.text()));
         }
         // An assessment names what it weighs and with what.
         if kind == Kind::Assessment {
@@ -230,12 +353,16 @@ pub(crate) fn run(
             fields.insert("would_settle".to_owned(), json!(settle));
         }
         lines.push(line);
-        rows.push(json!({
+        let mut row = json!({
             "id": id,
             "revision": record.header.revision,
             "fields": fields,
             "title": title,
-        }));
+        });
+        if let Some(weighed) = weighed {
+            row["assessments"] = weighed.json();
+        }
+        rows.push(row);
     }
     let omitted = total.saturating_sub(page.offset.saturating_add(rows.len()));
     let under = scope.as_ref().map(|scope| {

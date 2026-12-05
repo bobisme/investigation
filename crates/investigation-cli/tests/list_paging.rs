@@ -516,3 +516,116 @@ fn more_than_five_matching_questions_are_counted_and_cut() {
         5
     );
 }
+
+/// `hypothesis list` shows how the evidence stands (bn-3jbt): the current
+/// assessments on each hypothesis by relation, one line per hypothesis; a
+/// superseded assessment is not counted; `--unassessed` and `--newest` find
+/// the hypotheses an agent must decide about.
+#[test]
+fn hypothesis_list_counts_current_assessments_by_relation() {
+    let (_keep, root) = case_with_observations(2);
+    let observations = ids(&json_of(&root, &["observation", "list"]));
+    let add = |statement: &str| {
+        let receipt = json_of(&root, &["--actor", ACTOR, "hypothesis", "add", statement]);
+        receipt["created"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|created| created["id"].as_str())
+            .find(|id| id.starts_with("hyp-"))
+            .unwrap()
+            .to_owned()
+    };
+    let (first, second, third) = (add("The pool leaked"), add("A timeout fired"), add("Load"));
+    let weigh = |hypothesis: &str, relation: &str, observation: &str| {
+        let receipt = json_of(
+            &root,
+            &[
+                "--actor",
+                ACTOR,
+                "assessment",
+                "add",
+                hypothesis,
+                "--relation",
+                relation,
+                "--evidence",
+                observation,
+                "--reason",
+                "The reading bears on it",
+            ],
+        );
+        receipt["created"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|created| created["id"].as_str())
+            .find(|id| id.starts_with("assess-"))
+            .unwrap()
+            .to_owned()
+    };
+    weigh(&first, "supports", &observations[0]);
+    weigh(&first, "contradicts", &observations[1]);
+    let replaced = weigh(&first, "non_diagnostic", &observations[0]);
+    weigh(&second, "supports", &observations[0]);
+    json_of(
+        &root,
+        &[
+            "--actor",
+            ACTOR,
+            "assessment",
+            "supersede",
+            &replaced,
+            "--relation",
+            "supports",
+            "--evidence",
+            &observations[1],
+            "--reason",
+            "On a second reading it supports",
+        ],
+    );
+
+    let list = json_of(&root, &["hypothesis", "list"]);
+    let row = |id: &str| {
+        list["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|record| record["id"] == id)
+            .unwrap_or_else(|| panic!("{id} in {list}"))["assessments"]
+            .clone()
+    };
+    // The superseded non_diagnostic assessment is gone; its replacement counts.
+    assert_eq!(
+        row(&first),
+        json!({"total":3,"supports":2,"contradicts":1,"non_diagnostic":0,"inconclusive":0})
+    );
+    assert_eq!(row(&second)["total"], 1);
+    assert_eq!(row(&third)["total"], 0);
+
+    let out = text(&root, &["hypothesis", "list"]);
+    let line_of = |id: &str| {
+        out.lines()
+            .find(|line| line.starts_with(id))
+            .unwrap()
+            .to_owned()
+    };
+    assert!(
+        line_of(&first).contains("assessed 3 (supports 2, contradicts 1)"),
+        "{out}"
+    );
+    assert!(
+        line_of(&second).contains("assessed 1 (supports 1)"),
+        "{out}"
+    );
+    assert!(line_of(&third).contains("assessed 0"), "{out}");
+
+    let unassessed = json_of(&root, &["hypothesis", "list", "--unassessed"]);
+    assert_eq!(ids(&unassessed), std::slice::from_ref(&third));
+    assert_eq!(unassessed["total"], 1);
+    let newest = json_of(&root, &["hypothesis", "list", "--newest", "--limit", "2"]);
+    assert_eq!(ids(&newest), [third, second]);
+    // Other lists take --newest but not --unassessed.
+    invoke(&root, &["observation", "list", "--unassessed"], None, 2);
+    let observations_newest = json_of(&root, &["observation", "list", "--newest"]);
+    assert_eq!(ids(&observations_newest)[0], observations[1]);
+}

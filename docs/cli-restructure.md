@@ -545,6 +545,8 @@ runs and CLI calls from 7.1 to 21.0 per run. The lead's decisions for iteration 
    `decision` each have a `list` command: the current records, one line each, after a first line that gives the count
    (`observations 1-50 of 212; next page: --offset 50`). `--limit N` (1 to 500, default 50) and
    `--offset N` page through them; the JSON adds `total`, `offset`, `limit` and `omitted_results`.
+   `--newest` lists the most recent records first. `hypothesis list` adds `assessed N (supports N, contradicts N, ...)`
+   to each row (JSON: `assessments`) and takes `--unassessed` (bn-3jbt).
    `search` takes `--offset N` the same way. `list observation`
    is refused with `observation list` as its repair.
 5. **Old names.** An old command name is refused with its new command as the repair, for
