@@ -1118,3 +1118,100 @@ fn only_the_raiser_resolves_an_objection_without_another_reviewer() {
     assert_eq!(body["status"], "resolved", "{body}");
     assert_eq!(body["resolution_review_ref"]["id"], own.as_str(), "{body}");
 }
+
+/// bn-1s06: revisers answered an objection to a source's origin by
+/// weakening the statement. An amend that rewords the claim while an
+/// objection is open says that such a limit is a caveat beside the answer;
+/// an amend that only adds the caveat, or rewords with no objection open,
+/// says nothing. It never refuses.
+#[test]
+fn rewording_an_answer_under_an_open_objection_points_to_the_caveat() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    pool_case(cwd);
+    let reminder = |receipt: &Value| -> Option<String> {
+        receipt["warnings"]
+            .as_array()?
+            .iter()
+            .filter_map(Value::as_str)
+            .find(|line| line.starts_with("conclusion.objection_open:"))
+            .map(str::to_owned)
+    };
+    let amend = |extra: &[&str]| {
+        json_as(
+            cwd,
+            ACTOR,
+            &[&["conclusion", "amend", "@c1"][..], extra].concat(),
+        )
+    };
+
+    // No objection open: a reworded statement gets no reminder.
+    let quiet = amend(&[
+        "--statement",
+        "The callback wait held the only connection",
+        "--reason",
+        "Plainer words",
+    ]);
+    assert!(reminder(&quiet).is_none(), "{quiet:#}");
+
+    let raised = created(&json_as(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "raise",
+            "@c1",
+            "Nobody recorded where pool.log came from",
+            "--scope",
+            "Support",
+            "--severity",
+            "material",
+            "--evidence",
+            "@o1",
+            "--would-settle",
+            "The host's own copy of the log",
+        ],
+    ));
+    let conclusion = objection(cwd, &raised)["subject_ref"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    // Only a caveat added: the statement stands, no reminder.
+    let caveat = amend(&[
+        "--add-caveat",
+        "Where pool.log came from is not recorded",
+        "--reason",
+        "The objection names a limit",
+    ]);
+    assert!(reminder(&caveat).is_none(), "{caveat:#}");
+
+    // A weaker statement while the objection is open: the reminder, and the
+    // amend is recorded.
+    let weaker = amend(&[
+        "--statement",
+        "The callback wait provisionally held the only connection, pending the log's origin",
+        "--reason",
+        "The log's origin is not traced",
+    ]);
+    assert_eq!(
+        reminder(&weaker).as_deref(),
+        Some(
+            format!(
+                "conclusion.objection_open: this amend rewords {conclusion} while {raised} is open. A limit that nothing in the case can settle, such as where a source came from, is a caveat beside the answer, not a weaker statement: investigation conclusion amend {conclusion} --add-caveat TEXT --reason TEXT. State the answer the evidence supports."
+            )
+            .as_str()
+        ),
+        "{weaker:#}"
+    );
+    let shown = json_of(cwd, &["show", &conclusion, "--depth", "full"])["record"].clone();
+    assert_eq!(shown["header"]["revision"], 4, "{shown}");
+    // A changed scope is a rewording too.
+    let scoped = amend(&[
+        "--scope",
+        "This log, if it is the host's",
+        "--reason",
+        "Narrowed",
+    ]);
+    assert!(reminder(&scoped).is_some(), "{scoped:#}");
+}

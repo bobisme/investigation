@@ -969,7 +969,35 @@ fn conclusion_amend(
     let stale_pins = stale_pins(ctx.state(), previous, &body);
     let repin =
         (!stale_pins.is_empty()).then(|| repin_args(payload.conclusion_ref.id, &body, &stale_pins));
+    // An amend that rewords the claim while an objection is open (bn-1s06):
+    // revisers answered an objection to a source's origin by weakening the
+    // statement. Any open objection counts; the objection's words are not
+    // read.
+    let reworded = ["statement", "scope"]
+        .iter()
+        .any(|key| previous.body[*key] != body[*key]);
+    let objections: Vec<String> = if reworded {
+        crate::objection_policy::open_objections(
+            ctx.state(),
+            previous.header.case_id,
+            &[payload.conclusion_ref.id].into(),
+        )
+        .unwrap_or_default()
+        .iter()
+        .map(|objection| objection.objection_ref.id.to_string())
+        .collect()
+    } else {
+        Vec::new()
+    };
     ctx.update(payload.conclusion_ref, body)?;
+    if !objections.is_empty() {
+        let concl = payload.conclusion_ref.id;
+        ctx.warn(format!(
+            "conclusion.objection_open: this amend rewords {concl} while {} {} open. A limit that nothing in the case can settle, such as where a source came from, is a caveat beside the answer, not a weaker statement: {PROGRAM_NAME} conclusion amend {concl} --add-caveat TEXT --reason TEXT. State the answer the evidence supports.",
+            objections.join(" and "),
+            if objections.len() == 1 { "is" } else { "are" }
+        ));
+    }
     if let Some(repin) = repin {
         let concl = payload.conclusion_ref.id;
         ctx.warn(format!(

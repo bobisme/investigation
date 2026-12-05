@@ -2491,3 +2491,124 @@ fn a_web_export_leaves_out_a_report_that_cites_a_withheld_record() {
     let manifest: Value = serde_json::from_slice(&files["export-manifest.json"]).unwrap();
     assert_eq!(manifest["completeness"], "incomplete", "{manifest:#}");
 }
+
+/// bn-1s06: closers wrote the right answer but opened it with its review
+/// status ("Leading answer, not yet validated"), which the status line
+/// already gives. Review-status words in the Summary or Answer section warn,
+/// naming the line and showing the sentence; the report still passes. The
+/// same words under Findings or Limits, and hedges such as "likely" in the
+/// answer, do not warn.
+#[test]
+fn review_status_words_in_the_answer_warn_and_point_to_limits() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pool_case(cwd);
+    let [case, o1, o2, h1, h2, c1, v1] =
+        ["case", "o1", "o2", "h1", "h2", "c1", "v1"].map(|label| ids[label].clone());
+    let report = |answer_heading: &str, answer: &str| {
+        format!(
+            "# What held the connection\n\
+             \n\
+             **Draft.** Case `{case}`. Answer `{c1}`, not yet validated.\n\
+             \n\
+             ## {answer_heading}\n\
+             \n\
+             {answer}\n\
+             \n\
+             ## Findings\n\
+             \n\
+             The job held conn-7 (`{o1}`), and the pool then timed out (`{o2}`). This reading is provisional.\n\
+             \n\
+             - `{h1}` is confirmed.\n\
+             - `{h2}`, a pool too small, is ruled out.\n\
+             \n\
+             The self-review `{v1}` read the log again.\n\
+             \n\
+             ## Limits\n\
+             \n\
+             One log of one night; the answer is provisional beyond it.\n"
+        )
+    };
+    let status_warnings = |value: &Value| -> Vec<Value> {
+        value["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|warning| {
+                warning["warning"]
+                    .as_str()
+                    .unwrap()
+                    .contains("The status line gives the review status")
+            })
+            .cloned()
+            .collect()
+    };
+
+    // A firm answer, with "likely" in it: no warning.
+    std::fs::write(
+        cwd.join("firm.md"),
+        report(
+            "Summary",
+            &format!("The job most likely held conn-7 through its wait (`{c1}`)."),
+        ),
+    )
+    .unwrap();
+    let (code, value) = check_json(cwd, "firm.md", &[]);
+    assert_eq!(code, 0, "{value}");
+    assert_eq!(value["verdict"], "pass", "{value}");
+
+    // The status in the Summary: one warning per sentence, at its line.
+    std::fs::write(
+        cwd.join("hedged.md"),
+        report(
+            "Summary",
+            &format!(
+                "Leading answer, not yet validated: the job held conn-7 through its wait (`{c1}`). The pool size is ruled out. The cause is provisional, pending review."
+            ),
+        ),
+    )
+    .unwrap();
+    let (code, value) = check_json(cwd, "hedged.md", &[]);
+    assert_eq!(code, 0, "a warning never refuses: {value}");
+    assert_eq!(value["verdict"], "pass_with_warnings", "{value}");
+    let found = status_warnings(&value);
+    assert_eq!(found.len(), 2, "{value}");
+    assert_eq!(found[0]["line"], 7, "{value}");
+    assert_eq!(
+        found[0]["warning"],
+        format!(
+            "the Summary says \"leading answer\" and \"not yet validated\": \"Leading answer, not yet validated: the job held conn-7 through its wait (`{c1}`).\" The status line gives the review status. State the answer the evidence supports; put limits and caveats under Limits."
+        ),
+        "{value}"
+    );
+    assert_eq!(
+        found[1]["warning"],
+        "the Summary says \"provisional\" and \"pending review\": \"The cause is provisional, pending review.\" The status line gives the review status. State the answer the evidence supports; put limits and caveats under Limits.",
+        "{value}"
+    );
+    // The text output shows it under warnings.
+    let (code, stdout, stderr) = check(cwd, "hedged.md", &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    assert!(stdout.contains("line 7"), "{stdout}");
+
+    // An "Answer" heading is read the same way.
+    std::fs::write(
+        cwd.join("answer.md"),
+        report(
+            "Answer",
+            &format!("- Provisionally, the job held conn-7 (`{c1}`)."),
+        ),
+    )
+    .unwrap();
+    let (code, value) = check_json(cwd, "answer.md", &[]);
+    assert_eq!(code, 0, "{value}");
+    let found = status_warnings(&value);
+    assert_eq!(found.len(), 1, "{value}");
+    assert!(
+        found[0]["warning"]
+            .as_str()
+            .unwrap()
+            .starts_with("the Answer says \"provisionally\": \"Provisionally, the job held"),
+        "{value}"
+    );
+}

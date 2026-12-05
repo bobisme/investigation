@@ -320,7 +320,7 @@ pub(crate) fn run(
         out,
         "{}\n",
         slot(
-            "the answer in one or two sentences, then the two or three things the reader must know"
+            "the answer the evidence supports, in one or two sentences, then the two or three things the reader must know. The status line gives the review status; limits and caveats go under Limits"
         )
     );
     let _ = writeln!(

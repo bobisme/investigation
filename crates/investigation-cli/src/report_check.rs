@@ -25,7 +25,8 @@
 //! case contradicts, a self-review called independent, a `report draft`
 //! slot). A warning is what a reviewer should weigh (an unmatched caveat, a
 //! long quote, a quote of an observation that is not valid and active, an
-//! objection or superseded answer left unnamed, a long body). Each problem
+//! objection or superseded answer left unnamed, a long body, review-status
+//! words in the answer section). Each problem
 //! names its report line and the fix.
 //!
 //! [`ObservationBasis::quotes`]: investigation_core::evidence::ObservationBasis::quotes
@@ -102,7 +103,10 @@ Warnings do not refuse: a caveat of a cited conclusion or of its validating
 review that no paragraph or list item matches (half of its words of three or
 more letters), a quote over 12 lines or 1,200 characters, a quote of an
 observation that is not valid and active, an objection or superseded answer
-the report does not name, a body over 120 lines before Terms.
+the report does not name, a body over 120 lines before Terms, review-status
+words in the Summary or Answer (\"provisional\", \"not yet validated\",
+\"pending review\", \"leading answer\"): the status line gives the review
+status, and limits go under Limits.
 
 A Draft passes. When the case is not finished, the pass says how many
 finishing steps next still gives. A Draft is right only for the steps you
@@ -857,6 +861,153 @@ impl Report {
                 self.lines.len()
                     - usize::from(self.lines.last().is_some_and(|line| line.is_empty()))
             })
+    }
+
+    /// Each sentence of the answer section that uses a review-status word
+    /// (bn-1s06): its report line, the section's heading, the words found
+    /// and the sentence. The answer section is a `## Summary` or `## Answer`
+    /// heading (with a number or a colon after it) up to the next `#` or
+    /// `##` heading.
+    fn status_words_in_answer(&self) -> Vec<StatusWords> {
+        let mut found = Vec::new();
+        let mut section: Option<String> = None;
+        for unit in &self.units {
+            if heading(&unit.text) {
+                let level = unit.text.chars().take_while(|c| *c == '#').count();
+                if level <= 2 {
+                    let name = unit.text[level..].trim();
+                    section = answer_heading(name).then(|| name.to_owned());
+                }
+                continue;
+            }
+            let Some(name) = &section else {
+                continue;
+            };
+            let mut by_sentence: BTreeMap<(usize, usize), Vec<&str>> = BTreeMap::new();
+            for (offset, words) in status_word_matches(&unit.text) {
+                let words_found = by_sentence
+                    .entry(sentence_around(&unit.text, offset))
+                    .or_default();
+                if !words_found.contains(&words) {
+                    words_found.push(words);
+                }
+            }
+            for ((start, end), words) in by_sentence {
+                found.push(StatusWords {
+                    line: unit.line_at(start),
+                    section: name.clone(),
+                    words: words.into_iter().map(str::to_owned).collect(),
+                    sentence: shown_sentence(&unit.text[start..end]),
+                });
+            }
+        }
+        found
+    }
+}
+
+/// Words that state review status, not evidence (bn-1s06): the status line
+/// gives the review status, and the answer states what the evidence
+/// supports. Longer forms first, so "not yet validated" is found before
+/// "not validated". Hedges that can be the answer itself ("not
+/// established", "likely", "we cannot tell") are not on the list.
+const STATUS_WORDS: &[&str] = &[
+    "not yet validated",
+    "not validated",
+    "not yet reviewed",
+    "not yet established",
+    "not yet confirmed",
+    "pending review",
+    "awaiting review",
+    "leading answer",
+    "provisionally",
+    "provisional",
+    "tentatively",
+    "tentative",
+];
+
+/// One sentence of the answer section with review-status words.
+struct StatusWords {
+    line: usize,
+    /// The section's heading, as written.
+    section: String,
+    words: Vec<String>,
+    sentence: String,
+}
+
+/// Whether a `#` or `##` heading's text names the answer section: "Summary"
+/// or "Answer", alone or followed by a number or a colon, as the grader
+/// reads it.
+fn answer_heading(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    ["answer", "summary"].iter().any(|word| {
+        lower.strip_prefix(word).is_some_and(|rest| {
+            let rest = rest
+                .trim_start()
+                .trim_start_matches(|c: char| c.is_ascii_digit());
+            rest.is_empty() || rest.starts_with(':')
+        })
+    })
+}
+
+/// Each review-status word in `text`, as a whole word or phrase, without
+/// regard to case: its byte offset and its form from [`STATUS_WORDS`].
+fn status_word_matches(text: &str) -> Vec<(usize, &'static str)> {
+    // ASCII lowercase keeps every byte offset.
+    let lower = text.to_ascii_lowercase();
+    let bytes = lower.as_bytes();
+    let boundary = |at: usize| at >= bytes.len() || !bytes[at].is_ascii_alphanumeric();
+    let mut found: Vec<(usize, &'static str)> = Vec::new();
+    for words in STATUS_WORDS {
+        let mut from = 0;
+        while let Some(at) = lower[from..].find(words) {
+            let start = from + at;
+            let end = start + words.len();
+            from = end;
+            let before = start == 0 || !bytes[start - 1].is_ascii_alphanumeric();
+            let taken = found
+                .iter()
+                .any(|(other, form)| start < other + form.len() && *other < end);
+            if before && boundary(end) && !taken {
+                found.push((start, words));
+            }
+        }
+    }
+    found.sort_unstable();
+    found
+}
+
+/// The byte range of the sentence of `text` that holds `offset`: from after
+/// the last `.`, `!` or `?` followed by a space before it, to the next one
+/// or the end.
+fn sentence_around(text: &str, offset: usize) -> (usize, usize) {
+    let ends = |at: usize| {
+        let bytes = text.as_bytes();
+        matches!(bytes[at], b'.' | b'!' | b'?') && bytes.get(at + 1).is_some_and(|b| *b == b' ')
+    };
+    let start = (0..offset)
+        .rev()
+        .find(|at| ends(*at))
+        .map_or(0, |at| at + 2);
+    let end = (offset..text.len())
+        .find(|at| ends(*at))
+        .map_or(text.len(), |at| at + 1);
+    (start, end)
+}
+
+/// A sentence as a warning shows it: without a list marker, cut at 200
+/// characters.
+fn shown_sentence(sentence: &str) -> String {
+    let trimmed = sentence.trim();
+    let trimmed = trimmed
+        .strip_prefix("- ")
+        .or_else(|| trimmed.strip_prefix("* "))
+        .or_else(|| trimmed.strip_prefix("+ "))
+        .unwrap_or(trimmed);
+    if trimmed.chars().count() <= 200 {
+        trimmed.to_owned()
+    } else {
+        let cut: String = trimmed.chars().take(200).collect();
+        format!("{}...", cut.trim_end())
     }
 }
 
@@ -2291,6 +2442,25 @@ To say something else, change the case first (settle the objection, or amend or 
                 ),
             });
         }
+    }
+
+    // Review status in the answer (bn-1s06): the status line gives it, and
+    // limits go under Limits. Never a refusal.
+    for found in report.status_words_in_answer() {
+        let words: Vec<String> = found
+            .words
+            .iter()
+            .map(|word| format!("\"{word}\""))
+            .collect();
+        warnings.push(Warning {
+            line: Some(found.line),
+            message: format!(
+                "the {} says {}: \"{}\" The status line gives the review status. State the answer the evidence supports; put limits and caveats under Limits.",
+                found.section,
+                words.join(" and "),
+                found.sentence
+            ),
+        });
     }
 
     // A long body.
