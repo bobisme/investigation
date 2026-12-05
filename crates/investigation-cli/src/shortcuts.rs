@@ -1525,6 +1525,65 @@ pub(crate) fn build_operation_payload(
                 if shortcut.lists.contains_key("support") {
                     replacement["support_refs"] = json!(at.many("support", None)?);
                 }
+                // bn-rhu0: --add-support and --remove-support change the
+                // stored list one ID at a time; --support restates it.
+                if shortcut.lists.contains_key("add_support")
+                    || shortcut.lists.contains_key("remove_support")
+                {
+                    if shortcut.lists.contains_key("support") {
+                        return Err(Failure::new(
+                            ErrorCode::InvalidInput,
+                            "--support replaces the whole support list; --add-support and --remove-support change it one ID at a time. Use one or the other.",
+                        )
+                        .at("--support"));
+                    }
+                    let id_of = |reference: &Value| reference["id"].clone();
+                    let mut support: Vec<Value> = replacement["support_refs"]
+                        .as_array()
+                        .cloned()
+                        .unwrap_or_default();
+                    let removed = at.many("remove_support", None)?;
+                    let added = at.many("add_support", None)?;
+                    for gone in &removed {
+                        if added.iter().any(|new| id_of(new) == id_of(gone)) {
+                            return Err(Failure::new(
+                                ErrorCode::InvalidInput,
+                                format!(
+                                    "{} is in both --add-support and --remove-support. Give it to one.",
+                                    id_of(gone).as_str().unwrap_or_default()
+                                ),
+                            )
+                            .at("--remove-support"));
+                        }
+                        let before = support.len();
+                        support.retain(|kept| id_of(kept) != id_of(gone));
+                        if support.len() == before {
+                            return Err(Failure::new(
+                                ErrorCode::InvalidInput,
+                                format!(
+                                    "{} is not in the support list of {}, so --remove-support cannot remove it. Its support: {}.",
+                                    id_of(gone).as_str().unwrap_or_default(),
+                                    target["id"].as_str().unwrap_or_default(),
+                                    support
+                                        .iter()
+                                        .filter_map(|kept| kept["id"].as_str())
+                                        .collect::<Vec<_>>()
+                                        .join(", ")
+                                ),
+                            )
+                            .at("--remove-support"));
+                        }
+                    }
+                    // An ID already there is cited at its current revision
+                    // (a re-pin), not repeated.
+                    for new in added {
+                        match support.iter().position(|kept| id_of(kept) == id_of(&new)) {
+                            Some(place) => support[place] = new,
+                            None => support.push(new),
+                        }
+                    }
+                    replacement["support_refs"] = Value::Array(support);
+                }
                 if shortcut.lists.contains_key("contradiction") {
                     replacement["contradiction_refs"] = json!(at.many("contradiction", None)?);
                 }
@@ -1593,6 +1652,15 @@ pub(crate) fn build_operation_payload(
                         }
                     }
                     replacement["caveats"] = Value::Array(all);
+                }
+                // bn-rhu0: the receipt names what each list gained and lost.
+                let changes = list_changes(&current, &replacement);
+                if !changes.is_empty() {
+                    notes.push(format!(
+                        "conclusion.lists_changed: this amend changed {}: {}.",
+                        target["id"].as_str().unwrap_or_default(),
+                        changes.join("; ")
+                    ));
                 }
                 json!({"conclusion_ref": target, "reason": value(shortcut, "reason"), "replacement": replacement})
             }
@@ -2965,6 +3033,60 @@ fn kept_open(at: &Refs<'_>, shortcut: &ParsedShortcut) -> Result<Option<Vec<Valu
 /// A conclusion's caveats: each `--caveat`, then `--limitations`, the
 /// observation flag agents also pass to conclusions (bn-2kek): a JSON array
 /// of strings, or one text.
+/// What an amend added to and removed from each list of a conclusion, by
+/// the record IDs a list cites (a repeated ID at a new revision is no
+/// change) and by the words of `would_change` (bn-rhu0).
+fn list_changes(before: &Value, after: &Value) -> Vec<String> {
+    let names = |body: &Value, key: &str| -> Vec<String> {
+        body[key]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|item| match item {
+                Value::String(text) => Some(format!(
+                    "\"{}\"",
+                    investigation_core::authored_text::display_title(text, 80)
+                )),
+                other => other["id"]
+                    .as_str()
+                    .or_else(|| other["hypothesis_ref"]["id"].as_str())
+                    .map(str::to_owned),
+            })
+            .collect()
+    };
+    let mut lines = Vec::new();
+    for (key, label) in [
+        ("support_refs", "support"),
+        ("contradiction_refs", "contradiction"),
+        ("confirmed_refs", "confirms"),
+        ("ruled_out_refs", "rules out"),
+        ("kept_open", "keeps open"),
+        ("would_change", "would change"),
+    ] {
+        let (old, new) = (names(before, key), names(after, key));
+        let added: Vec<&String> = new.iter().filter(|name| !old.contains(name)).collect();
+        let removed: Vec<&String> = old.iter().filter(|name| !new.contains(name)).collect();
+        let join = |names: Vec<&String>| {
+            names
+                .into_iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let mut parts = Vec::new();
+        if !added.is_empty() {
+            parts.push(format!("added {}", join(added)));
+        }
+        if !removed.is_empty() {
+            parts.push(format!("removed {}", join(removed)));
+        }
+        if !parts.is_empty() {
+            lines.push(format!("{label} {}", parts.join(", ")));
+        }
+    }
+    lines
+}
+
 fn caveats(shortcut: &ParsedShortcut) -> Vec<String> {
     let mut caveats = shortcut.lists.get("caveat").cloned().unwrap_or_default();
     if let Some(given) = shortcut.values.get("limitations") {

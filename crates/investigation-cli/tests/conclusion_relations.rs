@@ -1279,3 +1279,265 @@ fn following_next_with_keeps_open_clears_the_open_rival_step() {
     );
     assert_eq!(refused["error"]["path"], "--keeps-open", "{refused:#}");
 }
+
+/// bn-1sb0: an amend after `conclusion request-review` withdraws the request
+/// (an amended revision needs a new one), and says so: the receipt names the
+/// exact `request-review` command, and `next` lists asking again.
+#[test]
+fn an_amend_after_request_review_says_the_request_is_withdrawn_and_next_asks_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (pool, _) = pool_case(cwd, "--confirms @h1 --rules-out @h2");
+    let conclusion = pool.id("c1");
+    let ask = format!("investigation conclusion request-review {conclusion}");
+    let withdrawn = |receipt: &Value| {
+        warnings(receipt)
+            .into_iter()
+            .filter(|warning| warning.starts_with("conclusion.review_request_withdrawn:"))
+            .collect::<Vec<_>>()
+    };
+
+    // An amend of a candidate that was never put up for review is silent.
+    let receipt = json_of(
+        cwd,
+        &[
+            "conclusion",
+            "amend",
+            &conclusion,
+            "--scope",
+            "This log",
+            "--reason",
+            "Narrow",
+        ],
+        0,
+    );
+    assert!(withdrawn(&receipt).is_empty(), "{receipt:#}");
+
+    text(cwd, &["conclusion", "request-review", &conclusion], 0);
+    assert_eq!(body(cwd, &conclusion)["status"], "review_ready");
+
+    // The amend returns it to candidate, and the receipt says why and how.
+    let amend = [
+        "conclusion",
+        "amend",
+        &conclusion,
+        "--scope",
+        "This log only",
+        "--reason",
+        "Narrow again",
+    ];
+    let receipt = json_of(cwd, &amend, 0);
+    assert_eq!(body(cwd, &conclusion)["status"], "candidate");
+    let lines = withdrawn(&receipt);
+    assert_eq!(lines.len(), 1, "{receipt:#}");
+    assert!(
+        lines[0].contains("review request on its earlier revision is withdrawn")
+            && lines[0].ends_with(&format!("{ask}.")),
+        "{}",
+        lines[0]
+    );
+
+    // next lists asking again as a step, with that command.
+    let next = json_of(cwd, &["next"], 0);
+    let step = next["finishing"]["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|step| step["rule_id"] == "conclusion.candidate_not_in_review")
+        .unwrap_or_else(|| panic!("{:#}", next["finishing"]));
+    assert!(
+        step["summary"]
+            .as_str()
+            .unwrap()
+            .contains("request is withdrawn"),
+        "{step:#}"
+    );
+    let commands = step["commands"].to_string();
+    assert!(commands.contains("request-review"), "{commands}");
+
+    // Asking again clears it; a second amend before asking says it too.
+    text(cwd, &["conclusion", "request-review", &conclusion], 0);
+    let text_receipt = text(
+        cwd,
+        &[
+            "conclusion",
+            "amend",
+            &conclusion,
+            "--scope",
+            "The log",
+            "--reason",
+            "Again",
+        ],
+        0,
+    );
+    assert!(
+        text_receipt.contains("conclusion.review_request_withdrawn:")
+            && text_receipt.contains(&ask),
+        "{text_receipt}"
+    );
+    let again = json_of(
+        cwd,
+        &[
+            "conclusion",
+            "amend",
+            &conclusion,
+            "--scope",
+            "The log, whole",
+            "--reason",
+            "Once more",
+        ],
+        0,
+    );
+    assert!(
+        withdrawn(&again).is_empty(),
+        "no request left to withdraw: {again:#}"
+    );
+    let next = json_of(cwd, &["next"], 0);
+    assert!(
+        next["finishing"]
+            .to_string()
+            .contains("request is withdrawn"),
+        "the step stays while no request stands: {:#}",
+        next["finishing"]
+    );
+}
+
+/// bn-rhu0: `--add-support` and `--remove-support` change the support list
+/// one ID at a time, and the receipt names what each list gained and lost.
+#[test]
+fn add_support_and_remove_support_change_one_id_and_the_receipt_names_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (pool, _) = pool_case(cwd, "--confirms @h1 --rules-out @h2");
+    let conclusion = pool.id("c1");
+    let (o1, o2, o3) = (pool.id("o1"), pool.id("o2"), pool.id("o3"));
+    let ids = |value: &Value| -> Vec<String> {
+        value["support_refs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|reference| reference["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let changed = |receipt: &Value| {
+        warnings(receipt)
+            .into_iter()
+            .filter(|warning| warning.starts_with("conclusion.lists_changed:"))
+            .collect::<Vec<_>>()
+    };
+
+    let receipt = json_of(
+        cwd,
+        &[
+            "conclusion",
+            "amend",
+            &conclusion,
+            "--remove-support",
+            &o3,
+            "--reason",
+            "Drop o3",
+        ],
+        0,
+    );
+    assert_eq!(ids(&body(cwd, &conclusion)), [o1.clone(), o2.clone()]);
+    assert_eq!(
+        changed(&receipt),
+        [format!(
+            "conclusion.lists_changed: this amend changed {conclusion}: support removed {o3}."
+        )],
+        "{receipt:#}"
+    );
+
+    // Adding keeps the others; an ID already there is not repeated.
+    let receipt = json_of(
+        cwd,
+        &[
+            "conclusion",
+            "amend",
+            &conclusion,
+            "--add-support",
+            &o3,
+            "--add-support",
+            &o1,
+            "--reason",
+            "Restore o3",
+        ],
+        0,
+    );
+    assert_eq!(
+        ids(&body(cwd, &conclusion)),
+        [o1.clone(), o2.clone(), o3.clone()]
+    );
+    assert_eq!(
+        changed(&receipt),
+        [format!(
+            "conclusion.lists_changed: this amend changed {conclusion}: support added {o3}."
+        )],
+        "{receipt:#}"
+    );
+
+    // --support still replaces, and the receipt names what it dropped.
+    let receipt = json_of(
+        cwd,
+        &[
+            "conclusion",
+            "amend",
+            &conclusion,
+            "--support",
+            &o1,
+            "--support",
+            &o2,
+            "--reason",
+            "Restate",
+        ],
+        0,
+    );
+    assert_eq!(ids(&body(cwd, &conclusion)), [o1.clone(), o2.clone()]);
+    assert_eq!(
+        changed(&receipt),
+        [format!(
+            "conclusion.lists_changed: this amend changed {conclusion}: support removed {o3}."
+        )]
+    );
+
+    // An amend that changes no list names none.
+    let receipt = json_of(
+        cwd,
+        &[
+            "conclusion",
+            "amend",
+            &conclusion,
+            "--scope",
+            "This log only",
+            "--reason",
+            "Narrow",
+        ],
+        0,
+    );
+    assert!(changed(&receipt).is_empty(), "{receipt:#}");
+
+    // Refused: mixing with --support, removing an ID that is not there, and
+    // the same ID on both sides. Nothing is written.
+    let before = body(cwd, &conclusion);
+    for (args, message) in [
+        (
+            vec!["--support", &o1, "--add-support", &o3],
+            "--support replaces the whole support list",
+        ),
+        (
+            vec!["--support", &o1, "--remove-support", &o2],
+            "--support replaces the whole support list",
+        ),
+        (vec!["--remove-support", &o3], "is not in the support list"),
+        (
+            vec!["--add-support", &o3, "--remove-support", &o3],
+            "is in both --add-support and --remove-support",
+        ),
+    ] {
+        let mut line = vec!["conclusion", "amend", &conclusion, "--reason", "Try"];
+        line.extend(args);
+        let refused = text(cwd, &line, 2);
+        assert!(refused.contains(message), "{line:?}\n{refused}");
+    }
+    assert_eq!(body(cwd, &conclusion), before);
+}

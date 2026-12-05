@@ -961,6 +961,23 @@ impl<'a> Case<'a> {
 
     /// The submitted, supporting validation review of `subject` at its
     /// current revision, the latest first.
+    /// Whether the candidate `conclusion` was up for review before an amend
+    /// withdrew the request (bn-1sb0): the nearest earlier revision that is
+    /// not itself a candidate is `review_ready`.
+    fn request_withdrawn(&self, conclusion: &Record) -> bool {
+        for revision in (1..conclusion.header.revision.0).rev() {
+            let earlier = RevisionRef {
+                id: conclusion.header.id,
+                revision,
+            };
+            match self.state.revision(earlier).map(status_of) {
+                Some("candidate") => {}
+                other => return other == Some("review_ready"),
+            }
+        }
+        false
+    }
+
     fn supporting_review(&self, subject: &Record) -> Option<RevisionRef> {
         self.records
             .iter()
@@ -1619,6 +1636,8 @@ impl Case<'_> {
                         ]),
                     }
                     let tail = repin.as_ref().map(|(_, tail)| tail.as_str()).unwrap_or("");
+                    // bn-1sb0: an amend withdrew the review request.
+                    let withdrawn = self.request_withdrawn(record);
                     steps.push(draft(
                         CANDIDATE,
                         if uncaveated || repin.is_some() {
@@ -1629,6 +1648,7 @@ impl Case<'_> {
                         match (uncaveated, reviewed) {
                             (true, _) => format!("Conclusion {id} is a candidate, not reviewed, and states no caveat: add one, request a review, review it and validate it.{tail}"),
                             (false, Some(review)) => format!("Conclusion {id} is a candidate again after an amend, and review {review} supports this claim: request review, then validate it on {review}."),
+                            (false, None) if withdrawn => format!("Conclusion {id} was amended after review was requested, so the request is withdrawn and it is a candidate again: request review again, review it and validate it.{tail}"),
                             (false, None) => format!("Conclusion {id} is a candidate, not reviewed: request a review, review it and validate it.{tail}"),
                         },
                         if reviewed.is_some() {

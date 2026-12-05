@@ -66,17 +66,19 @@ Options:
       --dry-run                  Validate against the current snapshot and print the would-be receipt; commit nothing
       --reason <TEXT>            Why it is revised
       --statement <TEXT>         The new claim
-      --support <ID>             Replace the supporting records (repeatable)
+      --support <ID>             REPLACES the whole supporting list (repeatable; restate every ID). To change one item use --add-support and --remove-support
+      --add-support <ID>         ADDS a supporting record and keeps the others (repeatable); an ID already there is re-pinned to its current revision. Not with --support
+      --remove-support <ID>      REMOVES a supporting record and keeps the others (repeatable); refused when the ID is not in the list. Not with --support
       --scope <TEXT>             Where the claim holds
       --significance <TEXT>      What follows from it
-      --caveat <TEXT>            Replace the caveats (repeatable); --add-caveat keeps them
-      --add-caveat <TEXT>        Add a caveat and keep the others (repeatable)
+      --caveat <TEXT>            REPLACES the caveats (repeatable); --add-caveat keeps them
+      --add-caveat <TEXT>        ADDS a caveat and keeps the others (repeatable)
       --limitations <JSON|TEXT>  Caveats as a JSON array of strings, or one text; with --caveat, added to them
-      --contradiction <ID>       Replace the records against it (repeatable)
-      --confirms <HYP_ID>        Replace the explanations it affirms (repeatable)
-      --rules-out <HYP_ID>       Replace the rivals it rejects (repeatable)
-      --would-change <TEXT>      Replace what would change the answer (repeatable)
-      --keeps-open <HYP_ID>      Keep a rival open on purpose, with --open-reason after it; adds to the rivals kept open (repeatable)
+      --contradiction <ID>       REPLACES the records against it (repeatable)
+      --confirms <HYP_ID>        REPLACES the explanations it affirms (repeatable)
+      --rules-out <HYP_ID>       REPLACES the rivals it rejects (repeatable)
+      --would-change <TEXT>      REPLACES what would change the answer (repeatable)
+      --keeps-open <HYP_ID>      ADDS a rival kept open on purpose, with --open-reason after it, and keeps the others (repeatable); a hypothesis ID already kept open has its reason replaced
       --open-reason <TEXT>       Why the --keeps-open rival before it stays open
   -h, --help                     Print help
 

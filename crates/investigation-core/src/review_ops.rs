@@ -959,6 +959,7 @@ fn conclusion_amend(
         ));
     }
     let stale = supporting_reviews(ctx, previous);
+    let was_requested = previous.body["status"] == json!(ConclusionStatus::ReviewReady);
     let kept = previous.body["caveats"].clone();
     let mut body = pin_conclusion(payload.replacement, ctx)?;
     body["change_reason"] = json!(payload.reason);
@@ -1023,6 +1024,15 @@ fn conclusion_amend(
             dropped.len(),
             if dropped.len() == 1 { "" } else { "s" },
             quoted.join("; ")
+        ));
+    }
+    // Not a refusal (bn-1sb0): an amended revision needs a new request for
+    // review, so the request the concluder made is withdrawn. Say so, with
+    // the command that asks again.
+    if was_requested {
+        let concl = payload.conclusion_ref.id;
+        ctx.warn(format!(
+            "conclusion.review_request_withdrawn: this amend changed {concl}, so the review request on its earlier revision is withdrawn and {concl} is a candidate again, not up for review. Request review of the amended answer: {PROGRAM_NAME} conclusion request-review {concl}."
         ));
     }
     // Not a refusal (bn-3ski): the amend stands, but a review that supports
