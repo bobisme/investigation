@@ -1648,6 +1648,62 @@ fn the_query_scope_draft_filled_with_the_sample_prose_passes() {
     assert!(stdout.starts_with("report check: pass"), "{stdout}");
 }
 
+/// The observations a draft quotes, in the order it offers them.
+fn quoted_in_order(text: &str) -> Vec<String> {
+    text.lines()
+        .filter(|line| line.starts_with('`') && line.ends_with("`):"))
+        .filter_map(|line| line.rsplit_once("(`"))
+        .map(|(_, id)| id.trim_end_matches("`):").to_owned())
+        .collect()
+}
+
+/// The draft offers first the quotes that decide (bn-1810): the evidence
+/// of the assessments that support each named explanation, in the order
+/// they cite it, then what rules out a rival, then the rest, shortest
+/// first. On query-scope that is `obs-qu9`, the quote the sample keeps,
+/// though two others are shorter. Its passage (lines 3–8) is over the
+/// quote limit, so the draft offers the leading lines that fit, and a
+/// quote moved out as it is passes the check.
+#[test]
+fn the_draft_offers_the_deciding_quotes_first() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let (ids, _) = query_scope_case(cwd);
+    let (text, _, _) = draft(cwd, &[]);
+    if let Some(path) = std::env::var_os("INVESTIGATION_DRAFT_OUT") {
+        std::fs::write(path, &text).unwrap();
+    }
+    let quoted = quoted_in_order(&text);
+    let expected: Vec<String> = ["obs-qu9", "obs-1v6", "obs-2ok", "obs-3aw"]
+        .iter()
+        .map(|sample| ids[sample].clone())
+        .collect();
+    assert_eq!(quoted, expected, "{text}");
+    let citation = format!(
+        "`evidence/failures-part8.txt` lines 3\u{2013}5 (`{}`):",
+        ids["obs-qu9"]
+    );
+    let at = text
+        .find(&citation)
+        .expect("the draft quotes obs-qu9's leading lines");
+    let block: Vec<&str> = text[at..].lines().take(6).collect();
+    assert_eq!(block[1], "```text", "{text}");
+    assert_eq!(block[5], "```", "{text}");
+    // Moved out as it is, into a report that is otherwise the sample, it
+    // passes the check.
+    write_sample(cwd, "query-scope.md", &ids);
+    let sample = std::fs::read_to_string(cwd.join("query-scope.md")).unwrap();
+    let moved = sample.replacen(
+        "One session shows the pattern:\n",
+        &format!("One session shows the pattern:\n\n{}\n", block.join("\n")),
+        1,
+    );
+    assert_ne!(moved, sample);
+    std::fs::write(cwd.join("moved.md"), &moved).unwrap();
+    let (code, stdout, stderr) = check(cwd, "moved.md", &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}\n{moved}");
+}
+
 /// `report submit FILE` in the case workspace with `extra` flags.
 fn submit(cwd: &Path, file: &str, extra: &[&str]) -> (i32, String, String) {
     let args = [

@@ -4,8 +4,10 @@
 //! The draft gives the title and the status line with the true state, ready
 //! to keep. Everything else from the case is material to choose from, in
 //! `~~~material` blocks: each conclusion statement, the explanations it
-//! names and the assessments behind them, the one or two shortest line
-//! quotes of each named explanation's evidence already in citation form,
+//! names and the assessments behind them, line quotes already in citation
+//! form, the ones that decide first (two per named explanation: what the
+//! assessments behind it cite, then what rules out a rival, then the rest
+//! of the answer's evidence, shortest first; bn-1810),
 //! each rival with its state words and the evidence that decided it, each
 //! caveat of a conclusion and of its validating review, the objections and
 //! revisions for "How the answer changed" and what would change the answer.
@@ -47,8 +49,8 @@ use crate::{
     snapshot::SnapshotArgs,
 };
 
-/// Quotes per confirmed explanation (ADR 0035 item 5: "the one or two
-/// shortest").
+/// Quotes per named explanation (ADR 0035 item 5: "the one or two"),
+/// chosen by how directly the answer rests on them (bn-1810).
 const QUOTES_PER_EXPLANATION: usize = 2;
 
 #[derive(clap::Args)]
@@ -68,8 +70,8 @@ state and the Full case line, are ready to keep. Each <!-- write: ... -->
 slot marks text you write in your own words, in short, plain sentences: one
 idea per sentence, active voice, common words. Each ~~~material block holds
 notes to choose from, not text: each answer, the explanations it names and
-the assessments behind them, the shortest quotes of their evidence already in
-citation form, each rival with the words for its state and what decided it,
+the assessments behind them, quotes of their evidence already in citation
+form (what the assessments that decide cite first), each rival with the words for its state and what decided it,
 the caveats, the objections and revisions, what would change the answer.
 Move only the quote that makes each point out of its block, as it is; say
 the rest in your own words where the reader needs it; delete each block and
@@ -126,9 +128,32 @@ fn isolation_words(review: &Record) -> &'static str {
 
 /// One quote ready to print: the citation line and the fenced block.
 struct QuoteText {
-    observation: String,
     chars: usize,
     text: String,
+}
+
+/// Up to `limit` quotes of `evidence`, in its order, skipping each
+/// observation already quoted or that has no quote; marks those picked.
+fn pick<'a>(
+    evidence: impl Iterator<Item = &'a String>,
+    limit: usize,
+    quoted: &mut BTreeSet<String>,
+    quote: &mut impl FnMut(&str) -> Option<QuoteText>,
+) -> Vec<QuoteText> {
+    let mut picked = Vec::new();
+    for id in evidence {
+        if picked.len() == limit {
+            break;
+        }
+        if quoted.contains(id) {
+            continue;
+        }
+        if let Some(text) = quote(id) {
+            quoted.insert(id.clone());
+            picked.push(text);
+        }
+    }
+    picked
 }
 
 /// The fence for `lines`: longer than any run of backticks in them.
@@ -361,7 +386,8 @@ pub(crate) fn run(
         let mut notes = format!("Answer `{id}` says: \"{statement}\".{scope}\n");
         let account = account_records.account(&id);
         let mut quoted: BTreeSet<String> = BTreeSet::new();
-        let mut quotes: Vec<QuoteText> = Vec::new();
+        // Quotes in groups, each with what it is evidence of.
+        let mut quotes: Vec<(String, Vec<QuoteText>)> = Vec::new();
         if let Some(account) = &account {
             for explanation in &account.confirmed {
                 let Some(hypothesis) = cite(&explanation.id) else {
@@ -386,20 +412,17 @@ pub(crate) fn run(
                         reasoning_line("supports it", reasoning, &cite)
                     );
                 }
-                let mut candidates: Vec<QuoteText> = explanation
+                // The deciding quotes: the evidence of the assessments
+                // that support it, in the order they cite it (bn-1810).
+                let evidence = explanation
                     .support
                     .iter()
-                    .flat_map(|reasoning| reasoning.evidence.iter())
-                    .filter(|evidence| !quoted.contains(*evidence))
-                    .filter_map(|evidence| {
-                        quote(store, state, &snapshot, evidence, &cite, &visible)
-                    })
-                    .collect();
-                candidates.sort_by_key(|quote| quote.chars);
-                candidates.dedup_by(|a, b| a.observation == b.observation);
-                for candidate in candidates.into_iter().take(QUOTES_PER_EXPLANATION) {
-                    quoted.insert(candidate.observation.clone());
-                    quotes.push(candidate);
+                    .flat_map(|reasoning| reasoning.evidence.iter());
+                let picked = pick(evidence, QUOTES_PER_EXPLANATION, &mut quoted, &mut |id| {
+                    quote(store, state, &snapshot, id, &cite, &visible)
+                });
+                if !picked.is_empty() {
+                    quotes.push((format!("For `{}`:", explanation.id), picked));
                 }
             }
             would_change.extend(account.would_change.iter().map(|item| plain(&item.text)));
@@ -423,24 +446,65 @@ pub(crate) fn run(
         if !support.is_empty() {
             let _ = writeln!(notes, "Evidence the answer cites: {}.", ids(&support));
         }
-        if account
+        // Up to two quotes per named explanation (at least two per answer):
+        // after the explanations' own, what rules out a rival, in the
+        // order its assessments and disposition cite it, then the rest of
+        // the evidence the answer cites, shortest first (bn-1810).
+        let named = account
             .as_ref()
-            .is_none_or(|account| account.confirmed.is_empty())
-        {
-            // No confirmed explanation: the shortest quotes of what the
-            // answer rests on.
-            let mut candidates: Vec<QuoteText> = support
+            .map_or(0, |account| account.confirmed.len());
+        let budget = QUOTES_PER_EXPLANATION * named.max(1);
+        let mut left = budget.saturating_sub(quotes.iter().map(|(_, group)| group.len()).sum());
+        if let Some(account) = &account {
+            for rival in &account.ruled_out {
+                if left == 0 {
+                    break;
+                }
+                let evidence = rival
+                    .against
+                    .iter()
+                    .flat_map(|reasoning| reasoning.evidence.iter())
+                    .chain(rival.disposition.iter().flat_map(|d| d.evidence.iter()));
+                let picked = pick(evidence, left, &mut quoted, &mut |id| {
+                    quote(store, state, &snapshot, id, &cite, &visible)
+                });
+                left -= picked.len();
+                if !picked.is_empty() {
+                    let label = if cite(&rival.id).is_some() {
+                        format!("Evidence that `{}` is ruled out:", rival.id)
+                    } else {
+                        "Evidence that rules out a rival:".to_owned()
+                    };
+                    quotes.push((label, picked));
+                }
+            }
+        }
+        if left > 0 {
+            let mut rest: Vec<QuoteText> = support
                 .iter()
-                .filter_map(|evidence| quote(store, state, &snapshot, evidence, &cite, &visible))
+                .filter(|id| !quoted.contains(*id))
+                .filter_map(|id| quote(store, state, &snapshot, id, &cite, &visible))
                 .collect();
-            candidates.sort_by_key(|quote| quote.chars);
-            quotes.extend(candidates.into_iter().take(QUOTES_PER_EXPLANATION));
+            // Stable: equal lengths keep the answer's order.
+            rest.sort_by_key(|quote| quote.chars);
+            rest.truncate(left);
+            if !rest.is_empty() {
+                let label = if named == 0 && quotes.is_empty() {
+                    "Evidence the answer cites, shortest first:"
+                } else {
+                    "Other evidence the answer cites, shortest first:"
+                };
+                quotes.push((label.to_owned(), rest));
+            }
         }
         if !quotes.is_empty() {
-            notes.push_str("\nQuotes in citation form, shortest first:\n");
+            notes.push_str("\nQuotes in citation form, the evidence that decides first:\n");
         }
-        for quote in &quotes {
-            let _ = write!(notes, "\n{}", quote.text);
+        for (label, group) in &quotes {
+            let _ = write!(notes, "\n{label}\n");
+            for quote in group {
+                let _ = write!(notes, "\n{}", quote.text);
+            }
         }
         blocks += 1;
         let _ = writeln!(out, "{}", material(&notes));
@@ -827,9 +891,9 @@ fn changes<'a>(
     }
 }
 
-/// The shortest quote of one observation's first line passage, in
-/// citation form, when its source bytes are retained and visible and it
-/// fits the check's quote limits.
+/// The quote of one observation's first line passage, in citation form,
+/// when its source bytes are retained and visible: the whole passage, or
+/// its leading lines that fit the check's quote limits.
 fn quote<'a>(
     store: &Store,
     state: &investigation_core::state::State,
@@ -871,33 +935,49 @@ fn quote<'a>(
         return None;
     }
     let text = retained_text(store, artifact)?;
-    let lines = source_lines(&text, span.start, span.end);
+    let all = source_lines(&text, span.start, span.end);
     let wanted = usize::try_from(span.end - span.start + 1).ok()?;
-    let chars: usize = lines.iter().map(|line| line.chars().count()).sum();
-    if lines.len() != wanted
-        || lines.len() > QUOTE_LINES
-        || chars > QUOTE_CHARS
-        || lines.iter().any(|line| line.contains("<!-- write:"))
-    {
+    if all.len() != wanted || all.iter().any(|line| line.contains("<!-- write:")) {
         return None;
     }
-    let label = if span.start == span.end {
+    // A passage over the check's limits is offered by its leading lines
+    // that fit, which the check allows (ADR 0035 item 3); the agent may
+    // quote fewer still (bn-1810).
+    let mut lines: Vec<&str> = Vec::new();
+    let mut chars = 0;
+    for line in &all {
+        let more = line.chars().count();
+        if lines.len() == QUOTE_LINES || chars + more > QUOTE_CHARS {
+            break;
+        }
+        chars += more;
+        lines.push(line);
+    }
+    if lines.is_empty() {
+        return None;
+    }
+    let end = span.start + u64::try_from(lines.len()).ok()? - 1;
+    let label = if span.start == end {
         format!("line {}", span.start)
     } else {
-        format!("lines {}\u{2013}{}", span.start, span.end)
+        format!("lines {}\u{2013}{}", span.start, end)
     };
     let fence = fence(&lines);
-    let mut out = format!("`{name}` {label} (`{observation}`):\n{fence}text\n");
+    let mut out = String::new();
+    if lines.len() < all.len() {
+        let _ = writeln!(
+            out,
+            "(`{observation}` recorded lines {}\u{2013}{}; the leading lines that fit the quote limits:)",
+            span.start, span.end
+        );
+    }
+    let _ = write!(out, "`{name}` {label} (`{observation}`):\n{fence}text\n");
     for line in &lines {
         out.push_str(line);
         out.push('\n');
     }
     let _ = writeln!(out, "{fence}");
-    Some(QuoteText {
-        observation: observation.to_owned(),
-        chars,
-        text: out,
-    })
+    Some(QuoteText { chars, text: out })
 }
 
 #[cfg(test)]
