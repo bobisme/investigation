@@ -1779,3 +1779,146 @@ fn source_add_and_source_list_stay_small_as_the_case_grows() {
     assert_eq!(listed.lines().count(), 2, "{listed}");
     assert!(listed.len() < 400, "{} bytes: {listed}", listed.len());
 }
+
+fn hypothesis_count(cwd: &Path) -> usize {
+    ids(&json(cwd, &["hypothesis", "list"], None, 0)).len()
+}
+
+const KEYLESS: &str = "h1: hypothesis add 'The migration ran twice' --falsifier 'One run only'\n\
+                       h2: hypothesis add 'The disk filled' --falsifier 'Disk had room'\n";
+
+#[test]
+fn the_same_batch_content_again_replays_and_writes_nothing() {
+    // bn-37vu: a batch run twice by mistake wrote every record again.
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    casework(cwd);
+    std::fs::write(cwd.join("again.batch"), KEYLESS).unwrap();
+    let first = json(cwd, &["batch", "again.batch"], None, 0);
+    let key = first["batch_command_id"].as_str().unwrap().to_owned();
+    assert_eq!(first["key_derived"], true, "{first}");
+    assert_eq!(first["replayed"], false, "{first}");
+    assert_eq!(hypothesis_count(cwd), 2);
+
+    let second = json(cwd, &["batch", "again.batch"], None, 0);
+    assert_eq!(second["result"], "already_committed", "{second}");
+    assert_eq!(second["replayed"], true, "{second}");
+    assert_eq!(second["batch_command_id"], key.as_str(), "{second}");
+    assert_eq!(hypothesis_count(cwd), 2, "a replay writes nothing new");
+    let (exit, shown) = text(cwd, &["batch", "again.batch"], None);
+    assert_eq!(exit, 0, "{shown}");
+    assert!(shown.contains(&format!("Command ID: {key}")), "{shown}");
+    assert!(shown.contains("Replayed an earlier batch"), "{shown}");
+    assert!(shown.contains("nothing new was written"), "{shown}");
+    assert!(shown.contains("--command-id"), "{shown}");
+    assert_eq!(hypothesis_count(cwd), 2);
+
+    // On purpose: a new key writes the content again.
+    let again = json(
+        cwd,
+        &["batch", "again.batch", "--command-id", "on-purpose-1"],
+        None,
+        0,
+    );
+    assert_eq!(again["key_derived"], false, "{again}");
+    assert_eq!(again["batch_command_id"], "on-purpose-1", "{again}");
+    assert_eq!(hypothesis_count(cwd), 4);
+}
+
+#[test]
+fn one_changed_byte_is_a_new_batch_and_stdin_matches_the_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    casework(cwd);
+    std::fs::write(cwd.join("a.batch"), KEYLESS).unwrap();
+    json(cwd, &["batch", "a.batch"], None, 0);
+    assert_eq!(hypothesis_count(cwd), 2);
+
+    // The same bytes on stdin are the same batch.
+    let replay = json(cwd, &["batch", "-"], Some(KEYLESS), 0);
+    assert_eq!(replay["result"], "already_committed", "{replay}");
+    assert_eq!(hypothesis_count(cwd), 2);
+
+    // One byte changed writes.
+    let changed = KEYLESS.replace("filled", "filler");
+    let written = json(cwd, &["batch", "-"], Some(&changed), 0);
+    assert_eq!(written["replayed"], false, "{written}");
+    assert_eq!(hypothesis_count(cwd), 4);
+    // And that one replays on its own stdin.
+    let replay = json(cwd, &["batch", "-"], Some(&changed), 0);
+    assert_eq!(replay["replayed"], true, "{replay}");
+    assert_eq!(hypothesis_count(cwd), 4);
+}
+
+#[test]
+fn an_explicit_command_id_still_replays_by_its_key_and_a_dry_run_writes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    casework(cwd);
+    // A dry run writes nothing and does not use up the content's key.
+    let dry = json(cwd, &["batch", "-", "--dry-run"], Some(KEYLESS), 0);
+    assert_eq!(dry["result"], "dry_run", "{dry}");
+    assert_eq!(hypothesis_count(cwd), 0);
+    json(cwd, &["batch", "-"], Some(KEYLESS), 0);
+    assert_eq!(hypothesis_count(cwd), 2);
+    let dry = json(cwd, &["batch", "-", "--dry-run"], Some(KEYLESS), 0);
+    assert_eq!(dry["would_result"], "already_committed", "{dry}");
+    assert_eq!(hypothesis_count(cwd), 2);
+
+    // Explicit keys: the same key replays, a different key writes, whatever
+    // the content.
+    let args = ["batch", "-", "--command-id", "mine-1"];
+    json(cwd, &args, Some(KEYLESS), 0);
+    assert_eq!(hypothesis_count(cwd), 4);
+    let replay = json(cwd, &args, Some(KEYLESS), 0);
+    assert_eq!(replay["result"], "already_committed", "{replay}");
+    assert_eq!(replay["key_derived"], false, "{replay}");
+    assert_eq!(hypothesis_count(cwd), 4);
+    json(
+        cwd,
+        &["batch", "-", "--command-id", "mine-2"],
+        Some(KEYLESS),
+        0,
+    );
+    assert_eq!(hypothesis_count(cwd), 6);
+}
+
+#[test]
+fn a_hypothesis_line_names_a_rival_or_a_question_by_batch_label() {
+    // bn-2mqt: --rival @label of the same batch, like --evidence @label.
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    casework(cwd);
+    let lines = "q1: question add 'Which fix first?'\n\
+         h1: hypothesis add 'The migration ran twice' --falsifier 'One run only' --question @q1\n\
+         h2: hypothesis add 'The disk filled' --falsifier 'Disk had room' --rival @h1 --question @q1\n\
+         h3: hypothesis add 'A lock timed out' --falsifier 'No lock wait' --rival @h1 @h2 --question @q1\n\
+         hypothesis amend @h3 --rival @h2,@h1 --reason 'Both rivals matter'\n";
+    let receipt = json(cwd, &["batch", "-"], Some(lines), 0);
+    let items = &receipt["items"];
+    let h1 = items["h1"].as_str().unwrap();
+    let h2 = items["h2"].as_str().unwrap();
+    let h3 = items["h3"].as_str().unwrap();
+    let rivals = |id: &str| -> Vec<String> {
+        let shown = json(cwd, &["show", id, "--depth", "full"], None, 0);
+        shown["record"]["body"]["rival_refs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|reference| reference["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(rivals(h2), vec![h1.to_owned()]);
+    assert_eq!(rivals(h3), vec![h2.to_owned(), h1.to_owned()]);
+
+    // A label of an earlier batch works too.
+    let later = json(
+        cwd,
+        &["batch", "-"],
+        Some(
+            "hypothesis add 'A cache was stale' --falsifier 'Cache cold' --question @q1 --rival @h1 --rival @h3\n",
+        ),
+        0,
+    );
+    assert!(later["created"].as_array().unwrap().len() == 1, "{later}");
+}

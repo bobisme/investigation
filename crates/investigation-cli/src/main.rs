@@ -474,7 +474,7 @@ enum Commands {
         /// The batch file, or - for stdin (the default).
         #[arg(value_name = "FILE|-", default_value = "-")]
         input: PathBuf,
-        /// Stable idempotency key for the whole batch; generated if omitted.
+        /// Stable idempotency key for the whole batch; derived from the case, actor and exact content if omitted, so the same content replays.
         #[arg(long, value_name = "KEY")]
         command_id: Option<String>,
         /// Print the one transaction the batch makes without submitting it.

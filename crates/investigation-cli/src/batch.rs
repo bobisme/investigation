@@ -104,7 +104,9 @@ that new revision, and is held back with that line if it is refused. A line that
 revises or reviews a record an earlier line creates, or reviews one it revises,
 needs that line committed: the batch then runs as ordered transactions, each
 whole or not at all, and its receipt lists them. A refused part stops the batch;
-resend it fixed with the same --command-id and the committed parts replay.
+resend it fixed as batch FILE --command-id KEY, with the key the receipt prints
+(a fixed file has other content, so it gets another key unless you name it),
+and the committed parts replay.
 review submit and retrospective record lines take a label (v1:, r1:) that
 conclusion validate --review @v1 and case close --retrospective-ref @r1 cite.
 A batch that wrote some lines and not others exits 8; its JSON lists each line
@@ -113,8 +115,15 @@ not written in refused_lines (line, label, command, reason, resend).
 source add lines retain their files first, each in its own commit; later
 lines and later batches name the new Source as @LABEL. When the other lines
 are refused, the receipt lists the Sources added; resend the batch fixed and
-a source line whose label names a Source with the same file is skipped. Send
-a batch again with the same --command-id and its committed lines replay.
+a source line whose label names a Source with the same file is skipped.
+Without --command-id the key comes from the case, the actor, --atomic, the
+exact bytes of the batch and the files its source add lines name: the same
+content sent again replays the earlier batch and writes nothing new, and the
+receipt says so (Replayed an earlier batch; replayed: true in JSON). Every
+receipt names its key (Command ID; batch_command_id). To write the same
+content again on purpose, pass a new --command-id KEY. Change one byte and it
+is a new batch. A batch with a --command-id replays by that key whatever its
+content.
 --dry-run checks source add lines too and adds nothing; the lines that quote
 their Sources are checked when the batch runs. Its IDs are placeholders.
 
@@ -165,16 +174,25 @@ pub(crate) fn run(
     let text = String::from_utf8(bytes).map_err(|_| {
         Failure::new(ErrorCode::InvalidInput, "The batch is not UTF-8 text.").at("FILE")
     })?;
+    let input_digest = investigation_store::journal::hash_bytes(text.as_bytes()).to_string();
     let (lines, layout_warnings) = lines(&text)?;
     let actor = select_actor(store.workspace(), global.actor.as_ref(), None)?;
     let case = select_case(store, global.case.as_deref())?;
     // The snapshot before anything this batch writes, for the handoff line.
     let before = store.case(case)?.snapshot.sequence;
     let preview = store.is_dry_run();
+    // `generated`: the key is the CLI's, derived from the content, not the
+    // caller's. It is announced, and replays like a given key (bn-37vu).
+    let generated = command_id.is_none();
+    let command_id = match command_id {
+        Some(key) => key,
+        None => derived_key(store, case, &actor, atomic, &input_digest, &lines),
+    };
     let mut output = run_lines(
         store,
         global,
-        command_id,
+        command_id.clone(),
+        generated,
         print_envelope,
         announce,
         atomic,
@@ -183,10 +201,64 @@ pub(crate) fn run(
         actor,
         case,
     )?;
+    note_key(&mut output, &command_id, generated);
     if !preview {
         add_handoff(&mut output, store.workspace(), case, before);
     }
     Ok(output)
+}
+
+/// The key of a batch given no `--command-id` (bn-37vu): the case, the
+/// actor, whether it is `--atomic`, the exact bytes of the batch, and the
+/// bytes of each file a `source add` line names, so the same content again is
+/// the same batch and replays, and any change is a new one.
+fn derived_key(
+    store: &mut Store,
+    case: Id,
+    actor: &investigation_core::header::Actor,
+    atomic: bool,
+    input_digest: &str,
+    lines: &[Line],
+) -> String {
+    let mut material = format!(
+        "investigation batch key v1\ncase {case}\nactor {actor}\natomic {atomic}\nbatch {input_digest}\n"
+    );
+    for line in lines.iter().filter(|line| is_source_add(line)) {
+        let Ok((parsed, _)) = parse_shortcut(store, case, line) else {
+            continue;
+        };
+        for path in parsed.lists.get("path").into_iter().flatten() {
+            let digest = std::fs::read(path)
+                .map(|bytes| investigation_store::journal::hash_bytes(&bytes).to_string())
+                .unwrap_or_else(|_| "unreadable".to_owned());
+            material.push_str(&format!("source {path} {digest}\n"));
+        }
+    }
+    let digest = investigation_store::journal::hash_bytes(material.as_bytes()).to_string();
+    let hex = digest.strip_prefix("sha256:").unwrap_or(&digest);
+    format!("batch-{}", &hex[..32])
+}
+
+/// Name the key a batch used in its receipt, text and JSON, and say plainly
+/// when the batch replayed an earlier one (bn-37vu).
+fn note_key(output: &mut Output, command_id: &str, generated: bool) {
+    let replayed = output.value["result"] == "already_committed";
+    output.value["batch_command_id"] = json!(command_id);
+    output.value["key_derived"] = json!(generated);
+    output.value["replayed"] = json!(replayed);
+    let source = if generated {
+        "derived from the case, the actor and this exact content"
+    } else {
+        "given with --command-id"
+    };
+    let mut note = format!("\nCommand ID: {command_id} ({source}).");
+    if replayed {
+        note.push_str(&format!(
+            "\nReplayed an earlier batch: this exact batch was already written under that command ID, so nothing new was written and the receipt above is the earlier one. To write this content again on purpose, pass a new --command-id (for example `--command-id {command_id}-again`)."
+        ));
+    }
+    let at = output.text.rfind("\nNext: ").unwrap_or(output.text.len());
+    output.text.insert_str(at, &note);
 }
 
 /// Say how to list what this session added: `brief --since` the snapshot
@@ -219,7 +291,8 @@ fn add_handoff(
 fn run_lines(
     store: &mut Store,
     global: &Global,
-    command_id: Option<String>,
+    command_id: String,
+    generated: bool,
     print_envelope: bool,
     announce: bool,
     atomic: bool,
@@ -228,8 +301,6 @@ fn run_lines(
     actor: investigation_core::header::Actor,
     case: Id,
 ) -> Result<Output, Failure> {
-    let generated = command_id.is_none();
-    let command_id = command_id.unwrap_or_else(shortcuts::generated_command_id);
     // `source add` lines retain their files first, each its own commit; the
     // rest of the batch then names each new Source by its ID (bn-2k5b).
     let preview = store.is_dry_run();
@@ -245,7 +316,6 @@ fn run_lines(
         case,
         &actor,
         &command_id,
-        generated,
         lines,
         print_envelope || atomic,
         announce && generated,
@@ -348,7 +418,7 @@ fn write_part(
         planned,
         earlier_lines,
     } = context;
-    let earlier = shortcuts::earlier_commit(store, actor, &command_id, generated)?;
+    let earlier = shortcuts::earlier_commit(store, actor, &command_id, false)?;
     // Labels of the case's earlier batches; a later one shadows an earlier.
     let mut committed = shortcuts::case_labels(&store.case(case)?);
     committed.extend(earlier_lines);
@@ -1283,7 +1353,6 @@ fn add_sources(
     case: Id,
     actor: &investigation_core::header::Actor,
     command_id: &str,
-    generated: bool,
     lines: Vec<Line>,
     envelope_only: bool,
     announce: bool,
@@ -1357,11 +1426,10 @@ fn add_sources(
             // A resent batch: a line whose label already names a Source with
             // the file's bytes is that Source. A resend with the same command
             // ID replays its own receipt instead.
-            let replay = !generated
-                && matches!(
-                    store.receipt(actor, &line_command)?,
-                    investigation_store::store::ReceiptLookup::Found { .. }
-                );
+            let replay = matches!(
+                store.receipt(actor, &line_command)?,
+                investigation_store::store::ReceiptLookup::Found { .. }
+            );
             if let Some(label) = &line.label
                 && let Some(existing) = committed.get(label).copied()
                 && let Some([file]) = parsed.lists.get("path").map(Vec::as_slice)
@@ -1543,9 +1611,10 @@ pub(crate) fn committed_source_lines(
     if !listed.is_empty() {
         output.text.push_str(&format!(
             "\nA batch under this command ID committed its source add lines, each on its own: {}. \
-             Nothing else of that batch is in the journal; resend it with --command-id \
-             {command_id} and those lines replay.",
-            text.join("; ")
+             Nothing else of that batch is in the journal; resend it as `{program} batch FILE --command-id \
+             {command_id}` and those lines replay.",
+            text.join("; "),
+            program = investigation_core::PROGRAM_NAME,
         ));
         output.value["batch_sources"] = Value::Array(listed);
     }

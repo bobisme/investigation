@@ -358,7 +358,7 @@ pub(super) fn run(
         let part_lines = lines[part.start..part.end].to_vec();
         // A resend replays a committed part by its command ID, unbuilt: the
         // later parts changed what it read.
-        if !generated && let ReceiptLookup::Found { receipt } = store.receipt(actor, &key)? {
+        if let ReceiptLookup::Found { receipt } = store.receipt(actor, &key)? {
             remember_lines(&receipt, &mut earlier_lines);
             committed.push(Committed::from_receipt(
                 &receipt,
@@ -638,7 +638,7 @@ fn partly_written(
     let text = format!(
         "Written in parts: {} of {} committed:\n{}\nPart {} ({}) was refused, so lines \
          {first_unwritten}–{} are not written:\n{}\n{state_lines}\nNext: fix the refused lines \
-         and resend the whole batch with --command-id {command_id}: the committed parts replay \
+         and resend the whole batch as `{program} batch FIXED_FILE --command-id {command_id}` (the fixed file has other content, so name the key): the committed parts replay \
          by their command IDs and the batch continues at part {}.",
         committed.len(),
         parts.len(),
@@ -652,6 +652,7 @@ fn partly_written(
             .collect::<Vec<_>>()
             .join("\n"),
         refused_at + 1,
+        program = investigation_core::PROGRAM_NAME,
     );
     let mut output = Output::success(
         "partially_committed",
