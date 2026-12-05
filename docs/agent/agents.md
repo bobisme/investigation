@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v20 -->
+<!-- inv.agent-instructions.v21 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -145,7 +145,10 @@ next or show is needed after it. When you finish, write the report from
 `investigation report check report.md`, submit it and export the case
 beside it, as step 10 says. Run `investigation brief` only to hand off to
 another agent or a reviewer; `investigation brief > FILE` saves it as a
-handoff or review file, in the same command as the last batch. `start` prints the batch
+handoff or review file, in the same command as the last batch. To hand off
+what a session added, run the batch receipt's Handoff command, `investigation
+brief --since SNAPSHOT > handoff.md`, with the SNAPSHOT from your session's
+FIRST write; a whole-case `brief` on a large case drops most of it. `start` prints the batch
 form, so you can record right after it.
 
 Commands, each with `--help`:
@@ -155,7 +158,8 @@ Commands, each with `--help`:
 `conclusion add`, `conclusion amend`, `option add`, `option criterion`,
 `option compare`, `decision propose` and `note add 'TEXT'`; `observation
 list`, `hypothesis list`, `assessment list` and `conclusion list` print the
-IDs. Relations: supports, contradicts (evidence against the subject),
+IDs; `hypothesis list` also shows assessment counts, and `--newest` (any list) or
+`--unassessed` helps decide whether to reuse a hypothesis on a large case. Relations: supports, contradicts (evidence against the subject),
 non_diagnostic (bears on neither side), inconclusive (cannot tell). An
 observation quoted with `--lines` or `--quote` records validity valid unless
 you pass `--validity unknown`, `invalid` or `partial`; the brief marks it
