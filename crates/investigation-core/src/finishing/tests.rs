@@ -763,6 +763,7 @@ fn routed_step(first: &[&str], self_review: bool) -> FinishingStep {
                 ])
             }),
             self_review_withheld: (!self_review).then(|| "Someone else objects.".into()),
+            others_objections: vec![],
         }),
     }
 }
@@ -800,4 +801,18 @@ fn a_step_is_takeable_by_who_can_run_its_first_command() {
     let mut deferred = routed_step(&[], true);
     deferred.gap_status = Some(GapStatus::Deferred);
     assert!(!deferred.takeable_by(author));
+    // A self-review that would settle an objection someone else raised
+    // (bn-1xjf): offered, but not the author's to take before a Draft.
+    let mut settles = routed_step(&[], true);
+    if let Some(routes) = settles.review_routes.as_mut() {
+        routes.others_objections = vec![id("obj", 1)];
+    }
+    assert!(!settles.takeable_by(author));
+    assert!(!settles.takeable_by(closer));
+    // Its reopen lead stays anyone's (bn-26ba).
+    let mut reopen_settles = routed_step(&["case", "reopen", "--reason", TEXT], true);
+    if let Some(routes) = reopen_settles.review_routes.as_mut() {
+        routes.others_objections = vec![id("obj", 1)];
+    }
+    assert!(reopen_settles.takeable_by(author));
 }

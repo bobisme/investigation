@@ -263,7 +263,7 @@ pub(crate) fn run(
     let banner = status_lines(&plan);
     let draft = !final_(&plan, &snapshot, case);
     let routes = if draft {
-        review_routes(&snapshot, &prefix, case)
+        review_routes(&snapshot, &prefix, case, global)
     } else {
         Vec::new()
     };

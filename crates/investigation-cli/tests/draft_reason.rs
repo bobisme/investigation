@@ -83,9 +83,14 @@ fn json_ok(cwd: &Path, actor: &str, words: &[&str]) -> Value {
 /// The pool case with an answer that confirms h1 and rules out h2, the
 /// rival disposed and the answer up for review: IDs by label, and the case.
 fn pool(cwd: &Path) -> (BTreeMap<String, String>, String) {
+    pool_in(cwd, &[])
+}
+
+/// [`pool`], each write with the global words `extra` too (a declared
+/// session).
+fn pool_in(cwd: &Path, extra: &[&str]) -> (BTreeMap<String, String>, String) {
     std::fs::write(cwd.join("pool.log"), POOL_LOG).unwrap();
-    let (code, stdout, stderr) = run(
-        cwd,
+    let start = [
         &[
             "start",
             "What held the connection?",
@@ -94,8 +99,10 @@ fn pool(cwd: &Path) -> (BTreeMap<String, String>, String) {
             "--actor",
             AUTHOR,
         ],
-        None,
-    );
+        extra,
+    ]
+    .concat();
+    let (code, stdout, stderr) = run(cwd, &start, None);
     assert_eq!(code, 0, "{stdout}\n{stderr}");
     let source = json_ok(cwd, AUTHOR, &["source", "list"])["sources"][0]["id"]
         .as_str()
@@ -119,15 +126,19 @@ c1: conclusion add 'The callback wait held the connection' \\
 "
     );
     let words = [
-        "--workspace",
-        "casework",
-        "--actor",
-        AUTHOR,
-        "--format",
-        "json",
-        "batch",
-        "-",
-    ];
+        &[
+            "--workspace",
+            "casework",
+            "--actor",
+            AUTHOR,
+            "--format",
+            "json",
+            "batch",
+            "-",
+        ],
+        extra,
+    ]
+    .concat();
     let (code, stdout, stderr) = run(cwd, &words, Some(&lines));
     assert_eq!(code, 0, "{stdout}\n{stderr}");
     let receipt: Value = serde_json::from_str(&stdout).unwrap();
@@ -141,18 +152,26 @@ c1: conclusion add 'The callback wait held the connection' \\
         cwd,
         AUTHOR,
         &[
-            "hypothesis",
-            "dispose",
-            &ids["h2"],
-            "--lifecycle",
-            "rejected_within_scope",
-            "--reason",
-            "conn-7 came back",
-            "--evidence",
-            &ids["o3"],
-        ],
+            &[
+                "hypothesis",
+                "dispose",
+                &ids["h2"],
+                "--lifecycle",
+                "rejected_within_scope",
+                "--reason",
+                "conn-7 came back",
+                "--evidence",
+                &ids["o3"],
+            ],
+            extra,
+        ]
+        .concat(),
     );
-    ok(cwd, AUTHOR, &["conclusion", "request-review", &ids["c1"]]);
+    ok(
+        cwd,
+        AUTHOR,
+        &[&["conclusion", "request-review", &ids["c1"]], extra].concat(),
+    );
     let case = json_ok(cwd, AUTHOR, &["brief"])["case"]["id"]
         .as_str()
         .unwrap()
@@ -289,6 +308,16 @@ fn a_draft_is_refused_while_the_submitter_can_take_a_step_and_passes_with_a_reas
         passed.contains(&format!(
             "status    Draft: {case} is active; left with a reason: answer_not_reviewed (\"The owner validates after reading the review\")"
         )),
+        "{passed}"
+    );
+    // Every step the author could take has its reason (bn-1xjf): the line
+    // no longer says a Draft is right only for steps they cannot take.
+    assert!(
+        passed.contains("each step you can take now is left with a reason."),
+        "{passed}"
+    );
+    assert!(
+        !passed.contains("a Draft is right only for steps you cannot take."),
         "{passed}"
     );
     let submitted = json_ok(
@@ -528,5 +557,198 @@ fn the_final_path_is_unchanged() {
     assert!(
         stderr.contains("\"Final.\" with --draft-reason"),
         "{stderr}"
+    );
+}
+
+/// close5's shape (bn-1xjf): another reviewer objects to the answer and
+/// their objection stays open; the author amends the answer for it. A
+/// supporting self-review would now settle that objection on the author's
+/// word alone: `next` still offers the route, but a Draft need not take or
+/// excuse it. Once the raiser withdraws the objection, the self-review is
+/// the author's step again and the Draft is refused without a reason.
+#[test]
+fn a_self_review_that_would_settle_another_reviewers_objection_is_not_a_step_to_excuse() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (ids, case) = pool(cwd);
+    let c1 = &ids["c1"];
+    let objection = json_ok(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "raise",
+            c1,
+            "One log cannot show the pool had no other holder",
+            "--scope",
+            "The pool",
+            "--severity",
+            "material",
+            "--would-settle",
+            "The pool log for the same minute",
+        ],
+    );
+    let objection = objection["created"][0]["id"].as_str().unwrap().to_owned();
+    ok(
+        cwd,
+        REVIEWER,
+        &[
+            "review",
+            "submit",
+            c1,
+            "--verdict",
+            "objects",
+            "--method",
+            "Re-read the log",
+            "--isolation",
+            "fresh_context_unblinded",
+            "--obtainable",
+            &format!("{objection}=yes"),
+        ],
+    );
+    ok(
+        cwd,
+        AUTHOR,
+        &[
+            "conclusion",
+            "amend",
+            c1,
+            "--add-caveat",
+            "Only this pool log was read",
+            "--reason",
+            "The objection names a limit the answer should carry",
+        ],
+    );
+    // `next` offers the self-review, answering the objection, and says what
+    // it would do.
+    let next = json_ok(cwd, AUTHOR, &["next"]);
+    let routes = next["finishing"]["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find_map(|step| step.get("review_routes"))
+        .expect("review routes")
+        .clone();
+    assert!(routes["self_review"].is_object(), "{routes}");
+    assert!(
+        routes["summary"].as_str().unwrap().contains(&format!(
+            "A supporting self-review would settle {objection}, raised by someone else, on your word alone"
+        )),
+        "{routes}"
+    );
+    draft(
+        cwd,
+        "draft.md",
+        &case,
+        &ids,
+        &format!(" `{objection}` is open. Only this pool log was read."),
+    );
+    // No refusal: the Draft passes with no reason, and nothing to excuse.
+    let passed = ok(cwd, AUTHOR, &["report", "check", "draft.md"]);
+    assert!(
+        passed.contains("a Draft is right only for steps you cannot take."),
+        "{passed}"
+    );
+    let checked = json_ok(cwd, AUTHOR, &["report", "check", "draft.md"]);
+    assert!(checked["finishing"].get("takeable").is_none(), "{checked}");
+    let (code, _, stderr) = as_actor(
+        cwd,
+        AUTHOR,
+        &[
+            "report",
+            "check",
+            "draft.md",
+            "--draft-reason",
+            "answer_needs_review=Another reviewer must answer the objection",
+        ],
+    );
+    assert_eq!(code, 5, "{stderr}");
+    assert!(
+        stderr.contains("Leave it out: no step you can take now is left."),
+        "{stderr}"
+    );
+    // The raiser withdraws it: the self-review is the author's to take.
+    ok(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "withdraw",
+            &objection,
+            "--reason",
+            "The amended caveat states the limit",
+        ],
+    );
+    let (code, _, stderr) = as_actor(cwd, AUTHOR, &["report", "check", "draft.md"]);
+    assert_eq!(code, 5, "{stderr}");
+    assert!(
+        stderr.contains("\"Draft.\" but you can take finishing step 1"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains(&format!(
+            "review submit {c1} --verdict VERDICT --method TEXT --isolation same_session_self_review"
+        )),
+        "{stderr}"
+    );
+}
+
+/// The offered self-review declares the isolation of the session the
+/// command declares (bn-1xjf): a session that recorded no revision of the
+/// answer is a fresh context, the session that recorded it, or no declared
+/// session, the same session.
+#[test]
+fn the_offered_self_review_declares_the_session() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (ids, case) = pool_in(cwd, &["--session", "investigator:1"]);
+    draft(cwd, "draft.md", &case, &ids, "");
+    let refused = |extra: &[&str]| {
+        let words = [&["report", "check", "draft.md"], extra].concat();
+        let (code, _, stderr) = as_actor(cwd, AUTHOR, &words);
+        assert_eq!(code, 5, "{stderr}");
+        stderr
+    };
+    let prefix = format!(
+        "review submit {} --verdict VERDICT --method TEXT",
+        ids["c1"]
+    );
+    let fresh = refused(&["--session", "closer:1"]);
+    assert!(
+        fresh.contains(&format!(
+            "{prefix} --isolation fresh_context_unblinded --work-kind self_review\n"
+        )),
+        "{fresh}"
+    );
+    for same in [&["--session", "investigator:1"][..], &[]] {
+        let stderr = refused(same);
+        assert!(
+            stderr.contains(&format!("{prefix} --isolation same_session_self_review\n")),
+            "{stderr}"
+        );
+    }
+    // `next` gives the same route, and what the report then says.
+    let next = json_ok(cwd, AUTHOR, &["--session", "closer:1", "next"]);
+    let routes = next["finishing"]["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find_map(|step| step.get("review_routes"))
+        .expect("review routes")
+        .clone();
+    let argv: Vec<&str> = routes["self_review"]["commands"][0]["argv"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    assert!(
+        argv.windows(2)
+            .any(|pair| pair == ["--isolation", "fresh_context_unblinded"]),
+        "{routes}"
+    );
+    assert_eq!(
+        routes["self_review"]["report_says"],
+        "Reviewed only by its author: in a separate session that saw the answer."
     );
 }

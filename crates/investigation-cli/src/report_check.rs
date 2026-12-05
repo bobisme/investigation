@@ -2038,7 +2038,14 @@ the block as it is, and delete the block."
                     "Final: refused".to_owned()
                 };
             } else {
-                let finishing = investigation_core::finishing::case_finishing_steps(state, case)?;
+                let mut finishing =
+                    investigation_core::finishing::case_finishing_steps(state, case)?;
+                crate::review_routes::for_declared_session(
+                    &mut finishing,
+                    state,
+                    snapshot.case().sessions(),
+                    global,
+                );
                 let steps = finishing.steps.len();
                 remaining = (steps > 0).then_some(steps);
                 // A Draft leaves no step its submitter can take now without
@@ -2640,12 +2647,24 @@ To say something else, change the case first (settle the objection, or amend or 
         .map(|warning| json!({"line": warning.line, "warning": warning.message}))
         .collect();
     let next_argv = argv(&["next"]);
+    // Once every step the actor could take is left with a reason, the
+    // reminder that a Draft is right only for steps they cannot take has
+    // been answered (bn-1xjf): the line says so instead.
+    let all_excused = !takeable_values.is_empty()
+        && takeable_values
+            .iter()
+            .all(|step| !step["draft_reason"].is_null());
     let remaining_line = remaining.map(|steps| {
         format!(
-            "Draft: {steps} finishing step{} remain{} ({}); a Draft is right only for steps you cannot take.",
+            "Draft: {steps} finishing step{} remain{} ({}); {}",
             if steps == 1 { "" } else { "s" },
             if steps == 1 { "s" } else { "" },
-            shown(&next_argv)
+            shown(&next_argv),
+            if all_excused {
+                "each step you can take now is left with a reason."
+            } else {
+                "a Draft is right only for steps you cannot take."
+            }
         )
     });
     let mut value = json!({

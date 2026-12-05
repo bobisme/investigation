@@ -10,10 +10,31 @@
 //! says. Neither weakens a gate; the self-review keeps its low-independence
 //! warning and the report discloses it.
 
-use investigation_core::finishing::{FinishingCommand, ReviewRoutes};
+use investigation_core::{
+    finishing::{FinishingCommand, FinishingSteps, ReviewRoutes},
+    inherited_trust::SessionSource,
+    state::State,
+};
 use serde_json::{Value, json};
 
-use crate::display_argv;
+use crate::{Global, display_argv};
+
+/// `finishing`'s self-review routes as this command's declared session
+/// (`--session` or `INVESTIGATION_SESSION`) would record them (bn-1xjf): a
+/// session that recorded no revision of the answer declares
+/// `fresh_context_unblinded`, not `same_session_self_review`. `ledger` holds
+/// the sessions the case's events declared.
+pub(crate) fn for_declared_session(
+    finishing: &mut FinishingSteps,
+    state: &State,
+    ledger: &dyn SessionSource,
+    global: &Global,
+) {
+    let declared = crate::inherited_trust::select_session(global)
+        .ok()
+        .flatten();
+    finishing.for_session(state, declared.as_ref(), ledger);
+}
 
 /// The key of a refusal's `error.expected` that holds the routes; the text
 /// renderer prints the message, which lists them, and not the JSON again.

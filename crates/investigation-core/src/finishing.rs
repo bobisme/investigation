@@ -40,6 +40,7 @@ use crate::{
         GAP_RULE_VERSION, Gap, GapStatus, content, exact_ref, field, is_live, is_retracted,
     },
     identity::{Id, Kind},
+    inherited_trust::{Session, SessionSource},
     state::{Record, State},
     wire::Failure,
 };
@@ -246,6 +247,12 @@ pub struct ReviewRoutes {
     /// of the answer for what the others found (bn-3t9d).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub self_review_withheld: Option<String>,
+    /// The open objections on the answer that someone other than its author
+    /// raised (bn-1xjf). A supporting self-review that answers them resolves
+    /// them on the author's word alone, so the self-review route, while
+    /// offered, is not a step the author must take or excuse before a Draft.
+    #[serde(skip)]
+    pub others_objections: Vec<Id>,
 }
 
 /// A review of an answer by someone other than its author (bn-3t9d).
@@ -298,6 +305,59 @@ impl FinishingSteps {
         self.steps.iter().find(|step| step.ready)
     }
 
+    /// The self-review routes as a reviewer who declares `declared` would
+    /// record them (bn-1xjf): when that session recorded no revision of the
+    /// answer, and every revision declared a session, the review is not in
+    /// the same session, so the route declares `fresh_context_unblinded`
+    /// (with `--work-kind self_review`). A session that recorded a revision,
+    /// a revision recorded with no declared session, or no declared session
+    /// now keeps `same_session_self_review`. `ledger` holds the sessions the
+    /// case's journal events declared.
+    pub fn for_session(
+        &mut self,
+        state: &State,
+        declared: Option<&Session>,
+        ledger: &dyn SessionSource,
+    ) {
+        let Some(declared) = declared else {
+            return;
+        };
+        for step in &mut self.steps {
+            let Some(routes) = step.review_routes.as_mut() else {
+                continue;
+            };
+            let Some(answer) = routes
+                .self_review
+                .as_ref()
+                .and_then(|route| route.commands.first())
+                .and_then(|command| command.args.get(2))
+                .and_then(|word| word.parse::<Id>().ok())
+            else {
+                continue;
+            };
+            let Some(current) = state.current(answer) else {
+                continue;
+            };
+            let elsewhere = (1..=current.header.revision.0).all(|revision| {
+                state
+                    .revision(RevisionRef {
+                        id: answer,
+                        revision,
+                    })
+                    .and_then(|record| ledger.session_reads(record.header.acceptance_sequence))
+                    .is_some_and(|reads| reads.session != *declared)
+            });
+            if elsewhere {
+                routes.self_review = Some(self_review_route(
+                    answer,
+                    &routes.answers,
+                    &routes.earlier_reviews,
+                    FRESH_CONTEXT_UNBLINDED,
+                ));
+            }
+        }
+    }
+
     /// The steps `actor` can take now (bn-3nbw), in order: what a Draft
     /// report must take or give a reason for. `None` when the acting actor
     /// is not known: then a step only the answer's author may take does not
@@ -316,10 +376,13 @@ impl FinishingStep {
     /// that advice feedback deferred already records why it waits. A step
     /// whose first command is its review and that has review routes
     /// (bn-13gs, bn-3t9d) is the acting actor's only through the
-    /// self-review: when that route is open and the actor is the answer's
-    /// author. The other route is a review by another actor, and while
-    /// someone else disputes the answer only they or another reviewer can
-    /// move it. A routed step whose first command is something the actor
+    /// self-review: when that route is open, the actor is the answer's
+    /// author, and the review would not settle an open objection someone
+    /// else raised (bn-1xjf). The other route is a review by another actor,
+    /// and while someone else disputes the answer only they or another
+    /// reviewer can move it: an objection needs its raiser or a reviewer
+    /// other than the author, so the self-review that would answer it stays
+    /// an option `next` offers, not a step a Draft must excuse. A routed step whose first command is something the actor
     /// can run first (a `case reopen`, a re-pin, a request for review) is
     /// theirs to start. Every other step (an amend, a validation on a review
     /// that already supports the answer, a resolve, a retrospective, the
@@ -337,7 +400,9 @@ impl FinishingStep {
                 .starts_with(&["review".to_owned(), "submit".to_owned()])
         });
         !review_first
-            || (routes.self_review.is_some() && actor.is_some_and(|actor| actor == routes.author))
+            || (routes.self_review.is_some()
+                && routes.others_objections.is_empty()
+                && actor.is_some_and(|actor| actor == routes.author))
     }
 
     /// The commands that take the step for `actor`: the step's commands,
@@ -594,6 +659,90 @@ fn command(argv: &[&str], purpose: &str) -> FinishingCommand {
     }
 }
 
+/// The isolation of a review in the session that recorded its subject.
+const SAME_SESSION_SELF_REVIEW: &str = "same_session_self_review";
+/// The isolation of a review in another session that saw its subject.
+const FRESH_CONTEXT_UNBLINDED: &str = "fresh_context_unblinded";
+
+/// The author's self-review route to the review of `id` (bn-13gs,
+/// bn-3t9d), declaring `isolation`: `same_session_self_review`, or
+/// `fresh_context_unblinded` when the reviewer declares a session that
+/// recorded no revision of the answer (bn-1xjf), with `--work-kind
+/// self_review` so the review is still recorded as the author's own. Its
+/// review answers `answers` (`--answers`), and the report names
+/// `earlier_reviews`.
+fn self_review_route(
+    id: Id,
+    answers: &[RevisionRef],
+    earlier_reviews: &[EarlierReview],
+    isolation: &str,
+) -> ReviewRoute {
+    let what = if id.kind() == Kind::Decision {
+        "choice"
+    } else {
+        "answer"
+    };
+    let target = id.to_string();
+    let mut argv: Vec<&str> = vec![
+        "review",
+        "submit",
+        &target,
+        "--verdict",
+        VERDICT,
+        "--method",
+        TEXT,
+        "--isolation",
+        isolation,
+    ];
+    let same_session = isolation == SAME_SESSION_SELF_REVIEW;
+    if !same_session {
+        argv.extend(["--work-kind", "self_review"]);
+    }
+    let answer_ids: Vec<String> = answers.iter().map(|o| o.id.to_string()).collect();
+    for objection in &answer_ids {
+        argv.extend(["--answers", objection]);
+    }
+    let answering = if answers.is_empty() {
+        String::new()
+    } else {
+        format!(
+            " --answers names each open objection ({}); with --verdict supports the review resolves them.",
+            ids_text(answers)
+        )
+    };
+    let self_says = if earlier_reviews.is_empty() {
+        investigation_view::vocab::review_head(Some(isolation), true)
+    } else {
+        let verdicts: Vec<&str> = earlier_reviews
+            .iter()
+            .map(|review| review.verdict.as_str())
+            .collect();
+        investigation_view::vocab::review_head_after_others(Some(isolation), &verdicts, &[])
+    };
+    let recorded_as = if same_session {
+        "A self-review: isolation same_session_self_review and kind self_review, shown with its \
+         low-independence warning wherever the review is read."
+            .to_owned()
+    } else {
+        format!(
+            "A self-review in a separate session: isolation {isolation}, as the session you \
+             declare recorded no version of the {what}, and kind self_review, shown with its \
+             low-independence warning wherever the review is read."
+        )
+    };
+    ReviewRoute {
+        commands: vec![command(
+            &argv,
+            &format!(
+                "Review your own {what} against its cited evidence and record it as a self-review.{answering}"
+            ),
+        )],
+        save_output_to: None,
+        recorded_as,
+        report_says: format!("{self_says}."),
+    }
+}
+
 /// Owned words as the borrowed words [`command`] takes.
 fn words(argv: &[String]) -> Vec<&str> {
     argv.iter().map(String::as_str).collect()
@@ -843,6 +992,7 @@ impl<'a> Case<'a> {
         let open =
             crate::objection_policy::open_objections(self.state, self.case.header.id, &[id].into())
                 .unwrap_or_default();
+        let mut others_objections = Vec::new();
         for objection in &open {
             let raised_by = self
                 .state
@@ -851,10 +1001,11 @@ impl<'a> Case<'a> {
                     revision: 1,
                 })
                 .map(|first| &first.header.recorded_by);
-            if raised_by.is_some_and(|actor| actor != author)
-                && self.unchanged_since(answer, objection.subject_ref)
-            {
-                disputing.push(format!("{} open", objection.objection_ref.id));
+            if raised_by.is_some_and(|actor| actor != author) {
+                others_objections.push(objection.objection_ref.id);
+                if self.unchanged_since(answer, objection.subject_ref) {
+                    disputing.push(format!("{} open", objection.objection_ref.id));
+                }
             }
         }
         let answers: Vec<RevisionRef> = open
@@ -955,36 +1106,14 @@ impl<'a> Case<'a> {
                 )
             ),
         };
-        let self_isolation = "same_session_self_review";
-        let self_says = if earlier_reviews.is_empty() {
-            investigation_view::vocab::review_head(Some(self_isolation), true)
-        } else {
-            let verdicts: Vec<&str> = earlier_reviews
-                .iter()
-                .map(|review| review.verdict.as_str())
-                .collect();
-            investigation_view::vocab::review_head_after_others(
-                Some(self_isolation),
-                &verdicts,
-                &[],
-            )
-        };
         let (self_review, self_review_withheld) = if disputing.is_empty() {
             (
-                Some(ReviewRoute {
-                    commands: vec![command(
-                        &words(&submit(self_isolation)),
-                        &format!(
-                            "Review your own {what} against its cited evidence and record it as a self-review.{answering}"
-                        ),
-                    )],
-                    save_output_to: None,
-                    recorded_as: "A self-review: isolation same_session_self_review and kind \
-                                  self_review, shown with its low-independence warning wherever \
-                                  the review is read."
-                        .to_owned(),
-                    report_says: format!("{self_says}."),
-                }),
+                Some(self_review_route(
+                    id,
+                    &answers,
+                    &earlier_reviews,
+                    SAME_SESSION_SELF_REVIEW,
+                )),
                 None,
             )
         } else {
@@ -1033,6 +1162,13 @@ impl<'a> Case<'a> {
                 ids_text(&answers)
             ));
         }
+        if self_review.is_some() && !others_objections.is_empty() {
+            let ids: Vec<String> = others_objections.iter().map(Id::to_string).collect();
+            summary.push_str(&format!(
+                " A supporting self-review would settle {}, raised by someone else, on your word alone: an option, not a step a Draft must take or excuse (bn-1xjf).",
+                ids.join(", ")
+            ));
+        }
         Some(ReviewRoutes {
             author: author.to_string(),
             summary,
@@ -1041,6 +1177,7 @@ impl<'a> Case<'a> {
             independent,
             self_review,
             self_review_withheld,
+            others_objections,
         })
     }
 

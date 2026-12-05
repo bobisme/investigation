@@ -48,9 +48,15 @@ pub(crate) fn with_finishing(
     let Ok(replay) = store.case(case) else {
         return failure;
     };
-    let Ok(finishing) = case_finishing_steps(&replay.state, case) else {
+    let Ok(mut finishing) = case_finishing_steps(&replay.state, case) else {
         return failure;
     };
+    crate::review_routes::for_declared_session(
+        &mut finishing,
+        &replay.state,
+        &replay,
+        &given.global,
+    );
     let before: Vec<&FinishingStep> = finishing
         .steps
         .iter()

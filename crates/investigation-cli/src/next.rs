@@ -48,7 +48,10 @@ pub(crate) fn run(
         .map(|_| snapshot::pin_argv(&replay.snapshot))
         .unwrap_or_default();
     let inventory = enumerate_gaps(&replay.state, &replay.snapshot, case_id)?;
-    let response = rank_next(&replay.state, &inventory, limit.min(3));
+    let mut response = rank_next(&replay.state, &inventory, limit.min(3));
+    if let Some(finishing) = response.finishing.as_mut() {
+        crate::review_routes::for_declared_session(finishing, &replay.state, replay, global);
+    }
     let mut value = serde_json::to_value(&response).expect("next response serializes");
     let workspace = workspace_argv(store.workspace());
     // Every query path reads this response's snapshot, even after new writes.

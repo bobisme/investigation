@@ -908,10 +908,12 @@ fn report_draft_and_check_name_the_finishing_steps_until_the_case_is_closed() {
         ["--case", case.as_str(), "next"]
     );
     let line = format!(
-        "Draft: {} finishing steps remain ({}); a Draft is right only for steps you cannot take.",
+        "Draft: {} finishing steps remain ({}); each step you can take now is left with a reason.",
         steps.len(),
         next_argv.join(" ")
     );
+    // Every takeable step has its reason, so the reminder is answered
+    // (bn-1xjf).
     assert_eq!(checked["finishing"]["line"], json!(line));
     assert!(
         passed.contains(&format!("\n            {line}\n")),

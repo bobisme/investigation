@@ -333,7 +333,13 @@ pub(crate) fn run(
     // running `next` handed over a Draft it could have finished.
     let mut case_argv = workspace_argv(store.workspace());
     case_argv.extend(["--case".into(), case.to_string()]);
-    let finishing = investigation_core::finishing::case_finishing_steps(state, case)?;
+    let mut finishing = investigation_core::finishing::case_finishing_steps(state, case)?;
+    crate::review_routes::for_declared_session(
+        &mut finishing,
+        state,
+        snapshot.case().sessions(),
+        global,
+    );
     let finishing_value = crate::next::finishing_json(&finishing, &case_argv);
     let unfinished = (!final_ && !finishing.steps.is_empty())
         .then(|| unfinished_text(&finishing, &finishing_value, &case_argv));

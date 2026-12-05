@@ -289,7 +289,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         .map_err(plan_failure)?;
     let banner = status_lines(&plan);
     if args.require_final && !final_(&plan, &snapshot, case) {
-        let routes = review_routes(&snapshot, &prefix, case);
+        let routes = review_routes(&snapshot, &prefix, case, global);
         return Err(not_final("export", &banner, &routes).with_argv(retry.clone()));
     }
     if args.require_complete && !plan.complete() {
@@ -471,12 +471,19 @@ pub(crate) fn review_routes(
     snapshot: &ExportSnapshot,
     prefix: &[String],
     case: investigation_core::identity::Id,
+    global: &Global,
 ) -> Vec<Value> {
-    let Ok(finishing) =
+    let Ok(mut finishing) =
         investigation_core::finishing::case_finishing_steps(snapshot.case().state(), case)
     else {
         return Vec::new();
     };
+    crate::review_routes::for_declared_session(
+        &mut finishing,
+        snapshot.case().state(),
+        snapshot.case().sessions(),
+        global,
+    );
     let full = |command: &investigation_core::finishing::FinishingCommand| {
         let mut argv = prefix.to_vec();
         argv.extend(command.args.iter().cloned());
