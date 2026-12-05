@@ -644,3 +644,71 @@ fn a_pinned_pack_can_require_a_review_with_no_low_independence_flag() {
         "{validated:#}"
     );
 }
+
+/// bn-2szo: the text packet shows what a reviewer judges (the question and the
+/// observations' own text) and does not show the blinded subject's statement,
+/// significance, caveats or confidence; `show --depth full` in text states the
+/// conclusion near the top.
+#[test]
+fn text_packet_shows_the_evidence_but_not_the_statement_and_show_full_leads_with_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let case = start(dir.path());
+    let ready = ready_conclusion(&case);
+    let id = ready["id"].as_str().unwrap();
+
+    let packet = output(
+        dir.path(),
+        &[
+            "--case", &case.id, "review", "packet", id, "--format", "text",
+        ],
+        None,
+        0,
+    );
+    assert!(packet.contains("Blinded packet for"), "{packet}");
+    assert!(
+        packet.contains("statement [authored_data]: \"The gauge log reads 12.5 units.\""),
+        "{packet}"
+    );
+    assert!(
+        packet.contains("Subject scope [authored_data]: \"The overnight log.\""),
+        "{packet}"
+    );
+    assert!(
+        packet.contains(&format!(
+            "Subject statement: withheld, as the packet is blinded. To read it, run show {id} --depth full"
+        )),
+        "{packet}"
+    );
+    for withheld in [
+        STATEMENT,
+        SIGNIFICANCE,
+        "Single uncalibrated log.",
+        "One log.",
+        AUTHOR,
+    ] {
+        assert!(!packet.contains(withheld), "{withheld} leaked: {packet}");
+    }
+
+    let shown = output(
+        dir.path(),
+        &[
+            "--case", &case.id, "show", id, "--depth", "full", "--format", "text",
+        ],
+        None,
+        0,
+    );
+    let lines: Vec<&str> = shown.lines().collect();
+    let at = lines
+        .iter()
+        .position(|line| *line == format!("statement [authored_data]: \"{STATEMENT}\""))
+        .unwrap_or_else(|| panic!("no statement line: {shown}"));
+    assert!(at <= 2, "the statement is line {at}: {shown}");
+    assert!(
+        lines.contains(&"caveats  1, listed below as caveat lines"),
+        "{shown}"
+    );
+    assert!(
+        lines.contains(&"caveat [authored_data]: \"One log.\""),
+        "{shown}"
+    );
+}

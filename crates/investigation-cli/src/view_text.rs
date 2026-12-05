@@ -1087,6 +1087,11 @@ fn show_lines(view: &Value, head: &str, next: &[String], full: bool) -> String {
             policy.to_owned(),
         ]));
     }
+    // A conclusion's statement and kept-open reasons come before the long
+    // account `head` carries (bn-2szo).
+    if full && !is_withheld(view) {
+        out.extend(conclusion_lines(view));
+    }
     // `head` repeats the ID first; the state line above already leads with it.
     let head = head.strip_prefix(id).unwrap_or(head).trim_start();
     out.extend(head.lines().map(str::to_owned));
@@ -1147,6 +1152,36 @@ fn show_lines(view: &Value, head: &str, next: &[String], full: bool) -> String {
         out.push(format!("Next: {}", display_argv(next)));
     }
     out.join("\n")
+}
+
+/// What a conclusion says, at the top of `show --depth full` (bn-2szo): the
+/// whole statement (the title cuts it) and the reason each hypothesis was kept
+/// open. The caveats are the `caveat` lines that follow; the stored record
+/// below repeats all of it as `body.` fields.
+fn conclusion_lines(view: &Value) -> Vec<String> {
+    use investigation_core::authored_text::quoted;
+    if view["type"].as_str() != Some("concl") {
+        return Vec::new();
+    }
+    let body = &view["record"]["body"];
+    let mut out = Vec::new();
+    if let Some(statement) = body["statement"].as_str() {
+        out.push(quoted("statement", AUTHORED_DATA, statement));
+    }
+    let kept: Vec<&Value> = body["kept_open"].as_array().into_iter().flatten().collect();
+    for entry in &kept {
+        if let (Some(reason), Some(id)) = (
+            entry["reason"].as_str(),
+            reference(&entry["hypothesis_ref"]),
+        ) {
+            out.push(quoted(&format!("kept open {id}"), AUTHORED_DATA, reason));
+        }
+    }
+    let caveats = body["caveats"].as_array().map_or(0, Vec::len);
+    if caveats > 0 {
+        out.push(format!("caveats  {caveats}, listed below as caveat lines"));
+    }
+    out
 }
 
 /// The stored record: who recorded which revision, then each recorded body

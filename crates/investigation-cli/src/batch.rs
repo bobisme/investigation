@@ -745,17 +745,18 @@ fn write_part(
     let mut output = receipt_output(store.workspace(), receipt);
     with_sources(&mut output, &sources);
     if !labels.is_empty() {
+        // One pair per line, so a reader can grep a label (bn-3a7k).
         let listed: Vec<String> = labels
             .iter()
-            .map(|(name, id)| format!("@{name} {}", id.as_str().unwrap_or_default()))
+            .map(|(name, id)| format!("  @{name} {}", id.as_str().unwrap_or_default()))
             .collect();
         let at = output.text.rfind("\nNext: ").unwrap_or(output.text.len());
         output.text.insert_str(
             at,
             &format!(
-                "\nItems{}: {}",
+                "\nItems{}:\n{}",
                 if preview { PLACEHOLDERS } else { "" },
-                listed.join(", ")
+                listed.join("\n")
             ),
         );
         output.value["items"] = Value::Object(labels);
@@ -1610,7 +1611,7 @@ fn sources_heading(sources: &[AddedSource]) -> String {
 }
 
 /// How a dry-run receipt marks its IDs (bn-28yx).
-const PLACEHOLDERS: &str = " (placeholder IDs: the commit assigns others; name these by label)";
+const PLACEHOLDERS: &str = " (placeholder IDs, not the real ones: the real run replaces every ID listed here with a different one; do not copy them, name items by label)";
 
 /// The case-state lines of a receipt; a dry run's are the state its plan
 /// would leave, and say so (bn-28yx).

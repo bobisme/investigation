@@ -3,11 +3,11 @@
 use investigation_core::{
     classification::{AudiencePolicy, Classifier, Field},
     identity::{ResolveError, resolve_prefix},
-    review_packet::{ReviewPacket, blinded_packet},
+    review_packet::{PacketRecord, ReviewPacket, blinded_packet},
     wire::{ErrorCode, Failure},
 };
 use investigation_store::Store;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::{
     Global, Output, selection,
@@ -119,11 +119,71 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     Ok(Output::success("review_packet", value, text))
 }
 
+/// Longest headline a packet line shows; `--format json` has every retained field.
+const HEADLINE_WIDTH: usize = 200;
+
+/// The text a reader judges a packed record by: its question wording,
+/// hypothesis or observation statement, source identity and the like, quoted
+/// and labelled as authored data. Only retained fields are in a packet, so
+/// this never shows an omitted one.
+fn headline(record: &PacketRecord) -> String {
+    use investigation_core::authored_text::{display_title, quoted};
+    if record.content_state != "included" {
+        return String::new();
+    }
+    let fields = &record.fields;
+    let pick = |key: &str| -> Option<(String, &str)> {
+        let value = fields.get(key)?;
+        // An observation's value is an object whose statement is its text.
+        match (value.as_str(), value["statement"].as_str()) {
+            (Some(text), _) => Some((key.to_owned(), text)),
+            (None, Some(text)) => Some(("statement".to_owned(), text)),
+            _ => None,
+        }
+    };
+    let Some((name, text)) = [
+        "wording",
+        "statement",
+        "claim",
+        "value",
+        "title",
+        "objective",
+        "identity",
+        "name",
+        "description",
+    ]
+    .into_iter()
+    .find_map(pick) else {
+        return String::new();
+    };
+    format!(
+        "  {}",
+        quoted(&name, "authored_data", &display_title(text, HEADLINE_WIDTH))
+    )
+}
+
 fn render_text(packet: &ReviewPacket) -> String {
     let mut text = format!(
         "Blinded packet for {} ({})  digest {}\n",
         packet.subject.reference.id, packet.subject.kind, packet.packet_digest
     );
+    // The blinded subject: its scope (a retained field) and why its statement is
+    // not here (bn-2szo). The statement and the title that quotes it are the
+    // originating conclusion, which the packet exists to withhold.
+    if let Some(scope) = packet.subject.fields.get("scope").and_then(Value::as_str) {
+        text.push_str(&format!(
+            "Subject {}\n",
+            investigation_core::authored_text::quoted(
+                "scope",
+                "authored_data",
+                &investigation_core::authored_text::display_title(scope, HEADLINE_WIDTH)
+            )
+        ));
+    }
+    text.push_str(&format!(
+        "Subject statement: withheld, as the packet is blinded. To read it, run show {} --depth full and declare fresh_context_unblinded; judge the evidence below first.\n",
+        packet.subject.reference.id
+    ));
     for (name, list) in [
         ("Question", &packet.question),
         ("Criteria", &packet.criteria),
@@ -132,8 +192,11 @@ fn render_text(packet: &ReviewPacket) -> String {
         text.push_str(&format!("{name}: {} record(s)\n", list.len()));
         for item in list {
             text.push_str(&format!(
-                "  {} {} ({})\n",
-                item.reference.id, item.kind, item.content_state
+                "  {} {} ({}){}\n",
+                item.reference.id,
+                item.kind,
+                item.content_state,
+                headline(item)
             ));
         }
     }

@@ -180,7 +180,7 @@ fn a_batch_writes_every_line_in_one_transaction() {
     assert!(out.contains("Nothing was written"), "{out}");
     let (exit, out) = text(cwd, &["batch", "-"], Some("n1: hypothesis add 'H2'\n"));
     assert_eq!(exit, 0, "{out}");
-    assert!(out.contains("Items: @n1 hyp-"), "{out}");
+    assert!(out.contains("Items:\n  @n1 hyp-"), "{out}");
     // The case has an answer, so the closing line names its first finishing
     // step with the command to run (ADR 0031).
     assert!(
@@ -495,7 +495,7 @@ fn a_batch_writes_its_valid_lines_and_lists_the_rest_with_their_dependants() {
     assert!(out.contains("Line 4 (note add"), "{out}");
     assert!(out.contains("held back: it names @a1"), "{out}");
     assert!(out.contains("Line 6 (assessment add"), "{out}");
-    assert!(out.contains("Items: @h1 hyp-"), "{out}");
+    assert!(out.contains("Items:\n  @h1 hyp-"), "{out}");
     let observations = json(cwd, &["observation", "list"], None, 0);
     assert_eq!(ids(&observations).len(), 1, "{observations}");
     let observation = json(
@@ -722,7 +722,7 @@ fn a_later_line_reads_the_revision_an_earlier_line_writes() {
         out.contains("Line 2 (assessment add @h3 --relation …) held back: it builds on line 1"),
         "{out}"
     );
-    assert!(out.contains("Items: @3 hyp-"), "{out}");
+    assert!(out.contains("Items:\n  @3 hyp-"), "{out}");
 }
 
 #[test]
@@ -1239,13 +1239,14 @@ fn a_dry_run_checks_source_lines_and_shows_the_state_the_batch_would_leave() {
     assert_eq!(exit, 0, "{out}");
     assert!(
         out.contains(
-            "Sources the batch would add first (placeholder IDs: the commit assigns others; \
-             name these by label): line 1 @c1: src-"
+            "Sources the batch would add first (placeholder IDs, not the real ones: the real \
+             run replaces every ID listed here with a different one; do not copy them, name \
+             items by label): line 1 @c1: src-"
         ),
         "{out}"
     );
     assert!(
-        out.contains("Items (placeholder IDs: the commit assigns others; name these by label): @"),
+        out.contains("Items (placeholder IDs, not the real ones: the real run replaces every ID listed here with a different one; do not copy them, name items by label):\n  @"),
         "{out}"
     );
     assert!(
@@ -1681,4 +1682,100 @@ fn comparison_revise_keeps_what_it_does_not_change_and_takes_a_batch_label() {
         None,
     );
     assert_eq!(output.status.code(), Some(2), "{output:?}");
+}
+
+/// bn-3a7k: the receipt maps each label to its ID on a line of its own, and a
+/// dry run says its IDs are placeholders that the real run replaces.
+#[test]
+fn a_receipt_lists_one_label_and_id_per_line_and_a_dry_run_says_its_ids_are_placeholders() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let source = casework(cwd);
+    let lines = format!(
+        "o1: observation add 'Migration 0042 failed' --source {source} --quote 'migration 0042 failed' --validity valid --limitations '[\"One run\"]'\n\
+         h1: hypothesis add 'The migration ran twice' --falsifier 'Only one run is logged'\n\
+         h2: hypothesis add 'The column was added by hand' --falsifier 'No manual change is logged'\n"
+    );
+
+    let (exit, dry) = text(cwd, &["batch", "-", "--dry-run"], Some(&lines));
+    assert_eq!(exit, 0, "{dry}");
+    let (exit, real) = text(cwd, &["batch", "-"], Some(&lines));
+    assert_eq!(exit, 0, "{real}");
+
+    // One pair per line, indented under the heading: a grep for a label finds
+    // its ID alone.
+    let items = |out: &str| -> Vec<(String, String)> {
+        let at = out.find("Items").expect("an Items heading");
+        out[at..]
+            .lines()
+            .skip(1)
+            .take_while(|line| line.starts_with("  @"))
+            .map(|line| {
+                let mut words = line.split_whitespace();
+                (
+                    words.next().unwrap().to_owned(),
+                    words.next().unwrap().to_owned(),
+                )
+            })
+            .collect()
+    };
+    assert!(real.contains("\nItems:\n  @"), "{real}");
+    let real_items = items(&real);
+    assert_eq!(
+        real_items
+            .iter()
+            .map(|(l, _)| l.as_str())
+            .collect::<Vec<_>>(),
+        ["@h1", "@h2", "@o1"],
+        "{real}"
+    );
+    assert!(!real.contains("Items: @"), "{real}");
+    assert!(!real.contains("placeholder"), "{real}");
+
+    // The dry run lists the same labels, says plainly that the IDs are
+    // placeholders and that the real run replaces them.
+    let dry_items = items(&dry);
+    assert_eq!(
+        dry_items.iter().map(|(l, _)| l).collect::<Vec<_>>(),
+        real_items.iter().map(|(l, _)| l).collect::<Vec<_>>(),
+        "{dry}"
+    );
+    assert!(
+        dry.contains("Items (placeholder IDs, not the real ones: the real run replaces every ID listed here with a different one; do not copy them, name items by label):\n  @"),
+        "{dry}"
+    );
+    for ((_, planned), (_, committed)) in dry_items.iter().zip(&real_items) {
+        assert_ne!(planned, committed, "{dry}\n{real}");
+    }
+
+    // JSON keeps its `items` map, and flags a dry run's IDs.
+    let again = json(cwd, &["batch", "-", "--dry-run"], Some(&lines), 0);
+    assert_eq!(again["placeholder_ids"], true, "{again:#}");
+    assert!(again["items"]["h1"].is_string(), "{again:#}");
+}
+
+/// bn-3qvw: a `source add` receipt and `source list` do not grow with the case.
+#[test]
+fn source_add_and_source_list_stay_small_as_the_case_grows() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let source = casework(cwd);
+    let mut lines = String::new();
+    for n in 0..60 {
+        lines.push_str(&format!(
+            "o{n}: observation add 'Observation number {n}' --source {source} --quote 'deploy started' --validity valid\n"
+        ));
+    }
+    let (exit, out) = text(cwd, &["batch", "-"], Some(&lines));
+    assert_eq!(exit, 0, "{out}");
+    std::fs::write(cwd.join("second.log"), "a second file\nwith two lines\n").unwrap();
+    let (exit, added) = text(cwd, &["source", "add", "second.log"], None);
+    assert_eq!(exit, 0, "{added}");
+    assert!(added.len() < 800, "{} bytes: {added}", added.len());
+    assert!(!added.contains("Case now"), "{added}");
+    assert!(!added.contains("obs-"), "{added}");
+    let (exit, listed) = text(cwd, &["source", "list"], None);
+    assert_eq!(exit, 0, "{listed}");
+    assert_eq!(listed.lines().count(), 2, "{listed}");
+    assert!(listed.len() < 400, "{} bytes: {listed}", listed.len());
 }
