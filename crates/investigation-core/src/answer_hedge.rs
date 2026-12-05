@@ -93,11 +93,14 @@ pub const REVIEW_GROUNDS: &str = "Check the answer against its cited evidence bo
 when it claims more than that evidence supports, or less, as when it hedges (\"not confirmed\", \
 \"remains open\") with nothing recorded against it; the objection names the firmer statement \
 the evidence supports. A limit that does not argue against the answer is a caveat, not a \
-reason to weaken it.";
+reason to weaken it. Ask: does a hedge or a rival kept open contradict a recorded intervention \
+result (an observation the answer cites showing that the change made the difference)? Then it \
+claims too little.";
 
 /// The same, short, for the brief's bounded envelope.
-pub const REVIEW_GROUNDS_SHORT: &str =
-    "Object when the answer claims more, or less, than its cited evidence supports.";
+pub const REVIEW_GROUNDS_SHORT: &str = "Object when the answer claims more, or less, than its \
+cited evidence supports. Ask: does a hedge or a rival kept open contradict a recorded intervention \
+result it cites?";
 
 /// One sentence of a text with status or hedge words.
 #[derive(Clone, Debug, PartialEq, Eq)]

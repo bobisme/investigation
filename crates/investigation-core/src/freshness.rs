@@ -767,12 +767,41 @@ pub fn dependency_edges(record: &Record) -> Result<Vec<DependencyEdge>, Failure>
 }
 
 /// References walked by the promotion dependency closure, in its historic order.
+#[cfg(test)]
 pub(crate) fn closure_links(record: &Record) -> Result<Vec<RevisionRef>, Failure> {
+    Ok(closure_link_edges(record)?
+        .into_iter()
+        .map(|(target, _)| target)
+        .collect())
+}
+
+/// [`closure_links`], each with whether its edge addresses a Question
+/// ([`addresses_question`]): a record that names the question it works on
+/// relies on the question's framing, not on its answer (rules version 9).
+pub(crate) fn closure_link_edges(record: &Record) -> Result<Vec<(RevisionRef, bool)>, Failure> {
     Ok(dependency_edges(record)?
         .into_iter()
         .filter(|edge| edge.closure)
-        .map(|edge| edge.target)
+        .map(|edge| (edge.target, addresses_question(&edge)))
         .collect())
+}
+
+/// The current same-case revision of a Question cited by an edge that
+/// addresses it, when its framing (wording, context, scope, importance,
+/// parent) is unchanged since `cited`: the promotion closure reads the
+/// question as the index judges the edge (rules version 9), so resolving the
+/// question does not refuse a review of a record that only works on it
+/// (bn-1s0p).
+pub(crate) fn framing_successor(state: &State, case: Id, cited: RevisionRef) -> Option<&Record> {
+    if cited.id.kind() != Kind::Question {
+        return None;
+    }
+    let current = state
+        .current(cited.id)
+        .filter(|record| record.header.case_id == case)?;
+    let historic = state.revision(cited)?;
+    (question_framing(historic) == question_framing(current) && end_state(current).is_none())
+        .then_some(current)
 }
 
 fn text(value: &Value) -> Option<&str> {

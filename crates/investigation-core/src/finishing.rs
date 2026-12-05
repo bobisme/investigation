@@ -249,6 +249,13 @@ pub struct ReviewRoutes {
     /// of the answer for what the others found (bn-3t9d).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub self_review_withheld: Option<String>,
+    /// The case's other live answers that await a review by someone other
+    /// than their author (bn-1s0p). The independent route's handoff covers
+    /// them in the same pass, one `review submit` each: a review of a
+    /// conclusion does not check a Decision's choice, and a review of the
+    /// choice does not check the conclusion.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub also_review: Vec<RevisionRef>,
     /// The open objections on the answer that someone other than its author
     /// raised (bn-1xjf). A supporting self-review that answers them resolves
     /// them on the author's word alone, so the self-review route, while
@@ -305,6 +312,87 @@ impl FinishingSteps {
     /// The first step that can be taken now.
     pub fn next_step(&self) -> Option<&FinishingStep> {
         self.steps.iter().find(|step| step.ready)
+    }
+
+    /// The live answers that await a review by someone other than their
+    /// author (bn-1s0p): the subject of each step with review routes, once
+    /// each, in step order.
+    pub fn awaiting_review(&self) -> Vec<RevisionRef> {
+        let mut answers: Vec<RevisionRef> = Vec::new();
+        for step in &self.steps {
+            if step.review_routes.is_some()
+                && let Some(subject) = step.subject_refs.first()
+                && !answers.iter().any(|seen| seen.id == subject.id)
+            {
+                answers.push(*subject);
+            }
+        }
+        answers
+    }
+
+    /// One handoff reviews every answer that awaits a review by someone
+    /// other than its author (bn-1s0p). In close6, four architecture runs
+    /// stayed open because reviewers reviewed the conclusion and nobody
+    /// reviewed the proposed Decision. A Decision adds a choice (the
+    /// option, the criteria and the comparisons it rests on) that a review
+    /// of the conclusion does not check, so the choice is not accepted on
+    /// the conclusion's review; instead each independent route names the
+    /// other answers and gives the other reviewer one `review submit` for
+    /// each, after its own.
+    fn review_together(&mut self) {
+        let awaiting = self.awaiting_review();
+        if awaiting.len() < 2 {
+            return;
+        }
+        for step in &mut self.steps {
+            let Some(own) = step.subject_refs.first().copied() else {
+                continue;
+            };
+            let Some(routes) = step.review_routes.as_mut() else {
+                continue;
+            };
+            let others: Vec<RevisionRef> = awaiting
+                .iter()
+                .filter(|other| other.id != own.id)
+                .copied()
+                .collect();
+            for other in &others {
+                let target = other.id.to_string();
+                let why = if other.id.kind() == Kind::Decision {
+                    format!(
+                        "In the same pass, the other reviewer reviews {target} too: a Decision adds a choice (its option, criteria and comparisons) that a review of {own} does not check, and it is accepted only on a review of its own.",
+                        own = own.id
+                    )
+                } else {
+                    format!(
+                        "In the same pass, the other reviewer reviews {target} too: each answer is validated or accepted only on a review of its own."
+                    )
+                };
+                routes.independent.commands.push(command(
+                    &[
+                        "--actor",
+                        REVIEWER,
+                        "review",
+                        "submit",
+                        &target,
+                        "--verdict",
+                        VERDICT,
+                        "--method",
+                        TEXT,
+                        "--isolation",
+                        "fresh_context_unblinded",
+                    ],
+                    &why,
+                ));
+            }
+            routes.summary.push_str(&format!(
+                " {} also {} a review by someone other than {}author; hand them to the same reviewer in one pass, one review submit each.",
+                ids_text(&others),
+                if others.len() == 1 { "awaits" } else { "await" },
+                if others.len() == 1 { "its " } else { "their " },
+            ));
+            routes.also_review = others;
+        }
     }
 
     /// The self-review routes as a reviewer who declares `declared` would
@@ -499,14 +587,16 @@ pub fn finishing_steps(state: &State, case_id: Id, gaps: &[Gap]) -> FinishingSte
             step
         })
         .collect();
-    FinishingSteps {
+    let mut finishing = FinishingSteps {
         schema_version: FINISHING_VERSION.into(),
         rule_version: GAP_RULE_VERSION.into(),
         case_id,
         status: plan.status,
         answer_refs: plan.answers,
         steps,
-    }
+    };
+    finishing.review_together();
+    finishing
 }
 
 /// The finishing steps of `case_id` as the state stands, for a surface that
@@ -1180,6 +1270,7 @@ impl<'a> Case<'a> {
             independent,
             self_review,
             self_review_withheld,
+            also_review: Vec::new(),
             others_objections,
         })
     }

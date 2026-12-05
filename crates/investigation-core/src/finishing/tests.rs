@@ -763,6 +763,7 @@ fn routed_step(first: &[&str], self_review: bool) -> FinishingStep {
                 ])
             }),
             self_review_withheld: (!self_review).then(|| "Someone else objects.".into()),
+            also_review: vec![],
             others_objections: vec![],
         }),
     }

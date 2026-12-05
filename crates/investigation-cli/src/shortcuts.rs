@@ -941,6 +941,13 @@ fn run_operation(
             crate::closed_case::review_notes(state, case, &receipt.created, &case_argv)
         };
         receipt.warnings.extend(warnings);
+        // bn-1s0p: the other answers the same reviewer is to review.
+        if operation == "review.submit"
+            && let Some(note) =
+                crate::review_routes::also_review_note(state, case, &receipt.created, &case_argv)
+        {
+            receipt.warnings.push(note);
+        }
     }
     let mut output = receipt_output(store.workspace(), receipt);
     // The receipt's own next step is a `show` of what was written. In the

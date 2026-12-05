@@ -392,19 +392,24 @@ pub(crate) fn record(item: &Value, out: &mut Vec<String>) {
 /// A brief's `source_origins` (bn-185e): which answers in review they are
 /// for, one line of sources side by side, and the same-standard rule.
 fn review_sources(view: &Value, out: &mut Vec<String>) {
-    let Ok(origins) = serde_json::from_value::<investigation_core::source_origins::SourceOrigins>(
-        view["source_origins"].clone(),
-    ) else {
-        return;
-    };
-    if origins.is_empty() {
-        return;
+    // The answers a reviewer is to review, each on its own (bn-1s0p).
+    if view["awaiting_review"].is_object() {
+        out.push(format!(
+            "awaiting_review  {}  {}",
+            references(&view["awaiting_review"]["answer_refs"]).join(" "),
+            view["awaiting_review"]["note"].as_str().unwrap_or_default()
+        ));
     }
-    let subjects = references(&view["source_origins_for"]).join(" ");
-    out.push(format!(
-        "source_origins  for {subjects}  {}",
-        origins.text()
-    ));
+    if let Ok(origins) = serde_json::from_value::<investigation_core::source_origins::SourceOrigins>(
+        view["source_origins"].clone(),
+    ) && !origins.is_empty()
+    {
+        let subjects = references(&view["source_origins_for"]).join(" ");
+        out.push(format!(
+            "source_origins  for {subjects}  {}",
+            origins.text()
+        ));
+    }
     if let Some(rule) = view["same_standard"].as_str() {
         out.push(format!("same_standard  {rule}"));
     }

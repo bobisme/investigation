@@ -389,11 +389,6 @@ fn add_field_refs(
     Ok(())
 }
 
-/// The promotion closure walks the same field table as the freshness index.
-fn links(record: &Record) -> Result<Vec<RevisionRef>, Failure> {
-    crate::freshness::closure_links(record)
-}
-
 /// The lists of a Conclusion that pin evidence it rests on, with the
 /// `conclusion amend` flag that replaces each (bn-1ut7).
 const PINNED_LISTS: [(&str, &str); 2] = [
@@ -670,7 +665,17 @@ fn dependency_closure(
             if !self.open.insert(id) {
                 return self.refuse("The evidence basis contains circular justification.");
             }
-            let mut dependencies = links(record)?;
+            let edges = crate::freshness::closure_link_edges(record)?;
+            // Questions this record only works on (`question_ref`,
+            // `parent`): read at their current revision while what they ask
+            // is unchanged (bn-1s0p).
+            let framing: BTreeSet<RevisionRef> = edges
+                .iter()
+                .filter(|(_, addresses)| *addresses)
+                .map(|(target, _)| *target)
+                .collect();
+            let mut dependencies: Vec<RevisionRef> =
+                edges.into_iter().map(|(target, _)| target).collect();
             dependencies.extend(causal_rivals_in(self.state, record, self.tolerant)?);
             // Only the members are read here, so their basis is not hashed.
             let assumptions = membership_members(
@@ -713,14 +718,19 @@ fn dependency_closure(
                 // Source and Artifact use changes (assessment, withdrawal) and
                 // benign later revisions of any kind keep the cited revision's
                 // content; the current revision is what is read.
-                let child: &'a Record =
-                    match cited(self.state, case, reference, "/read_set", Some(record)) {
-                        Err(_) if self.tolerant => {
-                            self.state.revision(reference).ok_or_else(integrity)?
-                        }
-                        Err(failure) => return Err(repin_repair(self.state, record, failure)),
-                        Ok(read) => read,
-                    };
+                let framed = framing
+                    .contains(&reference)
+                    .then(|| crate::freshness::framing_successor(self.state, case, reference))
+                    .flatten();
+                let child: &'a Record = match framed.map(Ok).unwrap_or_else(|| {
+                    cited(self.state, case, reference, "/read_set", Some(record))
+                }) {
+                    Err(_) if self.tolerant => {
+                        self.state.revision(reference).ok_or_else(integrity)?
+                    }
+                    Err(failure) => return Err(repin_repair(self.state, record, failure)),
+                    Ok(read) => read,
+                };
                 if inactive(child) {
                     self.refuse(&format!(
                         "Dependency {} is withdrawn, retracted, or retired.",
@@ -752,9 +762,21 @@ fn dependency_closure(
 /// A refusal on a revision conflict that `conclusion`'s own pin causes
 /// (bn-1ut7): the message names the pin and the repair is the re-pin.
 fn repin_repair(state: &State, conclusion: &Record, mut failure: Failure) -> Failure {
-    if failure.error.code != ErrorCode::RevisionConflict
-        || conclusion.header.id.kind() != Kind::Conclusion
-    {
+    if failure.error.code != ErrorCode::RevisionConflict {
+        return failure;
+    }
+    // A pin held deeper in the closure: name the record that holds it, so
+    // the refusal says where the old revision comes from (bn-1s0p).
+    if conclusion.header.id.kind() != Kind::Conclusion {
+        if let Some(head) = failure
+            .error
+            .message
+            .strip_suffix(" Inspect its current revision.")
+            .and_then(|message| message.split_once(':'))
+            .map(|(head, rest)| format!("{head}, which {} cites:{rest}", conclusion.header.id))
+        {
+            failure.error.message = format!("{head} Inspect its current revision.");
+        }
         return failure;
     }
     let pins = stale_pins(state, conclusion, &conclusion.body);

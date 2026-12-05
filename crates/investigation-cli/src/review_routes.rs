@@ -112,6 +112,14 @@ pub(crate) fn routes_text(routes: &Value, indent: &str) -> String {
             {
                 text.push_str(&format!("{indent}      {purpose}\n"));
             }
+            // The other answers the same handoff reviews (bn-1s0p): each
+            // says why it needs its own review.
+            if key == "independent"
+                && index >= 2
+                && let Some(purpose) = command["purpose"].as_str()
+            {
+                text.push_str(&format!("{indent}      {purpose}\n"));
+            }
         }
         text.push_str(&format!(
             "{indent}    {} The report then says: \"{}\"\n",
@@ -128,4 +136,104 @@ pub(crate) fn routes_text(routes: &Value, indent: &str) -> String {
         }
     ));
     text
+}
+
+/// The receipt note of a review of a live answer (bn-1s0p): the case's other live answers that still await a review by
+/// someone other than their author, and the command that reviews each in the
+/// same pass. In close6, reviewers reviewed the conclusion and nobody
+/// reviewed the proposed Decision, whose choice a review of the conclusion
+/// does not check. Nothing on a closed case (its own note names the reopen),
+/// an answer the reviewer recorded, or one the reviewer already reviewed as
+/// it stands.
+pub(crate) fn also_review_note(
+    state: &State,
+    case: investigation_core::identity::Id,
+    created: &[investigation_core::wire::RecordChange],
+    case_argv: &[String],
+) -> Option<String> {
+    use investigation_core::identity::Kind;
+    if state
+        .current(case)
+        .is_some_and(|record| record.body["lifecycle"] == "closed")
+    {
+        return None;
+    }
+    let review = created
+        .iter()
+        .filter(|change| change.id.kind() == Kind::Review)
+        .find_map(|change| state.current(change.id))?;
+    let subject: investigation_core::identity::Id =
+        review.body["subject_ref"]["id"].as_str()?.parse().ok()?;
+    if !matches!(subject.kind(), Kind::Conclusion | Kind::Decision) {
+        return None;
+    }
+    let reviewer = &review.header.recorded_by;
+    let finishing = investigation_core::finishing::case_finishing_steps(state, case).ok()?;
+    let others: Vec<_> = finishing
+        .awaiting_review()
+        .into_iter()
+        .filter(|answer| answer.id != subject)
+        .filter(|answer| {
+            let Some(current) = state.current(answer.id) else {
+                return false;
+            };
+            let author = state
+                .revision(investigation_core::command::RevisionRef {
+                    id: answer.id,
+                    revision: 1,
+                })
+                .map(|first| &first.header.recorded_by);
+            let reviewed = state.records().any(|record| {
+                record.header.id.kind() == Kind::Review
+                    && record.header.recorded_by == *reviewer
+                    && record.body["subject_ref"]["id"] == answer.id.to_string()
+                    && record.body["subject_ref"]["revision"] == current.header.revision.0
+            });
+            author != Some(reviewer) && !reviewed
+        })
+        .collect();
+    if others.is_empty() {
+        return None;
+    }
+    let commands: Vec<String> = others
+        .iter()
+        .map(|answer| {
+            let mut argv = case_argv.to_vec();
+            argv.extend(
+                [
+                    "--actor",
+                    &reviewer.to_string(),
+                    "review",
+                    "submit",
+                    &answer.id.to_string(),
+                    "--verdict",
+                    "VERDICT",
+                    "--method",
+                    "TEXT",
+                    "--isolation",
+                    "ISOLATION",
+                ]
+                .map(str::to_owned),
+            );
+            display_argv(&argv)
+        })
+        .collect();
+    let ids: Vec<String> = others.iter().map(|answer| answer.id.to_string()).collect();
+    let decision = others
+        .iter()
+        .any(|answer| answer.id.kind() == Kind::Decision);
+    let why = if decision {
+        format!(
+            " A Decision adds a choice (its option, criteria and comparisons) that this review of {subject} does not check, and it is accepted only on a review of its own."
+        )
+    } else {
+        " Each answer is validated or accepted only on a review of its own.".to_owned()
+    };
+    Some(format!(
+        "{} also {} a review by someone other than its author.{why} Review {} in this pass: {}",
+        ids.join(", "),
+        if ids.len() == 1 { "awaits" } else { "await" },
+        if ids.len() == 1 { "it" } else { "each" },
+        commands.join("; ")
+    ))
 }

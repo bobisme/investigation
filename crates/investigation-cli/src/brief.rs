@@ -464,6 +464,13 @@ pub fn brief(
         // What the review checks, both ways (bn-2pad).
         output["review_grounds"] = json!(investigation_core::answer_hedge::REVIEW_GROUNDS_SHORT);
     }
+    // Every answer a reviewer is to review, when a proposed Decision is
+    // among them (bn-1s0p): reviewers reviewed the conclusion and left the
+    // choice unreviewed.
+    if let Some(awaiting) = awaiting_review(state, open_case) {
+        output["awaiting_review"] = awaiting;
+        output["review_grounds"] = json!(investigation_core::answer_hedge::REVIEW_GROUNDS_SHORT);
+    }
     if cited.iter().any(|item| item.get("citation").is_some()) {
         output["citation_guide"] = json!(crate::citation::GUIDE);
     }
@@ -513,6 +520,39 @@ pub fn brief(
     })
     .map(|output| crate::inherited_trust::brief_limits(output, ceiling))
 }
+
+/// What `brief` says a reviewer is to review (bn-1s0p): the live answers
+/// of an open case that await a review by someone other than their author,
+/// when a proposed Decision is among them, and why each needs its own
+/// review. `None` otherwise: a reviewer finds a lone conclusion, as before.
+fn awaiting_review(state: &State, case: Option<&Record>) -> Option<Value> {
+    let case = case?.header.id;
+    let proposed = state.records().any(|record| {
+        record.header.case_id == case
+            && record.header.id.kind() == Kind::Decision
+            && record.body["lifecycle"] == "proposed"
+    });
+    if !proposed {
+        return None;
+    }
+    let answers = investigation_core::finishing::case_finishing_steps(state, case)
+        .ok()?
+        .awaiting_review();
+    answers
+        .iter()
+        .any(|answer| answer.id.kind() == Kind::Decision)
+        .then(|| {
+            json!({
+                "answer_refs": answers,
+                "note": AWAITING_REVIEW_NOTE,
+            })
+        })
+}
+
+/// Why a reviewer reviews each answer `awaiting_review` lists.
+const AWAITING_REVIEW_NOTE: &str = "Review each with its own review submit: a Decision adds a \
+choice (its option, criteria and comparisons) that a review of the conclusion does not check, and \
+it is accepted only on a review of its own.";
 
 /// The answers still to be reviewed (a candidate or review-ready Conclusion,
 /// a proposed Decision, a submitted or review-ready Report) whose content
