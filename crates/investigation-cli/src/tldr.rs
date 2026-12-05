@@ -75,10 +75,13 @@ const TASKS: &[Task] = &[
         ],
     },
     Task {
-        heading: "Finish: next lists what stands before close; after case close, print the report for the person you answer to",
+        heading: concat!(
+            "Finish: follow next until the case closes, or say what is left, then ",
+            crate::help_teach::finish_path!()
+        ),
         commands: &[
-            "investigation --workspace ./casework next",
-            "investigation --workspace ./casework report",
+            "investigation --workspace ./casework report draft > report.md",
+            "investigation --workspace ./casework report check report.md",
         ],
     },
     Task {

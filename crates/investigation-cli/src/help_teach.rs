@@ -31,56 +31,75 @@ macro_rules! t {
     };
 }
 
+/// The finishing path in one phrase (ADR 0035): every help line, receipt and
+/// quick-reference entry that says how to finish uses it, so they read alike.
+macro_rules! finish_path {
+    () => {
+        "run report draft, write its slots, run report check, then report submit"
+    };
+}
+pub(crate) use finish_path;
+
+/// The paragraph that ends the help of every common write.
+macro_rules! writes_tail {
+    () => {
+        concat!(
+            "\
+Several writes in one call: put one command per line in a file and run batch
+FILE. o1: at the start of a line labels its item, and @o1 names it in later
+lines and later batches of the case. A write needs no brief after it; brief is
+for a handoff or a review. To finish, follow next until the case closes, or say
+what is left, then:
+",
+            finish_path!(),
+            "."
+        )
+    };
+}
+
 /// The cost advice of every common write (bn-3dri: with one command per
 /// operation and a brief after each, haiku investigators made 21 CLI calls a
 /// run and 17 of 96 ran out of output).
-const WRITES: &str = "\
-Several writes in one call: put one command per line in a file and run batch
-FILE. o1: at the start of a line labels its item, and @o1 names it in later
-lines and later batches of the case. A write needs no brief after it. To finish,
-follow next until the case closes, or say what is left, then run report; brief
-is for a handoff or a review.";
+const WRITES: &str = writes_tail!();
 
 /// What `conclusion supersede` does, in its help (bn-3o68).
-const SUPERSEDE: &str = "\
+const SUPERSEDE: &str = concat!(
+    "\
 The earlier conclusion becomes superseded, names its successor and keeps its
 history; the report lists it under Earlier answers. The successor must be a
 different active conclusion: record it first, or label it in the same batch:
   c2: conclusion add 'Both factors slowed the warm path' --support <OBS_ID>
   conclusion supersede <CONCL_ID> --by @c2 --reason 'It names both factors'
 
-Several writes in one call: put one command per line in a file and run batch
-FILE. o1: at the start of a line labels its item, and @o1 names it in later
-lines and later batches of the case. A write needs no brief after it. To finish,
-follow next until the case closes, or say what is left, then run report; brief
-is for a handoff or a review.";
+",
+    writes_tail!()
+);
 
 /// What `conclusion retract` does, in its help (bn-3o68).
-const RETRACT: &str = "\
+const RETRACT: &str = concat!(
+    "\
 The conclusion becomes retracted: it no longer counts as an answer and keeps its
 history; the report lists it under Earlier answers. To replace an answer with a
 better one, record the new one and use conclusion supersede instead.
 
-Several writes in one call: put one command per line in a file and run batch
-FILE. o1: at the start of a line labels its item, and @o1 names it in later
-lines and later batches of the case. A write needs no brief after it. To finish,
-follow next until the case closes, or say what is left, then run report; brief
-is for a handoff or a review.";
+",
+    writes_tail!()
+);
 
 /// What each `--relation` means, in the assessment help.
-const RELATIONS: &str = "\
+const RELATIONS: &str = concat!(
+    "\
 Relations: supports, contradicts (evidence against the subject), non_diagnostic
 (bears on neither side), inconclusive (cannot tell). Only a valid observation can
 support or contradict; one quoted by --lines or --quote is valid unless you say otherwise.
 
-Several writes in one call: put one command per line in a file and run batch
-FILE. o1: at the start of a line labels its item, and @o1 names it in later
-lines and later batches of the case. A write needs no brief after it. To finish,
-follow next until the case closes, or say what is left, then run report; brief
-is for a handoff or a review.";
+",
+    writes_tail!()
+);
 
 /// What a conclusion names besides its support (bn-1amh, ADR 0029).
-const CONCLUSION: &str = "\
+const CONCLUSION: &str = concat!(
+    "\
 Name what the answer means: --confirms HYP for the explanation it affirms (the
 reasons of the assessments that support it become the answer's reasoning),
 --rules-out HYP for each rival the evidence rejects (what contradicts it is shown
@@ -90,29 +109,27 @@ explanation's falsifiers are added). A live rival of the same question that you
 leave out is named in a warning. --contradiction is for records against the claim
 that it leaves standing. show CONCL_ID prints them all in plain words.
 
-Several writes in one call: put one command per line in a file and run batch
-FILE. o1: at the start of a line labels its item, and @o1 names it in later
-lines and later batches of the case. A write needs no brief after it. To finish,
-follow next until the case closes, or say what is left, then run report; brief
-is for a handoff or a review.";
+",
+    writes_tail!()
+);
 
 /// What an objection is (bn-2r83, ADR 0030 addendum), in the review and
 /// objection help: one that names nothing obtainable can never be settled.
-const REVIEWING: &str = "\
+const REVIEWING: &str = concat!(
+    "\
 An objection names evidence or a check that could still be obtained and would
 change the answer: objection raise --would-settle TEXT says which. A limit that
 nothing available could settle is not an objection but a caveat on the answer:
 conclusion amend --caveat TEXT, or the review's --caveat. Hold all the evidence
 to the same standard, whether it was found early or late.
 
-Several writes in one call: put one command per line in a file and run batch
-FILE. o1: at the start of a line labels its item, and @o1 names it in later
-lines and later batches of the case. A write needs no brief after it. To finish,
-follow next until the case closes, or say what is left, then run report; brief
-is for a handoff or a review.";
+",
+    writes_tail!()
+);
 
 /// How an objection is answered (bn-2zzv, ADR 0030).
-const OBJECTIONS: &str = "\
+const OBJECTIONS: &str = concat!(
+    "\
 An objection names evidence or a check that could still be obtained and would
 change the answer: objection raise --would-settle TEXT says which. A limit that
 nothing available could settle is not an objection but a caveat on the answer:
@@ -130,25 +147,22 @@ resolves it only with --review, citing a supporting review that answers it,
 recorded by someone else. The answer's author amends the answer for it and
 records a review that answers it, as next lists.
 
-Several writes in one call: put one command per line in a file and run batch
-FILE. o1: at the start of a line labels its item, and @o1 names it in later
-lines and later batches of the case. A write needs no brief after it. To finish,
-follow next until the case closes, or say what is left, then run report; brief
-is for a handoff or a review.";
+",
+    writes_tail!()
+);
 
 /// How `question resolve` picks its question and fills its fields (bn-2mp3).
-const QUESTION_RESOLVE: &str = "\
+const QUESTION_RESOLVE: &str = concat!(
+    "\
 Without Q_ID it resolves the case's only open question; with several open, name
 one (question list shows them). --answer alone answers it, and the reason is the
 answer unless --reason gives another; an answer cites the conclusion, decision or
 observation it rests on with --evidence. inconclusive, deferred and superseded
 need --reason. An answered case closes with case close --outcome answered.
 
-Several writes in one call: put one command per line in a file and run batch
-FILE. o1: at the start of a line labels its item, and @o1 names it in later
-lines and later batches of the case. A write needs no brief after it. To finish,
-follow next until the case closes, or say what is left, then run report; brief
-is for a handoff or a review.";
+",
+    writes_tail!()
+);
 
 /// The root help's next command, short and full (bn-2138).
 pub(crate) const ROOT_NEXT: &str =

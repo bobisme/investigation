@@ -928,9 +928,12 @@ fn run_operation(
 }
 
 /// The text receipt's last line after a noun-command write.
-const WRITE_NEXT: &str = "\nNext: the next write; several in one call with investigation batch FILE, \
-one command per line. To finish: next until the case closes, or say what is left, then report; \
-brief is for a handoff or a review.";
+const WRITE_NEXT: &str = concat!(
+    "\nNext: the next write; several in one call with investigation batch FILE, \
+one command per line. To finish: next until the case closes, or say what is left, then ",
+    crate::help_teach::finish_path!(),
+    "; brief is for a handoff or a review."
+);
 
 /// The placeholder reason of the validity repair: the caller states why the
 /// reading holds; nothing here can judge that.

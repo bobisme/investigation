@@ -472,15 +472,20 @@ fn report_help_says_when_to_use_it_and_when_brief() {
     let brief = String::from_utf8(stdout).unwrap();
     assert!(
         brief.contains("successor agent or a")
-            && brief.contains("print the report instead: investigation report."),
+            && brief.contains(
+                "write the report instead:\nrun report draft, write its slots, run report check, then report submit."
+            ),
         "{brief}"
     );
-    // The root help's quick reference ends the work with report.
+    // The root help's quick reference ends the work with the written report
+    // (ADR 0035): report draft, then report check.
     let (stdout, _) = ok(dir.path(), &["--help"]);
     let root = String::from_utf8(stdout).unwrap();
     assert!(
-        root.contains("after case close, print the report for the person you answer to")
-            && root.contains("investigation --workspace ./casework report\n"),
+        root.contains(
+            "then run report draft, write its slots, run report check, then report submit"
+        ) && root.contains("investigation --workspace ./casework report draft > report.md\n")
+            && root.contains("investigation --workspace ./casework report check report.md\n"),
         "{root}"
     );
 }
