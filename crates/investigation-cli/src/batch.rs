@@ -63,6 +63,9 @@ const CREATES: &[(&str, Kind)] = &[
     ("retrospective.record", Kind::Retrospective),
     // A validation in the same batch cites it as `@LABEL` (bn-1ane).
     ("review.submit", Kind::Review),
+    // A review line of the same batch answers it with --obtainable @LABEL
+    // (bn-185e).
+    ("objection.raise", Kind::Objection),
 ];
 
 /// Root options a line may repeat from a single command; the batch's own
@@ -351,6 +354,7 @@ fn write_part(
     committed.extend(earlier_lines);
     let batch = BatchRefs {
         committed,
+        actor: Some(actor.clone()),
         ..BatchRefs::default()
     };
     let catalog = standard_catalog();
@@ -533,6 +537,53 @@ fn write_part(
                     extensions: None,
                 });
                 line_of.push(line.number);
+            }
+            // An objection an earlier line raises that this review records
+            // as a caveat is not raised (bn-185e).
+            for client_ref in &built.dropped {
+                if let Some(index) = operations
+                    .iter()
+                    .position(|operation| operation.client_ref.as_deref() == Some(client_ref))
+                {
+                    operations.remove(index);
+                    let raised_on = line_of.remove(index);
+                    line_notes.push(format!(
+                        "Line {raised_on}: not raised; line {} records it as a caveat of its \
+                         review.",
+                        line.number
+                    ));
+                }
+                batch
+                    .raised
+                    .borrow_mut()
+                    .retain(|(_, raised, _)| raised != client_ref);
+            }
+            // An objecting review's withdrawals of the objections it records
+            // as caveats, just before it (bn-185e).
+            for (op, payload) in built.before {
+                operations.push(Operation {
+                    op,
+                    client_ref: None,
+                    payload,
+                    extensions: None,
+                });
+                line_of.push(line.number);
+            }
+            // An objection this line raises is a new objection of a later
+            // review line of the batch (bn-185e).
+            if operation == "objection.raise"
+                && let Some(client_ref) = &client_ref
+            {
+                let name = format!(
+                    "@{}",
+                    line.label
+                        .clone()
+                        .unwrap_or_else(|| line.number.to_string())
+                );
+                batch
+                    .raised
+                    .borrow_mut()
+                    .push((name, client_ref.clone(), built.payload.clone()));
             }
             operations.push(Operation {
                 op: operation.to_owned(),

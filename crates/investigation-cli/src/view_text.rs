@@ -389,6 +389,27 @@ pub(crate) fn record(item: &Value, out: &mut Vec<String>) {
     details(item, out, HANDLED);
 }
 
+/// A brief's `source_origins` (bn-185e): which answers in review they are
+/// for, one line of sources side by side, and the same-standard rule.
+fn review_sources(view: &Value, out: &mut Vec<String>) {
+    let Ok(origins) = serde_json::from_value::<investigation_core::source_origins::SourceOrigins>(
+        view["source_origins"].clone(),
+    ) else {
+        return;
+    };
+    if origins.is_empty() {
+        return;
+    }
+    let subjects = references(&view["source_origins_for"]).join(" ");
+    out.push(format!(
+        "source_origins  for {subjects}  {}",
+        origins.text()
+    ));
+    if let Some(rule) = view["same_standard"].as_str() {
+        out.push(format!("same_standard  {rule}"));
+    }
+}
+
 /// The indented lines of a record below its title and summary. `skip`
 /// names the keys the caller states itself.
 fn details(item: &Value, out: &mut Vec<String>, skip: &[&str]) {
@@ -914,6 +935,15 @@ pub(crate) fn brief(view: &Value) -> String {
                 String::new()
             },
         ]));
+        // The sources the answers in review rest on, beside the case's
+        // others (bn-185e), after the outcomes.
+        if *name == "outcomes" {
+            for item in items {
+                record(item, &mut out);
+            }
+            review_sources(view, &mut out);
+            continue;
+        }
         for item in items {
             // A quote its cite line already printed is not repeated.
             if *name == "evidence"

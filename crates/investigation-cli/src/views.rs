@@ -353,6 +353,28 @@ pub fn review_basis(replay: &CaseReplay, record: &Record) -> Option<Value> {
     Some(basis().unwrap_or_else(|failure| json!({"unavailable":failure.error})))
 }
 
+/// The sources the review bases of `subjects` rest on, beside the case's
+/// other sources (bn-185e): what `brief` and the `review submit` dry run show
+/// a reviewer before the review is recorded. A record that is not reviewed
+/// like an answer adds nothing; empty when no basis rests on a source.
+pub(crate) fn subject_source_origins(
+    state: &State,
+    case: Id,
+    subjects: &[&Record],
+) -> investigation_core::source_origins::SourceOrigins {
+    let mut basis = Vec::new();
+    for record in subjects.iter().filter(|record| {
+        matches!(
+            record.header.id.kind(),
+            Kind::Conclusion | Kind::Decision | Kind::Report
+        )
+    }) {
+        basis.extend(review_ops::required_read_set(state, record).unwrap_or_default());
+        basis.push(record.reference());
+    }
+    investigation_core::source_origins::source_origins(state, case, &basis)
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ViewError {
     UnknownRecord(Id),

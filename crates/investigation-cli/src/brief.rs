@@ -29,6 +29,10 @@ pub(crate) const LIST_CAP: usize = 8;
 /// The budget a brief has without --max-bytes, except a compact one.
 pub(crate) const DEFAULT_MAX_BYTES: usize = 16_384;
 
+/// Sources the brief lists beside the answers in review (bn-185e); the rest
+/// are counted.
+const BRIEF_SOURCES: usize = 4;
+
 /// A compact brief without --max-bytes (the text default) keeps the minimum
 /// envelope (header, status, freshness, caveat, contradiction, gaps with the
 /// finishing step, next actions), every cite line and every outcome with its
@@ -442,6 +446,22 @@ pub fn brief(
         "omitted":caps.into_entries(),
     });
     let mut output = output;
+    // The sources the answers in review rest on, beside the others, and the
+    // same-standard rule when there is more than one (bn-185e).
+    // Not for a closed case: nothing in it is still to be reviewed.
+    let open_case = case.filter(|record| record.body["lifecycle"] != "closed");
+    if let Some((subjects, origins)) = review_source_origins(
+        state,
+        open_case.map(|record| record.header.id),
+        &selected,
+        &outcomes,
+    ) {
+        output["source_origins_for"] = json!(subjects);
+        if origins.compares() {
+            output["same_standard"] = json!(investigation_core::source_origins::SAME_STANDARD);
+        }
+        output["source_origins"] = json!(origins);
+    }
     if cited.iter().any(|item| item.get("citation").is_some()) {
         output["citation_guide"] = json!(crate::citation::GUIDE);
     }
@@ -490,6 +510,47 @@ pub fn brief(
         follow_up(prefix, &tail)
     })
     .map(|output| crate::inherited_trust::brief_limits(output, ceiling))
+}
+
+/// The answers still to be reviewed (a candidate or review-ready Conclusion,
+/// a proposed Decision, a submitted or review-ready Report) whose content
+/// the audience may read, and the sources their review bases rest on beside
+/// the case's others (bn-185e): what a reviewer reads before the review is
+/// recorded, not only in the receipt of an objection. Once for the brief,
+/// since every row lists the same sources of the case.
+fn review_source_origins(
+    state: &State,
+    case: Option<Id>,
+    selected: &[&Record],
+    outcomes: &[Value],
+) -> Option<(Vec<Id>, investigation_core::source_origins::SourceOrigins)> {
+    let subjects: Vec<&Record> = selected
+        .iter()
+        .zip(outcomes)
+        .filter(|(record, entry)| {
+            entry["content_state"] != "restricted"
+                && ["candidate", "review_ready", "proposed", "submitted"]
+                    .iter()
+                    .any(|status| {
+                        record.body["status"] == *status || record.body["lifecycle"] == *status
+                    })
+        })
+        .map(|(record, _)| *record)
+        .collect();
+    let mut origins = views::subject_source_origins(state, case?, &subjects);
+    // Within the brief's budget: the first rows, cited sources first; the
+    // rest counted (`show` of an objection and the review dry run list up to
+    // eight).
+    if origins.sources.len() > BRIEF_SOURCES {
+        origins.omitted += origins.sources.len() - BRIEF_SOURCES;
+        origins.sources.truncate(BRIEF_SOURCES);
+    }
+    (!origins.is_empty()).then(|| {
+        (
+            subjects.iter().map(|record| record.header.id).collect(),
+            origins,
+        )
+    })
 }
 
 /// A compact brief with no budget given (bn-2i3f): the cite lines move

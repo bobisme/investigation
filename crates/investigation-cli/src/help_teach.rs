@@ -123,6 +123,12 @@ nothing available could settle is not an objection but a caveat on the answer:
 conclusion amend --caveat TEXT, or the review's --caveat. Hold all the evidence
 to the same standard, whether it was found early or late.
 
+An objecting review answers, for each objection you raised since your last
+review of the subject, whether what would settle it can be obtained in this
+case: --obtainable OBJ_ID=yes keeps it an objection; --obtainable OBJ_ID=no
+records it as a caveat of the review instead. A dry run first (--dry-run) lists
+each source the answer rests on beside the others, as brief does.
+
 ",
     writes_tail!()
 );
@@ -218,7 +224,7 @@ const TEACH: &[Teach] = &[
     t!(&["objection", "resolve"], ["investigation --workspace ./casework objection resolve <OBJ_ID> --reason 'The amended scope names the eu region only' --review <REV_ID>", "investigation --workspace ./casework objection resolve <OBJ_ID> --reason 'The second region log shows the same error' --evidence <OBS_ID>"], "investigation --workspace ./casework brief", OBJECTIONS),
     t!(&["objection", "withdraw"], ["investigation --workspace ./casework objection withdraw <OBJ_ID> --reason 'It concerned an earlier statement'"], "investigation --workspace ./casework brief", OBJECTIONS),
     t!(&["objection", "list"], ["investigation --workspace ./casework objection list"], "investigation --workspace ./casework show <OBJ_ID>"),
-    t!(&["review", "submit"], ["investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Re-read the cited log lines' --isolation fresh_context_unblinded --caveat 'One log source' --saw-conclusion yes --new-evidence no", "investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Checked the objection against the log' --isolation fresh_context_unblinded --answers <OBJ_ID>"], "investigation --workspace ./casework conclusion validate <CONCL_ID> --review <REV_ID>", REVIEWING),
+    t!(&["review", "submit"], ["investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Re-read the cited log lines' --isolation fresh_context_unblinded --caveat 'One log source' --saw-conclusion yes --new-evidence no", "investigation --workspace ./casework review submit <CONCL_ID> --verdict supports --method 'Checked the objection against the log' --isolation fresh_context_unblinded --answers <OBJ_ID>", "investigation --workspace ./casework review submit <CONCL_ID> --verdict objects --method 'Checked the follow-up against the log' --isolation fresh_context_unblinded --obtainable <OBJ_ID>=yes"], "investigation --workspace ./casework conclusion validate <CONCL_ID> --review <REV_ID>", REVIEWING),
     t!(&["search"], [], "investigation --workspace ./casework show <ID>"),
     t!(&["workspace"], ["investigation --workspace ./casework workspace check", "investigation --workspace ./casework workspace doctor"], "investigation --workspace ./casework workspace check"),
     t!(&["workspace", "check"], [], "investigation --workspace ./casework workspace repair index"),

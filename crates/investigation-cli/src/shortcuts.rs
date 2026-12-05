@@ -816,6 +816,8 @@ fn run_operation(
         preconditions,
         resolve,
         notes,
+        before,
+        ..
     } = {
         // A retry of a write that also recorded the case question must send
         // the same transaction again, question first, although that question
@@ -842,6 +844,14 @@ fn run_operation(
             op: "question.resolve".to_owned(),
             client_ref: None,
             payload: resolve,
+            extensions: None,
+        });
+    }
+    for (op, payload) in before {
+        operations.push(Operation {
+            op,
+            client_ref: None,
+            payload,
             extensions: None,
         });
     }
@@ -1088,6 +1098,14 @@ pub(crate) struct Built {
     pub(crate) resolve: Option<Value>,
     /// What the command filled in for the caller, for the receipt.
     pub(crate) notes: Vec<String>,
+    /// Operations the same transaction runs just before this one: an
+    /// objecting review's withdrawal of each new objection it records as a
+    /// caveat instead (bn-185e).
+    pub(crate) before: Vec<(String, Value)>,
+    /// The client references of objections an earlier line of the batch
+    /// raises that this review records as caveats instead (bn-185e): the
+    /// batch leaves those raises out.
+    pub(crate) dropped: Vec<String>,
 }
 
 pub(crate) fn build_operation_payload(
@@ -1100,6 +1118,8 @@ pub(crate) fn build_operation_payload(
     let mut question = None;
     let mut resolve = None;
     let mut notes = Vec::new();
+    let mut before = Vec::new();
+    let mut dropped = Vec::new();
     let mut preconditions = Vec::new();
     let catalog = standard_catalog();
     let mut payload = catalog
@@ -1118,6 +1138,18 @@ pub(crate) fn build_operation_payload(
         );
     } else {
         let case = select_case(store, shortcut.global.case.as_deref())?;
+        // The reviewer, and whether this is a dry run: an objecting review
+        // asks of the reviewer's new objections (bn-185e).
+        let reviewer = match (operation, batch.and_then(|batch| batch.actor.clone())) {
+            ("review.submit", Some(actor)) => Some(actor),
+            ("review.submit", None) => Some(select_actor(
+                store.workspace(),
+                shortcut.global.actor.as_ref(),
+                None,
+            )?),
+            _ => None,
+        };
+        let dry_run = store.is_dry_run();
         let replay = store.case(case)?;
         let state = &replay.state;
         // A single command names a committed batch item as `@LABEL` too.
@@ -1821,7 +1853,27 @@ pub(crate) fn build_operation_payload(
                     "assumption_refs": [],
                 })
             }
-            "review.submit" => review_submission(&at, &replay, shortcut)?,
+            "review.submit" => {
+                let mut review = review_submission(&at, &replay, shortcut)?;
+                let reviewer = reviewer.as_ref().ok_or_else(|| {
+                    Failure::new(
+                        ErrorCode::IntegrityFailure,
+                        "review submit has no reviewer.",
+                    )
+                })?;
+                review_objections(
+                    &at,
+                    reviewer,
+                    &mut review,
+                    &mut notes,
+                    &mut before,
+                    &mut dropped,
+                )?;
+                if dry_run {
+                    review_origins_note(&at, &review, &mut notes);
+                }
+                review
+            }
             "retrospective.record" => retrospective_account(&replay, case, shortcut)?,
             "objection.raise" => {
                 let evidence = at.many("evidence", None)?;
@@ -1917,6 +1969,8 @@ pub(crate) fn build_operation_payload(
         preconditions,
         resolve,
         notes,
+        before,
+        dropped,
     })
 }
 
@@ -2452,6 +2506,299 @@ fn review_submission(
     }
     review_declarations(at, shortcut, record, &mut body["context"])?;
     Ok(body)
+}
+
+/// One objection the reviewer raised on the subject since their last review
+/// of it (bn-185e): committed, or raised by an earlier line of this batch.
+struct NewObjection {
+    /// How the reviewer names it: its ID, or `@LABEL` for a batch item.
+    name: String,
+    /// The objection reference a payload takes.
+    reference: Value,
+    statement: String,
+    would_settle: Option<String>,
+}
+
+/// The open objections `reviewer` raised on `subject` after their last
+/// review of it, and those an earlier line of this batch raises on it, not
+/// counting the ones this review --answers. A retry of a committed command
+/// reads them as that commit did.
+fn new_objections(
+    at: &Refs<'_>,
+    reviewer: &Actor,
+    subject: Id,
+    answers: &[Value],
+) -> Vec<NewObjection> {
+    let answered: Vec<&str> = answers
+        .iter()
+        .filter_map(|reference| reference["id"].as_str())
+        .collect();
+    let first_sequence = |id: Id| {
+        at.state
+            .history(id)
+            .map(|record| record.header.acceptance_sequence)
+            .min()
+            .unwrap_or(0)
+    };
+    let last_review = at
+        .state
+        .records_of_kind(Kind::Review)
+        .filter(|record| {
+            record.header.case_id == at.case
+                && record.header.created_by == *reviewer
+                && record.body["subject_ref"]["id"] == json!(subject)
+                && !at.earlier.created.contains(&record.header.id)
+        })
+        .map(|record| first_sequence(record.header.id))
+        .max();
+    let mut found: Vec<NewObjection> = at
+        .state
+        .records_of_kind(Kind::Objection)
+        .filter(|record| {
+            let id = record.header.id;
+            record.header.case_id == at.case
+                && record.header.created_by == *reviewer
+                && record.body["subject_ref"]["id"] == json!(subject)
+                && (record.body["status"] == "open" || at.earlier.updated.contains_key(&id))
+                && !answered.contains(&id.to_string().as_str())
+                && last_review.is_none_or(|last| first_sequence(id) > last)
+        })
+        .map(|record| NewObjection {
+            name: record.header.id.to_string(),
+            reference: at.current(record.header.id),
+            statement: record.body["statement"].as_str().unwrap_or("").to_owned(),
+            would_settle: record.body["would_settle"].as_str().map(str::to_owned),
+        })
+        .collect();
+    if let Some(batch) = at.batch {
+        for (name, client_ref, payload) in batch.raised.borrow().iter() {
+            if payload["subject_ref"]["id"] == json!(subject) {
+                found.push(NewObjection {
+                    name: name.clone(),
+                    reference: json!({"client_ref": client_ref}),
+                    statement: payload["statement"].as_str().unwrap_or("").to_owned(),
+                    would_settle: payload["would_settle"].as_str().map(str::to_owned),
+                });
+            }
+        }
+    }
+    found
+}
+
+/// `--obtainable` on an objecting review (bn-185e): for each objection the
+/// reviewer raised on the subject since their last review of it, whether
+/// the evidence that would settle it can be obtained in this case. `yes`
+/// keeps it an objection. `no` records it as a caveat of this review and
+/// withdraws the objection in the same transaction, as its raiser. A
+/// missing answer refuses the review with the flag in both forms.
+fn review_objections(
+    at: &Refs<'_>,
+    reviewer: &Actor,
+    review: &mut Value,
+    notes: &mut Vec<String>,
+    before: &mut Vec<(String, Value)>,
+    dropped: &mut Vec<String>,
+) -> Result<(), Failure> {
+    let given = at.texts("obtainable");
+    let verdict = value(at.shortcut, "verdict");
+    if verdict != "objects" {
+        if given.is_empty() {
+            return Ok(());
+        }
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            "--obtainable answers, for an objecting review, whether what would settle each new \
+             objection can be obtained in this case; give it with --verdict objects, or drop it.",
+        )
+        .at("--obtainable"));
+    }
+    let subject = review["subject_ref"]["id"]
+        .as_str()
+        .and_then(|id| id.parse::<Id>().ok())
+        .ok_or_else(|| Failure::new(ErrorCode::IntegrityFailure, "The review has no subject."))?;
+    let answers: Vec<Value> = review["objection_refs"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let new = new_objections(at, reviewer, subject, &answers);
+    // Each answer: `OBJ=yes|no`, or a bare `yes|no` when there is one new
+    // objection.
+    let mut answer: Vec<Option<bool>> = vec![None; new.len()];
+    for item in &given {
+        let (selector, word) = match item.rsplit_once('=') {
+            Some((selector, word)) => (Some(selector.trim()), word.trim()),
+            None => (None, item.trim()),
+        };
+        let obtainable = match word {
+            "yes" => true,
+            "no" => false,
+            other => {
+                return Err(Failure::new(
+                    ErrorCode::InvalidInput,
+                    format!(
+                        "--obtainable takes OBJ_ID=yes or OBJ_ID=no (or yes or no alone for a \
+                         review with one new objection), not {other:?}."
+                    ),
+                )
+                .at("--obtainable"));
+            }
+        };
+        let index = match selector {
+            None if new.len() == 1 => 0,
+            None => {
+                let names: Vec<&str> = new.iter().map(|item| item.name.as_str()).collect();
+                return Err(Failure::new(
+                    ErrorCode::InvalidInput,
+                    if names.is_empty() {
+                        format!(
+                            "--obtainable {item}: you raised no open objection on {subject} since \
+                             your last review of it, so there is nothing to answer; drop the flag."
+                        )
+                    } else {
+                        format!(
+                            "--obtainable {item}: this review has {} new objections ({}); name \
+                             each, as --obtainable OBJ_ID=yes or --obtainable OBJ_ID=no.",
+                            names.len(),
+                            names.join(", ")
+                        )
+                    },
+                )
+                .at("--obtainable"));
+            }
+            Some(selector) => {
+                let reference = at.resolve(selector, Some(Kind::Objection), "--obtainable")?;
+                let same = |item: &NewObjection| match (
+                    reference.get("client_ref"),
+                    item.reference.get("client_ref"),
+                ) {
+                    (Some(left), Some(right)) => left == right,
+                    (None, None) => reference["id"] == item.reference["id"],
+                    _ => false,
+                };
+                new.iter().position(same).ok_or_else(|| {
+                    Failure::new(
+                        ErrorCode::InvalidInput,
+                        format!(
+                            "--obtainable {item}: {selector} is not an open objection you raised \
+                             on {subject} since your last review of it; --obtainable answers \
+                             only for those ({}).",
+                            if new.is_empty() {
+                                "there are none".to_owned()
+                            } else {
+                                new.iter()
+                                    .map(|item| item.name.as_str())
+                                    .collect::<Vec<_>>()
+                                    .join(", ")
+                            }
+                        ),
+                    )
+                    .at("--obtainable")
+                })?
+            }
+        };
+        answer[index] = Some(obtainable);
+    }
+    let missing: Vec<&NewObjection> = new
+        .iter()
+        .zip(&answer)
+        .filter(|(_, answer)| answer.is_none())
+        .map(|(item, _)| item)
+        .collect();
+    if let Some(first) = missing.first() {
+        let names: Vec<&str> = missing.iter().map(|item| item.name.as_str()).collect();
+        let settle = first
+            .would_settle
+            .as_deref()
+            .map(|text| format!(" (would settle it: {text:?})"))
+            .unwrap_or_default();
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            format!(
+                "An objecting review says, for each objection you raised since your last review \
+                 of {subject}, whether the evidence that would settle it can be obtained in this \
+                 case; unanswered: {}{settle}. Add --obtainable {}=yes to keep it as an \
+                 objection, or --obtainable {}=no to record it as a caveat of this review \
+                 instead of as an objection; one flag per objection.",
+                names.join(", "),
+                first.name,
+                first.name
+            ),
+        )
+        .at("--obtainable"));
+    }
+    let mut caveats: Vec<Value> = review["caveats"].as_array().cloned().unwrap_or_default();
+    for (item, obtainable) in new.iter().zip(answer) {
+        if obtainable == Some(false) {
+            let caveat = match &item.would_settle {
+                Some(settle) => format!(
+                    "{} (what would settle it cannot be obtained in this case: {settle})",
+                    item.statement
+                ),
+                None => format!(
+                    "{} (nothing obtainable in this case would settle it)",
+                    item.statement
+                ),
+            };
+            if !caveats.contains(&json!(caveat)) {
+                caveats.push(json!(caveat));
+            }
+            match item.reference.get("client_ref").and_then(Value::as_str) {
+                // Raised by an earlier line of this batch: not raised at all.
+                Some(client_ref) => {
+                    dropped.push(client_ref.to_owned());
+                    notes.push(format!(
+                        "{} is recorded as a caveat of this review, not raised as an objection: \
+                         what would settle it cannot be obtained in this case.",
+                        item.name
+                    ));
+                }
+                None => {
+                    before.push((
+                        "objection.withdraw".to_owned(),
+                        json!({
+                            "objection_ref": item.reference,
+                            "reason": "Recorded as a caveat of the raiser's objecting review: \
+                                       what would settle it cannot be obtained in this case.",
+                            "evidence_refs": [],
+                        }),
+                    ));
+                    notes.push(format!(
+                        "{} is recorded as a caveat of this review, not as an objection: what \
+                         would settle it cannot be obtained in this case. The objection is \
+                         withdrawn.",
+                        item.name
+                    ));
+                }
+            }
+        }
+    }
+    review["caveats"] = Value::Array(caveats);
+    if !new.is_empty() && before.len() + dropped.len() == new.len() {
+        notes.push(format!(
+            "Every objection this review raised is now a caveat. If nothing else is wrong with \
+             {subject}, a review that supports it with those caveats says so: --verdict supports \
+             --caveat TEXT."
+        ));
+    }
+    Ok(())
+}
+
+/// The review dry run (bn-185e): the sources the subject's basis rests on
+/// beside the case's others and the same-standard rule, before the review
+/// is recorded.
+fn review_origins_note(at: &Refs<'_>, review: &Value, notes: &mut Vec<String>) {
+    let Some(subject) = review["subject_ref"]["id"]
+        .as_str()
+        .and_then(|id| id.parse::<Id>().ok())
+        .and_then(|id| at.state.current(id))
+    else {
+        return;
+    };
+    let origins = crate::views::subject_source_origins(at.state, at.case, &[subject]);
+    if let Some(note) = investigation_core::source_origins::review_note(subject.header.id, &origins)
+    {
+        notes.push(note);
+    }
 }
 
 /// The review context's work kind, prior involvement and reads of other
@@ -3262,6 +3609,11 @@ pub(crate) struct BatchRefs {
     /// Each committed record an earlier line revises, with the revision it
     /// has after that line (bn-151c): a later line reads it there.
     pub(crate) revised: std::cell::RefCell<BTreeMap<Id, u64>>,
+    /// The batch's actor; a single command selects its own.
+    pub(crate) actor: Option<Actor>,
+    /// Each objection an earlier line raises (bn-185e): the name a later
+    /// line gives it (`@LABEL` or `@N`), its client reference and payload.
+    pub(crate) raised: std::cell::RefCell<Vec<(String, String, Value)>>,
 }
 
 /// The committed record `operation` revises and the revision it then has,

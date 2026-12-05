@@ -1083,6 +1083,18 @@ const REVIEW_SUBMIT_ARGS: &[ShortcutArgument] = &[
         true,
     ),
     flag(
+        "obtainable",
+        "obtainable",
+        "OBJ_ID=yes|no",
+        "With --verdict objects, required once for each open objection you raised on the \
+         subject since your last review of it: whether the evidence that would settle it can be \
+         obtained in this case (repeatable; yes or no alone when there is one). yes keeps it an \
+         objection; no records its statement as a caveat of this review and withdraws it.",
+        &["caveats"],
+        false,
+        true,
+    ),
+    flag(
         "resolution",
         "resolution",
         "TEXT",

@@ -1061,7 +1061,13 @@ fn only_the_raiser_resolves_an_objection_without_another_reviewer() {
         cwd,
         "objects",
         "Read pool.log",
-        &["--answers", &raised],
+        // The reviewer's other new objection stands (bn-185e).
+        &[
+            "--answers",
+            &raised,
+            "--obtainable",
+            &format!("{other}=yes"),
+        ],
     ));
     let output = as_author(&["--review", &objecting]);
     refused(&output);

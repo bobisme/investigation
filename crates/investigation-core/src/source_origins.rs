@@ -61,6 +61,12 @@ impl SourceOrigins {
         self.sources.is_empty()
     }
 
+    /// Whether more than one source is listed or counted: there is another
+    /// source to hold to the same standard.
+    pub fn compares(&self) -> bool {
+        self.sources.len() + self.omitted > 1
+    }
+
     /// Whether the case has a source the evidence does not rest on.
     pub fn has_uncited(&self) -> bool {
         self.omitted > 0 || self.sources.iter().any(|source| !source.cited)
@@ -241,6 +247,37 @@ fn source_name(record: &Record) -> String {
         .unwrap_or_else(|| record.header.id.to_string())
 }
 
+/// The same-standard rule (bn-3rck), as the warnings, the brief and the
+/// review dry run state it.
+pub const SAME_STANDARD: &str = "Hold every source to the same standard: a limit they share, such \
+as an origin nobody recorded, is a caveat on the answer, not an objection to one of them.";
+
+/// What a reviewer reads before the review is recorded (bn-185e): the
+/// sources the subject's basis rests on beside the case's others, the
+/// same-standard rule when there is more than one source, and what an
+/// objecting review then asks of each new objection. Never a refusal.
+pub fn review_note(subject: Id, origins: &SourceOrigins) -> Option<String> {
+    if origins.is_empty() {
+        return None;
+    }
+    let mut text = format!(
+        "{subject} rests on {}. Recorded about where each source of the case came from: {}.",
+        origins.cited_names(),
+        origins.text()
+    );
+    if origins.compares() {
+        text.push(' ');
+        text.push_str(SAME_STANDARD);
+    }
+    text.push_str(
+        " An objection names evidence that can still be obtained in this case and would change \
+         the answer; --verdict objects asks of each objection you raised since your last review \
+         of it: --obtainable OBJ_ID=yes keeps it, --obtainable OBJ_ID=no records it as a caveat \
+         of the review.",
+    );
+    Some(text)
+}
+
 /// The receipt warning for an objection whose evidence rests on sources
 /// (bn-3rck): the sources side by side, the same-standard rule when the case
 /// has others, and, when the objection names what would settle it, whether
@@ -255,10 +292,8 @@ pub fn objection_warning(objection: Id, origins: &SourceOrigins, settles: bool) 
         origins.text()
     );
     if origins.has_uncited() {
-        text.push_str(
-            " Hold every source to the same standard: a limit they share, such as an origin \
-             nobody recorded, is a caveat on the answer, not an objection to one of them.",
-        );
+        text.push(' ');
+        text.push_str(SAME_STANDARD);
     }
     if settles {
         text.push_str(&format!(
