@@ -270,7 +270,7 @@ fn fixture() -> Fixture {
     );
     let objection = |severity: &str, subject: Id, revision: u64| {
         json!({"subject_ref":reference(subject, revision), "statement":format!("A {severity} concern."),
-            "scope":"The single capture.", "severity":severity, "evidence_refs":{"state":"unknown"}})
+            "scope":"The single capture.", "would_settle":"A second reading of the record.","severity":severity, "evidence_refs":{"state":"unknown"}})
     };
     let material = create(
         &mut store,

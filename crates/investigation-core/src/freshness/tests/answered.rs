@@ -12,7 +12,7 @@ fn raise(case: &mut Case, f: &Fixture, statement: &str) -> RevisionRef {
         "objection.raise",
         json!({
             "subject_ref":subject,"statement":statement,"scope":"The conclusion.",
-            "severity":"material","evidence_refs":{"state":"unknown"}
+            "would_settle":"A second reading of the record.","severity":"material","evidence_refs":{"state":"unknown"}
         }),
     )
 }

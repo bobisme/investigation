@@ -563,7 +563,8 @@
               "severity": "material",
               "evidence_refs": {
                 "state": "unknown"
-              }
+              },
+              "would_settle": "A night log from a period when pump P1 was isolated, showing whether the dropouts stopped."
             }
           }
         ]

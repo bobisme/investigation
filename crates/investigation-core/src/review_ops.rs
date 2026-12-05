@@ -2355,6 +2355,14 @@ fn objection_raise(payload: ObjectionRaise, ctx: &mut OperationContext<'_>) -> R
             Knowledge::Known(refs(ctx, &evidence, EVIDENCE, "/evidence_refs")?)
         }
     };
+    // A material objection must say what would settle it (bn-1te0): a probe
+    // call without the flag must not commit a real objection.
+    if payload.severity == ObjectionSeverity::Material && payload.would_settle.is_none() {
+        return Err(invalid(
+            "/would_settle",
+            "A material objection must name what would settle it: add --would-settle TEXT, the evidence or check that could still be obtained. A limit that nothing available can settle belongs on the answer as a caveat (conclusion amend --caveat TEXT), not as an objection. Nothing was written.",
+        ));
+    }
     let body = ObjectionBody {
         subject_ref,
         statement: payload.statement,
@@ -3545,7 +3553,7 @@ mod tests {
     fn raise(subject: RevisionRef, severity: &str) -> Value {
         json!({"op":"objection.raise","client_ref":"challenge","payload":{
             "subject_ref":subject,"statement":"The failures continued without the suspected cause.",
-            "scope":"The explanation of the failures.","severity":severity,"evidence_refs":{"state":"unknown"},
+            "scope":"The explanation of the failures.","would_settle":"A second reading of the record.","severity":severity,"evidence_refs":{"state":"unknown"},
         }})
     }
 
@@ -3855,7 +3863,7 @@ mod tests {
         let case = s.state.current(s.case.unwrap()).unwrap().reference();
         let on_case = json!({"op":"objection.raise","payload":{
             "subject_ref":case,"statement":"The study left the deployed build out.",
-            "scope":"The whole case.","severity":"material","evidence_refs":{"state":"unknown"},
+            "scope":"The whole case.","would_settle":"A second reading of the record.","severity":"material","evidence_refs":{"state":"unknown"},
         }});
         s.transact("agent:checker", vec![on_case], &[]).unwrap();
         let own = accepted.records[1].reference();

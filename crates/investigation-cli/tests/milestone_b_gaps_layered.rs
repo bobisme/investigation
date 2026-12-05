@@ -370,6 +370,7 @@ fn build() -> Fixture {
     let mut objection = example(&root, "objection.raise");
     objection["subject_ref"] = exact(&conclusion, 1);
     objection["severity"] = json!("material");
+    objection["would_settle"] = json!("A second reading of the record.");
     let objection = exact(&fixture.one("objection.raise", objection), 1);
     fixture.one(
         "annotation.add",

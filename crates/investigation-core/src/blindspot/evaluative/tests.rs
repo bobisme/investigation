@@ -229,7 +229,7 @@ impl Case {
         self.one(
             "objection.raise",
             json!({"subject_ref":subject,"statement":"A withheld concern.","scope":"The recorded choice.",
-                "severity":severity,"evidence_refs":{"state":"unknown"}}),
+                "would_settle":"A second reading of the record.","severity":severity,"evidence_refs":{"state":"unknown"}}),
         )
     }
 

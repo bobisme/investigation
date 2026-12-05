@@ -247,7 +247,8 @@ fn the_read_set_refusal_names_the_cited_records_it_lacks_and_no_closure_member()
         json!({"subject_ref":reference(&choice.decision, 1),
             "statement":"The unknown cells hide a known data-loss defect.",
             "scope":"The comparison of the current store.","severity":"material",
-            "evidence_refs":{"state":"unknown"}}),
+            "evidence_refs":{"state":"unknown"},
+            "would_settle":"A second reading of the record."}),
     );
     let basis = choice.show(&choice.decision)["review_basis"].clone();
     let closure: Vec<Value> = basis["read_set"]

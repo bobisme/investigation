@@ -1607,10 +1607,50 @@ fn assessment_body(
 
 fn assessment_add(payload: AssessmentAdd, ctx: &mut OperationContext<'_>) -> Result<(), Failure> {
     let body = assessment_body(payload, ctx)?;
+    let opposite = opposite_assessments(ctx, &body);
     let reference = ctx.create(Kind::Assessment, body)?;
+    for (earlier, observations) in opposite {
+        ctx.warn(format!(
+            "assessment.opposite_relation: {} already records the opposite relation on the same subject from {}; {} now records both. That can be right when the evidence bears both ways on a compound hypothesis. If this one replaces {}, run assessment supersede {} instead.",
+            earlier.id, observations, reference.id, earlier.id, earlier.id
+        ));
+    }
     crate::evidence_reuse::warn_recorded(ctx, reference);
     crate::absence_gate::warn_recorded(ctx, reference);
     Ok(())
+}
+
+/// Current assessments of the same subject that cite one of the same pieces
+/// of evidence as `body` and lean the other way (supports against
+/// contradicts), with the shared evidence IDs joined (bn-18lw). Only a
+/// notice: an observation can bear both ways on a compound hypothesis.
+fn opposite_assessments(ctx: &OperationContext<'_>, body: &Value) -> Vec<(RevisionRef, String)> {
+    let opposite = match body["relation"].as_str() {
+        Some("supports") => "contradicts",
+        Some("contradicts") => "supports",
+        _ => return Vec::new(),
+    };
+    let ids = |value: &Value| -> BTreeSet<String> {
+        value["evidence_refs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|reference| reference["id"].as_str().map(str::to_owned))
+            .collect()
+    };
+    let mine = ids(body);
+    ctx.records()
+        .filter(|record| {
+            record.header.id.kind() == Kind::Assessment
+                && record.body["status"] == "current"
+                && record.body["relation"] == opposite
+                && record.body["subject_ref"]["id"] == body["subject_ref"]["id"]
+        })
+        .filter_map(|record| {
+            let shared: Vec<String> = ids(&record.body).intersection(&mine).cloned().collect();
+            (!shared.is_empty()).then(|| (record.reference(), shared.join(", ")))
+        })
+        .collect()
 }
 
 fn assessment_supersede(

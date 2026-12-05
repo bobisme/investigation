@@ -369,7 +369,8 @@ fn a_pinned_pack_gates_decision_acceptance_and_every_gate_records_its_policy() {
 
     let material = case.one("material", "objection.raise", json!({
         "subject_ref":proposed,"statement":"A material concern.","scope":"The recorded reading.",
-        "severity":"material","evidence_refs":{"state":"unknown"}
+        "severity":"material","evidence_refs":{"state":"unknown"},
+        "would_settle":"A second reading of the record."
     }));
     let review = case.review("review", &proposed);
     let accept = |key: &str, actor: &str, acknowledgments: Value, exit| {

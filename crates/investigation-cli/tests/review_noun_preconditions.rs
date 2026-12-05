@@ -365,6 +365,8 @@ fn review_submit_fills_the_basis_and_the_review_validates() {
         "The recorded reading.",
         "--severity",
         "material",
+        "--would-settle",
+        "A second reading of the record.",
         "--evidence",
         observation["id"].as_str().unwrap(),
     ];
@@ -374,7 +376,8 @@ fn review_submit_fills_the_basis_and_the_review_validates() {
         json!({
             "subject_ref":ready,"statement":"The reading may be a transcription error.",
             "scope":"The recorded reading.","severity":"material","review_ref":null,
-            "evidence_refs":{"state":"known","value":[observation]}
+            "evidence_refs":{"state":"known","value":[observation]},
+            "would_settle":"A second reading of the record."
         }),
         "{printed:#}"
     );

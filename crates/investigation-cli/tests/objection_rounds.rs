@@ -232,6 +232,8 @@ fn an_objection_round_validates_on_the_one_review_that_answers_it() {
             "Statement",
             "--severity",
             "material",
+            "--would-settle",
+            "A second reading of the record.",
             "--review",
             &objecting,
         ],
@@ -311,6 +313,8 @@ fn an_objection_raised_after_the_answer_still_disputes_the_review() {
             "Statement",
             "--severity",
             "material",
+            "--would-settle",
+            "A second reading of the record.",
         ],
     );
     let first = created(&first);
@@ -341,6 +345,8 @@ fn an_objection_raised_after_the_answer_still_disputes_the_review() {
             "Statement",
             "--severity",
             "material",
+            "--would-settle",
+            "A second reading of the record.",
         ],
     );
     let shown = json_of(cwd, &["show", &answering, "--depth", "full"]);
@@ -380,6 +386,8 @@ fn a_resolution_by_another_hand_still_stales_the_review() {
             "Statement",
             "--severity",
             "material",
+            "--would-settle",
+            "A second reading of the record.",
         ],
     ));
     // An inconclusive review cites the objection and leaves it open.
@@ -427,6 +435,8 @@ fn objections_and_assessments_are_settled_by_noun_commands() {
                 "Statement",
                 "--severity",
                 "material",
+                "--would-settle",
+                "A second reading of the record.",
             ],
         ))
     };
@@ -559,7 +569,7 @@ fn an_objection_names_what_would_settle_it() {
                     "--scope",
                     "Coverage",
                     "--severity",
-                    "material",
+                    "critical",
                 ][..],
                 extra,
             ]
@@ -737,7 +747,7 @@ fn an_objection_shows_its_sources_beside_the_others() {
                     "--scope",
                     "Support",
                     "--severity",
-                    "material",
+                    "critical",
                 ][..],
                 extra,
             ]
@@ -906,6 +916,8 @@ fn only_the_raiser_withdraws_an_objection() {
             "Statement",
             "--severity",
             "material",
+            "--would-settle",
+            "A second reading of the record.",
         ],
     ));
     let conclusion = objection(cwd, &raised)["subject_ref"]["id"]
@@ -993,6 +1005,8 @@ fn only_the_raiser_resolves_an_objection_without_another_reviewer() {
                 "Statement",
                 "--severity",
                 "material",
+                "--would-settle",
+                "A second reading of the record.",
             ],
         ))
     };

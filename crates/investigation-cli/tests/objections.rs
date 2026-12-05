@@ -151,7 +151,8 @@ impl Case<'_> {
             "objection.raise",
             json!({
                 "subject_ref":subject,"statement":format!("A {severity} concern."),
-                "scope":"The recorded reading.","severity":severity,"evidence_refs":{"state":"unknown"}
+                "scope":"The recorded reading.","severity":severity,"evidence_refs":{"state":"unknown"},
+                "would_settle":"A second reading of the record."
             }),
         )
     }
@@ -407,7 +408,8 @@ fn critical_objections_block_validation_and_material_ones_stay_visible() {
         "objection.raise",
         json!({
             "subject_ref":validated,"statement":"A material concern.",
-            "scope":"The recorded reading.","severity":"material","evidence_refs":{"state":"unknown"}
+            "scope":"The recorded reading.","severity":"material","evidence_refs":{"state":"unknown"},
+            "would_settle":"A second reading of the record."
         }),
         json!([]),
         0,

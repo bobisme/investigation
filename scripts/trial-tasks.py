@@ -1362,6 +1362,7 @@ class Rehearsal:
                         "subject_ref": {"id": false["id"], "revision": summary["summary_basis"]["revision"]},
                         "statement": "Service bulletin SB-12 and the room 3 log give 45 s for firmware 5.x.",
                         "scope": "The firmware 5.2 alarm delay.", "severity": "material",
+                        "would_settle": "The bulletin and the room 3 log read against the firmware 5.2 build.",
                         "evidence_refs": {"state": "unknown"}}}], session="checker")
                 self.expect("task 7 stage 2 off: a material objection is raised on the conclusion", code == 0,
                             json.dumps(value)[:800])

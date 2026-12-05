@@ -977,7 +977,7 @@ impl Run {
                         "objection.raise",
                         json!({
                             "subject_ref":self.cur(id),"statement":"The samples exclude the warm-up.",
-                            "scope":"The measurement.","severity":severity,"evidence_refs":{"state":"unknown"}
+                            "scope":"The measurement.","would_settle":"A second reading of the record.","severity":severity,"evidence_refs":{"state":"unknown"}
                         }),
                     ),
                     vec![],

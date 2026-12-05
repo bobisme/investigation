@@ -2771,7 +2771,7 @@ mod tests {
         // validated conclusion (objection policy), not merely its review.
         let raised = case.one("objection.raise", json!({
             "subject_ref":f.conclusion,"statement":"One benchmark is thin.","scope":"The conclusion.",
-            "severity":"material","evidence_refs":{"state":"unknown"}
+            "would_settle":"A second reading of the record.","severity":"material","evidence_refs":{"state":"unknown"}
         }));
         let review = only_reason(case.freshness(f.conclusion_review));
         assert_eq!(review.trigger, Trigger::ObjectionRaisedAfterReview);

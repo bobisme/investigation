@@ -239,6 +239,8 @@ fn review_round(cwd: &Path, pool: &Pool) -> (String, String, Vec<String>) {
             "The pool size",
             "--severity",
             "material",
+            "--would-settle",
+            "A second reading of the record.",
             "--review",
             &first,
         ],

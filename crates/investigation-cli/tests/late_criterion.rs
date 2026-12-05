@@ -126,7 +126,8 @@ fn a_material_objection_blocks_acceptance_then_disputes_the_accepted_decision() 
         json!({"subject_ref":reference(&choice.decision, revision),
             "statement":"The unknown cells hide a known data-loss defect of the current store.",
             "scope":"The comparison of the current store.","severity":"material",
-            "evidence_refs":{"state":"unknown"}})
+            "evidence_refs":{"state":"unknown"},
+            "would_settle":"A second reading of the record."})
     };
     let early = choice.create("objection.raise", objection(1));
     let before = snapshot(&choice);

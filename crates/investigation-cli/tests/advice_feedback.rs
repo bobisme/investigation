@@ -338,7 +338,8 @@ fn a_deferred_blocker_still_blocks_its_promotion_and_keeps_its_caveat() {
             "objection.raise",
             json!({
                 "subject_ref":subject,"statement":format!("A {severity} concern."),
-                "scope":"The recorded reading.","severity":severity,"evidence_refs":{"state":"unknown"}
+                "scope":"The recorded reading.","severity":severity,"evidence_refs":{"state":"unknown"},
+                "would_settle":"A second reading of the record."
             }),
         )
     };
