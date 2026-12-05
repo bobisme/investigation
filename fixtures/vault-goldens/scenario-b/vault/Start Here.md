@@ -1,5 +1,5 @@
 ---
-inv_generation: "gen_8122261777462ac28efbca4899d47ae9d250d4f6fd001a96f2b7c2b15dafe0d3"
+inv_generation: "gen_008c21b42f1aad44817b9caaaa183c789212c507eb1170b77e9b2329e1f32a09"
 ---
 # Start Here
 
@@ -14,7 +14,7 @@ This vault is a read-only view of the Investigation workspace that contains it. 
 
 ## Projection health
 
-- Generation: `gen_8122261777462ac28efbca4899d47ae9d250d4f6fd001a96f2b7c2b15dafe0d3` (the `inv_generation` property of this note)
+- Generation: `gen_008c21b42f1aad44817b9caaaa183c789212c507eb1170b77e9b2329e1f32a09` (the `inv_generation` property of this note)
 - State: complete. A render publishes this note after every case note, so the notes it links to reflect the case heads listed below.
 - Drift: none identified when this note was written.
 - Each case note names the case head its exact content was rendered at, in `inv_render_sequence` and `inv_snapshot`. A render rewrites only the notes whose content changed, so a note that later commits left unchanged keeps an older sequence than its case's below. While a render runs, notes can briefly mix generations; once it completes, every note is one that render confirmed.
@@ -41,24 +41,24 @@ Run the commands listed under each case in a terminal, in the workspace folder (
 
 One case.
 
-- [[Cases/case-sgh/Overview|Ledgerd p99 after the Marlin 1.9 upgrade]]
-  - Case ID: `case-sgh`
-  - Last committed snapshot: sequence 76, head `sha256:655721f20aaae56b39cc5a41b0b6c39dc60db0dd04def6e764d58137395ec22b`
-  - Current answer: [[Cases/case-sgh/Conclusions/concl-897|Optimization A and the treatment build are practically equivalent in p99 within the frozen margin.]], effective `candidate`
+- [[Cases/case-qqp/Overview|Ledgerd p99 after the Marlin 1.9 upgrade]]
+  - Case ID: `case-qqp`
+  - Last committed snapshot: sequence 76, head `sha256:7fa174424c1400362437b5718a12acae4eadb00aec901e3bfd1be105ee550303`
+  - Current answer: [[Cases/case-qqp/Conclusions/concl-838|Optimization A and the treatment build are practically equivalent in p99 within the frozen margin.]], effective `candidate`
   - Case freshness: `stale`
   - Focus: explanation
   - Pending questions (2):
-    - [[Cases/case-sgh/Questions/q-3ix|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]]: `open`
-    - [[Cases/case-sgh/Questions/q-1ad|Which monitor health and window conditions must hold before a capture is interpreted?]]: `open`
+    - [[Cases/case-qqp/Questions/q-ncw|After the Marlin runtime upgrade from 1.8 to 1.9, did the change to the Ledgerd allocator cause a p99 latency…]]: `open`
+    - [[Cases/case-qqp/Questions/q-1rh|Which monitor health and window conditions must hold before a capture is interpreted?]]: `open`
   - Outstanding reviews (4):
-    - [[Cases/case-sgh/Conclusions/concl-2m3|On this workload the marlin-1.9/slab-v2 build's p99 is higher than the marlin-1.8/slab-v1 build's.]]: `review_ready`, awaiting review
-    - [[Cases/case-sgh/Conclusions/concl-1u4|Optimization A and the treatment build are practically equivalent in p99 within the frozen margin.]]: `review_ready`, awaiting review
-    - [[Cases/case-sgh/Reviews/rev-2ye|Read the comparison and the capture it cites.]]: review is `stale`
-    - [[Cases/case-sgh/Reviews/rev-bve|Read the structural audit, then each capture's typed fields, controls and limitations.]]: review is `stale`
+    - [[Cases/case-qqp/Conclusions/concl-1qs|On this workload the marlin-1.9/slab-v2 build's p99 is higher than the marlin-1.8/slab-v1 build's.]]: `review_ready`, awaiting review
+    - [[Cases/case-qqp/Conclusions/concl-3g1|Optimization A and the treatment build are practically equivalent in p99 within the frozen margin.]]: `review_ready`, awaiting review
+    - [[Cases/case-qqp/Reviews/rev-5g9|Read the comparison and the capture it cites.]]: review is `stale`
+    - [[Cases/case-qqp/Reviews/rev-2mo|Read the structural audit, then each capture's typed fields, controls and limitations.]]: review is `stale`
   - Unresolved blindspot reviews (1):
-    - [[Cases/case-sgh/Reviews/rev-bve|Read the structural audit, then each capture's typed fields, controls and limitations.]]: verdict `gaps_identified`, freshness `stale`
+    - [[Cases/case-qqp/Reviews/rev-2mo|Read the structural audit, then each capture's typed fields, controls and limitations.]]: verdict `gaps_identified`, freshness `stale`
   - Retrospectives (1):
-    - [[Cases/case-sgh/Retrospectives/retro-3ai|Retrospective at sequence 75]]: freshness `current`
+    - [[Cases/case-qqp/Retrospectives/retro-21u|Retrospective at sequence 75]]: freshness `current`
   - Resume:
-    - `investigation --case case-sgh brief --format json`
-    - `investigation --case case-sgh gaps list --format json`
+    - `investigation --case case-qqp brief --format json`
+    - `investigation --case case-qqp gaps list --format json`

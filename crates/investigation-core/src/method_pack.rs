@@ -54,6 +54,7 @@ pub const GENERAL_PACK_SOURCE: &[u8] = include_bytes!("../../../methods/general.
 /// they can only point at rules the core already evaluates deterministically.
 pub const GAP_RULE_TRIGGERS: &[&str] = &[
     "artifact.repeated_identical_bytes",
+    "assessment.answered_later",
     "case.answered_not_closed",
     "case.blockers_unchanged",
     "case.collection_without_consequence",

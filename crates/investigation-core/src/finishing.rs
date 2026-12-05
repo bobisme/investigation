@@ -52,7 +52,10 @@ pub const FINISHING_VERSION: &str = "inv.finishing.v1";
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum FinishingStepKind {
-    /// An answer confirms an explanation that no current assessment supports.
+    /// An answer confirms an explanation that no current assessment supports;
+    /// or a current assessment against it, or for its rival, was answered by
+    /// a later one on newer evidence and nothing revised it (bn-ohe6,
+    /// `assessment.answered_later`).
     ReasoningMissing,
     /// An explanation of the answered question is still open: the answer
     /// neither confirms nor rules it out, or every current assessment
@@ -109,7 +112,7 @@ pub fn material_work(state: &State, case_id: Id) -> Vec<RevisionRef> {
 /// maps; `None` for any other rule.
 pub fn step_kind(rule_id: &str) -> Option<FinishingStepKind> {
     Some(match rule_id {
-        REASONING => FinishingStepKind::ReasoningMissing,
+        REASONING | answered::ANSWERED => FinishingStepKind::ReasoningMissing,
         RIVALS | CONTRADICTED | OPTIONS => FinishingStepKind::AlternativeOpen,
         NOTHING_WOULD_CHANGE => FinishingStepKind::ChangeConditionMissing,
         "freshness.needs_review" | "conclusion.disputed" => FinishingStepKind::AnswerNeedsReview,
@@ -738,6 +741,7 @@ fn command(argv: &[&str], purpose: &str) -> FinishingCommand {
         OUTCOME,
         REVIEWER,
         options::CRIT_ID,
+        answered::RELATION,
     ];
     let mut fill = Vec::new();
     for word in argv {
@@ -1916,6 +1920,9 @@ impl<'a> Case<'a> {
             });
         }
 
+        // 1. Records against an answer that a later one answered (bn-ohe6).
+        self.answered_steps(steps);
+
         // 2. Options of an answered question with no disposition (bn-yni5).
         self.option_steps(
             &answers
@@ -2786,8 +2793,10 @@ fn mapped_step(
     }
 }
 
+mod answered;
 mod options;
 #[cfg(test)]
 mod tests;
 
+pub use answered::{RELATION, answered_records};
 pub use options::{AnsweredOption, answered_options, option_openings};

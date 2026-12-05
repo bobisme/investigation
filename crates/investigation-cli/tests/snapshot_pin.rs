@@ -28,7 +28,7 @@ mod fixtures;
 
 /// A Conclusion of the Scenario A case, cited by Observations of an
 /// Artifact.
-const CONCLUSION: &str = "concl-3gx";
+const CONCLUSION: &str = "concl-2na";
 
 const BRIEF: &str = "handoff-brief.md";
 const OVERVIEW: &str = "handoff-overview.md";

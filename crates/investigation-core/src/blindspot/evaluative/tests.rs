@@ -320,8 +320,9 @@ fn registered_conditions_match_their_constants() {
     // and the collection stall, nor slice-gaps.v5 (bn-3ski), which stops the
     // amend steps of an answer a current review supports, nor slice-gaps.v6
     // (bn-2bwy), which adds hypothesis.disposition_needs_review, nor
-    // slice-gaps.v7 (bn-yni5), which adds option.unaddressed.
-    assert_eq!(GAP_RULE_VERSION, "slice-gaps.v7");
+    // slice-gaps.v7 (bn-yni5), which adds option.unaddressed, nor
+    // slice-gaps.v8 (bn-ohe6), which adds assessment.answered_later.
+    assert_eq!(GAP_RULE_VERSION, "slice-gaps.v8");
     assert!(gap_rule(HARD_CELL_MISSING).is_some());
     assert!(gap_rule(HARD_CELL_UNKNOWN).is_some());
     let stall = registry

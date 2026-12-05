@@ -1013,7 +1013,7 @@ fn warn_answer_words(ctx: &mut OperationContext<'_>, conclusion: Id, found: Answ
         limits: &limits,
         contradiction: &contradiction,
     };
-    let unhedged = found.footing.unhedged().then_some(&found.footing);
+    let unhedged = found.footing.warns().then_some(&found.footing);
     for (words, sentence) in &found.words {
         if let Some(message) = crate::answer_hedge::message(&at, words, sentence, unhedged) {
             ctx.warn(format!("conclusion.answer_hedge: {message}"));

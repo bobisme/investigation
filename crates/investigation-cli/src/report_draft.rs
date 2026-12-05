@@ -443,6 +443,9 @@ pub(crate) fn run(
                 }
             }
         }
+        // A record against the answer that a later assessment answered
+        // (bn-ohe6): it still counts, so the finding asks whether it stands.
+        notes.push_str(&answered_lines(state, case, record, &case_argv, &cite));
         let support: Vec<String> = record.body["support_refs"]
             .as_array()
             .into_iter()
@@ -732,6 +735,102 @@ pub(crate) fn run(
         }
     }
     Ok(output)
+}
+
+/// One material line per current assessment against `conclusion`, or for its
+/// rival, that a later assessment of the same hypothesis answered on newer
+/// evidence (bn-ohe6, `answer_hedge::footing`'s `answered`), with the two
+/// commands that settle it: supersede it, or name its evidence against the
+/// answer. Support for a rival the answer rules out on contrary evidence
+/// does not count against it; its line offers the supersede only. A line is
+/// written only when the audience may see every record it names.
+fn answered_lines<'r>(
+    state: &'r investigation_core::state::State,
+    case: Id,
+    conclusion: &Record,
+    case_argv: &[String],
+    cite: &dyn Fn(&str) -> Option<&'r Record>,
+) -> String {
+    let footing = investigation_core::answer_hedge::footing(
+        state,
+        case,
+        &conclusion.body,
+        Some(conclusion.header.id),
+    );
+    let command = |words: &[String]| {
+        let mut argv = case_argv.to_vec();
+        argv.extend(words.iter().cloned());
+        crate::display_argv(&argv)
+    };
+    let concl = conclusion.header.id.to_string();
+    let named: Vec<String> = conclusion.body["contradiction_refs"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|reference| reference["id"].as_str().map(str::to_owned))
+        .collect();
+    let mut lines = String::new();
+    for answered in &footing.answered {
+        let shown = std::iter::once(&answered.assessment)
+            .chain([&answered.hypothesis])
+            .chain(&answered.by)
+            .chain(&answered.evidence)
+            .all(|id| cite(&id.to_string()).is_some());
+        if !shown {
+            continue;
+        }
+        let id = answered.assessment.to_string();
+        let evidence: Vec<String> = answered.evidence.iter().map(Id::to_string).collect();
+        let mut supersede: Vec<String> = ["assessment", "supersede", &id, "--relation", "RELATION"]
+            .map(str::to_owned)
+            .to_vec();
+        for cited in &evidence {
+            supersede.extend(["--evidence".to_owned(), cited.clone()]);
+        }
+        supersede.extend(["--reason", "TEXT", "--why", "TEXT"].map(str::to_owned));
+        let relation = if answered.relation == "contradicts" {
+            format!("contradicts `{}`", answered.hypothesis)
+        } else {
+            format!(
+                "supports `{}`, a rival of this answer,",
+                answered.hypothesis
+            )
+        };
+        let by = format!(
+            "{} later weigh{} newer evidence the other way, and nothing revised `{id}`",
+            ids(&answered.by),
+            if answered.by.len() == 1 { "s" } else { "" },
+        );
+        if !answered.counts {
+            // Support for a rival the answer rules out on contrary evidence:
+            // the answer has weighed it, so only its own standing is asked.
+            let _ = writeln!(
+                lines,
+                "- `{id}` {relation} still stands in the case, but {by}. If it no longer stands, supersede it with the judgement that stands now: `{}`; if it does, say in What else we considered why the rival is ruled out all the same.",
+                command(&supersede),
+            );
+            continue;
+        }
+        // `--contradiction` replaces the list: repeat what the answer names.
+        let mut named = named.clone();
+        for cited in &evidence {
+            if !named.contains(cited) {
+                named.push(cited.clone());
+            }
+        }
+        let mut keep: Vec<String> = ["conclusion", "amend", &concl].map(str::to_owned).to_vec();
+        for cited in &named {
+            keep.extend(["--contradiction".to_owned(), cited.clone()]);
+        }
+        keep.extend(["--reason".to_owned(), "TEXT".to_owned()]);
+        let _ = writeln!(
+            lines,
+            "- `{id}` {relation} and still counts against this answer, but {by}. Is it still current? If it no longer stands, supersede it with the judgement that stands now: `{}`; if it does, name it against the answer and say why in the finding: `{}`. Until one of them is recorded, a hedge in the answer rests on it.",
+            command(&supersede),
+            command(&keep),
+        );
+    }
+    lines
 }
 
 /// One material line per option of an answered question that no live

@@ -332,17 +332,41 @@ impl<'a> Report<'_, 'a> {
         };
         Some(match kind {
             Step::ReasoningMissing => {
-                let names = answers();
-                let (has, their) = if names.len() == 1 {
-                    ("has", "its explanation")
-                } else {
-                    ("have", "their explanations")
-                };
-                format!(
-                    "{} {has} no recorded reasoning: no assessment weighs the evidence for \
-                     {their}.",
-                    capital(&joined(&names))
-                )
+                // bn-ohe6: an assessment against the answer that a later one
+                // answered is a step of the same kind, worded on its own.
+                let (answered, missing): (Vec<&FinishingStep>, Vec<&FinishingStep>) = steps
+                    .iter()
+                    .copied()
+                    .partition(|step| step.rule_id == "assessment.answered_later");
+                let mut parts: Vec<String> = Vec::new();
+                if !missing.is_empty() {
+                    let mut names = self.banner_names(&missing, Kind::Conclusion);
+                    names.extend(self.banner_names(&missing, Kind::Decision));
+                    let (has, their) = if names.len() == 1 {
+                        ("has", "its explanation")
+                    } else {
+                        ("have", "their explanations")
+                    };
+                    parts.push(format!(
+                        "{} {has} no recorded reasoning: no assessment weighs the evidence for \
+                         {their}.",
+                        capital(&joined(&names))
+                    ));
+                }
+                let stale = self.banner_names(&answered, Kind::Assessment);
+                if !stale.is_empty() {
+                    parts.push(format!(
+                        "{} {} against the answer although a later assessment weighs newer \
+                         evidence the other way: is {} still current?",
+                        capital(&joined(&stale)),
+                        if stale.len() == 1 { "counts" } else { "count" },
+                        if stale.len() == 1 { "it" } else { "each" },
+                    ));
+                }
+                if parts.is_empty() {
+                    return None;
+                }
+                parts.join(" ")
             }
             Step::AlternativeOpen => {
                 let mut open: Vec<String> = Vec::new();
@@ -526,6 +550,10 @@ impl<'a> Report<'_, 'a> {
     fn next_words(&self, step: &FinishingStep) -> Option<String> {
         let subject = step.subject_refs.first()?;
         Some(match step.step {
+            Step::ReasoningMissing if step.rule_id == "assessment.answered_later" => format!(
+                "say whether {} still stands: supersede it, or name its evidence against the answer",
+                self.banner_name(subject.id)
+            ),
             Step::ReasoningMissing => "assess the evidence for the confirmed explanation".into(),
             Step::AlternativeOpen => "settle the open alternative, by ruling it out with its \
                                       evidence or keeping it with a reason"

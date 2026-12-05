@@ -23,7 +23,10 @@
 //!   about an effect too small to measure;
 //! - a hedge warns only when a current assessment supports what the answer
 //!   affirms (or, for an answer that affirms nothing, a rival it keeps open)
-//!   and nothing recorded argues against it ([`Footing::unhedged`]).
+//!   and nothing recorded argues against it ([`Footing::unhedged`]), or
+//!   everything recorded against it is an assessment that newer evidence
+//!   answered, which the warning names and asks about without dismissing it
+//!   ([`Footing::rests_on_answered`], bn-ohe6).
 
 use std::collections::BTreeSet;
 
@@ -226,10 +229,41 @@ pub struct Footing {
     /// Current assessments that support what the answer affirms.
     pub support: Vec<Id>,
     /// Records against the answer: its named contradictions, current
-    /// assessments that contradict what it affirms or support a rival.
+    /// assessments that contradict what it affirms or support a rival it
+    /// keeps open, or support a rival it rules out that no current
+    /// assessment contradicts (bn-ohe6).
     pub contrary: Vec<Id>,
     /// Open objections to it.
     pub objections: Vec<Id>,
+    /// Current assessments against the answer, or for a rival it rules
+    /// out, that a later assessment of the same hypothesis answers the other
+    /// way on newer evidence, and that the answer does not name as a
+    /// contradiction (bn-ohe6): each may no longer stand. Never dismissed:
+    /// one that is in `contrary` stays there.
+    pub answered: Vec<Answered>,
+}
+
+/// A current assessment that a later one answered (bn-ohe6): `by` are
+/// current assessments of the same hypothesis with the opposite relation
+/// (supports against contradicts) that weigh newer evidence: evidence from a
+/// source acquired after every source of the assessment's own evidence, or
+/// the assessment's own evidence weighed again later.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Answered {
+    pub assessment: Id,
+    /// Its subject.
+    pub hypothesis: Id,
+    /// Its relation: contradicts (on what the answer affirms) or supports
+    /// (on a rival).
+    pub relation: String,
+    /// The evidence it cites.
+    pub evidence: Vec<Id>,
+    /// The later assessments that answer it, in record order.
+    pub by: Vec<Id>,
+    /// It counts against the answer (it is in [`Footing::contrary`]). Support
+    /// for a rival the answer rules out on a current contradicting
+    /// assessment does not: the answer has weighed it.
+    pub counts: bool,
 }
 
 impl Footing {
@@ -240,6 +274,33 @@ impl Footing {
             && !self.affirmed.is_empty()
             && self.contrary.is_empty()
             && self.objections.is_empty()
+    }
+
+    /// Evidence for the answer, and everything recorded against it is an
+    /// assessment a later one answered (bn-ohe6): the hedge rests on records
+    /// that may no longer stand. They still count against the answer until
+    /// someone supersedes them or names them as a contradiction.
+    pub fn rests_on_answered(&self) -> bool {
+        !self.support.is_empty()
+            && !self.affirmed.is_empty()
+            && !self.contrary.is_empty()
+            && self.objections.is_empty()
+            && self
+                .contrary
+                .iter()
+                .all(|id| self.answered_one(*id).is_some())
+    }
+
+    /// A hedge warns: [`Self::unhedged`] or [`Self::rests_on_answered`].
+    pub fn warns(&self) -> bool {
+        self.unhedged() || self.rests_on_answered()
+    }
+
+    /// The answered record behind `assessment`, when it is one.
+    pub fn answered_one(&self, assessment: Id) -> Option<&Answered> {
+        self.answered
+            .iter()
+            .find(|answered| answered.assessment == assessment)
     }
 }
 
@@ -259,6 +320,65 @@ fn named(body: &Value, field: &str, key: Option<&str>) -> Vec<Id> {
         .collect()
 }
 
+/// One current assessment of the case, as the footing reads it.
+struct Weighed {
+    id: Id,
+    subject: Id,
+    relation: String,
+    evidence: Vec<Id>,
+    /// The journal sequence of its first revision.
+    first: u64,
+}
+
+/// The journal sequence of a record's first revision.
+fn first_sequence(state: &State, id: Id) -> Option<u64> {
+    let first = state.history(id).next().or_else(|| state.current(id))?;
+    Some(first.header.acceptance_sequence)
+}
+
+/// The latest first-revision sequence of the sources `evidence` traces to;
+/// `None` when none traces to a source (an assertion, say).
+fn newest_source(state: &State, evidence: &[Id]) -> Option<u64> {
+    evidence
+        .iter()
+        .filter_map(|id| state.current(*id))
+        .flat_map(|record| crate::origin_ops::acquisitions(state, record))
+        .filter_map(|source| first_sequence(state, source))
+        .max()
+}
+
+/// The current assessments that answer `weighed` (bn-ohe6): of the same
+/// subject, with the opposite relation, weighing newer evidence than it
+/// does: evidence from a source acquired after every source of its evidence
+/// (whenever the assessment was recorded: close5 1204 r0011 recorded both in
+/// one batch), or its own evidence weighed again in a later record.
+fn answered_by(state: &State, weighed: &Weighed, all: &[Weighed]) -> Vec<Id> {
+    let opposite = match weighed.relation.as_str() {
+        "supports" => "contradicts",
+        "contradicts" => "supports",
+        _ => return Vec::new(),
+    };
+    let own = newest_source(state, &weighed.evidence);
+    all.iter()
+        .filter(|later| {
+            later.subject == weighed.subject
+                && later.relation == opposite
+                && ((later.first > weighed.first
+                    && later
+                        .evidence
+                        .iter()
+                        .any(|cited| weighed.evidence.contains(cited)))
+                    || own.is_some_and(|own| {
+                        later.evidence.iter().any(|cited| {
+                            newest_source(state, std::slice::from_ref(cited))
+                                .is_some_and(|newer| newer > own)
+                        })
+                    }))
+        })
+        .map(|later| later.id)
+        .collect()
+}
+
 /// The footing of a conclusion `body` in `case`; `conclusion` is its ID once
 /// recorded, for its open objections.
 ///
@@ -266,23 +386,42 @@ fn named(body: &Value, field: &str, key: Option<&str>) -> Vec<Id> {
 /// factors. An answer that affirms none affirms the rivals it keeps open that
 /// a current assessment supports. The rest of the rivals it keeps open, and
 /// those it rules out, are its rivals. Against it: a contradiction it names;
-/// a current assessment that contradicts what it affirms or supports a
-/// rival; and two or more supported rivals kept open with none affirmed,
-/// since the evidence then leaves a choice between them.
+/// a current assessment that contradicts what it affirms, supports a rival
+/// it keeps open, or supports a rival it rules out that no current
+/// assessment contradicts (bn-ohe6: one that some current assessment
+/// contradicts, the answer has weighed); and two or more supported rivals
+/// kept open with none affirmed, since the evidence then leaves a choice
+/// between them. Each assessment against the answer or for a rival that a
+/// later one answered is listed in [`Footing::answered`].
 pub fn footing(state: &State, case: Id, body: &Value, conclusion: Option<Id>) -> Footing {
-    let assessments: Vec<(Id, Id, String)> = state
+    let weighed: Vec<Weighed> = state
         .records_of_kind(Kind::Assessment)
         .filter(|record| record.header.case_id == case && record.body["status"] == "current")
         .filter_map(|record| {
             let subject = crate::input::decode::<RevisionRef>(&record.body["subject_ref"]).ok()?;
             let relation = record.body["relation"].as_str()?.to_owned();
-            Some((record.header.id, subject.id, relation))
+            Some(Weighed {
+                id: record.header.id,
+                subject: subject.id,
+                relation,
+                evidence: named(&record.body, "evidence_refs", None),
+                first: first_sequence(state, record.header.id)?,
+            })
         })
+        .collect();
+    let assessments: Vec<(Id, Id, String)> = weighed
+        .iter()
+        .map(|item| (item.id, item.subject, item.relation.clone()))
         .collect();
     let supported = |hypothesis: &Id| {
         assessments
             .iter()
             .any(|(_, subject, relation)| subject == hypothesis && relation == "supports")
+    };
+    let contradicted = |hypothesis: &Id| {
+        assessments
+            .iter()
+            .any(|(_, subject, relation)| subject == hypothesis && relation == "contradicts")
     };
     let mut affirmed: BTreeSet<Id> = named(body, "confirmed_refs", None)
         .into_iter()
@@ -299,23 +438,61 @@ pub fn footing(state: &State, case: Id, body: &Value, conclusion: Option<Id>) ->
         }
     }
     footing.affirmed = affirmed.iter().copied().collect();
-    let rivals: BTreeSet<Id> = kept_open
+    let ruled_out: BTreeSet<Id> = named(body, "ruled_out_refs", None)
         .into_iter()
-        .chain(named(body, "ruled_out_refs", None))
         .filter(|hypothesis| !affirmed.contains(hypothesis))
         .collect();
-    footing
-        .contrary
-        .extend(named(body, "contradiction_refs", None));
-    for (id, subject, relation) in &assessments {
-        if affirmed.contains(subject) {
-            match relation.as_str() {
-                "supports" => footing.support.push(*id),
-                "contradicts" => footing.contrary.push(*id),
-                _ => {}
+    let rivals: BTreeSet<Id> = kept_open
+        .into_iter()
+        .filter(|hypothesis| !affirmed.contains(hypothesis))
+        .chain(ruled_out.iter().copied())
+        .collect();
+    let named_against = named(body, "contradiction_refs", None);
+    footing.contrary.extend(named_against.iter().copied());
+    for item in &weighed {
+        let (id, subject, relation) = (item.id, item.subject, item.relation.as_str());
+        let against = if affirmed.contains(&subject) {
+            match relation {
+                "supports" => {
+                    footing.support.push(id);
+                    false
+                }
+                "contradicts" => {
+                    footing.contrary.push(id);
+                    true
+                }
+                _ => false,
             }
-        } else if rivals.contains(subject) && relation == "supports" {
-            footing.contrary.push(*id);
+        } else if rivals.contains(&subject) && relation == "supports" {
+            // A rival the answer rules out with a current assessment that
+            // contradicts it: the answer has weighed this support (bn-ohe6).
+            if !(ruled_out.contains(&subject) && contradicted(&subject)) {
+                footing.contrary.push(id);
+            }
+            true
+        } else {
+            false
+        };
+        // An assessment the answer names as a contradiction, or whose
+        // evidence it names, is one it holds against itself: not asked about.
+        if against
+            && !named_against.contains(&id)
+            && !item
+                .evidence
+                .iter()
+                .any(|cited| named_against.contains(cited))
+        {
+            let by = answered_by(state, item, &weighed);
+            if !by.is_empty() {
+                footing.answered.push(Answered {
+                    assessment: id,
+                    hypothesis: subject,
+                    relation: relation.to_owned(),
+                    evidence: item.evidence.clone(),
+                    by,
+                    counts: footing.contrary.contains(&id),
+                });
+            }
         }
     }
     if let Some(conclusion) = conclusion {
@@ -363,7 +540,10 @@ pub struct Place<'a> {
 
 /// The family's warning for one sentence (bn-1s06, bn-2pad), or `None` when
 /// there is nothing to say: status words always; hedge words only when
-/// `unhedged` holds the footing, merged over the answers, that warns.
+/// `unhedged` holds the footing, merged over the answers, that warns
+/// ([`Footing::warns`]). A footing whose contrary records are all answered
+/// ones ([`Footing::rests_on_answered`]) gets the bn-ohe6 text, which asks
+/// whether they stand.
 pub fn message(
     at: &Place<'_>,
     found: &AnswerWords,
@@ -400,10 +580,60 @@ pub fn message(
                 at.limits
             ));
         }
+        Some(footing) if !footing.contrary.is_empty() => {
+            // bn-ohe6: everything against the answer is an assessment a later
+            // one answered. It still counts; the warning asks whether it
+            // stands.
+            let rests: Vec<String> = footing
+                .contrary
+                .iter()
+                .filter_map(|id| footing.answered_one(*id))
+                .take(3)
+                .map(|answered| {
+                    format!(
+                        "{} ({} {}), which {} answered later on newer evidence",
+                        answered.assessment,
+                        answered.relation,
+                        answered.hypothesis,
+                        ids_text(&answered.by)
+                    )
+                })
+                .collect();
+            let first = footing
+                .contrary
+                .iter()
+                .find_map(|id| footing.answered_one(*id));
+            let supersede = first.map_or_else(String::new, |answered| {
+                let mut argv = format!(
+                    "assessment supersede {} --relation RELATION",
+                    answered.assessment
+                );
+                for evidence in &answered.evidence {
+                    argv.push_str(&format!(" --evidence {evidence}"));
+                }
+                argv.push_str(" --reason TEXT");
+                argv
+            });
+            text.push_str(&format!(
+                " {} support{} {}, the explanation {} gives, and the hedge rests only on \
+                 records a later assessment answered: {}. If such a record no longer stands, \
+                 supersede it with the judgement that stands now ({supersede}) and state the \
+                 answer the evidence supports, with its limits {}; if it still stands, name it \
+                 against the answer ({}) and keep the hedge.",
+                ids_text(&footing.support),
+                if footing.support.len() == 1 { "s" } else { "" },
+                ids_text(&footing.affirmed),
+                at.answers,
+                rests.join("; "),
+                at.limits,
+                at.contradiction
+            ));
+        }
         Some(footing) => {
             text.push_str(&format!(
                 " {} support{} {}, the explanation {} gives, and nothing recorded argues against \
-                 it: no current assessment contradicts it or supports a rival, no contradiction is \
+                 it: no current assessment contradicts it or supports a rival it has not \
+                 ruled out on contrary evidence, no contradiction is \
                  named, and no objection is open. Either state the answer the evidence supports \
                  and put its limits {}, or record the evidence that justifies the hedge: an \
                  assessment that contradicts it or supports a rival (assessment add HYP_ID \
@@ -513,5 +743,48 @@ mod tests {
         assert!(text.contains("Either state the answer the evidence supports"));
         assert!(text.contains("record the evidence that justifies the hedge"));
         assert!(message(&at, found, "The cause is undetermined.", None).is_none());
+    }
+
+    #[test]
+    fn a_hedge_on_answered_records_names_them_and_both_routes() {
+        let found = &find("The cause is not established.")[0];
+        let at = Place {
+            place: "the statement",
+            status_note: "",
+            answers: "concl-1",
+            limits: "as caveats",
+            contradiction: "conclusion amend concl-1 --contradiction ID --reason TEXT",
+        };
+        let old: Id = "assess-275".parse().unwrap();
+        let footing = Footing {
+            affirmed: vec!["hyp-129".parse().unwrap()],
+            support: vec!["assess-1gm".parse().unwrap()],
+            contrary: vec![old],
+            answered: vec![Answered {
+                assessment: old,
+                hypothesis: "hyp-129".parse().unwrap(),
+                relation: "contradicts".into(),
+                evidence: vec!["obs-1bz".parse().unwrap()],
+                by: vec!["assess-1gm".parse().unwrap()],
+                counts: true,
+            }],
+            ..Footing::default()
+        };
+        assert!(!footing.unhedged());
+        assert!(footing.rests_on_answered() && footing.warns());
+        let text = message(&at, found, "The cause is not established.", Some(&footing)).unwrap();
+        assert!(text.contains(
+            "the hedge rests only on records a later assessment answered: assess-275 (contradicts \
+             hyp-129), which assess-1gm answered later on newer evidence"
+        ));
+        assert!(text.contains(
+            "assessment supersede assess-275 --relation RELATION --evidence obs-1bz --reason TEXT"
+        ));
+        assert!(text.contains("conclusion amend concl-1 --contradiction ID --reason TEXT"));
+
+        // A contrary record that nothing answered keeps the hedge quiet.
+        let mut held = footing.clone();
+        held.contrary.push("assess-9zz".parse().unwrap());
+        assert!(!held.warns());
     }
 }

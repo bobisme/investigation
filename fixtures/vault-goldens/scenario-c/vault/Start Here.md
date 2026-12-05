@@ -1,5 +1,5 @@
 ---
-inv_generation: "gen_6a64c5dbc5410df5ecc9433c55aedb94cb5ec5d40d14dfefa9a1f9c8ae04bc2a"
+inv_generation: "gen_537f296a250e301a84d27e9274d8411609f8734199b4275e1048660cfe07930f"
 ---
 # Start Here
 
@@ -14,7 +14,7 @@ This vault is a read-only view of the Investigation workspace that contains it. 
 
 ## Projection health
 
-- Generation: `gen_6a64c5dbc5410df5ecc9433c55aedb94cb5ec5d40d14dfefa9a1f9c8ae04bc2a` (the `inv_generation` property of this note)
+- Generation: `gen_537f296a250e301a84d27e9274d8411609f8734199b4275e1048660cfe07930f` (the `inv_generation` property of this note)
 - State: complete. A render publishes this note after every case note, so the notes it links to reflect the case heads listed below.
 - Drift: none identified when this note was written.
 - Each case note names the case head its exact content was rendered at, in `inv_render_sequence` and `inv_snapshot`. A render rewrites only the notes whose content changed, so a note that later commits left unchanged keeps an older sequence than its case's below. While a render runs, notes can briefly mix generations; once it completes, every note is one that render confirmed.
@@ -41,23 +41,23 @@ Run the commands listed under each case in a terminal, in the workspace folder (
 
 One case.
 
-- [[Cases/case-3nl/Overview|Queue architecture choice]]
-  - Case ID: `case-3nl`
-  - Last committed snapshot: sequence 46, head `sha256:f40a4de563321b39928d093b2060759bc0a88e634dc82704e19f64889808f3fa`
-  - Current answer: [[Cases/case-3nl/Decisions/dec-2ce|Chosen option: Retain database-backed queue (do-nothing baseline)]], effective `proposed`
+- [[Cases/case-k3c/Overview|Queue architecture choice]]
+  - Case ID: `case-k3c`
+  - Last committed snapshot: sequence 46, head `sha256:20c1327733d09cdfbd028a6a4e95dbc01013ca05df93f87d8d4de81c4ded4cf8`
+  - Current answer: [[Cases/case-k3c/Decisions/dec-1hw|Chosen option: Retain database-backed queue (do-nothing baseline)]], effective `proposed`
   - Case freshness: `stale`
   - Focus: evaluation
   - Pending questions (2):
-    - [[Cases/case-3nl/Questions/q-2w3|Which queue design should the application use?]]: `open`
-    - [[Cases/case-3nl/Questions/q-36x|How fast do the alternatives recover under the trial's failure model?]]: `open`
+    - [[Cases/case-k3c/Questions/q-33g|Which queue design should the application use?]]: `open`
+    - [[Cases/case-k3c/Questions/q-327|How fast do the alternatives recover under the trial's failure model?]]: `open`
   - Outstanding reviews (3):
-    - [[Cases/case-3nl/Reviews/rev-39t|Inspect the synthetic recovery evidence and unresolved constraints]]: review is `stale`
-    - [[Cases/case-3nl/Reviews/rev-dv6|Inspect the synthetic recovery evidence and unresolved constraints]]: review is `stale`
-    - [[Cases/case-3nl/Reviews/rev-bnq|Read each audit finding against the accepted decision's comparisons and conditions.]]: review is `stale`
+    - [[Cases/case-k3c/Reviews/rev-po4|Inspect the synthetic recovery evidence and unresolved constraints]]: review is `stale`
+    - [[Cases/case-k3c/Reviews/rev-31q|Inspect the synthetic recovery evidence and unresolved constraints]]: review is `stale`
+    - [[Cases/case-k3c/Reviews/rev-21q|Read each audit finding against the accepted decision's comparisons and conditions.]]: review is `stale`
   - Unresolved blindspot reviews (1):
-    - [[Cases/case-3nl/Reviews/rev-bnq|Read each audit finding against the accepted decision's comparisons and conditions.]]: verdict `gaps_identified`, freshness `stale`
+    - [[Cases/case-k3c/Reviews/rev-21q|Read each audit finding against the accepted decision's comparisons and conditions.]]: verdict `gaps_identified`, freshness `stale`
   - Retrospectives (1):
-    - [[Cases/case-3nl/Retrospectives/retro-3s7|Retrospective at sequence 45]]: freshness `current`
+    - [[Cases/case-k3c/Retrospectives/retro-3tm|Retrospective at sequence 45]]: freshness `current`
   - Resume:
-    - `investigation --case case-3nl brief --format json`
-    - `investigation --case case-3nl gaps list --format json`
+    - `investigation --case case-k3c brief --format json`
+    - `investigation --case case-k3c gaps list --format json`

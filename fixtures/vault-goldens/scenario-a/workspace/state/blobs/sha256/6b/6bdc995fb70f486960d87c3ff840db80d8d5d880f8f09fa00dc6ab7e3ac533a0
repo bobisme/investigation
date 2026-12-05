@@ -1,0 +1,1 @@
+{"schema_version": "inv.ingest.v1", "command_id": "capture-11", "actor": "agent:timeout-fixture", "case_id": "case-zrr", "source": {"title": "scheduler-only-test.json", "format": "application/json"}, "paths": ["scheduler-only-test.json"], "extract_text": true}

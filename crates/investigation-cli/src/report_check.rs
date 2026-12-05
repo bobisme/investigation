@@ -2474,10 +2474,22 @@ To say something else, change the case first (settle the objection, or amend or 
             };
             footing.support.retain(shown);
             footing.affirmed.retain(shown);
+            // An answered record is named only when every record its text
+            // names may be seen; otherwise it counts against the answer as
+            // any other (bn-ohe6).
+            footing.answered.retain(|answered| {
+                std::iter::once(&answered.assessment)
+                    .chain([&answered.hypothesis])
+                    .chain(&answered.by)
+                    .chain(&answered.evidence)
+                    .all(shown)
+            });
             footing
         })
         .collect();
-    let unhedged = (!footings.is_empty() && footings.iter().all(answer_hedge::Footing::unhedged))
+    // A footing that rests only on answered assessments warns too, naming
+    // them (bn-ohe6).
+    let unhedged = (!footings.is_empty() && footings.iter().all(answer_hedge::Footing::warns))
         .then(|| answer_hedge::Footing {
             affirmed: footings
                 .iter()
@@ -2486,6 +2498,14 @@ To say something else, change the case first (settle the objection, or amend or 
             support: footings
                 .iter()
                 .flat_map(|footing| footing.support.iter().copied())
+                .collect(),
+            contrary: footings
+                .iter()
+                .flat_map(|footing| footing.contrary.iter().copied())
+                .collect(),
+            answered: footings
+                .iter()
+                .flat_map(|footing| footing.answered.iter().cloned())
                 .collect(),
             ..answer_hedge::Footing::default()
         });

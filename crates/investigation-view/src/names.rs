@@ -31,6 +31,7 @@ pub(crate) fn subjects(g: &Value) -> Vec<String> {
 /// measurement flags of `investigation_core::measurement_flags::flag_id`;
 /// a CLI test fails when the product emits a rule missing here.
 pub const WORDED_GAP_RULES: &[&str] = &[
+    "assessment.answered_later",
     "artifact.repeated_identical_bytes",
     "case.blockers_unchanged",
     "case.collection_without_consequence",
@@ -265,6 +266,11 @@ pub(crate) fn plain_gap(c: &Case, g: &Value) -> String {
         "case.preserve_declared_time_sensitive_source" => "The case says a source will not stay available. Retain it before it is lost.".into(),
         "case.ready_to_close_without_retrospective" => "The case is answered and every question is resolved, but no retrospective covers its work. Record what was tried and what is still unknown before closing.".into(),
         "case.answered_not_closed" => "The case is answered and every question is resolved, but it is not closed. Close it.".into(),
+        "assessment.answered_later" => format!(
+            "The assessment {} weighs against the answer {}, and a later assessment weighs newer evidence the other way. Is it still current? Supersede it if it no longer stands, or name its evidence against the answer.",
+            names_of(c, &subj, &["assess-"]),
+            names_of(c, &subj, &["concl-"])
+        ),
         "conclusion.no_recorded_reasoning" => format!(
             "The conclusion {} confirms {}, which no assessment supports. Record why the evidence supports it.",
             names_of(c, &subj, &["concl-"]),
@@ -789,6 +795,7 @@ pub(crate) fn gap_heading(c: &Case, g: &Value) -> Option<String> {
             "Record a retrospective before closing".into()
         }
         "case.answered_not_closed" => "Close the answered case".into(),
+        "assessment.answered_later" => format!("Ask whether {} still stands", name(0)),
         "conclusion.no_recorded_reasoning" => {
             format!(
                 "Record the reasoning behind {}",

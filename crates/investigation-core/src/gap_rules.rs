@@ -43,7 +43,12 @@ use crate::{
 /// reports an option of an answered question that is still proposed and is
 /// not the one a live decision selects, so the options of a choice are
 /// disposed of as its rivals.
-pub const GAP_RULE_VERSION: &str = "slice-gaps.v7";
+/// v8 (bn-ohe6, ADR 0030 addendum): the finishing rule
+/// `assessment.answered_later` reports a current assessment against a live
+/// answer, or for its rival, that a later assessment of the same hypothesis
+/// answered the other way on newer evidence, while the answer does not name
+/// it as a contradiction: is it still current?
+pub const GAP_RULE_VERSION: &str = "slice-gaps.v8";
 
 /// The finishing rules (bn-2p6n, ADR 0031), in the order of the work:
 /// [`crate::finishing`] derives each step and emits these gaps for the steps
@@ -52,6 +57,7 @@ pub const GAP_RULE_VERSION: &str = "slice-gaps.v7";
 /// after every other gap.
 pub const FINISHING_RULES: &[&str] = &[
     "conclusion.no_recorded_reasoning",
+    "assessment.answered_later",
     "conclusion.rivals_unaddressed",
     "hypothesis.contradicted_still_live",
     "option.unaddressed",

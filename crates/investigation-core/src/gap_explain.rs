@@ -46,6 +46,19 @@ const RULES: &[RuleSpec] = &[
         persistence: "Stops when a consequence is recorded at or after the last counted transaction (a discriminating Assessment, a known Comparison outcome, any Conclusion or Decision, a Hypothesis rejected or retired, an Option ruled out, withdrawn or superseded, or an Assumption assessed), or when the case is paused, closed or has every Question resolved.",
     },
     RuleSpec {
+        rule_id: "assessment.answered_later",
+        subject_kinds: &[Kind::Assessment],
+        status: GapStatus::ReadyToAnalyze,
+        condition: "The case is not closed and records a live Conclusion (candidate, review_ready or validated). A current Assessment contradicts a Hypothesis the Conclusion affirms (confirmed_refs or causal_factors; with none, the one supported Hypothesis it keeps open), or supports a rival it keeps open (support for a rival it rules out is not reported: an Assessment that contradicts that rival exists, so the answer has weighed it); another current Assessment of the same Hypothesis has the opposite relation (supports against contradicts) and weighs newer evidence: an Observation whose source was acquired after every source of the first one's evidence, or, recorded after it, the first one's own evidence; and the Conclusion's contradiction_refs name neither the Assessment nor its evidence. One gap per Assessment. No text is read and nothing is dismissed: the Assessment still counts against the answer. A finishing rule (ADR 0031, ADR 0030 addendum, bn-ohe6).",
+        inspected_fields: &[
+            "confirmed_refs, causal_factors, kept_open, ruled_out_refs and contradiction_refs of the Conclusion",
+            "status, subject_ref, relation and evidence_refs of each Assessment, and the sequence of its first revision",
+            "the sources each cited Observation's basis Artifact traces to, and the sequence of each source's first revision",
+        ],
+        suggested_operation: Some("assessment.supersede"),
+        persistence: "Stops when the Assessment is superseded or retracted, the later ones are, the Conclusion names it or its evidence in contradiction_refs, the Conclusion no longer affirms or names the Hypothesis as it did, no live Conclusion remains, or the case closes.",
+    },
+    RuleSpec {
         rule_id: "case.answered_not_closed",
         subject_kinds: &[Kind::Case],
         status: GapStatus::ReadyToAnalyze,
