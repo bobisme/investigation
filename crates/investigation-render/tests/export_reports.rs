@@ -325,8 +325,8 @@ fn assert_shape(plan: &ExportPlan, label: &str) {
     assert_eq!(
         plan.manifest().versions.renderer,
         match plan.kind().name {
-            "case-report" => "inv.export.case-report.v26",
-            _ => "inv.export.analysis-report.v19",
+            "case-report" => "inv.export.case-report.v27",
+            _ => "inv.export.analysis-report.v20",
         }
     );
     // Confidence and likelihood never share a line, let alone a sentence.
@@ -581,7 +581,13 @@ fn scenario_a_case_report_contains_every_required_element() {
         .unwrap()
         .1;
     // The status line, then the case's framing; the mode is in the appendix.
-    assert!(main.contains("\n**Final.** Closed as answered on 2026-12-05.\n"));
+    // The case is closed, but Answer 2 is not validated, so it is not final
+    // as `report draft` reads it (bn-i2dd).
+    assert!(main.contains(
+        "\n**Draft.** Closed as answered on 2026-12-05, but not final: Answer 2 is not \
+         validated.\n"
+    ));
+    assert!(!main.contains("**Final.**"));
     assert!(
         main.contains("- Reopen condition: A comparable scheduler-only toggle changes the result.")
     );

@@ -105,9 +105,11 @@ are listed only in this command's output, never in the export.
 disclosure still follows today's classifications.
 
 A case-report, analysis-report or decision-record opens with its status: a
-closed case reads Final, any other Draft with the steps that stand
-between it and a final answer, the steps `next` names, and the output's
-first lines repeat it. --require-final refuses a case that is not closed
+closed case reads Final when each answer is validated and current with no
+open objection and the submitted report is not a Draft (else Draft, with
+why); any other case reads Draft with the steps that stand between it and a
+final answer, the steps `next` names, and the output's first lines repeat
+it. --require-final refuses a case that is not final
 and lists those steps instead of writing anything.
 
 Record IDs are short and carry no time, but they are the case's own, and a
@@ -286,7 +288,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     let plan = plan_export_remap(spec, &snapshot, audience, &retained, args.remap_ids)
         .map_err(plan_failure)?;
     let banner = status_lines(&plan);
-    if args.require_final && !closed(&snapshot, case) {
+    if args.require_final && !final_(&plan, &snapshot, case) {
         let routes = review_routes(&snapshot, &prefix, case);
         return Err(not_final("export", &banner, &routes).with_argv(retry.clone()));
     }
@@ -365,7 +367,8 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     if let Some(status) = banner.first() {
         let _ = write!(text, "\n{}", status.trim_end_matches(':'));
         if let Some(next) = banner.iter().find(|line| line.starts_with("Next step: ")) {
-            let _ = write!(text, "; {next}");
+            let joint = if status.ends_with('.') { " " } else { "; " };
+            let _ = write!(text, "{joint}{next}");
         }
     }
     if plan.identifiers().mode() == IdentifierMode::Remapped {
@@ -435,7 +438,22 @@ pub(crate) fn plan_failure(error: ExportError) -> Failure {
     }
 }
 
-/// Whether the pinned case is closed, so a report of it reads Final.
+/// Whether a report of the pinned case reads Final: the status the kind
+/// worded (bn-i2dd: a closed case whose answer is not validated and current,
+/// or whose submitted report is a Draft, reads Draft), else whether the case
+/// is closed, for a kind without a status.
+pub(crate) fn final_(
+    plan: &ExportPlan,
+    snapshot: &ExportSnapshot,
+    case: investigation_core::identity::Id,
+) -> bool {
+    plan.status().map_or_else(
+        || closed(snapshot, case),
+        |status| status.state == investigation_render::export::ReportState::Final,
+    )
+}
+
+/// Whether the pinned case is closed.
 pub(crate) fn closed(snapshot: &ExportSnapshot, case: investigation_core::identity::Id) -> bool {
     snapshot
         .case()
@@ -472,12 +490,12 @@ pub(crate) fn review_routes(
         .collect()
 }
 
-/// `--require-final` on a case that is not closed: the draft banner's
+/// `--require-final` on a case that is not final: the draft banner's
 /// steps, then how the answer can be reviewed (`routes`).
 /// `noun` is what would be a draft: "export", or "report" for `report`.
 pub(crate) fn not_final(noun: &str, banner: &[String], routes: &[Value]) -> Failure {
     let mut message = format!(
-        "The case is not closed, so the {noun} would be a draft, and --require-final \
+        "The case is not final, so the {noun} would be a draft, and --require-final \
          asks for a final one. Nothing was written."
     );
     for line in banner {

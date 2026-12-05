@@ -569,7 +569,7 @@ fn require_final_refuses_a_draft_and_writes_nothing() {
         }
         assert!(
             stderr.starts_with(
-                "--require-final: The case is not closed, so the export would be a draft, and \
+                "--require-final: The case is not final, so the export would be a draft, and \
                  --require-final asks for a final one. Nothing was written.\nDraft"
             ) && stderr.contains(" 5 steps stand between this and a final "),
             "{stderr}"
@@ -1051,4 +1051,100 @@ fn report_draft_and_check_name_the_finishing_steps_until_the_case_is_closed() {
     assert!(!passed.contains("finishing step"), "{passed}");
     let checked = json_of(cwd, "casework", &["report", "check", "draft-2.md"]);
     assert!(checked.get("finishing").is_none(), "{checked}");
+
+    closed_export_headline_follows_the_report_and_the_draft(cwd, &case, &id("c1"));
+}
+
+/// The export headline of a closed case (bn-i2dd).
+fn headline(cwd: &Path, out: &str) -> (String, String) {
+    let (report, stdout) = export(cwd, "casework", "case-report", "internal", out);
+    let line = stdout.lines().nth(2).unwrap_or_default().to_owned();
+    let status = report.lines().nth(2).unwrap_or_default().to_owned();
+    (line, status)
+}
+
+/// bn-i2dd: a closed case reads "Final." only as `report draft` reads it
+/// and never contradicts a submitted Draft report. Closed and final, it is
+/// unchanged; with a Draft report submitted, the headline says Draft and
+/// names it; with an open objection to the answer, it says why it is not
+/// final, as `report draft` does, and `--require-final` refuses it.
+fn closed_export_headline_follows_the_report_and_the_draft(cwd: &Path, case: &str, c1: &str) {
+    let (line, status) = headline(cwd, "closed-final");
+    assert!(line.starts_with("Final. Closed as answered on "), "{line}");
+    assert!(
+        status.starts_with("**Final.** Closed as answered on "),
+        "{status}"
+    );
+
+    let submitted = json_of(cwd, "casework", &["report", "submit", "draft-2.md"]);
+    let report = submitted["report"]["id"].as_str().unwrap().to_owned();
+    let (line, status) = headline(cwd, "closed-draft-report");
+    assert!(line.starts_with("Draft. Closed as answered on "), "{line}");
+    assert!(
+        line.contains(&format!(
+            ". The submitted report `{report}` is a Draft; nothing else stands between this \
+             and a final answer. Next step: `investigation --case {case} report draft` gives \
+             the status line of a Final report."
+        )),
+        "{line}"
+    );
+    assert!(
+        status.starts_with("**Draft.** Closed as answered on "),
+        "{status}"
+    );
+
+    let objection = json_of(
+        cwd,
+        "casework",
+        &[
+            "objection",
+            "raise",
+            c1,
+            "One log of one job does not show the wait holds every time",
+            "--scope",
+            "The whole conclusion",
+            "--severity",
+            "material",
+            "--would-settle",
+            "A second log of the same job",
+        ],
+    );
+    let objection = objection["created"][0]["id"].as_str().unwrap().to_owned();
+    let (line, status) = headline(cwd, "closed-objection");
+    assert!(
+        line.contains(&format!(
+            ", but not final: the answer has an open objection (`{objection}`). The submitted \
+             report `{report}` is a Draft. Next step: `investigation --case {case} next`"
+        )),
+        "{line}"
+    );
+    assert!(!line.contains("Final."), "{line}");
+    assert!(
+        status.starts_with("**Draft.** Closed as answered on "),
+        "{status}"
+    );
+    let draft = text(cwd, "casework", &["report", "draft"]);
+    assert!(
+        draft.contains(&format!(
+            "Not final: `{c1}` has an open objection (`{objection}`)."
+        )),
+        "{draft}"
+    );
+    let words = args(
+        "casework",
+        &[
+            "export",
+            "--kind",
+            "case-report",
+            "--audience",
+            "internal",
+            "--require-final",
+            "--out",
+            "refused-closed",
+        ],
+    );
+    let (code, stdout, stderr) = run(cwd, &words, None);
+    assert_eq!(code, 5, "{stdout}\n{stderr}");
+    assert!(stderr.contains("The case is not final"), "{stderr}");
+    assert!(!cwd.join("refused-closed").exists(), "nothing is written");
 }

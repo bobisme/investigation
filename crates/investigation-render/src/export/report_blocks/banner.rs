@@ -11,6 +11,7 @@
 use super::plain::{capital, listed};
 use super::*;
 use crate::export::{ReportState, ReportStatus};
+use investigation_core::final_status::{self, FinalBlocker};
 use investigation_core::finishing::{FinishingStatus, FinishingStep, FinishingStepKind as Step};
 use investigation_view::vocab::{self, Of};
 
@@ -121,6 +122,153 @@ impl<'a> Report<'_, 'a> {
             lead: lead.to_owned(),
             rest,
             steps: lines,
+            next_step: Some(next_step),
+        }
+    }
+
+    /// What stands between a closed case and "Final.", as `report draft`
+    /// and `report check` read it (ADR 0035 item 4; bn-i2dd): each shown
+    /// current conclusion that has an open objection, needs review or is
+    /// not validated.
+    ///
+    /// A case closed without an answer (inconclusive, abandoned or
+    /// superseded) claims none, so an unvalidated conclusion does not keep
+    /// it from "Final." with that outcome (ADR 0028 item 8).
+    fn closed_blockers(&self) -> Vec<FinalBlocker> {
+        let case = self.input.case.case_id();
+        let unanswered = self.case_record().is_some_and(|record| {
+            matches!(
+                text_at(&record.body, "closure_outcome")
+                    .map(wire)
+                    .as_deref(),
+                Some("inconclusive" | "abandoned" | "superseded")
+            )
+        });
+        if unanswered {
+            return Vec::new();
+        }
+        let conclusions = final_status::current_conclusions(self.state(), case, |record| {
+            self.shown(record.header.id).is_some()
+        });
+        final_status::final_blockers(self.state(), case, &conclusions)
+            .into_iter()
+            .filter(|blocker| *blocker != FinalBlocker::NotClosed)
+            .collect()
+    }
+
+    /// The submitted report for this export's audience, when it is shown:
+    /// the latest current one.
+    fn submitted_report(&self) -> Option<&'a Record> {
+        self.records(&[Kind::Report])
+            .into_iter()
+            .filter(|report| {
+                text_at(&report.body, "audience") == Some(self.input.audience.as_str())
+            })
+            .max_by_key(|report| report.header.acceptance_sequence)
+    }
+
+    /// Whether a closed case's report opens with "Final.": nothing stands
+    /// in the way and the submitted report, if any, is not a Draft.
+    pub(super) fn closed_final(&self) -> bool {
+        self.closed_blockers().is_empty()
+            && self
+                .submitted_report()
+                .is_none_or(|report| text_at(&report.body, "stance") != Some("draft"))
+    }
+
+    /// The status of a closed case that is not final (bn-i2dd): "Draft.",
+    /// how and when it closed, and why it is not final, so it never says
+    /// "Final." while `report draft` or the submitted report says Draft.
+    /// `how` is "Closed as answered on DAY".
+    pub(super) fn closed_status(&self, how: &str) -> ReportStatus {
+        let case = self.input.case.case_id();
+        let mut reasons: Vec<String> = Vec::new();
+        for blocker in self.closed_blockers() {
+            reasons.push(match blocker {
+                FinalBlocker::Objection {
+                    conclusion,
+                    objections,
+                } => {
+                    let shown: Vec<String> = objections
+                        .iter()
+                        .filter(|id| self.shown(**id).is_some())
+                        .map(|id| code(&id.to_string()))
+                        .collect();
+                    let count = objections.len();
+                    let what = if count == 1 {
+                        "an open objection".to_owned()
+                    } else {
+                        format!("{count} open objections")
+                    };
+                    let ids = if shown.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" ({})", shown.join(", "))
+                    };
+                    format!("{} has {what}{ids}", self.banner_name(conclusion))
+                }
+                FinalBlocker::NeedsReview(conclusion) => {
+                    let name = self.banner_name(conclusion);
+                    match self
+                        .shown(conclusion)
+                        .and_then(|record| self.stale_cause(record))
+                    {
+                        Some(cause) => format!("{name} needs review: {cause}"),
+                        None => format!("{name} needs review"),
+                    }
+                }
+                FinalBlocker::NotValidated { conclusion, .. } => {
+                    format!("{} is not validated", self.banner_name(conclusion))
+                }
+                FinalBlocker::NotClosed => continue,
+            });
+        }
+        let report = self
+            .submitted_report()
+            .map(|report| (report.header.id, text_at(&report.body, "stance")));
+        let rest = if reasons.is_empty() {
+            match report {
+                Some((id, _)) => format!(
+                    "{how}. The submitted report {} is a Draft; nothing else stands between \
+                     this and a final answer.",
+                    code(&id.to_string())
+                ),
+                None => format!("{how}."),
+            }
+        } else {
+            let mut rest = format!("{how}, but not final: {}.", reasons.join("; "));
+            match report {
+                Some((id, Some("draft"))) => {
+                    let _ = write!(
+                        rest,
+                        " The submitted report {} is a Draft.",
+                        code(&id.to_string())
+                    );
+                }
+                Some((id, Some("final"))) => {
+                    let _ = write!(
+                        rest,
+                        " The submitted report {} says Final; it was checked before this.",
+                        code(&id.to_string())
+                    );
+                }
+                _ => {}
+            }
+            rest
+        };
+        let next_step = if reasons.is_empty() {
+            format!(
+                "Next step: `investigation --case {case} report draft` gives the status line \
+                 of a Final report."
+            )
+        } else {
+            format!("Next step: `investigation --case {case} next` names what can be done now.")
+        };
+        ReportStatus {
+            state: ReportState::Draft,
+            lead: "Draft.".to_owned(),
+            rest,
+            steps: Vec::new(),
             next_step: Some(next_step),
         }
     }

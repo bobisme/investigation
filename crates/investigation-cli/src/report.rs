@@ -34,7 +34,7 @@ use serde_json::{Value, json};
 use crate::{
     Format, Global, Output,
     export::{
-        AudienceArg, closed, not_final, plan_failure, refuse_workspace_internals, required_digests,
+        AudienceArg, final_, not_final, plan_failure, refuse_workspace_internals, required_digests,
         review_routes, status_lines,
     },
     selection::{select_case, workspace_argv},
@@ -86,7 +86,7 @@ pub(crate) struct Args {
     /// Who the report is for; public remaps IDs, as export does.
     #[arg(long, value_enum, value_name = "AUDIENCE", default_value = "internal")]
     audience: AudienceArg,
-    /// Fail with the steps left instead of printing a draft: the case must be closed.
+    /// Fail with the steps left instead of printing a draft: the case must be final.
     #[arg(long)]
     require_final: bool,
     /// Leave out the appendix of records and verification.
@@ -112,9 +112,11 @@ case-report otherwise, such as for an explanation tested by runs. The chosen
 kind and why are named on stderr; --kind case, analysis or decision chooses
 one.
 
-A closed case reads Final. Any other case is a draft: the report opens with
-the steps that stand between it and a final answer, and text output repeats
-them on stderr, with the review routes when the answer still needs a review.
+A closed case reads Final when each answer is validated and current with no
+open objection and the submitted report is not a Draft; a closed case that
+is not says why. Any other case is a draft: the report opens with the steps
+that stand between it and a final answer, and text output repeats them on
+stderr, with the review routes when the answer still needs a review.
 --require-final refuses a draft, as export --require-final does, and prints
 nothing else.
 
@@ -259,7 +261,7 @@ pub(crate) fn run(
     let plan =
         plan_export_remap(spec, &snapshot, audience, &retained, false).map_err(plan_failure)?;
     let banner = status_lines(&plan);
-    let draft = !closed(&snapshot, case);
+    let draft = !final_(&plan, &snapshot, case);
     let routes = if draft {
         review_routes(&snapshot, &prefix, case)
     } else {

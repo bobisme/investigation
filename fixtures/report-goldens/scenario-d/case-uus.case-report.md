@@ -1,6 +1,8 @@
 # What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…
 
-**Final.** Closed as answered on 2026-12-05.
+**Draft.** Closed as answered on 2026-12-05, but not final: Answer 2 is not validated.
+
+Next step: `investigation --case case-uus next` names what can be done now.
 
 ## Answer 1
 
@@ -117,7 +119,7 @@ row 5  Idle session timeout ......................... 30 seconds
 
 ## Appendix: records and verification
 
-- Case `case-uus`, snapshot 52, head `sha256:04e978a22658ac436005215daf5ee84df8028a24562359e52a1207d5ec0caf92`. Rendered as `case-report` by `inv.export.case-report.v26` from this snapshot alone, with no model call.
+- Case `case-uus`, snapshot 52, head `sha256:04e978a22658ac436005215daf5ee84df8028a24562359e52a1207d5ec0caf92`. Rendered as `case-report` by `inv.export.case-report.v27` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-uus` revision 2, status `closed`, outcome `answered`, mode `explore`.
   - Closure reason: The sources answer the question for the named build within their stated limits.

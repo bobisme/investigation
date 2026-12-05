@@ -32,7 +32,7 @@ Options:
           [possible values: public, internal, restricted]
 
       --require-final
-          Fail with the steps left instead of printing a draft: the case must be closed
+          Fail with the steps left instead of printing a draft: the case must be final
 
       --no-appendix
           Leave out the appendix of records and verification
@@ -71,9 +71,11 @@ case-report otherwise, such as for an explanation tested by runs. The chosen
 kind and why are named on stderr; --kind case, analysis or decision chooses
 one.
 
-A closed case reads Final. Any other case is a draft: the report opens with
-the steps that stand between it and a final answer, and text output repeats
-them on stderr, with the review routes when the answer still needs a review.
+A closed case reads Final when each answer is validated and current with no
+open objection and the submitted report is not a Draft; a closed case that
+is not says why. Any other case is a draft: the report opens with the steps
+that stand between it and a final answer, and text output repeats them on
+stderr, with the review routes when the answer still needs a review.
 --require-final refuses a draft, as export --require-final does, and prints
 nothing else.
 

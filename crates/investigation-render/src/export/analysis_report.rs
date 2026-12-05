@@ -93,7 +93,13 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// excerpt of at most 4 lines.
 /// v19 (bn-2elb): each file under a source in the appendix names its role and
 /// says what it is, as `case-report.v26`.
-pub const VERSION: &str = "inv.export.analysis-report.v19";
+/// v20 (bn-i2dd): a closed case reads "**Final.**" only when each shown
+/// current conclusion is validated and current with no open objection (as
+/// `report draft` reads it) and the submitted report for the audience is not
+/// a Draft; else "**Draft.** Closed as OUTCOME on DAY, but not final: …",
+/// naming the submitted report, then "Next step:". A case closed
+/// inconclusive, abandoned or superseded still reads Final.
+pub const VERSION: &str = "inv.export.analysis-report.v20";
 
 /// The report's file name.
 pub const FILE: &str = "analysis-report.md";

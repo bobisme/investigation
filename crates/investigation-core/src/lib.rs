@@ -31,6 +31,7 @@ pub mod evidence_reuse;
 pub mod explain;
 mod explain_ops;
 pub mod external_ref;
+pub mod final_status;
 pub mod finishing;
 pub mod freshness;
 pub mod gap_explain;

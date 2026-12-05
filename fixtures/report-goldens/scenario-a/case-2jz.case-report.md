@@ -1,6 +1,8 @@
 # Why does the synthetic lookup stall?
 
-**Final.** Closed as answered on 2026-12-05.
+**Draft.** Closed as answered on 2026-12-05, but not final: Answer 2 is not validated.
+
+Next step: `investigation --case case-2jz next` names what can be done now.
 
 ## Answer 1
 
@@ -82,7 +84,7 @@ Measured `0 count`. `scheduler-only-test.json` the whole file, no quote; selecto
 
 ## Appendix: records and verification
 
-- Case `case-2jz`, snapshot 30, head `sha256:61f80497fa3fb7b44fb9ee4e9b16cebcdd08239566251d118032f6a09b1cc05f`. Rendered as `case-report` by `inv.export.case-report.v26` from this snapshot alone, with no model call.
+- Case `case-2jz`, snapshot 30, head `sha256:61f80497fa3fb7b44fb9ee4e9b16cebcdd08239566251d118032f6a09b1cc05f`. Rendered as `case-report` by `inv.export.case-report.v27` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-2jz` revision 2, status `closed`, outcome `answered`, mode `explain`.
   - Closure reason: The synthetic fixture isolates the scoped mechanism.

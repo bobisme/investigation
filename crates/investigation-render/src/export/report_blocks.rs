@@ -153,6 +153,11 @@ pub(super) struct Report<'i, 'a> {
     /// [`BANNER_MARK`], once the body has labelled every answer and choice
     /// (bn-hs4l).
     banner_at: Option<String>,
+    /// How a closed case closed, "Closed as answered on DAY", when its
+    /// status is not "Final." (bn-i2dd): an answer is not validated and
+    /// current, or the submitted report is a Draft. Worded at
+    /// [`BANNER_MARK`] like the draft banner.
+    closed_how: Option<String>,
 }
 
 impl<'i, 'a> Report<'i, 'a> {
@@ -167,12 +172,16 @@ impl<'i, 'a> Report<'i, 'a> {
             findings: false,
             lone: BTreeSet::new(),
             banner_at: None,
+            closed_how: None,
         }
     }
 
     pub fn finish(mut self) -> String {
         if let Some(status) = self.banner_at.take() {
-            let banner = self.banner_status(&status);
+            let banner = match self.closed_how.take() {
+                Some(how) => self.closed_status(&how),
+                None => self.banner_status(&status),
+            };
             self.out = self
                 .out
                 .replacen(&format!("{BANNER_MARK}\n"), &banner.markdown(), 1);

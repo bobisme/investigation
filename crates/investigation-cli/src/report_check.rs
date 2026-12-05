@@ -43,10 +43,9 @@ use std::{
 use investigation_core::{
     classification::{AudiencePolicy, Classifier, Field},
     evidence::ArtifactBody,
-    freshness::{Freshness, FreshnessIndex},
     identity::{Id, Kind},
     prose::{code_ranges, inside, quoted_ranges, sentence_ends},
-    state::{Record, State},
+    state::Record,
     unequal_discount,
     wire::{Digest, ErrorCode, Failure},
 };
@@ -1119,67 +1118,10 @@ fn disposed(rival: &Explanation) -> Option<(RivalState, String)> {
 /// item 4): per current conclusion an open objection, a validation that
 /// needs review or no validation, then a case that is not closed. Empty
 /// when "Final." is true. `report check` refuses each; `report draft`
-/// writes "Draft." and names them.
-pub(crate) enum Blocker {
-    Objection {
-        conclusion: Id,
-        objections: Vec<String>,
-    },
-    NeedsReview(Id),
-    NotValidated {
-        conclusion: Id,
-        status: String,
-    },
-    NotClosed,
-}
-
-pub(crate) fn final_blockers(
-    state: &State,
-    case: Id,
-    conclusions: &[&Record],
-    records: &[(String, &Record)],
-) -> Vec<Blocker> {
-    let freshness = FreshnessIndex::build(state, case);
-    let mut blockers = Vec::new();
-    for record in conclusions {
-        let id = record.header.id;
-        let objections: Vec<String> = records
-            .iter()
-            .filter(|(_, record)| record.header.id.kind() == Kind::Objection)
-            .filter(|(_, record)| record.body["subject_ref"]["id"] == id.to_string())
-            .filter(|(_, record)| record.body["status"] == "open")
-            .map(|(id, _)| id.clone())
-            .collect();
-        let validated = record.body["status"] == "validated";
-        let current = freshness
-            .get(id)
-            .is_none_or(|fresh| fresh.freshness == Freshness::Current && !fresh.needs_review());
-        if !objections.is_empty() {
-            blockers.push(Blocker::Objection {
-                conclusion: id,
-                objections,
-            });
-        } else if validated && !current {
-            blockers.push(Blocker::NeedsReview(id));
-        } else if !validated {
-            blockers.push(Blocker::NotValidated {
-                conclusion: id,
-                status: record.body["status"]
-                    .as_str()
-                    .unwrap_or("recorded")
-                    .to_owned(),
-            });
-        }
-    }
-    let closed = state
-        .current(case)
-        .and_then(|record| record.body["lifecycle"].as_str())
-        == Some("closed");
-    if !closed {
-        blockers.push(Blocker::NotClosed);
-    }
-    blockers
-}
+/// writes "Draft." and names them. The rule is
+/// `investigation_core::final_status`, which the generated reports and the
+/// `export` headline read too (bn-i2dd).
+pub(crate) use investigation_core::final_status::{FinalBlocker as Blocker, final_blockers};
 
 /// The strict policy of an export audience, as the check and the draft
 /// read the case.
@@ -1222,13 +1164,7 @@ pub(crate) fn source_lines(text: &str, start: u64, end: u64) -> Vec<&str> {
 }
 
 /// Whether a conclusion or other record no longer counts.
-pub(crate) fn inactive(body: &Value) -> bool {
-    body["retracted"] == true
-        || matches!(
-            body["status"].as_str(),
-            Some("retracted" | "withdrawn" | "rejected" | "superseded")
-        )
-}
+pub(crate) use investigation_core::final_status::inactive;
 
 pub(crate) fn strings(value: &Value) -> Vec<String> {
     value
@@ -2035,7 +1971,7 @@ the block as it is, and delete the block."
                 });
             }
             if final_ {
-                let blockers = final_blockers(state, case, &conclusions, &records);
+                let blockers = final_blockers(state, case, &conclusions);
                 for blocker in &blockers {
                     let next = argv(&["next"]);
                     let (message, fix, fix_argv) = match blocker {
@@ -2048,7 +1984,11 @@ the block as it is, and delete the block."
                             (
                                 format!(
                                     "\"Final.\" but {conclusion} has an open objection ({}).",
-                                    objections.join(", ")
+                                    objections
+                                        .iter()
+                                        .map(Id::to_string)
+                                        .collect::<Vec<_>>()
+                                        .join(", ")
                                 ),
                                 format!(
                                     "Write \"Draft.\", or settle {}: {}",

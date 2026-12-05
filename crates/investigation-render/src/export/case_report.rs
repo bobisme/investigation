@@ -145,7 +145,13 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// revision 1, decode_utf8 of `art-3jk` revision 1, the same bytes, …"):
 /// the acquired bytes, the retained import request, or a derivative by
 /// transformation and input.
-pub const VERSION: &str = "inv.export.case-report.v26";
+/// v27 (bn-i2dd): a closed case reads "**Final.**" only when each shown
+/// current conclusion is validated and current with no open objection (as
+/// `report draft` reads it) and the submitted report for the audience is not
+/// a Draft; else "**Draft.** Closed as OUTCOME on DAY, but not final: …",
+/// naming the submitted report, then "Next step:". A case closed
+/// inconclusive, abandoned or superseded still reads Final.
+pub const VERSION: &str = "inv.export.case-report.v27";
 
 /// The report's file name.
 pub const FILE: &str = "case-report.md";

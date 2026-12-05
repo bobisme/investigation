@@ -343,15 +343,24 @@ impl<'i, 'a> Report<'i, 'a> {
                 .record_time(&case.header.recorded_at.to_string())
                 .map(|time| format!(" on {}", time.chars().take(10).collect::<String>()))
                 .unwrap_or_default();
-            let status = crate::export::ReportStatus {
-                state: crate::export::ReportState::Final,
-                lead: "Final.".to_owned(),
-                rest: format!("{how}{day}."),
-                steps: Vec::new(),
-                next_step: None,
-            };
-            self.out.push_str(&status.markdown());
-            self.input.status.set(status);
+            // "Final." only when the case is final as `report draft` and
+            // `report check` read it, and the submitted report does not say
+            // Draft (bn-i2dd); else the closed status is worded at the end,
+            // when every answer has its label.
+            if self.closed_final() {
+                let status = crate::export::ReportStatus {
+                    state: crate::export::ReportState::Final,
+                    lead: "Final.".to_owned(),
+                    rest: format!("{how}{day}."),
+                    steps: Vec::new(),
+                    next_step: None,
+                };
+                self.out.push_str(&status.markdown());
+                self.input.status.set(status);
+            } else {
+                self.closed_how = Some(format!("{how}{day}"));
+                self.draft_banner(&status);
+            }
             if outcome.as_deref() == Some("inconclusive") {
                 self.line(
                     "\nThis case is inconclusive: the recorded evidence did not settle its \

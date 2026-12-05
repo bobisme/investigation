@@ -167,7 +167,7 @@ fn fence(lines: &[&str]) -> String {
     "`".repeat((longest + 1).max(3))
 }
 
-fn ids(list: &[String]) -> String {
+fn ids(list: &[impl std::fmt::Display]) -> String {
     list.iter()
         .map(|id| format!("`{id}`"))
         .collect::<Vec<_>>()
@@ -233,7 +233,7 @@ pub(crate) fn run(
         .filter(|(_, record)| visible(record, Field::Identity))
         .map(|(_, record)| *record)
         .collect();
-    let blockers = final_blockers(state, case, &conclusions, &records);
+    let blockers = final_blockers(state, case, &conclusions);
     let final_ = blockers.is_empty() && !conclusions.is_empty();
     let account_records =
         account::Records::new(records.iter().map(|(id, record)| account::Record {

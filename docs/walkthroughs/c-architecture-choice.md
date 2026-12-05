@@ -91,12 +91,12 @@ investigation --workspace ./demo-case export --kind decision-record --audience i
 ```
 
 ```text
-exported  decision-record  complete  exports/decision-record-case-2ro-45-c00fc68152f0
+exported  decision-record  complete  exports/decision-record-case-2ro-45-0124e2fde9ee
 ...
 ```
 
 ```sh
-cat ./demo-case/exports/decision-record-case-2ro-45-c00fc68152f0/decision-record.md
+cat ./demo-case/exports/decision-record-case-2ro-45-0124e2fde9ee/decision-record.md
 ```
 
 ```text

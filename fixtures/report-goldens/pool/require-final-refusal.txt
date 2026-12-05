@@ -1,4 +1,4 @@
---require-final: The case is not closed, so the export would be a draft, and --require-final asks for a final one. Nothing was written.
+--require-final: The case is not final, so the export would be a draft, and --require-final asks for a final one. Nothing was written.
 Draft. 5 steps stand between this and a final answer:
 1. One alternative is still open: A leak elsewhere exhausted the pool.
 2. The answer has not been reviewed.
