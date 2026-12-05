@@ -785,6 +785,24 @@ fn write_part(
     let after = store.state_after_write(case)?;
     let warnings = crate::views::account_warnings(&after, &receipt);
     receipt.warnings.extend(warnings);
+    // bn-26ba: a review or objection on a closed case's answer names the
+    // reopen; a close on an answer only its author self-reviewed says so.
+    {
+        let mut case_argv = crate::selection::workspace_argv(store.workspace());
+        case_argv.extend(["--case".into(), case.to_string()]);
+        let closed_here = receipt.updated.iter().any(|change| change.id == case)
+            && after
+                .current(case)
+                .is_some_and(|record| record.body["lifecycle"] == "closed");
+        if closed_here {
+            let notes = crate::closed_case::close_notes(&after, case, &case_argv);
+            receipt.warnings.extend(notes);
+        } else {
+            let notes =
+                crate::closed_case::review_notes(&after, case, &receipt.created, &case_argv);
+            receipt.warnings.extend(notes);
+        }
+    }
     let labels: serde_json::Map<String, Value> = receipt
         .created
         .iter()

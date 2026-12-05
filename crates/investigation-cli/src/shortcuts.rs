@@ -925,6 +925,23 @@ fn run_operation(
         let warnings = crate::views::account_warnings(&store.case(case)?.state, &receipt);
         receipt.warnings.extend(warnings);
     }
+    // bn-26ba: a review or objection on a closed case's answer names the
+    // reopen; a close on an answer only its author self-reviewed says so.
+    if matches!(
+        operation,
+        "review.submit" | "objection.raise" | "case.close"
+    ) && let Some(case) = request.case_id
+    {
+        let mut case_argv = crate::selection::workspace_argv(store.workspace());
+        case_argv.extend(["--case".to_owned(), case.to_string()]);
+        let state = &store.case(case)?.state;
+        let warnings = if operation == "case.close" {
+            crate::closed_case::close_notes(state, case, &case_argv)
+        } else {
+            crate::closed_case::review_notes(state, case, &receipt.created, &case_argv)
+        };
+        receipt.warnings.extend(warnings);
+    }
     let mut output = receipt_output(store.workspace(), receipt);
     // The receipt's own next step is a `show` of what was written. In the
     // first 48-family run (bn-3dri), investigators followed it, or ran a brief,

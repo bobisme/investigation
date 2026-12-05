@@ -246,7 +246,12 @@ pub(crate) fn run(
             Some((reference.id.to_string(), crate::views::record_title(record)))
         })
         .collect();
-    if let Some(step) = report_step(&replay.state, case_id, &case_argv) {
+    // A closed case to reopen (bn-26ba) writes its report after it closes
+    // again: the reopen leads instead.
+    let reopen = response.finishing.as_ref().is_some_and(|finishing| {
+        finishing.status == investigation_core::finishing::FinishingStatus::Reopen
+    });
+    if !reopen && let Some(step) = report_step(&replay.state, case_id, &case_argv) {
         value["report_step"] = step;
     }
     let text = render_text(&value, &response, &titles);

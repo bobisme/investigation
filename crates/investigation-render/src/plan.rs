@@ -121,7 +121,9 @@ use crate::{
 /// revision it was reopened from.
 /// v38 (bn-3jki): a written report has its own note under `Reports/`, and a
 /// review or objection of a report links to it.
-pub const RENDERER_VERSION: &str = "inv.vault-renderer.v38";
+/// v39 (bn-26ba): no new layout; the Overview's "next ranks first" names
+/// the step that reopens a closed case whose answer needs review.
+pub const RENDERER_VERSION: &str = "inv.vault-renderer.v39";
 
 const MAX_PATH_BYTES: usize = 1024;
 const MAX_COMPONENT_BYTES: usize = 255;

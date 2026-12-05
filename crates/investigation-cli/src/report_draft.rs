@@ -81,7 +81,8 @@ block left in. Nothing is written into the workspace.
 When the case is not finished, a block under the status line, and stderr,
 list the finishing steps next gives, with their commands. Take them first,
 then draft again. Hand over a Draft only for the steps that need someone
-else, and say which.";
+else, and say which. A closed case whose answer has an open objection or a
+stale validation is not finished either: the block's first step reopens it.";
 
 /// Record text made safe to print in the draft: on one line, with no
 /// backtick (which would make a word a citation or a code span) and no
@@ -706,8 +707,22 @@ fn unfinished_text(
     let count = finishing.steps.len();
     let mut next = case_argv.to_vec();
     next.push("next".into());
+    // A closed case to reopen (bn-26ba): the lead says so, with the command.
+    let lead = if finishing.status == investigation_core::finishing::FinishingStatus::Reopen {
+        let mut reopen = case_argv.to_vec();
+        reopen.extend(["case", "reopen", "--reason", "TEXT"].map(str::to_owned));
+        format!(
+            "The case is closed, but its answer has an open objection or a validation that needs \
+             review, so it must be reopened to finish: {}. Then take the steps below, which end in \
+             closing it again, and draft again; hand over a Draft only for the steps that need \
+             someone else, and say which.",
+            crate::display_argv(&reopen)
+        )
+    } else {
+        UNFINISHED_LEAD.to_owned()
+    };
     format!(
-        "{UNFINISHED_LEAD}\n{count} finishing step{} remain{}, as next gives {}:\n{}After each step, run {} to see what is left.\n",
+        "{lead}\n{count} finishing step{} remain{}, as next gives {}:\n{}After each step, run {} to see what is left.\n",
         if count == 1 { "" } else { "s" },
         if count == 1 { "s" } else { "" },
         if count == 1 { "it" } else { "them" },

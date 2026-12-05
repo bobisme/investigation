@@ -11,6 +11,7 @@ mod capture;
 mod capture_schema;
 mod citation;
 mod close_refusal;
+mod closed_case;
 mod config;
 mod demo;
 mod docs;

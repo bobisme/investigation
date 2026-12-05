@@ -19,7 +19,10 @@
 //! Nothing here is a gate: a step is advice, and every command it names is an
 //! ordinary write that keeps its own checks. Steps appear only once the case
 //! records an answer (a live Conclusion or a Decision), so an exploring case
-//! is not asked to finish, and never on a closed case.
+//! is not asked to finish. A closed case has none, unless an answer has an
+//! open objection or a validation that went stale after the close
+//! (bn-26ba): then the first step reopens the case, and the steps of the
+//! open case follow it ([`FinishingStatus::Reopen`]).
 //!
 //! What a conclusion confirms, rules out and leaves open is read from
 //! `investigation_view::account` (ADR 0029), the derivation every read
@@ -150,8 +153,14 @@ pub enum FinishingStatus {
     NoAnswer,
     /// An answer is recorded and the case is not closed.
     Draft,
-    /// The case is closed, with whatever outcome.
+    /// The case is closed, with whatever outcome, and nothing recorded
+    /// since asks to reopen it.
     Final,
+    /// The case is closed, but an answer has an open objection or a
+    /// validation that needs review (bn-26ba): the first step reopens the
+    /// case to act on it, and the steps of the open case follow. Nothing
+    /// reopens it on its own.
+    Reopen,
 }
 
 /// One command of a step: the words after the program and its global
@@ -435,11 +444,10 @@ pub fn finishing_steps(state: &State, case_id: Id, gaps: &[Gap]) -> FinishingSte
 
 /// The finishing steps of `case_id` as the state stands, for a surface that
 /// has no gap inventory at hand, such as a batch receipt. The gap rules run
-/// only when the case records an answer and is not closed.
+/// only when the case records an answer: on a closed case too, whose answer
+/// may have an open objection or a stale validation (bn-26ba).
 pub fn case_finishing_steps(state: &State, case_id: Id) -> Result<FinishingSteps, Failure> {
-    let open_with_answer = state
-        .current(case_id)
-        .is_some_and(|case| lifecycle_of(case) != "closed")
+    let with_answer = state.current(case_id).is_some()
         && state.records().any(|record| {
             record.header.case_id == case_id
                 && match record.header.id.kind() {
@@ -448,7 +456,7 @@ pub fn case_finishing_steps(state: &State, case_id: Id) -> Result<FinishingSteps
                     _ => false,
                 }
         });
-    let gaps = if open_with_answer {
+    let gaps = if with_answer {
         crate::gap_rules::case_gaps(state, case_id)?
     } else {
         Vec::new()
@@ -491,6 +499,8 @@ struct Draft {
     rule_id: &'static str,
     /// Reported by another rule, which emits its own gap.
     mapped: bool,
+    /// The step that reopens a closed case first (bn-26ba): it leads.
+    reopens: bool,
     ready: bool,
     waits_for: Option<FinishingStepKind>,
     open_inquiries: Vec<RevisionRef>,
@@ -1113,10 +1123,25 @@ impl Plan {
             .map(|record| record.reference())
             .collect();
         if lifecycle_of(case) == "closed" {
+            // bn-26ba: a closed case whose answer has an open objection or
+            // a validation that went stale after the close is reopened to
+            // act on it. The plan is the open case's, led by the reopen.
+            let mut steps = Vec::new();
+            if !answers.is_empty() {
+                facts.plan(&mut steps);
+            }
+            if !facts.lead_with_reopen(&mut steps) {
+                return Self {
+                    status: FinishingStatus::Final,
+                    answers,
+                    steps: Vec::new(),
+                };
+            }
+            steps.sort_by_key(|a| (!a.reopens, a.step, a.sort));
             return Self {
-                status: FinishingStatus::Final,
+                status: FinishingStatus::Reopen,
                 answers,
-                steps: Vec::new(),
+                steps,
             };
         }
         if answers.is_empty() {
@@ -1383,6 +1408,7 @@ impl<'a> Case<'a> {
                     step: FinishingStepKind::ReasoningMissing,
                     rule_id: REASONING,
                     mapped: false,
+                    reopens: false,
                     ready: true,
                     waits_for: None,
                     open_inquiries: vec![],
@@ -1466,6 +1492,7 @@ impl<'a> Case<'a> {
                     step: FinishingStepKind::AlternativeOpen,
                     rule_id: RIVALS,
                     mapped: false,
+                    reopens: false,
                     ready: true,
                     waits_for: None,
                     open_inquiries: vec![],
@@ -1501,6 +1528,7 @@ impl<'a> Case<'a> {
                     step: FinishingStepKind::ChangeConditionMissing,
                     rule_id: NOTHING_WOULD_CHANGE,
                     mapped: false,
+                    reopens: false,
                     ready: true,
                     waits_for: None,
                     open_inquiries: vec![],
@@ -1634,6 +1662,7 @@ impl<'a> Case<'a> {
                 step: FinishingStepKind::AlternativeOpen,
                 rule_id: CONTRADICTED,
                 mapped: false,
+                reopens: false,
                 ready: true,
                 waits_for: None,
                 open_inquiries: vec![],
@@ -1717,6 +1746,7 @@ impl<'a> Case<'a> {
                 step: FinishingStepKind::AnswerNotReviewed,
                 rule_id,
                 mapped: false,
+                reopens: false,
                 ready,
                 waits_for,
                 open_inquiries: inquiries.clone(),
@@ -1935,6 +1965,7 @@ impl<'a> Case<'a> {
                 step: FinishingStepKind::QuestionOpen,
                 rule_id: QUESTION_OPEN,
                 mapped: false,
+                reopens: false,
                 ready,
                 waits_for,
                 open_inquiries: inquiries.clone(),
@@ -2010,6 +2041,7 @@ impl<'a> Case<'a> {
                 step: FinishingStepKind::RetrospectiveMissing,
                 rule_id: RETROSPECTIVE,
                 mapped: false,
+                reopens: false,
                 ready: closable,
                 waits_for: before_close,
                 open_inquiries: inquiries.clone(),
@@ -2082,6 +2114,7 @@ impl<'a> Case<'a> {
             step: FinishingStepKind::CaseNotClosed,
             rule_id: CLOSE,
             mapped: false,
+            reopens: false,
             ready: closable && !needs_retrospective,
             waits_for: if needs_retrospective {
                 Some(FinishingStepKind::RetrospectiveMissing)
@@ -2251,6 +2284,7 @@ impl<'a> Case<'a> {
                 step: FinishingStepKind::HardCriterionUnknown,
                 rule_id,
                 mapped: true,
+                reopens: false,
                 ready: true,
                 waits_for: None,
                 open_inquiries: vec![],
@@ -2274,6 +2308,89 @@ impl<'a> Case<'a> {
                 sort: self.key(criterion_id),
             });
         }
+    }
+
+    /// On a closed case (bn-26ba): when an answer has a step 4, an open
+    /// objection or a validation that needs review, the first such step
+    /// reopens the case first. `case reopen --reason TEXT` leads its
+    /// commands and its summary says why. Every other step that could be
+    /// taken now waits for it, so no finishing rule reports a gap on a
+    /// closed case; step 4 itself is the gap of `conclusion.disputed` or
+    /// `freshness.needs_review`, as on an open case. False, with `steps`
+    /// as they were, when no answer has a step 4.
+    fn lead_with_reopen(&self, steps: &mut [Draft]) -> bool {
+        let Some(lead) = steps
+            .iter()
+            .position(|step| step.mapped && step.step == FinishingStepKind::AnswerNeedsReview)
+        else {
+            return false;
+        };
+        for (index, step) in steps.iter_mut().enumerate() {
+            if index != lead && step.ready && step.step != FinishingStepKind::AnswerNeedsReview {
+                step.ready = false;
+                step.waits_for = Some(FinishingStepKind::AnswerNeedsReview);
+            }
+        }
+        let case_id = self.case.header.id;
+        let step = &mut steps[lead];
+        let Some(answer) = step
+            .subject_refs
+            .first()
+            .and_then(|subject| self.state.current(subject.id))
+        else {
+            return false;
+        };
+        let id = answer.header.id;
+        let what = format!("{} {id}", kind_word(id).to_lowercase());
+        let why = if step.rule_id == "conclusion.disputed" {
+            let open = crate::objection_policy::open_objections(self.state, case_id, &[id].into())
+                .unwrap_or_default();
+            match open.len() {
+                0 => format!("{what} is disputed"),
+                1 => format!(
+                    "{what} has an open objection ({})",
+                    open[0].objection_ref.id
+                ),
+                _ => format!(
+                    "{what} has open objections ({})",
+                    open.iter()
+                        .map(|objection| objection.objection_ref.id.to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            }
+        } else {
+            // The gap's reason: "Effective freshness is LABEL: CAUSES."
+            let causes = step
+                .reason
+                .split_once(": ")
+                .map_or(step.reason.as_str(), |(_, causes)| causes)
+                .trim_end_matches('.');
+            if status_of(answer) == "validated" || lifecycle_of(answer) == "accepted" {
+                format!("the validation of {what} is stale: {causes}")
+            } else {
+                format!("{what} needs review: {causes}")
+            }
+        };
+        let then = if step.commands.len() > 1 {
+            // A re-pin comes first (bn-1ut7): the step's own words say so.
+            format!("then: {}", step.summary)
+        } else {
+            "then review the answer again against what the objection says or what changed."
+                .to_owned()
+        };
+        step.summary =
+            format!("Case {case_id} is closed, but {why}. Reopen the case to act on it, {then}");
+        step.commands.insert(
+            0,
+            command(
+                &["case", "reopen", "--reason", TEXT],
+                "Reopen the closed case, saying why: the closed case and its report do not act on \
+                 what was recorded after the close. Nothing reopens it on its own.",
+            ),
+        );
+        step.reopens = true;
+        true
     }
 
     /// True when `id` has a step 4: a dispute or freshness gap that asks
@@ -2413,6 +2530,7 @@ fn mapped_step(
         step,
         rule_id,
         mapped: true,
+        reopens: false,
         ready: true,
         waits_for: None,
         open_inquiries: vec![],

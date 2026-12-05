@@ -296,7 +296,8 @@ pub struct NextResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stop_or_defer: Option<StopOrDefer>,
     /// What stands between the case and a final answer, in the order of
-    /// the work, while the case records an answer and is not closed.
+    /// the work, while the case records an answer and is not closed, or is
+    /// closed with an answer to reopen for (bn-26ba).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub finishing: Option<crate::finishing::FinishingSteps>,
     pub limits: Vec<String>,
@@ -376,6 +377,22 @@ pub fn rank_next(state: &State, inventory: &GapInventory, requested_limit: usize
             .copied()
             .unwrap_or(usize::MAX)
     });
+    // A closed case to reopen (bn-26ba): the step that reopens it leads,
+    // after a store integrity gap only, since every other step waits for it.
+    if finishing.status == crate::finishing::FinishingStatus::Reopen
+        && let Some(lead) = finishing
+            .steps
+            .first()
+            .and_then(|step| step.gap_id.as_deref())
+        && let Some(from) = ranked.iter().position(|item| item.gap.gap_id == lead)
+    {
+        let to = ranked
+            .iter()
+            .position(|item| item.key.0 != 0)
+            .unwrap_or(0)
+            .min(from);
+        ranked[to..=from].rotate_right(1);
+    }
 
     let mut seen_groups = BTreeSet::new();
     let mut representatives = Vec::new();
