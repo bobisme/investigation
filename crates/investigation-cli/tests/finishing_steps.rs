@@ -980,3 +980,118 @@ fn a_corrected_support_is_re_pinned_before_review_and_validated_after_request_re
         "{shown:#}"
     );
 }
+
+/// bn-32uz: `gaps list` offers a finishing step's gap the commands `next`
+/// gives it. A reviewed conclusion whose support was corrected since needs
+/// review and cites the older revision: `gaps list` leads with the re-pin, as
+/// `next` does, not a review that would be refused. The stale review's gap
+/// names the reviewed conclusion, not an unfilled SUBJECT_ID, and supersedes
+/// the stale review.
+#[test]
+fn gaps_list_gives_the_finishing_route_and_fills_the_stale_review_subject() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (ids, _) = pool(cwd, "--confirms @h1 --rules-out @h2");
+    let id = |label: &str| ids[label].clone();
+    let (c1, o1, o2, o3) = (id("c1"), id("o1"), id("o2"), id("o3"));
+    let reviewed = json_of(
+        cwd,
+        &[
+            "review",
+            "submit",
+            &c1,
+            "--verdict",
+            "supports",
+            "--method",
+            "Re-read the log",
+            "--isolation",
+            "same_session_self_review",
+        ],
+    );
+    let review = reviewed["created"][0]["id"].as_str().unwrap().to_owned();
+    text(
+        cwd,
+        &[
+            "observation",
+            "correct",
+            &o2,
+            "The pool then ran out of connections, 0 free",
+            "--reason",
+            "Quote the count",
+        ],
+    );
+
+    let listed = json_of(cwd, &["gaps", "list"]);
+    let gap = |rule: &str, subject: &str| {
+        listed["gaps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|gap| gap["rule_id"] == rule && gap["subject_refs"][0]["id"] == subject)
+            .unwrap_or_else(|| panic!("no {rule} on {subject}: {listed:#}"))
+            .clone()
+    };
+    let commands = |gap: &Value| -> Vec<Vec<String>> {
+        gap["commands"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(strings)
+            .collect()
+    };
+
+    // The conclusion's needs_review: the commands next gives, re-pin first.
+    let needs_review = gap("freshness.needs_review", &c1);
+    let next = json_of(cwd, &["next"]);
+    let step = next["finishing"]["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|step| step["gap_id"] == needs_review["gap_id"])
+        .unwrap_or_else(|| panic!("{:#}", next["finishing"]));
+    let from_next: Vec<Vec<String>> = step["commands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|command| strings(&command["argv"]))
+        .collect();
+    assert_eq!(commands(&needs_review), from_next);
+    let repin = v(&[
+        "conclusion",
+        "amend",
+        &c1,
+        "--support",
+        &o1,
+        "--support",
+        &o2,
+        "--support",
+        &o3,
+        "--reason",
+        &format!("Cite the current revision of {o2}"),
+    ]);
+    let first = &commands(&needs_review)[0];
+    assert!(first.ends_with(&repin), "{first:?}");
+
+    // The stale review: a fresh review of c1 that supersedes it.
+    let stale = gap("review.stale_read_set", &review);
+    let [fresh] = &commands(&stale)[..] else {
+        panic!("{stale:#}");
+    };
+    assert!(!fresh.contains(&"SUBJECT_ID".to_owned()), "{fresh:?}");
+    let at = fresh.iter().position(|word| word == "review").unwrap();
+    assert_eq!(
+        &fresh[at..at + 3],
+        &v(&["review", "submit", &c1])[..],
+        "{fresh:?}"
+    );
+    assert!(fresh.ends_with(&v(&["--supersedes", &review])), "{fresh:?}");
+
+    // The text form prints the same routes.
+    let listed = text(cwd, &["gaps", "list"]);
+    assert!(
+        listed.contains(&format!("conclusion amend {c1} --support {o1}")),
+        "{listed}"
+    );
+    assert!(!listed.contains("SUBJECT_ID"), "{listed}");
+    assert!(listed.contains(&format!("review submit {c1} ")), "{listed}");
+}

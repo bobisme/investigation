@@ -11,6 +11,7 @@ use investigation_core::{
     advice_feedback::{AdviceState, GapAdvice},
     catalog::standard_catalog,
     command::RevisionRef,
+    finishing,
     gap_explain::{GapExplanation, explain_gap, require_rule},
     gap_page::{
         DEFAULT_GAP_PAGE_LIMIT, GapCursor, GapFilter, GapOrdering, GapPage, GapPageRequest,
@@ -18,6 +19,7 @@ use investigation_core::{
     },
     gap_rules::{Gap, GapStatus, enumerate_gaps},
     identity::{Id, Kind},
+    state::State,
     wire::{ErrorCode, Failure, Snapshot},
 };
 use investigation_store::{Store, pinned::read_gap_page};
@@ -141,7 +143,23 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
             _ => failure,
         }
     })?;
-    let mut value = page_value(&base, &page);
+    // The finishing steps and reviewed subjects read the page's own
+    // snapshot, and only when a gap on the page needs them (bn-32uz).
+    let routes = if Routes::wanted(&page.gaps) {
+        let head = store.case(case_id)?;
+        let replay = if head.snapshot == page.snapshot {
+            head
+        } else {
+            head.at_snapshot(&page.snapshot)?
+        };
+        let inventory = enumerate_gaps(&replay.state, &replay.snapshot, case_id)?;
+        let routes = Routes::build(&replay.state, case_id, &inventory.gaps, &page.gaps);
+        investigation_store::store::free_later(inventory);
+        routes
+    } else {
+        Routes::default()
+    };
+    let mut value = page_value(&base, &page, &routes);
     value["historical"] = json!(false);
     let text = render_page(&value, &page);
     Ok(Output::new(value, text))
@@ -174,7 +192,8 @@ fn pinned_page(
     if pinned.latest() != &page.snapshot {
         page.newer_head = Some(pinned.latest().clone());
     }
-    let mut value = page_value(base, &page);
+    let routes = Routes::build(&replay.state, case_id, &inventory.gaps, &page.gaps);
+    let mut value = page_value(base, &page, &routes);
     snapshot::label_output(&mut value, pinned);
     let text = render_page(&value, &page);
     investigation_store::store::free_later(inventory);
@@ -366,7 +385,71 @@ fn normalize_kind(text: &str) -> Result<String, Failure> {
         })
 }
 
-fn item_value(base: &Base, gap: &Gap) -> Value {
+/// The rule that reports a review whose read set changed since.
+const STALE_READ_SET: &str = "review.stale_read_set";
+
+/// What a gap's commands are built from beyond its rule's operation
+/// (bn-32uz): the commands of the finishing step that takes the gap, as
+/// `next` gives them, and the subject each stale review reviewed.
+#[derive(Default)]
+struct Routes {
+    /// The words of each finishing command, after the program, workspace
+    /// and case, by the gap ID of the step.
+    finishing: BTreeMap<String, Vec<Vec<String>>>,
+    /// The record each review on the page reviewed, by the review.
+    reviewed: BTreeMap<Id, Id>,
+}
+
+impl Routes {
+    /// True when a gap on the page is a finishing step or a stale review.
+    fn wanted(gaps: &[Gap]) -> bool {
+        gaps.iter().any(|gap| {
+            gap.rule_id == STALE_READ_SET || finishing::step_kind(&gap.rule_id).is_some()
+        })
+    }
+
+    /// `inventory` is every gap of the case at the snapshot `state` reads;
+    /// `page` the gaps to build routes for.
+    fn build(state: &State, case_id: Id, inventory: &[Gap], page: &[Gap]) -> Self {
+        if !Self::wanted(page) {
+            return Self::default();
+        }
+        let finishing = if page
+            .iter()
+            .any(|gap| finishing::step_kind(&gap.rule_id).is_some())
+        {
+            finishing::finishing_steps(state, case_id, inventory)
+                .steps
+                .into_iter()
+                .filter_map(|step| {
+                    let commands = step.commands.into_iter().map(|command| command.args);
+                    Some((step.gap_id?, commands.collect()))
+                })
+                .collect()
+        } else {
+            BTreeMap::new()
+        };
+        let reviewed = page
+            .iter()
+            .filter(|gap| gap.rule_id == STALE_READ_SET)
+            .filter_map(|gap| {
+                let review = gap.subject_refs.first()?;
+                let record = state
+                    .revision(*review)
+                    .or_else(|| state.current(review.id))?;
+                let subject: RevisionRef =
+                    serde_json::from_value(record.body["subject_ref"].clone()).ok()?;
+                Some((review.id, subject.id))
+            })
+            .collect();
+        Self {
+            finishing,
+            reviewed,
+        }
+    }
+}
+
+fn item_value(base: &Base, gap: &Gap, routes: &Routes) -> Value {
     let mut item = serde_json::to_value(gap).expect("gap serializes");
     item["inspect_argvs"] = json!(
         gap.subject_refs
@@ -381,30 +464,52 @@ fn item_value(base: &Base, gap: &Gap) -> Value {
     {
         item["schema_argv"] = json!(argv);
     }
-    // An operation a noun command writes is offered as that command (bn-1m4q).
-    if let Some(words) = gap.suggested_operation.as_deref().and_then(|operation| {
-        crate::schema::noun_words(
-            operation,
-            gap.subject_refs
-                .first()
-                .map(|subject| subject.id.to_string())
-                .as_deref(),
-        )
-    }) {
-        let mut argv = base.prefix();
-        argv.extend(words);
-        item["commands"] = json!([argv]);
+    // A finishing step's gap is offered the step's commands, as `next`
+    // offers them (bn-32uz): a conclusion that needs review and cites an
+    // older revision is re-pinned before it is reviewed.
+    if let Some(commands) = routes.finishing.get(&gap.gap_id) {
+        item["commands"] = json!(
+            commands
+                .iter()
+                .map(|words| {
+                    let mut argv = base.prefix();
+                    argv.extend(words.iter().cloned());
+                    argv
+                })
+                .collect::<Vec<_>>()
+        );
+    } else if let Some(operation) = gap.suggested_operation.as_deref() {
+        // An operation a noun command writes is offered as that command
+        // (bn-1m4q). A stale review's fresh review is of the record it
+        // reviewed, and supersedes it, which ends the gap (bn-32uz).
+        let review = gap
+            .subject_refs
+            .first()
+            .filter(|_| gap.rule_id == STALE_READ_SET);
+        let reviewed = review.and_then(|review| routes.reviewed.get(&review.id));
+        let subject = reviewed
+            .copied()
+            .or_else(|| gap.subject_refs.first().map(|subject| subject.id))
+            .map(|id| id.to_string());
+        if let Some(words) = crate::schema::noun_words(operation, subject.as_deref()) {
+            let mut argv = base.prefix();
+            argv.extend(words);
+            if let (Some(review), Some(_)) = (review, reviewed) {
+                argv.extend(["--supersedes".into(), review.id.to_string()]);
+            }
+            item["commands"] = json!([argv]);
+        }
     }
     item["explain_argv"] = json!(base.explain(&gap.gap_id));
     item
 }
 
-fn page_value(base: &Base, page: &GapPage) -> Value {
+fn page_value(base: &Base, page: &GapPage, routes: &Routes) -> Value {
     let mut value = serde_json::to_value(page).expect("gap page serializes");
     value["gaps"] = json!(
         page.gaps
             .iter()
-            .map(|gap| item_value(base, gap))
+            .map(|gap| item_value(base, gap, routes))
             .collect::<Vec<_>>()
     );
     let mut subjects = BTreeMap::<RevisionRef, Vec<&str>>::new();
@@ -549,7 +654,13 @@ fn explain(base: &Base, case_id: Id, gap_id: &str, pinned: &Pinned) -> Result<Ou
         .map_err(|failure| failure.with_argv(list.clone()))?;
     let mut value = serde_json::to_value(&explanation).expect("gap explanation serializes");
     if let Some(gap) = &explanation.gap {
-        value["gap"] = item_value(base, gap);
+        let routes = Routes::build(
+            &replay.state,
+            case_id,
+            &inventory.gaps,
+            std::slice::from_ref(gap),
+        );
+        value["gap"] = item_value(base, gap, &routes);
     }
     value["frontier_argv"] = json!(list);
     snapshot::label_output(&mut value, pinned);
