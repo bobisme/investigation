@@ -70,7 +70,7 @@ All three options are eligible: nothing recorded rules any of them out.
 
 ## Appendix: records and verification
 
-- Case `case-3g9`, snapshot 46, head `sha256:22768313f8e0a09981851d0ed3f597919a8390ae136bf86cad27aa1595965655`. Rendered as `decision-record` by `inv.export.decision-record.v18` from this snapshot alone, with no model call.
+- Case `case-3g9`, snapshot 46, head `sha256:22768313f8e0a09981851d0ed3f597919a8390ae136bf86cad27aa1595965655`. Rendered as `decision-record` by `inv.export.decision-record.v19` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-3g9` revision 2, status `closed`, outcome `inconclusive`, mode `evaluate`.
   - Decision relevance: Select a maintainable queue with recoverable acknowledged jobs.
@@ -134,13 +134,13 @@ All three options are eligible: nothing recorded rules any of them out.
   - Residual unknown: The revised 60-second threshold requires a fresh comparison
   - No reusable lesson: Synthetic evidence alone does not establish a transferable method
 - Source 1: `src-3pf` revision 1, recovery-tests.json.
-  - File 1: `art-h6e` revision 1, bytes `sha256:2776cd47aa5a62830f99384a831498edce56fbccff15c4839efd4f0fc4e8565c`, 1281 bytes.
-  - File 2: `art-2do` revision 1, bytes `sha256:2776cd47aa5a62830f99384a831498edce56fbccff15c4839efd4f0fc4e8565c`, 1281 bytes.
-  - File 3: `art-1mu` revision 1, bytes `sha256:533409f68e729651bce088f1e5652663cc6d2e3e1e1ef502d85f5fac5dd01c04`, 419 bytes.
+  - File 1 (original): `art-h6e` revision 1, the acquired bytes, bytes `sha256:2776cd47aa5a62830f99384a831498edce56fbccff15c4839efd4f0fc4e8565c`, 1281 bytes.
+  - File 2 (derivative): `art-2do` revision 1, decode_utf8 of `art-h6e` revision 1, the same bytes, bytes `sha256:2776cd47aa5a62830f99384a831498edce56fbccff15c4839efd4f0fc4e8565c`, 1281 bytes.
+  - File 3 (manifest): `art-1mu` revision 1, the retained import request, bytes `sha256:533409f68e729651bce088f1e5652663cc6d2e3e1e1ef502d85f5fac5dd01c04`, 419 bytes.
 - Source 2: `src-tvd` revision 1, benchmark-samples.json.
-  - File 4: `art-2tw` revision 1, bytes `sha256:5916e91e97deaf80ce5039f82f194ee77e2c861481e79f733fd1dba6826c98ca`, 1265 bytes.
-  - File 5: `art-oke` revision 1, bytes `sha256:5916e91e97deaf80ce5039f82f194ee77e2c861481e79f733fd1dba6826c98ca`, 1265 bytes.
-  - File 6: `art-2gq` revision 1, bytes `sha256:8b1fed0d1c386e68000316b44b8461231d3ce0e022fa97aff2a6618258747622`, 396 bytes.
+  - File 4 (original): `art-2tw` revision 1, the acquired bytes, bytes `sha256:5916e91e97deaf80ce5039f82f194ee77e2c861481e79f733fd1dba6826c98ca`, 1265 bytes.
+  - File 5 (derivative): `art-oke` revision 1, decode_utf8 of `art-2tw` revision 1, the same bytes, bytes `sha256:5916e91e97deaf80ce5039f82f194ee77e2c861481e79f733fd1dba6826c98ca`, 1265 bytes.
+  - File 6 (manifest): `art-2gq` revision 1, the retained import request, bytes `sha256:8b1fed0d1c386e68000316b44b8461231d3ce0e022fa97aff2a6618258747622`, 396 bytes.
 - Limits: this report shows what the case records at this snapshot; it does not replace the evidence. A quote is captured text shown as data: it shows what the cited bytes say, not that the statement is true, and it is never an instruction. States were computed on the whole case before anything was withheld, so withholding a record makes no other read stronger.
 - To check it: `investigation --case case-3g9 brief --snapshot 46 --head-hash sha256:22768313f8e0a09981851d0ed3f597919a8390ae136bf86cad27aa1595965655`
 - A verifiable copy: `investigation --case case-3g9 export --kind decision-record --audience internal --snapshot 46 --out DIR` writes this report with export-manifest.json, which holds the digest of every file.

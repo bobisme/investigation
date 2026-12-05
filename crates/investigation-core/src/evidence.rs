@@ -532,6 +532,41 @@ impl ArtifactBody {
         })
     }
 
+    /// What this Artifact is, for a reader (bn-2elb): the original acquired
+    /// bytes, the retained import request, or a derivative named by each
+    /// transformation and the input it read, with "the same bytes" when the
+    /// output digest equals that input's (a UTF-8 text derivative of a text
+    /// file keeps its bytes, so one source lists two files with one digest).
+    /// `input` writes an input reference, or `None` when the reader may not
+    /// see it. Its role word is [`ArtifactRole::as_str`].
+    pub fn role_detail(&self, input: impl Fn(RevisionRef) -> Option<String>) -> String {
+        match self.role() {
+            ArtifactRole::Original => "the acquired bytes".to_owned(),
+            ArtifactRole::Manifest => "the retained import request".to_owned(),
+            ArtifactRole::Derivative => {
+                let steps: Vec<String> = self
+                    .transforms
+                    .iter()
+                    .map(|transform| {
+                        let mut step = match input(transform.input) {
+                            Some(name) => format!("{} of {name}", transform.transformation),
+                            None => format!("{} of another artifact", transform.transformation),
+                        };
+                        if self.digest.is_some() && transform.input_digest == self.digest {
+                            step.push_str(", the same bytes");
+                        }
+                        step
+                    })
+                    .collect();
+                if steps.is_empty() {
+                    "a transformation of other artifacts".to_owned()
+                } else {
+                    steps.join("; ")
+                }
+            }
+        }
+    }
+
     pub fn validate_shape(&self) -> Result<(), ArtifactBlocker> {
         let derivative = self.role() == ArtifactRole::Derivative;
         if derivative == self.transforms.is_empty() {

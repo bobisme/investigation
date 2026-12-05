@@ -489,3 +489,103 @@ fn report_help_says_when_to_use_it_and_when_brief() {
         "{root}"
     );
 }
+
+/// bn-2elb: an attached text file is recorded as three Artifacts by design:
+/// the original bytes, its UTF-8 text derivative (`decode_utf8`, the same
+/// bytes and digest, which quotes read) and the retained import request.
+/// The report appendix and `show SRC` say which is which, so the two files
+/// with one digest do not read as a duplicate write.
+#[test]
+fn a_sources_files_say_what_each_is() {
+    let dir = tempfile::tempdir().unwrap();
+    let sources = dir.path().join("sources");
+    std::fs::create_dir(&sources).unwrap();
+    let file = sources.join("notes.txt");
+    std::fs::write(&file, "first line\nsecond line\n").unwrap();
+    ok(
+        dir.path(),
+        &[
+            "init",
+            "ws",
+            "--no-vault",
+            "--import-root",
+            &sources.display().to_string(),
+        ],
+    );
+    let started = json_of(
+        dir.path(),
+        &[
+            "--workspace",
+            "ws",
+            "--actor",
+            ACTOR,
+            "start",
+            "Why is the second line there?",
+            "--attach",
+            &file.display().to_string(),
+        ],
+    );
+    let created: Vec<&str> = started["created"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["id"].as_str().unwrap())
+        .collect();
+    let source = created.iter().find(|id| id.starts_with("src-")).unwrap();
+    let artifacts: Vec<&str> = created
+        .iter()
+        .copied()
+        .filter(|id| id.starts_with("art-"))
+        .collect();
+    assert_eq!(artifacts.len(), 3, "{started}");
+
+    let (stdout, _) = ok(
+        dir.path(),
+        &["--workspace", "ws", "report", "--kind", "case"],
+    );
+    let report = String::from_utf8(stdout).unwrap();
+    let files: Vec<&str> = report
+        .lines()
+        .filter(|line| line.starts_with("  - File "))
+        .collect();
+    assert_eq!(files.len(), 3, "{report}");
+    let line_of = |role: &str| {
+        files
+            .iter()
+            .find(|line| line.contains(&format!(" ({role}): ")))
+            .unwrap_or_else(|| panic!("no {role} file line:\n{report}"))
+    };
+    let original = line_of("original");
+    assert!(
+        original.contains(", the acquired bytes, bytes `sha256:"),
+        "{original}"
+    );
+    let original_id = artifacts
+        .iter()
+        .find(|id| original.contains(&format!("`{id}` revision 1")))
+        .unwrap();
+    let derivative = line_of("derivative");
+    assert!(
+        derivative.contains(&format!(
+            ", decode_utf8 of `{original_id}` revision 1, the same bytes, bytes `sha256:"
+        )),
+        "{derivative}"
+    );
+    let manifest = line_of("manifest");
+    assert!(
+        manifest.contains(", the retained import request, bytes `sha256:"),
+        "{manifest}"
+    );
+
+    let (stdout, _) = ok(dir.path(), &["--workspace", "ws", "show", source]);
+    let show = String::from_utf8(stdout).unwrap();
+    for title in [
+        "\"original: the acquired bytes\"".to_owned(),
+        format!(
+            "\"derivative: decode_utf8 of {original_id}, the same bytes (text/plain; charset=utf-8)\""
+        ),
+        "\"manifest: the retained import request (application/json)\"".to_owned(),
+    ] {
+        assert!(show.contains(&title), "{title} not in:\n{show}");
+    }
+}

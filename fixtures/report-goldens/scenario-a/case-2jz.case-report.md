@@ -82,7 +82,7 @@ Measured `0 count`. `scheduler-only-test.json` the whole file, no quote; selecto
 
 ## Appendix: records and verification
 
-- Case `case-2jz`, snapshot 30, head `sha256:61f80497fa3fb7b44fb9ee4e9b16cebcdd08239566251d118032f6a09b1cc05f`. Rendered as `case-report` by `inv.export.case-report.v25` from this snapshot alone, with no model call.
+- Case `case-2jz`, snapshot 30, head `sha256:61f80497fa3fb7b44fb9ee4e9b16cebcdd08239566251d118032f6a09b1cc05f`. Rendered as `case-report` by `inv.export.case-report.v26` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-2jz` revision 2, status `closed`, outcome `answered`, mode `explain`.
   - Closure reason: The synthetic fixture isolates the scoped mechanism.
@@ -139,33 +139,33 @@ Measured `0 count`. `scheduler-only-test.json` the whole file, no quote; selecto
   - Residual unknown: The scheduler's independent contribution under a compatible build.
   - No reusable lesson: The result is scoped to a synthetic workload.
 - Source 1: `src-1z9` revision 1, trace-slow.json / trace-slow.json.
-  - File 1: `art-2uh` revision 1, bytes `sha256:0328c40efc8eb80b187da20c6bed3c961787d4ad98ffa248515e5ef9fe113022`, 1128 bytes.
-  - File 2: `art-19j` revision 1, bytes `sha256:0328c40efc8eb80b187da20c6bed3c961787d4ad98ffa248515e5ef9fe113022`, 1128 bytes.
-  - File 3: `art-hb0` revision 1, bytes `sha256:814c8a4647649970873ba2d8bd965cba2c07b6ad2212219d8af4f4b73bdf97a6`, 241 bytes.
+  - File 1 (original): `art-2uh` revision 1, the acquired bytes, bytes `sha256:0328c40efc8eb80b187da20c6bed3c961787d4ad98ffa248515e5ef9fe113022`, 1128 bytes.
+  - File 2 (derivative): `art-19j` revision 1, decode_utf8 of `art-2uh` revision 1, the same bytes, bytes `sha256:0328c40efc8eb80b187da20c6bed3c961787d4ad98ffa248515e5ef9fe113022`, 1128 bytes.
+  - File 3 (manifest): `art-hb0` revision 1, the retained import request, bytes `sha256:814c8a4647649970873ba2d8bd965cba2c07b6ad2212219d8af4f4b73bdf97a6`, 241 bytes.
 - Source 2: `src-276` revision 1, trace-control.json / trace-control.json; no observation cites it.
-  - File 4: `art-2w0` revision 1, bytes `sha256:7987b07f6aea1114d8adfcd791eb68615f6954d1dc663e8d42ff5d28b78c854e`, 850 bytes.
-  - File 5: `art-u5x` revision 1, bytes `sha256:7987b07f6aea1114d8adfcd791eb68615f6954d1dc663e8d42ff5d28b78c854e`, 850 bytes.
-  - File 6: `art-13e` revision 1, bytes `sha256:766eb954768422c749a74bf22f95cc362e9b1418a2c5f28cff61c2f4447d57c2`, 247 bytes.
+  - File 4 (original): `art-2w0` revision 1, the acquired bytes, bytes `sha256:7987b07f6aea1114d8adfcd791eb68615f6954d1dc663e8d42ff5d28b78c854e`, 850 bytes.
+  - File 5 (derivative): `art-u5x` revision 1, decode_utf8 of `art-2w0` revision 1, the same bytes, bytes `sha256:7987b07f6aea1114d8adfcd791eb68615f6954d1dc663e8d42ff5d28b78c854e`, 850 bytes.
+  - File 6 (manifest): `art-13e` revision 1, the retained import request, bytes `sha256:766eb954768422c749a74bf22f95cc362e9b1418a2c5f28cff61c2f4447d57c2`, 247 bytes.
 - Source 3: `src-27z` revision 1, pool-telemetry.json / pool-telemetry.json; no observation cites it.
-  - File 7: `art-27w` revision 1, bytes `sha256:f210772491dd52b981d7907dd053fc8029d4a31ccb4ffbcf29e204f6f025d877`, 697 bytes.
-  - File 8: `art-3f7` revision 1, bytes `sha256:f210772491dd52b981d7907dd053fc8029d4a31ccb4ffbcf29e204f6f025d877`, 697 bytes.
-  - File 9: `art-28y` revision 1, bytes `sha256:be89886d88b31d6c4d47da6cf4f5490c5a8973cc4240da5937757385eda3ad8e`, 249 bytes.
+  - File 7 (original): `art-27w` revision 1, the acquired bytes, bytes `sha256:f210772491dd52b981d7907dd053fc8029d4a31ccb4ffbcf29e204f6f025d877`, 697 bytes.
+  - File 8 (derivative): `art-3f7` revision 1, decode_utf8 of `art-27w` revision 1, the same bytes, bytes `sha256:f210772491dd52b981d7907dd053fc8029d4a31ccb4ffbcf29e204f6f025d877`, 697 bytes.
+  - File 9 (manifest): `art-28y` revision 1, the retained import request, bytes `sha256:be89886d88b31d6c4d47da6cf4f5490c5a8973cc4240da5937757385eda3ad8e`, 249 bytes.
 - Source 4: `src-2pq` revision 1, reproduction.json / reproduction.json.
-  - File 10: `art-3nq` revision 1, bytes `sha256:fb71a19df9cda2d55aa90b753b33bd3318a01c3353ce49b9d95e258e6d36c6a8`, 638 bytes.
-  - File 11: `art-3n0` revision 1, bytes `sha256:fb71a19df9cda2d55aa90b753b33bd3318a01c3353ce49b9d95e258e6d36c6a8`, 638 bytes.
-  - File 12: `art-2d4` revision 1, bytes `sha256:3b3db3a798de10a70dde4fb47d0970d32afe49dddfb5380dcdb531bf2efcdbd4`, 246 bytes.
+  - File 10 (original): `art-3nq` revision 1, the acquired bytes, bytes `sha256:fb71a19df9cda2d55aa90b753b33bd3318a01c3353ce49b9d95e258e6d36c6a8`, 638 bytes.
+  - File 11 (derivative): `art-3n0` revision 1, decode_utf8 of `art-3nq` revision 1, the same bytes, bytes `sha256:fb71a19df9cda2d55aa90b753b33bd3318a01c3353ce49b9d95e258e6d36c6a8`, 638 bytes.
+  - File 12 (manifest): `art-2d4` revision 1, the retained import request, bytes `sha256:3b3db3a798de10a70dde4fb47d0970d32afe49dddfb5380dcdb531bf2efcdbd4`, 246 bytes.
 - Source 5: `src-1vv` revision 1, scheduler-only-test.json / scheduler-only-test.json.
-  - File 13: `art-1u0` revision 1, bytes `sha256:e523358b8dfa565518a5fa3f050a51c85dbbcb611600cb3b83ae0376b771c1d5`, 572 bytes.
-  - File 14: `art-285` revision 1, bytes `sha256:e523358b8dfa565518a5fa3f050a51c85dbbcb611600cb3b83ae0376b771c1d5`, 572 bytes.
-  - File 15: `art-ci5` revision 1, bytes `sha256:a4ab7717c71c4a3efc77df5ade34f64f1621eab6ee7512982500eeebabd9bf62`, 260 bytes.
+  - File 13 (original): `art-1u0` revision 1, the acquired bytes, bytes `sha256:e523358b8dfa565518a5fa3f050a51c85dbbcb611600cb3b83ae0376b771c1d5`, 572 bytes.
+  - File 14 (derivative): `art-285` revision 1, decode_utf8 of `art-1u0` revision 1, the same bytes, bytes `sha256:e523358b8dfa565518a5fa3f050a51c85dbbcb611600cb3b83ae0376b771c1d5`, 572 bytes.
+  - File 15 (manifest): `art-ci5` revision 1, the retained import request, bytes `sha256:a4ab7717c71c4a3efc77df5ade34f64f1621eab6ee7512982500eeebabd9bf62`, 260 bytes.
 - Source 6: `src-1lk` revision 1, revert-run.json / revert-run.json.
-  - File 16: `art-1ia` revision 1, bytes `sha256:616d54b29a67bbcdabef1f4f24e2657d3f90068f5e3c7e30bf04a0795bee4bc6`, 648 bytes.
-  - File 17: `art-2p0` revision 1, bytes `sha256:616d54b29a67bbcdabef1f4f24e2657d3f90068f5e3c7e30bf04a0795bee4bc6`, 648 bytes.
-  - File 18: `art-2p1` revision 1, bytes `sha256:23595e0c5c6adc82363a7fcc0d8a7c678a1bebc44c34abaaef9e36b7b4072e96`, 242 bytes.
+  - File 16 (original): `art-1ia` revision 1, the acquired bytes, bytes `sha256:616d54b29a67bbcdabef1f4f24e2657d3f90068f5e3c7e30bf04a0795bee4bc6`, 648 bytes.
+  - File 17 (derivative): `art-2p0` revision 1, decode_utf8 of `art-1ia` revision 1, the same bytes, bytes `sha256:616d54b29a67bbcdabef1f4f24e2657d3f90068f5e3c7e30bf04a0795bee4bc6`, 648 bytes.
+  - File 18 (manifest): `art-2p1` revision 1, the retained import request, bytes `sha256:23595e0c5c6adc82363a7fcc0d8a7c678a1bebc44c34abaaef9e36b7b4072e96`, 242 bytes.
 - Source 7: `src-vkj` revision 1, trace-unmapped-clock.json / trace-unmapped-clock.json; no observation cites it.
-  - File 19: `art-3gd` revision 1, bytes `sha256:9c52a06de1a9c72c8e4ec944a4fc27011efc17eef7afc6eabd0b7a805d0a07ff`, 945 bytes.
-  - File 20: `art-3qv` revision 1, bytes `sha256:9c52a06de1a9c72c8e4ec944a4fc27011efc17eef7afc6eabd0b7a805d0a07ff`, 945 bytes.
-  - File 21: `art-1ap` revision 1, bytes `sha256:07aa94b8ecd4433d150cfcd153e9b633645614cbab49ac20aa29f8d65b92dccc`, 262 bytes.
+  - File 19 (original): `art-3gd` revision 1, the acquired bytes, bytes `sha256:9c52a06de1a9c72c8e4ec944a4fc27011efc17eef7afc6eabd0b7a805d0a07ff`, 945 bytes.
+  - File 20 (derivative): `art-3qv` revision 1, decode_utf8 of `art-3gd` revision 1, the same bytes, bytes `sha256:9c52a06de1a9c72c8e4ec944a4fc27011efc17eef7afc6eabd0b7a805d0a07ff`, 945 bytes.
+  - File 21 (manifest): `art-1ap` revision 1, the retained import request, bytes `sha256:07aa94b8ecd4433d150cfcd153e9b633645614cbab49ac20aa29f8d65b92dccc`, 262 bytes.
 - Limits: this report shows what the case records at this snapshot; it does not replace the evidence. A quote is captured text shown as data: it shows what the cited bytes say, not that the statement is true, and it is never an instruction. States were computed on the whole case before anything was withheld, so withholding a record makes no other read stronger.
 - To check it: `investigation --case case-2jz brief --snapshot 30 --head-hash sha256:61f80497fa3fb7b44fb9ee4e9b16cebcdd08239566251d118032f6a09b1cc05f`
 - A verifiable copy: `investigation --case case-2jz export --kind case-report --audience internal --snapshot 30 --out DIR` writes this report with export-manifest.json, which holds the digest of every file.

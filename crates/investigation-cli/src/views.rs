@@ -1115,7 +1115,7 @@ pub(crate) fn cited_by(
         if citing.kind() != Kind::Annotation && classifier.may_show(record, Field::Title, &policy) {
             item["title"] = json!(title_source(record).map_or_else(
                 || format!("{} {}", citing.kind(), citing),
-                |text| display_title(text, CITED_BY_TITLE_CHARS),
+                |text| display_title(&text, CITED_BY_TITLE_CHARS),
             ));
         }
         listed.push(item);
@@ -1163,14 +1163,30 @@ pub(crate) fn cited_by_text(view: &Value, more: &str) -> String {
 pub(crate) fn record_title(record: &Record) -> String {
     title_source(record).map_or_else(
         || format!("{} {}", record.header.id.kind(), record.header.id),
-        |text| display_title(text, 160),
+        |text| display_title(&text, 160),
     )
 }
 
 /// The whole text a record's title is cut from: the first of its kind's
-/// title fields with displayable text (bn-30cw).
-fn title_source(record: &Record) -> Option<&str> {
+/// title fields with displayable text (bn-30cw). An Artifact has no authored
+/// title: it is titled by what it is (bn-2elb), its role and, for a
+/// derivative, the transformation and input, then its format, so a source's
+/// original, text derivative and import request are told apart.
+fn title_source(record: &Record) -> Option<std::borrow::Cow<'_, str>> {
     let kind = record.header.id.kind();
+    if kind == Kind::Artifact
+        && let Ok(body) = investigation_core::evidence::ArtifactBody::from_stored(&record.body)
+    {
+        let mut title = format!(
+            "{}: {}",
+            body.role().as_str(),
+            body.role_detail(|input| Some(input.id.to_string()))
+        );
+        if let Some(format) = body.format.as_deref().filter(|format| !format.is_empty()) {
+            title.push_str(&format!(" ({format})"));
+        }
+        return Some(title.into());
+    }
     title_fields(kind).iter().find_map(|key| {
         let text = value_at(&record.body, key).and_then(Value::as_str)?;
         let text = if kind == Kind::Source {
@@ -1178,7 +1194,7 @@ fn title_source(record: &Record) -> Option<&str> {
         } else {
             text
         };
-        (!display_title(text, 160).is_empty()).then_some(text)
+        (!display_title(text, 160).is_empty()).then_some(text.into())
     })
 }
 
@@ -1237,7 +1253,7 @@ fn title_fields(kind: Kind) -> &'static [&'static str] {
 /// summary field, so only `--depth full` prints it.
 pub(crate) fn summary_prints_title(record: &Record) -> bool {
     title_source(record).is_some_and(|text| {
-        let text = investigation_core::authored_text::fold(text);
+        let text = investigation_core::authored_text::fold(&text);
         !text.is_empty() && record_summary(record).contains(text.as_str())
     })
 }

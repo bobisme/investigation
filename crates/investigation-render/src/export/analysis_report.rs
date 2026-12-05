@@ -91,7 +91,9 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// evidence it cites, the evidence the answer does not cite or cited at an
 /// earlier revision, and the assessment's state; a rival's quote is an
 /// excerpt of at most 4 lines.
-pub const VERSION: &str = "inv.export.analysis-report.v18";
+/// v19 (bn-2elb): each file under a source in the appendix names its role and
+/// says what it is, as `case-report.v26`.
+pub const VERSION: &str = "inv.export.analysis-report.v19";
 
 /// The report's file name.
 pub const FILE: &str = "analysis-report.md";

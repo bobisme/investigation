@@ -117,7 +117,7 @@ row 5  Idle session timeout ......................... 30 seconds
 
 ## Appendix: records and verification
 
-- Case `case-uus`, snapshot 52, head `sha256:04e978a22658ac436005215daf5ee84df8028a24562359e52a1207d5ec0caf92`. Rendered as `case-report` by `inv.export.case-report.v25` from this snapshot alone, with no model call.
+- Case `case-uus`, snapshot 52, head `sha256:04e978a22658ac436005215daf5ee84df8028a24562359e52a1207d5ec0caf92`. Rendered as `case-report` by `inv.export.case-report.v26` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-uus` revision 2, status `closed`, outcome `answered`, mode `explore`.
   - Closure reason: The sources answer the question for the named build within their stated limits.
@@ -191,28 +191,28 @@ row 5  Idle session timeout ......................... 30 seconds
   - Residual unknown: No measurement on a build of the named edition.
   - No reusable lesson: One source family; no method was compared with another.
 - Source 1: `src-2y4` revision 3, primary-specification.txt / primary-specification.txt.
-  - File 1: `art-24v` revision 1, bytes `sha256:50996abbec8177f12b4d4c7b326a7cdba3e5def484c90315d46890d43168b587`, 692 bytes. Needs review: `src-2y4` was withdrawn. Partly withdrawn from use as evidence.
-  - File 2: `art-y9j` revision 1, bytes `sha256:50996abbec8177f12b4d4c7b326a7cdba3e5def484c90315d46890d43168b587`, 692 bytes. Needs review: `src-2y4` was withdrawn. Partly withdrawn from use as evidence.
-  - File 3: `art-18z` revision 1, bytes `sha256:92d64bbeded56bb9ca9bca323a0d883663fe656e4d089f209b8af1312e485370`, 426 bytes. Needs review: `src-2y4` was withdrawn. Partly withdrawn from use as evidence.
+  - File 1 (original): `art-24v` revision 1, the acquired bytes, bytes `sha256:50996abbec8177f12b4d4c7b326a7cdba3e5def484c90315d46890d43168b587`, 692 bytes. Needs review: `src-2y4` was withdrawn. Partly withdrawn from use as evidence.
+  - File 2 (derivative): `art-y9j` revision 1, decode_utf8 of `art-24v` revision 1, the same bytes, bytes `sha256:50996abbec8177f12b4d4c7b326a7cdba3e5def484c90315d46890d43168b587`, 692 bytes. Needs review: `src-2y4` was withdrawn. Partly withdrawn from use as evidence.
+  - File 3 (manifest): `art-18z` revision 1, the retained import request, bytes `sha256:92d64bbeded56bb9ca9bca323a0d883663fe656e4d089f209b8af1312e485370`, 426 bytes. Needs review: `src-2y4` was withdrawn. Partly withdrawn from use as evidence.
 - Source 2: `src-62e` revision 2, trade-article.txt / trade-article.txt.
-  - File 4: `art-2ep` revision 1, bytes `sha256:61b7f0969528e5236078ef9db4b89a5f3efaee8a994319c96a449aa1f5691775`, 815 bytes.
-  - File 5: `art-1h8` revision 1, bytes `sha256:61b7f0969528e5236078ef9db4b89a5f3efaee8a994319c96a449aa1f5691775`, 815 bytes.
-  - File 6: `art-33q` revision 1, bytes `sha256:395fdc01cdcc865b1b55a72fbb88d15090d655455eadbe83d3f59b86f6d728c8`, 229 bytes.
+  - File 4 (original): `art-2ep` revision 1, the acquired bytes, bytes `sha256:61b7f0969528e5236078ef9db4b89a5f3efaee8a994319c96a449aa1f5691775`, 815 bytes.
+  - File 5 (derivative): `art-1h8` revision 1, decode_utf8 of `art-2ep` revision 1, the same bytes, bytes `sha256:61b7f0969528e5236078ef9db4b89a5f3efaee8a994319c96a449aa1f5691775`, 815 bytes.
+  - File 6 (manifest): `art-33q` revision 1, the retained import request, bytes `sha256:395fdc01cdcc865b1b55a72fbb88d15090d655455eadbe83d3f59b86f6d728c8`, 229 bytes.
 - Source 3: `src-18r` revision 2, blog-post.txt / blog-post.txt.
-  - File 7: `art-38j` revision 1, bytes `sha256:92b6ba80e9389f9505f0fa74cf3de2ee6073f44b94aa255b170da8ecc02e3c03`, 355 bytes.
-  - File 8: `art-13e` revision 1, bytes `sha256:92b6ba80e9389f9505f0fa74cf3de2ee6073f44b94aa255b170da8ecc02e3c03`, 355 bytes.
-  - File 9: `art-1ja` revision 1, bytes `sha256:473c763a9a7b7c11caabf7b01a871988625e9763a807b7d231b56ae3e21f7b7e`, 221 bytes.
+  - File 7 (original): `art-38j` revision 1, the acquired bytes, bytes `sha256:92b6ba80e9389f9505f0fa74cf3de2ee6073f44b94aa255b170da8ecc02e3c03`, 355 bytes.
+  - File 8 (derivative): `art-13e` revision 1, decode_utf8 of `art-38j` revision 1, the same bytes, bytes `sha256:92b6ba80e9389f9505f0fa74cf3de2ee6073f44b94aa255b170da8ecc02e3c03`, 355 bytes.
+  - File 9 (manifest): `art-1ja` revision 1, the retained import request, bytes `sha256:473c763a9a7b7c11caabf7b01a871988625e9763a807b7d231b56ae3e21f7b7e`, 221 bytes.
 - Source 4: `src-4am` revision 2, first-party-erratum.txt / first-party-erratum.txt.
-  - File 10: `art-3e1` revision 1, bytes `sha256:e09cdd7d9dea13c84c43e278c7b2d7de47e38f289d106219c2800ca87d6e62c4`, 446 bytes.
-  - File 11: `art-etz` revision 1, bytes `sha256:e09cdd7d9dea13c84c43e278c7b2d7de47e38f289d106219c2800ca87d6e62c4`, 446 bytes.
-  - File 12: `art-21h` revision 1, bytes `sha256:98e504ac5555d52fcb46f399319666361187ed17bc208e26414f2ad2b984a11b`, 241 bytes.
+  - File 10 (original): `art-3e1` revision 1, the acquired bytes, bytes `sha256:e09cdd7d9dea13c84c43e278c7b2d7de47e38f289d106219c2800ca87d6e62c4`, 446 bytes.
+  - File 11 (derivative): `art-etz` revision 1, decode_utf8 of `art-3e1` revision 1, the same bytes, bytes `sha256:e09cdd7d9dea13c84c43e278c7b2d7de47e38f289d106219c2800ca87d6e62c4`, 446 bytes.
+  - File 12 (manifest): `art-21h` revision 1, the retained import request, bytes `sha256:98e504ac5555d52fcb46f399319666361187ed17bc208e26414f2ad2b984a11b`, 241 bytes.
 - Source 5: `src-3b5` revision 1, search-coverage-input.json / search-coverage-input.json.
-  - File 13: `art-1su` revision 1, bytes `sha256:ed8f73dd46d8083b041394322c40a5cefa6caea0ad1fb261be163dd331a060af`, 1220 bytes.
-  - File 14: `art-2jb` revision 1, bytes `sha256:ed8f73dd46d8083b041394322c40a5cefa6caea0ad1fb261be163dd331a060af`, 1220 bytes.
-  - File 15: `art-1jv` revision 1, bytes `sha256:7d4ad97539ba94908fc6f4f2fde742ff0c7735acf8a91c228f9b7c630f5c5274`, 253 bytes.
+  - File 13 (original): `art-1su` revision 1, the acquired bytes, bytes `sha256:ed8f73dd46d8083b041394322c40a5cefa6caea0ad1fb261be163dd331a060af`, 1220 bytes.
+  - File 14 (derivative): `art-2jb` revision 1, decode_utf8 of `art-1su` revision 1, the same bytes, bytes `sha256:ed8f73dd46d8083b041394322c40a5cefa6caea0ad1fb261be163dd331a060af`, 1220 bytes.
+  - File 15 (manifest): `art-1jv` revision 1, the retained import request, bytes `sha256:7d4ad97539ba94908fc6f4f2fde742ff0c7735acf8a91c228f9b7c630f5c5274`, 253 bytes.
 - Source 6: `src-3ef` revision 1, Corvin errata register entry E-3.1-004 (not retained) / register:∕∕corvin-errata/E-3.1-004; no observation cites it.
-  - File 16: `art-1wr` revision 1, bytes `sha256:e09cdd7d9dea13c84c43e278c7b2d7de47e38f289d106219c2800ca87d6e62c4`, 446 bytes.
-  - File 17: `art-oub` revision 1, bytes `sha256:70921ce4b88203ed16c96d9e367d8bd3fb0f18aa805df576a947976daf7a1dfa`, 359 bytes.
+  - File 16 (original): `art-1wr` revision 1, the acquired bytes, bytes `sha256:e09cdd7d9dea13c84c43e278c7b2d7de47e38f289d106219c2800ca87d6e62c4`, 446 bytes.
+  - File 17 (manifest): `art-oub` revision 1, the retained import request, bytes `sha256:70921ce4b88203ed16c96d9e367d8bd3fb0f18aa805df576a947976daf7a1dfa`, 359 bytes.
 - Limits: this report shows what the case records at this snapshot; it does not replace the evidence. A quote is captured text shown as data: it shows what the cited bytes say, not that the statement is true, and it is never an instruction. States were computed on the whole case before anything was withheld, so withholding a record makes no other read stronger.
 - To check it: `investigation --case case-uus brief --snapshot 52 --head-hash sha256:04e978a22658ac436005215daf5ee84df8028a24562359e52a1207d5ec0caf92`
 - A verifiable copy: `investigation --case case-uus export --kind case-report --audience internal --snapshot 52 --out DIR` writes this report with export-manifest.json, which holds the digest of every file.

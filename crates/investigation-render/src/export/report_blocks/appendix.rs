@@ -432,6 +432,12 @@ impl<'a> Report<'_, 'a> {
                         revision: record.header.revision.0,
                     },
                 ) {
+                    let _ = write!(
+                        line,
+                        ", {}: {}",
+                        artifact.role().as_str(),
+                        self.role_detail(&artifact)
+                    );
                     if let Some(digest) = &artifact.digest {
                         let _ = write!(line, ", bytes {}", code(digest.as_str()));
                     }
@@ -511,6 +517,19 @@ impl<'a> Report<'_, 'a> {
         }
     }
 
+    /// What an artifact is, naming an input only when it is included.
+    fn role_detail(&self, body: &investigation_core::evidence::ArtifactBody) -> String {
+        body.role_detail(|input| {
+            self.shown(input.id).map(|_| {
+                format!(
+                    "{} revision {}",
+                    code(&input.id.to_string()),
+                    input.revision
+                )
+            })
+        })
+    }
+
     /// The included source an artifact was taken from.
     fn artifact_source(&self, artifact: &Record) -> Option<Id> {
         let body = derivation::artifact_body(
@@ -523,25 +542,36 @@ impl<'a> Report<'_, 'a> {
         self.shown(body.source.id).map(|_| body.source.id)
     }
 
-    /// One file of a source, under it: label, ID, revision, digest, size.
+    /// One file of a source, under it: label, role, ID, revision, what the
+    /// file is, digest, size.
     fn file_line(&mut self, artifact: &'a Record) {
         let label = self
             .labels
             .as_ref()
             .and_then(|labels| labels.get(&artifact.header.id).cloned())
             .unwrap_or_else(|| "File".to_owned());
-        let mut line = format!(
-            "  - {label}: {} revision {}",
-            code(&artifact.header.id.to_string()),
-            artifact.header.revision.0
-        );
-        if let Some(body) = derivation::artifact_body(
+        let body = derivation::artifact_body(
             self.state(),
             RevisionRef {
                 id: artifact.header.id,
                 revision: artifact.header.revision.0,
             },
-        ) {
+        );
+        // What the file is (bn-2elb): a source lists its original, the
+        // retained import request and any derivative, such as its UTF-8
+        // text, which keeps the original's digest when decoding changes no
+        // byte. The role follows the label as explain writes it (bn-2n7y).
+        let role = body
+            .as_ref()
+            .map(|body| format!(" ({})", body.role().as_str()))
+            .unwrap_or_default();
+        let mut line = format!(
+            "  - {label}{role}: {} revision {}",
+            code(&artifact.header.id.to_string()),
+            artifact.header.revision.0
+        );
+        if let Some(body) = body {
+            let _ = write!(line, ", {}", self.role_detail(&body));
             if let Some(digest) = &body.digest {
                 let _ = write!(line, ", bytes {}", code(digest.as_str()));
             }

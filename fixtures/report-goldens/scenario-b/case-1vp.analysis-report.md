@@ -199,7 +199,7 @@ Measurements that no finding uses.
 
 ## Appendix: records and verification
 
-- Case `case-1vp`, snapshot 76, head `sha256:ba4011bdf62bb19891748a1f7bd95b02b9c5553dd91b9d454e4440ac3d74d7f9`. Rendered as `analysis-report` by `inv.export.analysis-report.v18` from this snapshot alone, with no model call.
+- Case `case-1vp`, snapshot 76, head `sha256:ba4011bdf62bb19891748a1f7bd95b02b9c5553dd91b9d454e4440ac3d74d7f9`. Rendered as `analysis-report` by `inv.export.analysis-report.v19` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-1vp` revision 2, status `closed`, outcome `inconclusive`, mode `explain`.
   - Decision relevance: Whether to keep slab-v2 and ship arena reuse on this workload.
@@ -595,53 +595,53 @@ Measurements that no finding uses.
   - … and 1 more
   - A lesson is a bounded proposal with stated transfer limits; recording one changes no method pack and no other case.
 - Source 1: `src-3lm` revision 1, tidepool-bench run baseline-control envelope; no observation cites it.
-  - File 1: `art-6x1` revision 1, bytes `sha256:27d51ae18a19db0191853f58c424ee4325e4651eaa1d0cef5a6b1a2ccd4b1305`, 1272 bytes.
+  - File 1 (original): `art-6x1` revision 1, the acquired bytes, bytes `sha256:27d51ae18a19db0191853f58c424ee4325e4651eaa1d0cef5a6b1a2ccd4b1305`, 1272 bytes.
 - Source 2: `src-23p` revision 1, tidepool-bench run baseline-control ./output.json.
-  - File 2: `art-1pn` revision 1, bytes `sha256:f4692a388249e645e57b9f42d0cd2d5b3fc2a08c0e5f602169a6e010dcb13146`, 3678 bytes.
+  - File 2 (original): `art-1pn` revision 1, the acquired bytes, bytes `sha256:f4692a388249e645e57b9f42d0cd2d5b3fc2a08c0e5f602169a6e010dcb13146`, 3678 bytes.
 - Source 3: `src-d2x` revision 1, tidepool-bench run baseline-treatment envelope; no observation cites it.
-  - File 3: `art-37o` revision 1, bytes `sha256:e264e7a6589295f0beb179025bc6572b981a549f642683c0608e2b6d2914cf5f`, 1276 bytes.
+  - File 3 (original): `art-37o` revision 1, the acquired bytes, bytes `sha256:e264e7a6589295f0beb179025bc6572b981a549f642683c0608e2b6d2914cf5f`, 1276 bytes.
 - Source 4: `src-21z` revision 1, tidepool-bench run baseline-treatment ./output.json.
-  - File 4: `art-zsk` revision 1, bytes `sha256:80f2f4e4dc5fb62e8c1ee1e55bfc5301d601d95499a5d22d39636ee68c80dfc9`, 3678 bytes.
+  - File 4 (original): `art-zsk` revision 1, the acquired bytes, bytes `sha256:80f2f4e4dc5fb62e8c1ee1e55bfc5301d601d95499a5d22d39636ee68c80dfc9`, 3678 bytes.
 - Source 5: `src-8wz` revision 1, tidepool-bench run baseline-treatment-debug-logging envelope; no observation cites it.
-  - File 5: `art-2hg` revision 1, bytes `sha256:67ecdf55174ff172d272f8df1a53a23dcd810b98f688c1c03b6608e740e1d2ed`, 1349 bytes.
+  - File 5 (original): `art-2hg` revision 1, the acquired bytes, bytes `sha256:67ecdf55174ff172d272f8df1a53a23dcd810b98f688c1c03b6608e740e1d2ed`, 1349 bytes.
 - Source 6: `src-52z` revision 1, tidepool-bench run baseline-treatment-debug-logging ./output.json.
-  - File 6: `art-2uv` revision 1, bytes `sha256:84e4cc6e5c4364551f96a958ff7f8360784e4dd56461c862d9328bdded0d5099`, 3678 bytes.
+  - File 6 (original): `art-2uv` revision 1, the acquired bytes, bytes `sha256:84e4cc6e5c4364551f96a958ff7f8360784e4dd56461c862d9328bdded0d5099`, 3678 bytes.
 - Source 7: `src-1uz` revision 1, tidepool-bench run baseline-optimization-a envelope; no observation cites it.
-  - File 7: `art-1zs` revision 1, bytes `sha256:373ac12055f1dda971388d1ec8cd6c8df2f23a03b2cd853b6bc517102dfc120c`, 1285 bytes.
+  - File 7 (original): `art-1zs` revision 1, the acquired bytes, bytes `sha256:373ac12055f1dda971388d1ec8cd6c8df2f23a03b2cd853b6bc517102dfc120c`, 1285 bytes.
 - Source 8: `src-2gz` revision 1, tidepool-bench run baseline-optimization-a ./output.json.
-  - File 8: `art-13u` revision 1, bytes `sha256:575afdb9d7664a8d1a7fabecc09b190d00464a7b66398c5b985e5569ca856706`, 3678 bytes.
+  - File 8 (original): `art-13u` revision 1, the acquired bytes, bytes `sha256:575afdb9d7664a8d1a7fabecc09b190d00464a7b66398c5b985e5569ca856706`, 3678 bytes.
 - Source 9: `src-cf4` revision 1, tidepool-bench run negative-short-window-control-short envelope; no observation cites it.
-  - File 9: `art-1g4` revision 1, bytes `sha256:4cb63c85631698f6a516da16943c24641bbca4924573c9d8320a037f2f12df0b`, 1338 bytes.
+  - File 9 (original): `art-1g4` revision 1, the acquired bytes, bytes `sha256:4cb63c85631698f6a516da16943c24641bbca4924573c9d8320a037f2f12df0b`, 1338 bytes.
 - Source 10: `src-3lv` revision 1, tidepool-bench run negative-short-window-control-short ./output.json.
-  - File 10: `art-2rm` revision 1, bytes `sha256:dfca6fe129af477d92ff9b765bf24a0c207b67c37b90e9f1dd0c11aeacd5c7b4`, 558 bytes.
+  - File 10 (original): `art-2rm` revision 1, the acquired bytes, bytes `sha256:dfca6fe129af477d92ff9b765bf24a0c207b67c37b90e9f1dd0c11aeacd5c7b4`, 558 bytes.
 - Source 11: `src-zle` revision 1, tidepool-bench run negative-short-window-optimization-a-short envelope; no observation cites it.
-  - File 11: `art-sx1` revision 1, bytes `sha256:98b21ff68c2beb721bee4fb59561399513125d617fcfe4632c7f6df2dc4bab2d`, 1352 bytes.
+  - File 11 (original): `art-sx1` revision 1, the acquired bytes, bytes `sha256:98b21ff68c2beb721bee4fb59561399513125d617fcfe4632c7f6df2dc4bab2d`, 1352 bytes.
 - Source 12: `src-821` revision 1, tidepool-bench run negative-short-window-optimization-a-short ./output.json.
-  - File 12: `art-5bp` revision 1, bytes `sha256:2522fd06220d56af06d95e99d7f38292e9802f1fcb8b0bd31d41dbf9eae8dc34`, 558 bytes.
+  - File 12 (original): `art-5bp` revision 1, the acquired bytes, bytes `sha256:2522fd06220d56af06d95e99d7f38292e9802f1fcb8b0bd31d41dbf9eae8dc34`, 558 bytes.
 - Source 13: `src-11k` revision 1, tidepool-bench run sequential-order-a-first-control envelope; no observation cites it.
-  - File 13: `art-2yd` revision 1, bytes `sha256:386bbb37c84d89d2cebba842955ba9ff98f0ab64e2cf12d2df51e49dea965c47`, 1316 bytes.
+  - File 13 (original): `art-2yd` revision 1, the acquired bytes, bytes `sha256:386bbb37c84d89d2cebba842955ba9ff98f0ab64e2cf12d2df51e49dea965c47`, 1316 bytes.
 - Source 14: `src-1me` revision 1, tidepool-bench run sequential-order-a-first-control ./output.json.
-  - File 14: `art-102` revision 1, bytes `sha256:7a7125ae1959df52c79db35a93e05c6c9b6ea64fc95679ff917fa97756fd9924`, 3678 bytes.
+  - File 14 (original): `art-102` revision 1, the acquired bytes, bytes `sha256:7a7125ae1959df52c79db35a93e05c6c9b6ea64fc95679ff917fa97756fd9924`, 3678 bytes.
 - Source 15: `src-3th` revision 1, tidepool-bench run sequential-order-b-second-treatment envelope; no observation cites it.
-  - File 15: `art-28b` revision 1, bytes `sha256:4ddd818ff9459b01ab9488c6cd58c1624780962ad0547b666096700def1b56a1`, 1322 bytes.
+  - File 15 (original): `art-28b` revision 1, the acquired bytes, bytes `sha256:4ddd818ff9459b01ab9488c6cd58c1624780962ad0547b666096700def1b56a1`, 1322 bytes.
 - Source 16: `src-367` revision 1, tidepool-bench run sequential-order-b-second-treatment ./output.json.
-  - File 16: `art-35f` revision 1, bytes `sha256:f87cf5736f570e242a639bcbe2609e9a3ad4fe45fe947f6e5529576c63701b53`, 3678 bytes.
+  - File 16 (original): `art-35f` revision 1, the acquired bytes, bytes `sha256:f87cf5736f570e242a639bcbe2609e9a3ad4fe45fe947f6e5529576c63701b53`, 3678 bytes.
 - Source 17: `src-28e` revision 1, tidepool-bench run closed-loop-omission-closed-loop-capture envelope; no observation cites it.
-  - File 17: `art-15v` revision 1, bytes `sha256:491c80204379410116ce26537759b047ce0386cc01acb7fdc86713bda9094259`, 1295 bytes.
+  - File 17 (original): `art-15v` revision 1, the acquired bytes, bytes `sha256:491c80204379410116ce26537759b047ce0386cc01acb7fdc86713bda9094259`, 1295 bytes.
 - Source 18: `src-3v3` revision 1, tidepool-bench run closed-loop-omission-closed-loop-capture ./output.json.
-  - File 18: `art-g9p` revision 1, bytes `sha256:76448806e9d31a72e2fc70135389e9bd73f5e60e22ed420c65bd85d70e3fce20`, 50467 bytes.
+  - File 18 (original): `art-g9p` revision 1, the acquired bytes, bytes `sha256:76448806e9d31a72e2fc70135389e9bd73f5e60e22ed420c65bd85d70e3fce20`, 50467 bytes.
 - Source 19: `src-e7q` revision 1, tidepool-bench run missing-outcome-timeout-capture envelope; no observation cites it.
-  - File 19: `art-w64` revision 1, bytes `sha256:46be5ec3aaa8e8a1889ac4d3e02aac4bfc90b36577e1fcf8270052dad9deae97`, 1287 bytes.
+  - File 19 (original): `art-w64` revision 1, the acquired bytes, bytes `sha256:46be5ec3aaa8e8a1889ac4d3e02aac4bfc90b36577e1fcf8270052dad9deae97`, 1287 bytes.
 - Source 20: `src-13q` revision 1, tidepool-bench run missing-outcome-timeout-capture ./output.json.
-  - File 20: `art-1c3` revision 1, bytes `sha256:b760404f6f9505742e8c64d6847ca73cf6f1184a5be3bc18b8e15674a66dbff1`, 8740 bytes.
+  - File 20 (original): `art-1c3` revision 1, the acquired bytes, bytes `sha256:b760404f6f9505742e8c64d6847ca73cf6f1184a5be3bc18b8e15674a66dbff1`, 8740 bytes.
 - Source 21: `src-2de` revision 1, tidepool-stats run practical-equivalence-interval-inside-band envelope; no observation cites it.
-  - File 21: `art-17d` revision 1, bytes `sha256:60a6162300f92d7ccf258c5fa1ab25e5025000d0fdd735de62256736a3a3a61f`, 1427 bytes.
+  - File 21 (original): `art-17d` revision 1, the acquired bytes, bytes `sha256:60a6162300f92d7ccf258c5fa1ab25e5025000d0fdd735de62256736a3a3a61f`, 1427 bytes.
 - Source 22: `src-3lw` revision 1, tidepool-stats run practical-equivalence-interval-inside-band ./output.json.
-  - File 22: `art-2y6` revision 1, bytes `sha256:1e5bc2d88ceb3f7ad3fe5bce4611cdc16a3165821eeb99141a8216c28914acaf`, 94 bytes.
+  - File 22 (original): `art-2y6` revision 1, the acquired bytes, bytes `sha256:1e5bc2d88ceb3f7ad3fe5bce4611cdc16a3165821eeb99141a8216c28914acaf`, 94 bytes.
 - Source 23: `src-izz` revision 1, tidepool-stats run practical-equivalence-interval-crosses-band envelope; no observation cites it.
-  - File 23: `art-m5w` revision 1, bytes `sha256:a3d55df609a52207f472097ee38a9acb29c6ab7eaef67aac0939397c61a73b52`, 1428 bytes.
+  - File 23 (original): `art-m5w` revision 1, the acquired bytes, bytes `sha256:a3d55df609a52207f472097ee38a9acb29c6ab7eaef67aac0939397c61a73b52`, 1428 bytes.
 - Source 24: `src-2g7` revision 1, tidepool-stats run practical-equivalence-interval-crosses-band ./output.json.
-  - File 24: `art-1ll` revision 1, bytes `sha256:cc793e10879f0ee0be16cc3078e43d0e9ab8bfd6d3e7c5a1b51bc513d4fdb979`, 94 bytes.
+  - File 24 (original): `art-1ll` revision 1, the acquired bytes, bytes `sha256:cc793e10879f0ee0be16cc3078e43d0e9ab8bfd6d3e7c5a1b51bc513d4fdb979`, 94 bytes.
 - Limits: this report shows what the case records at this snapshot; it does not replace the evidence. A quote is captured text shown as data: it shows what the cited bytes say, not that the statement is true, and it is never an instruction. States were computed on the whole case before anything was withheld, so withholding a record makes no other read stronger.
 - To check it: `investigation --case case-1vp brief --snapshot 76 --head-hash sha256:ba4011bdf62bb19891748a1f7bd95b02b9c5553dd91b9d454e4440ac3d74d7f9`
 - A verifiable copy: `investigation --case case-1vp export --kind analysis-report --audience internal --snapshot 76 --out DIR` writes this report with export-manifest.json, which holds the digest of every file.
