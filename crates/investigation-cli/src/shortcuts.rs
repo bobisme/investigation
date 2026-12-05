@@ -1167,6 +1167,9 @@ pub(crate) fn build_operation_payload(
             _ => None,
         };
         let dry_run = store.is_dry_run();
+        // The program, workspace and case, for commands a note names.
+        let mut case_argv = crate::selection::workspace_argv(store.workspace());
+        case_argv.extend(["--case".to_owned(), case.to_string()]);
         let replay = store.case(case)?;
         let state = &replay.state;
         // A single command names a committed batch item as `@LABEL` too.
@@ -1881,6 +1884,7 @@ pub(crate) fn build_operation_payload(
                 review_objections(
                     &at,
                     reviewer,
+                    &case_argv,
                     &mut review,
                     &mut notes,
                     &mut before,
@@ -2611,6 +2615,7 @@ fn new_objections(
 fn review_objections(
     at: &Refs<'_>,
     reviewer: &Actor,
+    case_argv: &[String],
     review: &mut Value,
     notes: &mut Vec<String>,
     before: &mut Vec<(String, Value)>,
@@ -2692,13 +2697,24 @@ fn review_objections(
                     (None, None) => reference["id"] == item.reference["id"],
                     _ => false,
                 };
-                new.iter().position(same).ok_or_else(|| {
-                    Failure::new(
+                if let Some(index) = new.iter().position(same) {
+                    index
+                } else if let Some(note) = earlier_objection_note(
+                    at, reviewer, subject, &reference, item, obtainable, case_argv,
+                ) {
+                    // bn-2zn3: an objection on the subject raised before
+                    // this review: the flag is ignored, with a note.
+                    if !notes.contains(&note) {
+                        notes.push(note);
+                    }
+                    continue;
+                } else {
+                    return Err(Failure::new(
                         ErrorCode::InvalidInput,
                         format!(
-                            "--obtainable {item}: {selector} is not an open objection you raised \
-                             on {subject} since your last review of it; --obtainable answers \
-                             only for those ({}).",
+                            "--obtainable {item}: {selector} is not an objection on {subject}; \
+                             --obtainable answers only for objections on it that are new in \
+                             this review ({}).",
                             if new.is_empty() {
                                 "there are none".to_owned()
                             } else {
@@ -2709,8 +2725,8 @@ fn review_objections(
                             }
                         ),
                     )
-                    .at("--obtainable")
-                })?
+                    .at("--obtainable"));
+                }
             }
         };
         answer[index] = Some(obtainable);
@@ -2798,6 +2814,75 @@ fn review_objections(
         ));
     }
     Ok(())
+}
+
+/// `--obtainable OBJ=yes|no` naming an objection on the subject that is not
+/// new in this review (bn-2zn3): in close4, second-round reviewers named the
+/// objections of their own earlier review and were refused, then retried.
+/// The flag is ignored with this note: the objection stands, and for `no`,
+/// how its raiser withdraws it with a reason. `None` when `reference` is not
+/// a recorded objection on `subject` in this case, which stays refused.
+fn earlier_objection_note(
+    at: &Refs<'_>,
+    reviewer: &Actor,
+    subject: Id,
+    reference: &Value,
+    item: &str,
+    obtainable: bool,
+    case_argv: &[String],
+) -> Option<String> {
+    let id: Id = reference["id"].as_str()?.parse().ok()?;
+    let record = at.state.current(id)?;
+    if id.kind() != Kind::Objection
+        || record.header.case_id != at.case
+        || record.body["subject_ref"]["id"] != json!(subject)
+    {
+        return None;
+    }
+    let status = record.body["status"].as_str().unwrap_or("open");
+    let own = record.header.created_by == *reviewer;
+    let raised = if own {
+        "you raised it in an earlier review".to_owned()
+    } else {
+        format!("{} raised it before this review", record.header.created_by)
+    };
+    let mut note = if status == "open" {
+        format!(
+            "--obtainable {item} is ignored: {id} is not new in this review; {raised}, and it \
+             stands as an open objection on {subject}. --obtainable answers only for objections \
+             new in this review."
+        )
+    } else {
+        format!(
+            "--obtainable {item} is ignored: {id} is not new in this review; {raised}, and it \
+             is {status}. --obtainable answers only for objections new in this review."
+        )
+    };
+    if !obtainable && status == "open" {
+        if own {
+            let mut argv = case_argv.to_vec();
+            argv.extend(
+                [
+                    "objection",
+                    "withdraw",
+                    &id.to_string(),
+                    "--reason",
+                    "What would settle it cannot be obtained in this case.",
+                ]
+                .map(str::to_owned),
+            );
+            note.push_str(&format!(
+                " If what would settle it cannot be obtained, withdraw it with a reason: {}",
+                crate::display_argv(&argv)
+            ));
+        } else {
+            note.push_str(
+                " Only its raiser can withdraw it; to record the limit in this review, add \
+                 --caveat TEXT.",
+            );
+        }
+    }
+    Some(note)
 }
 
 /// The review dry run (bn-185e): the sources the subject's basis rests on

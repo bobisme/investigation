@@ -386,23 +386,31 @@ fn an_objecting_review_says_whether_each_new_objection_can_be_settled() {
     );
 
     // An objection raised before that review is not new to a later one, and
-    // one raised after it is: yes alone keeps the only new one open.
+    // one raised after it is: yes alone keeps the only new one open. Naming
+    // the earlier one is ignored, with a note (bn-2zn3).
     let second = raise(cwd, "The follow-up does not say which pool");
-    let (code, out) = as_actor(
-        cwd,
-        REVIEWER,
-        &[OBJECTS, &["--obtainable", &format!("{first}=yes")]].concat(),
-    );
-    assert_ne!(code, 0, "{out}");
-    assert!(out.contains("is not an open objection you raised"), "{out}");
-    json_as(
+    let receipt = json_as(
         cwd,
         REVIEWER,
         &[
             OBJECTS,
-            &["--obtainable", "yes", "--supersedes", &review_id],
+            &[
+                "--obtainable",
+                &format!("{first}=yes"),
+                "--obtainable",
+                "yes",
+                "--supersedes",
+                &review_id,
+            ],
         ]
         .concat(),
+    );
+    assert!(
+        receipt.to_string().contains(&format!(
+            "--obtainable {first}=yes is ignored: {first} is not new in this review; you raised \
+             it in an earlier review, and it is withdrawn."
+        )),
+        "{receipt:#}"
     );
     assert_eq!(status(cwd, &second), "open");
 
@@ -460,6 +468,183 @@ fn an_objecting_review_says_whether_each_new_objection_can_be_settled() {
     );
     assert_ne!(code, 0);
     assert!(out.contains("give it with --verdict objects"), "{out}");
+}
+
+/// bn-2zn3: in close4, about 6 second-round reviewers passed --obtainable for
+/// the objections of their own earlier review and were refused ("is not an
+/// open objection you raised on concl-… since your last review of it"), then
+/// retried. Such an entry is ignored with a note that the objection stands,
+/// and for `no`, the command that withdraws it with a reason. An ID that is
+/// not an objection on the subject is still refused, and a new objection
+/// still needs its answer.
+#[test]
+fn obtainable_for_an_earlier_objection_is_a_note_not_a_refusal() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    two_source_case(cwd);
+    let first = raise(cwd, "The follow-up's origin is not traced");
+    let yes = format!("{first}=yes");
+    json_as(cwd, REVIEWER, &[OBJECTS, &["--obtainable", &yes]].concat());
+    let review_id = reviews(cwd)[0]["review_ref"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(status(cwd, &first), "open");
+
+    // Second round: a new objection, and the earlier one named again.
+    let second = raise(cwd, "The follow-up does not say which pool");
+    let no = format!("{first}=no");
+    let second_yes = format!("{second}=yes");
+
+    // The new objection still needs its answer.
+    let (code, out) = as_actor(
+        cwd,
+        REVIEWER,
+        &[OBJECTS, &["--obtainable", &no, "--supersedes", &review_id]].concat(),
+    );
+    assert_ne!(code, 0, "{out}");
+    assert!(out.contains(&format!("unanswered: {second}")), "{out}");
+
+    // An ID that is not an objection on the subject is still refused.
+    let hypothesis = json_as(
+        cwd,
+        ACTOR,
+        &[
+            "hypothesis",
+            "add",
+            "Another job held it",
+            "--applicability",
+            "This pool",
+        ],
+    )["created"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let elsewhere = json_as(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "raise",
+            &hypothesis,
+            "The note has no date",
+            "--scope",
+            "Observation",
+            "--severity",
+            "material",
+            "--would-settle",
+            "The note's date",
+        ],
+    )["created"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let (code, out) = as_actor(
+        cwd,
+        REVIEWER,
+        &[
+            OBJECTS,
+            &[
+                "--obtainable",
+                &format!("{elsewhere}=no"),
+                "--obtainable",
+                &second_yes,
+                "--supersedes",
+                &review_id,
+            ],
+        ]
+        .concat(),
+    );
+    assert_ne!(code, 0, "{out}");
+    assert!(
+        out.contains(&format!("{elsewhere} is not an objection on concl-")),
+        "{out}"
+    );
+    assert_eq!(reviews(cwd).len(), 1);
+
+    // The earlier objection, named with no: ignored, with a note; it stands.
+    let receipt = json_as(
+        cwd,
+        REVIEWER,
+        &[
+            OBJECTS,
+            &[
+                "--obtainable",
+                &no,
+                "--obtainable",
+                &second_yes,
+                "--supersedes",
+                &review_id,
+            ],
+        ]
+        .concat(),
+    );
+    let notes: Vec<&str> = receipt["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    let note = notes
+        .iter()
+        .find(|note| note.starts_with(&format!("--obtainable {no} is ignored")))
+        .unwrap_or_else(|| panic!("{receipt:#}"));
+    assert!(
+        note.contains(&format!(
+            "{first} is not new in this review; you raised it in an earlier review, and it \
+             stands as an open objection on concl-"
+        )),
+        "{note}"
+    );
+    let command = note
+        .split_once("withdraw it with a reason: ")
+        .unwrap_or_else(|| panic!("{note}"))
+        .1;
+    assert!(
+        command.starts_with("investigation --workspace ")
+            && command.ends_with(&format!(
+                "objection withdraw {first} --reason 'What would settle it cannot be obtained \
+                 in this case.'"
+            )),
+        "{command}"
+    );
+    assert!(command.contains(" --case case-"), "{command}");
+    assert_eq!(status(cwd, &first), "open");
+    assert_eq!(status(cwd, &second), "open");
+    let review = reviews(cwd)
+        .into_iter()
+        .find(|review| review["standing"]["state"] != "superseded")
+        .unwrap();
+    let shown = json_as(
+        cwd,
+        ACTOR,
+        &[
+            "show",
+            review["review_ref"]["id"].as_str().unwrap(),
+            "--depth",
+            "full",
+        ],
+    );
+    assert_eq!(
+        shown["record"]["body"]["caveats"],
+        serde_json::json!([]),
+        "{shown:#}"
+    );
+
+    // The command the note gives withdraws it.
+    let (code, out) = as_actor(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "withdraw",
+            &first,
+            "--reason",
+            "What would settle it cannot be obtained in this case.",
+        ],
+    );
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(status(cwd, &first), "withdrawn");
 }
 
 #[test]
