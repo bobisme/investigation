@@ -2,9 +2,9 @@
 # this to pick its version; anywhere else the variable has no effect.
 export MISE_CARGO_DENY_VERSION := "0.20.2"
 
-check: format lint test boundaries neutrality hygiene devsets audit
+check: format lint test boundaries neutrality finish-path hygiene devsets audit
 
-check-offline: format lint test boundaries neutrality hygiene devsets (audit "--offline")
+check-offline: format lint test boundaries neutrality finish-path hygiene devsets (audit "--offline")
 
 format:
     cargo fmt --all --check
@@ -38,6 +38,13 @@ boundaries:
 # plan text. About 3 s once the binary is built (the tests have built it).
 neutrality:
     python3 scripts/check-neutrality.py
+
+# The pool case from start to a closed case and a checked, recorded report, with only
+# commands that help, receipts and next teach (bn-11k5): next names each finishing step,
+# gaps audit clears, both finishing batches replay, and a close on the unfinished case is
+# one refusal that lists every step and writes nothing. About 5 s once the binary is built.
+finish-path:
+    python3 scripts/check-finish-path.py
 
 # Fails on tracked Python bytecode; warns, with the chmod fix, on a tracked
 # file that is read-only in this worktree, which breaks a later checkout.

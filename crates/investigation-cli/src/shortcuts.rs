@@ -1902,7 +1902,7 @@ pub(crate) fn build_operation_payload(
                 }
                 review
             }
-            "retrospective.record" => retrospective_account(&replay, case, shortcut)?,
+            "retrospective.record" => retrospective_account(&replay, case, shortcut, earlier)?,
             "objection.raise" => {
                 let evidence = at.many("evidence", None)?;
                 let mut payload = json!({
@@ -2075,10 +2075,33 @@ fn close_answer(at: &Refs<'_>) -> Result<Value, Failure> {
 /// records the process digest cites. Finer citations go through
 /// `record --input`.
 fn retrospective_account(
-    replay: &investigation_store::journal::CaseReplay,
+    head: &investigation_store::journal::CaseReplay,
     case: Id,
     shortcut: &ParsedShortcut,
+    earlier: &Earlier,
 ) -> Result<Value, Failure> {
+    // A resend of a committed account reads the snapshot that commit read,
+    // so its case revision, snapshot and digest citations match (bn-11k5).
+    let pinned =
+        match earlier.read_sequence {
+            Some(sequence) if sequence < head.snapshot.sequence => {
+                let head_hash = head.state.verified_snapshot(sequence).cloned().ok_or_else(
+                    || {
+                        Failure::new(
+                            ErrorCode::IntegrityFailure,
+                            "The snapshot an earlier commit of this command read is not a verified \
+                     snapshot of the case journal.",
+                        )
+                    },
+                )?;
+                Some(head.at_snapshot(&investigation_core::wire::Snapshot {
+                    sequence,
+                    head_hash,
+                })?)
+            }
+            _ => None,
+        };
+    let replay = pinned.as_ref().unwrap_or(head);
     let digest = investigation_core::retrospective_digest::process_digest(
         &replay.state,
         &replay.snapshot,
@@ -3714,6 +3737,8 @@ pub(crate) fn earlier_commit(
             .iter()
             .map(|change| (change.id, change.revision.saturating_sub(1).max(1)))
             .collect();
+        // One commit is one event, so it read the head just before its own.
+        earlier.read_sequence = receipt.snapshot.sequence.checked_sub(1);
     }
     Ok(earlier)
 }
@@ -3854,6 +3879,10 @@ pub(crate) struct Earlier {
     created: Vec<Id>,
     /// Each revised record with the revision it had before that commit.
     updated: std::collections::BTreeMap<Id, u64>,
+    /// The snapshot sequence that commit read: a payload bound to the head
+    /// (`retrospective record`) is rebuilt there, so a resend after later
+    /// commits sends the same request (bn-11k5).
+    read_sequence: Option<u64>,
 }
 
 /// `id` at its current revision, or, for a record an earlier commit of this

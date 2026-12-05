@@ -802,3 +802,67 @@ fn defaults_apply_only_where_the_record_says_them() {
     assert_eq!(context["prior_involvement"]["value"], serde_json::json!([]));
     assert_eq!(context["read_other_reviews"]["value"], false);
 }
+
+/// bn-11k5: a batch that records the retrospective and closes in one
+/// transaction replays when resent after the close. The account binds the
+/// head it read; the resend rebuilds it at that snapshot, so it sends the
+/// same request and gets the first receipt instead of a key-reuse refusal.
+/// A single `retrospective record` resent after a later commit replays too.
+#[test]
+fn a_one_transaction_close_with_its_retrospective_replays_after_the_close() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (case, _) = pool(cwd);
+    let (code, receipt) = json(cwd, &["batch", "-"], Some(&commands(0, 5)));
+    assert_eq!(code, 0, "{receipt:#}");
+    let close = commands(5, 7);
+    let (code, first) = json(cwd, &["batch", "-", "--command-id", "close"], Some(&close));
+    assert_eq!(code, 0, "{first:#}");
+    assert!(first["parts"].is_null(), "one transaction: {first:#}");
+    assert_eq!(lifecycle(cwd, &case), "closed");
+    let after = events(cwd);
+    let (code, again) = json(cwd, &["batch", "-", "--command-id", "close"], Some(&close));
+    assert_eq!(code, 0, "{again:#}");
+    assert_eq!(again["result"], "already_committed", "{again:#}");
+    assert_eq!(again["transaction_id"], first["transaction_id"]);
+    assert_eq!(events(cwd), after);
+
+    // A single account, then a later commit, then the same account again.
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (_, evidence) = pool(cwd);
+    let (code, receipt) = json(cwd, &["batch", "-"], Some(&commands(0, 5)));
+    assert_eq!(code, 0, "{receipt:#}");
+    let account = [
+        "retrospective",
+        "record",
+        "--command-id",
+        "account",
+        "--method",
+        "Log tracing",
+        "--worked",
+        "Read the log in order",
+        "--none-misled",
+        "Every step held",
+        "--residual",
+        "One log of one job",
+        "--costs",
+        "Ten minutes",
+        "--no-lesson-reason",
+        "One log teaches nothing portable",
+    ];
+    let (code, first) = json(cwd, &account, None);
+    assert_eq!(code, 0, "{first:#}");
+    let (code, noted) = json(
+        cwd,
+        &["note", "add", "Read twice", "--on", &evidence["o1"]],
+        None,
+    );
+    assert_eq!(code, 0, "{noted:#}");
+    let after = events(cwd);
+    let (code, again) = json(cwd, &account, None);
+    assert_eq!(code, 0, "{again:#}");
+    assert_eq!(again["result"], "already_committed", "{again:#}");
+    assert_eq!(again["transaction_id"], first["transaction_id"]);
+    assert_eq!(events(cwd), after);
+}
