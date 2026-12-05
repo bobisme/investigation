@@ -86,9 +86,15 @@ are never cut. Sections that do not fit are counted in omitted, and
 complete_read_argv reads everything from the same snapshot. A budget below the
 minimum returns BUDGET_TOO_SMALL with the minimum size and a repair argv.
 
---since TRANSACTION_ID reports what changed in meaning after that transaction:
-new and withdrawn or retracted evidence, disposition changes, newly stale or
-disputed records, new gaps, retrospectives and stale synopses.
+--since SNAPSHOT | TRANSACTION_ID reports what changed after that point: every
+record added since, by ID (an `added` count by type, then each in its list),
+withdrawn or retracted evidence, disposition changes, newly stale or disputed
+records, new gaps, retrospectives and stale synopses. To hand off exactly what
+you added, save the snapshot number a brief header prints (a batch receipt's
+Handoff line gives it too) and finish with `brief --since SNAPSHOT > FILE`;
+a transaction ID from a receipt starts after that transaction, so it leaves
+that transaction's own records out. A list that exceeds the budget is counted
+in omitted, with the argv that reads it whole.
 
 --snapshot SEQUENCE [--head-hash DIGEST] reads the case as known at that head
 and labels the output historical. Disclosure and byte availability follow
@@ -100,6 +106,7 @@ counts each one and complete_read_argv reads them all.
 Examples:
   investigation brief --case <ID>
   investigation brief --case <ID> --level compact --max-bytes 8000
+  investigation brief --case <ID> --since <SNAPSHOT>
   investigation brief --case <ID> --since <TRANSACTION_ID>
   investigation brief --case <ID> --snapshot 12 --head-hash <DIGEST>";
 
@@ -114,8 +121,9 @@ pub(crate) struct Args {
     /// Default: 16384; a compact brief keeps the header, cite lines and outcomes, then 1024 more.
     #[arg(long)]
     pub(crate) max_bytes: Option<usize>,
-    /// Report the semantic delta after this transaction instead of the case.
-    #[arg(long, value_name = "TRANSACTION_ID")]
+    /// Report what changed after this snapshot sequence (printed in each brief
+    /// header and write receipt) or transaction ID, listing every record added.
+    #[arg(long, value_name = "SNAPSHOT|TRANSACTION_ID")]
     pub(crate) since: Option<String>,
     #[command(flatten)]
     pub(crate) snapshot: crate::snapshot::SnapshotArgs,

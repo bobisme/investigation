@@ -47,6 +47,38 @@ pub(crate) fn resolve_since(
     prefix: &[String],
 ) -> Result<Since, Failure> {
     let retry = follow_up(prefix, &["brief"]);
+    // A snapshot sequence, the number every brief header and handoff line
+    // prints, names the transaction that made it (bn-3qnh).
+    if !selector.is_empty() && selector.bytes().all(|byte| byte.is_ascii_digit()) {
+        let verified = selector
+            .parse::<u64>()
+            .ok()
+            .and_then(|sequence| {
+                replay
+                    .events
+                    .iter()
+                    .find(|verified| verified.event.sequence == sequence)
+            })
+            .ok_or_else(|| {
+                Failure::new(
+                    ErrorCode::UnknownReference,
+                    format!(
+                        "This case has no snapshot {selector} at or before the read snapshot ({}). Pass a snapshot sequence the brief printed, or a transaction ID from a receipt.",
+                        replay.snapshot.sequence
+                    ),
+                )
+                .at("--since")
+                .with_argv(retry.clone())
+            })?;
+        let before = replay.at_snapshot(&Snapshot {
+            sequence: verified.event.sequence,
+            head_hash: verified.hash.clone(),
+        })?;
+        return Ok(Since {
+            transaction_id: verified.event.transaction_id,
+            before,
+        });
+    }
     let candidates = replay
         .events
         .iter()
@@ -55,7 +87,7 @@ pub(crate) fn resolve_since(
         let failure = match error {
             ResolveError::InvalidPrefix => Failure::new(
                 ErrorCode::InvalidInput,
-                "Supply a transaction ID or unique tx_ prefix from a receipt.",
+                "Supply a snapshot sequence from a brief, or a transaction ID or unique tx_ prefix from a receipt.",
             ),
             ResolveError::NotFound => Failure::new(
                 ErrorCode::UnknownReference,
@@ -441,6 +473,17 @@ pub(crate) fn delta(
             .entry(record.header.id.kind().to_string())
             .or_default() += 1;
     }
+    // What the session created, by type, so a handoff states its size before
+    // the lists: every one is listed below, or counted in `omitted`.
+    let mut added: BTreeMap<String, usize> = BTreeMap::new();
+    for record in changed
+        .iter()
+        .filter(|record| before.state.current(record.header.id).is_none())
+    {
+        *added
+            .entry(record.header.id.kind().to_string())
+            .or_default() += 1;
+    }
     let transactions = replay
         .events
         .iter()
@@ -486,6 +529,7 @@ pub(crate) fn delta(
         "freshness":freshness,
         "material_caveat":caveat,
         "contradiction":contradiction,
+        "added":{"records":added.values().sum::<usize>(),"by_type":added},
         "other_changes":other_changes,
         "limits":"Changes are derived from committed records and the freshness and gap rules at both snapshots. Unrecorded developments do not appear.",
         "omitted":caps.into_entries(),
@@ -504,10 +548,12 @@ pub(crate) fn delta(
         Section::new("newly_stale", newly_stale),
         Section::new("retracted_evidence", retracted_evidence),
         Section::new("disposition_changes", dispositions),
+        // The records a session added come before the gaps they open, which
+        // are many and long: a handoff lists every new record first (bn-3qnh).
+        Section::new("new_evidence", new_evidence),
         Section::new("new_gaps", new_gaps),
         Section::new("retrospectives", retrospectives),
         Section::new("stale_synopses", stale_synopses),
-        Section::new("new_evidence", new_evidence),
         Section::new("no_longer_stale", no_longer_stale),
     ];
     let since_id = since.transaction_id.to_string();

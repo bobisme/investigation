@@ -731,6 +731,13 @@ pub(crate) fn brief(view: &Value) -> String {
             format!("changed_records {}", view["changed_records"]),
         ]));
     }
+    if view["result"] == "brief_delta" && view["added"]["records"].as_u64().is_some_and(|n| n > 0) {
+        out.push(format!(
+            "added  {} records  {}",
+            view["added"]["records"],
+            digest(&view["added"]["by_type"])
+        ));
+    }
     if let Some(policy) = view["historical_read"]["policy"].as_str() {
         out.push(fields([
             format!(
@@ -877,10 +884,10 @@ pub(crate) fn brief(view: &Value) -> String {
             "newly_stale",
             "retracted_evidence",
             "disposition_changes",
+            "new_evidence",
             "new_gaps",
             "retrospectives",
             "stale_synopses",
-            "new_evidence",
             "no_longer_stale",
         ]
     } else {

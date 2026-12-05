@@ -165,6 +165,66 @@ pub(crate) fn run(
     let (lines, layout_warnings) = lines(&text)?;
     let actor = select_actor(store.workspace(), global.actor.as_ref(), None)?;
     let case = select_case(store, global.case.as_deref())?;
+    // The snapshot before anything this batch writes, for the handoff line.
+    let before = store.case(case)?.snapshot.sequence;
+    let preview = store.is_dry_run();
+    let mut output = run_lines(
+        store,
+        global,
+        command_id,
+        print_envelope,
+        announce,
+        atomic,
+        lines,
+        layout_warnings,
+        actor,
+        case,
+    )?;
+    if !preview {
+        add_handoff(&mut output, store.workspace(), case, before);
+    }
+    Ok(output)
+}
+
+/// Say how to list what this session added: `brief --since` the snapshot
+/// before this batch (bn-3qnh). The line sits before `Next:`.
+fn add_handoff(
+    output: &mut Output,
+    workspace: &investigation_store::workspace::Workspace,
+    case: Id,
+    before: u64,
+) {
+    let mut argv = crate::selection::workspace_argv(workspace);
+    argv.extend(["--case".into(), case.to_string()]);
+    argv.extend(["brief".into(), "--since".into(), before.to_string()]);
+    let command = crate::display_argv(&argv);
+    let at = output.text.rfind("\nNext: ").unwrap_or(output.text.len());
+    output.text.insert_str(
+        at,
+        &format!(
+            "\nHandoff: `{command}` lists every record added after snapshot {before}, by ID. Use the number your session's first write printed, and save it with > FILE."
+        ),
+    );
+    output.value["handoff"] = json!({
+        "since": before,
+        "argv": argv,
+        "says": "brief --since this snapshot lists every record added after it. Use the value your session's first write printed.",
+    });
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_lines(
+    store: &mut Store,
+    global: &Global,
+    command_id: Option<String>,
+    print_envelope: bool,
+    announce: bool,
+    atomic: bool,
+    lines: Vec<Line>,
+    layout_warnings: Vec<String>,
+    actor: investigation_core::header::Actor,
+    case: Id,
+) -> Result<Output, Failure> {
     let generated = command_id.is_none();
     let command_id = command_id.unwrap_or_else(shortcuts::generated_command_id);
     // `source add` lines retain their files first, each its own commit; the
@@ -754,7 +814,7 @@ fn write_part(
         }
         output.value["next_finishing_step"] = value;
     } else {
-        output.text.push_str("\nNext: no read-back is needed; this is the case state. Another batch when more evidence arrives; brief > FILE when you write a review or hand off.");
+        output.text.push_str("\nNext: no read-back is needed; this is the case state. Another batch when more evidence arrives; brief > FILE when you write a review or hand off (brief --since SNAPSHOT > FILE lists only what you added; see Handoff).");
     }
     output.value["case_state"] = state_value;
     // Part written, part not: a distinct exit (bn-22op), and each line not
