@@ -128,6 +128,17 @@
           "properties": {"session": {"type": "string"}, "actor": {"type": "string"}},
           "description": "Only on a CLI-arm finishing phase of a plan with phase_identity (bn-30jn): the session label (INVESTIGATION_SESSION) and actor (AGENT) the phase declared to the CLI."
         },
+        "writes": {
+          "type": "object",
+          "required": ["events", "ops"],
+          "properties": {
+            "events": {"type": "integer", "description": "Journal events whose declared session is this phase's."},
+            "ops": {"type": "object", "additionalProperties": {"type": "integer"}, "description": "Their operations, counted by kind (review.submit, objection.raise, ...)."},
+            "expected": {"type": "string", "description": "Only on a review phase (reviewer, rereviewer): the operation it is there to write, review.submit."},
+            "review_recorded": {"type": "boolean", "description": "Only on a review phase: false when the phase wrote no review, an empty phase rather than an independent review."}
+          },
+          "description": "Only beside declared (bn-fur5): what the phase wrote to the case under its declared session, counted at the phase's end. Writes the CLI does not stamp with the session (start, report submit) are not counted."
+        },
         "cost": {"$ref": "#/$defs/cost"}
       }
     },

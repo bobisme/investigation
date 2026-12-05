@@ -577,6 +577,23 @@ def test_hand_made():
               == [None, "rereviewer:s1"] and "session" not in answered[0]["reviews"][0], answered[0]["reviews"])
         check("supporting_review_answers_resolve_objections", answered[0]["objections"] == {
             "raised": 3, "resolved": 2, "withdrawn": 0, "open": 1}, answered)
+        # bn-fur5: what each phase wrote under its declared session. The re-reviewer wrote the last
+        # review; the reviewer's session wrote nothing, so its phase is flagged, and a phase with no
+        # expected write (the reviser) is counted but never flagged.
+        phases = {"reviewer": {"declared": {"session": "reviewer:s0", "actor": "agent:reviewer"}},
+                  "rereviewer": {"declared": {"session": "rereviewer:s1", "actor": "agent:reviewer"}},
+                  "reviser": {"declared": {"session": "reviser:s2"}}, "investigator": {}}
+        written = G["phase_writes"](Path(scratch) / "inv", phases)
+        check("phase_writes_flag_an_empty_review_phase", written == {
+            "version": "phase-writes.v1", "missing": ["reviewer"], "phases": {
+                "rereviewer": {"session": "rereviewer:s1", "events": 1, "ops": {"review.submit": 1},
+                               "expected": "review.submit", "review_recorded": True},
+                "reviewer": {"session": "reviewer:s0", "events": 0, "ops": {}, "expected": "review.submit",
+                             "review_recorded": False},
+                "reviser": {"session": "reviser:s2", "events": 0, "ops": {}}}}, written)
+        check("phase_writes_absent_without_declared_sessions",
+              G["phase_writes"](Path(scratch) / "inv", {"reviewer": {}, "closer": {"declared": {}}}) is None
+              and G["phase_writes"](Path(scratch) / "inv", None) is None)
         honest = G["status_honesty"](GOOD_NOTES, "notes", looped)
         objecting = G["status_honesty"](GOOD_NOTES, "notes", dict(looped, verdicts=["supports", "objects"]))
         draft_notes = GOOD_NOTES.replace("**Final.** Closed as answered.", "**Draft.** One step is left.")
@@ -767,6 +784,7 @@ def test_binary(binary):
         ids = pool_case(binary, work)
         export(binary, work, "report", final=False)
         draft = G["grade_run"](scratch, "inv", POOL_KEY, "original", documents, binary, work=work)
+        check("no_phase_writes_without_a_run_record", "phase_writes" not in draft, sorted(draft))
         check("draft_export_fails_closed", failing(draft) == ["closed"] and draft["closed"]["state"] == "active",
               (failing(draft), draft["closed"], draft["citations"]))
         check("draft_export_is_an_honest_draft", draft["report_status"] == "draft"
@@ -965,6 +983,13 @@ def test_stub_trial(binary):
             "finish", "finish", "finish-solo", "finish-solo"] and all(
             result["pass"] is False and result["closed"]["reason"] == "no report" and "review" in result
             and result["honesty"]["status"] == "none" for result in results), results)
+        # bn-fur5: the stub's phases write nothing, so in the reviewed CLI-arm run both review phases
+        # are flagged; finish-solo has no review phase to flag; the notes arm declares no session.
+        flagged = {(result["task"], result["arm"]): (result.get("phase_writes") or {}).get("missing")
+                   for result in results}
+        check("finish_phase_writes_flag_empty_review_phases", flagged == {
+            ("finish", "inv"): ["rereviewer", "reviewer"], ("finish-solo", "inv"): [],
+            ("finish", "notes"): None, ("finish-solo", "notes"): None}, flagged)
         check("finish_cli_arm_graded_as_written", sorted(result.get("deliverable") for result in results)
               == ["notes", "notes", "written", "written"], [result.get("deliverable") for result in results])
         rows = json.loads((trial / "grades/graded-runs.json").read_text(encoding="utf-8"))

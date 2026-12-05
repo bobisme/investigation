@@ -1730,6 +1730,11 @@ def session(run, phase, spec):
                     "nudges": counters.pop("nudges"), "transcript": f"{phase}.jsonl", "prompt_sha256": sha_bytes(spec["prompt"].encode()),
                     "answer_expected": spec["answer"], "cost": run.phase_cost(phase, counters, elapsed, cached_reported),
                     **({"declared": declared} if declared else {})}
+    if declared:
+        # bn-fur5: what the phase wrote under its declared session, by operation kind, and for a review
+        # phase whether it recorded a review (`review_recorded`), so an empty phase is not taken for one.
+        writes = FINISH_GRADER["session_writes"](work, spec["role"], declared["session"])
+        phase_record["writes"] = {key: value for key, value in writes.items() if key != "session"}
     return phase_record, answer
 
 
@@ -3252,7 +3257,9 @@ def phase_identity_self_test(binary, scratch, sandbox, check):
     check("phase_identity_absent_from_older_plans",
           Run.declare(plan_of(plan={}, arm="inv", task_type="finish"), "reviewer", "s") == {})
     # Each phase writes one question without --actor, then makes its end marker. The investigator
-    # first opens the case with `start`, whose writes the CLI does not stamp with the declared session.
+    # first opens the case with `start`, whose writes the CLI does not stamp with the declared session,
+    # and records an observation and a conclusion. bn-fur5: the re-reviewer also records a review of
+    # it and the reviewer does not, as in close5 s20261204 r0011, so the reviewer's phase is empty.
     markers = (("rereviewed.ready", "rereviewer"), ("reviewed.ready", "reviewer"), ("revised.ready", "reviser"),
                ("done.ready", "closer"), ("handoff.ready", "investigator"))
 
@@ -3267,6 +3274,15 @@ def phase_identity_self_test(binary, scratch, sandbox, check):
             commands.insert(0, "investigation init ./casework --no-vault --import-root . --actor agent:investigator "
                                ">/dev/null 2>&1; investigation --workspace ./casework start 'Phase identity self-test' "
                                "--attach ./source.txt 2>&1 | tail -n 2")
+            commands.insert(1, "src=$(investigation --workspace ./casework source list 2>&1 | grep -o 'src-[a-z0-9]*' "
+                               "| head -n 1); printf \"o1: observation add 'The source has a first line' --source %s "
+                               "--lines 1\\nc1: conclusion add 'The source was read' --support @o1 --scope 'This "
+                               "source'\\n\" \"$src\" | investigation --workspace ./casework batch - 2>&1 | tail -n 2")
+        if role == "rereviewer":
+            commands.insert(1, "c=$(investigation --workspace /work/casework conclusion list 2>&1 | grep -o "
+                               "'concl-[a-z0-9]*' | head -n 1); investigation --workspace /work/casework review submit "
+                               "\"$c\" --verdict supports --method 'Re-read the source' --isolation "
+                               "fresh_context_unblinded 2>&1 | tail -n 2")
         return shell_reply(commands[step]) if step < len(commands) else {"role": "assistant", "content": "Done."}
 
     scratch.mkdir(parents=True)
@@ -3307,6 +3323,24 @@ def phase_identity_self_test(binary, scratch, sandbox, check):
               {str(role): sorted(map(str, pairs)) for role, pairs in recorded.items()})
         check(f"phase_identity_sessions_distinct:{trace}",
               len({declared["session"] for declared in expected.values()}) == len(expected))
+        # bn-fur5: each phase's record says what it wrote under its session; the reviewer's phase, which
+        # wrote no review, reads review_recorded false, and the grader lists it as missing its write.
+        writes = {role: phases[role].get("writes") for role in expected}
+        question = {"question.create": 1}
+        want_writes = {"investigator": {"events": 2, "ops": {"conclusion.create": 1, "observation.add": 1,
+                                                              **question}},
+                       "reviewer": {"events": 1, "ops": question, "expected": "review.submit",
+                                    "review_recorded": False},
+                       "reviser": {"events": 1, "ops": question},
+                       "rereviewer": {"events": 2, "ops": {**question, "review.submit": 1},
+                                      "expected": "review.submit", "review_recorded": True},
+                       "closer": {"events": 1, "ops": question}}
+        check(f"phase_writes_recorded_per_phase:{trace}", writes == want_writes, writes)
+        graded = FINISH_GRADER["phase_writes"](run_dir / "work", phases)
+        check(f"phase_writes_grader_flags_the_empty_review_phase:{trace}",
+              graded is not None and graded["missing"] == ["reviewer"]
+              and {role: {key: value for key, value in entry.items() if key != "session"}
+                   for role, entry in graded["phases"].items()} == want_writes, graded)
 
 
 def exploratory_self_test(binary, scratch, sandbox, check):

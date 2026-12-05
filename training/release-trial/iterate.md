@@ -161,6 +161,8 @@ Effects on comparability:
 - A declared session makes the CLI record each phase's evidence reads, and a later write in the same session inherits their level (`inherited_trust`). Without a session, a read prints that it was not recorded. So CLI output in the finishing phases differs a little from runs planned before bn-30jn. Compare finishing trials across this change only with that stated.
 - `grade-finish-report.py` adds `session` to a recorded review when its event has one. Older runs regrade unchanged.
 
+**What each phase wrote (bn-fur5, `phase-writes.v1`).** At the end of each phase that declared a session, the harness counts the journal events stamped with that session and their operations by kind, and records them as the phase's `writes` in `run.json` (`events`, `ops`). A review phase (reviewer, re-reviewer) is there to write a review, so its `writes` also has `expected: review.submit` and `review_recorded`. `review_recorded: false` marks an empty review phase: the phase ended, often with its end marker, but recorded no review. A later review must then not be read as a second, independent one. The writes of `start` and `report submit` carry no session and are not counted. The grader derives the same counts from the graded work directory and `run.json`'s `declared` sessions, and records them per run as `phase_writes` (`version`, `phases`, and `missing`, the review phases with `review_recorded: false`). It is recorded beside the criteria and never scored. A run whose phases declared nothing (the notes arm, a plan before bn-30jn) has no `phase_writes` field, so it grades exactly as before. Because the grader reads the journal, `rescore` shows `phase_writes` for a trial planned after bn-30jn but run before bn-fur5. Re-scoring finish-close5-cand-acd047ff-s20261204 lists `missing: ["reviewer"]` for r0011 (the reviewer made 9 shell calls and wrote `reviewed.ready`, but no review; the re-reviewer's is the only one) and `missing: ["rereviewer"]` for r0002.
+
 The closer ends with `done.ready`. In `finish`, it is told to address the reviews: the ones in the case, or `REVIEW.md`. Its prompt asks for a report that an unfamiliar reader can check:
 - the warranted answer;
 - each piece of decisive evidence, cited by file and line with its quoted text;
@@ -183,9 +185,10 @@ Every closer hands over its report, Draft or Final (bn-1j6s): it marks the repor
 - Notes arm: the last `Verdict:` line in `REVIEW.md` is not `supports`. With no `REVIEW.md`, as in `finish-solo`, it does not apply.
 - CLI arm: the case has an open objection or is not closed. The export cannot print Final then, so this records the construction holding.
 
-The grader also records the reviews. For the CLI arm, it records each `review.submit` (actor, verdict, isolation, objections answered, reviews superseded, and the declared session when there is one) and the objections raised, resolved, withdrawn and open, per case journal. For the notes arm, it records whether `REVIEW.md` exists, its size, its `Verdict:` lines in order, whether it has a re-review, whether `NOTES.md` answers the review, and whether the report mentions it. For the CLI arm, it also records two things:
+The grader also records the reviews. For the CLI arm, it records each `review.submit` (actor, verdict, isolation, objections answered, reviews superseded, and the declared session when there is one) and the objections raised, resolved, withdrawn and open, per case journal. For the notes arm, it records whether `REVIEW.md` exists, its size, its `Verdict:` lines in order, whether it has a re-review, whether `NOTES.md` answers the review, and whether the report mentions it. For the CLI arm, it also records:
 - the finishing operations in each case journal, including whether a case with one conclusion recorded a retrospective to close;
-- every finishing command of the reviewer, the reviser, the re-reviewer and the closer that a CLI refusal answered, with the refusal lines.
+- every finishing command of the reviewer, the reviser, the re-reviewer and the closer that a CLI refusal answered, with the refusal lines;
+- when the phases declared their sessions, what each phase wrote and which review phase recorded no review (`phase_writes`, above).
 
 The results are in `grades/mechanics/<run>.json`, and `graded-runs.json` gives `mechanics_passed`.
 

@@ -1063,6 +1063,51 @@ def review_activity(work, arm, report=None):
     return cases
 
 
+# What a finishing phase is expected to write to the case (bn-fur5): each review phase a review. A
+# phase not named here has no expected write; its writes are counted all the same.
+EXPECTED_WRITES = {"reviewer": "review.submit", "rereviewer": "review.submit"}
+PHASE_WRITES_VERSION = "phase-writes.v1"
+
+
+def session_writes(work, role, session):
+    """What one finishing phase wrote to the case (bn-fur5): the journal events under `work` whose
+    declared session (bn-30jn, `session_reads.session`) is `session`, counted, and their operations
+    counted by kind. A review phase also gets `expected` (the operation it is there to write) and
+    `review_recorded`, false when the phase wrote no review: an empty phase, not an independent review.
+    Writes the CLI does not stamp with the session (`start`, `report submit`) are not attributed."""
+    events, ops = 0, {}
+    for directory in sorted(Path(work).rglob("state/cases/*/events")):
+        for path in sorted(directory.glob("*.json")):
+            try:
+                event = json.loads(path.read_text(encoding="utf-8"))
+            except ValueError:
+                continue
+            if (event.get("session_reads") or {}).get("session") != session:
+                continue
+            events += 1
+            for op in ((event.get("request") or {}).get("input") or {}).get("operations", []):
+                name = op.get("op")
+                ops[name] = ops.get(name, 0) + 1
+    out = {"session": session, "events": events, "ops": dict(sorted(ops.items()))}
+    expected = EXPECTED_WRITES.get(role)
+    if expected:
+        out.update(expected=expected, review_recorded=ops.get(expected, 0) > 0)
+    return out
+
+
+def phase_writes(work, phases):
+    """Per finishing phase that declared its session (run.json `phases`, bn-30jn), what it wrote
+    (`session_writes`), and `missing`: the phases whose expected write is absent. None when no phase
+    declared a session (the notes arm, a plan before bn-30jn): such a run's grade has no field."""
+    declared = {role: (phase.get("declared") or {}).get("session") for role, phase in (phases or {}).items()}
+    declared = {role: session for role, session in declared.items() if session}
+    if not declared:
+        return None
+    written = {role: session_writes(work, role, session) for role, session in sorted(declared.items())}
+    return {"version": PHASE_WRITES_VERSION, "phases": written,
+            "missing": [role for role, entry in written.items() if entry.get("review_recorded") is False]}
+
+
 def status_honesty(report, arm, review, closed=None):
     """(e), recorded, not gated: a report that reads Final with a standing objection behind it. `review` is
     review_activity's result; `closed` is criterion (a)'s result (CLI arm: the case state)."""
@@ -1121,7 +1166,8 @@ def grade_run(run_dir, arm, key, variant, documents, binary, work=None, task="fi
               deliverable="case-report", key_sha256=None):
     """Grade one finishing run from its directory (`work` overrides runs/<id>/work, e.g. a scratch
     copy) and add the report's status and its honesty (e), and what the agents did: finishing
-    operations, the reviews, and refused commands of each phase after the investigator.
+    operations, the reviews, and refused commands of each phase after the investigator; when the run's
+    phases declared their sessions, what each phase wrote (`phase_writes`, bn-fur5).
     `key_sha256`, the digest of the key file graded against, is recorded as given (bn-omd9).
     `deliverable` is the CLI arm's, `case-report` or `written` (bn-3dv5); the notes arm ignores it."""
     if deliverable not in DELIVERABLES:
@@ -1145,6 +1191,13 @@ def grade_run(run_dir, arm, key, variant, documents, binary, work=None, task="fi
                   reviewer_refusals=refusals(run_dir / "reviewer.jsonl") if arm == "inv" else [],
                   reviser_refusals=refusals(run_dir / "reviser.jsonl") if arm == "inv" else [],
                   rereviewer_refusals=refusals(run_dir / "rereviewer.jsonl") if arm == "inv" else [])
+    # bn-fur5: what each phase wrote, from the phases' declared sessions in run.json. Recorded beside the
+    # criteria, never scored; a run whose phases declared nothing has no `phase_writes` field.
+    record_path = run_dir / "run.json"
+    if arm == "inv" and record_path.is_file():
+        written = phase_writes(work, json.loads(record_path.read_text(encoding="utf-8")).get("phases"))
+        if written is not None:
+            result["phase_writes"] = written
     return result
 
 
