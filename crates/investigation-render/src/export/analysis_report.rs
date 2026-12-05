@@ -84,7 +84,14 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// of "Reviewed once:"; a same-session review by someone other than the
 /// author reads "Reviewed once by someone other than its author, in the
 /// same session (low independence); no other review has checked it".
-pub const VERSION: &str = "inv.export.analysis-report.v17";
+/// v18 (bn-10oy): a record named in a caveat or a review's history carries its
+/// ID beside its label ("Needs review: Observation 15 (`obs-1v6`) changed
+/// after it was written.", "Superseded by Review 2 (`rev-1ob`), …"); each
+/// reason under "Why" says what it rests on: the assessment and the
+/// evidence it cites, the evidence the answer does not cite or cited at an
+/// earlier revision, and the assessment's state; a rival's quote is an
+/// excerpt of at most 4 lines.
+pub const VERSION: &str = "inv.export.analysis-report.v18";
 
 /// The report's file name.
 pub const FILE: &str = "analysis-report.md";

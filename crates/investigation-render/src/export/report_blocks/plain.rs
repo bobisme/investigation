@@ -161,7 +161,7 @@ impl<'i, 'a> Report<'i, 'a> {
         let reason = effective.reasons.first()?;
         let verb = vocab::phrase_or_word(Of::Trigger, &wire_word(&reason.trigger));
         Some(if self.shown(reason.cause.id).is_some() {
-            format!("{} {verb}", self.id_text(reason.cause.id))
+            format!("{} {verb}", self.traced(reason.cause.id))
         } else {
             format!("something it rests on {verb}")
         })
@@ -285,7 +285,7 @@ impl<'i, 'a> Report<'i, 'a> {
             if let Some(reference) = refs(record.body.get(field)).first()
                 && self.shown(reference.id).is_some()
             {
-                parts.push(format!("{label} {}.", self.id_text(reference.id)));
+                parts.push(format!("{label} {}.", self.traced(reference.id)));
             }
         }
         parts.join(" ")
@@ -309,7 +309,7 @@ impl<'i, 'a> Report<'i, 'a> {
                 if !words.is_empty() {
                     notes.push(words.trim_end_matches('.').to_owned());
                 }
-                let mut text = self.id_text(reference.id);
+                let mut text = self.traced(reference.id);
                 if !notes.is_empty() {
                     let _ = write!(text, " ({})", notes.join("; "));
                 }

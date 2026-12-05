@@ -254,7 +254,33 @@ fn body(report: &str, case: &str) -> String {
         }
         shown.push('\n');
     }
-    shown
+    masked_ids(&shown)
+}
+
+/// `text` with each record ID that the body gives beside a label, as in
+/// "Observation 1 (`obs-3er`)", as `ID`: IDs differ from run to run
+/// (bn-10oy).
+fn masked_ids(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("(`") {
+        out.push_str(&rest[..at + 2]);
+        rest = &rest[at + 2..];
+        let end = rest.find('`').unwrap_or(0);
+        let word = &rest[..end];
+        let is_id = word.split_once('-').is_some_and(|(prefix, id)| {
+            !prefix.is_empty()
+                && prefix.chars().all(|c| c.is_ascii_lowercase())
+                && !id.is_empty()
+                && id.chars().all(|c| c.is_ascii_alphanumeric())
+        });
+        if is_id {
+            out.push_str("ID");
+            rest = &rest[end..];
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 /// `text` equals the golden `name` under `fixtures/report-goldens/pool/`.

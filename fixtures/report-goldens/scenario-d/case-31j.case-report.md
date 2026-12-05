@@ -40,7 +40,7 @@ No other explanation is recorded.
 - Would change it: A later erratum or a conformance statement for the named build.
 - Reviewer's caveat: Source reading only; no unit was tested for this review.
 - A blindspot review found gaps.
-- Recorded against it: The specification, a trade article and a blog all state 64 frames. Needs review: Source 1 was withdrawn.
+- Recorded against it: The specification, a trade article and a blog all state 64 frames. Needs review: Source 1 (`src-16t`) was withdrawn.
 - Still unknown: No measurement on a build of the named edition.
 
 ## Answer 2
@@ -75,7 +75,7 @@ Measured `0 hits`. `search-coverage-input.json` at JSON pointer `/searches/4/res
 
 ## Other results
 
-row 4 Maximum unacknowledged frame window .......... 64 frames. Needs review: Source 1 was withdrawn. Partly withdrawn from use as evidence. `primary-specification.txt` line 14, quote verified:
+row 4 Maximum unacknowledged frame window .......... 64 frames. Needs review: Source 1 (`src-16t`) was withdrawn. Partly withdrawn from use as evidence. `primary-specification.txt` line 14, quote verified:
 ```text
 row 4  Maximum unacknowledged frame window .......... 64 frames
 ```
@@ -89,11 +89,11 @@ reports that the relay accepts a maximum unacknowledged frame window of 64 frame
 reports that the relay accepts a maximum unacknowledged frame window of 64
 frames
 ```
-A sender shall not have more than 64 frames outstanding. Needs review: Source 1 was withdrawn. Partly withdrawn from use as evidence. `primary-specification.txt` line 9, quote verified:
+A sender shall not have more than 64 frames outstanding. Needs review: Source 1 (`src-16t`) was withdrawn. Partly withdrawn from use as evidence. `primary-specification.txt` line 9, quote verified:
 ```text
 A sender shall not have more than 64 frames outstanding.
 ```
-Firmware builds numbered 3.1.x implement Edition 3.1. Needs review: Source 1 was withdrawn. Partly withdrawn from use as evidence. `primary-specification.txt` line 5, quote verified:
+Firmware builds numbered 3.1.x implement Edition 3.1. Needs review: Source 1 (`src-16t`) was withdrawn. Partly withdrawn from use as evidence. `primary-specification.txt` line 5, quote verified:
 ```text
 Firmware builds numbered 3.1.x implement Edition 3.1.
 ```
@@ -117,7 +117,7 @@ row 5  Idle session timeout ......................... 30 seconds
 
 ## Appendix: records and verification
 
-- Case `case-31j`, snapshot 52, head `sha256:1b6fea5a214054ffd24c0b7b420879f4987adc74969af22a4c9d4010593360b1`. Rendered as `case-report` by `inv.export.case-report.v24` from this snapshot alone, with no model call.
+- Case `case-31j`, snapshot 52, head `sha256:1b6fea5a214054ffd24c0b7b420879f4987adc74969af22a4c9d4010593360b1`. Rendered as `case-report` by `inv.export.case-report.v25` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-31j` revision 2, status `closed`, outcome `answered`, mode `explore`.
   - Closure reason: The sources answer the question for the named build within their stated limits.

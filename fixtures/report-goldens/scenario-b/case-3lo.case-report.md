@@ -16,8 +16,11 @@ This case is inconclusive: the recorded evidence did not settle its question, an
 
 - Confirmed explanation: The slab-v2 allocator change raises Ledgerd p99 on this workload. Role: trigger.
 - Reasoning: Interleaved captures with matched conditions show the 1.9 build's p99 above the 1.8 build's.
+  - Rests on Assessment 1 (`assess-nxc`), which cites Observation 1 (`obs-1ol`) and Observation 2 (`obs-3hc`).
 - Reasoning: Run B's p99 is above run A's.
+  - Rests on Assessment 3 (`assess-1p7`), which cites Observation 7 (`obs-2nr`; not among this answer's evidence) and Observation 8 (`obs-31s`; not among this answer's evidence).
 - Reasoning: Re-read the existing pair under the frozen plan.
+  - Rests on Assessment 7 (`assess-1aa`), which cites Observation 1 (`obs-1ol`) and Observation 2 (`obs-3hc`).
 
 ### Evidence
 
@@ -188,7 +191,7 @@ Measured `10.0 ms`. `tidepool-bench run missing-outcome-timeout-capture ./output
 
 ## Appendix: records and verification
 
-- Case `case-3lo`, snapshot 76, head `sha256:d26f8123db22e5122b92c04f8d76f797db23e67ec5bc18f483c56847fd6b36f6`. Rendered as `case-report` by `inv.export.case-report.v24` from this snapshot alone, with no model call.
+- Case `case-3lo`, snapshot 76, head `sha256:d26f8123db22e5122b92c04f8d76f797db23e67ec5bc18f483c56847fd6b36f6`. Rendered as `case-report` by `inv.export.case-report.v25` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-3lo` revision 2, status `closed`, outcome `inconclusive`, mode `explain`.
   - Decision relevance: Whether to keep slab-v2 and ship arena reuse on this workload.

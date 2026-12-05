@@ -227,7 +227,7 @@ fn report_body(cwd: &Path, out: &str) -> String {
         0,
     );
     let report = std::fs::read_to_string(cwd.join(out).join("case-report.md")).unwrap();
-    assert!(report.contains("inv.export.case-report.v24"), "{report}");
+    assert!(report.contains("inv.export.case-report.v25"), "{report}");
     // The draft banner's `next` command names the case, whose ID differs
     // from run to run.
     let case = report
@@ -251,7 +251,33 @@ fn report_body(cwd: &Path, out: &str) -> String {
         }
         shown.push('\n');
     }
-    shown
+    masked_ids(&shown)
+}
+
+/// `text` with each record ID that the body gives beside a label, as in
+/// "Observation 1 (`obs-3er`)", as `ID`: IDs differ from run to run
+/// (bn-10oy).
+fn masked_ids(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("(`") {
+        out.push_str(&rest[..at + 2]);
+        rest = &rest[at + 2..];
+        let end = rest.find('`').unwrap_or(0);
+        let word = &rest[..end];
+        let is_id = word.split_once('-').is_some_and(|(prefix, id)| {
+            !prefix.is_empty()
+                && prefix.chars().all(|c| c.is_ascii_lowercase())
+                && !id.is_empty()
+                && id.chars().all(|c| c.is_ascii_alphanumeric())
+        });
+        if is_id {
+            out.push_str("ID");
+            rest = &rest[end..];
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 /// `body` equals the golden `name` under `fixtures/report-goldens/pool/`,
@@ -839,6 +865,61 @@ proptest! {
 /// A rival's ruling and the assessment against it are both printed when
 /// they say different things, and the assessment is dropped when it only
 /// restates the ruling; its evidence is cited either way (bn-1ela).
+/// A reason under Why says what it rests on, so reasoning from evidence
+/// corrected since does not read as current support (bn-10oy): the
+/// assessment and the evidence it cites by label and ID, the revision it
+/// cited, and the needs-review state freshness already gives it.
+#[test]
+fn a_reason_names_what_it_rests_on_and_says_when_its_evidence_changed() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (pool, _) = pool_case(cwd, "--confirms @h1 --rules-out @h2");
+    let (assessment, o1) = (pool.id("a1"), pool.id("o1"));
+    // The report as written: the golden helper masks the IDs.
+    let rests = |out: &str| -> String {
+        report_body(cwd, out);
+        let body = std::fs::read_to_string(cwd.join(out).join("case-report.md")).unwrap();
+        body.lines()
+            .skip_while(|line| !line.starts_with("- Reasoning: The timeout falls inside"))
+            .nth(1)
+            .unwrap_or_else(|| panic!("{body}"))
+            .to_owned()
+    };
+    let before = rests("before");
+    assert!(
+        before.starts_with(&format!(
+            "  - Rests on Assessment 1 (`{assessment}`), which cites Observation 1 (`{o1}`), "
+        )),
+        "{before}"
+    );
+    assert!(!before.contains("Needs review"), "{before}");
+    text(
+        cwd,
+        &[
+            "observation",
+            "correct",
+            &o1,
+            "Job 41 checked out conn-7 and then awaited a callback",
+            "--reason",
+            "The statement named the order of the two lines",
+        ],
+        0,
+    );
+    let after = rests("after");
+    assert!(
+        after.contains(&format!(
+            "Observation 1 (`{o1}`; cited at revision 1, now at revision 2)"
+        )),
+        "{after}"
+    );
+    assert!(
+        after.ends_with(&format!(
+            "Needs review: Observation 1 (`{o1}`) changed after it was written."
+        )),
+        "{after}"
+    );
+}
+
 #[test]
 fn a_ruled_out_rival_prints_an_assessment_only_when_it_adds_to_the_ruling() {
     for (reason, both) in [

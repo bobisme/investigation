@@ -212,6 +212,22 @@ impl<'i, 'a> Report<'i, 'a> {
         }
     }
 
+    /// How the report names a record a reader must be able to look up: in
+    /// a plain report's body its label with its ID, "Observation 15
+    /// (`obs-1v6`)", so a caveat or review history can be traced without
+    /// the appendix (bn-10oy); elsewhere its ID as code, as
+    /// [`Self::id_text`].
+    pub fn traced(&self, id: Id) -> String {
+        match &self.labels {
+            Some(labels) if !self.in_appendix.get() => format!(
+                "{} ({})",
+                plain::label_of(labels, id, self.input),
+                code(&id.to_string())
+            ),
+            _ => code(&id.to_string()),
+        }
+    }
+
     /// The current record a reference names, when it is included.
     fn shown(&self, id: Id) -> Option<&'a Record> {
         self.state()

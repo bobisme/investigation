@@ -325,8 +325,8 @@ fn assert_shape(plan: &ExportPlan, label: &str) {
     assert_eq!(
         plan.manifest().versions.renderer,
         match plan.kind().name {
-            "case-report" => "inv.export.case-report.v24",
-            _ => "inv.export.analysis-report.v17",
+            "case-report" => "inv.export.case-report.v25",
+            _ => "inv.export.analysis-report.v18",
         }
     );
     // Confidence and likelihood never share a line, let alone a sentence.
@@ -350,9 +350,11 @@ fn assert_shape(plan: &ExportPlan, label: &str) {
     }
 }
 
-/// A plain report's body names no record by ID, digest or head hash, and a
-/// recorded validation or acceptance that no longer holds is never shown
-/// on its own (bn-ug5e).
+/// A plain report's body names no record by ID alone, and no digest or head
+/// hash, and a recorded validation or acceptance that no longer holds is
+/// never shown on its own (bn-ug5e). An ID appears only beside its label,
+/// "Observation 15 (`obs-1v6`)" or "Observation 5 (`obs-jm8`; …)", where a
+/// caveat, a state or a reason names a record (bn-10oy).
 fn assert_plain(report: &str, label: &str) {
     // The draft banner's "Next step:" names the case in the `next` command
     // it gives (ADR 0028 item 8); no other line names a record.
@@ -362,7 +364,18 @@ fn assert_plain(report: &str, label: &str) {
         .collect::<Vec<_>>()
         .join("\n");
     for id in appendix_ids(report) {
-        assert!(!named.contains(&id), "{label}: the body names {id}");
+        for (at, _) in named.match_indices(&id) {
+            let after = &named[at + id.len()..];
+            // A longer ID that starts with this one.
+            if after.starts_with(|c: char| c.is_ascii_alphanumeric()) {
+                continue;
+            }
+            assert!(
+                named[..at].ends_with(" (`")
+                    && (after.starts_with("`)") || after.starts_with("`;")),
+                "{label}: the body names {id} without its label"
+            );
+        }
     }
     let body = body(report);
     assert!(!body.contains("sha256:"), "{label}: a digest in the body");
@@ -926,12 +939,15 @@ fn scenario_c_marks_superseded_decisions_and_stale_acceptance() {
             .lines()
             .next()
             .unwrap()
-            .contains(&format!(" Replaced by {successor}. ")),
+            .contains(&format!(" Replaced by {successor} (`dec-ddc`). ")),
         "{superseded}"
     );
     assert!(report.contains("recorded `superseded`, accepted with review `rev-3ei` revision 1, superseded by `dec-ddc` revision 1."));
     let later = labelled(report, "dec-ddc");
-    assert!(later.contains(&format!("Replaces {}.", label_of(report, "dec-27l"))));
+    assert!(later.contains(&format!(
+        "Replaces {} (`dec-27l`).",
+        label_of(report, "dec-27l")
+    )));
     // The case report lists each decision in one line (bn-aug0); the
     // decision record says why the earlier acceptance needs review.
     let record = &exported("scenario-c", "decision-record")[0].1;
@@ -950,7 +966,7 @@ fn scenario_d_annotates_withdrawn_inputs_where_they_are_cited() {
     let report = &exported("scenario-d", "case-report")[0].1;
     assert!(
         body(report).contains(
-            "64 frames. Needs review: Source 1 was withdrawn. Partly withdrawn from use as \
+            "64 frames. Needs review: Source 1 (`src-16t`) was withdrawn. Partly withdrawn from use as \
              evidence. `primary-specification.txt` line 14, quote verified:\n```text\n"
         ),
         "{report}"
@@ -965,7 +981,7 @@ fn scenario_d_annotates_withdrawn_inputs_where_they_are_cited() {
     assert!(
         validated.contains(
             "- Recorded against it: The specification, a trade article and a blog all state 64 \
-             frames. Needs review: Source 1 was withdrawn."
+             frames. Needs review: Source 1 (`src-16t`) was withdrawn."
         ),
         "{validated}"
     );

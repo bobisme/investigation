@@ -15,6 +15,7 @@ Next step: record the retrospective. `investigation --case CASE next` prints the
 
 - Confirmed explanation: The callback wait held the only connection.
 - Reasoning: The timeout falls inside the held checkout.
+  - Rests on Assessment 1 (`ID`), which cites Observation 1 (`ID`), Observation 2 (`ID`) and Observation 3 (`ID`).
 
 ## Evidence
 
