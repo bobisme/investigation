@@ -113,7 +113,14 @@ fn report_unequal(cwd: &Path, file: &str) -> Vec<Value> {
     let (_, stdout, stderr) = run(cwd, &args, None);
     let value: Value =
         serde_json::from_str(&stdout).unwrap_or_else(|error| panic!("{error}: {stdout}\n{stderr}"));
-    value["warnings"]
+    // A Draft that leaves a step the actor can take is refused (bn-3nbw);
+    // the warnings are the same either way.
+    let warnings = if value["warnings"].is_array() {
+        &value["warnings"]
+    } else {
+        &value["error"]["actual"]["warnings"]
+    };
+    warnings
         .as_array()
         .into_iter()
         .flatten()

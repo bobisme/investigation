@@ -799,7 +799,9 @@ fn check_passes(cwd: &Path, file: &str, report: &str) -> String {
 /// `next` gives, numbered, with their commands and review routes (the
 /// disclosed self-review among them), in a material block under the status
 /// line and on stderr; its JSON carries next's `finishing` object. `report
-/// check` still passes a Draft and adds one line with the count. On the
+/// check` refuses the Draft while a step the investigator can take is left
+/// without a reason (bn-3nbw), then passes it and adds one line with the
+/// count. On the
 /// closed case neither says anything of the kind.
 #[test]
 fn report_draft_and_check_name_the_finishing_steps_until_the_case_is_closed() {
@@ -867,8 +869,33 @@ fn report_draft_and_check_name_the_finishing_steps_until_the_case_is_closed() {
         c1 = id("c1"),
         h2 = id("h2"),
     );
-    let passed = check_passes(cwd, "draft-1.md", &report);
-    let checked = json_of(cwd, "casework", &["report", "check", "draft-1.md"]);
+    // bn-3nbw: the steps the investigator can take now refuse the Draft
+    // until each is taken or given a reason.
+    std::fs::write(cwd.join("draft-1.md"), &report).unwrap();
+    let refused_words = args(
+        "casework",
+        &["report", "check", "draft-1.md", "--format", "json"],
+    );
+    let (code, stdout, stderr) = run(cwd, &refused_words, None);
+    assert_eq!(code, 5, "{stdout}\n{stderr}");
+    let refusal: Value = serde_json::from_str(&stdout).unwrap();
+    let takeable = refusal["error"]["actual"]["finishing"]["takeable"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert!(!takeable.is_empty(), "{refusal}");
+    let mut reasons = Vec::new();
+    for step in &takeable {
+        reasons.push("--draft-reason".to_owned());
+        reasons.push(format!(
+            "{}=Left for the test of the step count",
+            step["key"].as_str().unwrap()
+        ));
+    }
+    let mut check_words = vec!["report", "check", "draft-1.md"];
+    check_words.extend(reasons.iter().map(String::as_str));
+    let passed = text(cwd, "casework", &check_words);
+    let checked = json_of(cwd, "casework", &check_words);
     assert_eq!(checked["finishing"]["remaining"], json!(steps.len()));
     let next_argv: Vec<&str> = checked["finishing"]["argv"]
         .as_array()

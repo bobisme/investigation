@@ -27,6 +27,29 @@
       "pattern": "^sha256:[0-9a-f]{64}$",
       "type": "string"
     },
+    "DraftReason": {
+      "additionalProperties": false,
+      "description": "Why a Draft leaves a finishing step its submitter could take now\n(bn-3nbw): `report submit --draft-reason STEP=TEXT`, one per step.",
+      "properties": {
+        "gap_id": {
+          "description": "The gap that reports the step, as `next` names it.",
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "step": {
+          "description": "The finishing step's kind, such as `question_open`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "step",
+        "gap_id",
+        "reason"
+      ],
+      "type": "object"
+    },
     "Id": {
       "pattern": "^(case|q|src|art|obs|hyp|asm|opt|crit|cmp|assess|concl|dec|rev|obj|ann|retro|inq|run|rpt|tx|handle|checkpoint|import|ws)-[0-9a-z]{3,12}$",
       "type": "string"
@@ -121,6 +144,14 @@
     },
     "digest": {
       "$ref": "#/$defs/Digest"
+    },
+    "draft_reasons": {
+      "default": [],
+      "description": "On a Draft, why each finishing step the submitter could take now is\nleft (bn-3nbw).",
+      "items": {
+        "$ref": "#/$defs/DraftReason"
+      },
+      "type": "array"
     },
     "report_ref": {
       "anyOf": [

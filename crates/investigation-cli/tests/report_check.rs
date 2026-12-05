@@ -112,13 +112,62 @@ fn batch(cwd: &Path, lines: &str) -> BTreeMap<String, String> {
 }
 
 /// `report check FILE` with `extra` flags: exit code, stdout, stderr.
+/// Each finishing step a Draft leaves that the actor could take now is
+/// given a reason first ([`excused`]): these tests are about the other
+/// checks, and `draft_reason.rs` tests that refusal (bn-3nbw).
 fn check(cwd: &Path, file: &str, extra: &[&str]) -> (i32, String, String) {
-    let args = [&["--workspace", "casework", "report", "check", file], extra].concat();
+    let excused = excused(cwd, file, extra);
+    let extra: Vec<&str> = extra
+        .iter()
+        .copied()
+        .chain(excused.iter().map(String::as_str))
+        .collect();
+    let args = [
+        &["--workspace", "casework", "report", "check", file],
+        &extra[..],
+    ]
+    .concat();
     run(cwd, &args, None)
 }
 
 /// The same, as the JSON envelope (on stdout, refused or not).
 fn check_json(cwd: &Path, file: &str, extra: &[&str]) -> (i32, Value) {
+    let excused = excused(cwd, file, extra);
+    let extra: Vec<&str> = extra
+        .iter()
+        .copied()
+        .chain(excused.iter().map(String::as_str))
+        .collect();
+    check_json_as_given(cwd, file, &extra)
+}
+
+/// `--draft-reason KEY=TEXT` for each step the check of `file` names as one
+/// the actor can take now (bn-3nbw), unless `extra` gives reasons itself.
+fn excused(cwd: &Path, file: &str, extra: &[&str]) -> Vec<String> {
+    if extra.contains(&"--draft-reason") {
+        return Vec::new();
+    }
+    let (_, value) = check_json_as_given(cwd, file, extra);
+    let finishing = if value["finishing"].is_object() {
+        &value["finishing"]
+    } else {
+        &value["error"]["actual"]["finishing"]
+    };
+    finishing["takeable"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|step| {
+            [
+                "--draft-reason".to_owned(),
+                format!("{}=Left for this test", step["key"].as_str().unwrap()),
+            ]
+        })
+        .collect()
+}
+
+/// `report check FILE --format json` with exactly `extra`.
+fn check_json_as_given(cwd: &Path, file: &str, extra: &[&str]) -> (i32, Value) {
     let args = [
         &[
             "--workspace",
@@ -1710,6 +1759,12 @@ fn the_draft_offers_the_deciding_quotes_first() {
 
 /// `report submit FILE` in the case workspace with `extra` flags.
 fn submit(cwd: &Path, file: &str, extra: &[&str]) -> (i32, String, String) {
+    let excused = excused(cwd, file, extra);
+    let extra: Vec<&str> = extra
+        .iter()
+        .copied()
+        .chain(excused.iter().map(String::as_str))
+        .collect();
     let args = [
         &[
             "--workspace",
@@ -1720,7 +1775,7 @@ fn submit(cwd: &Path, file: &str, extra: &[&str]) -> (i32, String, String) {
             "submit",
             file,
         ],
-        extra,
+        &extra[..],
     ]
     .concat();
     run(cwd, &args, None)

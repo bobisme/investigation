@@ -25,6 +25,26 @@ pub(super) fn sections(f: &mut Facts<'_, '_, '_>) -> Result<(), RenderError> {
     }
     f.word("Bytes", "bytes");
     f.text_present("Why this revision", "change_reason");
+    // bn-3nbw: why a Draft leaves steps its submitter could take.
+    let left: Vec<_> = body["draft_reasons"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .collect();
+    if !left.is_empty() {
+        let _ = writeln!(f.out, "- Steps left with a reason:");
+        for given in left.iter().take(MAX_LISTED) {
+            let _ = writeln!(
+                f.out,
+                "  - {}: {}",
+                inline_code(text_at(given, "step").unwrap_or_default()),
+                prose(text_at(given, "reason").unwrap_or_default())
+            );
+        }
+        if left.len() > MAX_LISTED {
+            let _ = writeln!(f.out, "  - and {} more", left.len() - MAX_LISTED);
+        }
+    }
     f.references("Cites", "cited_refs", "no record")?;
     let warnings: Vec<_> = body["warnings"].as_array().into_iter().flatten().collect();
     if !warnings.is_empty() {

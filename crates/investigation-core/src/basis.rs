@@ -162,6 +162,8 @@ pub fn basis_digest(record: &Record) -> Result<Digest, Failure> {
                 | (Kind::Criterion, "weight" | "overlaps")
                 // bn-2r83: absent on an objection raised without it.
                 | (Kind::Objection, "would_settle")
+                // bn-3nbw: absent on a report with no draft reasons.
+                | (Kind::Report, "draft_reasons")
         );
         if !object.contains_key(*key) && !optional {
             return Err(failure("Record is missing a substantive basis field."));

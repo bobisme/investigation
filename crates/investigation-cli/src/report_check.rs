@@ -83,6 +83,9 @@ pub(crate) struct Args {
     audience: AudienceArg,
     #[command(flatten)]
     snapshot: SnapshotArgs,
+    /// On a Draft, why a finishing step you could take now is left: STEP=TEXT, once per step, STEP as the check names it.
+    #[arg(long = "draft-reason", value_name = "STEP=TEXT")]
+    draft_reason: Vec<String>,
 }
 
 /// `report check --help` text after the options.
@@ -117,9 +120,13 @@ one caveat; an item under Limits that discounts one such source and
 names only it; and a live hypothesis under another question of the case
 that the report does not name, which the answer does not address.
 
-A Draft passes. When the case is not finished, the pass says how many
-finishing steps next still gives. A Draft is right only for the steps you
-cannot take.
+A Draft of an unfinished case is refused while next gives a finishing step
+you can take now: one problem per step, with the commands that take it.
+Take the step, or keep the Draft and say why with --draft-reason STEP=TEXT
+(STEP as the problem names it, once per step); the reason is shown in the
+status and recorded with the report. A step only someone else can take, such
+as another reviewer's review or their answer to an objection, does not count,
+and the pass says how many finishing steps next still gives.
 
 It does not check whether each sentence says no more than the records it
 cites; a review of the report does. Exit 0 on pass, with or without
@@ -1277,7 +1284,52 @@ fn lines_label(start: u64, end: u64) -> String {
 }
 
 pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Output, Failure> {
-    evaluate(store, global, &args.file, args.audience, &args.snapshot).map(|(output, _)| output)
+    evaluate(
+        store,
+        global,
+        &args.file,
+        args.audience,
+        &args.snapshot,
+        &args.draft_reason,
+    )
+    .map(|(output, _)| output)
+}
+
+/// The `--draft-reason STEP=TEXT` values as (STEP, TEXT) pairs, in order
+/// (bn-3nbw).
+fn parse_draft_reasons(given: &[String]) -> Result<Vec<(String, String)>, Failure> {
+    let mut reasons: Vec<(String, String)> = Vec::new();
+    for value in given {
+        let invalid = |message: String| {
+            let mut failure = Failure::new(ErrorCode::InvalidInput, message).at("--draft-reason");
+            failure.error.actual = Some(json!({"draft_reason": value}));
+            failure
+        };
+        let Some((step, reason)) = value.split_once('=') else {
+            return Err(invalid(format!(
+                "--draft-reason {value}: give STEP=TEXT, the step as the check names it and why the Draft leaves it."
+            )));
+        };
+        let (step, reason) = (step.trim(), reason.trim());
+        if step.is_empty() || reason.is_empty() {
+            return Err(invalid(format!(
+                "--draft-reason {value}: give STEP=TEXT, with both the step and the reason nonblank."
+            )));
+        }
+        let limit = investigation_core::report_ops::MAX_DRAFT_REASON_CHARS;
+        if reason.chars().count() > limit {
+            return Err(invalid(format!(
+                "--draft-reason {step}: the reason holds at most {limit} characters."
+            )));
+        }
+        if reasons.iter().any(|(seen, _)| seen == step) {
+            return Err(invalid(format!(
+                "--draft-reason {step} is given twice: give each step one reason."
+            )));
+        }
+        reasons.push((step.to_owned(), reason.to_owned()));
+    }
+    Ok(reasons)
 }
 
 /// What a passing check found, for `report submit` to record (bn-2gmb).
@@ -1296,6 +1348,9 @@ pub(crate) struct Passed {
     pub(crate) warnings: Vec<(Option<usize>, String)>,
     /// The case argv prefix the check used.
     pub(crate) prefix: Vec<String>,
+    /// On a Draft, why each finishing step the submitter could take now is
+    /// left (bn-3nbw).
+    pub(crate) draft_reasons: Vec<investigation_core::report_ops::DraftReason>,
 }
 
 /// Run the check. The output is what `report check` prints; `Passed` is
@@ -1306,6 +1361,7 @@ pub(crate) fn evaluate(
     file: &std::path::Path,
     audience: AudienceArg,
     snapshot: &SnapshotArgs,
+    draft_reason: &[String],
 ) -> Result<(Output, Option<Passed>), Failure> {
     struct Args<'a> {
         file: &'a std::path::Path,
@@ -1334,6 +1390,12 @@ pub(crate) fn evaluate(
         .at("FILE")
     })?;
     let case = select_case(store, global.case.as_deref())?;
+    let given_reasons = parse_draft_reasons(draft_reason)?;
+    // Who acts: a step only the answer's author may take counts for them
+    // alone (bn-3nbw). Unknown, no such step counts.
+    let actor = crate::selection::read_actor(store.workspace(), global.actor.as_ref(), None)
+        .ok()
+        .map(|actor| actor.to_string());
     let mut prefix = workspace_argv(store.workspace());
     prefix.extend(["--case".into(), case.to_string()]);
     let audience = args.audience.audience();
@@ -1927,10 +1989,15 @@ the block as it is, and delete the block."
     }
 
     // The status line.
-    let status_words;
+    let mut status_words;
     // On a Draft of an unfinished case, the finishing steps `next` gives
     // still to take (bn-1z3i). A Draft is never refused for them.
     let mut remaining: Option<usize> = None;
+    // On a Draft, the steps the acting actor could take and left, each with
+    // its reason (bn-3nbw).
+    let mut draft_reasons: Vec<investigation_core::report_ops::DraftReason> = Vec::new();
+    // Those steps for JSON: each with its key, its commands and its reason.
+    let mut takeable_values: Vec<Value> = Vec::new();
     match report.status() {
         None => {
             status_words = "none".to_owned();
@@ -1956,6 +2023,16 @@ the block as it is, and delete the block."
                         argv: None,
                     });
                 }
+            }
+            if final_ && !given_reasons.is_empty() {
+                problems.push(Problem {
+                    line: None,
+                    message:
+                        "\"Final.\" with --draft-reason: a reason is for a step a Draft leaves."
+                            .to_owned(),
+                    fix: "Leave --draft-reason out, or write \"Draft.\".".to_owned(),
+                    argv: None,
+                });
             }
             if final_ {
                 let blockers = final_blockers(state, case, &conclusions, &records);
@@ -2021,10 +2098,91 @@ the block as it is, and delete the block."
                     "Final: refused".to_owned()
                 };
             } else {
-                let steps = investigation_core::finishing::case_finishing_steps(state, case)?
-                    .steps
-                    .len();
+                let finishing = investigation_core::finishing::case_finishing_steps(state, case)?;
+                let steps = finishing.steps.len();
                 remaining = (steps > 0).then_some(steps);
+                // A Draft leaves no step its submitter can take now without
+                // saying why (bn-3nbw). A step only someone else can take
+                // (another reviewer's review, their answer to an objection)
+                // does not count.
+                let takeable = finishing.takeable_by(actor.as_deref());
+                let key_of = |step: &investigation_core::finishing::FinishingStep| {
+                    let kind = step.step;
+                    if takeable.iter().filter(|other| other.step == kind).count() == 1 {
+                        kind.as_str().to_owned()
+                    } else {
+                        step.gap_id.clone().unwrap_or_default()
+                    }
+                };
+                let keys: Vec<String> = takeable.iter().map(|step| key_of(step)).collect();
+                let mut used = vec![false; given_reasons.len()];
+                for (step, key) in takeable.iter().zip(&keys) {
+                    let gap_id = step.gap_id.clone().unwrap_or_default();
+                    let commands: Vec<Vec<String>> = step
+                        .commands_for_taker(actor.as_deref())
+                        .iter()
+                        .map(|command| {
+                            let words: Vec<&str> =
+                                command.args.iter().map(String::as_str).collect();
+                            argv(&words)
+                        })
+                        .collect();
+                    let matched = given_reasons
+                        .iter()
+                        .position(|(given, _)| given == key || *given == gap_id);
+                    takeable_values.push(json!({
+                        "position": step.position,
+                        "step": step.step.as_str(),
+                        "key": key,
+                        "gap_id": gap_id,
+                        "summary": step.summary,
+                        "argv": commands,
+                        "draft_reason": matched.map(|index| &given_reasons[index].1),
+                    }));
+                    if let Some(index) = matched {
+                        used[index] = true;
+                        draft_reasons.push(investigation_core::report_ops::DraftReason {
+                            step: step.step.as_str().to_owned(),
+                            gap_id,
+                            reason: given_reasons[index].1.clone(),
+                        });
+                        continue;
+                    }
+                    let mut fix = "Take it, then check the report again:".to_owned();
+                    for command in &commands {
+                        let _ = write!(fix, "\nRun: {}", shown(command));
+                    }
+                    let _ = write!(
+                        fix,
+                        "\nOr keep the Draft and say why, on report check and report submit: --draft-reason {key}=WHY"
+                    );
+                    problems.push(Problem {
+                        line: None,
+                        message: format!(
+                            "\"Draft.\" but you can take finishing step {} ({key}) now: {}",
+                            step.position, step.summary
+                        ),
+                        fix,
+                        argv: commands.into_iter().next(),
+                    });
+                }
+                for ((given, _), used) in given_reasons.iter().zip(&used) {
+                    if *used {
+                        continue;
+                    }
+                    problems.push(Problem {
+                        line: None,
+                        message: format!(
+                            "--draft-reason {given} names no finishing step you can take now."
+                        ),
+                        fix: if keys.is_empty() {
+                            "Leave it out: no step you can take now is left.".to_owned()
+                        } else {
+                            format!("Name one of: {}.", keys.join(", "))
+                        },
+                        argv: None,
+                    });
+                }
                 status_words = format!(
                     "Draft: {case} is {}",
                     state
@@ -2032,6 +2190,13 @@ the block as it is, and delete the block."
                         .and_then(|record| record.body["lifecycle"].as_str())
                         .unwrap_or("open")
                 );
+                if !draft_reasons.is_empty() {
+                    let left: Vec<String> = draft_reasons
+                        .iter()
+                        .map(|given| format!("{} (\"{}\")", given.step, given.reason))
+                        .collect();
+                    let _ = write!(status_words, "; left with a reason: {}", left.join(", "));
+                }
             }
         }
     }
@@ -2561,8 +2726,14 @@ To say something else, change the case first (settle the objection, or amend or 
         "body_lines": body,
         "not_checked": NOT_CHECKED,
     });
+    if !draft_reasons.is_empty() {
+        value["draft_reasons"] = json!(draft_reasons);
+    }
     if let (Some(steps), Some(line)) = (remaining, &remaining_line) {
         value["finishing"] = json!({"remaining": steps, "argv": next_argv, "line": line});
+        if !takeable_values.is_empty() {
+            value["finishing"]["takeable"] = json!(takeable_values);
+        }
     }
 
     let mut text = String::new();
@@ -2662,6 +2833,7 @@ To say something else, change the case first (settle the objection, or amend or 
                 .map(|warning| (warning.line, warning.message.clone()))
                 .collect(),
             prefix,
+            draft_reasons,
         };
         return Ok((output, Some(passed)));
     }
@@ -2675,7 +2847,9 @@ To say something else, change the case first (settle the objection, or amend or 
             .line
             .map_or_else(|| "-".to_owned(), |line| format!("line {line}"));
         let _ = writeln!(text, "  {at:<8} {}", problem.message);
-        let _ = writeln!(text, "           {}", problem.fix);
+        for line in problem.fix.lines() {
+            let _ = writeln!(text, "           {line}");
+        }
     }
     for warning in &warnings {
         let at = warning

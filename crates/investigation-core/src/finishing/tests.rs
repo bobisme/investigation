@@ -709,3 +709,95 @@ fn every_finishing_rule_has_a_step_kind_and_a_rank() {
     assert_eq!(finishing_rank("hypothesis.no_assessment"), 0);
     assert_eq!(finishing_rank("freshness.needs_review"), 0);
 }
+
+/// bn-3nbw: who may take a step now. A step built by hand: a disputed
+/// answer whose routes withhold the self-review (someone else objected).
+fn routed_step(first: &[&str], self_review: bool) -> FinishingStep {
+    let route = |argv: &[&str]| ReviewRoute {
+        commands: vec![command(argv, "Review it.")],
+        save_output_to: None,
+        recorded_as: String::new(),
+        report_says: String::new(),
+    };
+    let review = [
+        "review",
+        "submit",
+        "concl-1",
+        "--verdict",
+        VERDICT,
+        "--method",
+        TEXT,
+        "--isolation",
+        ISOLATION,
+    ];
+    let mut commands = Vec::new();
+    if !first.is_empty() {
+        commands.push(command(first, "First."));
+    }
+    commands.push(command(&review, "Review it again."));
+    FinishingStep {
+        position: 1,
+        step: FinishingStepKind::AnswerNeedsReview,
+        rule_id: "conclusion.disputed".into(),
+        ready: true,
+        gap_id: Some("gap:conclusion.disputed:concl-1".into()),
+        gap_status: None,
+        waits_for: None,
+        open_inquiry_refs: vec![],
+        subject_refs: vec![],
+        summary: "Conclusion concl-1 is disputed.".into(),
+        commands,
+        review_routes: Some(ReviewRoutes {
+            author: "agent:investigator".into(),
+            summary: String::new(),
+            earlier_reviews: vec![],
+            answers: vec![],
+            independent: route(&["brief"]),
+            self_review: self_review.then(|| {
+                route(&[
+                    "review",
+                    "submit",
+                    "concl-1",
+                    "--isolation",
+                    "same_session_self_review",
+                ])
+            }),
+            self_review_withheld: (!self_review).then(|| "Someone else objects.".into()),
+        }),
+    }
+}
+
+#[test]
+fn a_step_is_takeable_by_who_can_run_its_first_command() {
+    let author = Some("agent:investigator");
+    let closer = Some("agent:closer");
+    // Waiting on another reviewer: no one here can take it.
+    let waiting = routed_step(&[], false);
+    assert!(!waiting.takeable_by(author));
+    assert!(!waiting.takeable_by(closer));
+    // The self-review route is the author's alone, and replaces the review.
+    let open = routed_step(&[], true);
+    assert!(open.takeable_by(author));
+    assert!(!open.takeable_by(closer));
+    assert!(!open.takeable_by(None));
+    let commands = open.commands_for_taker(author);
+    assert_eq!(commands.len(), 1);
+    assert!(
+        commands[0]
+            .args
+            .contains(&"same_session_self_review".to_owned())
+    );
+    assert_eq!(open.commands_for_taker(closer), open.commands);
+    // A closed case's reopen lead (bn-26ba) comes first: anyone may start it,
+    // whatever the routes say.
+    let reopen = routed_step(&["case", "reopen", "--reason", TEXT], false);
+    assert!(reopen.takeable_by(author));
+    assert!(reopen.takeable_by(closer));
+    // Not ready, or deferred: not now.
+    let mut later = routed_step(&["case", "reopen", "--reason", TEXT], false);
+    later.ready = false;
+    assert!(!later.takeable_by(author));
+    let mut deferred = routed_step(&[], true);
+    deferred.gap_status = Some(GapStatus::Deferred);
+    assert!(!deferred.takeable_by(author));
+}

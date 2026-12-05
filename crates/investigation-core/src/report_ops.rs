@@ -73,6 +73,21 @@ pub struct ReportWarning {
     pub warning: String,
 }
 
+/// Why a Draft leaves a finishing step its submitter could take now
+/// (bn-3nbw): `report submit --draft-reason STEP=TEXT`, one per step.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DraftReason {
+    /// The finishing step's kind, such as `question_open`.
+    pub step: String,
+    /// The gap that reports the step, as `next` names it.
+    pub gap_id: String,
+    pub reason: String,
+}
+
+/// The most characters a draft reason holds.
+pub const MAX_DRAFT_REASON_CHARS: usize = 1000;
+
 /// The stored report.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -97,6 +112,10 @@ pub struct ReportBody {
     pub warnings: Vec<ReportWarning>,
     /// Why this revision replaced the last one; null for the first.
     pub change_reason: Option<String>,
+    /// On a Draft, why each finishing step the submitter could take was
+    /// left (bn-3nbw); absent when there is none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub draft_reasons: Vec<DraftReason>,
 }
 
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
@@ -115,6 +134,10 @@ pub struct ReportSubmit {
     pub warnings: Vec<ReportWarning>,
     #[serde(default)]
     pub change_reason: Option<String>,
+    /// On a Draft, why each finishing step the submitter could take now is
+    /// left (bn-3nbw).
+    #[serde(default)]
+    pub draft_reasons: Vec<DraftReason>,
 }
 
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
@@ -164,7 +187,13 @@ pub fn plain_summary(body: &Value) -> String {
         1 => "check passed with 1 warning".to_owned(),
         n => format!("check passed with {n} warnings"),
     };
-    format!("{stance} for {audience}, {check}")
+    let left = body["draft_reasons"].as_array().map_or(0, Vec::len);
+    let left = match left {
+        0 => String::new(),
+        1 => ", 1 step left with a reason".to_owned(),
+        n => format!(", {n} steps left with a reason"),
+    };
+    format!("{stance} for {audience}, {check}{left}")
 }
 
 /// The current report records of `case`, in creation order.
@@ -211,6 +240,33 @@ fn shape_submit(payload: &ReportSubmit) -> Result<(), Failure> {
         .is_some_and(|reason| reason.trim().is_empty())
     {
         return Err(invalid("/change_reason", "Supply nonblank text, or null."));
+    }
+    if !payload.draft_reasons.is_empty() && payload.stance != ReportStance::Draft {
+        return Err(invalid(
+            "/draft_reasons",
+            "Draft reasons go with a Draft: a Final report leaves no step.",
+        ));
+    }
+    for (index, given) in payload.draft_reasons.iter().enumerate() {
+        let path = format!("/draft_reasons/{index}");
+        if given.step.trim().is_empty() || !given.gap_id.starts_with("gap:") {
+            return Err(invalid(
+                &path,
+                "Name the step's kind and its gap ID (gap:RULE:SUBJECTS).",
+            ));
+        }
+        if given.reason.trim().is_empty() || given.reason.chars().count() > MAX_DRAFT_REASON_CHARS {
+            return Err(invalid(
+                &format!("{path}/reason"),
+                format!("Supply nonblank text of at most {MAX_DRAFT_REASON_CHARS} characters."),
+            ));
+        }
+        if payload.draft_reasons[..index]
+            .iter()
+            .any(|earlier| earlier.gap_id == given.gap_id)
+        {
+            return Err(invalid(&path, "Give each step one reason."));
+        }
     }
     let warned = !payload.warnings.is_empty();
     if warned != (payload.verdict == ReportVerdict::PassWithWarnings) {
@@ -355,6 +411,7 @@ fn report_submit(payload: ReportSubmit, ctx: &mut OperationContext<'_>) -> Resul
         cited_refs: cited,
         warnings: payload.warnings,
         change_reason: payload.change_reason,
+        draft_reasons: payload.draft_reasons,
     };
     let body = serde_json::to_value(body).map_err(|_| integrity())?;
     match replaces {
@@ -522,6 +579,8 @@ pub(crate) const BASIS_FIELDS: &[&str] = &[
     "cited_refs",
     "warnings",
     "change_reason",
+    // bn-3nbw: absent when the Draft leaves no step it could take.
+    "draft_reasons",
 ];
 
 /// Lifecycle fields of a report.

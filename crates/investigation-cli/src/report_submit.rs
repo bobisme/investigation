@@ -44,6 +44,9 @@ pub(crate) struct SubmitArgs {
     /// Why this revision replaces the last one, such as the objection it answers.
     #[arg(long, value_name = "TEXT")]
     reason: Option<String>,
+    /// On a Draft, why a finishing step you could take now is left: STEP=TEXT, once per step, STEP as the check names it.
+    #[arg(long = "draft-reason", value_name = "STEP=TEXT")]
+    draft_reason: Vec<String>,
 }
 
 #[derive(clap::Args)]
@@ -61,6 +64,10 @@ On a pass it records the report as the case's report for the audience
 (rpt-...): the text byte for byte, its SHA-256, the snapshot checked, the
 records it cites and the warnings, which stay with it for the reviewer.
 
+A Draft of an unfinished case is refused, as the check refuses it, while
+next gives a finishing step you can take now; --draft-reason STEP=TEXT, once
+per step, keeps the Draft and records why with the report.
+
 A later submit for the same audience is a new revision of the same record;
 --reason says why, such as the objection it answers. Submitting works on a
 closed case and does not reopen it. The report needs review when a record it
@@ -69,7 +76,8 @@ after its snapshot; it makes nothing else stale.
 
 Examples:
   investigation report submit report.md
-  investigation report submit report.md --reason \"Answers obj-2kd: the interval is named.\"";
+  investigation report submit report.md --reason \"Answers obj-2kd: the interval is named.\"
+  investigation report submit report.md --draft-reason retrospective_missing=\"The owner writes it\"";
 
 /// `report request-review --help` text after the options.
 pub(crate) const REQUEST_REVIEW_AFTER_HELP: &str = "\
@@ -141,8 +149,14 @@ pub(crate) fn submit(
         snapshot: None,
         head_hash: None,
     };
-    let (output, passed) =
-        report_check::evaluate(store, global, &args.file, args.audience, &snapshot)?;
+    let (output, passed) = report_check::evaluate(
+        store,
+        global,
+        &args.file,
+        args.audience,
+        &snapshot,
+        &args.draft_reason,
+    )?;
     let Some(Passed {
         text,
         case,
@@ -152,6 +166,7 @@ pub(crate) fn submit(
         cited,
         warnings,
         prefix,
+        draft_reasons,
     }) = passed
     else {
         let mut output = output;
@@ -184,6 +199,10 @@ pub(crate) fn submit(
         "warnings": warning_values,
         "change_reason": args.reason,
     });
+    let mut payload = payload;
+    if !draft_reasons.is_empty() {
+        payload["draft_reasons"] = json!(draft_reasons);
+    }
     let receipt = record_command(store, global, case, "report.submit", payload)?;
     let report = changed(&receipt)?;
     let replay = store.case(case)?;
@@ -238,6 +257,12 @@ pub(crate) fn submit(
             ", the warnings kept for the reviewer".to_owned()
         }
     ));
+    for given in &draft_reasons {
+        lines.push(format!(
+            "  left with a reason: {} ({}): {}",
+            given.step, given.gap_id, given.reason
+        ));
+    }
     if !open.is_empty() {
         lines.push(format!(
             "  open objection{} on {}: {}. A supporting review of this revision that answers {} resolves {}.",
@@ -265,6 +290,7 @@ pub(crate) fn submit(
         "cited": cited.len(),
         "warnings": warnings.iter().map(|(line, warning)| json!({"line": line, "warning": warning})).collect::<Vec<_>>(),
         "open_objections": open,
+        "draft_reasons": draft_reasons,
         "transaction_id": receipt.transaction_id,
         "next": [
             {"kind": "local_write", "argv": argv},

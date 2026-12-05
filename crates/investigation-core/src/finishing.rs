@@ -288,6 +288,81 @@ impl FinishingSteps {
     pub fn next_step(&self) -> Option<&FinishingStep> {
         self.steps.iter().find(|step| step.ready)
     }
+
+    /// The steps `actor` can take now (bn-3nbw), in order: what a Draft
+    /// report must take or give a reason for. `None` when the acting actor
+    /// is not known: then a step only the answer's author may take does not
+    /// count.
+    pub fn takeable_by<'s>(&'s self, actor: Option<&str>) -> Vec<&'s FinishingStep> {
+        self.steps
+            .iter()
+            .filter(|step| step.takeable_by(actor))
+            .collect()
+    }
+}
+
+impl FinishingStep {
+    /// Whether `actor` can take this step now (bn-3nbw). A step that waits
+    /// for an earlier step or an open inquiry cannot be taken yet, and one
+    /// that advice feedback deferred already records why it waits. A step
+    /// whose first command is its review and that has review routes
+    /// (bn-13gs, bn-3t9d) is the acting actor's only through the
+    /// self-review: when that route is open and the actor is the answer's
+    /// author. The other route is a review by another actor, and while
+    /// someone else disputes the answer only they or another reviewer can
+    /// move it. A routed step whose first command is something the actor
+    /// can run first (a `case reopen`, a re-pin, a request for review) is
+    /// theirs to start. Every other step (an amend, a validation on a review
+    /// that already supports the answer, a resolve, a retrospective, the
+    /// close) any actor can take.
+    pub fn takeable_by(&self, actor: Option<&str>) -> bool {
+        if !self.ready || self.gap_status == Some(GapStatus::Deferred) {
+            return false;
+        }
+        let Some(routes) = &self.review_routes else {
+            return true;
+        };
+        let review_first = self.commands.first().is_none_or(|command| {
+            command
+                .args
+                .starts_with(&["review".to_owned(), "submit".to_owned()])
+        });
+        !review_first
+            || (routes.self_review.is_some() && actor.is_some_and(|actor| actor == routes.author))
+    }
+
+    /// The commands that take the step for `actor`: the step's commands,
+    /// with the self-review route's review in place of the step's generic
+    /// `review submit` when the step has review routes and `actor` is the
+    /// answer's author.
+    pub fn commands_for_taker(&self, actor: Option<&str>) -> Vec<FinishingCommand> {
+        let Some(own) = self
+            .review_routes
+            .as_ref()
+            .filter(|routes| actor.is_some_and(|actor| actor == routes.author))
+            .and_then(|routes| routes.self_review.as_ref())
+        else {
+            return self.commands.clone();
+        };
+        let mut commands = Vec::with_capacity(self.commands.len());
+        let mut replaced = false;
+        for command in &self.commands {
+            if !replaced
+                && command
+                    .args
+                    .starts_with(&["review".to_owned(), "submit".to_owned()])
+            {
+                commands.extend(own.commands.iter().cloned());
+                replaced = true;
+            } else {
+                commands.push(command.clone());
+            }
+        }
+        if !replaced {
+            commands.splice(0..0, own.commands.iter().cloned());
+        }
+        commands
+    }
 }
 
 /// The current assessments that contradict `hypothesis`, and the evidence
