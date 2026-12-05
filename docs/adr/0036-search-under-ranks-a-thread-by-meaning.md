@@ -1,6 +1,6 @@
 # ADR 0036 – `search --under` ranks a thread's records by meaning; an any-word ranking comes first
 
-Proposed with bn-2311, 2026-12-04, by the lead under the owner's delegation; amended with bn-1af1 the same day (model comparison, item 3) and bn-eua9 (English only for now; the model is swappable). Not accepted until the session test in item 8 passes. Uses the "optional later" clause of plan §8.4. Keeps ADR 0007 (v1 contracts change only by addition). [Probe output](0036-evidence/) · [Thread walk](../../crates/investigation-core/src/thread.rs) · [Search](../../crates/investigation-cli/src/search.rs) · [Dogfood note](../../notes/dogfood/2026-12-03-query-scope.md)
+Proposed with bn-2311, 2026-12-04, by the lead under the owner's delegation; amended with bn-1af1 the same day (model comparison, item 3) and bn-eua9 (English only for now; the model is swappable). **Rejected for meaning ranking with bn-1ut5, 2026-12-04; the any-word ranking (item 2) stands.** See "Outcome" at the end. Uses the "optional later" clause of plan §8.4. Keeps ADR 0007 (v1 contracts change only by addition). [Probe output](0036-evidence/) · [Thread walk](../../crates/investigation-core/src/thread.rs) · [Search](../../crates/investigation-cli/src/search.rs) · [Dogfood note](../../notes/dogfood/2026-12-03-query-scope.md)
 
 **Problem.** An agent must often find one record whose words differ from the words of its question. The query-scope work (bn-34a9, bn-2wg5, bn-2x13, case `case-28a`) measured this on a 3,060-record case with six questions, two of them paraphrases:
 
@@ -71,3 +71,10 @@ Limits of the evidence: one synthetic case, paraphrases written by the same auth
    If item 2 alone closes the gap, item 3 stays proposed.
 
 **Consequences.** A scoped search no longer ends at "0 of 0" for a paraphrase. The product keeps working with no model, with no network and with no GPU. The cost is a model file to install and verify, a derived vector table, and a second ranking that tests must cover with and without the model. The bones crates (`bones-search`) show the cache, freshness-by-content-hash and fallback patterns. We reuse those patterns, not its download-on-first-use or its fusion.
+
+**Outcome (bn-1ut5, 2026-12-04).** Item 3 is rejected; items 1, 2 and 4–7 that concern the any-word ranking stand as shipped (bn-nax4, bn-2xmd).
+
+- **The synthetic case could not decide it.** Part 11 (48 sessions, hint plus model) moved Haiku's q13 and q14 from 6 of 8 to 7 of 8, inside run-to-run spread, and Luna never ran a scoped search.
+- **The first large real case decided it against the model.** Case `case-cf6` records frankensearch's relevance ledger in seven sessions; its question thread holds 533 records, seven times the largest earlier real thread. A blind set of 48 questions, written from the ledger alone, was searched in the thread as sentences and as keyword queries ([output](0036-evidence/fs-quality-out.txt), [set](0036-evidence/fs-quality-set.json), [script](0036-evidence/fs-quality-probe.py)). Any-word ranking put the answer in the top 10 for 34 of 46 queries in both forms; MiniLM for 23 and 25. Paired, MiniLM found an answer any-word missed 7 times, and missed one any-word found 27 times.
+- **Why, as far as the probe shows.** The thread is dense with records on the same topic, assessments and hypotheses that restate an observation in general words. A meaning ranking puts those near-paraphrases first; a distinctive shared word (a dataset, a component) still picks out the one observation.
+- **What was built is kept, not merged.** The `investigation-embed` crate and the vector cache stay on the unmerged bn-19hj workspace for reference. Reopen only with a real thread where any-word ranking fails and a probe on it shows a model ahead.

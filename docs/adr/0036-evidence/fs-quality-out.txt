@@ -1,0 +1,16 @@
+fs-quality probe, 2026-12-04 (bn-1p32). Case case-cf6: frankensearch relevance ledger, 7 recording
+sessions, question q-2ak, thread of 533 records (171 observations, 62 hypotheses, 278 assessments).
+Blind set: fs-quality-set.json, 48 items written from the ledger batches only; 46 have a target
+observation (citation overlapping the item's lines). Each item searched as its question (trimmed to the
+CLI's 16-term limit) and as its keyword query, with `search Q --under q-2ak` of the bn-19hj build:
+lexical (all words, else any word, BM25) and meaning (all-MiniLM-L6-v2 int8). A hit is the target
+observation or an assessment that cites it. Script: fs-quality-probe.py.
+
+form      ranking   n   top1 top5 top10 top20
+question  any-word  46     9   30    34    37
+question  MiniLM    46     6   16    23    28
+keywords  any-word  46    13   28    34    37
+keywords  MiniLM    46    13   23    25    29
+
+Paired at top 10, both forms (92 queries): MiniLM finds the target where any-word misses 7 times;
+any-word finds it where MiniLM misses 27 times.

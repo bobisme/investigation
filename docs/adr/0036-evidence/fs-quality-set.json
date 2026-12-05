@@ -1,0 +1,482 @@
+[
+ {
+  "batch": "batch1.md",
+  "lines": [
+   20,
+   24
+  ],
+  "finding": "On 10k 128-d vectors the approximate graph index beat the exact parallel flat scan only at low search effort (2.6x at 0.725 recall, 1.6x at 0.85) and was 2.4x slower at 0.95 recall.",
+  "question": "At around ten thousand vectors, does an approximate neighbour-graph index actually beat a brute-force parallel scan once you insist on high recall?",
+  "keywords": "graph index vs brute force scan recall"
+ },
+ {
+  "batch": "batch1.md",
+  "lines": [
+   50,
+   51
+  ],
+  "finding": "A one-bit-per-dimension first pass needed a candidate multiplier of about 100 to reach recall 1.0 at top-10, versus 2 for the 8-bit version, so binary was rejected below very large scale.",
+  "question": "How many candidates did a one-bit-per-dimension first pass need to rescore to recover full top-10 recall, compared with a one-byte-per-dimension first pass?",
+  "keywords": "one-bit first pass candidates needed recall"
+ },
+ {
+  "batch": "batch1.md",
+  "lines": [
+   71,
+   76
+  ],
+  "finding": "At 100k vectors with 384 dimensions and default settings the graph index's recall collapsed (0.088 to 0.55 for ef 10-100) and it became slower than the flat scan at ef=100.",
+  "question": "When we scaled the approximate graph index to 100k vectors at the realistic embedding width, what happened to its recall at the fast settings?",
+  "keywords": "graph index recall high dimension 100k"
+ },
+ {
+  "batch": "batch1.md",
+  "lines": [
+   246,
+   249
+  ],
+  "finding": "On real embeddings the per-query 0.95 tail-recall certificate is met at 40k vectors (ef=200, bound 1.0) but not at 100k with the same graph degree (bound 0.90), so it degrades as the corpus grows.",
+  "question": "On real embeddings, can we certify a per-query recall floor for the approximate index, and does that depend on how big the corpus is?",
+  "keywords": "per-query recall guarantee corpus size real embeddings"
+ },
+ {
+  "batch": "batch1.md",
+  "lines": [
+   352,
+   353
+  ],
+  "finding": "In the production first-pass regime at ~130k vectors the byte-quantized scan was 1.09x faster than the 4-bit scan and had exact candidate recall (1.0 vs 0.993).",
+  "question": "In the production first-pass candidate scan, which compact vector format was faster, and how did its candidate recall compare with the 4-bit one?",
+  "keywords": "first-pass candidate scan 4-bit versus byte quantization"
+ },
+ {
+  "batch": "batch1.md",
+  "lines": [
+   452,
+   454
+  ],
+  "finding": "On the 30k-document known-item test, combined keyword plus vector search retrieved the source document for 100% of queries versus 90.2% for keyword search alone, though its MRR was slightly below vector-only.",
+  "question": "On real text, how much more often does combining keyword and vector search find the original document than keyword search alone?",
+  "keywords": "combined search versus keyword-only recall"
+ },
+ {
+  "batch": "batch1.md",
+  "lines": [
+   586,
+   589
+  ],
+  "finding": "In the deterministic tiebreak sweep, ordering ties by document id gave the worst MRR (0.9307), below the lexical-favouring production tiebreak (0.9338) and a hash tiebreak (0.9426).",
+  "question": "When two fused results tie on score, does falling back to document id help or hurt ranking quality compared with an unbiased hash?",
+  "keywords": "tie-breaking order fused results quality"
+ },
+ {
+  "batch": "batch2.md",
+  "lines": [
+   39,
+   42
+  ],
+  "finding": "On queries copied from the documents (keyword-overlap), the vector tier uniquely found only 1.35% of source docs that keyword search missed, so the fusion ceiling was just ~1.4 points above keyword alone.",
+  "question": "On queries that are prefixes of the document itself, how many relevant documents did the embedding search find that keyword search missed, and what does that imply for how much fusion can gain?",
+  "keywords": "unique finds embedding search keyword-overlap queries"
+ },
+ {
+  "batch": "batch2.md",
+  "lines": [
+   390,
+   394
+  ],
+  "finding": "The small contextual transformer embedder beat the best static one by 14% nDCG on the claims dataset (0.720 vs 0.633) but embedded about 650x slower (~12 vs ~7800 docs/s).",
+  "question": "How much better was the transformer-based embedding model than the best lightweight static one on the scientific-claims set, and how much slower was it to embed?",
+  "keywords": "transformer embedder quality gain versus embedding speed"
+ },
+ {
+  "batch": "batch2.md",
+  "lines": [
+   154,
+   157
+  ],
+  "finding": "The shipped default embedder (the largest, multilingual 128M model) was the worst of four lightweight static models on English retrieval (SciFact recall 0.598 vs 0.795 for the retrieval-distilled one).",
+  "question": "How did the embedder we ship by default compare with the other lightweight models for English retrieval?",
+  "keywords": "shipped default embedding model English retrieval comparison"
+ },
+ {
+  "batch": "batch2.md",
+  "lines": [
+   181,
+   184
+  ],
+  "finding": "For the retrieval-distilled static model, truncating vectors degraded gracefully: dim 256 kept 95% of recall (0.7573) and dim 128 kept 92%, unlike the collapse on the general model.",
+  "question": "If we cut the retrieval-tuned model's vectors down to a fraction of their length, how much recall do we keep at half and quarter size?",
+  "keywords": "shortening embedding vectors recall retained"
+ },
+ {
+  "batch": "batch2.md",
+  "lines": [
+   369,
+   372
+  ],
+  "finding": "Wrapping text in query:/passage:-style prefixes lowered the retrieval-distilled model's recall by 2-3 points on both datasets; it is a no-prefix model.",
+  "question": "Does labelling texts as query or passage before embedding help the lightweight retrieval model?",
+  "keywords": "label query passage before embedding effect"
+ },
+ {
+  "batch": "batch2.md",
+  "lines": [
+   510,
+   512
+  ],
+  "finding": "Across three datasets the stronger cross-encoder reranker (bge) helped SciFact by 4.4%, was inert on NFCorpus and cut ArguAna nDCG by 23.4%, while the other reranker was net positive on two of three.",
+  "question": "Is the stronger of the two cross-encoder rerankers a safe default across datasets, or can it make some corpora noticeably worse?",
+  "keywords": "stronger reranker worse on some datasets"
+ },
+ {
+  "batch": "batch2.md",
+  "lines": [
+   584,
+   588
+  ],
+  "finding": "Blending the reranker score with the retrieval score fixed the pure-reorder downside: on SciFact alpha=0.25 gave +0.0254 nDCG where pure reorder lost 0.0114, and alpha~0.5 helped both datasets.",
+  "question": "What happens if the reranker's score is mixed with the first-stage score instead of fully replacing the order, and what mixing weight works best?",
+  "keywords": "mixing reranker score with retrieval score weight"
+ },
+ {
+  "batch": "batch3.md",
+  "lines": [
+   10,
+   12
+  ],
+  "finding": "The contextual embedder's premium over the static one held on all three datasets (+10 to +29% nDCG), largest on ArguAna (+28.8%, recall 0.698 to 0.841).",
+  "question": "Which dataset benefited most from switching from the static embedder to the small transformer embedder, and by how much?",
+  "keywords": "transformer embedder gain biggest dataset"
+ },
+ {
+  "batch": "batch3.md",
+  "lines": [
+   187,
+   189
+  ],
+  "finding": "Adding vector search (~250-290 us) and fusion (~149 us) on top of the keyword engine costs under 1 ms per query, with only the reranker being expensive.",
+  "question": "How much extra latency does adding vector search and fusion to the keyword engine cost per query?",
+  "keywords": "added latency vector search plus fusion"
+ },
+ {
+  "batch": "batch3.md",
+  "lines": [
+   211,
+   217
+  ],
+  "finding": "Reranking only the queries with the smallest top-1/top-2 margin kept just 44% of the full reranking gain at a 25% budget (65% at 50%), only modestly better than random, because margin barely predicts benefit (corr -0.055).",
+  "question": "If we only rerank the queries where the first stage is least confident, how much of the full reranking gain do we keep?",
+  "keywords": "rerank only uncertain queries gain kept"
+ },
+ {
+  "batch": "batch3.md",
+  "lines": [
+   271,
+   275
+  ],
+  "finding": "Explicit title boosting in the keyword scorer did not beat plain title+body concatenation and hurt when strong (tw=2 cost about 11% nDCG on SciFact).",
+  "question": "Does weighting the title field more heavily in the keyword scorer improve results over just concatenating title and body?",
+  "keywords": "title weighting keyword scoring effect"
+ },
+ {
+  "batch": "batch3.md",
+  "lines": [
+   298,
+   302
+  ],
+  "finding": "Pseudo-relevance-feedback query expansion raised keyword recall slightly (SciFact +1.8 pts at 10 terms) but lowered nDCG (-8.8% SciFact) and was judged redundant given the vector tier.",
+  "question": "What happened when we expanded keyword queries with terms taken from the top retrieved documents, in terms of recall versus ranking quality?",
+  "keywords": "query expansion feedback terms keyword tradeoff"
+ },
+ {
+  "batch": "batch3.md",
+  "lines": [
+   378,
+   382
+  ],
+  "finding": "Halving the retrieval-distilled model's vector length kept 95% (SciFact) to 98% (NFCorpus, ArguAna) of full nDCG, while a quarter-length vector kept 90-94% and 64 dims dropped to 77-83%.",
+  "question": "How much ranking quality survives if the retrieval model's vectors are halved in length on each of the three datasets?",
+  "keywords": "halving vector dimension quality retained datasets"
+ },
+ {
+  "batch": "batch3.md",
+  "lines": [
+   327,
+   329
+  ],
+  "finding": "Adding a third ranking tier did not help: character 3-grams were neutral and word bigrams hurt (-4.6% SciFact, -10% NFCorpus), so two strong tiers is the sweet spot.",
+  "question": "Does adding a third signal such as character or phrase matching to the keyword-plus-vector combination help?",
+  "keywords": "third retrieval signal n-gram fusion"
+ },
+ {
+  "batch": "batch4.md",
+  "lines": [
+   10,
+   13
+  ],
+  "finding": "A perfect reordering of the hybrid's candidate pool would raise nDCG by 38-39% on SciFact and 88-106% on NFCorpus, but real rerankers captured only ~10-25% of that headroom.",
+  "question": "How much room is there for a reranker, meaning what would a perfect reordering of the candidate pool score and how much of it do real rerankers capture?",
+  "keywords": "perfect reranker upper bound candidate pool"
+ },
+ {
+  "batch": "batch4.md",
+  "lines": [
+   36,
+   39
+  ],
+  "finding": "Of relevant documents the hybrid ranks beyond the top ten, 56-66% were found by only one retriever, whereas the top-10 was 92-95% documents both retrievers found.",
+  "question": "Among relevant documents ranked beyond the top ten after fusion, are they mostly found by both retrievers or by just one?",
+  "keywords": "relevant documents found by one retriever only"
+ },
+ {
+  "batch": "batch4.md",
+  "lines": [
+   108,
+   111
+  ],
+  "finding": "Gating a score boost onto documents found by only one tier collapsed quality (-22% SciFact, -16% NFCorpus at beta=0.2), while adding the boost to all documents gave only +0.8% to +3.2%.",
+  "question": "Could we recover missing relevant results by boosting documents found by a single retriever using their raw scores, and what happened when we tried it?",
+  "keywords": "boost single-retriever documents using scores"
+ },
+ {
+  "batch": "batch4.md",
+  "lines": [
+   145,
+   148
+  ],
+  "finding": "No cheap query-time signal predicted which queries benefit from reranking: the best captured only ~0.38-0.39 of achievable uplift at a 30% budget versus 0.30 random.",
+  "question": "Can a cheap query-time signal tell us which queries are worth reranking so that we only rerank a fraction of them?",
+  "keywords": "choose which queries to rerank cheap signal"
+ },
+ {
+  "batch": "batch4.md",
+  "lines": [
+   223,
+   228
+  ],
+  "finding": "Fusing two decorrelated cross-encoders was never harmful but not worth double the cost: the best ensemble beat the single generalist by only +0.0023 mean nDCG.",
+  "question": "Is it worth fusing the outputs of two different cross-encoder rerankers to get a more robust default?",
+  "keywords": "combining two rerankers robustness cost"
+ },
+ {
+  "batch": "batch4.md",
+  "lines": [
+   275,
+   279
+  ],
+  "finding": "Across rank-decay kernels only sharpness mattered: flat kernels (Borda, k=60) lost on all datasets, and the best, a squared reciprocal at k=10, gave only +0.0058 nDCG.",
+  "question": "Does changing the shape of the rank-to-weight curve used in fusion matter beyond how sharp it is?",
+  "keywords": "rank weighting curve fusion sharpness"
+ },
+ {
+  "batch": "batch4.md",
+  "lines": [
+   370,
+   372
+  ],
+  "finding": "Full stemming plus stopword removal lifted the BM25 tier on ArguAna by 34% (nDCG 0.2589 to 0.3460) and the hybrid by 14%, mostly from stopword removal on long documents.",
+  "question": "How much did stemming and stopword removal help the keyword tier on the long-argument dataset compared with the short-text ones?",
+  "keywords": "stemming stopwords long documents gain"
+ },
+ {
+  "batch": "batch5.md",
+  "lines": [
+   6,
+   10
+  ],
+  "finding": "Of the two BM25 parameters only length normalization b mattered: long ArguAna passages wanted b near 1.0 (+0.0462 standalone, +0.0163 in the hybrid) while k1 was essentially inert.",
+  "question": "Which keyword-scoring parameter actually matters in the hybrid, and for which kind of corpus?",
+  "keywords": "keyword scorer length normalization long documents"
+ },
+ {
+  "batch": "batch5.md",
+  "lines": [
+   68,
+   72
+  ],
+  "finding": "Weighting the stronger vector tier more heavily than the shipped 1.3x did not help: optimum R was 1.0-1.5 and R>=2 regressed on all three datasets.",
+  "question": "If the vector tier is clearly stronger than the keyword tier, should we weight it much more heavily in fusion?",
+  "keywords": "how heavily to weight stronger retriever"
+ },
+ {
+  "batch": "batch5.md",
+  "lines": [
+   87,
+   91
+  ],
+  "finding": "Adding a weak static embedder as a third tier did not help (nfcorpus +0.005, arguana -0.0115 to -0.0163) because decorrelation only pays between comparably strong tiers.",
+  "question": "Does adding a cheap third retriever to a keyword-plus-transformer combination help?",
+  "keywords": "adding weak third retriever to fusion"
+ },
+ {
+  "batch": "batch5.md",
+  "lines": [
+   127,
+   131
+  ],
+  "finding": "Diversity re-ranking hurt relevance monotonically on all three corpora, even NFCorpus with 38 relevant docs per query, and collapsed ArguAna (-0.40 nDCG at lambda 0.5).",
+  "question": "Does diversifying the top results to avoid near-duplicates improve relevance metrics, even on a corpus with many relevant documents per query?",
+  "keywords": "diversity reranking effect on relevance"
+ },
+ {
+  "batch": "batch5.md",
+  "lines": [
+   174,
+   177
+  ],
+  "finding": "PCA to 128 dimensions plus per-vector int8 gave 12x smaller dense vectors with hybrid nDCG within about 0.002 of full precision, and PCA-128 even beat PCA-256.",
+  "question": "How small can we make the stored dense vectors without losing quality in the combined search?",
+  "keywords": "shrinking stored vectors without quality loss"
+ },
+ {
+  "batch": "batch5.md",
+  "lines": [
+   275,
+   276
+  ],
+  "finding": "If a reranker is used, the cheap static embedder plus reranking matched the expensive contextual embedder's hybrid without reranking (0.7922 vs 0.7940), though contextual plus reranking was still ~0.02 higher.",
+  "question": "If we rerank anyway, can we swap the expensive embedder for the cheap static one and still match its quality?",
+  "keywords": "cheap embedder plus reranker versus expensive embedder"
+ },
+ {
+  "batch": "batch5.md",
+  "lines": [
+   238,
+   240
+  ],
+  "finding": "Running the approximate graph search at the lowest effort setting cost essentially nothing end-to-end in the hybrid (0.0000 on two datasets, -0.0023 at worst on NFCorpus).",
+  "question": "Does running the approximate graph search at its lowest effort setting hurt ranking quality in the combined search?",
+  "keywords": "approximate search low effort ranking quality hybrid"
+ },
+ {
+  "batch": "batch6.md",
+  "lines": [
+   8,
+   15
+  ],
+  "finding": "Score fusion normalized over the whole corpus lost to RRF on most corpora, but min-max normalization within the retrieved pool beat RRF on nDCG@10 on all four corpora at both pool sizes.",
+  "question": "Does fusing by raw scores beat fusing by ranks, and what normalization choice decided it?",
+  "keywords": "score fusion versus rank fusion normalization pool"
+ },
+ {
+  "batch": "batch6.md",
+  "lines": [
+   32,
+   36
+  ],
+  "finding": "Pool-min-max fusion and neighbour smoothing did not stack: combined gain was sub-additive everywhere and net -0.0030 on SciFact, so they interfere.",
+  "question": "Do the score-based fusion change and the neighbour-score smoothing change add up when both are applied?",
+  "keywords": "combining two quality improvements interfere"
+ },
+ {
+  "batch": "batch6.md",
+  "lines": [
+   74,
+   80
+  ],
+  "finding": "On calibrated scores plain weighted summation was the best combine operator; the multiply-by-agreement variant slightly lost (-0.0023 mean) and geometric mean was catastrophic (-0.0818 on ArguAna).",
+  "question": "Does an agreement bonus that multiplies a document's score by how many retrievers returned it improve score fusion?",
+  "keywords": "agreement bonus number of retrievers combine"
+ },
+ {
+  "batch": "batch6.md",
+  "lines": [
+   99,
+   103
+  ],
+  "finding": "The score-fusion advantage over RRF survived the 12x compressed dense vectors on all four corpora, and on ArguAna score fusion lost only -0.0002 under compression versus -0.0053 for RRF.",
+  "question": "Does score-based fusion hold up when the dense vectors are compressed, or is it more fragile than rank fusion?",
+  "keywords": "score fusion robustness compressed vectors"
+ },
+ {
+  "batch": "batch6.md",
+  "lines": [
+   158,
+   161
+  ],
+  "finding": "At full test-set size, fusing retrieval and reranker scores beat fusing their ranks on all three datasets (+0.0078/+0.0059/+0.0027 at equal weight), and a reranker weight of 1.5 was the most uniform.",
+  "question": "At full test-set size, how does mixing retrieval and reranker scores compare with fusing their ranks, and which reranker weight is the most uniform?",
+  "keywords": "reranker weight scores versus ranks full test"
+ },
+ {
+  "batch": "batch6.md",
+  "lines": [
+   195,
+   198
+  ],
+  "finding": "Approximate pruning bounds on the dense top-k scan were a dead end: the concentration bound dropped recall to 0.00 and the relaxed exact bound kept recall 1.0 but gave no speedup.",
+  "question": "Can we speed up the exact dense scan by pruning more aggressively than the guaranteed bound, accepting a little recall loss?",
+  "keywords": "aggressive early pruning dense scan recall"
+ },
+ {
+  "batch": "batch6.md",
+  "lines": [
+   284,
+   288
+  ],
+  "finding": "Smoothing scores using only the retrieved pool kept the win (mean +0.0039 vs +0.0042 for the full form), beating the full form on recall-bound NFCorpus, though SciFact regressed by -0.0035.",
+  "question": "Does neighbour-score smoothing still work when we only know the scores of the retrieved candidates?",
+  "keywords": "smoothing scores using retrieved candidates only"
+ },
+ {
+  "batch": "batch7.md",
+  "lines": [
+   10,
+   14
+  ],
+  "finding": "Consuming the original documents into lexical staging instead of deep-cloning them gave a ~1.30x indexing speedup (median ratio 0.7688) with identical recall and nDCG, while postings compression stays closed.",
+  "question": "What did we gain by stopping the index builder from copying every document into the keyword staging step?",
+  "keywords": "index build copying documents speedup"
+ },
+ {
+  "batch": "batch7.md",
+  "lines": [
+   103,
+   106
+  ],
+  "finding": "In the rebuilt harness a Tantivy-faithful stemming plus stopword analyzer lifted the keyword tier by 5.4% (0.6523 to 0.6873) and the hybrid by 3.6% on SciFact, with the dense tier unchanged.",
+  "question": "How much did a faithful stemming and stopword analyzer lift the keyword and combined scores on the scientific-claims set?",
+  "keywords": "stemming stopwords uplift keyword combined score"
+ },
+ {
+  "batch": "batch7.md",
+  "lines": [
+   158,
+   162
+  ],
+  "finding": "The earlier claim that score fusion's margin over RRF grows with a better analyzer was retracted as a cross-harness artifact; within one harness stem+stop actually narrows the margin on 3 of 4 corpora.",
+  "question": "Does the advantage of score fusion over rank fusion get bigger when the keyword analyzer improves?",
+  "keywords": "score fusion advantage better tokenizer retracted"
+ },
+ {
+  "batch": "batch7.md",
+  "lines": [
+   178,
+   183
+  ],
+  "finding": "Standardizing scores instead of min-max scaling was a wash: differences were at most 0.0021 and it lost on SciFact, so no change was made.",
+  "question": "Would standardizing scores instead of min-max scaling improve fusion quality?",
+  "keywords": "standardize versus min-max score normalization"
+ },
+ {
+  "batch": "batch7.md",
+  "lines": [
+   199,
+   204
+  ],
+  "finding": "Enlarging the fusion candidate pool to 500 bought only +0.0007 to +0.0020 nDCG at about 5x the cost, so the default of about 100 is a good operating point.",
+  "question": "Is it worth enlarging the fusion candidate pool beyond the default size?",
+  "keywords": "fusion candidate pool size cost quality"
+ },
+ {
+  "batch": "batch7.md",
+  "lines": [
+   367,
+   372
+  ],
+  "finding": "Lowering the dense tier's fusion weight on queries where the keyword scores are highly peaked improved nDCG in all 16 corpus and strength combinations, without skipping any dense scans.",
+  "question": "Instead of skipping the vector scan for confident keyword queries, what if we just reduced the vector tier's weight on those queries?",
+  "keywords": "reduce vector weight when keyword confident"
+ }
+]
