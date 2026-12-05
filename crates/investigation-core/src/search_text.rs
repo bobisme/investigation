@@ -386,8 +386,9 @@ mod tests {
         );
         assert!(query_terms(" -- * ").is_err());
         assert!(query_terms(&"x ".repeat(300)).is_err());
+        // Any number of distinct words within the byte limit (bn-3l05).
         let many: String = (0..17).map(|i| format!("w{i} ")).collect();
-        assert!(query_terms(&many).is_err());
+        assert_eq!(query_terms(&many).unwrap().len(), 17);
         assert!(contains_all(
             "The pool was exhausted.",
             &["pool".into(), "the".into()]

@@ -444,7 +444,10 @@ fn a_pasted_question_of_many_words_is_accepted_and_ranks_by_any_word() {
     let found = fixture.search(&[pasted, "--under", &question]);
     assert_eq!(found["ranking"], "any_word", "{found}");
     let ranked = ids(&found);
-    assert!(ranked.contains(&cast.both) && ranked.contains(&cast.twice), "{ranked:?}");
+    assert!(
+        ranked.contains(&cast.both) && ranked.contains(&cast.twice),
+        "{ranked:?}"
+    );
     assert!(!ranked.contains(&cast.outside), "{ranked:?}");
     // Case-wide, no record has every word: an empty result with the hint, not an error.
     let wide = fixture.search(&[pasted]);
