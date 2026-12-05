@@ -229,6 +229,8 @@ struct Edge {
     field: String,
     direction: String,
     see: bool,
+    /// The text line the edge is printed on.
+    line: usize,
 }
 
 const KINDS: &[&str] = &[
@@ -285,17 +287,52 @@ fn parse(text: &str) -> (Vec<String>, Vec<Edge>) {
             .split_once(" via ")
             .unwrap_or_else(|| panic!("no via: {line}"))
             .1;
-        let (field, rest) = via.split_once(" (").unwrap();
-        let direction = rest.split_once(')').unwrap().0;
-        edges.push(Edge {
-            parent: stack[level - 1].clone(),
-            child: id,
-            field: field.to_owned(),
-            direction: direction.to_owned(),
-            see,
-        });
+        for (field, direction) in via_fields(via, see) {
+            edges.push(Edge {
+                parent: stack[level - 1].clone(),
+                child: id.clone(),
+                field,
+                direction,
+                see,
+                line: number,
+            });
+        }
     }
     (drawn, edges)
+}
+
+/// The fields and directions after `via`. A drawn record has one,
+/// `FIELD (DIRECTION)`; a see line joins every field of one parent to its
+/// target, each run of one direction closed by it (bn-2gf6):
+/// `a, b (cites), c (cited_by): drawn under P`.
+fn via_fields(via: &str, see: bool) -> Vec<(String, String)> {
+    let via = if see {
+        via.rsplit_once(": drawn ")
+            .unwrap_or_else(|| panic!("no drawn: {via}"))
+            .0
+    } else {
+        let close = via
+            .find(')')
+            .unwrap_or_else(|| panic!("no direction: {via}"));
+        &via[..=close]
+    };
+    let mut out = Vec::new();
+    let mut run = Vec::new();
+    for item in via.split(", ") {
+        match item.split_once(" (") {
+            Some((field, rest)) => {
+                let direction = rest.strip_suffix(')').unwrap_or_else(|| panic!("{via}"));
+                run.push(field);
+                out.extend(
+                    run.drain(..)
+                        .map(|field| (field.to_owned(), direction.to_owned())),
+                );
+            }
+            None => run.push(item),
+        }
+    }
+    assert!(run.is_empty(), "a field without a direction: {via}");
+    out
 }
 
 /// Every record ID found at a dotted body path, through arrays and objects.
@@ -495,6 +532,14 @@ fn every_printed_edge_is_a_reference_at_every_bound() {
         let unique: BTreeSet<&String> = drawn.iter().collect();
         assert_eq!(unique.len(), drawn.len(), "{tail:?}: drawn twice\n{text}");
         assert_edges_are_references(&work, &edges);
+        // One see line per parent and target, its fields joined (bn-2gf6).
+        let mut see_lines: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+        for edge in edges.iter().filter(|edge| edge.see) {
+            let line = *see_lines
+                .entry((&edge.parent, &edge.child))
+                .or_insert(edge.line);
+            assert_eq!(line, edge.line, "{tail:?}: two see lines {edge:?}\n{text}");
+        }
     }
 }
 

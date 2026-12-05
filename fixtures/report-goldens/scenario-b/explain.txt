@@ -14,10 +14,8 @@ concl-1c6 r1  [candidate / candidate / current]  title [authored_data]: "The sla
       see hyp-14r via rival_expectations.rival_ref (cites): drawn under assess-nxc
     assess-1aa r1 via assessed_by (cited_by)  [current / current / current]  title [authored_data]: "Re-read the existing pair under the frozen plan."  relation supports  inherited trust external_text
       see hyp-14r via rival_expectations.rival_ref (cites): drawn under assess-nxc
-      see obs-1ol via evidence_refs (cites): drawn under assess-nxc
-      see obs-3hc via evidence_refs (cites): drawn under assess-nxc
-      see obs-1ol via frozen_basis.actual_inputs.input_ref (cites): drawn under assess-nxc
-      see obs-3hc via frozen_basis.actual_inputs.input_ref (cites): drawn under assess-nxc
+      see obs-1ol via evidence_refs, frozen_basis.actual_inputs.input_ref (cites): drawn under assess-nxc
+      see obs-3hc via evidence_refs, frozen_basis.actual_inputs.input_ref (cites): drawn under assess-nxc
   assess-nxc r1 via support_refs (cites)  [current / current / current]  title [authored_data]: "Interleaved captures with matched conditions show the 1.9 build's p99 above the 1.8 build's."  relation supports  inherited trust external_text
     hyp-14r r1 via rival_expectations.rival_ref (cites)  [proposed / proposed / current]  title [authored_data]: "A Marlin 1.9 change other than the allocator raises p99 on this workload."  inherited trust unknown
     obs-1ol r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-1ol"
@@ -170,10 +168,8 @@ concl-2mv r3  [review_ready / review_ready / current]  title [authored_data]: "O
         see hyp-14r via rival_expectations.rival_ref (cites): drawn under assess-nxc
       assess-1aa r1 via assessed_by (cited_by)  [current / current / current]  title [authored_data]: "Re-read the existing pair under the frozen plan."  relation supports  inherited trust external_text
         see hyp-14r via rival_expectations.rival_ref (cites): drawn under assess-nxc
-        see obs-1ol via evidence_refs (cites): drawn under assess-nxc
-        see obs-3hc via evidence_refs (cites): drawn under assess-nxc
-        see obs-1ol via frozen_basis.actual_inputs.input_ref (cites): drawn under assess-nxc
-        see obs-3hc via frozen_basis.actual_inputs.input_ref (cites): drawn under assess-nxc
+        see obs-1ol via evidence_refs, frozen_basis.actual_inputs.input_ref (cites): drawn under assess-nxc
+        see obs-3hc via evidence_refs, frozen_basis.actual_inputs.input_ref (cites): drawn under assess-nxc
     obs-1ol r2 via evidence_refs (cites)  [active / active / current]  title [authored_data]: "obs obs-1ol"
       cites "tidepool-bench run baseline-control ./output.json" the whole file (no quote; selector verified)
       read: investigation --workspace WORKSPACE --case case-3lo source read art-olu --whole

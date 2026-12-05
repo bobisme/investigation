@@ -77,8 +77,9 @@ Contradicting assessments and open objections are walked first.
 
 The text draws the walk as a tree: each record once, under the record it was
 reached from by the reference its via names. Another reference to a record
-drawn elsewhere prints as a see line. Records cut for the budget or beyond the
-bounds are listed by ID, with the explain command that expands one.
+drawn elsewhere prints as a see line, one per target with its fields joined.
+Records cut for the budget or beyond the bounds are listed by ID, with the
+explain command that expands one.
 
 --snapshot SEQUENCE [--head-hash DIGEST] walks the case as known at that head.
 Disclosure and byte availability follow today's audience, withdrawal and
@@ -1387,6 +1388,9 @@ impl Tree<'_> {
         let id = node["id"].as_str().unwrap_or("?");
         let depth = node["depth"].as_u64().unwrap_or(0) as usize;
         let mut pending: Vec<usize> = self.children[index].clone();
+        // One see line per target: a later field to the same target joins
+        // the line already printed (bn-2gf6).
+        let mut seen: BTreeMap<String, (usize, Vec<(String, String)>)> = BTreeMap::new();
         for link in node["links"].as_array().into_iter().flatten() {
             if link["in_walk"] != true {
                 continue;
@@ -1416,10 +1420,21 @@ impl Tree<'_> {
                 let under = self.all[drawn]["via"]["from"]
                     .as_str()
                     .map_or_else(|| "at the top".to_owned(), |from| format!("under {from}"));
-                self.lines.push(format!(
-                    "{}see {target} via {field} ({way}): drawn {under}",
-                    "  ".repeat(depth + 1)
-                ));
+                let at = self.lines.len();
+                let (line, fields) = seen
+                    .entry(target.to_owned())
+                    .or_insert_with(|| (at, Vec::new()));
+                fields.push((field.to_owned(), way.to_owned()));
+                let text = format!(
+                    "{}see {target} via {}: drawn {under}",
+                    "  ".repeat(depth + 1),
+                    joined_fields(fields)
+                );
+                if *line == at {
+                    self.lines.push(text);
+                } else {
+                    self.lines[*line] = text;
+                }
             }
         }
         // Children whose link is past the listed links.
@@ -1434,6 +1449,23 @@ impl Tree<'_> {
             self.visit(child);
         }
     }
+}
+
+/// The fields of one see line, each run of one direction closed by it:
+/// `evidence_refs, frozen_basis.actual_inputs.input_ref (cites)`, or
+/// `run_ref (cites), assessed_by (cited_by)` when the directions differ.
+fn joined_fields(fields: &[(String, String)]) -> String {
+    let mut out = String::new();
+    for (at, (field, way)) in fields.iter().enumerate() {
+        if at > 0 {
+            out.push_str(", ");
+        }
+        out.push_str(field);
+        if fields.get(at + 1).is_none_or(|next| next.1 != *way) {
+            out.push_str(&format!(" ({way})"));
+        }
+    }
+    out
 }
 
 /// One record's lines: ID, revision, the edge it was drawn by, status,
@@ -1678,6 +1710,33 @@ mod tests {
         let (a, b) = (id("concl", 1), id("assess", 2));
         let acyclic = graph(vec![node(a, &[(b, true)]), node(b, &[(a, false)])]);
         assert!(cycles(&acyclic).is_empty());
+    }
+
+    #[test]
+    fn see_line_fields_close_each_run_of_one_direction() {
+        let fields = |pairs: &[(&str, &str)]| {
+            joined_fields(
+                &pairs
+                    .iter()
+                    .map(|(field, way)| ((*field).to_owned(), (*way).to_owned()))
+                    .collect::<Vec<_>>(),
+            )
+        };
+        assert_eq!(
+            fields(&[("evidence_refs", "cites")]),
+            "evidence_refs (cites)"
+        );
+        assert_eq!(
+            fields(&[
+                ("evidence_refs", "cites"),
+                ("frozen_basis.actual_inputs.input_ref", "cites")
+            ]),
+            "evidence_refs, frozen_basis.actual_inputs.input_ref (cites)"
+        );
+        assert_eq!(
+            fields(&[("run_ref", "cites"), ("assessed_by", "cited_by")]),
+            "run_ref (cites), assessed_by (cited_by)"
+        );
     }
 
     #[test]
