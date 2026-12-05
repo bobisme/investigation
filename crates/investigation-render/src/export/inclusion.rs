@@ -30,7 +30,9 @@
 //!    text names that record, and a caveat cannot stand in for text (ADR
 //!    0035 item 9). A statement whose closure cannot be walked is withheld
 //!    (`basis_unverifiable`) whenever anything is withheld at all, since a
-//!    caveat could not say truthfully what it rests on.
+//!    caveat could not say truthfully what it rests on; so is a report whose
+//!    `cited_refs` is missing or does not parse (bn-19bg), since what its
+//!    text names cannot be checked.
 //!
 //! What each audience gets:
 //!
@@ -132,7 +134,8 @@ pub struct Exclusion {
     /// today's classification withholds it), `challenge_withheld` or
     /// `basis_withheld` (material bearing on it is withheld and this
     /// audience gets no caveat), `basis_unverifiable` (its dependency
-    /// closure could not be walked while something is withheld), or
+    /// closure, or a written report's `cited_refs`, could not be read while
+    /// something is withheld), or
     /// `cites_withheld` (a written report citing a withheld record).
     pub reason: &'static str,
 }
@@ -148,7 +151,8 @@ pub struct Caveated {
 /// snapshot.
 struct Bearing {
     challenges: BTreeSet<Id>,
-    /// The dependency closure; `None` when it could not be walked.
+    /// The dependency closure; `None` when it could not be walked, or when a
+    /// written report's `cited_refs` could not be read.
     basis: Option<BTreeSet<Id>>,
     /// The records a written report cites (bn-3jki): its text names them,
     /// and no caveat can stand in for text, so a report citing a withheld
@@ -385,19 +389,34 @@ fn bearing(state: &State, record: &Record, (all, objections): &Challenges) -> Be
     let id = record.header.id;
     let mut challenges: BTreeSet<Id> = all.get(&id).into_iter().flatten().copied().collect();
     if !statement(id.kind()) {
-        let cites = if id.kind() == Kind::Report {
-            serde_json::from_value::<Vec<RevisionRef>>(record.body["cited_refs"].clone())
-                .unwrap_or_default()
-                .into_iter()
-                .map(|reference| reference.id)
-                .collect()
-        } else {
-            BTreeSet::new()
-        };
-        return Bearing {
-            challenges,
-            basis: Some(BTreeSet::new()),
-            cites,
+        if id.kind() != Kind::Report {
+            return Bearing {
+                challenges,
+                basis: Some(BTreeSet::new()),
+                cites: BTreeSet::new(),
+            };
+        }
+        // `report.submit` always stores `cited_refs` (required, an array of
+        // exact references), so a report whose `cited_refs` is missing or
+        // does not parse cannot say what its text names. Fail closed
+        // (bn-19bg): like a statement whose closure cannot be walked, it is
+        // withheld (`basis_unverifiable`) whenever anything is withheld,
+        // rather than read as citing nothing.
+        let cites = record
+            .body
+            .get("cited_refs")
+            .and_then(|refs| serde_json::from_value::<Vec<RevisionRef>>(refs.clone()).ok());
+        return match cites {
+            Some(cites) => Bearing {
+                challenges,
+                basis: Some(BTreeSet::new()),
+                cites: cites.into_iter().map(|reference| reference.id).collect(),
+            },
+            None => Bearing {
+                challenges,
+                basis: None,
+                cites: BTreeSet::new(),
+            },
         };
     }
     // A closure member that does not resolve here cannot be judged, so the
@@ -490,5 +509,108 @@ fn bearing(state: &State, record: &Record, (all, objections): &Challenges) -> Be
         challenges,
         basis,
         cites: BTreeSet::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use investigation_core::{state::AcceptedTransaction, wire::RecordChange};
+    use serde_json::json;
+
+    use super::*;
+
+    const TIME: &str = "2026-11-21T22:00:00.000Z";
+
+    fn id(kind: Kind, n: u64) -> Id {
+        format!("{}-{n:012}", kind.prefix()).parse().unwrap()
+    }
+
+    fn record(id: Id, case: Id, level: &str, body: Value) -> Record {
+        serde_json::from_value(json!({
+            "header":{
+                "id":id, "case_id":case, "schema_version":"inv.record.v0-alpha",
+                "created_by":"agent:render-test", "actor_descriptor_self_reported":null,
+                "created_at":TIME, "recorded_at":TIME, "recorded_by":"agent:render-test",
+                "observed_at":null, "acquired_at":null, "acceptance_sequence":1,
+                "revision":1, "history":[],
+                "classification":{"level":level, "reason":null, "tags":[]},
+                "provenance":{"references":[]}, "extensions":{}
+            },
+            "body":body
+        }))
+        .unwrap()
+    }
+
+    /// An internal case with a restricted question (withheld from the
+    /// internal audience) and one internal report per `cited_refs` value
+    /// (`None`: the field is absent).
+    fn state(cited: &[Option<Value>]) -> (State, Vec<Id>) {
+        let case = id(Kind::Case, 1);
+        let mut records = vec![
+            record(case, case, "internal", json!({"title":"c"})),
+            record(
+                id(Kind::Question, 2),
+                case,
+                "restricted",
+                json!({"wording":"q", "status":"open"}),
+            ),
+        ];
+        let mut reports = Vec::new();
+        for (n, refs) in cited.iter().enumerate() {
+            let report = id(Kind::Report, 10 + n as u64);
+            let mut body = json!({"title":"r", "text":"# r", "warnings":[]});
+            if let Some(refs) = refs {
+                body["cited_refs"] = refs.clone();
+            }
+            records.push(record(report, case, "internal", body));
+            reports.push(report);
+        }
+        let created = records
+            .iter()
+            .map(|record| RecordChange {
+                client_ref: None,
+                id: record.header.id,
+                revision: 1,
+            })
+            .collect();
+        let mut state = State::default();
+        state
+            .apply(&AcceptedTransaction {
+                case_id: case,
+                sequence: 1,
+                records,
+                created,
+                updated: Vec::new(),
+                warnings: Vec::new(),
+            })
+            .unwrap();
+        (state, reports)
+    }
+
+    /// bn-19bg: a report whose `cited_refs` is malformed or missing cannot
+    /// say what its text names, so it fails closed instead of reading as a
+    /// report that cites nothing.
+    #[test]
+    fn a_report_whose_cited_refs_cannot_be_read_is_withheld() {
+        let (state, reports) = state(&[
+            Some(json!([])),
+            Some(json!("not a list")),
+            Some(json!([{"id":"not-an-id"}])),
+            None,
+        ]);
+        let inclusion = Inclusion::new(&state, None, Audience::Internal);
+        let reason = |report: Id| {
+            inclusion
+                .exclusions()
+                .into_iter()
+                .find(|exclusion| exclusion.id == report)
+                .map(|exclusion| exclusion.reason)
+        };
+        assert!(inclusion.includes(state.current(reports[0]).unwrap()));
+        assert_eq!(reason(reports[0]), None);
+        for report in &reports[1..] {
+            assert!(!inclusion.includes(state.current(*report).unwrap()));
+            assert_eq!(reason(*report), Some("basis_unverifiable"), "{report}");
+        }
     }
 }

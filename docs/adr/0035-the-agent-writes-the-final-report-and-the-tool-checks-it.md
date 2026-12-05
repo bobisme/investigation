@@ -172,3 +172,11 @@ Decided by the lead's delegation, after the bn-3dv5 hosted eval. Four written re
 - *A plain-text fence needs its citation line.* A `text` or untagged block with no line citation right above it is refused, unless it repeats a verified quote. A block with another tag, such as `sh`, is not read: the check cannot tell a command from source text, and a reviewer reads it.
 - *A source name in quote marks is refused* (bn-ady8, 2026-12-04). `"source.txt" line 3: "…"` is not a line citation, so the check read none of its quotes and passed a close1 report on them. It now refuses that form when the name is a source the case recorded, and its fix gives the backticked form, `` `source.txt` line 3 ``.
 - *Unchanged.* A record cited by ID alone needs no quote. Numbers and quoted words in a sentence with no line citation are not checked.
+
+## Addendum: an unreadable `cited_refs` fails closed at export (bn-19bg, 2026-12-04)
+
+Decided by the lead's delegation, from the bn-3jki review. Export inclusion read a report's `cited_refs` with a fallback to "cites nothing", so a report whose list did not parse would pass item 9's check. `report.submit` requires `cited_refs` and stores it as a list of exact references, so a stored report always has one; a missing list is as unreadable as a malformed one.
+
+- *Withheld, not empty.* A report whose `cited_refs` is missing or does not parse is withheld as `basis_unverifiable`, the reason a statement whose closure cannot be walked already gets: what its text names cannot be checked against what is withheld.
+- *Same scope.* As for a statement, this applies only when the export withholds something. When nothing is withheld, every record the report could name is shown.
+- *Unchanged.* Submit validation, the export policy version and the withheld-ID text guard.
