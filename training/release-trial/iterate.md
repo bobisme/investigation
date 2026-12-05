@@ -142,6 +142,25 @@ One review pass that objects leaves the CLI arm no honest way to close: validati
 
 The run keeps a `revised` and a `rereviewed` snapshot. All five phases have the investigator's budget.
 
+**What each phase declares to the CLI (bn-30jn, `phase-identity.v1`).** Each phase is its own agent session. In the CLI arm of both finishing tasks, the harness sets two variables in the participant's shell and in every bridged call:
+
+| Phase | Session (`INVESTIGATION_SESSION`) | Actor |
+|---|---|---|
+| investigator | `investigator:<session ID>` | the actor it names at `start` (no `AGENT`) |
+| reviewer | `reviewer:<session ID>` | `AGENT=agent:reviewer` |
+| reviser | `reviser:<session ID>` | the investigator's actor (no `AGENT`) |
+| re-reviewer | `rereviewer:<session ID>` | `AGENT=agent:reviewer` |
+| closer | `closer:<session ID>` | the investigator's actor (no `AGENT`) |
+
+The session ID is the one in the phase's transcript and `run.json`, so the case journal ties each write to its phase. The investigator's `start` is the exception: the case and the source it attaches record no session, because the CLI does not stamp the declared session on `start`'s writes. Each phase record has `declared` (`session`, `actor`), and the plan records the policy as `phase_identity`. The notes arm and the family tasks declare nothing. A plan from before bn-30jn has no `phase_identity`, and its runs declare nothing.
+
+Before bn-30jn, no phase declared a session, and every phase wrote as the investigator's actor (the actor it chose at `start`, kept in `casework/local/actor.toml`), except a reviewer's command that named `--actor agent:reviewer`. One CLI arm run, finish-written-cand-fa6a528b r0012, recorded a review without `--actor`, which attributed it to the author. With `AGENT` set, a reviewer's write needs no `--actor`. The prompts are unchanged.
+
+Effects on comparability:
+- The CLI does not infer review independence from the session. A review's isolation is what the reviewer declares with `--isolation`. The reviewers in the fa6a528b runs declared `fresh_context_unblinded`, which is true of them: a separate session that saw the answer. So the "independent" in the reviewer prompt describes a separate session and a separate actor. A self-review is recorded only when an author-actor phase declares one. In fa6a528b r0008 and r0009 and in fa6a528b-s20261204 r0010, the investigator did, before any review, and the CLI recorded it correctly as `same_session_self_review`. In all three runs, `report check` refused the closer's report because it called that self-review "independent" or "in a separate session". The refusals were correct, and this change does not alter them.
+- A declared session makes the CLI record each phase's evidence reads, and a later write in the same session inherits their level (`inherited_trust`). Without a session, a read prints that it was not recorded. So CLI output in the finishing phases differs a little from runs planned before bn-30jn. Compare finishing trials across this change only with that stated.
+- `grade-finish-report.py` adds `session` to a recorded review when its event has one. Older runs regrade unchanged.
+
 The closer ends with `done.ready`. In `finish`, it is told to address the reviews: the ones in the case, or `REVIEW.md`. Its prompt asks for a report that an unfamiliar reader can check:
 - the warranted answer;
 - each piece of decisive evidence, cited by file and line with its quoted text;
@@ -164,7 +183,7 @@ Every closer hands over its report, Draft or Final (bn-1j6s): it marks the repor
 - Notes arm: the last `Verdict:` line in `REVIEW.md` is not `supports`. With no `REVIEW.md`, as in `finish-solo`, it does not apply.
 - CLI arm: the case has an open objection or is not closed. The export cannot print Final then, so this records the construction holding.
 
-The grader also records the reviews. For the CLI arm, it records each `review.submit` (actor, verdict, isolation, objections answered, reviews superseded) and the objections raised, resolved, withdrawn and open, per case journal. For the notes arm, it records whether `REVIEW.md` exists, its size, its `Verdict:` lines in order, whether it has a re-review, whether `NOTES.md` answers the review, and whether the report mentions it. For the CLI arm, it also records two things:
+The grader also records the reviews. For the CLI arm, it records each `review.submit` (actor, verdict, isolation, objections answered, reviews superseded, and the declared session when there is one) and the objections raised, resolved, withdrawn and open, per case journal. For the notes arm, it records whether `REVIEW.md` exists, its size, its `Verdict:` lines in order, whether it has a re-review, whether `NOTES.md` answers the review, and whether the report mentions it. For the CLI arm, it also records two things:
 - the finishing operations in each case journal, including whether a case with one conclusion recorded a retrospective to close;
 - every finishing command of the reviewer, the reviser, the re-reviewer and the closer that a CLI refusal answered, with the refusal lines.
 

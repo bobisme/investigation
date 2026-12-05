@@ -275,6 +275,23 @@ REREVIEW_RECORD = {
               "objection whether it is settled, and give any objection that stands."),
 }
 REREVIEW_MARKER = "rereviewed.ready"
+# What each CLI-arm finishing phase declares to the CLI (bn-30jn). Every phase is its own agent session
+# (`session`), so each declares its own session label, INVESTIGATION_SESSION=<role>:<session ID>, and the
+# case journal records which session wrote what. The reviewer and the re-reviewer are another actor:
+# AGENT=agent:reviewer, so a review is attributed to the reviewer even when the prompt's `--actor` is left
+# out (finish-written-cand-fa6a528b r0012 recorded one review as the author). The investigator, the
+# reviser and the closer name no actor: they write as the actor the investigator chose at `start`, the
+# answer's author, as before. Review independence is still what the reviewer declares (`--isolation`);
+# the CLI never infers it from the session. A plan without `phase_identity` (before bn-30jn) runs as it
+# was planned: no phase declares anything, and a write that names no `--actor` is the author's.
+PHASE_IDENTITY = {
+    "version": "phase-identity.v1",
+    "session": "INVESTIGATION_SESSION=<role>:<session_id> in every CLI-arm finishing phase",
+    "actors": {"reviewer": "agent:reviewer", "rereviewer": "agent:reviewer"},
+    "author_phases": "investigator, reviser and closer set no AGENT and write as the actor chosen at start",
+}
+# The environment names a phase's declarations use; the bridge passes only these through.
+DECLARED_ENV = ("AGENT", "INVESTIGATION_SESSION")
 
 
 def finish_deliverable(plan, task_type):
@@ -1411,6 +1428,9 @@ class Sandbox:
     def __init__(self, mode, work, tools_dir, tool, binary=None, bridge_dir=None, tmp=None):
         self.mode, self.work, self.tools_dir, self.tool = mode, Path(work), Path(tools_dir), tool
         self.binary, self.bridge_dir, self.tmp = binary, bridge_dir, tmp
+        # The current phase's declarations to the CLI (bn-30jn, PHASE_IDENTITY): AGENT and
+        # INVESTIGATION_SESSION, or nothing.
+        self.declared = {}
 
     def mounts(self):
         tmp = ["--bind", str(self.tmp), "/tmp"] if self.tmp is not None else ["--tmpfs", "/tmp"]
@@ -1434,13 +1454,15 @@ class Sandbox:
                      "--ro-bind", str(self.bridge_dir), "/run/bridge"]
         argv += ["--clearenv", "--setenv", "HOME", "/work", "--setenv", "PATH", "/tools:/usr/bin",
                  "--setenv", "LC_ALL", "C.UTF-8", "--chdir", "/work"]
+        for name, value in sorted(self.declared.items()):
+            argv += ["--setenv", name, value]
         return argv + ["prlimit", FSIZE, NOFILE, "--", "bash", "--noprofile", "--norc", "-c", command]
 
     def env(self):
         if self.mode != "none":
             return None
         path = (f"{self.tools_dir}:" if self.tool else "") + "/usr/bin:/bin"
-        return {"HOME": str(self.work), "PATH": path, "LC_ALL": "C.UTF-8"}
+        return {"HOME": str(self.work), "PATH": path, "LC_ALL": "C.UTF-8", **self.declared}
 
     def run(self, command, timeout, trace=None):
         argv = self.argv(command)
@@ -1542,6 +1564,7 @@ def session(run, phase, spec):
     work = run.work
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": spec["prompt"]}]
     session_id = str(uuid.uuid4())
+    declared = run.declare(spec["role"], session_id)
     counters = Counter({key: 0 for key in ("input_tokens", "output_tokens", "cached_input_tokens_reported",
                                            "uncached_input_tokens", "budget_input_tokens", "nudges",
                                            "model_turns", "shell_calls", "shell_output_bytes",
@@ -1561,7 +1584,7 @@ def session(run, phase, spec):
 
         record("started", session_id=session_id, phase=phase, role=spec["role"], budget=budget,
                model=run.assignment["model"], messages=messages,
-               prompt_sha256=sha_bytes(spec["prompt"].encode()))
+               prompt_sha256=sha_bytes(spec["prompt"].encode()), **({"declared": declared} if declared else {}))
         while status is None:
             if remaining() <= 0:
                 status = "timed_out"
@@ -1699,12 +1722,14 @@ def session(run, phase, spec):
         elapsed = round((time.monotonic() - started) * 1000)
         record("finished", status=status, elapsed_ms=elapsed, counters=dict(counters))
     run.phase = None
+    run.declare(None, None)
     for field in ("first_receipt_call", "first_onboard_call", "first_note_call"):
         counters[field] = counters[field] or None
     phase_record = {"session_id": session_id, "role": spec["role"], "status": status, "interruption": interruption,
                     **({"crash_reason": reason} if status == "crashed" else {}),
                     "nudges": counters.pop("nudges"), "transcript": f"{phase}.jsonl", "prompt_sha256": sha_bytes(spec["prompt"].encode()),
-                    "answer_expected": spec["answer"], "cost": run.phase_cost(phase, counters, elapsed, cached_reported)}
+                    "answer_expected": spec["answer"], "cost": run.phase_cost(phase, counters, elapsed, cached_reported),
+                    **({"declared": declared} if declared else {})}
     return phase_record, answer
 
 
@@ -1734,6 +1759,25 @@ class Run:
         self.proxy_plan = None
         self.sandbox = None
         self.cli_meter = None
+
+    def declare(self, role, session_id):
+        """What this phase declares to the CLI (bn-30jn, the plan's `phase_identity`): its own session
+        and, for a reviewer, the reviewer's actor, set as AGENT and INVESTIGATION_SESSION in the
+        participant's shell and in bridged calls. Only CLI-arm finishing phases of a plan that has
+        `phase_identity` declare anything. Returns {"session": ..., "actor": ...} or {}; role None
+        clears it."""
+        policy = self.trial.plan.get("phase_identity")
+        declared = {}
+        if (role is not None and policy and self.assignment["arm"] == "inv"
+                and self.assignment["task_type"] in FINISH_TASKS):
+            declared["session"] = f"{role}:{session_id}"
+            actor = policy["actors"].get(role)
+            if actor:
+                declared["actor"] = actor
+        if self.sandbox is not None:
+            self.sandbox.declared = {name: declared[key] for key, name in
+                                     (("actor", "AGENT"), ("session", "INVESTIGATION_SESSION")) if key in declared}
+        return declared
 
     # -- tools
     def install_tool(self, arm, proxy_plan=None):
@@ -1779,12 +1823,17 @@ class Run:
         sandbox = Sandbox("bwrap", self.work, tools, "binary", binary=self.trial.binary, tmp=self.tmp)
         mounts = " ".join(shlex.quote(part) for part in sandbox.mounts())
         work = shlex.quote(str(self.work.resolve()))
+        # The phase's declarations (bn-30jn) reach the call from the bridge's environment.
         text = f"""#!/bin/bash
 here=$(pwd -P)
 case "$here" in {work}|{work}/*) inside="/work${{here#{work}}}" ;; *) inside=/work ;; esac
+declared=()
+for name in {" ".join(DECLARED_ENV)}; do
+  if [ -n "${{!name-}}" ]; then declared+=(--setenv "$name" "${{!name}}"); fi
+done
 exec bwrap --unshare-all --hostname trial --die-with-parent --new-session {mounts} \\
   --ro-bind {shlex.quote(str(self.trial.binary))} /tools/investigation --clearenv --setenv HOME /work \\
-  --setenv PATH /tools:/usr/bin --setenv LC_ALL C.UTF-8 --chdir "$inside" \\
+  --setenv PATH /tools:/usr/bin --setenv LC_ALL C.UTF-8 "${{declared[@]}}" --chdir "$inside" \\
   prlimit {FSIZE} {NOFILE} -- /tools/investigation "$@"
 """
         launcher = self.evaluator / "launcher"
@@ -1805,8 +1854,11 @@ exec bwrap --unshare-all --hostname trial --die-with-parent --new-session {mount
             if self.proxy_plan is not None:
                 code, stdout, stderr = TT["proxy"](self.proxy_plan, argv, stdin, host)
             else:
-                env = None if self.mode == "bwrap" else {"HOME": str(self.work), "PATH": "/usr/bin:/bin",
-                                                        "LC_ALL": "C.UTF-8"}
+                if self.mode == "bwrap":
+                    env = {name: value for name, value in os.environ.items() if name not in DECLARED_ENV}
+                else:
+                    env = {"HOME": str(self.work), "PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8"}
+                env.update(self.sandbox.declared if self.sandbox is not None else {})
                 done = subprocess.run([str(self.launcher), *argv], input=stdin, capture_output=True, text=True,
                                       cwd=host, env=env, timeout=SHELL_SECONDS * 4, check=False)
                 code, stdout, stderr = done.returncode, done.stdout, done.stderr
@@ -2259,6 +2311,7 @@ def make_plan(args):
                         "rereview": {arm: rereview_prompt(arm) for arm in ARMS},
                         "finish": {arm: finish_prompt(arm, True) for arm in ARMS}} if "finish" in finish else {}),
                     **({"finish_solo": {arm: finish_prompt(arm) for arm in ARMS}} if "finish-solo" in finish else {})},
+        **({"phase_identity": copy.deepcopy(PHASE_IDENTITY)} if finish else {}),
         "sandbox": {"mode": mode, "trace": trace,
                     "tools": {"bubblewrap": version(["bwrap", "--version"]), "strace": version(["strace", "--version"]),
                               "bash": version(["bash", "--version"]), "python": platform.python_version()},
@@ -3181,6 +3234,81 @@ def operator_gates_self_test(trial, scratch, check):
           and record.is_file() and read_json(record)["status"] == "completed")
 
 
+def phase_identity_self_test(binary, scratch, sandbox, check):
+    """bn-30jn: in a CLI-arm finishing run, each phase writes to the case under its own declared session,
+    the reviewer and re-reviewer as agent:reviewer although their commands name no actor, and the other
+    phases as the investigator's actor; the journal records it. Scripted stub turns only: no model.
+    Run with the bridge (no trace) and, where the trace works, with the binary in the sandbox."""
+    plan_of = lambda **fields: types.SimpleNamespace(trial=types.SimpleNamespace(plan=fields.pop("plan")),
+                                                     assignment=fields, sandbox=None)
+    policy = {"phase_identity": PHASE_IDENTITY}
+    check("phase_identity_finish_inv_only", Run.declare(plan_of(plan=policy, arm="inv", task_type="finish"),
+                                                        "reviewer", "s") == {"session": "reviewer:s",
+                                                                             "actor": "agent:reviewer"}
+          and Run.declare(plan_of(plan=policy, arm="inv", task_type="finish-solo"), "closer", "s") == {
+              "session": "closer:s"}
+          and Run.declare(plan_of(plan=policy, arm="notes", task_type="finish"), "reviewer", "s") == {}
+          and Run.declare(plan_of(plan=policy, arm="inv", task_type="family"), "investigator", "s") == {})
+    check("phase_identity_absent_from_older_plans",
+          Run.declare(plan_of(plan={}, arm="inv", task_type="finish"), "reviewer", "s") == {})
+    # Each phase writes one question without --actor, then makes its end marker. The investigator
+    # first opens the case with `start`, whose writes the CLI does not stamp with the declared session.
+    markers = (("rereviewed.ready", "rereviewer"), ("reviewed.ready", "reviewer"), ("revised.ready", "reviser"),
+               ("done.ready", "closer"), ("handoff.ready", "investigator"))
+
+    def script(messages, tools, state):
+        prompt = messages[1]["content"]
+        role = next(role for marker, role in markers if marker in prompt)
+        marker = next(marker for marker, name in markers if name == role)
+        step = sum(message.get("role") == "assistant" for message in messages)
+        commands = [f"investigation --workspace /work/casework question add 'Asked by the {role}' 2>&1 | tail -n 2",
+                     f"touch {marker}"]
+        if role == "investigator":
+            commands.insert(0, "investigation init ./casework --no-vault --import-root . --actor agent:investigator "
+                               ">/dev/null 2>&1; investigation --workspace ./casework start 'Phase identity self-test' "
+                               "--attach ./source.txt 2>&1 | tail -n 2")
+        return shell_reply(commands[step]) if step < len(commands) else {"role": "assistant", "content": "Done."}
+
+    scratch.mkdir(parents=True)
+    modes = ["none"] + (["strace"] if sandbox != "none" and bwrap_works() and strace_works() else [])
+    for trace in modes:
+        args = argparse.Namespace(split="development", bin=binary, binary_commit=git_head(),
+                                  output=str(scratch / f"trace-{trace}"), model=["dry-run-a"], seed=1405,
+                                  backend="stub", backend_command=None, opened=None, trial_tasks=None,
+                                  families_only=False, secondary=[], sandbox=sandbox, trace=trace, adapter_sha256=[],
+                                  finish=True, subset_task_type=["finish"], subset_arm=["inv"])
+        trial = Path(make_plan(args))
+        plan = read_json(trial / "plan.json")
+        check(f"phase_identity_planned:{trace}", plan.get("phase_identity") == PHASE_IDENTITY, plan.get("phase_identity"))
+        target = next(item for item in plan["assignments"] if item["task_type"] == "finish")
+        with_stub(script, lambda: run_trial(trial, only={target["id"]}, quiet=True))
+        run_dir = trial / "runs" / target["id"]
+        record = read_json(run_dir / "run.json")
+        phases = record["phases"]
+        expected = {role: {"session": f"{role}:{phases[role]['session_id']}",
+                           **({"actor": PHASE_IDENTITY["actors"][role]} if role in PHASE_IDENTITY["actors"] else {})}
+                    for role in ("investigator", "reviewer", "reviser", "rereviewer", "closer") if role in phases}
+        check(f"phase_identity_run_completed:{trace}", record["status"] == "completed" and len(expected) == 5,
+              {name: phase["status"] for name, phase in phases.items()} or record.get("error"))
+        check(f"phase_identity_declared_per_phase:{trace}",
+              {role: phases[role].get("declared") for role in expected} == expected,
+              {role: phases[role].get("declared") for role in expected})
+        # What the CLI recorded: each journal event's actor and declared session, by phase.
+        recorded = {}
+        for path in sorted(run_dir.glob("work/casework/state/cases/*/events/*.json")):
+            event = read_json(path)
+            session = (event.get("session_reads") or {}).get("session")
+            role = session.split(":", 1)[0] if session else None
+            recorded.setdefault(role, set()).add((event.get("actor"), session))
+        want = {role: {(f"agent:{'reviewer' if role in PHASE_IDENTITY['actors'] else 'investigator'}",
+                        declared["session"])} for role, declared in expected.items()}
+        want[None] = {("agent:investigator", None)}
+        check(f"phase_identity_recorded_by_cli:{trace}", recorded == want,
+              {str(role): sorted(map(str, pairs)) for role, pairs in recorded.items()})
+        check(f"phase_identity_sessions_distinct:{trace}",
+              len({declared["session"] for declared in expected.values()}) == len(expected))
+
+
 def exploratory_self_test(binary, scratch, sandbox, check):
     """`plan --exploratory` (bn-1web): one model is allowed on the sealed split only with the flag and a
     reason; the plan, grade, summary, reconcile and verify outputs say it is not gate evidence; and the
@@ -3680,6 +3808,7 @@ def self_test(binary, keep=None, sandbox="auto"):
         budget_set_self_test(binary, scratch / "budget-sets", sandbox, check)
         operator_gates_self_test(gated, scratch / "operator-gates", check)
         exploratory_self_test(binary, scratch / "exploratory", sandbox, check)
+        phase_identity_self_test(binary, scratch / "phase-identity", sandbox, check)
         trial_task_self_test(scratch / "trial-tasks", check)
         family_sets = family_set_self_test(binary, scratch / "family-sets", sandbox, check)
         key_file = next((DRY_RUN / "keys").glob("*.json"))

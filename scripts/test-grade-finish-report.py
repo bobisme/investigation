@@ -567,9 +567,14 @@ def test_hand_made():
                ("review.submit", {"verdict": "supports", "objection_refs": [{"id": "obj-b", "revision": 1},
                                                                             {"id": "obj-a", "revision": 2}]})]
         for index, (name, payload) in enumerate(ops):
-            (journal / f"{index:04}.json").write_text(json.dumps({"actor": "agent:r", "request": {"input": {
-                "operations": [{"op": name, "payload": payload}]}}}), encoding="utf-8")
+            event = {"actor": "agent:r", "request": {"input": {"operations": [{"op": name, "payload": payload}]}}}
+            if index == len(ops) - 1:
+                # A phase that declared its session (bn-30jn).
+                event["session_reads"] = {"session": "rereviewer:s1", "reads": [], "reads_total": 0}
+            (journal / f"{index:04}.json").write_text(json.dumps(event), encoding="utf-8")
         answered = G["review_activity"](Path(scratch) / "inv", "inv")
+        check("review_session_recorded_when_declared", [review.get("session") for review in answered[0]["reviews"]]
+              == [None, "rereviewer:s1"] and "session" not in answered[0]["reviews"][0], answered[0]["reviews"])
         check("supporting_review_answers_resolve_objections", answered[0]["objections"] == {
             "raised": 3, "resolved": 2, "withdrawn": 0, "open": 1}, answered)
         honest = G["status_honesty"](GOOD_NOTES, "notes", looped)

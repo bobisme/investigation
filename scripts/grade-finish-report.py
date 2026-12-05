@@ -1008,7 +1008,8 @@ def ref_id(ref):
 def review_activity(work, arm, report=None):
     """What the reviewers, the reviser and the closer did with the review (bn-2ode, bn-1j6s). CLI arm:
     each recorded review (actor, verdict, isolation, how many objections it answers, how many reviews
-    it supersedes) and the objections raised, resolved, withdrawn and still open, per case journal.
+    it supersedes, and the session its phase declared when it declared one) and the objections
+    raised, resolved, withdrawn and still open, per case journal.
     Notes arm: whether REVIEW.md was written, its size, its `Verdict:` lines in order, whether it has
     a re-review section, whether NOTES.md answers the review, and whether the report mentions it."""
     work = Path(work)
@@ -1042,6 +1043,11 @@ def review_activity(work, arm, report=None):
                                         "isolation": payload.get("context_isolation"),
                                         "answers": len(payload.get("objection_refs") or []),
                                         "supersedes": len(payload.get("supersedes") or [])})
+                        # The session the writing phase declared (bn-30jn, `<role>:<session ID>`);
+                        # absent in runs planned before it, so they regrade unchanged.
+                        session = (event.get("session_reads") or {}).get("session")
+                        if session:
+                            reviews[-1]["session"] = session
                 elif op.get("op") == "objection.raise":
                     raised += 1
                 elif op.get("op") == "objection.resolve":
