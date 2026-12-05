@@ -26,7 +26,8 @@
 //! slot). A warning is what a reviewer should weigh (an unmatched caveat, a
 //! long quote, a quote of an observation that is not valid and active, an
 //! objection or superseded answer left unnamed, a long body, review-status
-//! words in the answer section). Each problem
+//! words in the answer section, one of two sources with the same recorded
+//! origin discounted there). Each problem
 //! names its report line and the fix.
 //!
 //! [`ObservationBasis::quotes`]: investigation_core::evidence::ObservationBasis::quotes
@@ -43,7 +44,9 @@ use investigation_core::{
     evidence::ArtifactBody,
     freshness::{Freshness, FreshnessIndex},
     identity::{Id, Kind},
+    prose::{code_ranges, inside, quoted_ranges, sentence_ends},
     state::{Record, State},
+    unequal_discount,
     wire::{Digest, ErrorCode, Failure},
 };
 use investigation_render::export::{ExportSnapshot, Pin};
@@ -106,7 +109,11 @@ observation that is not valid and active, an objection or superseded answer
 the report does not name, a body over 120 lines before Terms, review-status
 words in the Summary or Answer (\"provisional\", \"not yet validated\",
 \"pending review\", \"leading answer\"): the status line gives the review
-status, and limits go under Limits.
+status, and limits go under Limits; there too, a source called
+\"unverified\", \"untraced\", \"secondhand\" or \"relayed\" while the answer
+rests on another source with the same recorded origin: a limit both share is
+one caveat; and an item under Limits that discounts one such source and
+names only it.
 
 A Draft passes. When the case is not finished, the pass says how many
 finishing steps next still gives. A Draft is right only for the steps you
@@ -264,45 +271,6 @@ fn list_item(line: &str) -> bool {
     }
 }
 
-/// The backticked spans of `text`, as byte offsets: the opening run's
-/// start, the content's start and end, and the closing run's end. A run of
-/// backticks opens a span that the next run of the same length closes.
-fn code_ranges(text: &str) -> Vec<(usize, usize, usize, usize)> {
-    let bytes = text.as_bytes();
-    let mut spans = Vec::new();
-    let mut at = 0;
-    while at < bytes.len() {
-        if bytes[at] != b'`' {
-            at += 1;
-            continue;
-        }
-        let length = bytes[at..].iter().take_while(|b| **b == b'`').count();
-        let open = at + length;
-        let mut cursor = open;
-        let mut closed = None;
-        while cursor < bytes.len() {
-            if bytes[cursor] == b'`' {
-                let run = bytes[cursor..].iter().take_while(|b| **b == b'`').count();
-                if run == length {
-                    closed = Some(cursor);
-                    break;
-                }
-                cursor += run;
-            } else {
-                cursor += 1;
-            }
-        }
-        match closed {
-            Some(close) => {
-                spans.push((at, open, close, close + length));
-                at = close + length;
-            }
-            None => at = open,
-        }
-    }
-    spans
-}
-
 /// The backticked spans of one line, trimmed.
 fn code_spans(line: &str) -> Vec<String> {
     code_ranges(line)
@@ -330,79 +298,6 @@ fn record_kind(kind: Kind) -> bool {
         kind,
         Kind::Transaction | Kind::Handle | Kind::Checkpoint | Kind::Import | Kind::Workspace
     )
-}
-
-/// Whether byte `at` lies inside one of `ranges` (start inclusive, end
-/// exclusive, the first and last of each tuple).
-fn inside(ranges: &[(usize, usize, usize, usize)], at: usize) -> bool {
-    ranges
-        .iter()
-        .any(|(start, _, _, end)| *start <= at && at < *end)
-}
-
-/// The double-quoted spans of `text` outside code spans, straight ("…")
-/// or curly (“…”), as byte offsets like [`code_ranges`]. A quote mark left
-/// open opens nothing.
-fn quoted_ranges(
-    text: &str,
-    code: &[(usize, usize, usize, usize)],
-) -> Vec<(usize, usize, usize, usize)> {
-    let mut spans = Vec::new();
-    let mut open: Option<(usize, char)> = None;
-    for (at, c) in text.char_indices() {
-        if inside(code, at) {
-            continue;
-        }
-        match open {
-            None if matches!(c, '"' | '\u{201c}') => open = Some((at, c)),
-            Some((start, mark))
-                if (mark == '"' && c == '"') || (mark == '\u{201c}' && c == '\u{201d}') =>
-            {
-                spans.push((start, start + mark.len_utf8(), at, at + c.len_utf8()));
-                open = None;
-            }
-            _ => {}
-        }
-    }
-    spans
-}
-
-/// Words before a full stop that do not end a sentence.
-const ABBREVIATIONS: [&str; 4] = ["e.g", "i.e", "vs", "cf"];
-
-/// Where each sentence of `text` ends: after a `.`, `!` or `?` followed by
-/// a space or the end, outside code and quotes, and after a closing quote
-/// mark whose words end with one of them.
-fn sentence_ends(
-    text: &str,
-    code: &[(usize, usize, usize, usize)],
-    quoted: &[(usize, usize, usize, usize)],
-) -> Vec<usize> {
-    let spaced = |at: usize| text[at..].chars().next().is_none_or(char::is_whitespace);
-    let mut ends = Vec::new();
-    for (at, c) in text.char_indices() {
-        if !matches!(c, '.' | '!' | '?') || inside(code, at) || inside(quoted, at) {
-            continue;
-        }
-        let word = text[..at]
-            .rsplit(char::is_whitespace)
-            .next()
-            .unwrap_or_default()
-            .trim_start_matches('(')
-            .to_lowercase();
-        if spaced(at + 1) && !ABBREVIATIONS.contains(&word.as_str()) {
-            ends.push(at + 1);
-        }
-    }
-    for (_, start, end, outer) in quoted {
-        if text[*start..*end].trim_end().ends_with(['.', '!', '?']) && spaced(*outer) {
-            ends.push(*outer);
-        }
-    }
-    ends.push(text.len());
-    ends.sort_unstable();
-    ends.dedup();
-    ends
 }
 
 /// The cited lines after a source's name: `,`, then `line N` or `lines
@@ -863,6 +758,39 @@ impl Report {
             })
     }
 
+    /// The paragraphs and list items of the answer section, each with the
+    /// section's heading as written: a `## Summary` or `## Answer` heading
+    /// (with a number or a colon after it) up to the next `#` or `##`
+    /// heading.
+    fn answer_units(&self) -> Vec<(&Unit, String)> {
+        self.section_units(answer_heading)
+    }
+
+    /// The same for the `## Limits` section `report draft` writes (bn-3srt).
+    fn limits_units(&self) -> Vec<(&Unit, String)> {
+        self.section_units(|name| heading_word(name, &["limits"]))
+    }
+
+    /// The units under each `#` or `##` heading whose text `wanted` takes.
+    fn section_units(&self, wanted: impl Fn(&str) -> bool) -> Vec<(&Unit, String)> {
+        let mut units = Vec::new();
+        let mut section: Option<String> = None;
+        for unit in &self.units {
+            if heading(&unit.text) {
+                let level = unit.text.chars().take_while(|c| *c == '#').count();
+                if level <= 2 {
+                    let name = unit.text[level..].trim();
+                    section = wanted(name).then(|| name.to_owned());
+                }
+                continue;
+            }
+            if let Some(name) = &section {
+                units.push((unit, name.clone()));
+            }
+        }
+        units
+    }
+
     /// Each sentence of the answer section that uses a review-status word
     /// (bn-1s06): its report line, the section's heading, the words found
     /// and the sentence. The answer section is a `## Summary` or `## Answer`
@@ -870,19 +798,7 @@ impl Report {
     /// `##` heading.
     fn status_words_in_answer(&self) -> Vec<StatusWords> {
         let mut found = Vec::new();
-        let mut section: Option<String> = None;
-        for unit in &self.units {
-            if heading(&unit.text) {
-                let level = unit.text.chars().take_while(|c| *c == '#').count();
-                if level <= 2 {
-                    let name = unit.text[level..].trim();
-                    section = answer_heading(name).then(|| name.to_owned());
-                }
-                continue;
-            }
-            let Some(name) = &section else {
-                continue;
-            };
+        for (unit, name) in self.answer_units() {
             let mut by_sentence: BTreeMap<(usize, usize), Vec<&str>> = BTreeMap::new();
             for (offset, words) in status_word_matches(&unit.text) {
                 let words_found = by_sentence
@@ -938,8 +854,14 @@ struct StatusWords {
 /// or "Answer", alone or followed by a number or a colon, as the grader
 /// reads it.
 fn answer_heading(name: &str) -> bool {
+    heading_word(name, &["answer", "summary"])
+}
+
+/// Whether a heading's text is one of `words`, alone or followed by a
+/// number or a colon, without regard to case.
+fn heading_word(name: &str, words: &[&str]) -> bool {
     let lower = name.to_ascii_lowercase();
-    ["answer", "summary"].iter().any(|word| {
+    words.iter().any(|word| {
         lower.strip_prefix(word).is_some_and(|rest| {
             let rest = rest
                 .trim_start()
@@ -2461,6 +2383,58 @@ To say something else, change the case first (settle the objection, or amend or 
                 found.sentence
             ),
         });
+    }
+
+    // An answer that discounts one source for an origin limit another
+    // source it rests on shares (bn-3srt). Never a refusal.
+    let relied: BTreeSet<Id> = conclusions
+        .iter()
+        .filter(|record| cited_answers.contains(&record.header.id.to_string()))
+        .flat_map(|record| unequal_discount::relied_on(state, &record.body))
+        .collect();
+    let shown_source = |source: &investigation_core::source_origins::SourceOrigin| {
+        state
+            .revision(source.source_ref)
+            .is_some_and(|record| visible(record, Field::Identity))
+    };
+    let answer_units = report.answer_units();
+    if !answer_units.is_empty() {
+        let texts: Vec<&str> = answer_units
+            .iter()
+            .map(|(unit, _)| unit.text.as_str())
+            .collect();
+        for found in unequal_discount::find(state, case, &relied, &texts) {
+            if !shown_source(&found.discounted) || !found.others.iter().all(shown_source) {
+                continue;
+            }
+            let (unit, section) = &answer_units[found.discount.text];
+            warnings.push(Warning {
+                line: Some(unit.line_at(found.discount.offset)),
+                message: found.message(
+                    &format!("the {section}"),
+                    "under Limits, and on the conclusion with conclusion amend --add-caveat",
+                ),
+            });
+        }
+    }
+    // The same in the Limits section, where each paragraph or list item is
+    // one caveat: one that names only the discounted source (bn-3srt).
+    let limits_units = report.limits_units();
+    if !limits_units.is_empty() {
+        let texts: Vec<&str> = limits_units
+            .iter()
+            .map(|(unit, _)| unit.text.as_str())
+            .collect();
+        for found in unequal_discount::find_in_caveats(state, case, &relied, &texts) {
+            if !shown_source(&found.discounted) || !found.others.iter().all(shown_source) {
+                continue;
+            }
+            let (unit, section) = &limits_units[found.discount.text];
+            warnings.push(Warning {
+                line: Some(unit.line_at(found.discount.offset)),
+                message: found.caveat_message(&format!("the {section} item")),
+            });
+        }
     }
 
     // A long body.

@@ -938,8 +938,73 @@ fn conclusion_create(
     payload: ConclusionRequest,
     ctx: &mut OperationContext<'_>,
 ) -> Result<(), Failure> {
-    ctx.create(Kind::Conclusion, pin_conclusion(payload, ctx)?)?;
+    let body = pin_conclusion(payload, ctx)?;
+    let unequal = unequal_discount(ctx.state(), ctx.case_id(), &body);
+    let created = ctx.create(Kind::Conclusion, body)?;
+    warn_unequal(ctx, created.id, unequal);
     Ok(())
+}
+
+/// Where the statement or a caveat discounts one source for an origin
+/// limit another source it rests on shares (bn-3srt). Read before the
+/// write, so the conclusion's own new revision plays no part.
+struct UnequalFound {
+    statement: Vec<crate::unequal_discount::Unequal>,
+    /// Each with the caveat's text.
+    caveats: Vec<(crate::unequal_discount::Unequal, String)>,
+}
+
+fn unequal_discount(state: &State, case: Option<Id>, body: &Value) -> UnequalFound {
+    let mut found = UnequalFound {
+        statement: Vec::new(),
+        caveats: Vec::new(),
+    };
+    let Some(case) = case else {
+        return found;
+    };
+    let relied = crate::unequal_discount::relied_on(state, body);
+    if let Some(statement) = body["statement"].as_str() {
+        found.statement = crate::unequal_discount::find(state, case, &relied, &[statement]);
+    }
+    let caveats: Vec<&str> = body["caveats"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    found.caveats = crate::unequal_discount::find_in_caveats(state, case, &relied, &caveats)
+        .into_iter()
+        .map(|unequal| {
+            let caveat = caveats[unequal.discount.text].to_owned();
+            (unequal, caveat)
+        })
+        .collect();
+    found
+}
+
+/// The unequal-discount warnings (bn-3srt): never a refusal.
+fn warn_unequal(ctx: &mut OperationContext<'_>, conclusion: Id, found: UnequalFound) {
+    for unequal in found.statement {
+        ctx.warn(format!(
+            "conclusion.unequal_discount: {}",
+            unequal.message(
+                "the statement",
+                &format!(
+                    "{PROGRAM_NAME} conclusion amend {conclusion} --add-caveat TEXT --reason TEXT"
+                ),
+            )
+        ));
+    }
+    for (unequal, caveat) in found.caveats {
+        let place = format!(
+            "the caveat \"{}\"",
+            crate::authored_text::display_title(&caveat, 120)
+        );
+        ctx.warn(format!(
+            "conclusion.unequal_discount: {}",
+            unequal.caveat_message(&place)
+        ));
+    }
 }
 
 fn conclusion_amend(
@@ -990,7 +1055,9 @@ fn conclusion_amend(
     } else {
         Vec::new()
     };
+    let unequal = unequal_discount(ctx.state(), Some(previous.header.case_id), &body);
     ctx.update(payload.conclusion_ref, body)?;
+    warn_unequal(ctx, payload.conclusion_ref.id, unequal);
     if !objections.is_empty() {
         let concl = payload.conclusion_ref.id;
         ctx.warn(format!(

@@ -114,7 +114,7 @@ fn retracted(record: &Record) -> bool {
     record.body["status"] == "retracted" || record.body["retracted"] == true
 }
 
-fn refs_in(body: &Value, fields: &[&str]) -> Vec<RevisionRef> {
+pub(crate) fn refs_in(body: &Value, fields: &[&str]) -> Vec<RevisionRef> {
     fields
         .iter()
         .filter_map(|field| body.get(*field).and_then(Value::as_array))
@@ -151,13 +151,31 @@ fn sources_of(state: &State, reference: RevisionRef, depth: u8) -> BTreeSet<Id> 
 /// What the case records about the origin of each of its sources, with the
 /// ones `evidence` rests on marked cited and listed first.
 pub fn source_origins(state: &State, case: Id, evidence: &[RevisionRef]) -> SourceOrigins {
-    let cited: BTreeSet<Id> = evidence
-        .iter()
-        .flat_map(|reference| sources_of(state, *reference, 0))
-        .collect();
+    let cited = cited_sources(state, evidence);
     if cited.is_empty() {
         return SourceOrigins::default();
     }
+    let mut sources: Vec<SourceOrigin> = rows(state, case, &cited)
+        .into_iter()
+        .map(|(source, _)| source)
+        .collect();
+    let omitted = sources.len().saturating_sub(MAX_LISTED);
+    sources.truncate(MAX_LISTED);
+    SourceOrigins { sources, omitted }
+}
+
+/// The sources `evidence` rests on.
+pub fn cited_sources(state: &State, evidence: &[RevisionRef]) -> BTreeSet<Id> {
+    evidence
+        .iter()
+        .flat_map(|reference| sources_of(state, *reference, 0))
+        .collect()
+}
+
+/// Every current source of the case, with the ones in `cited` marked and
+/// listed first, none left out, each with whether its record names a
+/// producer or a publisher (bn-3srt).
+pub fn rows(state: &State, case: Id, cited: &BTreeSet<Id>) -> Vec<(SourceOrigin, bool)> {
     let observations: Vec<(BTreeSet<Id>, bool)> = state
         .records_of_kind(Kind::Observation)
         .filter(|record| record.header.case_id == case && !retracted(record))
@@ -167,7 +185,7 @@ pub fn source_origins(state: &State, case: Id, evidence: &[RevisionRef]) -> Sour
             (origin_ops::acquisitions(state, record), traced)
         })
         .collect();
-    let mut sources: Vec<SourceOrigin> = state
+    let mut sources: Vec<(SourceOrigin, bool)> = state
         .records_of_kind(Kind::Source)
         .filter(|record| {
             record.header.case_id == case
@@ -195,20 +213,24 @@ pub fn source_origins(state: &State, case: Id, evidence: &[RevisionRef]) -> Sour
                 .unwrap_or_default();
             origin_judgments.sort();
             origin_judgments.dedup();
-            SourceOrigin {
-                source_ref: record.reference(),
-                name: source_name(record),
-                cited: cited.contains(&id),
-                origin_judgments,
-                claims: from.len(),
-                claims_traced: from.iter().filter(|traced| **traced).count(),
-            }
+            let named = ["producer", "publisher"]
+                .iter()
+                .any(|key| record.body.get(*key).and_then(Value::as_str).is_some());
+            (
+                SourceOrigin {
+                    source_ref: record.reference(),
+                    name: source_name(record),
+                    cited: cited.contains(&id),
+                    origin_judgments,
+                    claims: from.len(),
+                    claims_traced: from.iter().filter(|traced| **traced).count(),
+                },
+                named,
+            )
         })
         .collect();
-    sources.sort_by_key(|source| (!source.cited, source.source_ref.id));
-    let omitted = sources.len().saturating_sub(MAX_LISTED);
-    sources.truncate(MAX_LISTED);
-    SourceOrigins { sources, omitted }
+    sources.sort_by_key(|(source, _)| (!source.cited, source.source_ref.id));
+    sources
 }
 
 fn source_name(record: &Record) -> String {

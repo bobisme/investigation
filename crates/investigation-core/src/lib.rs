@@ -61,6 +61,7 @@ pub mod pack_extensions;
 pub mod pack_policy;
 mod parallel;
 pub mod producer_run;
+pub mod prose;
 pub mod receipt_check;
 pub mod replay_seams;
 pub mod report_ops;
@@ -83,6 +84,7 @@ pub mod stall;
 pub mod state;
 pub mod synopsis;
 pub mod thread;
+pub mod unequal_discount;
 pub mod weighting;
 pub mod wire;
 
