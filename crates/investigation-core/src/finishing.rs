@@ -1090,7 +1090,7 @@ impl<'a> Case<'a> {
                 command(
                     &words(&theirs),
                     &format!(
-                        "The other reviewer, under their own actor and in their own session, reviews the {what} against its cited evidence (fresh_context_blinded if they did not see the {what} first).{answering}"
+                        "The other reviewer, under their own actor and in their own session, reviews the {what} against its cited evidence, for whether it claims more or less than that evidence supports (fresh_context_blinded if they did not see the {what} first).{answering}"
                     ),
                 ),
             ],

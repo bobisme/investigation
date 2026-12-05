@@ -234,3 +234,10 @@ Decision (the lead's, under the owner's delegation):
 4. *CLI only.* No record shape, operation or gate changes.
 
 Tests: CLI `same_standard_before_review.rs` (`obtainable_for_an_earlier_objection_is_a_note_not_a_refusal`): in a second round, a review naming only the earlier objection is refused for the unanswered new one; an objection on another record is refused and nothing is written; the earlier objection named with `no` and the new one with `yes` records the review, with the note and the withdraw command, both objections open and no caveat added; the command from the note withdraws it. In `an_objecting_review_says_whether_each_new_objection_can_be_settled`, naming the withdrawn first objection beside a bare `yes` now records the review with a note that it is withdrawn.
+
+## Addendum: an objection can say the answer claims too little (bn-2pad, 2026-12-05)
+
+Found in close5: reviewers objected only to over-claiming, and objections withdrawn as not obtainable (bn-185e) ended up as hedges in the statement. Decided by the worker under the lead's delegation; the details are in the [ADR 0035 addendum](0035-the-agent-writes-the-final-report-and-the-tool-checks-it.md) of the same date.
+
+1. *Both directions.* The review and objection help, `brief`'s `review_grounds`, the review dry run and the independent route's purpose say that a review checks the answer against its cited evidence both ways: it claims more than that evidence supports, or less (a hedge with nothing recorded against the answer). An objection records an under-claim like any other; no objection field changes.
+2. *A not-obtainable caveat is a limit.* The `--obtainable OBJ=no` receipt adds that the caveat is a limit of the answer, which `report draft` lists under Limits, and that the statement need not weaken for it unless evidence contradicts the answer. The rule of item 4 of the bn-185e addendum is unchanged.

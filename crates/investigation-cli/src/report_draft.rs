@@ -367,6 +367,7 @@ pub(crate) fn run(
     let mut blocks = usize::from(unfinished.is_some());
     let mut caveats: Vec<String> = Vec::new();
     let mut review_caveats: Vec<String> = Vec::new();
+    let mut withdrawn_caveats: Vec<(String, String)> = Vec::new();
     let mut would_change: Vec<String> = Vec::new();
     let mut all_rivals = Vec::new();
     let mut history: Vec<String> = Vec::new();
@@ -528,6 +529,26 @@ pub(crate) fn run(
         {
             review_caveats.extend(strings(&review.body["caveats"]).iter().map(|c| plain(c)));
         }
+        // An objection a reviewer withdrew because what would settle it
+        // cannot be obtained is a review caveat (bn-185e), on whichever
+        // review recorded it: a limit of the answer (bn-2pad).
+        for (review_id, review) in &records {
+            if review.header.id.kind() != Kind::Review
+                || review.body["subject_ref"]["id"].as_str() != Some(id.as_str())
+                || !visible(review, Field::Content)
+            {
+                continue;
+            }
+            for caveat in strings(&review.body["caveats"]) {
+                let caveat = plain(&caveat);
+                if crate::shortcuts::not_obtainable_caveat(&caveat)
+                    && !review_caveats.contains(&caveat)
+                    && !withdrawn_caveats.iter().any(|(_, seen)| *seen == caveat)
+                {
+                    withdrawn_caveats.push((review_id.clone(), caveat));
+                }
+            }
+        }
         history.extend(changes(state, record, &records, &cite, &text_of));
     }
     if conclusions.is_empty() {
@@ -627,14 +648,21 @@ pub(crate) fn run(
                 .iter()
                 .map(|caveat| format!("- From the review: {caveat}")),
         )
+        .chain(withdrawn_caveats.iter().map(|(review, caveat)| {
+            format!("- From review `{review}`, an objection withdrawn as not obtainable: {caveat}")
+        }))
         .collect();
     let _ = writeln!(
         out,
         "{}\n",
-        slot(if limits.is_empty() {
-            "the limits in plain words"
-        } else {
-            "the limits in plain words: say or deal with each caveat of the material below once, in your own words; then delete the material block"
+        slot(match (limits.is_empty(), withdrawn_caveats.is_empty()) {
+            (true, _) => "the limits in plain words",
+            (false, true) => {
+                "the limits in plain words: say or deal with each caveat of the material below once, in your own words; then delete the material block"
+            }
+            (false, false) => {
+                "the limits in plain words: say or deal with each caveat of the material below once, in your own words; then delete the material block. An objection withdrawn as not obtainable is a limit and belongs here: the answer's statement need not weaken for it unless evidence contradicts the answer"
+            }
         })
     );
     if !limits.is_empty() {

@@ -408,6 +408,9 @@ fn review_sources(view: &Value, out: &mut Vec<String>) {
     if let Some(rule) = view["same_standard"].as_str() {
         out.push(format!("same_standard  {rule}"));
     }
+    if let Some(grounds) = view["review_grounds"].as_str() {
+        out.push(format!("review_grounds  {grounds}"));
+    }
 }
 
 /// The indented lines of a record below its title and summary. `skip`

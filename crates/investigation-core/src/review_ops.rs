@@ -940,9 +940,63 @@ fn conclusion_create(
 ) -> Result<(), Failure> {
     let body = pin_conclusion(payload, ctx)?;
     let unequal = unequal_discount(ctx.state(), ctx.case_id(), &body);
+    let hedged = answer_words(ctx.state(), ctx.case_id(), &body, None);
     let created = ctx.create(Kind::Conclusion, body)?;
     warn_unequal(ctx, created.id, unequal);
+    warn_answer_words(ctx, created.id, hedged);
     Ok(())
+}
+
+/// Review-status words and hedges in a statement, with the conclusion's
+/// footing (bn-1s06, bn-2pad). Read before the write.
+struct AnswerWordsFound {
+    words: Vec<(crate::answer_hedge::AnswerWords, String)>,
+    footing: crate::answer_hedge::Footing,
+}
+
+fn answer_words(
+    state: &State,
+    case: Option<Id>,
+    body: &Value,
+    conclusion: Option<Id>,
+) -> AnswerWordsFound {
+    let statement = body["statement"].as_str().unwrap_or_default();
+    let words = crate::answer_hedge::find(statement)
+        .into_iter()
+        .map(|found| {
+            let sentence =
+                crate::authored_text::display_title(statement[found.start..found.end].trim(), 200);
+            (found, sentence)
+        })
+        .collect();
+    let footing = case
+        .map(|case| crate::answer_hedge::footing(state, case, body, conclusion))
+        .unwrap_or_default();
+    AnswerWordsFound { words, footing }
+}
+
+/// The warnings of the answer-words family (bn-1s06, bn-2pad): never a
+/// refusal.
+fn warn_answer_words(ctx: &mut OperationContext<'_>, conclusion: Id, found: AnswerWordsFound) {
+    let answers = conclusion.to_string();
+    let limits = format!(
+        "in its caveats ({PROGRAM_NAME} conclusion amend {conclusion} --add-caveat TEXT --reason TEXT)"
+    );
+    let contradiction =
+        format!("{PROGRAM_NAME} conclusion amend {conclusion} --contradiction ID --reason TEXT");
+    let at = crate::answer_hedge::Place {
+        place: "the statement",
+        status_note: "The conclusion's status gives the review status.",
+        answers: &answers,
+        limits: &limits,
+        contradiction: &contradiction,
+    };
+    let unhedged = found.footing.unhedged().then_some(&found.footing);
+    for (words, sentence) in &found.words {
+        if let Some(message) = crate::answer_hedge::message(&at, words, sentence, unhedged) {
+            ctx.warn(format!("conclusion.answer_hedge: {message}"));
+        }
+    }
 }
 
 /// Where the statement or a caveat discounts one source for an origin
@@ -1056,8 +1110,15 @@ fn conclusion_amend(
         Vec::new()
     };
     let unequal = unequal_discount(ctx.state(), Some(previous.header.case_id), &body);
+    let hedged = answer_words(
+        ctx.state(),
+        Some(previous.header.case_id),
+        &body,
+        Some(payload.conclusion_ref.id),
+    );
     ctx.update(payload.conclusion_ref, body)?;
     warn_unequal(ctx, payload.conclusion_ref.id, unequal);
+    warn_answer_words(ctx, payload.conclusion_ref.id, hedged);
     if !objections.is_empty() {
         let concl = payload.conclusion_ref.id;
         ctx.warn(format!(

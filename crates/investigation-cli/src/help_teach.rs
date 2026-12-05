@@ -113,9 +113,25 @@ that it leaves standing. show CONCL_ID prints them all in plain words.
     writes_tail!()
 );
 
+/// What a review checks, both ways (bn-2pad), in the review and objection
+/// help: over-claiming and under-claiming are both grounds to object.
+macro_rules! review_grounds {
+    () => {
+        "\
+Check the answer against its cited evidence both ways. Object when it claims
+more than that evidence supports, or less: a hedge such as \"not confirmed\" or
+\"remains open\" with nothing recorded against the answer under-claims, and the
+objection names the firmer statement the evidence supports. A limit that does
+not argue against the answer is a caveat, not a reason to weaken it.
+
+"
+    };
+}
+
 /// What an objection is (bn-2r83, ADR 0030 addendum), in the review and
 /// objection help: one that names nothing obtainable can never be settled.
 const REVIEWING: &str = concat!(
+    review_grounds!(),
     "\
 An objection names evidence or a check that could still be obtained and would
 change the answer: objection raise --would-settle TEXT says which. A limit that
@@ -135,6 +151,7 @@ each source the answer rests on beside the others, as brief does.
 
 /// How an objection is answered (bn-2zzv, ADR 0030).
 const OBJECTIONS: &str = concat!(
+    review_grounds!(),
     "\
 An objection names evidence or a check that could still be obtained and would
 change the answer: objection raise --would-settle TEXT says which. A limit that

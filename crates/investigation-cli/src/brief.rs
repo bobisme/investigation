@@ -461,6 +461,8 @@ pub fn brief(
             output["same_standard"] = json!(investigation_core::source_origins::SAME_STANDARD);
         }
         output["source_origins"] = json!(origins);
+        // What the review checks, both ways (bn-2pad).
+        output["review_grounds"] = json!(investigation_core::answer_hedge::REVIEW_GROUNDS_SHORT);
     }
     if cited.iter().any(|item| item.get("citation").is_some()) {
         output["citation_guide"] = json!(crate::citation::GUIDE);

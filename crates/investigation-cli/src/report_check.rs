@@ -41,6 +41,7 @@ use std::{
 };
 
 use investigation_core::{
+    answer_hedge,
     classification::{AudiencePolicy, Classifier, Field},
     evidence::ArtifactBody,
     identity::{Id, Kind},
@@ -799,29 +800,20 @@ impl Report {
         units
     }
 
-    /// Each sentence of the answer section that uses a review-status word
-    /// (bn-1s06): its report line, the section's heading, the words found
-    /// and the sentence. The answer section is a `## Summary` or `## Answer`
-    /// heading (with a number or a colon after it) up to the next `#` or
-    /// `##` heading.
-    fn status_words_in_answer(&self) -> Vec<StatusWords> {
+    /// Each sentence of the answer section with review-status or hedge
+    /// words (bn-1s06, bn-2pad): its report line, the section's heading, the
+    /// words found and the sentence. The answer section is a `## Summary` or
+    /// `## Answer` heading (with a number or a colon after it) up to the
+    /// next `#` or `##` heading.
+    fn answer_words(&self) -> Vec<FoundWords> {
         let mut found = Vec::new();
         for (unit, name) in self.answer_units() {
-            let mut by_sentence: BTreeMap<(usize, usize), Vec<&str>> = BTreeMap::new();
-            for (offset, words) in status_word_matches(&unit.text) {
-                let words_found = by_sentence
-                    .entry(sentence_around(&unit.text, offset))
-                    .or_default();
-                if !words_found.contains(&words) {
-                    words_found.push(words);
-                }
-            }
-            for ((start, end), words) in by_sentence {
-                found.push(StatusWords {
-                    line: unit.line_at(start),
+            for words in answer_hedge::find(&unit.text) {
+                found.push(FoundWords {
+                    line: unit.line_at(words.start),
                     section: name.clone(),
-                    words: words.into_iter().map(str::to_owned).collect(),
-                    sentence: shown_sentence(&unit.text[start..end]),
+                    sentence: shown_sentence(&unit.text[words.start..words.end]),
+                    words,
                 });
             }
         }
@@ -829,32 +821,12 @@ impl Report {
     }
 }
 
-/// Words that state review status, not evidence (bn-1s06): the status line
-/// gives the review status, and the answer states what the evidence
-/// supports. Longer forms first, so "not yet validated" is found before
-/// "not validated". Hedges that can be the answer itself ("not
-/// established", "likely", "we cannot tell") are not on the list.
-const STATUS_WORDS: &[&str] = &[
-    "not yet validated",
-    "not validated",
-    "not yet reviewed",
-    "not yet established",
-    "not yet confirmed",
-    "pending review",
-    "awaiting review",
-    "leading answer",
-    "provisionally",
-    "provisional",
-    "tentatively",
-    "tentative",
-];
-
-/// One sentence of the answer section with review-status words.
-struct StatusWords {
+/// One sentence of the answer section with status or hedge words.
+struct FoundWords {
     line: usize,
     /// The section's heading, as written.
     section: String,
-    words: Vec<String>,
+    words: answer_hedge::AnswerWords,
     sentence: String,
 }
 
@@ -877,51 +849,6 @@ fn heading_word(name: &str, words: &[&str]) -> bool {
             rest.is_empty() || rest.starts_with(':')
         })
     })
-}
-
-/// Each review-status word in `text`, as a whole word or phrase, without
-/// regard to case: its byte offset and its form from [`STATUS_WORDS`].
-fn status_word_matches(text: &str) -> Vec<(usize, &'static str)> {
-    // ASCII lowercase keeps every byte offset.
-    let lower = text.to_ascii_lowercase();
-    let bytes = lower.as_bytes();
-    let boundary = |at: usize| at >= bytes.len() || !bytes[at].is_ascii_alphanumeric();
-    let mut found: Vec<(usize, &'static str)> = Vec::new();
-    for words in STATUS_WORDS {
-        let mut from = 0;
-        while let Some(at) = lower[from..].find(words) {
-            let start = from + at;
-            let end = start + words.len();
-            from = end;
-            let before = start == 0 || !bytes[start - 1].is_ascii_alphanumeric();
-            let taken = found
-                .iter()
-                .any(|(other, form)| start < other + form.len() && *other < end);
-            if before && boundary(end) && !taken {
-                found.push((start, words));
-            }
-        }
-    }
-    found.sort_unstable();
-    found
-}
-
-/// The byte range of the sentence of `text` that holds `offset`: from after
-/// the last `.`, `!` or `?` followed by a space before it, to the next one
-/// or the end.
-fn sentence_around(text: &str, offset: usize) -> (usize, usize) {
-    let ends = |at: usize| {
-        let bytes = text.as_bytes();
-        matches!(bytes[at], b'.' | b'!' | b'?') && bytes.get(at + 1).is_some_and(|b| *b == b' ')
-    };
-    let start = (0..offset)
-        .rev()
-        .find(|at| ends(*at))
-        .map_or(0, |at| at + 2);
-    let end = (offset..text.len())
-        .find(|at| ends(*at))
-        .map_or(text.len(), |at| at + 1);
-    (start, end)
 }
 
 /// A sentence as a warning shows it: without a list marker, cut at 200
@@ -2525,23 +2452,65 @@ To say something else, change the case first (settle the objection, or amend or 
         }
     }
 
-    // Review status in the answer (bn-1s06): the status line gives it, and
-    // limits go under Limits. Never a refusal.
-    for found in report.status_words_in_answer() {
-        let words: Vec<String> = found
-            .words
-            .iter()
-            .map(|word| format!("\"{word}\""))
-            .collect();
-        warnings.push(Warning {
-            line: Some(found.line),
-            message: format!(
-                "the {} says {}: \"{}\" The status line gives the review status. State the answer the evidence supports; put limits and caveats under Limits.",
-                found.section,
-                words.join(" and "),
-                found.sentence
-            ),
+    // Review status and hedges in the answer (bn-1s06, bn-2pad): the status
+    // line gives the review status, and limits go under Limits. A hedge
+    // warns only when every cited answer has evidence for it in the case
+    // and nothing recorded against it. Never a refusal.
+    let cited_records: Vec<&Record> = conclusions
+        .iter()
+        .filter(|record| cited_answers.contains(&record.header.id.to_string()))
+        .copied()
+        .collect();
+    let footings: Vec<answer_hedge::Footing> = cited_records
+        .iter()
+        .map(|record| {
+            let mut footing =
+                answer_hedge::footing(state, case, &record.body, Some(record.header.id));
+            // Only what the audience may see is named.
+            let shown = |id: &Id| {
+                state
+                    .current(*id)
+                    .is_some_and(|record| visible(record, Field::Identity))
+            };
+            footing.support.retain(shown);
+            footing.affirmed.retain(shown);
+            footing
+        })
+        .collect();
+    let unhedged = (!footings.is_empty() && footings.iter().all(answer_hedge::Footing::unhedged))
+        .then(|| answer_hedge::Footing {
+            affirmed: footings
+                .iter()
+                .flat_map(|footing| footing.affirmed.iter().copied())
+                .collect(),
+            support: footings
+                .iter()
+                .flat_map(|footing| footing.support.iter().copied())
+                .collect(),
+            ..answer_hedge::Footing::default()
         });
+    let answers_named = cited_answers.join(" and ");
+    let contradiction = match cited_answers.as_slice() {
+        [one] => format!("conclusion amend {one} --contradiction ID --reason TEXT"),
+        _ => "conclusion amend CONCL_ID --contradiction ID --reason TEXT".to_owned(),
+    };
+    for found in report.answer_words() {
+        let place = format!("the {}", found.section);
+        let at = answer_hedge::Place {
+            place: &place,
+            status_note: "The status line gives the review status.",
+            answers: &answers_named,
+            limits: "under Limits",
+            contradiction: &contradiction,
+        };
+        if let Some(message) =
+            answer_hedge::message(&at, &found.words, &found.sentence, unhedged.as_ref())
+        {
+            warnings.push(Warning {
+                line: Some(found.line),
+                message,
+            });
+        }
     }
 
     // An answer that discounts one source for an origin limit another

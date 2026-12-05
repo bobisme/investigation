@@ -2606,6 +2606,28 @@ fn new_objections(
     found
 }
 
+/// The end of a review caveat recorded for an objection whose settling
+/// evidence cannot be obtained (bn-185e), with what would have settled it.
+pub(crate) const NOT_OBTAINABLE_SETTLE: &str =
+    "what would settle it cannot be obtained in this case";
+
+/// The same, for an objection that named nothing that would settle it.
+pub(crate) const NOT_OBTAINABLE_NOTHING: &str = "nothing obtainable in this case would settle it";
+
+/// Whether a review caveat records an objection withdrawn because what would
+/// settle it cannot be obtained (bn-2pad): `report draft` puts it under
+/// Limits.
+pub(crate) fn not_obtainable_caveat(caveat: &str) -> bool {
+    caveat.contains(&format!("({NOT_OBTAINABLE_SETTLE}: "))
+        || caveat.ends_with(&format!("({NOT_OBTAINABLE_NOTHING})"))
+}
+
+/// What a not-obtainable caveat means for the answer (bn-2pad): in close5,
+/// such caveats moved into the answer's statement as a hedge.
+pub(crate) const CAVEAT_IS_A_LIMIT: &str = "It is a limit of the answer: report draft puts it \
+under Limits, and the answer's statement need not weaken for it unless evidence contradicts the \
+answer.";
+
 /// `--obtainable` on an objecting review (bn-185e): for each objection the
 /// reviewer raised on the subject since their last review of it, whether
 /// the evidence that would settle it can be obtained in this case. `yes`
@@ -2763,14 +2785,8 @@ fn review_objections(
     for (item, obtainable) in new.iter().zip(answer) {
         if obtainable == Some(false) {
             let caveat = match &item.would_settle {
-                Some(settle) => format!(
-                    "{} (what would settle it cannot be obtained in this case: {settle})",
-                    item.statement
-                ),
-                None => format!(
-                    "{} (nothing obtainable in this case would settle it)",
-                    item.statement
-                ),
+                Some(settle) => format!("{} ({NOT_OBTAINABLE_SETTLE}: {settle})", item.statement),
+                None => format!("{} ({NOT_OBTAINABLE_NOTHING})", item.statement),
             };
             if !caveats.contains(&json!(caveat)) {
                 caveats.push(json!(caveat));
@@ -2781,7 +2797,7 @@ fn review_objections(
                     dropped.push(client_ref.to_owned());
                     notes.push(format!(
                         "{} is recorded as a caveat of this review, not raised as an objection: \
-                         what would settle it cannot be obtained in this case.",
+                         what would settle it cannot be obtained in this case. {CAVEAT_IS_A_LIMIT}",
                         item.name
                     ));
                 }
@@ -2798,7 +2814,7 @@ fn review_objections(
                     notes.push(format!(
                         "{} is recorded as a caveat of this review, not as an objection: what \
                          would settle it cannot be obtained in this case. The objection is \
-                         withdrawn.",
+                         withdrawn. {CAVEAT_IS_A_LIMIT}",
                         item.name
                     ));
                 }

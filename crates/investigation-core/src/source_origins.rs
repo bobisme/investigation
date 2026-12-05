@@ -273,8 +273,9 @@ pub fn review_note(subject: Id, origins: &SourceOrigins) -> Option<String> {
         " An objection names evidence that can still be obtained in this case and would change \
          the answer; --verdict objects asks of each objection you raised since your last review \
          of it: --obtainable OBJ_ID=yes keeps it, --obtainable OBJ_ID=no records it as a caveat \
-         of the review.",
+         of the review. ",
     );
+    text.push_str(crate::answer_hedge::REVIEW_GROUNDS);
     Some(text)
 }
 
