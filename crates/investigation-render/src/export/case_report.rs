@@ -127,7 +127,13 @@ use crate::{Phase, PlanBuilder, PlanPath, RenderError};
 /// (low independence), after 2 reviews by someone else (2 objected); no one
 /// else has checked this version." (a self-review), in place of "Reviewed
 /// once:".
-pub const VERSION: &str = "inv.export.case-report.v23";
+/// v24 (bn-vne1): an answer someone other than its author reviewed last,
+/// after other reviews, reads "Reviewed last: in a separate session that saw
+/// the answer, after a review of an earlier version that objected", in place
+/// of "Reviewed once:"; a same-session review by someone other than the
+/// author reads "Reviewed once by someone other than its author, in the
+/// same session (low independence); no other review has checked it".
+pub const VERSION: &str = "inv.export.case-report.v24";
 
 /// The report's file name.
 pub const FILE: &str = "case-report.md";

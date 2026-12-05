@@ -325,8 +325,8 @@ fn assert_shape(plan: &ExportPlan, label: &str) {
     assert_eq!(
         plan.manifest().versions.renderer,
         match plan.kind().name {
-            "case-report" => "inv.export.case-report.v23",
-            _ => "inv.export.analysis-report.v16",
+            "case-report" => "inv.export.case-report.v24",
+            _ => "inv.export.analysis-report.v17",
         }
     );
     // Confidence and likelihood never share a line, let alone a sentence.
@@ -600,8 +600,10 @@ fn scenario_a_case_report_contains_every_required_element() {
     let validated = labelled(main, "concl-eb8");
     assert!(validated.starts_with("## Answer 1\n"), "{validated}");
     for element in [
-        "Validated: a review accepted it on the recorded evidence. Reviewed once: in a separate \
-         session that saw the answer.",
+        // bn-vne1: the blindspot review of an earlier version is named;
+        // the validating review is not the only one.
+        "Validated: a review accepted it on the recorded evidence. Reviewed last: in a separate \
+         session that saw the answer, after a review of an earlier version that found gaps.",
         "- Answers: Which factor explains the connection-hold overshoot in the retained workload?",
         "- Scope: Synthetic build family build-7c2a",
         " Significance: Release the connection",

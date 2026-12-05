@@ -80,6 +80,17 @@ pub(crate) fn routes_text(routes: &Value, indent: &str) -> String {
                 "{indent}    Run: {}{redirect}\n",
                 display_argv(&argv)
             ));
+            // After reviews by someone else, the handoff names them for the
+            // next reviewer (bn-vne1): in text as in JSON.
+            if key == "independent"
+                && index == 0
+                && routes["earlier_reviews"]
+                    .as_array()
+                    .is_some_and(|reviews| !reviews.is_empty())
+                && let Some(purpose) = command["purpose"].as_str()
+            {
+                text.push_str(&format!("{indent}      {purpose}\n"));
+            }
         }
         text.push_str(&format!(
             "{indent}    {} The report then says: \"{}\"\n",

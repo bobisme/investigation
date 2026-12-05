@@ -34,7 +34,7 @@ Measured `31 milliseconds`. `benchmark-samples.json` at JSON pointer `/reported_
 
 ## Appendix: records and verification
 
-- Case `case-of2`, snapshot 46, head `sha256:822d57b2ed5da59e4965f01c7e81f5d923543539651d300e7e1ad517f03f6a25`. Rendered as `case-report` by `inv.export.case-report.v23` from this snapshot alone, with no model call.
+- Case `case-of2`, snapshot 46, head `sha256:822d57b2ed5da59e4965f01c7e81f5d923543539651d300e7e1ad517f03f6a25`. Rendered as `case-report` by `inv.export.case-report.v24` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-of2` revision 2, status `closed`, outcome `inconclusive`, mode `evaluate`.
   - Decision relevance: Select a maintainable queue with recoverable acknowledged jobs.

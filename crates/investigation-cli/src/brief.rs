@@ -262,7 +262,30 @@ pub fn brief(
             let effective = effective_of(record);
             let item = project_record(record, replay, today, ViewDepth::Summary, &effective);
             match level {
-                BriefLevel::Compact => views::brief_entry(&item),
+                BriefLevel::Compact => {
+                    // The outcome's reviews, one line each: a reviewer handed
+                    // the brief sees the earlier reviews and what they found
+                    // (bn-vne1). Standard and deep carry them in
+                    // review_independence.
+                    let mut entry = views::brief_entry(&item);
+                    if let Some(reviews) = item["review_independence"]["summary"]["reviews"]
+                        .as_array()
+                        .filter(|reviews| !reviews.is_empty())
+                    {
+                        entry["reviews"] = reviews
+                            .iter()
+                            .map(|review| {
+                                json!({
+                                    "review_ref": review["review_ref"],
+                                    "verdict": review["verdict"],
+                                    "recorded_by": review["recorded_by"],
+                                    "standing": review["standing"],
+                                })
+                            })
+                            .collect();
+                    }
+                    entry
+                }
                 _ => item,
             }
         })

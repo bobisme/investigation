@@ -573,3 +573,244 @@ fn after_another_reviewer_objects_an_amendment_opens_the_disclosed_self_review()
     assert!(report.contains(after_others), "{report}");
     assert!(!report.contains("Reviewed once:"), "{report}");
 }
+
+const CLOSER: &str = "agent:closer";
+
+/// The answer block of the internal case report exported to `out`.
+fn answer_block(cwd: &Path, out: &str) -> String {
+    let (code, text) = inv(
+        cwd,
+        LEAD,
+        &[
+            "export",
+            "--kind",
+            "case-report",
+            "--audience",
+            "internal",
+            "--out",
+            out,
+        ],
+    );
+    assert_eq!(code, 0, "{text}");
+    let report = std::fs::read_to_string(cwd.join(out).join("case-report.md")).unwrap();
+    report
+        .split("\n## Answer\n")
+        .nth(1)
+        .and_then(|rest| rest.split("\n## ").next())
+        .unwrap_or_else(|| panic!("{report}"))
+        .to_owned()
+}
+
+/// `actor` records a supporting review of `conclusion`, whose review was
+/// requested, with `isolation`, answering `answers`, and validates the
+/// answer on it.
+fn support_and_validate(
+    cwd: &Path,
+    actor: &str,
+    conclusion: &str,
+    isolation: &str,
+    answers: &[&str],
+) {
+    let mut words = vec![
+        "review",
+        "submit",
+        conclusion,
+        "--verdict",
+        "supports",
+        "--method",
+        "Re-read the cited log lines",
+        "--isolation",
+        isolation,
+    ];
+    for objection in answers {
+        words.extend(["--answers", objection]);
+    }
+    let review = created(&json(cwd, actor, &words));
+    let words = ["conclusion", "validate", conclusion, "--review", &review];
+    let (code, out) = inv(cwd, actor, &words);
+    assert_eq!(code, 0, "{words:?}\n{out}");
+}
+
+/// bn-vne1: another reviewer objects. The independent route's report
+/// sentence names that review, `next` prints the handoff with the earlier
+/// review in text, and `brief` lists it. The same reviewer then supports
+/// the answer, and the report says it was reviewed last, after the review
+/// that objected, never "Reviewed once:".
+#[test]
+fn the_independent_route_after_an_objection_names_the_earlier_review() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let conclusion = pool(cwd);
+    let (code, out) = inv(cwd, LEAD, &["conclusion", "request-review", &conclusion]);
+    assert_eq!(code, 0, "{out}");
+    let objecting = created(&json(
+        cwd,
+        REVIEWER,
+        &[
+            "review",
+            "submit",
+            &conclusion,
+            "--verdict",
+            "objects",
+            "--method",
+            "Read the log",
+            "--isolation",
+            "fresh_context_unblinded",
+        ],
+    ));
+    let objection = created(&json(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "raise",
+            &conclusion,
+            "The scope does not say that the log covers one job only",
+            "--scope",
+            "Scope",
+            "--severity",
+            "material",
+            "--review",
+            &objecting,
+        ],
+    ));
+
+    let after = "Reviewed last: in a separate session that saw the answer, after another review of this version that objected.";
+    let routes = routes_of(&json(cwd, LEAD, &["next"]));
+    assert_eq!(routes["independent"]["report_says"], after, "{routes:#}");
+    let (_, text) = inv(cwd, LEAD, &["next"]);
+    assert!(
+        text.contains(&format!("The report then says: \"{after}\"")),
+        "{text}"
+    );
+    assert!(!text.contains(HANDED_OFF), "{text}");
+    // The handoff names the earlier review in text, under its command.
+    let handoff = text
+        .split(" brief > review.md\n")
+        .nth(1)
+        .and_then(|rest| rest.lines().next())
+        .unwrap_or_else(|| panic!("{text}"));
+    assert!(
+        handoff.contains("with the earlier reviews") && handoff.contains(&objecting),
+        "{handoff}\n---\n{text}"
+    );
+
+    // The brief handed to the reviewer lists the earlier review.
+    let (code, brief) = inv(cwd, LEAD, &["brief"]);
+    assert_eq!(code, 0, "{brief}");
+    assert!(
+        brief.contains(&format!("  review {objecting}  objects  by {REVIEWER}")),
+        "{brief}"
+    );
+    let compact = json(cwd, LEAD, &["brief", "--level", "compact"]);
+    let reviews = compact["outcomes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["id"] == conclusion.as_str())
+        .map(|item| item["reviews"].clone())
+        .unwrap_or_else(|| panic!("{compact:#}"));
+    assert_eq!(reviews[0]["review_ref"]["id"], objecting.as_str());
+    assert_eq!(reviews[0]["verdict"], "objects");
+    assert_eq!(reviews[0]["recorded_by"], REVIEWER);
+
+    // The reviewer reviews again and supports it: the report says what
+    // the route said.
+    support_and_validate(
+        cwd,
+        REVIEWER,
+        &conclusion,
+        "fresh_context_unblinded",
+        &[&objection],
+    );
+    let answer = answer_block(cwd, "draft");
+    assert!(answer.contains(after), "{answer}");
+    assert!(!answer.contains("Reviewed once"), "{answer}");
+}
+
+/// bn-vne1: a closer under its own actor, not the author's, records a
+/// same-session review. The report says it was by someone other than the
+/// author, with low independence; it never says "Reviewed once:" or "by
+/// its author". After a review that objected and an amendment, it says
+/// "Reviewed last" and names that review.
+#[test]
+fn a_same_session_review_by_someone_other_than_the_author_says_so() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let conclusion = pool(cwd);
+    let (code, out) = inv(cwd, LEAD, &["conclusion", "request-review", &conclusion]);
+    assert_eq!(code, 0, "{out}");
+    support_and_validate(cwd, CLOSER, &conclusion, "same_session_self_review", &[]);
+    let answer = answer_block(cwd, "alone");
+    assert!(
+        answer.contains("Reviewed once by someone other than its author, in the same session (low independence); no other review has checked it."),
+        "{answer}"
+    );
+    assert!(!answer.contains("Reviewed once:"), "{answer}");
+
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let conclusion = pool(cwd);
+    let (code, out) = inv(cwd, LEAD, &["conclusion", "request-review", &conclusion]);
+    assert_eq!(code, 0, "{out}");
+    let objecting = created(&json(
+        cwd,
+        REVIEWER,
+        &[
+            "review",
+            "submit",
+            &conclusion,
+            "--verdict",
+            "objects",
+            "--method",
+            "Read the log",
+            "--isolation",
+            "fresh_context_unblinded",
+        ],
+    ));
+    let objection = created(&json(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "raise",
+            &conclusion,
+            "The scope does not say that the log covers one job only",
+            "--scope",
+            "Scope",
+            "--severity",
+            "material",
+            "--review",
+            &objecting,
+        ],
+    ));
+    let (code, out) = inv(
+        cwd,
+        LEAD,
+        &[
+            "conclusion",
+            "amend",
+            &conclusion,
+            "--scope",
+            "Job 41 in this log",
+            "--reason",
+            "The objection: the log covers one job",
+        ],
+    );
+    assert_eq!(code, 0, "{out}");
+    let (code, out) = inv(cwd, LEAD, &["conclusion", "request-review", &conclusion]);
+    assert_eq!(code, 0, "{out}");
+    support_and_validate(
+        cwd,
+        CLOSER,
+        &conclusion,
+        "same_session_self_review",
+        &[&objection],
+    );
+    let answer = answer_block(cwd, "after");
+    assert!(
+        answer.contains("Reviewed last by someone other than its author, in the same session (low independence), after a review of an earlier version that objected; no other review has checked this version."),
+        "{answer}"
+    );
+    assert!(!answer.contains("Reviewed once"), "{answer}");
+}

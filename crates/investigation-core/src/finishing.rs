@@ -815,6 +815,27 @@ impl<'a> Case<'a> {
             .iter()
             .map(|review| review.review_ref)
             .collect();
+        // The verdicts of every review of the answer, by anyone, on earlier
+        // versions and on the version another reviewer would read now: what
+        // the report names after that review (bn-vne1).
+        let mut other_verdicts: (Vec<&str>, Vec<&str>) = (Vec::new(), Vec::new());
+        for review in &self.records {
+            let Some(subject) = (review.header.id.kind() == Kind::Review)
+                .then(|| exact_ref(field(&review.body, "subject_ref")))
+                .flatten()
+                .filter(|subject| subject.id == id)
+            else {
+                continue;
+            };
+            let verdict = field(&review.body, "verdict")
+                .and_then(Value::as_str)
+                .unwrap_or("recorded");
+            if subject.revision == answer.reference().revision {
+                other_verdicts.1.push(verdict);
+            } else {
+                other_verdicts.0.push(verdict);
+            }
+        }
         let mut theirs = vec!["--actor".to_owned(), REVIEWER.to_owned()];
         theirs.extend(submit("fresh_context_unblinded"));
         let handoff = if earlier_reviews.is_empty() {
@@ -842,7 +863,11 @@ impl<'a> Case<'a> {
                 .to_owned(),
             report_says: format!(
                 "{}.",
-                investigation_view::vocab::review_head(Some("fresh_context_unblinded"), false)
+                investigation_view::vocab::review_head_by_other(
+                    Some("fresh_context_unblinded"),
+                    &other_verdicts.0,
+                    &other_verdicts.1,
+                )
             ),
         };
         let self_isolation = "same_session_self_review";

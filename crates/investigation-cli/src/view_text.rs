@@ -80,6 +80,7 @@ const HANDLED: &[&str] = &[
     "subject_current",
     "observation_validity",
     "review_independence",
+    "reviews",
     "measurement_flags",
     "gaps",
     "lineage",
@@ -368,6 +369,21 @@ pub(crate) fn record(item: &Value, out: &mut Vec<String>) {
         out.push(format!(
             "  reviews {count}  dependence_groups {}  low_independence {}",
             summary["dependence_group_count"], summary["low_independence_count"]
+        ));
+    }
+    // Each review with its verdict, reviewer and standing (bn-vne1): the
+    // compact brief's `reviews`, or the summary's list at other levels.
+    let reviews = match &item["reviews"] {
+        Value::Array(reviews) => Some(reviews),
+        _ => item["review_independence"]["summary"]["reviews"].as_array(),
+    };
+    for review in reviews.into_iter().flatten() {
+        out.push(format!(
+            "  review {}  {}  by {}  {}",
+            review["review_ref"]["id"].as_str().unwrap_or("?"),
+            review["verdict"].as_str().unwrap_or("?"),
+            review["recorded_by"].as_str().unwrap_or("?"),
+            investigation_core::review_independence::standing_words(&review["standing"])
         ));
     }
     details(item, out, HANDLED);

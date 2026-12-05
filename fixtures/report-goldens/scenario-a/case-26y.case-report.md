@@ -4,7 +4,7 @@
 
 ## Answer 1
 
-**Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.** Validated: a review accepted it on the recorded evidence. Reviewed once: in a separate session that saw the answer.
+**Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.** Validated: a review accepted it on the recorded evidence. Reviewed last: in a separate session that saw the answer, after a review of an earlier version that found gaps.
 - Answers: Which factor explains the connection-hold overshoot in the retained workload?
 - Scope: Synthetic build family build-7c2a, sampled burst workload and route only. Significance: Release the connection before awaiting the callback in this bounded workload.
 
@@ -82,7 +82,7 @@ Measured `0 count`. `scheduler-only-test.json` the whole file, no quote; selecto
 
 ## Appendix: records and verification
 
-- Case `case-26y`, snapshot 30, head `sha256:13d6b10f52dfe9196539932d15e152d906f58a307b08d51f17f38036b0162e17`. Rendered as `case-report` by `inv.export.case-report.v23` from this snapshot alone, with no model call.
+- Case `case-26y`, snapshot 30, head `sha256:13d6b10f52dfe9196539932d15e152d906f58a307b08d51f17f38036b0162e17`. Rendered as `case-report` by `inv.export.case-report.v24` from this snapshot alone, with no model call.
 - Audience: internal. Complete: nothing was withheld or left out. A record that rests on, or is challenged by, material withheld from this audience carries a fixed caveat saying so; the material is not named, counted or described.
 - The case: `case-26y` revision 2, status `closed`, outcome `answered`, mode `explain`.
   - Closure reason: The synthetic fixture isolates the scoped mechanism.
