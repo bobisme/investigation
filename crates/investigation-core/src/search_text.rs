@@ -28,8 +28,6 @@ use crate::{
 pub const SEARCH_TEXT_VERSION: &str = "inv.search-text.v1";
 /// Longest accepted query, in UTF-8 bytes.
 pub const MAX_QUERY_BYTES: usize = 512;
-/// Most distinct terms in one query. Every term must match.
-pub const MAX_QUERY_TERMS: usize = 16;
 /// Longest bounded excerpt around a match, in UTF-8 bytes before markers.
 pub const MAX_EXCERPT_BYTES: usize = 240;
 
@@ -240,7 +238,9 @@ fn tokens(text: &str) -> impl Iterator<Item = (usize, usize, String)> + '_ {
 }
 
 /// Parse a free-text query into distinct terms, all of which must match one
-/// field. Query syntax is never passed through to the index.
+/// field. Query syntax is never passed through to the index. The byte limit
+/// is the only bound on length: a pasted question is accepted, and under
+/// `--under` it ranks the thread by any word (bn-3l05).
 pub fn query_terms(query: &str) -> Result<Vec<String>, Failure> {
     if query.len() > MAX_QUERY_BYTES {
         let mut failure = Failure::new(
@@ -260,13 +260,6 @@ pub fn query_terms(query: &str) -> Result<Vec<String>, Failure> {
         return Err(Failure::new(
             ErrorCode::InvalidInput,
             "Supply at least one word or number to search for.",
-        )
-        .at("/query"));
-    }
-    if terms.len() > MAX_QUERY_TERMS {
-        return Err(Failure::new(
-            ErrorCode::InvalidInput,
-            format!("Use at most {MAX_QUERY_TERMS} distinct search terms."),
         )
         .at("/query"));
     }

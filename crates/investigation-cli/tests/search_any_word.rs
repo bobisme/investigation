@@ -433,3 +433,21 @@ fn a_scoped_or_cross_case_empty_search_gets_no_under_hint() {
     let everywhere = fixture.search(&["zebra", "giraffe", "--all-cases"]);
     assert!(everywhere.get("hint").is_none(), "{everywhere}");
 }
+
+#[test]
+fn a_pasted_question_of_many_words_is_accepted_and_ranks_by_any_word() {
+    // Before bn-3l05 a query of more than 16 distinct words was refused.
+    let (fixture, cast) = cast();
+    let question = fixture.question.clone();
+    let pasted = "when the nightly job ran which of the records says that the clock \
+                  drifted or slipped by several seconds compared with the log";
+    let found = fixture.search(&[pasted, "--under", &question]);
+    assert_eq!(found["ranking"], "any_word", "{found}");
+    let ranked = ids(&found);
+    assert!(ranked.contains(&cast.both) && ranked.contains(&cast.twice), "{ranked:?}");
+    assert!(!ranked.contains(&cast.outside), "{ranked:?}");
+    // Case-wide, no record has every word: an empty result with the hint, not an error.
+    let wide = fixture.search(&[pasted]);
+    assert_eq!(wide["results"], json!([]), "{wide}");
+    assert!(wide["hint"]["message"].as_str().is_some(), "{wide}");
+}
