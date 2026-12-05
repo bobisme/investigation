@@ -1,5 +1,5 @@
 ---
-inv_generation: "gen_d6e667f687b6114e8accadd3a59b51c4447d64196340f44b71f9a968abc5e2a3"
+inv_generation: "gen_1f41424d82f8dfc68c27aedf3e21f0230dc5f80d212061deaa73542575b30de0"
 ---
 # Start Here
 
@@ -14,7 +14,7 @@ This vault is a read-only view of the Investigation workspace that contains it. 
 
 ## Projection health
 
-- Generation: `gen_d6e667f687b6114e8accadd3a59b51c4447d64196340f44b71f9a968abc5e2a3` (the `inv_generation` property of this note)
+- Generation: `gen_1f41424d82f8dfc68c27aedf3e21f0230dc5f80d212061deaa73542575b30de0` (the `inv_generation` property of this note)
 - State: complete. A render publishes this note after every case note, so the notes it links to reflect the case heads listed below.
 - Drift: none identified when this note was written.
 - Each case note names the case head its exact content was rendered at, in `inv_render_sequence` and `inv_snapshot`. A render rewrites only the notes whose content changed, so a note that later commits left unchanged keeps an older sequence than its case's below. While a render runs, notes can briefly mix generations; once it completes, every note is one that render confirmed.
@@ -41,19 +41,19 @@ Run the commands listed under each case in a terminal, in the workspace folder (
 
 One case.
 
-- [[Cases/case-31j/Overview|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]]
-  - Case ID: `case-31j`
-  - Last committed snapshot: sequence 52, head `sha256:1b6fea5a214054ffd24c0b7b420879f4987adc74969af22a4c9d4010593360b1`
-  - Current answer: [[Cases/case-31j/Conclusions/concl-yr1|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with…]], effective `validated`
+- [[Cases/case-uus/Overview|What is the maximum unacknowledged frame window of the Corvin relay at firmware build 3.1.4, and do three independent…]]
+  - Case ID: `case-uus`
+  - Last committed snapshot: sequence 52, head `sha256:04e978a22658ac436005215daf5ee84df8028a24562359e52a1207d5ec0caf92`
+  - Current answer: [[Cases/case-uus/Conclusions/concl-10z|conditional: 48 frames for build 3.1.4 if erratum E-3.1-004 remains in effect and the Edition 3.1 mapping holds, with…]], effective `validated`
   - Case freshness: `stale`
   - Focus: explanation
   - Pending questions (1):
-    - [[Cases/case-31j/Questions/q-5xq|Has the frame limit been measured on a build of the named edition?]]: `open`
+    - [[Cases/case-uus/Questions/q-160|Has the frame limit been measured on a build of the named edition?]]: `open`
   - Outstanding reviews: none identified
   - Unresolved blindspot reviews (1):
-    - [[Cases/case-31j/Reviews/rev-1s1|Read each audit finding against the cited passages and their origins.]]: verdict `gaps_identified`, freshness `current`
+    - [[Cases/case-uus/Reviews/rev-qtm|Read each audit finding against the cited passages and their origins.]]: verdict `gaps_identified`, freshness `current`
   - Retrospectives (1):
-    - [[Cases/case-31j/Retrospectives/retro-7hq|Retrospective at sequence 51]]: freshness `current`
+    - [[Cases/case-uus/Retrospectives/retro-2xk|Retrospective at sequence 51]]: freshness `current`
   - Resume:
-    - `investigation --case case-31j brief --format json`
-    - `investigation --case case-31j gaps list --format json`
+    - `investigation --case case-uus brief --format json`
+    - `investigation --case case-uus gaps list --format json`

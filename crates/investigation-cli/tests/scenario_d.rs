@@ -1436,6 +1436,19 @@ fn challenge_and_close(w: &mut Walk, validated: &Value, prior: &Value, applies: 
                 "conclusion.support_not_assessed_against_rival" => {
                     "The cited support was not assessed against the rival reading of the documents."
                 }
+                // builtin-blindspot.v2 (bn-bj1g): the answer checks.
+                "conclusion.not_reviewed" => {
+                    "The absence conclusion stays a candidate that no one has reviewed."
+                }
+                "conclusion.rivals_unaddressed" => {
+                    "The absence candidate neither confirms nor rules out the case's explanations."
+                }
+                "conclusion.nothing_would_change_it" => {
+                    "The absence candidate records nothing that would change it."
+                }
+                "promoted.rivals_unaddressed" => {
+                    "The validated conclusion names none of the case's explanations as confirmed or ruled out."
+                }
                 other => panic!("no disposition for audit check {other}: {audit:#}"),
             };
             json!({"gap_id": check["gap_id"], "disposition": "accepted", "reason": reason,

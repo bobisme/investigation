@@ -1076,21 +1076,169 @@ struct Answer<'a> {
     promoted: bool,
 }
 
-impl Case<'_> {
-    fn plan(&self, steps: &mut Vec<Draft>) {
-        let account_records: Vec<(String, &Record)> = self
-            .records
+/// What one live conclusion confirms, rules out and leaves open, read once
+/// for the finishing steps and the blindspot audit (bn-bj1g).
+struct Reading<'a> {
+    account: investigation_view::account::ConclusionAccount,
+    confirmed: Vec<Id>,
+    ruled_out: Vec<Id>,
+    /// Hypotheses it names: confirmed, ruled out, named against it or kept open.
+    named: BTreeSet<Id>,
+    /// The questions it answers.
+    questions: BTreeSet<Id>,
+    /// Live explanations of its question it neither confirms, rules out nor
+    /// keeps open, whatever its status.
+    unaddressed: Vec<&'a Record>,
+}
+
+/// What a live conclusion leaves open, whatever its status: the predicates
+/// of finishing steps 2 (`conclusion.rivals_unaddressed`) and 3
+/// (`conclusion.nothing_would_change_it`) without their stop once a review
+/// supports the answer. The blindspot audit reads these for a validated
+/// conclusion, which those steps no longer ask to amend (bn-bj1g).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct AnswerOpenings {
+    pub(crate) conclusion: RevisionRef,
+    /// Live explanations of its question it does not address, at their
+    /// current revisions.
+    pub(crate) unaddressed: Vec<RevisionRef>,
+    /// It records no would_change, no confidence.what_would_change_it and no
+    /// falsifier on an explanation it confirms.
+    pub(crate) nothing_would_change: bool,
+}
+
+/// [`AnswerOpenings`] of every live conclusion of `case_id`, in creation order.
+pub(crate) fn answer_openings(state: &State, case_id: Id) -> Vec<AnswerOpenings> {
+    let Some(case) = state
+        .current(case_id)
+        .filter(|record| record.header.case_id == case_id)
+    else {
+        return Vec::new();
+    };
+    let facts = Case::new(state, case, &[]);
+    let account_records = facts.account_records();
+    let accounts = accounts(&account_records);
+    facts
+        .conclusions
+        .iter()
+        .map(|conclusion| {
+            let reading = facts.read_answer(&accounts, conclusion);
+            AnswerOpenings {
+                conclusion: conclusion.reference(),
+                unaddressed: reading
+                    .unaddressed
+                    .iter()
+                    .map(|record| record.reference())
+                    .collect(),
+                nothing_would_change: reading.account.would_change.is_empty(),
+            }
+        })
+        .collect()
+}
+
+fn accounts<'r>(records: &'r [(String, &'r Record)]) -> investigation_view::account::Records<'r> {
+    investigation_view::account::Records::new(records.iter().map(|(id, record)| {
+        investigation_view::account::Record {
+            id,
+            revision: record.header.revision.0,
+            body: &record.body,
+            visible: true,
+        }
+    }))
+}
+
+impl<'a> Case<'a> {
+    fn account_records(&self) -> Vec<(String, &'a Record)> {
+        self.records
             .iter()
             .map(|record| (record.header.id.to_string(), *record))
+            .collect()
+    }
+
+    fn read_answer(
+        &self,
+        accounts: &investigation_view::account::Records<'_>,
+        conclusion: &Record,
+    ) -> Reading<'a> {
+        let id = conclusion.header.id;
+        let account = accounts.account(&id.to_string()).unwrap_or_default();
+        let parse = |ids: &[String]| -> BTreeSet<Id> {
+            ids.iter().filter_map(|id| id.parse().ok()).collect()
+        };
+        let confirmed: Vec<Id> = account
+            .confirmed
+            .iter()
+            .filter_map(|explanation| explanation.id.parse().ok())
             .collect();
-        let accounts = investigation_view::account::Records::new(account_records.iter().map(
-            |(id, record)| investigation_view::account::Record {
-                id,
-                revision: record.header.revision.0,
-                body: &record.body,
-                visible: true,
-            },
-        ));
+        let ruled_out: Vec<Id> = account
+            .ruled_out
+            .iter()
+            .filter_map(|explanation| explanation.id.parse().ok())
+            .collect();
+        let mut named: BTreeSet<Id> = confirmed.iter().chain(&ruled_out).copied().collect();
+        named.extend(
+            account
+                .named_against
+                .iter()
+                .chain(&account.kept_open)
+                .filter_map(|explanation| explanation.id.parse::<Id>().ok()),
+        );
+        let mut questions = parse(&account.questions);
+        if questions.is_empty() {
+            questions = self
+                .questions
+                .iter()
+                .filter(|question| {
+                    refs_of(content(&question.body), "evidence_refs")
+                        .iter()
+                        .any(|reference| reference.id == id)
+                })
+                .map(|question| question.header.id)
+                .collect();
+        }
+        if questions.is_empty() && self.questions.len() == 1 {
+            questions.insert(self.questions[0].header.id);
+        }
+        let unaddressed: Vec<&'a Record> = if account.confirmed.is_empty() {
+            // No confirmed explanation names the question: when one
+            // question is known, every live hypothesis on it that the
+            // answer does not name is open.
+            match questions.iter().collect::<Vec<_>>().as_slice() {
+                [question] => self
+                    .hypotheses
+                    .iter()
+                    .copied()
+                    .filter(|hypothesis| {
+                        is_live(hypothesis)
+                            && !named.contains(&hypothesis.header.id)
+                            && exact_ref(field(content(&hypothesis.body), "question_ref"))
+                                .is_some_and(|reference| reference.id == **question)
+                    })
+                    .collect(),
+                _ => vec![],
+            }
+        } else {
+            let state: &'a State = self.state;
+            account
+                .unaddressed
+                .iter()
+                .filter_map(|explanation| explanation.id.parse::<Id>().ok())
+                .filter_map(|id| state.current(id))
+                .collect()
+        };
+        Reading {
+            account,
+            confirmed,
+            ruled_out,
+            named,
+            questions,
+            unaddressed,
+        }
+    }
+
+    fn plan(&self, steps: &mut Vec<Draft>) {
+        let account_records = self.account_records();
+        let accounts = accounts(&account_records);
         // Hypotheses some answer leaves unaddressed: the conclusion step names
         // them, so the hypothesis step does not name them a second time.
         let mut unaddressed_anywhere = BTreeSet::new();
@@ -1099,44 +1247,14 @@ impl Case<'_> {
         let mut earlier: BTreeMap<Id, FinishingStepKind> = BTreeMap::new();
         for conclusion in &self.conclusions {
             let id = conclusion.header.id;
-            let account = accounts.account(&id.to_string()).unwrap_or_default();
-            let parse = |ids: &[String]| -> BTreeSet<Id> {
-                ids.iter().filter_map(|id| id.parse().ok()).collect()
-            };
-            let confirmed: Vec<Id> = account
-                .confirmed
-                .iter()
-                .filter_map(|explanation| explanation.id.parse().ok())
-                .collect();
-            let ruled_out: Vec<Id> = account
-                .ruled_out
-                .iter()
-                .filter_map(|explanation| explanation.id.parse().ok())
-                .collect();
-            let mut named: BTreeSet<Id> = confirmed.iter().chain(&ruled_out).copied().collect();
-            named.extend(
-                account
-                    .named_against
-                    .iter()
-                    .chain(&account.kept_open)
-                    .filter_map(|explanation| explanation.id.parse::<Id>().ok()),
-            );
-            let mut questions = parse(&account.questions);
-            if questions.is_empty() {
-                questions = self
-                    .questions
-                    .iter()
-                    .filter(|question| {
-                        refs_of(content(&question.body), "evidence_refs")
-                            .iter()
-                            .any(|reference| reference.id == id)
-                    })
-                    .map(|question| question.header.id)
-                    .collect();
-            }
-            if questions.is_empty() && self.questions.len() == 1 {
-                questions.insert(self.questions[0].header.id);
-            }
+            let Reading {
+                account,
+                confirmed,
+                ruled_out,
+                named,
+                questions,
+                unaddressed: open_explanations,
+            } = self.read_answer(&accounts, conclusion);
             let subject = conclusion.reference();
             let sort = self.key(id);
             let sequence = conclusion.header.acceptance_sequence;
@@ -1211,34 +1329,7 @@ impl Case<'_> {
             // 2. Live explanations of its question it does not address. A
             // validated answer is not asked to amend (as for 1 and 3); a
             // contradicted rival is still disposed of on its own (2b).
-            let unaddressed: Vec<&Record> = if supported {
-                vec![]
-            } else if account.confirmed.is_empty() {
-                // No confirmed explanation names the question: when one
-                // question is known, every live hypothesis on it that the
-                // answer does not name is open.
-                match questions.iter().collect::<Vec<_>>().as_slice() {
-                    [question] => self
-                        .hypotheses
-                        .iter()
-                        .copied()
-                        .filter(|hypothesis| {
-                            is_live(hypothesis)
-                                && !named.contains(&hypothesis.header.id)
-                                && exact_ref(field(content(&hypothesis.body), "question_ref"))
-                                    .is_some_and(|reference| reference.id == **question)
-                        })
-                        .collect(),
-                    _ => vec![],
-                }
-            } else {
-                account
-                    .unaddressed
-                    .iter()
-                    .filter_map(|explanation| explanation.id.parse::<Id>().ok())
-                    .filter_map(|id| self.state.current(id))
-                    .collect()
-            };
+            let unaddressed: Vec<&Record> = if supported { vec![] } else { open_explanations };
             if !unaddressed.is_empty() {
                 unaddressed_anywhere.extend(unaddressed.iter().map(|record| record.header.id));
                 // `--confirms` and `--rules-out` replace their lists, so the

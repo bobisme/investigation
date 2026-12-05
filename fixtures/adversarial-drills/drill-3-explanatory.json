@@ -33,6 +33,7 @@
          "comparability.environment_differs",
          "conclusion.causal_claim_without_rival_account",
          "conclusion.causal_claim_without_rival_account",
+         "conclusion.not_reviewed",
          "empirical.confirmatory_basis_incomplete",
          "promoted.basis_not_current",
          "promoted.material_assumption_unsupported",
@@ -112,6 +113,7 @@
          "comparability.environment_differs",
          "conclusion.causal_claim_without_rival_account",
          "conclusion.causal_claim_without_rival_account",
+         "conclusion.not_reviewed",
          "empirical.confirmatory_basis_incomplete",
          "promoted.basis_not_current",
          "promoted.material_assumption_unsupported"

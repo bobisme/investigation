@@ -1,0 +1,1 @@
+{"schema_version": "inv.ingest.v1", "command_id": "capture-12", "actor": "agent:timeout-fixture", "case_id": "case-2jz", "source": {"title": "revert-run.json", "format": "application/json"}, "paths": ["revert-run.json"], "extract_text": true}

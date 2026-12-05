@@ -151,6 +151,9 @@ DISPOSITIONS = {
         "accepted", "The synthetic captures record no observation window or sample count."),
     "conclusion.causal_claim_without_rival_account": (
         "accepted", "No recorded assessment weighs the scheduler rival against the support."),
+    "conclusion.not_reviewed": (
+        "accepted", "The refused candidate is still a live candidate that nobody reviewed; it is not the "
+        "case's answer, but it was never retracted."),
 }
 
 

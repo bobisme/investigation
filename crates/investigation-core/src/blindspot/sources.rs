@@ -111,7 +111,7 @@ pub(super) const CHECKS: &[CheckSpec] = &[
     },
     CheckSpec {
         check_id: "review.promoted_self_review_only",
-        version: "v1",
+        version: "v2",
         subject_kinds: &[Kind::Conclusion, Kind::Decision],
         reads: &[
             "Conclusion status and Decision lifecycle or status",
@@ -119,8 +119,8 @@ pub(super) const CHECKS: &[CheckSpec] = &[
         ],
         condition: "A validated Conclusion or accepted Decision has at least one submitted validation or blindspot Review, and every one declares context_isolation same_session_self_review.",
         why: "The only recorded challenge of a promoted record is its author rereading the work in the same session.",
-        severity: Severity::Material,
-        severity_reason: "Same-session self-review is low-independence: without new information it often fails to find errors.",
+        severity: Severity::Advisory,
+        severity_reason: "Informational: a same-session self-review is an allowed way to validate, but it is low-independence and often misses errors without new information, so the audit shows it.",
         suggested_schema: Some("review.submit"),
         guide: Some("independence"),
         source: CheckSource::Native(promoted_self_review_only),
@@ -272,7 +272,7 @@ fn refs(value: &Value) -> Vec<RevisionRef> {
 }
 
 /// Retracted, withdrawn, superseded, retired or rejected: out of evidentiary use.
-fn ended(record: &Record) -> bool {
+pub(super) fn ended(record: &Record) -> bool {
     let body = &record.body;
     let ended = |field: &str| {
         matches!(
@@ -292,7 +292,7 @@ fn ended(record: &Record) -> bool {
 
 /// The exact revisions a promoted record rests on, as records: the cited
 /// revision where it exists, else the current one.
-fn rests_on<'a>(state: &'a State, record: &Record) -> Vec<&'a Record> {
+pub(super) fn rests_on<'a>(state: &'a State, record: &Record) -> Vec<&'a Record> {
     subject_read_set(state, record)
         .into_iter()
         .filter(|reference| reference.id != record.header.id)
@@ -485,17 +485,23 @@ fn claim_without_selector_or_attribution(
     context: &AuditContext<'_>,
 ) -> Result<Vec<Detection>, Failure> {
     Ok(over_promoted(context, |basis| {
-        let body = &basis.body;
-        (basis.header.id.kind() == Kind::Observation
-            && body["basis"]["kind"] == "assertion"
-            && body["run_ref"].is_null())
-        .then(|| {
+        statement_only(basis).then(|| {
             (
                 "observation_basis:assertion_without_run".to_owned(),
                 vec![basis.reference()],
             )
         })
     }))
+}
+
+/// An Observation whose basis is an assertion (no source selector or quote)
+/// and that names no Run: statement-only evidence, with neither a located
+/// passage nor a producer. `conclusion.support_statement_only` reads the same
+/// predicate for a conclusion that is not promoted.
+pub(super) fn statement_only(basis: &Record) -> bool {
+    basis.header.id.kind() == Kind::Observation
+        && basis.body["basis"]["kind"] == "assertion"
+        && basis.body["run_ref"].is_null()
 }
 
 fn reference_only_unverified(context: &AuditContext<'_>) -> Result<Vec<Detection>, Failure> {

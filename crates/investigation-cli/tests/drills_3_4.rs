@@ -481,7 +481,12 @@ impl Drill {
         let findings = response["checks"].as_array().unwrap();
         let expect = step.get("expect").cloned().unwrap_or(json!({}));
         if let Some(outcome) = expect.get("outcome") {
-            assert_eq!(&response["outcome"], outcome, "{}", self.context());
+            assert_eq!(
+                &response["outcome"],
+                outcome,
+                "{}: {response:#}",
+                self.context()
+            );
         }
         if let Some(pinned) = expect.get("check_ids") {
             let mut found: Vec<&str> = findings

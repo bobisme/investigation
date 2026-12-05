@@ -543,9 +543,21 @@ fn a_promoted_record_on_unverified_quotes_unsourced_claims_or_unverified_referen
         expected
     );
     // Only promoted records are audited for what they rest on.
-    for finding in &response.checks {
+    // The answer checks (bn-bj1g) report unpromoted conclusions on purpose:
+    // the same unsourced claim under a candidate is statement-only support.
+    for finding in response
+        .checks
+        .iter()
+        .filter(|finding| !finding.check_id.starts_with("conclusion."))
+    {
         assert!(!finding.subject_refs.contains(&candidate_like));
     }
+    let statement_only = only(&response, "conclusion.support_statement_only");
+    assert_eq!(statement_only.subject_refs, vec![candidate_like]);
+    assert_eq!(
+        fact_refs(statement_only, "observation_basis:assertion_without_run"),
+        [unsourced]
+    );
 
     // A recorded reverification clears the retention finding.
     let mut body = case.body(reference);

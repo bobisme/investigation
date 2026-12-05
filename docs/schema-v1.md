@@ -201,7 +201,7 @@ When an active Criterion of a Question carries a weight, `show <question> --dept
 
 `investigation gaps audit` returns an `inv.audit.v1` object, published as the `audit` wire schema. It reads one committed snapshot of one case and writes nothing. It does not call a model and does not record a Review. The fields are:
 
-- `snapshot`, `check_version` (`builtin-blindspot.v1`) and `check_set_digest`. The digest is a SHA-256 hash of each check ID and version that ran, so any change to the check set changes it.
+- `snapshot`, `check_version` (`builtin-blindspot.v2`) and `check_set_digest`. The digest is a SHA-256 hash of each check ID and version that ran, so any change to the check set changes it.
 - `scope`: the case, the optional `--subject` revision with its `subject_read_set`, and the audience that decides what is withheld.
 - `checks[]`: one finding per detected gap. Each finding has its `check_id`, `check_version`, `gap_id`, `state` (`gap_detected_in_recorded_structure`), `severity` with a `severity_reason`, the `subject_refs` and `related_refs` it read, machine-readable `facts`, a fixed `why`, a `suggested_schema` and a `guide` card, and argv to inspect them.
 - `checks_run[]`: every check, with its version, source, subject kinds, the fields it reads, its condition and its number of findings.
@@ -209,7 +209,7 @@ When an active Criterion of a Question carries a weight, `show <question> --dept
 
 A `gap_id` is stable for the same check and subject IDs. A check built on a gap rule keeps the `gap:` ID that `next` and `gaps list` use, and `rule_id` names that rule. Other checks use `blindspot:CHECK:IDS`. Messages are fixed text for each check and never quote a record. A referenced record that the default audience may not see is listed in `withheld_refs` as an ID only.
 
-Checks of `builtin-blindspot.v1`:
+Checks of `builtin-blindspot.v2` (v2 adds the answer checks below, bn-bj1g):
 
 - `promoted.open_critical_objection`: a validated Conclusion or accepted Decision has an open critical Objection on itself or on its promotion basis.
 - `promoted.basis_not_current`: a validated Conclusion or accepted Decision is `needs_review` or `disputed` for a reason that is not an Objection. The facts name each freshness trigger and its cause.
@@ -243,12 +243,21 @@ Source, quote, absence and review-independence checks (`blindspot/sources.rs`). 
 - `source.absence_without_search_log`: an absence claim (an `absence` block on an Assessment or Comparison, or a Conclusion with `claim_form: absence` over such records) links no search Run whose `search_coverage` records queries, a bound and an explicit empty result, and states no minimum window or sample count instead.
 - `source.absence_basis_incomplete`: an absence claim misses another absence-gate requirement, such as `absence.expected_signal_missing`, or an absence Conclusion cites no absence basis. The facts are the gate codes.
 - `source.invalidated_basis_unreviewed` and `review.source_invalidated`: a live judgment that is not promoted, or a submitted Review, is `needs_review` or `disputed` because a record it rests on was withdrawn or retracted, a Source was newly judged doubtful or outdated, or reverified bytes mismatched. A record accepted with the change in effect acknowledges it and is not reported. Promoted records stay with `promoted.basis_not_current`.
-- `review.promoted_self_review_only`: every submitted validation or blindspot Review of a promoted record declares `same_session_self_review`.
+- `review.promoted_self_review_only` (v2): every submitted validation or blindspot Review of a promoted record declares `same_session_self_review`. Severity `advisory`: a same-session self-review is an allowed way to validate, so the finding is informational; v1 was `material`.
 - `review.promoted_single_dependence_group`: a promoted record has two or more submitted Reviews and all are in one dependence group (one self-reported model family, or one actor where no family is declared).
 
 Closure check (`blindspot/closure.rs`):
 
 - `closure.answered_without_current_conclusion`: the case is closed with outcome `answered`, and none of its live Conclusions is effective `current`. One finding names each such Conclusion with its freshness as a fact (`freshness:needs_review` or `freshness:disputed`).
+
+Answer checks (`blindspot/answer.rs`, bn-bj1g, [ADR 0031 addendum](adr/0031-next-leads-a-case-from-conclusion-to-close.md)). They read the predicates the finishing steps and the conclusion account already use (`finishing::answer_openings`, `investigation_view::account`), so the audit, `next` and the report agree:
+
+- `conclusion.not_reviewed` (material): a live Conclusion is `candidate` or `review_ready` and no submitted validation Review names it at any revision. Facts: `status:candidate` or `status:review_ready`, `validation_reviews:0`, and while the case is open either `frontier_gap:GAP_ID` (the finishing step that asks for the review can be taken now) or `finishing_waits_for:STEP` (it waits, for example for `alternative_open`, ADR 0031 item 2).
+- `conclusion.rivals_unaddressed` (material) and `conclusion.nothing_would_change_it` (advisory): the finishing gap rules of the same names, with the frontier's `gap:` IDs. They fire while the answer is not validated and no current review supports it.
+- `promoted.rivals_unaddressed` (material) and `promoted.nothing_would_change_it` (advisory): the same predicates on a validated Conclusion, which the finishing steps no longer ask to amend. The first names the Conclusion and each live Hypothesis of its question that it neither confirms, rules out nor keeps open (`unaddressed_explanations:N`); the second has `would_change:none_recorded` (no `would_change`, no `confidence.what_would_change_it`, no falsifier on a confirmed Hypothesis).
+- `conclusion.support_statement_only` (material): a live Conclusion that is not validated rests on an Observation whose basis is an assertion and that names no Run (`observation_basis:assertion_without_run`), the predicate of `source.claim_without_selector_or_attribution`, which keeps the validated ones.
+- `question.answer_recorded_but_open` (advisory): the finishing gap rule of the same name: an open Question that a validated Conclusion or accepted Decision addresses.
+- `question.answered_without_evidence` (material): an answered Question cites no record (`evidence_refs:none`; `question.resolve` refuses this, so it can come only from a journal recorded without that refusal), or every record it cites is now retracted, withdrawn, superseded, retired or rejected (`evidence_refs:all_out_of_use`).
 
 To add a check, add a `CheckSpec` to a family in `crates/investigation-core/src/blindspot/` and list the family in `FAMILIES`. The module documentation gives the rules, and its tests check every registered spec.
 

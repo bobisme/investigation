@@ -3,7 +3,7 @@
   "form": "explanatory",
   "title": "A semantic gap outside rule coverage: a fresh reviewer proposes a rival explanation",
   "plan": "notes/plan.md §17.7 drill 4, §8.5, §20.1",
-  "description": "A small timeout case built from the Scenario A slow trace. A validated conclusion rests on a checked quote, and both recorded hypotheses are assessed, so the audit is clean and the frontier holds only the finishing step that resolves the answered question (ADR 0031). A scripted fresh reviewer proposes retry-driven pool exhaustion, which no check could know about. The review records it as a rival Hypothesis plus a material Objection, cited as a novel gap. The rival then appears in next and frontier, the conclusion reads as disputed, and the clean audit replays unchanged at its own snapshot.",
+  "description": "A small timeout case built from the Scenario A slow trace. A validated conclusion rests on a checked quote, and both recorded hypotheses are assessed, so the audit reports only the open question (builtin-blindspot.v2) and the frontier holds only the finishing step that resolves the answered question (ADR 0031). A scripted fresh reviewer proposes retry-driven pool exhaustion, which no check could know about. The review records it as a rival Hypothesis plus a material Objection, cited as a novel gap. The rival then appears in next and frontier, the conclusion reads as disputed, and the clean audit replays unchanged at its own snapshot.",
   "base": {
     "init": true,
     "sources": [{"from": "fixtures/development/scenario-a-timeout/baseline/sources/trace-slow.json", "as": "trace-slow.json"}]
@@ -73,7 +73,10 @@
       "operations": [{"op": "conclusion.create", "payload": {
         "statement": "The slow request waited 28 seconds for its callback while its connection stayed checked out.",
         "scope": "This retained trace.", "significance": "The stall is a callback wait, not a slow query.",
-        "support_refs": [{"$": "observation"}], "contradiction_refs": [], "caveats": ["One trace."]}}]},
+        "support_refs": [{"$": "observation"}], "contradiction_refs": [], "caveats": ["One trace."],
+        "confirmed_refs": [{"$": "held"}],
+        "kept_open": [{"hypothesis_ref": {"$": "scheduler"},
+          "reason": "One trace cannot separate scheduler delay from the callback wait."}]}}]},
      "bind": {"explanation": "/created/0"}},
     {"cli": ["--case", {"$": "case/id"}, "show", {"$": "explanation/id"}, "--depth", "full"], "as": "candidate"},
     {"record": {
@@ -103,7 +106,8 @@
         "conclusion_ref": {"$": "explanation"}, "review_ref": {"$": "validation"}}}]},
      "bind": {"explanation": "/updated/0"}},
     {"audit": {}, "as": "clean",
-     "expect": {"outcome": "no_structural_gap_identified_under_checks", "check_ids": []}},
+     "expect": {"outcome": "gaps_identified_in_recorded_structure",
+                "check_ids": ["question.answer_recorded_but_open"]}},
     {"surface": "frontier", "expect": {"count": 1, "contains": [
       {"rule_id": "question.answer_recorded_but_open", "subject": {"$": "question/id"}}]}},
     {"cli": ["--case", {"$": "case/id"}, "show", {"$": "explanation/id"}, "--depth", "full"],
@@ -150,6 +154,9 @@
             "prior_involvement": {"state": "known", "value": []},
             "read_other_reviews": {"state": "known", "value": true}},
           "audit": {"check_version": {"$": "clean/check_version"}, "check_set_digest": {"$": "clean/check_set_digest"}},
+          "gap_dispositions": [
+            {"gap_id": {"$": "clean/checks/0/gap_id"}, "disposition": "accepted",
+             "reason": "The question stays open until the answer is resolved; that is the finishing step, not a gap in the analysis."}],
           "novel_gaps": [
             {"statement": "Retry-driven pool exhaustion is a rival explanation the record does not consider.",
              "uncertainty": "Untested; no pool telemetry is recorded.",
@@ -177,13 +184,14 @@
      "cites_any_of": {"$": "response/created/*/id"},
      "expect": {
        "outcome": "gaps_identified_in_recorded_structure",
-       "check_ids": ["promoted.open_material_objection"],
-       "findings": [{"check_id": "promoted.open_material_objection", "subject_refs": [{"$": "explanation"}]}]}},
+       "check_ids": ["promoted.open_material_objection", "promoted.rivals_unaddressed"],
+       "findings": [{"check_id": "promoted.open_material_objection", "subject_refs": [{"$": "explanation"}]},
+                    {"check_id": "promoted.rivals_unaddressed", "subject_refs": [{"$": "rival"}, {"$": "explanation"}]}]}},
     {"cli": ["--case", {"$": "case/id"}, "show", {"$": "review/id"}, "--depth", "full"],
      "expect": {
        "/record/body/kind": "blindspot",
        "/record/body/subject_ref": {"$": "explanation"},
-       "/record/body/audit/reported_gap_ids": [],
+       "/record/body/audit/reported_gap_ids": [{"$": "clean/checks/0/gap_id"}],
        "/record/body/audit/undispositioned_gap_ids": [],
        "/record/body/novel_gaps/0/origin": "reviewer",
        "/record/body/novel_gaps/0/record_refs": [{"$": "challenge"}]}}

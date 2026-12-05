@@ -212,7 +212,7 @@ fn audits_are_bounded_deterministic_pinned_and_schema_valid() {
     // A case with nothing relied on yet: no structural gap under the named checks.
     let clean = case.audit(&[]);
     assert_eq!(clean["schema_version"], "inv.audit.v1");
-    assert_eq!(clean["check_version"], "builtin-blindspot.v1");
+    assert_eq!(clean["check_version"], "builtin-blindspot.v2");
     assert_eq!(
         clean["outcome"],
         "no_structural_gap_identified_under_checks"
@@ -243,7 +243,7 @@ fn audits_are_bounded_deterministic_pinned_and_schema_valid() {
     // Text counts the checks; JSON names them (bn-wp1b).
     assert!(
         text.contains(&format!(
-            "No structural gap identified under {} checks (builtin-blindspot.v1).",
+            "No structural gap identified under {} checks (builtin-blindspot.v2).",
             ran.len()
         )),
         "{text}"
@@ -300,7 +300,9 @@ fn audits_are_bounded_deterministic_pinned_and_schema_valid() {
     let validated = json!({"id":candidate["id"],"revision":3});
     // slice-gaps.v3 (ADR 0031): the answer is validated and the case records
     // material work, so it is ready to close and needs a retrospective first.
-    // That finishing gap is the audit's only finding.
+    // That finishing gap is one finding; the other (builtin-blindspot.v2,
+    // bn-bj1g) is that the validated answer records nothing that would
+    // change it.
     let answered = case.audit(&[]);
     assert_eq!(answered["outcome"], "gaps_identified_in_recorded_structure");
     let detected: Vec<&str> = answered["checks"]
@@ -312,7 +314,10 @@ fn audits_are_bounded_deterministic_pinned_and_schema_valid() {
         .collect();
     assert_eq!(
         detected,
-        ["case.ready_to_close_without_retrospective"],
+        [
+            "promoted.nothing_would_change_it",
+            "case.ready_to_close_without_retrospective"
+        ],
         "{answered:#}"
     );
 

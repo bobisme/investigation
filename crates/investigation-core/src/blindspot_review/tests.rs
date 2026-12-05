@@ -242,6 +242,10 @@ fn audit_gaps_and_novel_gaps_are_recorded_with_exact_ids_and_same_batch_promotio
         "gap_id": gap_id, "disposition": "accepted",
         "reason": "No rival mechanism was considered for the failures.",
         "related_refs": [f.hypothesis], "record_refs": [{"client_ref": "rival-question"}]
+    }, {
+        // builtin-blindspot.v2 (bn-bj1g): the candidate has no review yet.
+        "gap_id": format!("blindspot:conclusion.not_reviewed:{}", f.conclusion.id),
+        "disposition": "accepted", "reason": "No review of the conclusion is recorded yet."
     }]);
     payload["novel_gaps"] = json!([
         {"statement": "The client retry timer may produce the same failures under load.",
@@ -271,7 +275,13 @@ fn audit_gaps_and_novel_gaps_are_recorded_with_exact_ids_and_same_batch_promotio
     let stored = &accepted.records[2].body;
     assert_eq!(stored["audit"]["scope"], "subject");
     assert_eq!(stored["audit"]["subject_ref"], json!(f.conclusion));
-    assert_eq!(stored["audit"]["reported_gap_ids"], json!([gap_id]));
+    let reported: Vec<&String> = before
+        .checks
+        .iter()
+        .map(|finding| &finding.gap_id)
+        .collect();
+    assert_eq!(reported.len(), 2, "the causal gap and the missing review");
+    assert_eq!(stored["audit"]["reported_gap_ids"], json!(reported));
     assert_eq!(stored["audit"]["undispositioned_gap_ids"], json!([]));
     let disposition = &stored["gap_dispositions"][0];
     assert_eq!(
@@ -323,7 +333,13 @@ fn a_disposition_must_name_a_gap_the_reviewed_audit_reported() {
         failure.error.path.as_deref().map(payload_path),
         Some("/gap_dispositions/0/gap_id")
     );
-    assert_eq!(failure.error.expected, Some(json!([gap_id])));
+    let reported: Vec<&String> = response
+        .checks
+        .iter()
+        .map(|finding| &finding.gap_id)
+        .collect();
+    assert!(reported.contains(&&gap_id));
+    assert_eq!(failure.error.expected, Some(json!(reported)));
 
     let mut unnamed = base.clone();
     unnamed.as_object_mut().unwrap().remove("audit");

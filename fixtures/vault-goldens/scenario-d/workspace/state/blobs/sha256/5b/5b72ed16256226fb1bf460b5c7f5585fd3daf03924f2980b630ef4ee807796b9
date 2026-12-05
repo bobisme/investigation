@@ -1,1 +1,0 @@
-{"actor":"agent:scenario-d","case_id":"case-31j","command_id":"scenario-d-collect-3","extract_text":true,"paths":["blog-post.txt"],"schema_version":"inv.ingest.v1","source":{"format":"text/plain","title":"blog-post.txt"}}
