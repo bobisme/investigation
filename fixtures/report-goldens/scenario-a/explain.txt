@@ -7,27 +7,32 @@ concl-1sx r1  [candidate / candidate / current]  title [authored_data]: "Holding
   Would change it: "The failure persists with the supposed factor isolated." (falsifier of hyp-11j)
   hyp-3b6 r1 via contradiction_refs (cites)  [proposed / proposed / current]  title [authored_data]: "Scheduler delay alone accounts for the connection-hold overshoot."  inherited trust unknown
   hyp-11j r1 via causal_factors.hypothesis_ref (cites)  [proposed / proposed / current]  title [authored_data]: "A checked-out connection is held during the asynchronous wait."  inherited trust unknown
+  see hyp-11j via causal_test.factor_ref (cites): drawn under concl-1sx
   obs-1s5 r1 via causal_test.baseline (cites)  [active / active / current]  title [authored_data]: "obs obs-1s5"
     cites "trace-slow.json" the whole file (no quote; selector verified)
     read: investigation --workspace WORKSPACE --case case-26y source read src-12y --whole
+    art-2hj r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "trace-slow.json"
+      read: investigation --workspace WORKSPACE --case case-26y source read art-2hj --whole
+      src-12y r1 via source (cites)  [recorded / recorded / current]  title [authored_data]: "trace-slow.json"
+    run-1vn r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-1vn"
+      see art-2hj via artifact_refs (cites): drawn under obs-1s5
   obs-qxa r1 via causal_test.treatment (cites)  [active / active / current]  title [authored_data]: "obs obs-qxa"
     cites "scheduler-only-test.json" the whole file (no quote; selector verified)
     read: investigation --workspace WORKSPACE --case case-26y source read src-t4s --whole
+    art-2gr r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "scheduler-only-test.json"
+      read: investigation --workspace WORKSPACE --case case-26y source read art-2gr --whole
+      src-t4s r1 via source (cites)  [recorded / recorded / current]  title [authored_data]: "scheduler-only-test.json"
+    run-1rd r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-1rd"
+      see art-2gr via artifact_refs (cites): drawn under obs-qxa
   obs-3od r1 via causal_test.reversal (cites)  [active / active / current]  title [authored_data]: "obs obs-3od"
     cites "revert-run.json" the whole file (no quote; selector verified)
     read: investigation --workspace WORKSPACE --case case-26y source read src-2rs --whole
-    art-2hj r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
-      read: investigation --workspace WORKSPACE --case case-26y source read art-2hj --whole
-    run-1vn r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-1vn"
-    art-2gr r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
-      read: investigation --workspace WORKSPACE --case case-26y source read art-2gr --whole
-    run-1rd r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-1rd"
-    art-2b6 r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
+    art-2b6 r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "revert-run.json"
       read: investigation --workspace WORKSPACE --case case-26y source read art-2b6 --whole
-    run-2yz r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-2yz"
-      src-12y r1 via source (cites)  [recorded / recorded / current]  title [authored_data]: "trace-slow.json"
-      src-t4s r1 via source (cites)  [recorded / recorded / current]  title [authored_data]: "scheduler-only-test.json"
       src-2rs r1 via source (cites)  [recorded / recorded / current]  title [authored_data]: "revert-run.json"
+    run-2yz r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-2yz"
+      see art-2b6 via artifact_refs (cites): drawn under obs-3od
+  see obs-1s5 via support_refs (cites): drawn under concl-1sx
 Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
 
 $ investigation explain concl-eb8
@@ -39,29 +44,40 @@ concl-eb8 r3  [validated / validated / current]  title [authored_data]: "Holding
   Would change it: "The failure persists with the supposed factor isolated." (falsifier of hyp-11j)
   hyp-3b6 r1 via contradiction_refs (cites)  [proposed / proposed / current]  title [authored_data]: "Scheduler delay alone accounts for the connection-hold overshoot."  inherited trust unknown
   hyp-11j r1 via causal_factors.hypothesis_ref (cites)  [proposed / proposed / current]  title [authored_data]: "A checked-out connection is held during the asynchronous wait."  inherited trust unknown
+  see hyp-11j via causal_test.factor_ref (cites): drawn under concl-eb8
   obs-1s5 r1 via causal_test.baseline (cites)  [active / active / current]  title [authored_data]: "obs obs-1s5"
     cites "trace-slow.json" the whole file (no quote; selector verified)
     read: investigation --workspace WORKSPACE --case case-26y source read src-12y --whole
+    art-2hj r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "trace-slow.json"
+      read: investigation --workspace WORKSPACE --case case-26y source read art-2hj --whole
+    run-1vn r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-1vn"
+      see art-2hj via artifact_refs (cites): drawn under obs-1s5
   obs-2gj r1 via causal_test.treatment (cites)  [active / active / current]  title [authored_data]: "obs obs-2gj"
     cites "reproduction.json" the whole file (no quote; selector verified)
     read: investigation --workspace WORKSPACE --case case-26y source read src-3gw --whole
+    art-lwp r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "reproduction.json"
+      read: investigation --workspace WORKSPACE --case case-26y source read art-lwp --whole
+    run-tiq r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-tiq"
+      see art-lwp via artifact_refs (cites): drawn under obs-2gj
   obs-3od r1 via causal_test.reversal (cites)  [active / active / current]  title [authored_data]: "obs obs-3od"
     cites "revert-run.json" the whole file (no quote; selector verified)
     read: investigation --workspace WORKSPACE --case case-26y source read src-2rs --whole
+    art-2b6 r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "revert-run.json"
+      read: investigation --workspace WORKSPACE --case case-26y source read art-2b6 --whole
+    run-2yz r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-2yz"
+      see art-2b6 via artifact_refs (cites): drawn under obs-3od
   obs-3nt r1 via support_refs (cites)  [active / active / current]  title [authored_data]: "The slow trace records a 28-second callback wait."
     cites "trace-slow.json" line 16 (quote verified)
     read: investigation --workspace WORKSPACE --case case-26y source read src-12y --lines 16
+  see obs-1s5 via support_refs (cites): drawn under concl-eb8
   rev-35o r1 via review_ref (cites)  [submitted / submitted / current]  title [authored_data]: "Read the retained captures for the control, toggle, and reversal."  inherited trust external_text
   rev-ok5 r1 via reviewed_by (cited_by)  [submitted / submitted / current]  title [authored_data]: "Read each audit finding against the validated conclusion's captures and their recorded fields."  inherited trust external_text
-    art-2hj r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
-      read: investigation --workspace WORKSPACE --case case-26y source read art-2hj --whole
-    run-1vn r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-1vn"
-    art-lwp r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
-      read: investigation --workspace WORKSPACE --case case-26y source read art-lwp --whole
-    run-tiq r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-tiq"
-    art-2b6 r1 via basis.artifact_ref (cites)  [recorded / recorded / current]  title [authored_data]: "application/json"
-      read: investigation --workspace WORKSPACE --case case-26y source read art-2b6 --whole
-    run-2yz r1 via run_ref (cites)  [recorded / recorded / current]  title [authored_data]: "run run-2yz"
 Trust limits: Only inputs that records declare and evidence reads made through investigation by the same actor under the session its command declared are known. Investigation cannot see what else that session read. The session is a self-reported claim. This level is a label for weighing authored text; it does not detect or prevent prompt injection.
-Omitted for budget: 4 node(s). Read all: investigation --workspace WORKSPACE --case case-26y explain concl-eb8 --depth 6 --max-nodes 48 --max-bytes 38163 --snapshot 30 --head-hash sha256:13d6b10f52dfe9196539932d15e152d906f58a307b08d51f17f38036b0162e17
+Omitted for budget: 4 node(s), not drawn:
+  art-q9k via basis.artifact_ref (cites) from obs-3nt
+  src-12y via source (cites) from art-2hj
+  src-3gw via source (cites) from art-lwp
+  src-2rs via source (cites) from art-2b6
+Read all: investigation --workspace WORKSPACE --case case-26y explain concl-eb8 --depth 6 --max-nodes 48 --max-bytes 38165 --snapshot 30 --head-hash sha256:13d6b10f52dfe9196539932d15e152d906f58a307b08d51f17f38036b0162e17
+Expand one: investigation --workspace WORKSPACE --case case-26y explain <ID> --depth 6 --max-nodes 48 --snapshot 30 --head-hash sha256:13d6b10f52dfe9196539932d15e152d906f58a307b08d51f17f38036b0162e17
 

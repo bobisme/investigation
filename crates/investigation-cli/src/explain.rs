@@ -75,6 +75,11 @@ them are listed in more, each with an argv that continues from it.
 that do not fit are counted in omitted and complete_read_argv reads them all.
 Contradicting assessments and open objections are walked first.
 
+The text draws the walk as a tree: each record once, under the record it was
+reached from by the reference its via names. Another reference to a record
+drawn elsewhere prints as a see line. Records cut for the budget or beyond the
+bounds are listed by ID, with the explain command that expands one.
+
 --snapshot SEQUENCE [--head-hash DIGEST] walks the case as known at that head.
 Disclosure and byte availability follow today's audience, withdrawal and
 retention state, so evidence nodes also show current_evidentiary_use. The label
@@ -625,6 +630,13 @@ impl Context<'_> {
                 out.insert((*key).into(), value.clone());
             }
         }
+        // An Artifact is named by its Source, not by its media type
+        // (bn-2n7y): two files of one format read alike otherwise.
+        if node.id.kind() == Kind::Artifact
+            && let Some(name) = self.artifact_name(record)
+        {
+            out.insert("title".into(), json!(name));
+        }
         // An Observation's lineage is its Artifact's, shown on that node.
         if node.id.kind() == Kind::Observation {
             out.remove("lineage");
@@ -682,6 +694,25 @@ impl Context<'_> {
             out.insert("show_argv".into(), json!(self.argv.show(node.id)));
         }
         Value::Object(out)
+    }
+
+    /// The display name of the Source an Artifact belongs to, with its role
+    /// when it is not the original bytes; `None` when the Artifact names no
+    /// Source or the audience may not see the Source's title.
+    fn artifact_name(&self, record: &Record) -> Option<String> {
+        let reference = decode_ref(&record.body["source"])?;
+        let source = self
+            .state()
+            .revision(reference)
+            .or_else(|| self.state().current(reference.id))?;
+        if !self.may_show(source, Field::Title) {
+            return None;
+        }
+        let name = views::record_title(source);
+        Some(match record.body["role"].as_str() {
+            Some(role) if role != "original" => format!("{name} ({role})"),
+            _ => name,
+        })
     }
 
     fn link(&self, link: &Link, graph: &Graph) -> Value {
@@ -1144,7 +1175,41 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         failure.with_argv(complete(minimum))
     })?;
     let view = crate::inherited_trust::brief_limits(view, budget);
-    let mut text = text(&view);
+    // The walked nodes the budget cut, named in the text (bn-2n7y).
+    let kept: BTreeSet<&str> = view["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|node| node["id"].as_str())
+        .collect();
+    let cut: Vec<Cut> = graph
+        .nodes
+        .iter()
+        .skip(1)
+        .filter(|node| !kept.contains(node.id.to_string().as_str()))
+        .map(|node| Cut {
+            id: node.id,
+            from: node.via.as_ref().map(|via| via.from),
+            field: node.via.as_ref().map_or("", |via| via.field),
+            direction: node
+                .via
+                .as_ref()
+                .map_or(Direction::Cites, |via| via.direction),
+        })
+        .collect();
+    let expand = {
+        let mut head = context.argv.prefix.clone();
+        head.push("explain".into());
+        let mut tail = vec![
+            "--depth".to_owned(),
+            args.depth.to_string(),
+            "--max-nodes".to_owned(),
+            args.max_nodes.to_string(),
+        ];
+        tail.extend(context.argv.pin.iter().cloned());
+        format!("{} <ID> {}", display_argv(&head), display_argv(&tail))
+    };
+    let mut text = text(&view, &cut, &expand);
     if let Some(line) = crate::views::cut_titles_line(&view, &prefix, |cut| {
         Some(crate::views::whole_title_read(&replay.state, cut))
     }) {
@@ -1154,111 +1219,68 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     Ok(Output::new(view, text))
 }
 
-fn text(view: &Value) -> String {
-    let mut lines = Vec::new();
-    // The trust term is stated once, after the first node that prints it
-    // (bn-2h2e).
-    let mut term_stated = false;
-    let mut line = |node: &Value| {
-        let indent = "  ".repeat(node["depth"].as_u64().unwrap_or(0) as usize);
-        let mut entry = format!(
-            "{indent}{} r{}",
-            node["id"].as_str().unwrap_or("?"),
-            node["basis_revision"].as_u64().unwrap_or(0)
-        );
-        if let Some(via) = node.get("via") {
-            entry.push_str(&format!(
-                " via {} ({})",
-                via["field"].as_str().unwrap_or("?"),
-                via["direction"].as_str().unwrap_or("?")
-            ));
-        }
-        if node["expansion"] == "withheld" {
-            entry.push_str("  restricted");
-        } else {
-            entry.push_str(&format!(
-                "  [{} / {}]  {}",
-                node["effective_status"]["state"]
-                    .as_str()
-                    .unwrap_or("unknown"),
-                node["freshness"]["label"]
-                    .as_str()
-                    .or_else(|| node["freshness"]["state"].as_str())
-                    .unwrap_or("unknown"),
-                authored_text::quoted(
-                    "title",
-                    authored_text::AUTHORED_DATA,
-                    node["title"].as_str().unwrap_or("")
-                )
-            ));
-        }
-        if let Some(relation) = node["recorded"]["relation"].as_str() {
-            entry.push_str(&format!("  relation {relation}"));
-        }
-        let mut state_term = false;
-        if let Some(level) = node["inherited_trust"]["level"].as_str() {
-            entry.push_str(&format!(
-                "  inherited trust {}",
-                investigation_core::inherited_trust::printed_level(level)
-            ));
-            state_term = !term_stated && level == "untrusted_external";
-        }
-        let read = if node["evidence"]["evidence_read"].is_object() {
-            &node["evidence"]["evidence_read"]
-        } else {
-            &node["bytes"]["evidence_read"]
-        };
-        // An Observation names its file and lines, and reads just those;
-        // each further passage likewise (ADR 0034).
-        if let Some(cite) = node["evidence"]["cite"].as_str() {
-            entry.push_str(&format!("\n{indent}  cites {cite}"));
-        }
-        let lines_read = node["evidence"]["cite_read"]["argv"].as_array();
-        if let Some(argv) = lines_read {
-            let argv: Vec<String> = argv
-                .iter()
-                .filter_map(|part| part.as_str().map(str::to_owned))
-                .collect();
-            entry.push_str(&format!("\n{indent}  read: {}", display_argv(&argv)));
-        } else if let Some(argv) = read.get("argv").and_then(Value::as_array) {
-            let argv: Vec<String> = argv
-                .iter()
-                .filter_map(|part| part.as_str().map(str::to_owned))
-                .collect();
-            entry.push_str(&format!(
-                "\n{indent}  read: {}",
-                runnable_read(&argv, &read["stdin"])
-            ));
-        }
-        for more in node["evidence"]["more_cites"]
-            .as_array()
-            .into_iter()
-            .flatten()
-        {
-            if let Some(cite) = more["cite"].as_str() {
-                entry.push_str(&format!("\n{indent}  cites {cite}"));
-            }
-            if let Some(argv) = more["cite_read"]["argv"].as_array() {
-                let argv: Vec<String> = argv
-                    .iter()
-                    .filter_map(|part| part.as_str().map(str::to_owned))
-                    .collect();
-                entry.push_str(&format!("\n{indent}  read: {}", display_argv(&argv)));
-            }
-        }
-        if state_term {
-            entry.push_str(&format!(
-                "\n{indent}  Trust term: {}",
-                investigation_core::inherited_trust::EXTERNAL_TEXT
-            ));
-            term_stated = true;
-        }
-        lines.push(entry);
-    };
-    line(&view["subject"]);
-    for node in view["nodes"].as_array().into_iter().flatten() {
-        line(node);
+/// A walked node that `brief::fill` cut for the byte budget: its ID and the
+/// edge it was reached by, so the text can name it (bn-2n7y).
+struct Cut {
+    id: Id,
+    from: Option<Id>,
+    field: &'static str,
+    direction: Direction,
+}
+
+/// Ordered pairs of a record that cites and the record it cites, with the
+/// citing field: the reference one printed edge stands for. A `cited_by` edge
+/// is the same reference as the subject_ref it reverses, so it is printed once.
+type Reference = (String, String, String);
+
+fn reference(from: &str, to: &str, field: &str, direction: &str) -> Reference {
+    if direction == "cited_by" {
+        (to.to_owned(), from.to_owned(), "subject_ref".to_owned())
+    } else {
+        (from.to_owned(), to.to_owned(), field.to_owned())
     }
+}
+
+/// Most cut or bound records the text names one by one; JSON lists them all.
+const TEXT_LISTED: usize = 16;
+
+/// The text view: the walk drawn as a tree, each record once, under the record
+/// it was first reached from (bn-2n7y). Every printed parent -> child edge is
+/// a recorded reference: the child's `via`. A record reached again from
+/// another record prints as a `see` line naming where it is drawn. Records cut
+/// for the budget or beyond the bounds are named, with the command that
+/// expands one.
+fn text(view: &Value, cut: &[Cut], expand: &str) -> String {
+    let all: Vec<&Value> = std::iter::once(&view["subject"])
+        .chain(view["nodes"].as_array().into_iter().flatten())
+        .collect();
+    let id_of = |node: &Value| node["id"].as_str().unwrap_or("?").to_owned();
+    let position: BTreeMap<String, usize> = all
+        .iter()
+        .enumerate()
+        .map(|(index, node)| (id_of(node), index))
+        .collect();
+    // Children in walk order; a node whose parent is not drawn (never so for
+    // a breadth-first prefix) is left out rather than hung on a wrong parent.
+    let mut children: Vec<Vec<usize>> = vec![Vec::new(); all.len()];
+    for (index, node) in all.iter().enumerate().skip(1) {
+        if let Some(&parent) = node["via"]["from"]
+            .as_str()
+            .and_then(|from| position.get(from))
+        {
+            children[parent].push(index);
+        }
+    }
+    let mut tree = Tree {
+        all: &all,
+        position: &position,
+        children: &children,
+        printed: BTreeSet::new(),
+        lines: Vec::new(),
+        term_stated: false,
+    };
+    tree.visit(0);
+    let mut lines = tree.lines;
     // The subject conclusion's relations, in plain words, under its line
     // (ADR 0029).
     let account: Vec<String> = views::account_lines(&view["subject"]["account"])
@@ -1275,12 +1297,27 @@ fn text(view: &Value) -> String {
             .collect();
         lines.push(format!("Justification cycle: {}", ids.join(" -> ")));
     }
-    let more = view["more"].as_array().map_or(0, Vec::len)
-        + view["more_omitted"].as_u64().unwrap_or(0) as usize;
+    let listed_more = view["more"].as_array().map_or(&[][..], Vec::as_slice);
+    let more = listed_more.len() + view["more_omitted"].as_u64().unwrap_or(0) as usize;
     if more > 0 {
         lines.push(format!(
-            "More: {more} record(s) beyond the walk bounds; each entry in more has an argv."
+            "More: {more} record(s) beyond the walk bounds, not drawn:"
         ));
+        for entry in listed_more.iter().take(TEXT_LISTED) {
+            lines.push(format!(
+                "  {} via {} from {}  ({})",
+                entry["id"].as_str().unwrap_or("?"),
+                entry["field"].as_str().unwrap_or("?"),
+                entry["from"].as_str().unwrap_or("?"),
+                entry["cause"].as_str().unwrap_or("?").replace('_', " ")
+            ));
+        }
+        if more > TEXT_LISTED.min(listed_more.len()) {
+            lines.push(format!(
+                "  and {} more; the JSON more list has each with its argv.",
+                more - TEXT_LISTED.min(listed_more.len())
+            ));
+        }
     }
     if let Some(limits) = view["inherited_trust"]["limits"].as_str() {
         lines.push(format!("Trust limits: {limits}"));
@@ -1290,13 +1327,212 @@ fn text(view: &Value) -> String {
             .iter()
             .filter_map(|part| part.as_str().map(str::to_owned))
             .collect();
-        lines.push(format!(
-            "Omitted for budget: {} node(s). Read all: {}",
-            view["omitted_items"]["nodes"].as_u64().unwrap_or(0),
-            display_argv(&argv)
-        ));
+        let count = view["omitted_items"]["nodes"]
+            .as_u64()
+            .map_or(cut.len(), |count| count as usize);
+        lines.push(format!("Omitted for budget: {count} node(s), not drawn:"));
+        for node in cut.iter().take(TEXT_LISTED) {
+            let mut line = format!("  {}", node.id);
+            if let Some(from) = node.from {
+                line.push_str(&format!(
+                    " via {} ({}) from {from}",
+                    node.field,
+                    direction(node.direction)
+                ));
+            }
+            lines.push(line);
+        }
+        if count > TEXT_LISTED.min(cut.len()) {
+            lines.push(format!("  and {} more", count - TEXT_LISTED.min(cut.len())));
+        }
+        lines.push(format!("Read all: {}", display_argv(&text_argv(&argv))));
+    }
+    if more > 0 || view["complete_read_argv"].is_array() {
+        lines.push(format!("Expand one: {expand}"));
     }
     lines.join("\n")
+}
+
+/// An argv for a reader of text: the same read without `--format json`.
+fn text_argv(argv: &[String]) -> Vec<String> {
+    let mut out = Vec::with_capacity(argv.len());
+    let mut parts = argv.iter().peekable();
+    while let Some(part) = parts.next() {
+        if part == "--format" && parts.peek().is_some_and(|next| *next == "json") {
+            parts.next();
+            continue;
+        }
+        out.push(part.clone());
+    }
+    out
+}
+
+struct Tree<'a> {
+    all: &'a [&'a Value],
+    position: &'a BTreeMap<String, usize>,
+    children: &'a [Vec<usize>],
+    /// References already printed, as an edge or a `see` line.
+    printed: BTreeSet<Reference>,
+    lines: Vec<String>,
+    /// The trust term is stated once, after the first node that prints it
+    /// (bn-2h2e).
+    term_stated: bool,
+}
+
+impl Tree<'_> {
+    fn visit(&mut self, index: usize) {
+        let node = self.all[index];
+        let entry = node_entry(node, &mut self.term_stated);
+        self.lines.push(entry);
+        let id = node["id"].as_str().unwrap_or("?");
+        let depth = node["depth"].as_u64().unwrap_or(0) as usize;
+        let mut pending: Vec<usize> = self.children[index].clone();
+        for link in node["links"].as_array().into_iter().flatten() {
+            if link["in_walk"] != true {
+                continue;
+            }
+            let (Some(target), Some(field), Some(way)) = (
+                link["ref"]["id"].as_str(),
+                link["field"].as_str(),
+                link["direction"].as_str(),
+            ) else {
+                continue;
+            };
+            let key = reference(id, target, field, way);
+            if self.printed.contains(&key) {
+                continue;
+            }
+            let child = pending.iter().position(|child| {
+                let via = &self.all[*child]["via"];
+                self.all[*child]["id"] == target && via["field"] == field && via["direction"] == way
+            });
+            if let Some(at) = child {
+                let child = pending.remove(at);
+                self.printed.insert(key);
+                self.visit(child);
+            } else if let Some(&drawn) = self.position.get(target) {
+                // Drawn once elsewhere: name it and where it is drawn.
+                self.printed.insert(key);
+                let under = self.all[drawn]["via"]["from"]
+                    .as_str()
+                    .map_or_else(|| "at the top".to_owned(), |from| format!("under {from}"));
+                self.lines.push(format!(
+                    "{}see {target} via {field} ({way}): drawn {under}",
+                    "  ".repeat(depth + 1)
+                ));
+            }
+        }
+        // Children whose link is past the listed links.
+        for child in pending {
+            let via = &self.all[child]["via"];
+            self.printed.insert(reference(
+                id,
+                self.all[child]["id"].as_str().unwrap_or("?"),
+                via["field"].as_str().unwrap_or("?"),
+                via["direction"].as_str().unwrap_or("?"),
+            ));
+            self.visit(child);
+        }
+    }
+}
+
+/// One record's lines: ID, revision, the edge it was drawn by, status,
+/// freshness, title, and for evidence the cite and the read of its lines.
+fn node_entry(node: &Value, term_stated: &mut bool) -> String {
+    let indent = "  ".repeat(node["depth"].as_u64().unwrap_or(0) as usize);
+    let mut entry = format!(
+        "{indent}{} r{}",
+        node["id"].as_str().unwrap_or("?"),
+        node["basis_revision"].as_u64().unwrap_or(0)
+    );
+    if let Some(via) = node.get("via") {
+        entry.push_str(&format!(
+            " via {} ({})",
+            via["field"].as_str().unwrap_or("?"),
+            via["direction"].as_str().unwrap_or("?")
+        ));
+    }
+    if node["expansion"] == "withheld" {
+        entry.push_str("  restricted");
+    } else {
+        entry.push_str(&format!(
+            "  [{} / {}]  {}",
+            node["effective_status"]["state"]
+                .as_str()
+                .unwrap_or("unknown"),
+            node["freshness"]["label"]
+                .as_str()
+                .or_else(|| node["freshness"]["state"].as_str())
+                .unwrap_or("unknown"),
+            authored_text::quoted(
+                "title",
+                authored_text::AUTHORED_DATA,
+                node["title"].as_str().unwrap_or("")
+            )
+        ));
+    }
+    if let Some(relation) = node["recorded"]["relation"].as_str() {
+        entry.push_str(&format!("  relation {relation}"));
+    }
+    let mut state_term = false;
+    if let Some(level) = node["inherited_trust"]["level"].as_str() {
+        entry.push_str(&format!(
+            "  inherited trust {}",
+            investigation_core::inherited_trust::printed_level(level)
+        ));
+        state_term = !*term_stated && level == "untrusted_external";
+    }
+    let read = if node["evidence"]["evidence_read"].is_object() {
+        &node["evidence"]["evidence_read"]
+    } else {
+        &node["bytes"]["evidence_read"]
+    };
+    // An Observation names its file and lines, and reads just those;
+    // each further passage likewise (ADR 0034).
+    if let Some(cite) = node["evidence"]["cite"].as_str() {
+        entry.push_str(&format!("\n{indent}  cites {cite}"));
+    }
+    let lines_read = node["evidence"]["cite_read"]["argv"].as_array();
+    if let Some(argv) = lines_read {
+        let argv: Vec<String> = argv
+            .iter()
+            .filter_map(|part| part.as_str().map(str::to_owned))
+            .collect();
+        entry.push_str(&format!("\n{indent}  read: {}", display_argv(&argv)));
+    } else if let Some(argv) = read.get("argv").and_then(Value::as_array) {
+        let argv: Vec<String> = argv
+            .iter()
+            .filter_map(|part| part.as_str().map(str::to_owned))
+            .collect();
+        entry.push_str(&format!(
+            "\n{indent}  read: {}",
+            runnable_read(&argv, &read["stdin"])
+        ));
+    }
+    for more in node["evidence"]["more_cites"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        if let Some(cite) = more["cite"].as_str() {
+            entry.push_str(&format!("\n{indent}  cites {cite}"));
+        }
+        if let Some(argv) = more["cite_read"]["argv"].as_array() {
+            let argv: Vec<String> = argv
+                .iter()
+                .filter_map(|part| part.as_str().map(str::to_owned))
+                .collect();
+            entry.push_str(&format!("\n{indent}  read: {}", display_argv(&argv)));
+        }
+    }
+    if state_term {
+        entry.push_str(&format!(
+            "\n{indent}  Trust term: {}",
+            investigation_core::inherited_trust::EXTERNAL_TEXT
+        ));
+        *term_stated = true;
+    }
+    entry
 }
 
 /// A source read the reader can paste (bn-wp1b): a whole or line selector
