@@ -816,3 +816,144 @@ fn a_step_is_takeable_by_who_can_run_its_first_command() {
     }
     assert!(reopen_settles.takeable_by(author));
 }
+
+/// bn-yni5: the options of an answered choice are its rivals. One still
+/// proposed and not selected is a step-2 gap of its own, with the rule-out
+/// on the criterion a comparison says it fails; a disposition or a decision
+/// that selects it ends it, and nothing is asked before an answer exists.
+#[test]
+fn an_option_of_an_answered_choice_with_no_disposition_is_an_open_rival() {
+    let mut fixture = Fixture::new();
+    let question = fixture.question(2);
+    let observation = fixture.observation(3);
+    let criterion = id("crit", 4);
+    fixture.put(
+        criterion,
+        json!({"name": "No vendor software", "kind": "hard", "lifecycle": "active",
+            "question_ref": reference(question, 1)}),
+    );
+    let option = |n: u64, label: &str| -> (Id, Value) {
+        (
+            id("opt", n),
+            json!({"description": label, "lifecycle": "proposed",
+                "question_ref": reference(question, 1), "dependencies": [],
+                "tradeoff_notes": []}),
+        )
+    };
+    let [(a, a_body), (b, b_body), (c, c_body)] = [
+        option(5, "Option A, plain CSV"),
+        option(6, "Option B, Lattice 2"),
+        option(7, "Option C, vendor format"),
+    ];
+    fixture.put(a, a_body);
+    fixture.put(b, b_body);
+    fixture.put(c, c_body);
+    let comparison = id("cmp", 8);
+    fixture.put(
+        comparison,
+        json!({"option_ref": reference(c, 1), "criterion_ref": reference(criterion, 1),
+            "outcome": "fails", "retracted": false,
+            "evidence_refs": [reference(observation, 1)]}),
+    );
+    // No answer yet: options are the work, not a finishing step.
+    assert!(option_openings(&fixture.state, fixture.case).is_empty());
+    assert!(!fixture.rules().iter().any(|rule| rule == OPTIONS));
+
+    // A conclusion answers the case's only question: each option is open.
+    fixture.conclude(
+        9,
+        observation,
+        json!({"would_change": ["A failed read test"]}),
+    );
+    let open: Vec<(String, Vec<Id>)> = fixture
+        .finishing()
+        .into_iter()
+        .filter(|(rule, _)| rule == OPTIONS)
+        .collect();
+    assert_eq!(
+        open,
+        [
+            (OPTIONS.to_owned(), vec![a]),
+            (OPTIONS.to_owned(), vec![b]),
+            (OPTIONS.to_owned(), vec![c]),
+        ]
+    );
+    let openings = option_openings(&fixture.state, fixture.case);
+    assert_eq!(openings.len(), 3);
+    assert_eq!(
+        openings[2].failed_criteria,
+        [criterion_ref(&fixture, criterion)]
+    );
+    assert!(openings[0].failed_criteria.is_empty());
+    let steps = fixture.steps();
+    let step_c = steps
+        .steps
+        .iter()
+        .find(|step| step.rule_id == OPTIONS && step.subject_refs[0].id == c)
+        .unwrap();
+    assert_eq!(step_c.step, FinishingStepKind::AlternativeOpen);
+    assert!(step_c.ready && step_c.gap_id.is_some());
+    assert!(
+        step_c.summary.contains("Option C, vendor format"),
+        "{}",
+        step_c.summary
+    );
+    let (c_text, crit_text) = (c.to_string(), criterion.to_string());
+    assert_eq!(
+        step_c.commands[0].args,
+        [
+            "option",
+            "dispose",
+            &c_text,
+            "--lifecycle",
+            "ruled_out",
+            "--criterion",
+            &crit_text,
+            "--reason",
+            "TEXT"
+        ]
+    );
+    assert_eq!(step_c.commands[0].fill, ["TEXT"]);
+    assert_eq!(
+        step_c.commands[1].args,
+        [
+            "option",
+            "dispose",
+            &c_text,
+            "--lifecycle",
+            "eligible",
+            "--reason",
+            "TEXT"
+        ]
+    );
+    // With no failed comparison the rule-out names a placeholder.
+    let step_a = steps
+        .steps
+        .iter()
+        .find(|step| step.rule_id == OPTIONS && step.subject_refs[0].id == a)
+        .unwrap();
+    assert_eq!(step_a.commands[0].args[6], "CRIT_ID");
+    assert_eq!(step_a.commands[0].fill, ["CRIT_ID", "TEXT"]);
+
+    // C ruled out, A eligible, B selected by a live decision: none is open.
+    fixture.set(c, "lifecycle", json!("ruled_out"));
+    fixture.set(a, "lifecycle", json!("eligible"));
+    fixture.put(
+        id("dec", 10),
+        json!({"question_ref": reference(question, 1), "lifecycle": "proposed",
+            "choice": {"kind": "select", "option_ref": reference(b, 1)}}),
+    );
+    assert!(option_openings(&fixture.state, fixture.case).is_empty());
+    assert!(!fixture.rules().iter().any(|rule| rule == OPTIONS));
+    let answered = answered_options(&fixture.state, fixture.case);
+    assert_eq!(answered.len(), 3);
+    assert!(
+        answered
+            .iter()
+            .any(|option| option.option.id == b && option.selected)
+    );
+}
+
+fn criterion_ref(fixture: &Fixture, criterion: Id) -> RevisionRef {
+    fixture.state.current(criterion).unwrap().reference()
+}

@@ -21,7 +21,11 @@
 //!   `source.claim_without_selector_or_attribution`, which keeps the
 //!   promoted records; `conclusion.support_statement_only` reports the others;
 //! - an open question that a validated answer addresses is the gap rule
-//!   `question.answer_recorded_but_open` (finishing step 7).
+//!   `question.answer_recorded_but_open` (finishing step 7);
+//! - an option of an answered choice with no disposition is
+//!   [`crate::finishing::option_openings`], the predicate of the finishing
+//!   rule `option.unaddressed` (bn-yni5); `option.unaddressed` reads it on a
+//!   closed case too and names the frontier gap while the case is open.
 //!
 //! Every check reads recorded structure only. None says the answer is right,
 //! complete or wrong.
@@ -30,7 +34,7 @@ use serde_json::Value;
 
 use crate::{
     command::RevisionRef,
-    finishing::{FinishingStepKind, answer_openings, finishing_steps},
+    finishing::{FinishingStepKind, answer_openings, finishing_steps, option_openings},
     gap_rules::{content, exact_ref, field, is_live},
     identity::Kind,
     state::Record,
@@ -115,6 +119,24 @@ pub(super) const CHECKS: &[CheckSpec] = &[
         suggested_schema: Some("observation.add"),
         guide: Some("source-quality"),
         source: CheckSource::Native(support_statement_only),
+    },
+    CheckSpec {
+        check_id: "option.unaddressed",
+        version: "v1",
+        subject_kinds: &[Kind::Option],
+        reads: &[
+            "lifecycle and question_ref of each Option",
+            "choice and question_ref of each live Decision",
+            "the questions each live Conclusion answers",
+            "outcome and criterion_ref of each Comparison of the Option",
+        ],
+        condition: "An Option of a Question that a live Conclusion or Decision answers is still proposed (no disposition recorded) and no live Decision selects it: the predicate of the finishing rule option.unaddressed (bn-yni5), read whether or not the case is closed. The facts give its question, the active criteria a current Comparison says it fails, and, while the case is open, the frontier gap.",
+        why: "An option of an answered choice was never disposed of, so the record does not say whether it was set aside or is still a contender.",
+        severity: Severity::Material,
+        severity_reason: "In a choice each option is a rival of the answer; one that is neither ruled out nor kept with a reason can be left out of the report unnoticed.",
+        suggested_schema: Some("option.disposition"),
+        guide: Some("alternatives"),
+        source: CheckSource::Native(options_unaddressed),
     },
     CheckSpec {
         check_id: "promoted.nothing_would_change_it",
@@ -309,6 +331,45 @@ fn promoted_rivals_unaddressed(context: &AuditContext<'_>) -> Result<Vec<Detecti
                     format!("unaddressed_explanations:{}", opening.unaddressed.len()),
                     opening.unaddressed,
                 )],
+            }
+        })
+        .collect())
+}
+
+fn options_unaddressed(context: &AuditContext<'_>) -> Result<Vec<Detection>, Failure> {
+    let openings = option_openings(context.state, context.case_id);
+    if openings.is_empty() {
+        return Ok(Vec::new());
+    }
+    let steps = finishing_steps(context.state, context.case_id, &context.gaps.gaps);
+    Ok(openings
+        .into_iter()
+        .map(|opening| {
+            let subject = opening.option;
+            let mut facts = Vec::new();
+            if let Some(question) = context.state.current(opening.question) {
+                facts.push(fact(
+                    format!("question:{}", opening.question),
+                    vec![question.reference()],
+                ));
+            }
+            facts.push(fact(
+                format!("failed_criteria:{}", opening.failed_criteria.len()),
+                opening.failed_criteria.clone(),
+            ));
+            if let Some(gap_id) = steps
+                .steps
+                .iter()
+                .filter(|step| step.step == FinishingStepKind::AlternativeOpen)
+                .find(|step| step.subject_refs.first() == Some(&subject))
+                .and_then(|step| step.gap_id.as_ref())
+            {
+                facts.push(fact(format!("frontier_gap:{gap_id}"), vec![]));
+            }
+            Detection {
+                subject_refs: vec![subject],
+                related_refs: opening.failed_criteria,
+                facts,
             }
         })
         .collect())

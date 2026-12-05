@@ -80,6 +80,7 @@ pub const GAP_RULE_TRIGGERS: &[&str] = &[
     "inquiry.confirmatory_plan_unfrozen",
     "observation.invalid_or_missing_source_match",
     "observation.validity_context_missing",
+    "option.unaddressed",
     "question.answer_recorded_but_open",
     "review.stale_read_set",
     "run.outcome_incomplete_or_unknown",

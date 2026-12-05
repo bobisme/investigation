@@ -60,7 +60,7 @@ use crate::{
 /// Version of the audit engine contract and of the built-in check registry.
 /// The exact set of checks that ran is disclosed per response by
 /// `checks_run` and `check_set_digest`.
-pub const CHECK_VERSION: &str = "builtin-blindspot.v2";
+pub const CHECK_VERSION: &str = "builtin-blindspot.v3";
 
 /// The statement every audit carries, whatever it found.
 pub const LIMITS: &str = "Checks cover recorded objects and typed fields only, under the checks listed in checks_run. A result with no identified gap is not proof of completeness: semantic alternatives, unrecorded evidence and problems outside these checks may remain unseen. This audit reads one committed snapshot, writes nothing and records no Review.";

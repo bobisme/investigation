@@ -555,15 +555,21 @@ pub(crate) fn run(
         let _ = writeln!(out, "{}\n", slot("what the case found so far"));
     }
 
+    // The options of an answered choice other than the chosen one, each a
+    // rival under its own label (bn-yni5): one still proposed comes with
+    // the commands that rule it out or keep it.
+    let option_notes = option_lines(state, case, &case_argv, &cite, &text_of);
     // What else we considered: each rival with its state words.
-    if !all_rivals.is_empty() {
+    if !all_rivals.is_empty() || !option_notes.is_empty() {
         let _ = writeln!(out, "## What else we considered\n");
         let _ = writeln!(
             out,
             "{}\n",
-            slot(
+            slot(if option_notes.is_empty() {
                 "each rival in plain words where you first name it, with the case's word for its state (ruled out, open, set aside) and the evidence that decided it; then delete the material block"
-            )
+            } else {
+                "each rival in plain words where you first name it, with the case's word for its state (ruled out, open, set aside) and the evidence that decided it. Name each option by its own label as the case words it (for example \"Option C\"), not only by what a hypothesis says of it; for an option with no disposition, record one first with a command from the material. Then delete the material block"
+            })
         );
         let mut notes = String::new();
         for rival in &all_rivals {
@@ -600,6 +606,7 @@ pub(crate) fn run(
             }
             let _ = writeln!(notes, "{line}");
         }
+        notes.push_str(&option_notes.join(""));
         blocks += 1;
         let _ = writeln!(out, "{}", material(&notes));
     }
@@ -725,6 +732,86 @@ pub(crate) fn run(
         }
     }
     Ok(output)
+}
+
+/// One material line per option of an answered question that no live
+/// Decision selects (bn-yni5), labelled as the case words it, with its
+/// state; a proposed one names the `option dispose` commands that rule it
+/// out (on a criterion a comparison says it fails, when there is one) or
+/// mark it eligible. Options the audience may not see are left out.
+fn option_lines<'r>(
+    state: &'r investigation_core::state::State,
+    case: Id,
+    case_argv: &[String],
+    cite: &dyn Fn(&str) -> Option<&'r Record>,
+    text_of: &dyn Fn(&Record, &str) -> Option<String>,
+) -> Vec<String> {
+    let command = |words: &[&str]| {
+        let mut argv = case_argv.to_vec();
+        argv.extend(words.iter().map(|word| (*word).to_owned()));
+        crate::display_argv(&argv)
+    };
+    let mut lines = Vec::new();
+    for option in investigation_core::finishing::answered_options(state, case) {
+        let id = option.option.id.to_string();
+        let Some(record) = cite(&id) else {
+            continue;
+        };
+        if option.selected {
+            continue;
+        }
+        let label = text_of(record, "description")
+            .map(|label| format!(" \"{label}\""))
+            .unwrap_or_default();
+        let reason = text_of(record, "disposition_reason")
+            .map(|reason| format!(": {reason}"))
+            .unwrap_or_default();
+        let line = match option.lifecycle.as_str() {
+            "proposed" => {
+                let criterion = option
+                    .failed_criteria
+                    .first()
+                    .map_or_else(|| "CRIT_ID".to_owned(), |c| c.id.to_string());
+                format!(
+                    "- Option `{id}`{label}: no disposition recorded, so the case does not say whether it was set aside. Rule it out: `{}`; or mark it eligible and say why (a contender not chosen, or the answer's own choice): `{}`.",
+                    command(&[
+                        "option",
+                        "dispose",
+                        &id,
+                        "--lifecycle",
+                        "ruled_out",
+                        "--criterion",
+                        &criterion,
+                        "--reason",
+                        "TEXT",
+                    ]),
+                    command(&[
+                        "option",
+                        "dispose",
+                        &id,
+                        "--lifecycle",
+                        "eligible",
+                        "--reason",
+                        "TEXT",
+                    ]),
+                )
+            }
+            "ruled_out" => {
+                let on = record.body["criterion_ref"]["id"]
+                    .as_str()
+                    .and_then(cite)
+                    .map(|criterion| format!(" on `{}`", criterion.header.id))
+                    .unwrap_or_default();
+                format!("- Option `{id}`{label}: Ruled out{on}{reason}.")
+            }
+            "eligible" => format!(
+                "- Option `{id}`{label}: Open, eligible and not selected by a decision{reason}."
+            ),
+            other => format!("- Option `{id}`{label}: Set aside ({other}){reason}."),
+        };
+        lines.push(format!("{line}\n"));
+    }
+    lines
 }
 
 /// The lead sentence of an unfinished case's finishing steps in a draft.

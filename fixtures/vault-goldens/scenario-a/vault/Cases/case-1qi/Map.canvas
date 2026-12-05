@@ -1,0 +1,40 @@
+{
+	"nodes":[
+		{"id":"map-legend","type":"file","file":"Cases/case-1qi/Map Legend.md","x":0,"y":-400,"width":400,"height":240},
+		{"id":"map-left-out","type":"file","file":"Cases/case-1qi/Map Left Out.md","x":640,"y":-400,"width":400,"height":240},
+		{"id":"q-1lf","type":"file","file":"Cases/case-1qi/Questions/q-1lf.md","x":0,"y":0,"width":400,"height":240},
+		{"id":"q-2n7","type":"file","file":"Cases/case-1qi/Questions/q-2n7.md","x":0,"y":320,"width":400,"height":240},
+		{"id":"hyp-1de","type":"file","file":"Cases/case-1qi/Hypotheses/hyp-1de.md","x":640,"y":0,"width":400,"height":240},
+		{"id":"hyp-2jm","type":"file","file":"Cases/case-1qi/Hypotheses/hyp-2jm.md","x":640,"y":320,"width":400,"height":240},
+		{"id":"obs-1t2","type":"file","file":"Cases/case-1qi/Observations/obs-1t2.md","x":1920,"y":0,"width":400,"height":240},
+		{"id":"obs-2g8","type":"file","file":"Cases/case-1qi/Observations/obs-2g8.md","x":1920,"y":320,"width":400,"height":240},
+		{"id":"obs-4d8","type":"file","file":"Cases/case-1qi/Observations/obs-4d8.md","x":1920,"y":640,"width":400,"height":240},
+		{"id":"obs-c9t","type":"file","file":"Cases/case-1qi/Observations/obs-c9t.md","x":1920,"y":960,"width":400,"height":240},
+		{"id":"obs-p5o","type":"file","file":"Cases/case-1qi/Observations/obs-p5o.md","x":1920,"y":1280,"width":400,"height":240},
+		{"id":"run-249","type":"file","file":"Cases/case-1qi/Runs/run-249.md","x":2560,"y":0,"width":400,"height":240},
+		{"id":"run-2rx","type":"file","file":"Cases/case-1qi/Runs/run-2rx.md","x":2560,"y":320,"width":400,"height":240},
+		{"id":"run-3e7","type":"file","file":"Cases/case-1qi/Runs/run-3e7.md","x":2560,"y":640,"width":400,"height":240},
+		{"id":"run-3tf","type":"file","file":"Cases/case-1qi/Runs/run-3tf.md","x":2560,"y":960,"width":400,"height":240},
+		{"id":"inq-xv3","type":"file","file":"Cases/case-1qi/Inquiries/inq-xv3.md","x":2560,"y":1280,"width":400,"height":240},
+		{"id":"run-40l","type":"file","file":"Cases/case-1qi/Runs/run-40l.md","x":2560,"y":1600,"width":400,"height":240},
+		{"id":"concl-2vw","type":"file","file":"Cases/case-1qi/Conclusions/concl-2vw.md","x":3200,"y":0,"width":400,"height":240},
+		{"id":"concl-3gx","type":"file","file":"Cases/case-1qi/Conclusions/concl-3gx.md","x":3200,"y":320,"width":400,"height":240}
+	],
+	"edges":[
+		{"id":"hyp-1de--q-2n7","fromNode":"hyp-1de","fromSide":"left","toNode":"q-2n7","toSide":"right","label":"proposed answer to"},
+		{"id":"hyp-2jm--q-2n7","fromNode":"hyp-2jm","fromSide":"left","toNode":"q-2n7","toSide":"right","label":"proposed answer to"},
+		{"id":"obs-2g8--run-2rx","fromNode":"obs-2g8","fromSide":"right","toNode":"run-2rx","toSide":"left","label":"observed in"},
+		{"id":"obs-4d8--run-249","fromNode":"obs-4d8","fromSide":"right","toNode":"run-249","toSide":"left","label":"observed in"},
+		{"id":"obs-c9t--run-3e7","fromNode":"obs-c9t","fromSide":"right","toNode":"run-3e7","toSide":"left","label":"observed in"},
+		{"id":"obs-p5o--run-3tf","fromNode":"obs-p5o","fromSide":"right","toNode":"run-3tf","toSide":"left","label":"observed in"},
+		{"id":"concl-2vw--hyp-1de","fromNode":"concl-2vw","fromSide":"left","toNode":"hyp-1de","toSide":"right","label":"names as cause"},
+		{"id":"concl-2vw--hyp-2jm","fromNode":"concl-2vw","fromSide":"left","toNode":"hyp-2jm","toSide":"right","label":"contradicted by"},
+		{"id":"concl-2vw--obs-1t2","fromNode":"concl-2vw","fromSide":"left","toNode":"obs-1t2","toSide":"right","label":"supported by"},
+		{"id":"concl-2vw--obs-2g8","fromNode":"concl-2vw","fromSide":"left","toNode":"obs-2g8","toSide":"right","label":"supported by"},
+		{"id":"concl-2vw--obs-c9t","fromNode":"concl-2vw","fromSide":"left","toNode":"obs-c9t","toSide":"right","label":"supported by"},
+		{"id":"concl-2vw--obs-p5o","fromNode":"concl-2vw","fromSide":"left","toNode":"obs-p5o","toSide":"right","label":"supported by"},
+		{"id":"concl-3gx--hyp-1de","fromNode":"concl-3gx","fromSide":"left","toNode":"hyp-1de","toSide":"right","label":"names as cause"},
+		{"id":"concl-3gx--hyp-2jm","fromNode":"concl-3gx","fromSide":"left","toNode":"hyp-2jm","toSide":"right","label":"contradicted by"},
+		{"id":"concl-3gx--obs-c9t","fromNode":"concl-3gx","fromSide":"left","toNode":"obs-c9t","toSide":"right","label":"supported by"}
+	]
+}

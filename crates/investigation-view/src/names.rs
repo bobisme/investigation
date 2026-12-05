@@ -58,6 +58,7 @@ pub const WORDED_GAP_RULES: &[&str] = &[
     "inquiry.confirmatory_plan_unfrozen",
     "observation.invalid_or_missing_source_match",
     "observation.validity_context_missing",
+    "option.unaddressed",
     "question.answer_recorded_but_open",
     "review.stale_read_set",
     "run.outcome_incomplete_or_unknown",
@@ -288,6 +289,9 @@ pub(crate) fn plain_gap(c: &Case, g: &Value) -> String {
         ),
         "hypothesis.contradicted_still_live" => format!(
             "Every assessment of the explanation {names} contradicts it, yet it is still open. Rule it out with that evidence."
+        ),
+        "option.unaddressed" => format!(
+            "The option {names} of an answered choice is neither ruled out nor kept as eligible. Rule it out on the criterion it fails, or mark it eligible and say why."
         ),
         "question.answer_recorded_but_open" => format!(
             "The question {} is still open although {} answers it. Resolve it with that answer.",
@@ -801,6 +805,7 @@ pub(crate) fn gap_heading(c: &Case, g: &Value) -> Option<String> {
         }
         "decision.proposed_not_accepted" => format!("Review and accept {}", name(0)),
         "hypothesis.contradicted_still_live" => format!("Rule out {}", name(0)),
+        "option.unaddressed" => format!("Rule out or keep {}", name(0)),
         "question.answer_recorded_but_open" => format!("Resolve {} with its answer", name(0)),
         "comparison.stale_dependency_revision" => match subj.first() {
             Some(s) if c.rec(s).is_some() => {

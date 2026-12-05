@@ -110,7 +110,7 @@ pub fn material_work(state: &State, case_id: Id) -> Vec<RevisionRef> {
 pub fn step_kind(rule_id: &str) -> Option<FinishingStepKind> {
     Some(match rule_id {
         REASONING => FinishingStepKind::ReasoningMissing,
-        RIVALS | CONTRADICTED => FinishingStepKind::AlternativeOpen,
+        RIVALS | CONTRADICTED | OPTIONS => FinishingStepKind::AlternativeOpen,
         NOTHING_WOULD_CHANGE => FinishingStepKind::ChangeConditionMissing,
         "freshness.needs_review" | "conclusion.disputed" => FinishingStepKind::AnswerNeedsReview,
         "decision.accepted_with_unresolved_hard_cell" | HARD_CELL_UNKNOWN | HARD_CELL_MISSING => {
@@ -136,6 +136,8 @@ pub fn finishing_rank(rule_id: &str) -> u8 {
 const REASONING: &str = "conclusion.no_recorded_reasoning";
 const RIVALS: &str = "conclusion.rivals_unaddressed";
 const CONTRADICTED: &str = "hypothesis.contradicted_still_live";
+/// An option of an answered question with no disposition (bn-yni5).
+const OPTIONS: &str = "option.unaddressed";
 const NOTHING_WOULD_CHANGE: &str = "conclusion.nothing_would_change_it";
 const CANDIDATE: &str = "conclusion.candidate_not_in_review";
 const REVIEW_READY: &str = "conclusion.review_ready_not_validated";
@@ -645,6 +647,7 @@ fn command(argv: &[&str], purpose: &str) -> FinishingCommand {
         DISPOSITION,
         OUTCOME,
         REVIEWER,
+        options::CRIT_ID,
     ];
     let mut fill = Vec::new();
     for word in argv {
@@ -1822,6 +1825,15 @@ impl<'a> Case<'a> {
             });
         }
 
+        // 2. Options of an answered question with no disposition (bn-yni5).
+        self.option_steps(
+            &answers
+                .iter()
+                .flat_map(|answer| answer.questions.iter().copied())
+                .collect(),
+            steps,
+        );
+
         // 6. Answers not yet validated or accepted.
         for answer in &answers {
             let record = answer.record;
@@ -2683,5 +2695,8 @@ fn mapped_step(
     }
 }
 
+mod options;
 #[cfg(test)]
 mod tests;
+
+pub use options::{AnsweredOption, answered_options, option_openings};

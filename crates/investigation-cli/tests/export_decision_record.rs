@@ -237,7 +237,7 @@ fn scenario_c_exports_a_conditional_record_with_its_matrix_and_reopen_conditions
     // out-of-date line would only repeat it, so it is left out.
     assert!(
         text.contains(
-            "Proposed, not accepted. Replaces Choice 3 (`dec-1zq`). Needs review: the limit on \
+            "Proposed, not accepted. Replaces Choice 3 (`dec-1si`). Needs review: the limit on \
              recovery time after acknowledged enqueue changed from at most 300 seconds to at \
              most 60 seconds after it was written."
         ),

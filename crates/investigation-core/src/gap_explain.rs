@@ -377,6 +377,20 @@ const RULES: &[RuleSpec] = &[
         persistence: "Stops when the Observation has a measurement_assessment and a known effective validity, or it is retracted. Validity recorded with observation.add is the recorder's own statement and does not stop it.",
     },
     RuleSpec {
+        rule_id: "option.unaddressed",
+        subject_kinds: &[Kind::Option],
+        status: GapStatus::ReadyToAnalyze,
+        condition: "The case is not closed and records an answer: a Conclusion with status candidate, review_ready or validated, or a Decision proposed or accepted. An Option of a Question that a live answer answers (the question of an explanation a Conclusion confirms, the case's only Question, or a Decision's question_ref) has lifecycle proposed and is not the option a live Decision selects. One gap per Option. A finishing rule (ADR 0031, bn-yni5).",
+        inspected_fields: &[
+            "lifecycle and question_ref of the Option",
+            "choice of each live Decision",
+            "the questions each live answer answers",
+            "outcome of each Comparison of the Option, for the criterion its rule-out can cite",
+        ],
+        suggested_operation: Some("option.disposition"),
+        persistence: "Stops when the Option is disposed of (eligible, ruled_out, withdrawn or superseded), a live Decision selects it, no live answer answers its question, or the case closes.",
+    },
+    RuleSpec {
         rule_id: "question.answer_recorded_but_open",
         subject_kinds: &[Kind::Question, Kind::Conclusion, Kind::Decision],
         status: GapStatus::ReadyToAnalyze,

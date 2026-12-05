@@ -3,7 +3,7 @@
   "form": "evaluative",
   "title": "A semantic gap outside rule coverage: a fresh reviewer proposes an alternative no one compared",
   "plan": "notes/plan.md §17.7 drill 4, §8.5, §20.1",
-  "description": "A small queue choice built from the Scenario C recovery trials. Two options meet the hard criterion that no acknowledged job is lost, and the reviewed choice of the database queue is accepted. A second question stays open, so the audit reports only the open question (builtin-blindspot.v2) and the frontier holds only the finishing step that resolves the answered question (ADR 0031). A scripted fresh reviewer proposes an append-only log, an alternative no check could know about. The review records it as a new Option plus a material Objection, cited as a novel gap. The new option's hard cell then appears in next and frontier, the accepted choice reads as disputed, and the clean audit replays unchanged at its own snapshot.",
+  "description": "A small queue choice built from the Scenario C recovery trials. Two options meet the hard criterion that no acknowledged job is lost, and the reviewed choice of the database queue is accepted. A second question stays open, so the audit reports only the open question (builtin-blindspot.v2) and the frontier holds only the finishing step that resolves the answered question (ADR 0031). A scripted fresh reviewer proposes an append-only log, an alternative no check could know about. The review records it as a new Option plus a material Objection, cited as a novel gap. The new option's hard cell and its missing disposition (option.unaddressed, builtin-blindspot.v3) then appear in next and frontier, the accepted choice reads as disputed, and the clean audit replays unchanged at its own snapshot.",
   "base": {
     "init": true,
     "sources": [{"from": "fixtures/development/scenario-c-architecture-choice/baseline/sources/recovery-tests.json", "as": "recovery-tests.json"}]
@@ -199,9 +199,10 @@
     {"surface": "next", "expect": {"contains": [
       {"rule_id": "decision.hard_criterion_cell_missing", "subject": {"$": "rival/id"}},
       {"rule_id": "decision.accepted_with_unresolved_hard_cell", "subject": {"$": "choice/id"}}]}},
-    {"surface": "frontier", "expect": {"count": 2, "contains": [
+    {"surface": "frontier", "expect": {"count": 3, "contains": [
       {"rule_id": "decision.hard_criterion_cell_missing", "subject": {"$": "rival/id"}},
-      {"rule_id": "decision.accepted_with_unresolved_hard_cell", "subject": {"$": "choice/id"}}]}},
+      {"rule_id": "decision.accepted_with_unresolved_hard_cell", "subject": {"$": "choice/id"}},
+      {"rule_id": "option.unaddressed", "subject": {"$": "rival/id"}}]}},
     {"cli": ["--case", {"$": "case/id"}, "show", {"$": "choice/id"}, "--depth", "full"],
      "expect": {
        "/record/header/revision": {"$": "choice/revision"},
@@ -215,6 +216,7 @@
        "check_ids": [
          "criterion.hard_unmeasured",
          "decision.accepted_with_unresolved_hard_cell",
+         "option.unaddressed",
          "promoted.open_material_objection"
        ],
        "findings": [

@@ -157,7 +157,7 @@ a2: assessment add @h2 --relation contradicts --evidence @o3 \\
 fn audit(cwd: &Path) -> Vec<(String, Vec<String>, Vec<String>, String)> {
     let (code, response) = json(cwd, &["gaps", "audit"], None);
     assert_eq!(code, 0, "{response:#}");
-    assert_eq!(response["check_version"], "builtin-blindspot.v2");
+    assert_eq!(response["check_version"], "builtin-blindspot.v3");
     for check in ANSWER_CHECKS {
         assert!(
             response["checks_run"]

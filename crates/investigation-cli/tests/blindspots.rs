@@ -212,7 +212,7 @@ fn audits_are_bounded_deterministic_pinned_and_schema_valid() {
     // A case with nothing relied on yet: no structural gap under the named checks.
     let clean = case.audit(&[]);
     assert_eq!(clean["schema_version"], "inv.audit.v1");
-    assert_eq!(clean["check_version"], "builtin-blindspot.v2");
+    assert_eq!(clean["check_version"], "builtin-blindspot.v3");
     assert_eq!(
         clean["outcome"],
         "no_structural_gap_identified_under_checks"
@@ -243,7 +243,7 @@ fn audits_are_bounded_deterministic_pinned_and_schema_valid() {
     // Text counts the checks; JSON names them (bn-wp1b).
     assert!(
         text.contains(&format!(
-            "No structural gap identified under {} checks (builtin-blindspot.v2).",
+            "No structural gap identified under {} checks (builtin-blindspot.v3).",
             ran.len()
         )),
         "{text}"

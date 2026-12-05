@@ -39,7 +39,11 @@ use crate::{
 /// v6 (bn-2bwy, ADR 0021 addendum): `hypothesis.disposition_needs_review`
 /// reports a rejected or retired hypothesis whose disposition reads
 /// `needs_review`, so `next` and the brief point at the reopening.
-pub const GAP_RULE_VERSION: &str = "slice-gaps.v6";
+/// v7 (bn-yni5, ADR 0031 addendum): the finishing rule `option.unaddressed`
+/// reports an option of an answered question that is still proposed and is
+/// not the one a live decision selects, so the options of a choice are
+/// disposed of as its rivals.
+pub const GAP_RULE_VERSION: &str = "slice-gaps.v7";
 
 /// The finishing rules (bn-2p6n, ADR 0031), in the order of the work:
 /// [`crate::finishing`] derives each step and emits these gaps for the steps
@@ -50,6 +54,7 @@ pub const FINISHING_RULES: &[&str] = &[
     "conclusion.no_recorded_reasoning",
     "conclusion.rivals_unaddressed",
     "hypothesis.contradicted_still_live",
+    "option.unaddressed",
     "conclusion.nothing_would_change_it",
     "conclusion.candidate_not_in_review",
     "conclusion.review_ready_not_validated",

@@ -1,5 +1,5 @@
 ---
-inv_generation: "gen_df850e6d1686cb03d67b3966ca8952082f8df44497488dcdf28dafb531d04189"
+inv_generation: "gen_f79a836a5dced52efea65bc6a1c2fe263509491cd6c78af5272603b1271f3543"
 ---
 # Start Here
 
@@ -14,7 +14,7 @@ This vault is a read-only view of the Investigation workspace that contains it. 
 
 ## Projection health
 
-- Generation: `gen_df850e6d1686cb03d67b3966ca8952082f8df44497488dcdf28dafb531d04189` (the `inv_generation` property of this note)
+- Generation: `gen_f79a836a5dced52efea65bc6a1c2fe263509491cd6c78af5272603b1271f3543` (the `inv_generation` property of this note)
 - State: complete. A render publishes this note after every case note, so the notes it links to reflect the case heads listed below.
 - Drift: none identified when this note was written.
 - Each case note names the case head its exact content was rendered at, in `inv_render_sequence` and `inv_snapshot`. A render rewrites only the notes whose content changed, so a note that later commits left unchanged keeps an older sequence than its case's below. While a render runs, notes can briefly mix generations; once it completes, every note is one that render confirmed.
@@ -41,27 +41,27 @@ Run the commands listed under each case in a terminal, in the workspace folder (
 
 2 cases, in case ID order.
 
-- [[Cases/case-2jz/Overview|Why does the synthetic lookup stall?]]
-  - Case ID: `case-2jz`
-  - Last committed snapshot: sequence 30, head `sha256:61f80497fa3fb7b44fb9ee4e9b16cebcdd08239566251d118032f6a09b1cc05f`
-  - Current answer: [[Cases/case-2jz/Conclusions/concl-14q|Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.]], effective `validated`
+- [[Cases/case-1qi/Overview|Why does the synthetic lookup stall?]]
+  - Case ID: `case-1qi`
+  - Last committed snapshot: sequence 30, head `sha256:1ef20df65c41a5ad9fed1a92eaeafa9c437b971de4e035fb962ccfbfee2fd4d9`
+  - Current answer: [[Cases/case-1qi/Conclusions/concl-2vw|Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.]], effective `validated`
   - Case freshness: `current`
   - Focus: explanation
   - Pending questions (2):
-    - [[Cases/case-2jz/Questions/q-j9f|Which factor explains the connection-hold overshoot in the retained workload?]]: `open`
-    - [[Cases/case-2jz/Questions/q-1jq|Does the scheduler add to the connection hold under a compatible build?]]: `open`
+    - [[Cases/case-1qi/Questions/q-2n7|Which factor explains the connection-hold overshoot in the retained workload?]]: `open`
+    - [[Cases/case-1qi/Questions/q-1lf|Does the scheduler add to the connection hold under a compatible build?]]: `open`
   - Outstanding reviews: none identified
   - Unresolved blindspot reviews (1):
-    - [[Cases/case-2jz/Reviews/rev-36s|Read each audit finding against the validated conclusion's captures and their recorded fields.]]: verdict `gaps_identified`, freshness `current`
+    - [[Cases/case-1qi/Reviews/rev-6h7|Read each audit finding against the validated conclusion's captures and their recorded fields.]]: verdict `gaps_identified`, freshness `current`
   - Retrospectives (1):
-    - [[Cases/case-2jz/Retrospectives/retro-nwx|Retrospective at sequence 29]]: freshness `current`
+    - [[Cases/case-1qi/Retrospectives/retro-254|Retrospective at sequence 29]]: freshness `current`
   - Resume:
-    - `investigation --case case-2jz brief --format json`
-    - `investigation --case case-2jz gaps list --format json`
+    - `investigation --case case-1qi brief --format json`
+    - `investigation --case case-1qi gaps list --format json`
 
-- [[Cases/case-wdz/Overview|Was a matched production sample available?]]
-  - Case ID: `case-wdz`
-  - Last committed snapshot: sequence 2, head `sha256:0c619c1cd17e83168865347a24c31bb71a10433cdc9744326dc94f41fcd09e1b`
+- [[Cases/case-f2s/Overview|Was a matched production sample available?]]
+  - Case ID: `case-f2s`
+  - Last committed snapshot: sequence 2, head `sha256:a86378123edc7c69f06ba74855f07873ebd6b506e65f8c74fce3923a31683720`
   - Current answer: no conclusion or decision recorded yet
   - Case freshness: `current`
   - Focus: research
@@ -70,5 +70,5 @@ Run the commands listed under each case in a terminal, in the workspace folder (
   - Unresolved blindspot reviews: none identified
   - Retrospectives: none identified
   - Resume:
-    - `investigation --case case-wdz brief --format json`
-    - `investigation --case case-wdz gaps list --format json`
+    - `investigation --case case-f2s brief --format json`
+    - `investigation --case case-f2s gaps list --format json`
