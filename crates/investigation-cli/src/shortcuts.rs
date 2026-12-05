@@ -1034,6 +1034,44 @@ pub(crate) fn validity_repair(
     failure
 }
 
+/// `hypothesis add` on a closed case (bn-3n76): refused. It would open a
+/// question the closed case and its report do not answer, so the case is
+/// reopened first, with a reason. A batch line after `case reopen` passes.
+fn closed_case_refusal(
+    store: &Store,
+    state: &investigation_core::state::State,
+    case: Id,
+    batch: Option<&BatchRefs>,
+) -> Result<(), Failure> {
+    let closed = state
+        .current(case)
+        .is_some_and(|record| record.body["lifecycle"] == "closed");
+    if !closed || batch.is_some_and(|batch| batch.reopened.get()) {
+        return Ok(());
+    }
+    let mut argv = vec![investigation_core::PROGRAM_NAME.to_owned()];
+    argv.extend(
+        [
+            "--case",
+            &case.to_string(),
+            "case",
+            "reopen",
+            "--reason",
+            "TEXT",
+        ]
+        .map(str::to_owned),
+    );
+    crate::scope_argv(store.workspace(), &mut argv);
+    let message = format!(
+        "{case} is closed; a new hypothesis would open a question that the closed case and its \
+         report do not answer. Reopen the case first, saying why: {}",
+        crate::display_argv(&argv)
+    );
+    Err(Failure::new(ErrorCode::GateFailed, message)
+        .at("--case")
+        .with_argv(argv))
+}
+
 /// The client reference of a question a shortcut records first, when the
 /// case has none open (bn-3dri): `start` records the case title, not a
 /// question, and an agent's first `hypothesis add` must not stop on that.
@@ -1103,6 +1141,9 @@ pub(crate) fn build_operation_payload(
             operation,
             batch,
         };
+        if operation == "hypothesis.create" {
+            closed_case_refusal(store, state, case, batch)?;
+        }
         if operation == "case.close" && shortcut.values.contains_key("answer") {
             resolve = Some(close_answer(&at)?);
         }
@@ -3215,6 +3256,9 @@ pub(crate) struct BatchRefs {
     pub(crate) committed: BTreeMap<String, Id>,
     /// Whether an earlier line already records the case question.
     pub(crate) question_queued: std::cell::Cell<bool>,
+    /// Whether an earlier line reopens the case (bn-3n76): a later
+    /// `hypothesis add` then writes to an open case.
+    pub(crate) reopened: std::cell::Cell<bool>,
     /// Each committed record an earlier line revises, with the revision it
     /// has after that line (bn-151c): a later line reads it there.
     pub(crate) revised: std::cell::RefCell<BTreeMap<Id, u64>>,

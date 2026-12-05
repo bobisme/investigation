@@ -1886,7 +1886,18 @@ fn a_report_needs_review_when_a_cited_record_changes_and_not_for_unrelated_recor
     assert_eq!(freshness(&shown), "current", "{shown}");
 
     // A new hypothesis, which the report does not cite: the account of the
-    // rivals no longer matches the case (rules version 13).
+    // rivals no longer matches the case (rules version 13). The case is
+    // closed, so it is reopened first (bn-3n76).
+    json_as(
+        cwd,
+        ACTOR,
+        &[
+            "case",
+            "reopen",
+            "--reason",
+            "A cold cache may explain the first trial",
+        ],
+    );
     let added = json_as(
         cwd,
         ACTOR,
@@ -1946,6 +1957,135 @@ fn a_report_needs_review_when_a_cited_record_changes_and_not_for_unrelated_recor
         code, 5,
         "a stale report is not sent to review\n{stdout}\n{stderr}"
     );
+}
+
+/// bn-3n76: on a closed case, `hypothesis add` silently opened a new
+/// question, and the report, which does not name the new hypothesis,
+/// passed. Now `hypothesis add` on a closed case is refused with the
+/// reopen command; after `case reopen` (here in one batch with the add) the
+/// hypothesis lands under a new question, and the check warns that the
+/// answer does not address it until the report names it.
+#[test]
+fn a_closed_case_refuses_a_new_hypothesis_and_the_check_warns_on_one_outside_the_answer() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pkg_cost_case(cwd);
+    let case = &ids["case-2tz"];
+
+    // Refused on the closed case, with the route to reopen it.
+    let (code, stdout, stderr) = run(
+        cwd,
+        &[
+            "--workspace",
+            "casework",
+            "--actor",
+            ACTOR,
+            "hypothesis",
+            "add",
+            "The cache was cold in the first trial",
+        ],
+        None,
+    );
+    assert_eq!(code, 5, "{stdout}\n{stderr}");
+    assert!(
+        stderr.contains(&format!(
+            "{case} is closed; a new hypothesis would open a question"
+        )) && stderr.contains("case reopen --reason TEXT"),
+        "{stderr}"
+    );
+    let (code, stdout, _) = run(
+        cwd,
+        &[
+            "--workspace",
+            "casework",
+            "--actor",
+            ACTOR,
+            "--format",
+            "json",
+            "hypothesis",
+            "add",
+            "The cache was cold in the first trial",
+        ],
+        None,
+    );
+    assert_eq!(code, 5, "{stdout}");
+    let refusal: Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(refusal["error"]["code"], "GATE_FAILED", "{refusal}");
+    let argv: Vec<&str> = refusal["error"]["repair"]["argv"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|part| part.as_str().unwrap())
+        .collect();
+    assert!(
+        argv.ends_with(&["--case", case, "case", "reopen", "--reason", "TEXT"]),
+        "{argv:?}"
+    );
+    let questions = |cwd: &Path| {
+        json_as(cwd, ACTOR, &["question", "list"])
+            .to_string()
+            .matches("\"q-")
+            .count()
+    };
+    let before = questions(cwd);
+
+    // A batch that reopens the case first adds it.
+    let items = batch(
+        cwd,
+        "case reopen --reason 'A cold cache may explain the first trial'\n\
+         cold: hypothesis add 'The cache was cold in the first trial'\n",
+    );
+    let cold = items["cold"].clone();
+    assert!(questions(cwd) > before, "the add opened a new question");
+
+    // The report, a Draft now that the case is open, does not name it:
+    // a warning, not a refusal.
+    write_sample(cwd, "pkg-cost.md", &ids);
+    let text = std::fs::read_to_string(cwd.join("pkg-cost.md"))
+        .unwrap()
+        .replacen("**Final.**", "**Draft.**", 1);
+    std::fs::write(cwd.join("pkg-cost.md"), &text).unwrap();
+    let (code, value) = check_json(cwd, "pkg-cost.md", &[]);
+    assert_eq!(code, 0, "{value}");
+    assert_eq!(value["verdict"], "pass_with_warnings", "{value}");
+    let warnings: Vec<&str> = value["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|warning| warning["warning"].as_str().unwrap())
+        .collect();
+    assert_eq!(warnings.len(), 5, "{warnings:#?}");
+    let outside: Vec<&&str> = warnings
+        .iter()
+        .filter(|warning| warning.starts_with(&format!("{cold} (")))
+        .collect();
+    assert_eq!(outside.len(), 1, "{warnings:#?}");
+    assert!(
+        outside[0]
+            .contains("\"The cache was cold in the first trial\"), a live explanation under q-")
+            && outside[0].contains("is not named. The answer does not address it:"),
+        "{}",
+        outside[0]
+    );
+    // The rival rule of the answered question is unchanged: the two named
+    // rivals are still the only ones asked for.
+    assert_eq!(value["rivals"]["count"], 2, "{value}");
+
+    // Named, the warning goes.
+    std::fs::write(
+        cwd.join("pkg-cost.md"),
+        text.replacen(
+            "## Summary\n",
+            &format!(
+                "## Summary\n\nA later explanation, `{cold}`, is open: the answer does not address it.\n"
+            ),
+            1,
+        ),
+    )
+    .unwrap();
+    let (code, value) = check_json(cwd, "pkg-cost.md", &[]);
+    assert_eq!(code, 0, "{value}");
+    assert_eq!(value["warnings"].as_array().unwrap().len(), 4, "{value}");
 }
 
 /// A review of the report: request-review, an objection, a new submit that
@@ -2467,7 +2607,11 @@ fn the_web_export_shows_the_report_first_and_links_each_cited_record() {
         )),
         "{index}"
     );
-    batch(cwd, "hypothesis add 'The families differ in size'\n");
+    // The case is closed: reopened first (bn-3n76).
+    batch(
+        cwd,
+        "case reopen --reason 'Family size may matter'\nhypothesis add 'The families differ in size'\n",
+    );
     export_web(cwd, "internal", "web-4");
     let index = std::fs::read_to_string(cwd.join("web-4/index.html")).unwrap();
     assert!(index.contains("Needs review:"), "{index}");

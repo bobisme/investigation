@@ -27,7 +27,8 @@
 //! long quote, a quote of an observation that is not valid and active, an
 //! objection or superseded answer left unnamed, a long body, review-status
 //! words in the answer section, one of two sources with the same recorded
-//! origin discounted there). Each problem
+//! origin discounted there, a live hypothesis under another question that
+//! the report does not name). Each problem
 //! names its report line and the fix.
 //!
 //! [`ObservationBasis::quotes`]: investigation_core::evidence::ObservationBasis::quotes
@@ -112,8 +113,9 @@ words in the Summary or Answer (\"provisional\", \"not yet validated\",
 status, and limits go under Limits; there too, a source called
 \"unverified\", \"untraced\", \"secondhand\" or \"relayed\" while the answer
 rests on another source with the same recorded origin: a limit both share is
-one caveat; and an item under Limits that discounts one such source and
-names only it.
+one caveat; an item under Limits that discounts one such source and
+names only it; and a live hypothesis under another question of the case
+that the report does not name, which the answer does not address.
 
 A Draft passes. When the case is not finished, the pass says how many
 finishing steps next still gives. A Draft is right only for the steps you
@@ -2055,11 +2057,23 @@ the block as it is, and delete the block."
         .filter(|(_, record)| visible(record, Field::Identity))
         .map(|(id, record)| (id.clone(), *record))
         .collect();
+    // The questions the cited answers answer, and the explanations their
+    // accounts already name or ask for (bn-3n76).
+    let mut answered_questions: BTreeSet<String> = BTreeSet::new();
+    let mut accounted: BTreeSet<String> = BTreeSet::new();
     for answer in &cited_answers {
         let Some(account) = account_records.account(answer) else {
             continue;
         };
+        answered_questions.extend(account.questions.iter().cloned());
+        accounted.extend(
+            account
+                .confirmed
+                .iter()
+                .map(|explanation| explanation.id.clone()),
+        );
         for rival in rivals(&account, &shown_records) {
+            accounted.insert(rival.id.clone());
             if !all_rivals.iter().any(|known| known.id == rival.id) {
                 all_rivals.push(rival);
             }
@@ -2313,6 +2327,39 @@ To say something else, change the case first (settle the objection, or amend or 
             fix,
             argv: argv_fix,
         });
+    }
+
+    // A live explanation under another question of the case that the
+    // report does not name (bn-3n76): the answer does not address it. A
+    // warning, not a refusal; the rival rule above covers the answered
+    // question. With no answered question known, there is no "other".
+    if !answered_questions.is_empty() {
+        for (id, record) in &shown_records {
+            if record.header.id.kind() != Kind::Hypothesis
+                || accounted.contains(id)
+                || report.cited(id)
+                || !matches!(
+                    record.body["lifecycle"].as_str(),
+                    Some("proposed" | "active")
+                )
+            {
+                continue;
+            }
+            let Some(question) = record.body["question_ref"]["id"].as_str() else {
+                continue;
+            };
+            if answered_questions.contains(question) {
+                continue;
+            }
+            warnings.push(Warning {
+                line: None,
+                message: format!(
+                    "{id} (\"{}\"), a live explanation under {question}, is not named. The answer does not address it: {question} is not the question it answers. Name it and say it is open, or reopen the case and settle it.{}",
+                    short(record.body["statement"].as_str().unwrap_or_default()),
+                    report.bare_note(id)
+                ),
+            });
+        }
     }
 
     // A self-review called independent.

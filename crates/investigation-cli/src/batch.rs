@@ -492,6 +492,9 @@ fn write_part(
                     uses.entry(line.number).or_default().insert(by.to_string());
                 }
             }
+            if operation == "case.reopen" {
+                batch.reopened.set(true);
+            }
             if let Some((id, revision)) = shortcuts::revised_target(operation, &built.payload) {
                 batch.revised.borrow_mut().insert(id, revision);
                 revisers.insert(id, (revision, line.number));
