@@ -1000,6 +1000,7 @@ impl OperationContext<'_> {
                 "Invalid creation in operation handler.",
             )
         };
+        debug_assert_known_fields(kind, &body);
         if self.creation.is_some()
             || !body.is_object()
             || (kind == Kind::Case) != self.case_id.is_none()
@@ -1047,6 +1048,14 @@ impl OperationContext<'_> {
         if old.header.revision.0 != expected.revision {
             return Err(revision_conflict(expected, old.header.revision.0));
         }
+        // bn-317n (ADR 0014 addendum): a newer program wrote a field this
+        // one does not know. Rewriting the record here would drop it or keep
+        // it unweighed, so refuse and name the newer program.
+        let unknown = crate::known_fields::unknown(expected.id.kind(), &old.body);
+        if !unknown.is_empty() {
+            return Err(crate::known_fields::refusal(old, &unknown));
+        }
+        debug_assert_known_fields(expected.id.kind(), &body);
         let next = expected
             .revision
             .checked_add(1)
@@ -1111,6 +1120,20 @@ impl OperationContext<'_> {
     fn push(&mut self, record: Record) {
         self.state.record(record.clone());
         self.images.push(record);
+    }
+}
+
+/// Debug builds: every body this program writes uses only the fields
+/// [`crate::known_fields`] lists, so the test suite keeps that vocabulary
+/// complete (bn-317n). Release builds skip the check.
+fn debug_assert_known_fields(kind: Kind, body: &Value) {
+    if cfg!(debug_assertions) {
+        let unknown = crate::known_fields::unknown(kind, body);
+        assert!(
+            unknown.is_empty(),
+            "this program wrote {} body field(s) {unknown:?} that crate::known_fields does not list; add them there",
+            kind.prefix()
+        );
     }
 }
 

@@ -43,6 +43,7 @@ pub mod human_file;
 pub mod identity;
 pub mod inherited_trust;
 pub mod input;
+pub mod known_fields;
 pub mod lessons;
 pub mod lessons_ops;
 pub mod likelihood;

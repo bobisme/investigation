@@ -24,7 +24,9 @@ Accepted with bn-uoo5, 2026-12-02, by the lead's delegate. Amends §5.4 of the p
 
 **Consequences.**
 
-- Forward compatibility: a binary built before this change refuses a request or a journal that carries `more_quotes` (its types deny unknown fields). As [ADR 0007](0007-v1-schema-freeze.md) says, the v1 rule covers the request contract, not reading newer workspaces with older binaries.
+- Forward compatibility: a binary built before this change refuses a request that carries `more_quotes` (its request types deny unknown fields). As [ADR 0007](0007-v1-schema-freeze.md) says, the v1 rule covers the request contract, not reading newer workspaces with older binaries.
+
+  > **Corrected (bn-317n, 2026-12-04).** This item first said such a binary also refuses a journal that carries `more_quotes`. That was not checked, and it is wrong. A binary built at `82538bdf^` reads the journal: `workspace check`, `show` and `brief` pass, `show` prints only the first passage, and `conclusion add --support` cites the observation. Only `observation correct` is refused, because it decodes the stored observation strictly, and its message reads as damage ("A stored Observation or Artifact record is invalid."). Programs from bn-317n on refuse any new revision of a record with a field they do not know, an unknown key in an observation's `basis` included, and say to use the newer program ([ADR 0014](0014-migration-framework.md), addendum "a record with fields this program does not know"). A workspace at format 2 is refused for writing by every program before both fields.
 - A report on an observation with two ranges cites `pool.log` line 1 and `pool.log` line 4, each with its quote (`crates/investigation-cli/tests/more_quotes.rs`).
 - `--lines 4,7` is still refused, and its repair now says to repeat the flag.
 - `selector.attest` accepts the selector request of any passage. The displayed selector state is the first passage's unless a further passage is weaker.

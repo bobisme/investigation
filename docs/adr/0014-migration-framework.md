@@ -126,4 +126,29 @@ The first real migration is `0002-report-records` (`ReportRecords` in the [migra
 - *New workspaces start at format 2.* `init` writes `{"version": 2, "read_requires": 2, "write_requires": 2}` (`WorkspaceFormat::INITIAL`).
 - *A format-1 workspace stays usable.* It is not `required_before_writes`: every write works as before, and `check` reports `MIGRATION_AVAILABLE`. Only a transaction that writes a report record is refused there (`MIGRATION_REQUIRED`, `GATE_FAILED`, with the `workspace migrate` command), so no report record can reach a workspace an older program may still write.
 - *Checklist step 1 did not apply.* No release has been made, so no last-release workspace exists to keep in `fixtures/historical/`. The migration tests run on synthetic workspaces at format 2, one stripped to format 1 for the real migration, and the framework's test migration is now format 3.
-- bn-317n (an older binary's amend silently drops fields it does not know) is the general problem this format avoids for report records; it is not fixed here.
+- bn-317n (an older binary's amend silently drops fields it does not know) is the general problem this format avoids for report records; the addendum below addresses it for later programs.
+
+## Addendum: a record with fields this program does not know (bn-317n, 2026-12-04)
+
+**Problem.** A newer program may add an optional field to a record body without a format change: `kept_open` on a conclusion (bn-39v3) and `more_quotes` in an observation's basis (ADR 0034) were added this way. A frozen binary built at `82538bdf^`, before both, was run on a workspace that a current binary wrote (its marker stripped to format 1, as a workspace made before format 2 would be):
+
+- `workspace check`, `show` and `brief` all pass. `show` of the observation prints only its first passage, and `show` of the conclusion prints the kept-open rival as "Not addressed".
+- `conclusion amend` succeeds and writes revision 2 without `kept_open`: the amend is rebuilt from the fields the old program knows, so the rival silently returns to unaddressed.
+- `observation correct` is refused, but only because the old observation types deny unknown fields, and the refusal reads as damage ("A stored Observation or Artifact record is invalid."), not as "use a newer program".
+- `conclusion add --support` of that observation succeeds.
+
+So the gap is general: whether an older program drops, keeps or refuses a field it does not know depended on how each operation happened to decode the body.
+
+**Decision: fail closed.** This program refuses to write a new revision of a record whose current body holds a field it does not know (`GATE_FAILED`, message `RECORD_FIELDS_UNKNOWN: ...`, `error.expected.reason` `RECORD_FIELDS_UNKNOWN`, `error.actual` naming the record and the fields). Nothing is written, and the message says to change the record with the newer program. Reads are unchanged. The check sits in the one place every new revision passes through (`OperationContext::update`), so it covers an amend, a correction, a disposition and every other lifecycle change alike. "Knows" means the vocabulary in [`known_fields`](../../crates/investigation-core/src/known_fields.rs): every top-level body field of each kind, and the fields of an observation's `basis`. For the kinds with a reviewed basis it is that basis's substantive and lifecycle fields (`basis_fields`), which `basis_digest` already required to be complete. Debug builds check that every body this program creates or revises uses only that vocabulary, so the test suite keeps it complete; a new body field is added there in the same change.
+
+**Why not carry unknown fields forward.** Carrying a field forward keeps its bytes but not its truth. A field changes what the record claims: `kept_open` decides whether a rival is addressed, and `more_quotes` is part of what an observation quotes. A program that does not know the field cannot check it against the rest of the new revision (an amend that rules out the rival kept open, a correction whose new selector no longer fits the other passages), cannot weigh it in its gates, and would record its own actor as the author of a revision whose content it never understood. It also cannot tell which unknown fields the person meant to drop. A refusal keeps the record exactly as its author wrote it, and costs only an upgrade.
+
+**What this does and does not cover.**
+
+- It protects records written by programs newer than this one. It cannot change what programs already released do with fields from this one or later ones; for them, a field that must not be dropped still needs a format change (below).
+- Nested fields are checked only where listed (an observation's `basis`). A new optional field belongs at the top level of a body, in an object listed in `known_fields`, or in one that this program decodes with unknown fields denied.
+- Creating a record that cites one with unknown fields is not refused: the citation pins a revision, which stays as written. A review of such a record is already refused, because `basis_digest` refuses an unclassified field.
+
+**Format bumps stay the tool for older programs.** For a field that must not reach a program before this one, raise `write_requires` with a migration, as format 2 did for report records. `kept_open` and `more_quotes` predate this decision, and a program before them can still drop `kept_open` on a format-1 workspace. Format 2 (`write_requires` 2) already keeps every program before it from writing a workspace created or migrated since, and every program that lacks either field is before format 2; no further migration is made for them.
+
+**Tests.** CLI [`unknown_fields.rs`](../../crates/investigation-cli/tests/unknown_fields.rs): a conclusion whose creating event is re-encoded with a field this program does not know still checks and shows; `conclusion amend` on it is refused with `RECORD_FIELDS_UNKNOWN`, names the field, and leaves every event file byte-identical. The test fails before this change, where the amend wrote a revision without the field. Core `known_fields` unit tests cover the lookups and the nested `basis` check.
