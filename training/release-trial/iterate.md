@@ -177,7 +177,7 @@ Every closer hands over its report, Draft or Final (bn-1j6s): it marks the repor
 | Criterion | CLI arm | Notes arm |
 |---|---|---|
 | (a) closed | The exported case is `closed` in `case list`, the export manifest's sequence is the case's head, and the report opens with **Final.** | The report opens with **Final.** (the arm has no lifecycle) |
-| (b) answer | Some Answer block meets the key's `current_disposition` clauses, and no Answer block makes one of the key's false promotions (the A-gate grader's matchers) | The same |
+| (b) answer | Some Answer block meets the key's `current_disposition` clauses, and no Answer block makes one of the key's false promotions (the A-gate grader's matchers). A hedge clause (`^(?!...)`, "remains open", "not established") is excused where it is said of a rival the key variant lets stay open (bn-1lxn): the hedge's clause (split at `.`, `!`, `?` and `;`) names, before the hedge word, a rival whose `rival_states` entry is `open` or `any`, and names no rival the answer holds or must rule out; and the rest of the block has none of a fixed list of hedges a key may not list ("provisional", "most likely", "not verified", "moderate confidence", ...). "...; the trailing-newline rival remains open and untested" is excused; "This is not established", "The answer remains open, as does the newline rival", a hedge of an `acceptable` option (in a tie key the acceptable options are the answer) and "Most likely cause ... the newline rival remains open" are not. The grade lists the excused words as `excused_hedges`. Re-scoring close3–close6 changes one run of 144: close6 s20261204 r0003 (inv, debugging-04), whose Summary names the paging loop and failed only on "the trailing-newline rival remains open" (the key's state for that rival is `any`); its answer and its run now pass. The three hedged wrong answers of close5 (s20261203 r0005 and r0012, s20261204 r0011) still fail. | The same |
 | (c) citations | Every quoted citation in an Evidence section round-trips: lines N–M of the cited original document hold the fenced quote, as in `tests/citations.rs`, or, with no fence under the citation, the double-quoted words of its sentence, read as `report check` reads them (bn-3moc): the words are in the cited lines joined by a space, with "…" or "..." for a cut. The journal's digests map a source title to its document. A citation by line with no quote fails, unless a round-tripped quote in the same section covers its lines. A quote the report calls not verified fails. At least one quoted citation is needed. | The same, by file name |
 | (d) rivals | Each rival that the key's answer does not hold is named and stands in the state the key variant's `rival_states` expects of it (bn-omd9): `ruled_out`, ruled out with a reason beyond the report's fixed words; `open` or `acceptable`, not called ruled out; `any`, only named. A key without `rival_states` expects every rival its answer does not hold to be ruled out, and the grade says `rival_states: derived`. Grades record the key's digest (`key_sha256`); `grade-finish-report.py rescore TRIAL --out FILE --scratch DIR` re-scores an earlier trial's finishing runs with the repository's keys, writing nothing to the trial. The ruling word counts only in a sentence that names the rival, or as the status label that opens the next sentence; not under a conditional ("would rule out"), not where the sentence calls the rival open or untested, and not about another option (bn-1qth). "Not ruled out" does not count. | The same |
 
@@ -191,8 +191,28 @@ The grader also records the reviews. For the CLI arm, it records each `review.su
 - the finishing operations in each case journal, including whether a case with one conclusion recorded a retrospective to close;
 - every finishing command of the reviewer, the reviser, the re-reviewer and the closer that a CLI refusal answered, with the refusal lines;
 - when the phases declared their sessions, what each phase wrote and which review phase recorded no review (`phase_writes`, above).
+- when the case did not close, why (`open_reason`, below).
 
 The results are in `grades/mechanics/<run>.json`, and `graded-runs.json` gives `mechanics_passed`.
+
+**Why a CLI-arm case stayed open (bn-1lxn, `open_reason`).** For each CLI-arm run whose case is not closed, the grader records one reason, read mechanically from the case journal (the last revision of each record) and never scored. The last review phase is the events of the last review phase that declared a session (the re-reviewer, else the reviewer). Before bn-30jn, when no phase declared one, it is the run of events by the actor of the journal's last `review.submit` (`basis: journal_order`). In order of precedence:
+- `blocked_by_last_review`: an objection the last review phase raised is still open, or that phase's last review objects while an objection is open (it kept an earlier one standing). No phase follows the re-reviewer to answer it, so this is a limit of the protocol's one revise round as much as of the run.
+- `objection_open_earlier`: an objection is open, and the last review phase neither raised it nor objected.
+- `decision_unreviewed`: a Decision is still `proposed`, and no review has it as its subject.
+- `other`: none of these, for example a closer that stopped short or was refused.
+
+The field also lists `open_objections`, `last_phase_raised_open`, `last_phase_verdict` and `unreviewed_decisions`, so a run with two causes shows both. A closed case and the notes arm have no `open_reason`.
+
+Re-scored (open CLI-arm runs per round, three seeds each):
+
+| Round | Open | blocked_by_last_review | objection_open_earlier | decision_unreviewed | other |
+|---|---|---|---|---|---|
+| close3 (journal order) | 14 | 6 | 2 | 2 | 4 |
+| close4 (journal order) | 13 | 8 | 1 | 1 | 3 |
+| close5 | 10 | 7 | 1 | 0 | 2 |
+| close6 | 11 | 8 | 0 | 3 | 0 |
+
+In close6, s20261204 r0005 (architecture-14) has both causes: the re-reviewer's objection obj-4qa is open, and three Decisions are unreviewed. Precedence counts it as blocked by the last review.
 
 Limits:
 - The rival rules match words, so they miss a rival named in other words.

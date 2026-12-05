@@ -714,6 +714,110 @@ def test_dev_keys():
         sorted(stated))
 
 
+def test_kept_open_hedge():
+    """bn-1lxn: a hedge word said of a rival the key lets stay open does not fail the answer (close6
+    1204 r0003: "...; the trailing-newline rival remains open and untested"); a hedge of the answer
+    still does, and so does one said of a rival the key expects ruled out."""
+    key = json.loads(json.dumps(KEY))
+    key["variants"]["original"]["rival_states"] = ["held", "ruled_out", "any"]
+    answer = ("The UPC-A conversion option strips the leading zero on the nine scanners. The evening sync is "
+              "ruled out; the worn-label misread rival remains open and untested.")
+
+    def graded(text, which=key):
+        return G["grade_answer"](f"# R\n\n**Final.**\n\n## Summary\n\n{text}\n", which["variants"]["original"],
+                                 which, "original")
+    kept = graded(answer)
+    check("a_hedge_of_a_kept_open_rival_is_excused", kept["pass"] and kept["excused_hedges"] == ["remains open"],
+          kept)
+    check("no_key_no_excuse", not G["grade_answer"](f"# R\n\n## Summary\n\n{answer}\n",
+                                                    key["variants"]["original"])["pass"])
+    check("a_rival_the_key_rules_out_is_not_excused", not graded(answer, KEY)["pass"], graded(answer, KEY))
+    hedged = {
+        "answer_hedged_after_a_rival": answer + " The option explanation is not established.",
+        "hedge_before_the_rival": "The UPC-A conversion option strips zeros on the scanners. The answer remains "
+                                  "open, as do worn-label misreads.",
+        "clause_names_the_held_rival": "The UPC-A conversion option strips zeros on the scanners; worn-label "
+                                       "misreads and the conversion option both remain open.",
+        "answer_hedged_in_words_the_key_does_not_list": "Most likely, " + answer[0].lower() + answer[1:],
+    }
+    for name, text in hedged.items():
+        check(f"still_hedged_{name}", not graded(text)["pass"], graded(text))
+    # In a tie key the acceptable options are the answer: a hedge of one is not excused.
+    tie = json.loads(json.dumps(key))
+    tie["variants"]["original"]["rival_states"] = ["held", "ruled_out", "acceptable"]
+    check("a_hedge_of_an_acceptable_rival_is_not_excused", not graded(answer, tie)["pass"], graded(answer, tie))
+    plain = graded("The UPC-A conversion option strips the leading zero on the nine scanners.")
+    check("a_plain_answer_lists_no_excuse", plain["pass"] and "excused_hedges" not in plain, plain)
+
+
+def test_open_reason():
+    """bn-1lxn: why a CLI-arm case stayed open, from its journal: the last review phase's open
+    objection or objecting verdict, an objection left open earlier, a Decision nobody reviewed."""
+    phases = {"reviewer": {"declared": {"session": "reviewer:s0"}},
+              "rereviewer": {"declared": {"session": "rereviewer:s1"}}}
+
+    def record(id_, revision=1, **body):
+        return {"header": {"id": id_, "revision": revision}, "body": body}
+
+    def journal(scratch, name, events):
+        directory = Path(scratch) / name / "state/cases/case-a/events"
+        directory.mkdir(parents=True)
+        for sequence, (session, actor, op, records) in enumerate(events, 1):
+            event = {"sequence": sequence, "actor": actor,
+                     "request": {"input": {"operations": [{"op": op, "payload": {}}]}},
+                     "accepted_operations": {"records": records}}
+            if session:
+                event["session_reads"] = {"session": session}
+            (directory / f"{sequence:012}.json").write_text(json.dumps(event), encoding="utf-8")
+        return Path(scratch) / name
+
+    rev = "agent:reviewer"
+    inv = "agent:investigator"
+    first = [("reviewer:s0", rev, "objection.raise", [record("obj-a", status="open")]),
+             ("reviewer:s0", rev, "review.submit", [record("rev-a", verdict="objects", subject_ref={"id": "c1"})])]
+    with tempfile.TemporaryDirectory() as scratch:
+        cases = {
+            "raised_by_the_last_review": (first + [
+                ("reviser:s2", inv, "objection.resolve", [record("obj-a", 2, status="resolved")]),
+                ("rereviewer:s1", rev, "objection.raise", [record("obj-b", status="open")]),
+                ("rereviewer:s1", rev, "review.submit", [record("rev-b", verdict="objects", subject_ref={"id": "c1"})])],
+                phases, "blocked_by_last_review"),
+            "kept_standing_by_the_last_review": (first + [
+                ("rereviewer:s1", rev, "review.submit", [record("rev-b", verdict="objects", subject_ref={"id": "c1"})])],
+                phases, "blocked_by_last_review"),
+            "left_open_earlier": (first + [
+                ("rereviewer:s1", rev, "review.submit", [record("rev-b", verdict="supports", subject_ref={"id": "c1"})])],
+                phases, "objection_open_earlier"),
+            "decision_unreviewed": ([
+                ("investigator:s9", inv, "decision.propose", [record("dec-a", lifecycle="proposed")]),
+                ("rereviewer:s1", rev, "review.submit", [record("rev-b", verdict="supports", subject_ref={"id": "c1"})])],
+                phases, "decision_unreviewed"),
+            "decision_reviewed": ([
+                ("investigator:s9", inv, "decision.propose", [record("dec-a", lifecycle="proposed")]),
+                ("rereviewer:s1", rev, "review.submit", [record("rev-b", verdict="supports", subject_ref={"id": "dec-a"})])],
+                phases, "other"),
+            # Before bn-30jn no phase declared a session: the last review phase is the run of events by
+            # the actor of the journal's last review.
+            "journal_order": ([(None, rev, "objection.raise", [record("obj-a", status="open")]),
+                               (None, rev, "review.submit", [record("rev-a", verdict="objects")]),
+                               (None, inv, "conclusion.amend", []),
+                               (None, rev, "objection.raise", [record("obj-b", status="open")]),
+                               (None, rev, "review.submit", [record("rev-b", verdict="supports")])],
+                              None, "blocked_by_last_review"),
+        }
+        found = {}
+        for name, (events, declared, expected) in cases.items():
+            found[name] = G["open_reason"](journal(scratch, name, events), declared)
+            check(f"open_reason_{name}", found[name]["reason"] == expected, found[name])
+        check("open_reason_names_what_blocks", found["raised_by_the_last_review"] == {
+            "reason": "blocked_by_last_review", "basis": "sessions", "open_objections": ["obj-b"],
+            "last_phase_raised_open": ["obj-b"], "last_phase_verdict": "objects", "unreviewed_decisions": []}
+            and found["journal_order"]["basis"] == "journal_order"
+            and found["journal_order"]["last_phase_raised_open"] == ["obj-b"], found)
+        check("open_reason_reads_only_the_named_case", G["open_reason"](
+            Path(scratch) / "left_open_earlier", phases, "case-b")["reason"] == "other")
+
+
 # --- With the binary ----------------------------------------------------------------------------
 
 POOL_LOG = """12:00:01 pool: checkout conn-7 for job 41
@@ -1005,6 +1109,13 @@ def test_stub_trial(binary):
         check("finish_phase_writes_flag_empty_review_phases", flagged == {
             ("finish", "inv"): ["rereviewer", "reviewer"], ("finish-solo", "inv"): [],
             ("finish", "notes"): None, ("finish-solo", "notes"): None}, flagged)
+        # bn-1lxn: a CLI-arm case that did not close says why; the stub's phases wrote nothing to the
+        # case, so nothing blocks it but the closer. The notes arm has no case.
+        reasons = {(result["task"], result["arm"]): (result.get("open_reason") or {}).get("reason")
+                   for result in results}
+        check("finish_open_reason_recorded_for_the_cli_arm", reasons == {
+            ("finish", "inv"): "other", ("finish-solo", "inv"): "other",
+            ("finish", "notes"): None, ("finish-solo", "notes"): None}, reasons)
         check("finish_cli_arm_graded_as_written", sorted(result.get("deliverable") for result in results)
               == ["notes", "notes", "written", "written"], [result.get("deliverable") for result in results])
         rows = json.loads((trial / "grades/graded-runs.json").read_text(encoding="utf-8"))
@@ -1067,6 +1178,8 @@ def main():
     args = parser.parse_args()
     test_hand_made()
     test_dev_keys()
+    test_kept_open_hedge()
+    test_open_reason()
     test_counted_runs()
     if args.bin:
         test_binary(os.path.abspath(args.bin))

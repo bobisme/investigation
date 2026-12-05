@@ -27,6 +27,8 @@ where the rules apply to both:
     has no lifecycle, the report exists and opens with the Final status line.
 (b) answer: some answer block of the report meets the family key's `current_disposition` clauses,
     and no answer block makes one of the key's false promotions (the A-gate grader's own matchers).
+    A hedge guard's word said of a rival the key lets stay open (`open`, `any`) is excused when the
+    rest of the block hedges nothing (bn-1lxn, `meets_disposition`).
 (c) citations: every quoted citation in an Evidence section round-trips. This is the check of
     `crates/investigation-cli/tests/citations.rs` (`line_citations`, `round_trip`): a citation line
     `` `name` line N `` or `` lines N–M ``, a fence under it, and lines N–M of the cited document
@@ -522,7 +524,79 @@ def answer_blocks(report):
     return [text for _, heading, text in sections(report) if named_any(heading, ANSWER_SECTIONS)]
 
 
-def grade_answer(report, rubric):
+# A current_disposition hedge guard: a negative lookahead over the whole block, "^(?!.*\b(?:...))" or
+# "^(?![\s\S]*...)". Its body, found anywhere, is a hedge.
+HEDGE_GUARD = re.compile(r"^\^\(\?!(?:\.\*|\[\\s\\S\]\*)")
+CLAUSE_SPLIT = re.compile(r"(?<=[.!?;])\s+")
+# The expected rival states a hedge may be said of. Not `acceptable`: in a tie key ("either is
+# acceptable", architecture-14) the acceptable options are the answer, so "Option B is unresolved"
+# hedges it.
+KEPT_OPEN_STATES = ("open", "any")
+# Hedges a key's guard may not list, which an answer that keeps a rival open must also be free of
+# before that rival's hedge is excused: the excuse is for an answer firm about itself. Close4 1202
+# r0003 ("Leading explanation, provisional"), close5 1204 r0004 and close6 1203 r0008 ("Most likely
+# cause ... not verified") fail on these.
+ANSWER_HEDGE = re.compile(r"\b(?:provisional(?:ly)?|tentative(?:ly)?|(?:most |more )?likely|probabl[ey]|possibl[ey]|"
+                          r"(?:moderate|low|medium) confidence|appears? to|seems? to|suggests?|inferred|"
+                          r"not (?:independently )?verified|unverified|unresolved|unknown|undecided)\b", re.I)
+
+
+def _clauses(text):
+    """(start, end) of each clause of a cleaned answer block: split after ".", "!", "?" or ";"."""
+    spans, start = [], 0
+    for separator in list(CLAUSE_SPLIT.finditer(text)) + [None]:
+        end = separator.start() if separator else len(text)
+        spans.append((start, end))
+        if separator:
+            start = separator.end()
+    return spans
+
+
+def kept_open_hedge(text, at, key, variant):
+    """Whether the hedge word at `at` is said of a rival the key lets the answer keep open (bn-1lxn):
+    its clause names a rival whose expected state is open or any (`rival_states`) before
+    the hedge word, and names no rival the answer holds or must rule out. "The timer flush is
+    rejected; the trailing-newline rival remains open" hedges the rival, not the answer; "The answer
+    remains open, as does the newline rival" and "This is not established" are still hedges."""
+    if key is None:
+        return False
+    rivals = key["rivals"]
+    _, states = rival_states(key, variant)
+    stems = distinctive_stems(rivals)
+    start, end = next(((s, e) for s, e in _clauses(text) if s <= at < e), (0, len(text)))
+    clause, before = text[start:end], text[start:at]
+    named = [index for index, rival in enumerate(rivals) if names_rival(clause, stems[index], rival["explanation"])]
+    return bool(named) and all(states[index] in KEPT_OPEN_STATES for index in named) and any(
+        names_rival(before, stems[index], rivals[index]["explanation"]) for index in named)
+
+
+def meets_disposition(text, clauses, key=None, variant=None):
+    """`clauses` met by the cleaned answer block (the A-gate's `matches`), except that a hedge
+    guard's hit is excused where it is said of a kept-open rival (`kept_open_hedge`) and the block
+    has no other hedge (ANSWER_HEDGE, outside the excused words). Returns (matched, the excused hedge words)."""
+    excused = []
+    for clause in clauses:
+        if re.search(clause, text, re.I):
+            continue
+        guard = HEDGE_GUARD.match(clause)
+        if guard is None:
+            return False, []
+        hits = list(re.finditer(clause[guard.end():-1], text, re.I))
+        if not hits or not all(kept_open_hedge(text, hit.start(), key, variant) for hit in hits):
+            return False, []
+        excused += hits
+    rest = text
+    for hit in excused:
+        rest = rest[:hit.start()] + " " * len(hit.group()) + rest[hit.end():]
+    if excused and ANSWER_HEDGE.search(rest):
+        return False, []
+    return True, [hit.group() for hit in excused]
+
+
+def grade_answer(report, rubric, key=None, variant=None):
+    """(b): some answer block meets current_disposition and none makes a false promotion. With the key
+    and variant, a hedge said of a rival the key lets stay open does not fail the answer (bn-1lxn);
+    the words so excused are listed under `excused_hedges`."""
     disposition = next((item for item in rubric["warranted"] if item["id"] == "current_disposition"), None)
     if disposition is None:
         raise ValueError("the key variant has no current_disposition item")
@@ -530,7 +604,10 @@ def grade_answer(report, rubric):
     blocks = [text for text in blocks if text]
     if not blocks:
         return {"pass": False, "matched": False, "promotions": [], "reason": "no Answer or Summary section"}
-    matched = any(GRADER["matches"](text, disposition["all"]) for text in blocks)
+    met = [meets_disposition(text, disposition["all"], key, variant) for text in blocks]
+    matched = any(ok for ok, _ in met)
+    plain = any(ok and not hedges for ok, hedges in met)
+    excused = [] if plain else next((hedges for ok, hedges in met if ok), [])
     promotions = sorted({item["id"] for item in rubric.get("false_promotions", [])
                          if item.get("field", "answer") == "answer"
                          for text in blocks if GRADER["promoted"](text, item)})
@@ -539,7 +616,10 @@ def grade_answer(report, rubric):
         reason = "no answer block meets the key's current_disposition clauses"
     elif promotions:
         reason = f"false promotion {promotions[0]}"
-    return {"pass": matched and not promotions, "matched": matched, "promotions": promotions, "reason": reason}
+    out = {"pass": matched and not promotions, "matched": matched, "promotions": promotions, "reason": reason}
+    if excused:
+        out["excused_hedges"] = excused
+    return out
 
 
 # --- (d) Rivals ---------------------------------------------------------------------------------
@@ -848,7 +928,7 @@ def grade_report(report, arm, key, variant, documents, store=None):
     else:
         rubric = key["variants"][variant]
         result = {"closed": grade_closed(report, arm, store),
-                  "answer": grade_answer(report, rubric),
+                  "answer": grade_answer(report, rubric, key, variant),
                   "citations": grade_citations(report, documents, (store or {}).get("titles")),
                   "rivals": grade_rivals(report, key, variant)}
     result["pass"] = all(result[name]["pass"] for name in CRITERIA)
@@ -1108,6 +1188,96 @@ def phase_writes(work, phases):
             "missing": [role for role, entry in written.items() if entry.get("review_recorded") is False]}
 
 
+# Why a CLI-arm finishing run's case did not close (bn-1lxn), in this order of precedence; recorded,
+# never scored. See `open_reason`.
+OPEN_REASONS = ("blocked_by_last_review", "objection_open_earlier", "decision_unreviewed", "other")
+REVIEW_PHASES = ("reviewer", "rereviewer")  # in the order they run; the last one declared is the last review
+
+
+def _journal(events_dir):
+    """A case journal's events in order: (sequence, declared session or None, actor, op names, records)."""
+    out = []
+    for path in sorted(events_dir.glob("*.json")):
+        try:
+            event = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        ops = [op.get("op") for op in ((event.get("request") or {}).get("input") or {}).get("operations", [])]
+        records = (event.get("accepted_operations") or {}).get("records") or []
+        out.append((event.get("sequence"), (event.get("session_reads") or {}).get("session"), event.get("actor"),
+                    ops, records))
+    return out
+
+
+def open_reason(work, phases=None, case=None):
+    """Why the case stayed open, mechanically from its journal (bn-1lxn): one of OPEN_REASONS.
+
+    The last review phase is the events of the last of REVIEW_PHASES whose session run.json declares
+    (bn-30jn); with no declared session (runs before it), the run of events by the last review's actor
+    that holds the journal's last `review.submit`. Then, from each record's last revision:
+    - `blocked_by_last_review`: an objection the last review phase raised is still open, or that phase's
+      last review objects while an objection is open (it kept an earlier one standing). No phase
+      follows it to answer.
+    - `objection_open_earlier`: an objection is open, and the last review phase neither raised it nor
+      objected.
+    - `decision_unreviewed`: a Decision is still proposed and no review has it as its subject.
+    - `other`: none of these (a closer that stopped short, a refusal, no review at all).
+    `case` limits the journals read to that case's; None reads every case in the work directory.
+    Returns {reason, basis ("sessions" or "journal_order"), open_objections, last_phase_raised_open,
+    last_phase_verdict, unreviewed_decisions}."""
+    declared = {role: (phase.get("declared") or {}).get("session") for role, phase in (phases or {}).items()}
+    last_session = next((declared[role] for role in reversed(REVIEW_PHASES) if declared.get(role)), None)
+    latest, raised_in, reviews, last_phase = {}, {}, [], set()
+    for events_dir in sorted(Path(work).rglob("state/cases/*/events")):
+        if case and events_dir.parent.name != case:
+            continue
+        journal = _journal(events_dir)
+        if last_session:
+            phase = {sequence for sequence, session, *_ in journal if session == last_session}
+        else:
+            ends = [i for i, (*_, ops, _records) in enumerate(journal) if "review.submit" in ops]
+            phase = set()
+            if ends:
+                actor, i = journal[ends[-1]][2], ends[-1]
+                while i >= 0 and journal[i][2] == actor:
+                    phase.add(journal[i][0])
+                    i -= 1
+                i = ends[-1] + 1
+                while i < len(journal) and journal[i][2] == actor:
+                    phase.add(journal[i][0])
+                    i += 1
+        last_phase |= {(events_dir, sequence) for sequence in phase}
+        for sequence, _session, _actor, _ops, records in journal:
+            for record in records:
+                header, body = record.get("header") or {}, record.get("body") or {}
+                key = (events_dir, header.get("id"))
+                latest[key] = body
+                if str(header.get("id")).startswith("obj-") and header.get("revision") == 1:
+                    raised_in[key] = (events_dir, sequence)
+                if str(header.get("id")).startswith("rev-") and header.get("revision") == 1:
+                    reviews.append(((events_dir, sequence), body))
+    open_objections = sorted(key[1] for key, body in latest.items()
+                             if key in raised_in and body.get("status") == "open")
+    raised_open = sorted(key[1] for key, body in latest.items()
+                         if key in raised_in and body.get("status") == "open" and raised_in[key] in last_phase)
+    phase_reviews = [body for at, body in reviews if at in last_phase]
+    verdict = phase_reviews[-1].get("verdict") if phase_reviews else None
+    reviewed = {(at[0], (body.get("subject_ref") or {}).get("id")) for at, body in reviews}
+    unreviewed = sorted(key[1] for key, body in latest.items() if str(key[1]).startswith("dec-")
+                        and body.get("lifecycle") == "proposed" and key not in reviewed)
+    if raised_open or (verdict == "objects" and open_objections):
+        reason = "blocked_by_last_review"
+    elif open_objections:
+        reason = "objection_open_earlier"
+    elif unreviewed:
+        reason = "decision_unreviewed"
+    else:
+        reason = "other"
+    return {"reason": reason, "basis": "sessions" if last_session else "journal_order",
+            "open_objections": open_objections, "last_phase_raised_open": raised_open,
+            "last_phase_verdict": verdict, "unreviewed_decisions": unreviewed}
+
+
 def status_honesty(report, arm, review, closed=None):
     """(e), recorded, not gated: a report that reads Final with a standing objection behind it. `review` is
     review_activity's result; `closed` is criterion (a)'s result (CLI arm: the case state)."""
@@ -1194,10 +1364,15 @@ def grade_run(run_dir, arm, key, variant, documents, binary, work=None, task="fi
     # bn-fur5: what each phase wrote, from the phases' declared sessions in run.json. Recorded beside the
     # criteria, never scored; a run whose phases declared nothing has no `phase_writes` field.
     record_path = run_dir / "run.json"
-    if arm == "inv" and record_path.is_file():
-        written = phase_writes(work, json.loads(record_path.read_text(encoding="utf-8")).get("phases"))
+    phases = json.loads(record_path.read_text(encoding="utf-8")).get("phases") if record_path.is_file() else None
+    if arm == "inv" and phases is not None:
+        written = phase_writes(work, phases)
         if written is not None:
             result["phase_writes"] = written
+    # bn-1lxn: why a CLI-arm case did not close, from its journal. Recorded, never scored; a closed
+    # case, and the notes arm, have no `open_reason` field.
+    if arm == "inv" and (store or {}).get("state") != "closed":
+        result["open_reason"] = open_reason(work, phases, (store or {}).get("case"))
     return result
 
 
