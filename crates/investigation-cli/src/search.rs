@@ -246,7 +246,21 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         value["under"]["matches_outside"] = json!(outside_scope);
     }
     if verified.is_empty()
-        && let Some(hint) = hint(&args.query, &workspace, scope)
+        && let Some(hint) = hint(&args.query, &workspace, scope).or_else(|| {
+            // One case, no `--under`, nothing found: point at the scoped
+            // search, which ranks a question's records by any word.
+            match (scope, &thread_scope) {
+                (Some(case), None) => under_hint(
+                    &snapshot.cases[&case].state,
+                    &classifiers[&case],
+                    &policy,
+                    &args.query,
+                    &workspace,
+                    case,
+                ),
+                _ => None,
+            }
+        })
     {
         value["hint"] = hint;
     }
@@ -694,6 +708,44 @@ fn lineage(
 
 /// For a search that found nothing: the read that answers a query naming a
 /// record ID or a record kind, which search does not match (bn-1lau).
+/// The hint of an empty search of one case without `--under` (bn-2xmd):
+/// a scoped search ranks a question's records by any of the words instead of
+/// returning nothing. The command is given in full only when the case has one
+/// question the reader may see; with several, it lists them, so the hint never
+/// picks a question for the reader.
+fn under_hint(
+    state: &State,
+    classifier: &Classifier<'_>,
+    policy: &AudiencePolicy,
+    query: &[String],
+    workspace: &[String],
+    case: Id,
+) -> Option<Value> {
+    let questions: Vec<Id> = state
+        .records_of_kind(Kind::Question)
+        .filter(|record| classifier.may_show(record, Field::Title, policy))
+        .map(|record| record.header.id)
+        .collect();
+    let mut argv = workspace.to_vec();
+    argv.extend(["--case".into(), case.to_string()]);
+    let message = match questions.as_slice() {
+        [] => return None,
+        [only] => {
+            argv.push("search".into());
+            argv.extend(query.iter().cloned());
+            argv.extend(["--under".into(), only.to_string()]);
+            format!(
+                "No record has every word. search WORDS --under {only} ranks the records of the case's question, best first, even when none has every word."
+            )
+        }
+        _ => {
+            argv.extend(["question".into(), "list".into()]);
+            "No record has every word. search WORDS --under QUESTION-ID ranks the records of one question, best first, even when none has every word; question list shows the case's questions.".to_owned()
+        }
+    };
+    Some(json!({ "message": message, "argv": argv }))
+}
+
 fn hint(query: &[String], workspace: &[String], scope: Option<Id>) -> Option<Value> {
     let words: Vec<&str> = query
         .iter()

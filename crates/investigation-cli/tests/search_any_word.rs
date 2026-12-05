@@ -377,3 +377,59 @@ fn no_word_in_the_thread_keeps_todays_output() {
         "{out}"
     );
 }
+
+fn hint_argv_tail(found: &Value, n: usize) -> Vec<String> {
+    let argv: Vec<String> = found["hint"]["argv"]
+        .as_array()
+        .expect("hint argv")
+        .iter()
+        .map(|word| word.as_str().unwrap().to_owned())
+        .collect();
+    argv[argv.len() - n..].to_vec()
+}
+
+#[test]
+fn an_empty_case_search_points_at_the_one_question_with_the_full_command() {
+    let (fixture, _cast) = cast();
+    let question = fixture.question.clone();
+    let found = fixture.search(&["clock", "log"]);
+    assert_eq!(found["results"], json!([]));
+    assert!(
+        found["hint"]["message"]
+            .as_str()
+            .unwrap()
+            .contains(&format!("--under {question}")),
+        "{found}"
+    );
+    assert_eq!(
+        hint_argv_tail(&found, 5),
+        ["search", "clock", "log", "--under", question.as_str()]
+    );
+    let out = fixture.text(&["clock", "log"]);
+    assert!(
+        out.contains("\nNo record has every word.")
+            && out.contains(&format!("search clock log --under {question}")),
+        "{out}"
+    );
+}
+
+#[test]
+fn with_several_questions_the_hint_lists_them_and_picks_none() {
+    let (mut fixture, _cast) = cast();
+    fixture.record(json!([{"op":"question.create","payload":
+        {"importance":"normal","wording":"Which disk filled up?"}}]));
+    let found = fixture.search(&["clock", "log"]);
+    let message = found["hint"]["message"].as_str().unwrap();
+    assert!(message.contains("--under QUESTION-ID"), "{message}");
+    assert_eq!(hint_argv_tail(&found, 2), ["question", "list"]);
+}
+
+#[test]
+fn a_scoped_or_cross_case_empty_search_gets_no_under_hint() {
+    let (fixture, _cast) = cast();
+    let question = fixture.question.clone();
+    let scoped = fixture.search(&["zebra", "giraffe", "--under", &question]);
+    assert!(scoped.get("hint").is_none(), "{scoped}");
+    let everywhere = fixture.search(&["zebra", "giraffe", "--all-cases"]);
+    assert!(everywhere.get("hint").is_none(), "{everywhere}");
+}
