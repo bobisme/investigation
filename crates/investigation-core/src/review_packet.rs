@@ -28,6 +28,7 @@ use crate::{
     basis::basis_digest,
     command::RevisionRef,
     identity::{Id, Kind},
+    measurement_ops::{MEASUREMENT_ASSESSMENT_KEY, MeasurementLog, VerificationRequest},
     review_ops::required_read_set,
     state::{Record, State},
     wire::{Digest, ErrorCode, Failure},
@@ -233,6 +234,23 @@ pub struct OmittedRecord {
     pub reason: &'static str,
 }
 
+/// An Artifact that a cited measurement's verification rests on (an
+/// instrument check or a justified equivalent): evidence the reviewer should
+/// be able to open, binary or not. It is listed, not part of the read set.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct VerificationArtifact {
+    /// The measurement (Observation) whose verification cites the Artifact.
+    pub observation_ref: RevisionRef,
+    /// `instrument_check` or `equivalent`.
+    pub verification_kind: &'static str,
+    #[serde(rename = "ref")]
+    pub reference: RevisionRef,
+    /// `included` or `restricted`. A restricted Artifact carries no fields.
+    pub content_state: &'static str,
+    #[schemars(with = "std::collections::BTreeMap<String, Value>")]
+    pub fields: Map<String, Value>,
+}
+
 /// A category of content the packet leaves out.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Omission {
@@ -261,6 +279,11 @@ pub struct ReviewPacket {
     /// Everything else in the subject's dependency closure.
     pub evidence: Vec<PacketRecord>,
     pub omitted_records: Vec<OmittedRecord>,
+    /// Artifacts that the verification of a cited measurement links to, by
+    /// measurement; omitted when there are none. A read command for each is
+    /// added by the CLI (`read`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub verification_artifacts: Vec<VerificationArtifact>,
     pub omissions: Vec<Omission>,
     /// Exact references a review made from this packet cites.
     pub review_basis: PacketReviewBasis,
@@ -303,6 +326,72 @@ fn pack(record: &Record, retained: &[&str], visible: bool) -> PacketRecord {
 fn names_subject(record: &Record, subject: Id) -> bool {
     serde_json::from_value::<RevisionRef>(record.body["subject_ref"].clone())
         .is_ok_and(|reference| reference.id == subject)
+}
+
+/// Artifacts cited by the verification of each judged Observation in
+/// `read_set`, in observation then artifact order, once per pair.
+fn verification_artifacts(
+    state: &State,
+    read_set: &[RevisionRef],
+    visible: &dyn Fn(&Record) -> bool,
+) -> Vec<VerificationArtifact> {
+    let mut found: Vec<VerificationArtifact> = Vec::new();
+    for observation in read_set {
+        if observation.id.kind() != Kind::Observation {
+            continue;
+        }
+        let Some(record) = state.revision(*observation) else {
+            continue;
+        };
+        let Some(log) = record
+            .body
+            .get(MEASUREMENT_ASSESSMENT_KEY)
+            .filter(|log| !log.is_null())
+            .and_then(|log| serde_json::from_value::<MeasurementLog>(log.clone()).ok())
+        else {
+            continue;
+        };
+        for verification in log.judgments.iter().flat_map(|j| &j.verification) {
+            let (kind, refs): (&'static str, Vec<RevisionRef>) = match &verification.request {
+                VerificationRequest::InstrumentCheck { evidence_ref, .. } => {
+                    ("instrument_check", vec![*evidence_ref])
+                }
+                VerificationRequest::Equivalent { evidence_refs, .. } => {
+                    ("equivalent", evidence_refs.clone())
+                }
+                VerificationRequest::Control { .. } => continue,
+            };
+            for reference in refs {
+                if reference.id.kind() != Kind::Artifact
+                    || found.iter().any(|item| {
+                        item.observation_ref == *observation && item.reference == reference
+                    })
+                {
+                    continue;
+                }
+                let Some(artifact) = state.revision(reference) else {
+                    continue;
+                };
+                let packed = pack(artifact, retained_fields(Kind::Artifact), visible(artifact));
+                found.push(VerificationArtifact {
+                    observation_ref: *observation,
+                    verification_kind: kind,
+                    reference,
+                    content_state: packed.content_state,
+                    fields: packed.fields,
+                });
+            }
+        }
+    }
+    found.sort_by_key(|item| {
+        (
+            item.observation_ref.id,
+            item.observation_ref.revision,
+            item.reference.id,
+            item.reference.revision,
+        )
+    });
+    found
 }
 
 /// Build the blinded packet for `subject` from `state`. `visible` says
@@ -380,6 +469,7 @@ pub fn blinded_packet(
         list.sort_by_key(|item| (item.reference.id, item.reference.revision));
     }
     omitted_records.sort_by_key(|item| (item.reference.id, item.reference.revision));
+    let verification_artifacts = verification_artifacts(state, &read_set, visible);
     let subject_packed = pack(subject, subject_fields(kind), visible(subject));
     let omissions: Vec<Omission> = CATEGORIES
         .iter()
@@ -395,6 +485,10 @@ pub fn blinded_packet(
         "criteria": criteria, "evidence": evidence, "omitted_records": omitted_records,
         "omissions": omissions, "review_basis": review_basis,
     });
+    let mut content = content;
+    if !verification_artifacts.is_empty() {
+        content["verification_artifacts"] = json!(verification_artifacts);
+    }
     let bytes = serde_json::to_vec(&content).map_err(|_| integrity())?;
     let packet_digest = format!("sha256:{:x}", Sha256::digest(bytes))
         .parse()
@@ -407,6 +501,7 @@ pub fn blinded_packet(
         criteria,
         evidence,
         omitted_records,
+        verification_artifacts,
         omissions,
         review_basis,
         packet_digest,

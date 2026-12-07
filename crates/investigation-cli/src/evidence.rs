@@ -30,7 +30,7 @@ use crate::source_text;
 use crate::{Global, Output, read_input, receipt_output, with_workspace_repair};
 
 const READ_HELP: &str = "\
-Choose what to print with exactly one of --whole, --lines or --selector-file.
+Choose what to print with exactly one of --whole, --lines, --bytes or --selector-file.
 --whole and --lines need no selector file: they select over the Artifact's
 recorded digest and text, and print each text line after its number
 (  12 | text); the numbers are not part of the source, so quote without them,
@@ -49,8 +49,13 @@ Without --case, in a workspace with several cases, the case is the one that
 holds the ID. A prefix that matches records in several cases is refused with
 CASE_REQUIRED, which names the cases and gives the retry with --case.
 
+A binary Artifact has no text derivative and no lines: --whole reads it when
+it fits one read, else --bytes START:END reads a byte range (END not included),
+bound to the Artifact's recorded digest; --format json returns the bytes as base64.
+
 Examples:
   investigation --workspace ./casework source read <ARTIFACT_ID> --whole
+  investigation --workspace ./casework source read <ARTIFACT_ID> --bytes 0:4096
   investigation --workspace ./casework source read <ARTIFACT_ID> --lines 40-80
   investigation --workspace ./casework source read <ARTIFACT_ID> --selector-file selector.json
 
@@ -61,7 +66,7 @@ pub(crate) enum EvidenceCommand {
     /// Verify and print retained source bytes: the whole text, a line range or a selection.
     #[command(
         after_help = READ_HELP,
-        group(ArgGroup::new("selection").required(true).args(["selector_file", "whole", "lines"])),
+        group(ArgGroup::new("selection").required(true).args(["selector_file", "whole", "lines", "bytes"])),
     )]
     Read {
         /// Source ID (src-…) or Artifact ID (art-…) from a receipt; a unique typed prefix works.
@@ -78,7 +83,34 @@ pub(crate) enum EvidenceCommand {
         /// e.g. 12 or 40-80; each printed line starts with its number.
         #[arg(long, value_name = "N|N-M", value_parser = parse_lines)]
         lines: Option<LineRange>,
+        /// Print bytes START up to END (END not included, 0-based, START:END), at most 32768,
+        /// bound to the Artifact's recorded digest; reads a binary Artifact, which has no lines.
+        /// The bytes come back base64 in --format json.
+        #[arg(long, value_name = "START:END", value_parser = parse_bytes)]
+        bytes: Option<ByteRange>,
     },
+}
+
+/// A half-open, 0-based byte range from `--bytes START:END`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ByteRange {
+    start: u64,
+    end: u64,
+}
+
+fn parse_bytes(value: &str) -> Result<ByteRange, String> {
+    let bad = || {
+        format!(
+            "expected START:END byte offsets with START < END (END not included), e.g. 0:4096, not {value:?}"
+        )
+    };
+    let (start, end) = value.split_once([':', '-']).ok_or_else(bad)?;
+    let start = start.trim().parse().map_err(|_| bad())?;
+    let end = end.trim().parse().map_err(|_| bad())?;
+    if start >= end {
+        return Err(bad());
+    }
+    Ok(ByteRange { start, end })
 }
 
 /// An inclusive, 1-based line range from `--lines N`, `N-M` or `N:M`.
@@ -434,6 +466,7 @@ pub(crate) fn read(
         selector_file,
         whole,
         lines,
+        bytes,
     } = command;
     let case = crate::selection::select_case_for(store, global.case.as_deref(), &artifact)?;
     let replay = store.case(case)?;
@@ -492,6 +525,10 @@ pub(crate) fn read(
             selector
         }
         (None, Some(LineRange { start, end })) => source_text::lines(record, start, end),
+        (None, None) if bytes.is_some() => {
+            let ByteRange { start, end } = bytes.expect("checked");
+            source_text::selector(record, SelectorKind::ByteRange { start, end })
+        }
         (None, None) => {
             debug_assert!(whole, "clap requires one selection flag");
             source_text::selector(record, SelectorKind::Whole)
@@ -530,7 +567,11 @@ pub(crate) fn read(
         Excerpt::JsonValue { value } => {
             serde_json::to_string_pretty(value).expect("selected JSON serializes")
         }
-        Excerpt::Binary { .. } => "Binary content is retained in the workspace.".into(),
+        Excerpt::Binary {
+            start,
+            end,
+            bytes_base64,
+        } => format!("Binary bytes {start}..{end} (END not included), base64:\n{bytes_base64}"),
     };
     // A line or whole read of text prints each line after its number
     // (bn-1bed), so an agent can name lines with --lines; JSON carries the
@@ -742,14 +783,26 @@ fn too_large_for_whole(
     {
         return failure;
     }
-    failure.error.message = format!(
-        "The source holds {size} bytes; one read prints at most {MAX_EXCERPT_BYTES}. Read it in line ranges with --lines START:END."
-    );
+    // Binary content has no lines to read: repair to a digest-bound byte range.
+    let binary = store.text_lines_of(replay, record).is_err();
+    failure.error.message = if binary {
+        format!(
+            "The artifact holds {size} bytes of binary content with no text derivative; one read prints at most {MAX_EXCERPT_BYTES}. Read it in byte ranges with --bytes START:END (END not included; --format json returns the bytes as base64)."
+        )
+    } else {
+        format!(
+            "The source holds {size} bytes; one read prints at most {MAX_EXCERPT_BYTES}. Read it in line ranges with --lines START:END."
+        )
+    };
     failure.error.path = Some("--whole".to_owned());
     failure.error.actual = Some(json!({"size_bytes": size}));
     failure.error.expected = Some(json!({"max_excerpt_bytes": MAX_EXCERPT_BYTES}));
     if let Some(repair) = failure.error.repair.as_mut() {
         repair.schema = None;
+    }
+    if binary {
+        let end = size.min(MAX_EXCERPT_BYTES as u64);
+        return failure.with_argv(source_text::bytes_argv(store, case, record, 0, end));
     }
     match source_text::read_argv(store, replay, case, record) {
         Some(argv) => failure.with_argv(argv),

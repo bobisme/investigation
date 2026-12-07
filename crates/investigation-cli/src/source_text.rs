@@ -253,6 +253,24 @@ pub(crate) fn lines_argv(
     )
 }
 
+/// The `source read --bytes START:END` call for `record`, scoped to the
+/// workspace and case: a digest-bound read of binary bytes, which have no
+/// lines.
+pub(crate) fn bytes_argv(
+    store: &Store,
+    case: Id,
+    record: &Record,
+    start: u64,
+    end: u64,
+) -> Vec<String> {
+    scoped_read(
+        store,
+        case,
+        record,
+        vec!["--bytes".to_owned(), format!("{start}:{end}")],
+    )
+}
+
 fn scoped_read(store: &Store, case: Id, record: &Record, range: Vec<String>) -> Vec<String> {
     let mut argv = vec![
         PROGRAM_NAME.to_owned(),
