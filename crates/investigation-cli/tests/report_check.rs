@@ -256,6 +256,21 @@ const PKG_REVIEW_CAVEATS: [&str; 4] = [
     "The interval treats the six families as exchangeable pairs; the conclusion is that the pair cannot resolve a 6-13% effect, which holds, but it does not show the package had no effect.",
 ];
 
+/// The pkg-cost sample's record IDs and the batch labels that stand for them.
+const PKG_SAMPLE_LABELS: [(&str, &str); 11] = [
+    ("hyp-7p6", "p76"),
+    ("hyp-3f4", "f3h"),
+    ("obs-ies", "ies"),
+    ("obs-3f4", "f34"),
+    ("obs-1bw", "bw1"),
+    ("obs-17k", "k17"),
+    ("obs-1uh", "uh1"),
+    ("obs-c9q", "q9c"),
+    ("obs-1v2", "v21"),
+    ("obs-3m2", "m23"),
+    ("obs-3c2", "c23"),
+];
+
 /// The pkg-cost case: answered, validated by a fresh-context review with
 /// four caveats, closed; `hyp-3f4` stays open and unaddressed.
 fn pkg_cost_case(cwd: &Path) -> BTreeMap<&'static str, String> {
@@ -298,6 +313,35 @@ conclusion request-review @a3
         ),
     );
     let answer = items["a3"].clone();
+    // The caveats quote sample IDs; record them with the fixture's IDs so
+    // `normalized` maps them back, and a generated ID that happens to equal a
+    // quoted sample ID cannot rename it (bn-3dny).
+    let caveats: Vec<String> = PKG_REVIEW_CAVEATS
+        .iter()
+        .map(|caveat| {
+            // One pass over the words, so an inserted ID is never rewritten.
+            let mut out = String::new();
+            let mut rest = *caveat;
+            while !rest.is_empty() {
+                let end = rest
+                    .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
+                    .map_or(rest.len(), |at| {
+                        if at == 0 {
+                            rest.chars().next().map_or(1, char::len_utf8)
+                        } else {
+                            at
+                        }
+                    });
+                let (word, tail) = rest.split_at(end);
+                match PKG_SAMPLE_LABELS.iter().find(|(sample, _)| *sample == word) {
+                    Some((_, label)) => out.push_str(&items[*label]),
+                    None => out.push_str(word),
+                }
+                rest = tail;
+            }
+            out
+        })
+        .collect();
     let mut review = vec![
         "review",
         "submit",
@@ -309,8 +353,8 @@ conclusion request-review @a3
         "--isolation",
         "fresh_context_unblinded",
     ];
-    for caveat in PKG_REVIEW_CAVEATS {
-        review.extend(["--caveat", caveat]);
+    for caveat in &caveats {
+        review.extend(["--caveat", caveat.as_str()]);
     }
     let rev = created(&json_as(cwd, REVIEWER, &review));
     batch(
@@ -324,19 +368,7 @@ case close --outcome answered --answer 'The test cannot tell' --reason 'The spre
         ),
     );
     let mut ids = BTreeMap::from([("case-2tz", case), ("concl-3a4", answer), ("rev-146", rev)]);
-    for (sample, label) in [
-        ("hyp-7p6", "p76"),
-        ("hyp-3f4", "f3h"),
-        ("obs-ies", "ies"),
-        ("obs-3f4", "f34"),
-        ("obs-1bw", "bw1"),
-        ("obs-17k", "k17"),
-        ("obs-1uh", "uh1"),
-        ("obs-c9q", "q9c"),
-        ("obs-1v2", "v21"),
-        ("obs-3m2", "m23"),
-        ("obs-3c2", "c23"),
-    ] {
+    for (sample, label) in PKG_SAMPLE_LABELS {
         ids.insert(sample, items[label].clone());
     }
     ids
