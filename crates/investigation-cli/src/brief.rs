@@ -102,7 +102,9 @@ records, new gaps, retrospectives and stale synopses. To hand off exactly what
 you added, save the snapshot number a brief header prints (every write receipt's
 Handoff line gives it too) and finish with `brief --since SNAPSHOT > FILE`;
 a transaction ID from a receipt starts after that transaction, so it leaves
-that transaction's own records out. A list that exceeds the budget is counted
+that transaction's own records out. `--since 0` is the case before its first
+write, so every record is new; the Handoff line of the write that created the
+case prints it. A list that exceeds the budget is counted
 in omitted, with the argv that reads it whole.
 
 --snapshot SEQUENCE [--head-hash DIGEST] reads the case as known at that head

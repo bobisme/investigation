@@ -771,7 +771,10 @@ pub(crate) fn brief(view: &Value) -> String {
     if view["result"] == "brief_delta" {
         let since = &view["since"];
         out.push(fields([
-            format!("since {}", since["transaction_id"].as_str().unwrap_or("?")),
+            format!(
+                "since {}",
+                since["transaction_id"].as_str().unwrap_or("case start")
+            ),
             since["snapshot"]["sequence"]
                 .as_u64()
                 .map_or_else(String::new, |sequence| format!("snapshot {sequence}")),

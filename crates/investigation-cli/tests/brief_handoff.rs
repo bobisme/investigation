@@ -268,3 +268,51 @@ fn a_later_single_write_names_its_own_snapshot_and_a_dry_run_names_none() {
         "a lookup is not a write: {text}"
     );
 }
+
+/// bn-23rh: the write that creates the case prints `brief --since 0`; the
+/// command exactly as printed must run and list the whole case as new.
+#[test]
+fn the_handoff_a_case_creating_write_prints_runs_and_lists_the_case_as_new() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    run(root, &["init", ".", "--no-vault", "--actor", "agent:t"], 0);
+    let config = root.join("investigation.toml");
+    fs::write(
+        &config,
+        fs::read_to_string(&config)
+            .unwrap()
+            .replace("import_roots = []", "import_roots = [\".\"]"),
+    )
+    .unwrap();
+    fs::write(root.join("a.log"), "line 1\nline 2\n").unwrap();
+    let (text, _) = run(
+        root,
+        &["start", "Why?", "--attach", "a.log", "--actor", "agent:t"],
+        0,
+    );
+    let line = text
+        .lines()
+        .find(|l| l.starts_with("Handoff: `"))
+        .unwrap_or_else(|| panic!("no Handoff line in\n{text}"));
+    let command = line.split('`').nth(1).unwrap();
+    assert!(command.ends_with("brief --since 0"), "{command}");
+    // Run it exactly as printed (the printed paths hold no spaces).
+    let words: Vec<String> = command
+        .split_whitespace()
+        .skip(1)
+        .map(|word| word.trim_matches('\'').to_owned())
+        .collect();
+    let args: Vec<&str> = words.iter().map(String::as_str).collect();
+    let (out, _) = run(root, &args, 0);
+    assert!(out.contains("since case start"), "{out}");
+    assert!(out.contains("\nadded  "), "{out}");
+    let mut json_args = args.clone();
+    json_args.extend(["--format", "json"]);
+    let delta: Value = serde_json::from_str(&run(root, &json_args, 0).0).unwrap();
+    assert_eq!(delta["result"], "brief_delta");
+    assert_eq!(delta["since"]["snapshot"]["sequence"], 0);
+    assert!(delta["since"]["transaction_id"].is_null());
+    let case = delta["case"]["id"].as_str().unwrap();
+    assert!(out.contains(case), "{out}");
+    assert!(delta["added"]["records"].as_u64().unwrap() >= 2, "{delta}");
+}

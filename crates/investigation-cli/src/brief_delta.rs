@@ -35,7 +35,8 @@ const SHOWN_REASONS: usize = 3;
 
 /// The transaction a delta starts after, and the case as known right after it.
 pub(crate) struct Since {
-    transaction_id: Id,
+    /// None for `--since 0`: before the case existed.
+    transaction_id: Option<Id>,
     before: CaseReplay,
 }
 
@@ -47,6 +48,22 @@ pub(crate) fn resolve_since(
     prefix: &[String],
 ) -> Result<Since, Failure> {
     let retry = follow_up(prefix, &["brief"]);
+    // Snapshot 0 is the empty case before its first write: everything in the
+    // case is new. A case-creating write's receipt prints it (bn-23rh).
+    if selector.parse::<u64>() == Ok(0) && !selector.is_empty() {
+        return Ok(Since {
+            transaction_id: None,
+            before: replay.at_snapshot(&Snapshot {
+                sequence: 0,
+                head_hash: replay.state.verified_snapshot(0).cloned().ok_or_else(|| {
+                    Failure::new(
+                        ErrorCode::IntegrityFailure,
+                        "The replay has no verified genesis snapshot.",
+                    )
+                })?,
+            })?,
+        });
+    }
     // A snapshot sequence, the number every brief header and handoff line
     // prints, names the transaction that made it (bn-3qnh).
     if !selector.is_empty() && selector.bytes().all(|byte| byte.is_ascii_digit()) {
@@ -75,7 +92,7 @@ pub(crate) fn resolve_since(
             head_hash: verified.hash.clone(),
         })?;
         return Ok(Since {
-            transaction_id: verified.event.transaction_id,
+            transaction_id: Some(verified.event.transaction_id),
             before,
         });
     }
@@ -114,7 +131,7 @@ pub(crate) fn resolve_since(
         head_hash: verified.hash.clone(),
     })?;
     Ok(Since {
-        transaction_id,
+        transaction_id: Some(transaction_id),
         before,
     })
 }
@@ -521,7 +538,7 @@ pub(crate) fn delta(
         "snapshot":replay.snapshot,
         "level":level.as_str(),
         "historical":inputs.historical.is_some(),
-        "since":{"transaction_id":since.transaction_id,"snapshot":before.snapshot},
+        "since":{"transaction_id":since.transaction_id.map(|id| id.to_string()),"snapshot":before.snapshot},
         "transactions":transactions,
         "changed_records":changed.len(),
         "case":case.map(|record| views::index_entry(record, replay, today, None)),
@@ -556,7 +573,9 @@ pub(crate) fn delta(
         Section::new("stale_synopses", stale_synopses),
         Section::new("no_longer_stale", no_longer_stale),
     ];
-    let since_id = since.transaction_id.to_string();
+    let since_id = since
+        .transaction_id
+        .map_or_else(|| "0".to_owned(), |id| id.to_string());
     fill(output, sections, max_bytes, |bytes| {
         let bytes = bytes.to_string();
         let mut tail = vec![
