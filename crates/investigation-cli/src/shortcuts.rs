@@ -1386,7 +1386,7 @@ pub(crate) fn build_operation_payload(
                             Some(on) => resolve_kind_prefix(on, state, Kind::Case, "/on")
                                 .or_else(|_| resolve_any_subject(on, state))?,
                         };
-                        json!([current_ref(state, subject_id, earlier)])
+                        json!([at.current(subject_id)])
                     }
                 };
                 payload["content"] = json!({"kind":"text","text":value(shortcut,"text")});
@@ -4198,7 +4198,7 @@ impl Refs<'_> {
             .map(|record| record.header.id)
             .collect();
         match open.as_slice() {
-            [only] => Ok(current_ref(self.state, *only, self.earlier)),
+            [only] => Ok(self.current(*only)),
             [] => {
                 let title = self
                     .state

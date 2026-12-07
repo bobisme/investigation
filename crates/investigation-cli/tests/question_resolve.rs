@@ -824,3 +824,54 @@ fn help_lists_the_question_noun_and_its_defaults() {
         assert!(help.contains(expected), "{expected}\n---\n{help}");
     }
 }
+
+/// bn-7u50: a note on a question in the batch that resolves it binds to the
+/// revision the batch has reached at the note's line. After the resolve it
+/// is current; before the resolve it was written about the unresolved
+/// question and stays needs_review (kept on purpose).
+#[test]
+fn a_note_binds_to_the_question_revision_at_its_line_of_the_batch() {
+    // The annotation's effective freshness after the batch.
+    let freshness = |cwd: &Path, receipt: &str| -> String {
+        let note = receipt
+            .split_whitespace()
+            .find(|word| word.starts_with("ann-"))
+            .unwrap()
+            .to_owned();
+        let shown = json_of(cwd, &["show", &note, "--depth", "full"], 0);
+        shown["freshness"]["effective"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{shown}"))
+            .to_owned()
+    };
+
+    let after_dir = tempfile::tempdir().unwrap();
+    let cwd = after_dir.path();
+    let (question, _) = pool_case(cwd);
+    let receipt = batch(
+        cwd,
+        &format!(
+            "\
+question resolve {question} --answer 'The callback wait held conn-7' --evidence @c1
+n1: note add 'Resolved on the pool log alone' --on {question}
+"
+        ),
+        0,
+    );
+    assert_eq!(freshness(cwd, &receipt), "current");
+
+    let before_dir = tempfile::tempdir().unwrap();
+    let cwd = before_dir.path();
+    let (question, _) = pool_case(cwd);
+    let receipt = batch(
+        cwd,
+        &format!(
+            "\
+n1: note add 'Written while the question was open' --on {question}
+question resolve {question} --answer 'The callback wait held conn-7' --evidence @c1
+"
+        ),
+        0,
+    );
+    assert_eq!(freshness(cwd, &receipt), "needs_review");
+}
