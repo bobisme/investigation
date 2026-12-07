@@ -1608,7 +1608,13 @@ fn assessment_body(
 fn assessment_add(payload: AssessmentAdd, ctx: &mut OperationContext<'_>) -> Result<(), Failure> {
     let body = assessment_body(payload, ctx)?;
     let opposite = opposite_assessments(ctx, &body);
+    let cited = crate::observation_revision::refs_of(&body, "evidence_refs");
     let reference = ctx.create(Kind::Assessment, body)?;
+    crate::observation_revision::warn_evidence(
+        ctx,
+        &format!("assessment {}", reference.id),
+        &cited,
+    );
     for (earlier, observations) in opposite {
         ctx.warn(format!(
             "assessment.opposite_relation: {} already records the opposite relation on the same subject from {}; {} now records both. That can be right when the evidence bears both ways on a compound hypothesis. If this one replaces {}, run assessment supersede {} instead.",
@@ -1678,7 +1684,9 @@ fn assessment_supersede(
     }
     successor["supersedes"] = json!(payload.assessment_ref);
     let mut old = record.body.clone();
+    let cited = crate::observation_revision::refs_of(&successor, "evidence_refs");
     let new_ref = ctx.create(Kind::Assessment, successor)?;
+    crate::observation_revision::warn_evidence(ctx, &format!("assessment {}", new_ref.id), &cited);
     crate::evidence_reuse::warn_recorded(ctx, new_ref);
     crate::absence_gate::warn_recorded(ctx, new_ref);
     metadata(

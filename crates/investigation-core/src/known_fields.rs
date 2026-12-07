@@ -203,6 +203,7 @@ fn other_fields(kind: Kind) -> Option<&'static [&'static str]> {
             "observed_at",
             "quality",
             "revision_reason",
+            "revises",
             "run_ref",
             "status",
             "title",

@@ -67,6 +67,7 @@ pub const GAP_RULE_TRIGGERS: &[&str] = &[
     "conclusion.disputed",
     "conclusion.no_recorded_reasoning",
     "conclusion.nothing_would_change_it",
+    "conclusion.rests_on_revised_claim",
     "conclusion.review_ready_not_validated",
     "conclusion.rivals_unaddressed",
     "decision.accepted_with_unresolved_hard_cell",

@@ -58,6 +58,7 @@ pub mod method_pack_ops;
 pub mod next_rank;
 pub mod objection_policy;
 pub mod observation_ops;
+pub mod observation_revision;
 pub mod origin_ops;
 pub mod pack_extensions;
 pub mod pack_policy;

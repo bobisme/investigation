@@ -48,7 +48,11 @@ use crate::{
 /// answer, or for its rival, that a later assessment of the same hypothesis
 /// answered the other way on newer evidence, while the answer does not name
 /// it as a contradiction: is it still current?
-pub const GAP_RULE_VERSION: &str = "slice-gaps.v8";
+/// v9 (bn-dae3, ADR 0037): the finishing rule
+/// `conclusion.rests_on_revised_claim` reports a live answer whose support
+/// cites an observation that a later observation of its source revises,
+/// while the answer neither cites the reviser nor names it in a caveat.
+pub const GAP_RULE_VERSION: &str = "slice-gaps.v9";
 
 /// The finishing rules (bn-2p6n, ADR 0031), in the order of the work:
 /// [`crate::finishing`] derives each step and emits these gaps for the steps
@@ -58,6 +62,7 @@ pub const GAP_RULE_VERSION: &str = "slice-gaps.v8";
 pub const FINISHING_RULES: &[&str] = &[
     "conclusion.no_recorded_reasoning",
     "assessment.answered_later",
+    "conclusion.rests_on_revised_claim",
     "conclusion.rivals_unaddressed",
     "hypothesis.contradicted_still_live",
     "option.unaddressed",

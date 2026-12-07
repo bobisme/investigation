@@ -112,7 +112,7 @@ pub fn material_work(state: &State, case_id: Id) -> Vec<RevisionRef> {
 /// maps; `None` for any other rule.
 pub fn step_kind(rule_id: &str) -> Option<FinishingStepKind> {
     Some(match rule_id {
-        REASONING | answered::ANSWERED => FinishingStepKind::ReasoningMissing,
+        REASONING | answered::ANSWERED | revised::REVISED => FinishingStepKind::ReasoningMissing,
         RIVALS | CONTRADICTED | OPTIONS => FinishingStepKind::AlternativeOpen,
         NOTHING_WOULD_CHANGE => FinishingStepKind::ChangeConditionMissing,
         "freshness.needs_review" | "conclusion.disputed" => FinishingStepKind::AnswerNeedsReview,
@@ -1662,6 +1662,13 @@ impl<'a> Case<'a> {
                 });
             }
 
+            // 1b. Support that cites a claim its source later revised
+            // (ADR 0037). Advice like step 1: it stops once a review
+            // supports the answer.
+            if !supported {
+                self.revised_step(conclusion, steps);
+            }
+
             // 2. Live explanations of its question it does not address. A
             // validated answer is not asked to amend (as for 1 and 3); a
             // contradicted rival is still disposed of on its own (2b).
@@ -2795,6 +2802,7 @@ fn mapped_step(
 
 mod answered;
 mod options;
+mod revised;
 #[cfg(test)]
 mod tests;
 

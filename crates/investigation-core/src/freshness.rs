@@ -610,6 +610,12 @@ pub fn dependency_edges(record: &Record) -> Result<Vec<DependencyEdge>, Failure>
                 ChangeOnly,
             );
             out.push(roots, "claim_origin.dependence.roots", ChangeOnly);
+            // A later passage revising an earlier claim of its source (ADR 0037).
+            out.each(
+                &body["revises"],
+                &[("observation_ref", "revises.observation_ref")],
+                ChangeOnly,
+            )?;
         }
         Kind::Artifact => {
             out.each(

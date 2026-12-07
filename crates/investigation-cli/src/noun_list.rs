@@ -245,6 +245,9 @@ pub(crate) fn run(
         })
         .transpose()?;
     let evidence = (kind == Kind::Hypothesis).then(|| evidence_by_hypothesis(&replay.state));
+    // The later passages that revise an observation (ADR 0037).
+    let revisers = (kind == Kind::Observation)
+        .then(|| investigation_core::observation_revision::reviser_map(&replay.state, case));
     let mut total = 0usize;
     // Records of this kind outside the scope, and those among them tied to no
     // record at all (bn-34a9).
@@ -293,6 +296,28 @@ pub(crate) fn run(
         {
             line.push_str(&format!("  reopened_from {from}"));
             fields.insert("reopened_from".to_owned(), json!(from));
+        }
+        // A revised observation says which later passage revises it, and a
+        // reviser which earlier claims it revises (ADR 0037).
+        if let Some(revisers) = &revisers {
+            let revised_by: Vec<String> = revisers
+                .get(&id)
+                .into_iter()
+                .flatten()
+                .map(|reviser| reviser.reference.id.to_string())
+                .collect();
+            if !revised_by.is_empty() {
+                line.push_str(&format!("  revised_by {}", revised_by.join(",")));
+                fields.insert("revised_by".to_owned(), json!(revised_by));
+            }
+            let revises: Vec<String> = investigation_core::observation_revision::revises_of(record)
+                .iter()
+                .map(|revision| revision.observation_ref.id.to_string())
+                .collect();
+            if !revises.is_empty() {
+                line.push_str(&format!("  revises {}", revises.join(",")));
+                fields.insert("revises".to_owned(), json!(revises));
+            }
         }
         // How the evidence stands on a hypothesis (bn-3jbt).
         if let Some(weighed) = weighed {

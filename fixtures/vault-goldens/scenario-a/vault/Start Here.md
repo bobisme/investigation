@@ -1,5 +1,5 @@
 ---
-inv_generation: "gen_c5984013cca9fb6244bd8b198e55934b62221da47c600dfda21d34a7ead99718"
+inv_generation: "gen_6da9da46d1ea9489c649f7f31bd9088b136336239487c30cf376b5c981382dd8"
 ---
 # Start Here
 
@@ -14,7 +14,7 @@ This vault is a read-only view of the Investigation workspace that contains it. 
 
 ## Projection health
 
-- Generation: `gen_c5984013cca9fb6244bd8b198e55934b62221da47c600dfda21d34a7ead99718` (the `inv_generation` property of this note)
+- Generation: `gen_6da9da46d1ea9489c649f7f31bd9088b136336239487c30cf376b5c981382dd8` (the `inv_generation` property of this note)
 - State: complete. A render publishes this note after every case note, so the notes it links to reflect the case heads listed below.
 - Drift: none identified when this note was written.
 - Each case note names the case head its exact content was rendered at, in `inv_render_sequence` and `inv_snapshot`. A render rewrites only the notes whose content changed, so a note that later commits left unchanged keeps an older sequence than its case's below. While a render runs, notes can briefly mix generations; once it completes, every note is one that render confirmed.
@@ -41,9 +41,9 @@ Run the commands listed under each case in a terminal, in the workspace folder (
 
 2 cases, in case ID order.
 
-- [[Cases/case-gs1/Overview|Was a matched production sample available?]]
-  - Case ID: `case-gs1`
-  - Last committed snapshot: sequence 2, head `sha256:aae82952ae617461844be7477c8ee4d9658651189f2de096e34e5ae0fec8e24b`
+- [[Cases/case-30w/Overview|Was a matched production sample available?]]
+  - Case ID: `case-30w`
+  - Last committed snapshot: sequence 2, head `sha256:415f0c53ab6616de68c5f01a997a760d0da67e8a47473ec82913f17f1c9ceb6c`
   - Current answer: no conclusion or decision recorded yet
   - Case freshness: `current`
   - Focus: research
@@ -52,23 +52,23 @@ Run the commands listed under each case in a terminal, in the workspace folder (
   - Unresolved blindspot reviews: none identified
   - Retrospectives: none identified
   - Resume:
-    - `investigation --case case-gs1 brief --format json`
-    - `investigation --case case-gs1 gaps list --format json`
+    - `investigation --case case-30w brief --format json`
+    - `investigation --case case-30w gaps list --format json`
 
-- [[Cases/case-zrr/Overview|Why does the synthetic lookup stall?]]
-  - Case ID: `case-zrr`
-  - Last committed snapshot: sequence 30, head `sha256:53d1e978b108eb3cb15f85d05b219451ad1770e65862c77f661e6cf39af3854e`
-  - Current answer: [[Cases/case-zrr/Conclusions/concl-ztj|Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.]], effective `validated`
+- [[Cases/case-t18/Overview|Why does the synthetic lookup stall?]]
+  - Case ID: `case-t18`
+  - Last committed snapshot: sequence 30, head `sha256:be77b7f5df599c06e34cf6442abfc8c8a62335f401fea959898c8b1593c667d5`
+  - Current answer: [[Cases/case-t18/Conclusions/concl-3gc|Holding the database connection across the asynchronous wait explains the overshoot in these recorded attempts.]], effective `validated`
   - Case freshness: `current`
   - Focus: explanation
   - Pending questions (2):
-    - [[Cases/case-zrr/Questions/q-1u5|Which factor explains the connection-hold overshoot in the retained workload?]]: `open`
-    - [[Cases/case-zrr/Questions/q-3qw|Does the scheduler add to the connection hold under a compatible build?]]: `open`
+    - [[Cases/case-t18/Questions/q-1ls|Which factor explains the connection-hold overshoot in the retained workload?]]: `open`
+    - [[Cases/case-t18/Questions/q-2xe|Does the scheduler add to the connection hold under a compatible build?]]: `open`
   - Outstanding reviews: none identified
   - Unresolved blindspot reviews (1):
-    - [[Cases/case-zrr/Reviews/rev-u2k|Read each audit finding against the validated conclusion's captures and their recorded fields.]]: verdict `gaps_identified`, freshness `current`
+    - [[Cases/case-t18/Reviews/rev-kko|Read each audit finding against the validated conclusion's captures and their recorded fields.]]: verdict `gaps_identified`, freshness `current`
   - Retrospectives (1):
-    - [[Cases/case-zrr/Retrospectives/retro-24e|Retrospective at sequence 29]]: freshness `current`
+    - [[Cases/case-t18/Retrospectives/retro-2im|Retrospective at sequence 29]]: freshness `current`
   - Resume:
-    - `investigation --case case-zrr brief --format json`
-    - `investigation --case case-zrr gaps list --format json`
+    - `investigation --case case-t18 brief --format json`
+    - `investigation --case case-t18 gaps list --format json`

@@ -963,7 +963,9 @@ fn conclusion_create(
     let body = pin_conclusion(payload, ctx)?;
     let unequal = unequal_discount(ctx.state(), ctx.case_id(), &body);
     let hedged = answer_words(ctx.state(), ctx.case_id(), &body, None);
+    let stored = body.clone();
     let created = ctx.create(Kind::Conclusion, body)?;
+    crate::observation_revision::warn_conclusion(ctx, created.id, &stored);
     warn_unequal(ctx, created.id, unequal);
     warn_answer_words(ctx, created.id, hedged);
     Ok(())
@@ -1138,7 +1140,9 @@ fn conclusion_amend(
         &body,
         Some(payload.conclusion_ref.id),
     );
+    let stored = body.clone();
     ctx.update(payload.conclusion_ref, body)?;
+    crate::observation_revision::warn_conclusion(ctx, payload.conclusion_ref.id, &stored);
     warn_unequal(ctx, payload.conclusion_ref.id, unequal);
     warn_answer_words(ctx, payload.conclusion_ref.id, hedged);
     if !objections.is_empty() {
@@ -2533,8 +2537,13 @@ fn objection_raise(payload: ObjectionRaise, ctx: &mut OperationContext<'_>) -> R
         }
         Knowledge::Unknown => Default::default(),
     };
+    let cited_evidence = match &body.evidence_refs {
+        Knowledge::Known(evidence) => evidence.clone(),
+        Knowledge::Unknown => Vec::new(),
+    };
     let created = ctx.create(Kind::Objection, encode(body)?)?;
     let id = created.id;
+    crate::observation_revision::warn_evidence(ctx, &format!("objection {id}"), &cited_evidence);
     // Optional but prompted (bn-2r83): not a refusal.
     if unsettled {
         ctx.warn(format!(

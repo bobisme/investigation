@@ -880,6 +880,25 @@
         }
       ]
     },
+    "RevisesRequest": {
+      "additionalProperties": false,
+      "description": "One revision link as a request: the earlier Observation and what the\nlater passage changes about its claim (withdraws, corrects, rescopes).",
+      "properties": {
+        "note": {
+          "description": "What the later passage changes (nonblank).",
+          "type": "string"
+        },
+        "observation_ref": {
+          "$ref": "#/$defs/Reference",
+          "description": "The earlier Observation of the same case whose claim this passage revises."
+        }
+      },
+      "required": [
+        "observation_ref",
+        "note"
+      ],
+      "type": "object"
+    },
     "RevisionRef": {
       "additionalProperties": false,
       "description": "An exact revision already issued by the store.",
@@ -1531,6 +1550,13 @@
     "quality": {
       "items": {
         "type": "string"
+      },
+      "type": "array"
+    },
+    "revises": {
+      "description": "Earlier Observations of the same case whose claim this passage of its\nsource revises (ADR 0037). The Observation must quote a source.",
+      "items": {
+        "$ref": "#/$defs/RevisesRequest"
       },
       "type": "array"
     },

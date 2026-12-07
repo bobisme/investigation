@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::{
     catalog::{OperationDescriptor, OperationInfo},
-    command::RevisionRef,
+    command::{Reference, RevisionRef},
     evidence::{
         ArtifactAvailability, ArtifactBody, ArtifactIntegrity, EvidenceKind, MeasurementValidity,
         ObservationAdd, ObservationBasisRequest, ObservationBlocker, ObservationBody,
@@ -34,9 +34,25 @@ pub(crate) const OBSERVATION_METADATA: &[&str] = &[
     "corrects",
     "measurement_assessment",
     "run_ref",
+    REVISES_KEY,
     crate::origin_ops::CLAIM_ORIGIN_KEY,
     GUARDRAIL_KEY,
 ];
+
+/// Observation body key that holds the revision links of a later passage:
+/// `[{observation_ref, note}]` (ADR 0037).
+pub const REVISES_KEY: &str = "revises";
+
+/// One revision link as a request: the earlier Observation and what the
+/// later passage changes about its claim (withdraws, corrects, rescopes).
+#[derive(Clone, Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RevisesRequest {
+    /// The earlier Observation of the same case whose claim this passage revises.
+    observation_ref: Reference,
+    /// What the later passage changes (nonblank).
+    note: String,
+}
 
 /// Observation body key that holds the write-side guardrails a retraction
 /// satisfied, when a pinned pack declares any.
@@ -76,6 +92,10 @@ struct ObservationAddPayload {
     /// See `evidence::ValidityDefault` (bn-h5r7).
     #[serde(default)]
     validity_default: Option<crate::evidence::ValidityDefault>,
+    /// Earlier Observations of the same case whose claim this passage of its
+    /// source revises (ADR 0037). The Observation must quote a source.
+    #[serde(default)]
+    revises: Vec<RevisesRequest>,
 }
 
 impl ObservationAddPayload {
@@ -138,6 +158,10 @@ struct ObservationCorrectPayload {
     /// See `evidence::ValidityDefault` (bn-h5r7).
     #[serde(default)]
     validity_default: Option<crate::evidence::ValidityDefault>,
+    /// Earlier Observations of the same case whose claim this passage of its
+    /// source revises (ADR 0037). The Observation must quote a source.
+    #[serde(default)]
+    revises: Vec<RevisesRequest>,
 }
 
 impl ObservationCorrectPayload {
@@ -313,7 +337,26 @@ fn shape(add: &ObservationAdd) -> Result<(), Failure> {
 fn validate_add(payload: &ObservationAddPayload) -> Result<(), Failure> {
     let add = payload.clone_add();
     shape(&add)?;
+    revises_shape(&payload.revises, &add.basis)?;
     measurement_shape(&add.value, add.measurement.as_ref())
+}
+
+/// A revision link needs a note and a source passage to rest on (ADR 0037).
+fn revises_shape(
+    revises: &[RevisesRequest],
+    basis: &ObservationBasisRequest,
+) -> Result<(), Failure> {
+    for (index, revision) in revises.iter().enumerate() {
+        text(&revision.note, &format!("/revises/{index}/note"))?;
+    }
+    if !revises.is_empty() && matches!(basis, ObservationBasisRequest::Assertion { .. }) {
+        return Err(invalid(
+            "/basis",
+            "An observation that revises another quotes the source passage that revises it: \
+             give --source with --lines or --quote. An assertion is not a source's own later word.",
+        ));
+    }
+    Ok(())
 }
 
 fn validate_correct(payload: &ObservationCorrectPayload) -> Result<(), Failure> {
@@ -331,6 +374,7 @@ fn validate_correct(payload: &ObservationCorrectPayload) -> Result<(), Failure> 
         measurement: payload.measurement.clone(),
         validity_default: payload.validity_default,
     })?;
+    revises_shape(&payload.revises, &payload.basis)?;
     measurement_shape(&payload.value, payload.measurement.as_ref())
 }
 
@@ -390,11 +434,17 @@ fn blocker_failure(blocker: ObservationBlocker) -> Failure {
     invalid(path, blocker.message())
 }
 
-fn add(payload: ObservationAddPayload, context: &mut OperationContext<'_>) -> Result<(), Failure> {
+fn add(
+    mut payload: ObservationAddPayload,
+    context: &mut OperationContext<'_>,
+) -> Result<(), Failure> {
+    let requested = std::mem::take(&mut payload.revises);
     let (add, run_ref) = payload.into_parts();
     let run_ref = resolve_run(context, run_ref)?;
+    let revises = resolve_revises(context, requested, None)?;
     let body = accepted_body(add, context)?;
     let body = with_metadata(body, Some("active"), run_ref, None, None)?;
+    let body = with_revises(body, revises)?;
     let created = context.create(Kind::Observation, body)?;
     crate::measurement_flags::warn_recorded(context, created);
     warn_recorded_validity(context, created);
@@ -402,9 +452,10 @@ fn add(payload: ObservationAddPayload, context: &mut OperationContext<'_>) -> Re
 }
 
 fn correct(
-    payload: ObservationCorrectPayload,
+    mut payload: ObservationCorrectPayload,
     context: &mut OperationContext<'_>,
 ) -> Result<(), Failure> {
+    let requested = std::mem::take(&mut payload.revises);
     let (reference, revision_reason, add, supplied_run_ref) = payload.into_parts();
     let old_record = current_observation(context, reference)?;
     if old_record.body.get("status").and_then(Value::as_str) == Some("retracted") {
@@ -416,6 +467,18 @@ fn correct(
     let old_body: ObservationBody = decode(&old_record.body, OBSERVATION_METADATA)?;
     let old_run_ref = optional_run_ref(&old_record.body)?;
     let run_ref = resolve_run(context, supplied_run_ref.or(old_run_ref))?;
+    // A correction that names no revision keeps the links of the revision it
+    // corrects; naming some replaces them (ADR 0037).
+    let revises = if requested.is_empty() {
+        old_record
+            .body
+            .get(REVISES_KEY)
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+    } else {
+        resolve_revises(context, requested, Some(reference.id))?
+    };
     let body = accepted_body(add, context)?;
     let body = with_metadata(
         body,
@@ -424,6 +487,7 @@ fn correct(
         Some(revision_reason),
         Some(reference),
     )?;
+    let body = with_revises(body, revises)?;
     // Decode the previous body before update so malformed history is never
     // replaced by a fresh valid image.
     let _ = old_body;
@@ -497,6 +561,63 @@ fn current_observation<'a>(
         return Err(failure);
     }
     Ok(record)
+}
+
+/// Resolve and pin each revision link: an Observation of this case that is
+/// not the one being written and is not retracted, named once (ADR 0037).
+fn resolve_revises(
+    context: &OperationContext<'_>,
+    requested: Vec<RevisesRequest>,
+    own: Option<crate::identity::Id>,
+) -> Result<Vec<Value>, Failure> {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut links = Vec::new();
+    for (index, revision) in requested.into_iter().enumerate() {
+        let path = format!("/revises/{index}/observation_ref");
+        let pinned = context.resolve(&revision.observation_ref, Kind::Observation, &path)?;
+        if Some(pinned.id) == own {
+            return Err(invalid(
+                &path,
+                "An observation cannot revise itself; name the earlier observation whose claim this passage revises.",
+            ));
+        }
+        if !seen.insert(pinned.id) {
+            return Err(invalid(
+                &path,
+                format!(
+                    "{} is named twice; name each revised observation once.",
+                    pinned.id
+                ),
+            ));
+        }
+        let current = context.current(pinned.id).ok_or_else(|| {
+            Failure::new(
+                ErrorCode::UnknownReference,
+                "The Observation is absent from this case.",
+            )
+            .at(&path)
+        })?;
+        if current.body.get("status").and_then(Value::as_str) == Some("retracted") {
+            return Err(gate(
+                &path,
+                format!(
+                    "{} is retracted, so it is out of evidentiary use and a later passage has nothing to revise. Revise the observation that replaced it, or record the passage without a link.",
+                    pinned.id
+                ),
+            ));
+        }
+        links.push(json!({"observation_ref": pinned, "note": revision.note}));
+    }
+    Ok(links)
+}
+
+fn with_revises(mut body: Value, revises: Vec<Value>) -> Result<Value, Failure> {
+    if !revises.is_empty() {
+        body.as_object_mut()
+            .ok_or_else(integrity)?
+            .insert(REVISES_KEY.into(), Value::Array(revises));
+    }
+    Ok(body)
 }
 
 fn optional_run_ref(body: &Value) -> Result<Option<RevisionRef>, Failure> {

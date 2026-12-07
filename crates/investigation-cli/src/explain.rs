@@ -227,6 +227,24 @@ fn reverse_index(state: &State, case: Id) -> BTreeMap<Id, Vec<Link>> {
             continue;
         }
         let body = &record.body;
+        // A later passage that revises an earlier claim of its source is
+        // read from the earlier observation too (ADR 0037).
+        if record.header.id.kind() == Kind::Observation {
+            for revised in investigation_core::observation_revision::revises_of(record) {
+                index.entry(revised.observation_ref.id).or_default().push((
+                    record.header.acceptance_sequence,
+                    Link {
+                        field: "revised_by",
+                        direction: Direction::CitedBy,
+                        target: record.reference(),
+                        justification: false,
+                        priority: 1,
+                        walk: true,
+                    },
+                ));
+            }
+            continue;
+        }
         let (field, priority) = match record.header.id.kind() {
             Kind::Assessment => (
                 "assessed_by",
@@ -664,6 +682,10 @@ impl Context<'_> {
         self.kind_fields(record, &mut out);
         if let Some((key, origins)) = views::origin_projection(self.replay, record) {
             out.insert(key.into(), origins);
+        }
+        for (key, links) in views::revision_projection(self.store, self.replay, self.today, record)
+        {
+            out.insert(key.into(), links);
         }
         out.insert("open_objections".into(), self.open_objections(record));
         let (quoted, omitted) = quoted(record);

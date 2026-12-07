@@ -498,6 +498,27 @@ pub(crate) fn project_record(
         bounded_freshness(effective.freshness.as_ref(), depth),
     );
     out.insert("depth".into(), json!(depth.as_str()));
+    // A revised observation names its reviser, and a reviser what it revises
+    // (ADR 0037): compact links, so a brief and its delta never list a claim
+    // without the later passage that revises it. `show` adds the sources.
+    if record.header.id.kind() == Kind::Observation {
+        use investigation_core::observation_revision as links;
+        let revised_by: Vec<Value> =
+            links::revisers(&replay.state, record.header.case_id, record.header.id)
+                .iter()
+                .map(|reviser| json!({"observation": reviser.reference.id, "note": reviser.note}))
+                .collect();
+        if !revised_by.is_empty() {
+            out.insert("revised_by".into(), json!(revised_by));
+        }
+        let revises: Vec<Value> = links::revises_of(record)
+            .iter()
+            .map(|revision| json!({"observation": revision.observation_ref.id, "note": revision.note}))
+            .collect();
+        if !revises.is_empty() {
+            out.insert("revises".into(), json!(revises));
+        }
+    }
     out.insert(
         "effective_status".into(),
         effective
@@ -1552,6 +1573,8 @@ const INDEX_FIELDS: &[&str] = &[
     "omitted_evidence_refs",
     "evidentiary_use",
     "current_evidentiary_use",
+    "revised_by",
+    "revises",
 ];
 
 /// A compact index entry for a record: its identity, effective state, caveat,
@@ -1719,6 +1742,60 @@ pub fn origin_projection(replay: &CaseReplay, record: &Record) -> Option<(&'stat
         }
         _ => None,
     }
+}
+
+/// The revision links of an Observation for `show` and `explain` (ADR 0037):
+/// `revises`, the earlier observations a later passage of its source revises,
+/// and `revised_by`, the later ones that revise this one, each with its note
+/// (authored data) and where its quote sits in the source. Only for a current
+/// Observation; absent when there is no link on that side.
+pub fn revision_projection(
+    store: &Store,
+    replay: &CaseReplay,
+    today: Option<&State>,
+    record: &Record,
+) -> Vec<(&'static str, Value)> {
+    use investigation_core::observation_revision as links;
+    if record.header.id.kind() != Kind::Observation {
+        return Vec::new();
+    }
+    let state = &replay.state;
+    let entry = |reference: RevisionRef, note: &str| -> Value {
+        let target = state.current(reference.id);
+        let mut item = json!({
+            "observation": reference.id,
+            "revision": target.map_or(reference.revision, |t| t.reference().revision),
+            "note": note,
+            "content_trust": "authored_data",
+        });
+        if let Some(target) = target {
+            item["title"] = json!(record_title(target));
+            if target.body["status"] == "retracted" {
+                item["retracted"] = json!(true);
+            }
+            if let Some(citation) = crate::citation::of_record(store, state, today, target).first()
+            {
+                item["cite"] = json!(citation.cite(investigation_render::citation::Style::Text));
+            }
+        }
+        item
+    };
+    let mut out = Vec::new();
+    let revises: Vec<Value> = links::revises_of(record)
+        .iter()
+        .map(|revision| entry(revision.observation_ref, &revision.note))
+        .collect();
+    if !revises.is_empty() {
+        out.push(("revises", json!(revises)));
+    }
+    let revised_by: Vec<Value> = links::revisers(state, record.header.case_id, record.header.id)
+        .iter()
+        .map(|reviser| entry(reviser.reference, &reviser.note))
+        .collect();
+    if !revised_by.is_empty() {
+        out.push(("revised_by", json!(revised_by)));
+    }
+    out
 }
 
 /// A refusal for a prefix that matches several records: the message lists

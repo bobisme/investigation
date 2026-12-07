@@ -216,6 +216,18 @@ const RULES: &[RuleSpec] = &[
         persistence: "Stops when the Conclusion or an explanation it confirms records what would change it, or the Conclusion is no longer live.",
     },
     RuleSpec {
+        rule_id: "conclusion.rests_on_revised_claim",
+        subject_kinds: &[Kind::Conclusion],
+        status: GapStatus::ReadyToAnalyze,
+        condition: "The case is not closed and records a live Conclusion (candidate or review_ready, not yet supported by a current review). Its support_refs cite an Observation that another current, unretracted Observation of the same case revises (a `revises` link), and the Conclusion neither cites the reviser in support_refs or contradiction_refs nor names the reviser's ID in a caveat. One gap per Conclusion. No text is read beyond the caveat's use of the reviser's ID, and the link does not say which passage is right: both stay evidence of what the source said. A finishing rule (ADR 0037, bn-dae3).",
+        inspected_fields: &[
+            "support_refs, contradiction_refs and caveats of the Conclusion",
+            "the revises links (observation_ref) and status of each Observation of the case",
+        ],
+        suggested_operation: Some("conclusion.amend"),
+        persistence: "Stops when the Conclusion cites the reviser, a caveat names the reviser's ID, the Conclusion no longer cites the revised Observation, the reviser is retracted, a current review supports the Conclusion, the Conclusion is no longer live, or the case closes.",
+    },
+    RuleSpec {
         rule_id: "conclusion.review_ready_not_validated",
         subject_kinds: &[Kind::Conclusion],
         status: GapStatus::ReadyToAnalyze,

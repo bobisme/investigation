@@ -1848,6 +1848,7 @@ impl<'n, 'a> Views<'n, 'a> {
         for (key, words) in [
             ("source_assessment", "source judged"),
             ("claim_origin", "claim origin traced"),
+            ("revises", "revises an earlier claim of its source"),
             ("withdrawals", "withdrawal recorded"),
         ] {
             if changed(key) {

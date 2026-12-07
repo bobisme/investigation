@@ -1212,6 +1212,14 @@ pub(crate) fn show_pinned(
         && at.is_none()
         && let Some(record) = record
     {
+        for (key, links) in views::revision_projection(store, replay, today, record) {
+            view[key] = links;
+        }
+    }
+    if view["content_state"] != "restricted"
+        && at.is_none()
+        && let Some(record) = record
+    {
         synopsis::show_fields(
             &mut view,
             &replay.state,

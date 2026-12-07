@@ -667,6 +667,10 @@ pub(crate) const FIELD_PHRASE: &[(&str, &str)] = &[
     ("subject_ref", "is about it"),
     ("subject_refs", "is about it"),
     ("run_ref", "came from this test"),
+    (
+        "revises.observation_ref",
+        "was revised by a later passage of its source",
+    ),
     ("materials_examined", "examined it"),
     ("rival_refs", "names it as a rival"),
     ("alternative_to", "is an alternative to it"),

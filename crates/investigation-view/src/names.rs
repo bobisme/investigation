@@ -32,6 +32,7 @@ pub(crate) fn subjects(g: &Value) -> Vec<String> {
 /// a CLI test fails when the product emits a rule missing here.
 pub const WORDED_GAP_RULES: &[&str] = &[
     "assessment.answered_later",
+    "conclusion.rests_on_revised_claim",
     "artifact.repeated_identical_bytes",
     "case.blockers_unchanged",
     "case.collection_without_consequence",
@@ -269,6 +270,10 @@ pub(crate) fn plain_gap(c: &Case, g: &Value) -> String {
         "assessment.answered_later" => format!(
             "The assessment {} weighs against the answer {}, and a later assessment weighs newer evidence the other way. Is it still current? Supersede it if it no longer stands, or name its evidence against the answer.",
             names_of(c, &subj, &["assess-"]),
+            names_of(c, &subj, &["concl-"])
+        ),
+        "conclusion.rests_on_revised_claim" => format!(
+            "The conclusion {} rests on an observation that a later passage of its source revises. Cite the revising observation, or say in a caveat that names it why the earlier claim still holds.",
             names_of(c, &subj, &["concl-"])
         ),
         "conclusion.no_recorded_reasoning" => format!(
@@ -796,6 +801,9 @@ pub(crate) fn gap_heading(c: &Case, g: &Value) -> Option<String> {
         }
         "case.answered_not_closed" => "Close the answered case".into(),
         "assessment.answered_later" => format!("Ask whether {} still stands", name(0)),
+        "conclusion.rests_on_revised_claim" => {
+            format!("Meet the later passage {} rests on", name(0))
+        }
         "conclusion.no_recorded_reasoning" => {
             format!(
                 "Record the reasoning behind {}",

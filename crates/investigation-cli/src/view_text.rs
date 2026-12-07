@@ -86,6 +86,8 @@ const HANDLED: &[&str] = &[
     "lineage",
     "citation",
     "more_citations",
+    "revised_by",
+    "revises",
 ];
 
 fn text(value: &Value) -> Option<&str> {
@@ -437,6 +439,23 @@ fn details(item: &Value, out: &mut Vec<String>, skip: &[&str]) {
             && Some(value) != strongest
         {
             line(out, quoted("caveat", AUTHORED_DATA, value));
+        }
+    }
+    // The later passage that revises this claim, and the claims a passage
+    // revises (ADR 0037); `show` has the sources.
+    for (key, label) in [("revised_by", "revised by"), ("revises", "revises")] {
+        for link in item[key].as_array().into_iter().flatten() {
+            let mut body = format!("{label} {}", link["observation"].as_str().unwrap_or("?"));
+            if let Some(cite) = link["cite"].as_str() {
+                body.push_str(&format!("  {cite}"));
+            }
+            if link["retracted"] == true {
+                body.push_str("  (retracted)");
+            }
+            if let Some(note) = link["note"].as_str() {
+                body.push_str(&format!("  {}", quoted("note", AUTHORED_DATA, note)));
+            }
+            line(out, body);
         }
     }
     for limitation in item["recorded_limitations"]
@@ -1068,6 +1087,8 @@ const SHOW_STATED: &[&str] = &[
     "cited_by",
     "cited_by_total",
     "cited_by_argv",
+    "revises",
+    "revised_by",
     "rivals",
     "account",
 ];

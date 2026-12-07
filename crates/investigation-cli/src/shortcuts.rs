@@ -1240,6 +1240,7 @@ pub(crate) fn build_operation_payload(
                 {
                     body["validity_default"] = json!("quoted");
                 }
+                set_revises(&at, shortcut, &mut body)?;
                 body
             }
             "observation.correct" => {
@@ -1366,6 +1367,7 @@ pub(crate) fn build_operation_payload(
                             source_basis(state, &source, &[Passage { quote, lines: None }])?;
                     }
                 }
+                set_revises(&at, shortcut, &mut body)?;
                 body
             }
             "observation.retract" => json!({
@@ -3895,6 +3897,39 @@ fn current_ref(state: &investigation_core::state::State, id: Id, earlier: &Earli
         .copied()
         .unwrap_or(record.header.revision.0);
     json!({"id": id, "revision": revision})
+}
+
+/// `--revises OBS_ID` (repeatable) with its one `--revision-note`: the
+/// earlier observations whose claim this passage of its source revises
+/// (ADR 0037). Each link carries the note; the core pins the revisions,
+/// refuses a self-link, a retracted or foreign observation and a passage
+/// that quotes no source.
+fn set_revises(at: &Refs<'_>, shortcut: &ParsedShortcut, body: &mut Value) -> Result<(), Failure> {
+    let note = shortcut.values.get("revision_note");
+    if !shortcut.lists.contains_key("revises") {
+        if note.is_some() {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                "--revision-note says what the passage changes about the earlier claim; it needs --revises OBS_ID naming that observation.",
+            )
+            .at("--revision-note"));
+        }
+        return Ok(());
+    }
+    let Some(note) = note else {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            "--revises needs --revision-note TEXT: what this passage changes about the earlier claim (it withdraws, corrects or rescopes it).",
+        )
+        .at("--revision-note"));
+    };
+    let links: Vec<Value> = at
+        .many("revises", Some(Kind::Observation))?
+        .into_iter()
+        .map(|target| json!({"observation_ref": target, "note": note}))
+        .collect();
+    body["revises"] = json!(links);
+    Ok(())
 }
 
 /// Resolves the record arguments of one shortcut against the case state.
