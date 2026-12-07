@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v22 -->
+<!-- inv.agent-instructions.v23 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -158,7 +158,8 @@ Commands, each with `--help`:
 `option compare`, `decision propose` and `note add 'TEXT'`; `observation
 list`, `hypothesis list`, `assessment list` and `conclusion list` print the
 IDs; `hypothesis list` also shows assessment counts, and `--newest` (any list) or
-`--unassessed` helps decide whether to reuse a hypothesis on a large case. Relations: supports, contradicts (evidence against the subject),
+`--unassessed` helps decide whether to reuse a hypothesis on a large case. When a passage withdraws or corrects a claim an earlier observation recorded, add it with
+`observation add ... --revises OBS_ID --revision-note 'WHAT CHANGED'`. Relations: supports, contradicts (evidence against the subject),
 non_diagnostic (bears on neither side), inconclusive (cannot tell). An
 observation quoted with `--lines` or `--quote` records validity valid unless
 you pass `--validity unknown`, `invalid` or `partial`; the brief marks it

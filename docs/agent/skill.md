@@ -2,7 +2,7 @@
 name: investigation
 description: Record evidence, rival explanations, options and decisions with the local investigation CLI. Use when a question needs several observations, the explanation of a failure, controlled measurements, a comparison of sources or options, or a handoff to another agent. Skip it for one-shot lookups and ordinary coding tasks.
 ---
-<!-- inv.agent-instructions.v22 -->
+<!-- inv.agent-instructions.v23 -->
 # Investigation
 
 The full instructions are in the binary and work offline:
@@ -61,7 +61,9 @@ The full instructions are in the binary and work offline:
    review file), or to read its cite lines. To hand off what your session added, use the
    Handoff command of your session's FIRST write receipt (any write prints it),
    `investigation brief --since SNAPSHOT > handoff.md`, not a whole-case `brief`. Before adding a
-   hypothesis on a large case, check `hypothesis list --newest --unassessed`. To cite, copy one brief cite line
+   hypothesis on a large case, check `hypothesis list --newest --unassessed`. When a
+   passage withdraws or corrects a claim an earlier observation recorded, add it with
+   `observation add ... --revises OBS_ID --revision-note 'WHAT CHANGED'`. To cite, copy one brief cite line
    per quote, `FILE line N "QUOTE"`, exactly as printed; never merge lines
    into a range or a list.
 
