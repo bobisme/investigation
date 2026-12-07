@@ -1,6 +1,6 @@
 # ADR 0037 – A later observation can revise an earlier claim of its source
 
-Proposed with bn-dae3, 2026-12-06, by the lead under the owner's delegation. Adds one optional field to an Observation (ADR 0007: additive) and one finishing step. Refines the claim-origin model of the schema ("Claim origin and dependence") and the finishing steps of [ADR 0030](0030-finishing-steps-and-answered-objections-keep-their-records-current.md) and [ADR 0031](0031-next-leads-a-case-from-conclusion-to-close.md).
+Proposed with bn-dae3, 2026-12-06, by the lead under the owner's delegation; accepted and implemented the same day (items 1–3 and 5 with bn-dae3, finishing rules `slice-gaps.v9`; item 4 with bn-15gx, agent instructions v23). Adds one optional field to an Observation (ADR 0007: additive) and one finishing step. Refines the claim-origin model of the schema ("Claim origin and dependence") and the finishing steps of [ADR 0030](0030-finishing-steps-and-answered-objections-keep-their-records-current.md) and [ADR 0031](0031-next-leads-a-case-from-conclusion-to-close.md).
 
 **Problem.** A source can take back its own claim. Logs are corrected by later runs, ledgers by later entries, threads by later posts. The case records each passage as an Observation, and each quote is accurate: the source did say both things. Nothing in the case says that the second passage revises the first, so a conclusion can rest on the first and never meet the second.
 
