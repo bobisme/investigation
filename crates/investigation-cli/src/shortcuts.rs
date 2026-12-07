@@ -3847,7 +3847,11 @@ pub(crate) fn revised_target(operation: &str, payload: &Value) -> Option<(Id, u6
     if !REVISES.contains(&operation) {
         return None;
     }
-    let noun = operation.split('.').next()?;
+    // A measurement's assessment revises the Observation it judges.
+    let noun = match operation.split('.').next()? {
+        "measurement" => "observation",
+        noun => noun,
+    };
     let target = payload.get(format!("{noun}_ref"))?;
     let id = target.get("id")?.as_str()?.parse::<Id>().ok()?;
     let revision = target.get("revision")?.as_u64()?;

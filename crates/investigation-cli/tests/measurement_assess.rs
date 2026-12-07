@@ -353,3 +353,50 @@ fn the_recorded_validity_warning_and_the_citation_repair_name_the_command() {
     );
     assert!(!text.contains("observation correct"), "{text}");
 }
+
+#[test]
+fn a_batch_cites_a_measurement_it_assessed_earlier_in_the_batch() {
+    let case = Case::new();
+    let added = case.json(&["hypothesis", "add", "The cache is cold"]);
+    let hypothesis = added["created"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find_map(|item| item["id"].as_str().filter(|id| id.starts_with("hyp-")))
+        .unwrap()
+        .to_owned();
+    std::fs::write(
+        case.root.path().join("run.log"),
+        "latency 30 ms\nlatency 31 ms\n",
+    )
+    .unwrap();
+    let added = case.json(&["source", "add", "run.log"]);
+    let source = added["created"][0]["id"].as_str().unwrap().to_owned();
+    let (code, out, err) = case.run(
+        &["batch", "-", "--json"],
+        Some(&format!(
+            "m1: observation add 'Latency was 30 ms' --source {source} --lines 1\n\
+             m2: observation add 'Latency was 31 ms' --source {source} --lines 2\n"
+        )),
+    );
+    assert_eq!(code, 0, "{out}{err}");
+    let receipt: Value = serde_json::from_str(&out).unwrap();
+    let by_id = receipt["created"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find_map(|item| item["id"].as_str().filter(|id| id.starts_with("obs-")))
+        .unwrap()
+        .to_owned();
+    // The raw ID and an earlier batch's label both name the observation the
+    // batch assessed; the lines after it cite the revision it wrote.
+    for (target, other) in [(by_id.as_str(), "@m2"), ("@m2", by_id.as_str())] {
+        let lines = format!(
+            "measurement assess {target} --validity valid --reason 'Recorder is calibrated' --check 'Compared with the wall clock'\n\
+             assessment add {hypothesis} --relation supports --evidence {target} --reason 'Cold reads are slow'\n\
+             conclusion add 'The cache is cold ({other})' --support {target} --scope 'This run only'\n"
+        );
+        let (code, out, err) = case.run(&["batch", "-"], Some(&lines));
+        assert_eq!(code, 0, "{target}: {out}{err}");
+    }
+}
