@@ -68,10 +68,10 @@ const TASKS: &[Task] = &[
         commands: &["investigation --workspace ./casework show <ID>"],
     },
     Task {
-        heading: "Hand off to a successor agent or a reviewer: one brief; to pass files instead, export",
+        heading: "Hand off what you added: your first write receipt's Handoff command; a reviewer who needs the whole case: brief",
         commands: &[
-            "investigation --workspace ./casework brief",
-            "investigation --workspace ./casework export --kind handoff --audience internal",
+            "investigation --workspace ./casework brief --since <SNAPSHOT> > handoff.md",
+            "investigation --workspace ./casework brief > review.md",
         ],
     },
     Task {

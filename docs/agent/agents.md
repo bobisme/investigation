@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v21 -->
+<!-- inv.agent-instructions.v22 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -146,9 +146,8 @@ next or show is needed after it. When you finish, write the report from
 beside it, as step 10 says. Run `investigation brief` only to hand off to
 another agent or a reviewer; `investigation brief > FILE` saves it as a
 handoff or review file, in the same command as the last batch. To hand off
-what a session added, run the batch receipt's Handoff command, `investigation
-brief --since SNAPSHOT > handoff.md`, with the SNAPSHOT from your session's
-FIRST write; a whole-case `brief` on a large case drops most of it. `start` prints the batch
+what a session added, run the Handoff command of your session's FIRST write receipt
+(any write prints it), `investigation brief --since SNAPSHOT > handoff.md`; a whole-case `brief` on a large case drops most of it. `start` prints the batch
 form, so you can record right after it.
 
 Commands, each with `--help`:

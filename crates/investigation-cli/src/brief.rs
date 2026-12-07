@@ -99,7 +99,7 @@ minimum returns BUDGET_TOO_SMALL with the minimum size and a repair argv.
 record added since, by ID (an `added` count by type, then each in its list),
 withdrawn or retracted evidence, disposition changes, newly stale or disputed
 records, new gaps, retrospectives and stale synopses. To hand off exactly what
-you added, save the snapshot number a brief header prints (a batch receipt's
+you added, save the snapshot number a brief header prints (every write receipt's
 Handoff line gives it too) and finish with `brief --since SNAPSHOT > FILE`;
 a transaction ID from a receipt starts after that transaction, so it leaves
 that transaction's own records out. A list that exceeds the budget is counted

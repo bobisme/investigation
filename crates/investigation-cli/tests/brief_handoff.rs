@@ -184,3 +184,87 @@ fn brief_help_names_the_snapshot_form() {
         "{help}"
     );
 }
+
+/// bn-4nd3: every committed write receipt names the handoff, not only a batch.
+#[test]
+fn a_source_add_receipt_names_the_handoff_from_the_snapshot_before_it() {
+    let (dir, _) = casework();
+    let root = dir.path();
+    fs::write(root.join("b.log"), "other 1\nother 2\n").unwrap();
+    let (text, _) = run(root, &["source", "add", "b.log", "--actor", "agent:t"], 0);
+    let handoff = text.find("\nHandoff: `").expect(&text);
+    assert!(
+        handoff < text.rfind("\nNext: ").unwrap_or(text.len()),
+        "{text}"
+    );
+    assert_eq!(text.matches("Handoff:").count(), 1, "{text}");
+    assert!(
+        text.lines()
+            .filter(|l| l.starts_with("Handoff:"))
+            .all(|l| l.len() < 260)
+    );
+
+    fs::write(root.join("c.log"), "third 1\n").unwrap();
+    let receipt = json(root, &["source", "add", "c.log", "--actor", "agent:t"]);
+    let since = receipt["handoff"]["since"].as_u64().unwrap();
+    assert_eq!(receipt["snapshot"]["sequence"].as_u64().unwrap(), since + 1);
+    let argv = receipt["handoff"]["argv"].as_array().unwrap();
+    assert_eq!(argv[argv.len() - 3], "brief");
+    // The command lists the source this write added.
+    let source = receipt["created"][0]["id"].as_str().unwrap().to_owned();
+    let delta = json(root, &["brief", "--since", &since.to_string()]);
+    assert!(delta.to_string().contains(&source), "{delta}");
+
+    // The first source's number precedes it too.
+    let first: u64 = text
+        .split("--since ")
+        .nth(1)
+        .unwrap()
+        .split(|c: char| !c.is_ascii_digit())
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert_eq!(first + 1, since);
+}
+
+#[test]
+fn a_later_single_write_names_its_own_snapshot_and_a_dry_run_names_none() {
+    let (dir, source) = casework();
+    let root = dir.path();
+    let args = [
+        "observation",
+        "add",
+        "Line 3",
+        "--source",
+        source.as_str(),
+        "--lines",
+        "3",
+        "--actor",
+        "agent:t",
+    ];
+    let mut dry = args.to_vec();
+    dry.push("--dry-run");
+    let (text, _) = run(root, &dry, 0);
+    assert!(
+        !text.contains("Handoff:"),
+        "a dry run writes nothing: {text}"
+    );
+    let mut dry_json = dry.clone();
+    dry_json.extend(["--format", "json"]);
+    let value: Value = serde_json::from_str(&run(root, &dry_json, 0).0).unwrap();
+    assert!(value.get("handoff").is_none(), "{value}");
+
+    let receipt = json(root, &args);
+    let since = receipt["handoff"]["since"].as_u64().unwrap();
+    assert_eq!(receipt["snapshot"]["sequence"].as_u64().unwrap(), since + 1);
+    let (text, _) = run(
+        root,
+        &["receipt", receipt["command_id"].as_str().unwrap()],
+        0,
+    );
+    assert!(
+        !text.contains("Handoff:"),
+        "a lookup is not a write: {text}"
+    );
+}

@@ -25,6 +25,7 @@ mod first_use;
 mod frontier;
 mod global_help;
 mod guide;
+mod handoff;
 #[cfg(test)]
 mod help_lint;
 mod help_teach;
@@ -968,8 +969,12 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
                 Some(created) => open_workspace(Some(&created.root))?,
                 None => open_workspace(global.workspace.as_deref())?,
             };
-            let store = Store::open(workspace);
-            let mut output = dispatch_open(store, &global, command)?;
+            let mut store = Store::open(workspace);
+            let is_lookup = matches!(command, Commands::Receipt { .. });
+            let mut output = dispatch_open(&mut store, &global, command)?;
+            if !is_lookup {
+                handoff::add_to_receipt(&mut store, global.case.as_deref(), &mut output)?;
+            }
             if let Some(created) = created {
                 first_use::announce_created(&mut output, &created);
             }
@@ -978,7 +983,7 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
     }
 }
 
-fn dispatch_open(mut store: Store, global: &Global, command: Commands) -> Result<Output, Failure> {
+fn dispatch_open(store: &mut Store, global: &Global, command: Commands) -> Result<Output, Failure> {
     {
         {
             match command {
@@ -988,7 +993,7 @@ fn dispatch_open(mut store: Store, global: &Global, command: Commands) -> Result
                     print_envelope,
                     atomic,
                     dry_run,
-                } => dry_run::run(&mut store, dry_run, |store| {
+                } => dry_run::run(store, dry_run, |store| {
                     batch::run(
                         store,
                         global,
@@ -1000,82 +1005,76 @@ fn dispatch_open(mut store: Store, global: &Global, command: Commands) -> Result
                     )
                 }),
                 Commands::Record { input, dry_run } => {
-                    dry_run::run(&mut store, dry_run, |store| record(store, global, &input))
+                    dry_run::run(store, dry_run, |store| record(store, global, &input))
                 }
                 Commands::Source(SourceCommand::Ingest { input, dry_run }) => {
-                    dry_run::run(&mut store, dry_run, |store| {
+                    dry_run::run(store, dry_run, |store| {
                         evidence::ingest(store, global, &input)
                     })
                 }
                 Commands::Source(SourceCommand::Read(command)) => {
-                    evidence::read(&mut store, global, command)
+                    evidence::read(store, global, command)
                 }
-                Commands::Source(SourceCommand::List) => evidence::list(&mut store, global),
-                Commands::Case(CaseCommand::List) => selection::case_list(&mut store),
+                Commands::Source(SourceCommand::List) => evidence::list(store, global),
+                Commands::Case(CaseCommand::List) => selection::case_list(store),
                 Commands::Start {
                     question,
                     attach,
                     command_id,
                     dry_run,
-                } => dry_run::run(&mut store, dry_run, |store| {
+                } => dry_run::run(store, dry_run, |store| {
                     evidence::start(store, global, &question, &attach, command_id.as_deref())
                 }),
-                Commands::Capture(command) => capture::run(&mut store, global, command),
-                Commands::Receipt { key } => lookup_receipt(&mut store, global, &key),
+                Commands::Capture(command) => capture::run(store, global, command),
+                Commands::Receipt { key } => lookup_receipt(store, global, &key),
                 Commands::Show {
                     id,
                     depth,
                     at,
                     all,
                     snapshot,
-                } => show(&mut store, global, &id, depth, at, all, &snapshot),
-                Commands::Brief(args) => brief(&mut store, global, args),
+                } => show(store, global, &id, depth, at, all, &snapshot),
+                Commands::Brief(args) => brief(store, global, args),
                 Commands::Report(args) => report::run(
-                    &mut store,
+                    store,
                     global,
                     args,
                     requested_format(&env::args_os().collect::<Vec<_>>()),
                 ),
-                Commands::Explain(args) => explain::run(&mut store, global, args),
+                Commands::Explain(args) => explain::run(store, global, args),
                 Commands::Next { limit, snapshot } => {
-                    next::run(&mut store, global, usize::from(limit), &snapshot)
+                    next::run(store, global, usize::from(limit), &snapshot)
                 }
-                Commands::Gaps(GapsCommand::List(args)) => frontier::run(&mut store, global, args),
-                Commands::Gaps(GapsCommand::Audit(args)) => {
-                    blindspots::run(&mut store, global, args)
-                }
-                Commands::Search(args) => search::run(&mut store, global, args),
+                Commands::Gaps(GapsCommand::List(args)) => frontier::run(store, global, args),
+                Commands::Gaps(GapsCommand::Audit(args)) => blindspots::run(store, global, args),
+                Commands::Search(args) => search::run(store, global, args),
                 Commands::Review(ReviewCommand::Retrospective(args)) => {
-                    retrospective::run(&mut store, global, args)
+                    retrospective::run(store, global, args)
                 }
                 Commands::Retrospective(RetrospectiveCommand::Draft(args)) => {
-                    retrospective::draft(&mut store, global, args)
+                    retrospective::draft(store, global, args)
                 }
                 Commands::Review(ReviewCommand::Calibration(args)) => {
-                    calibration::run(&mut store, global, args)
+                    calibration::run(store, global, args)
                 }
                 Commands::Review(ReviewCommand::Packet(args)) => {
-                    review_packet::run(&mut store, global, args)
+                    review_packet::run(store, global, args)
                 }
-                Commands::Workspace(WorkspaceCommand::Check) => check(&mut store),
+                Commands::Workspace(WorkspaceCommand::Check) => check(store),
                 Commands::Workspace(WorkspaceCommand::Exposure(args)) => {
-                    exposure::run(&mut store, global, args)
+                    exposure::run(store, global, args)
                 }
                 Commands::Workspace(WorkspaceCommand::Retention(command)) => {
-                    retention::run(&mut store, global, command)
+                    retention::run(store, global, command)
                 }
-                Commands::Vault(VaultTop::Vault(command)) => {
-                    vault::run(&mut store, global, command)
-                }
-                Commands::Export(args) => export::run(&mut store, global, args),
-                Commands::Workspace(WorkspaceCommand::Migrate(args)) => {
-                    migrate::run(&mut store, &args)
-                }
+                Commands::Vault(VaultTop::Vault(command)) => vault::run(store, global, command),
+                Commands::Export(args) => export::run(store, global, args),
+                Commands::Workspace(WorkspaceCommand::Migrate(args)) => migrate::run(store, &args),
                 Commands::Workspace(WorkspaceCommand::Repair(RepairCommand::Staging {
                     handle,
-                })) => capture::retire(&mut store, handle.as_deref()),
+                })) => capture::retire(store, handle.as_deref()),
                 Commands::Workspace(WorkspaceCommand::Repair(RepairCommand::Journal(args))) => {
-                    journal_repair::run(&mut store, &args)
+                    journal_repair::run(store, &args)
                 }
                 Commands::Workspace(WorkspaceCommand::Repair(RepairCommand::Index)) => {
                     let cases = store.repair_index()?;
@@ -2445,7 +2444,10 @@ fn version_output(text: String) -> Output {
 fn dispatch_shortcut(shortcut: shortcuts::ParsedShortcut) -> Result<Output, Failure> {
     let workspace = open_workspace(shortcut.global.workspace.as_deref())?;
     let mut store = Store::open(workspace);
-    shortcuts::run(&mut store, shortcut)
+    let case = shortcut.global.case.clone();
+    let mut output = shortcuts::run(&mut store, shortcut)?;
+    handoff::add_to_receipt(&mut store, case.as_deref(), &mut output)?;
+    Ok(output)
 }
 
 #[cfg(test)]

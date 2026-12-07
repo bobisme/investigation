@@ -203,7 +203,7 @@ pub(crate) fn run(
     )?;
     note_key(&mut output, &command_id, generated);
     if !preview {
-        add_handoff(&mut output, store.workspace(), case, before);
+        crate::handoff::add_long(&mut output, store.workspace(), case, before);
     }
     Ok(output)
 }
@@ -259,32 +259,6 @@ fn note_key(output: &mut Output, command_id: &str, generated: bool) {
     }
     let at = output.text.rfind("\nNext: ").unwrap_or(output.text.len());
     output.text.insert_str(at, &note);
-}
-
-/// Say how to list what this session added: `brief --since` the snapshot
-/// before this batch (bn-3qnh). The line sits before `Next:`.
-fn add_handoff(
-    output: &mut Output,
-    workspace: &investigation_store::workspace::Workspace,
-    case: Id,
-    before: u64,
-) {
-    let mut argv = crate::selection::workspace_argv(workspace);
-    argv.extend(["--case".into(), case.to_string()]);
-    argv.extend(["brief".into(), "--since".into(), before.to_string()]);
-    let command = crate::display_argv(&argv);
-    let at = output.text.rfind("\nNext: ").unwrap_or(output.text.len());
-    output.text.insert_str(
-        at,
-        &format!(
-            "\nHandoff: `{command}` lists every record added after snapshot {before}, by ID. Use the number your session's first write printed, and save it with > FILE."
-        ),
-    );
-    output.value["handoff"] = json!({
-        "since": before,
-        "argv": argv,
-        "says": "brief --since this snapshot lists every record added after it. Use the value your session's first write printed.",
-    });
 }
 
 #[allow(clippy::too_many_arguments)]
