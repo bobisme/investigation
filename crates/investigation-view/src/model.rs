@@ -857,7 +857,18 @@ impl<'a> Model<'a> {
                 ),
             ] {
                 let ids: Vec<String> = list.iter().map(|e| e.id.clone()).collect();
-                let roles: Vec<Value> = list.iter().map(|e| reasons(e, &e.state_words())).collect();
+                let confirming = h == "What it confirms";
+                let roles: Vec<Value> = list
+                    .iter()
+                    .map(|e| {
+                        let state = if confirming {
+                            e.confirmed_words()
+                        } else {
+                            e.state_words()
+                        };
+                        reasons(e, &state)
+                    })
+                    .collect();
                 bl.push(self.refs(Some(h), some(&ids), Some(roles), false, empty));
             }
             bl.push(items(

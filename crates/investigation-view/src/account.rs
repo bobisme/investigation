@@ -153,6 +153,24 @@ impl Explanation {
             None => words,
         }
     }
+
+    /// Its state as a confirmed explanation, in running text (bn-2nja). A
+    /// hypothesis has no "confirmed" lifecycle: confirmation lives on the
+    /// conclusion, so a live hypothesis is "confirmed by this conclusion",
+    /// not "still open". One that has since ended keeps its lifecycle words,
+    /// a contradiction worth seeing.
+    pub fn confirmed_words(&self) -> String {
+        if !self.live() {
+            return format!(
+                "confirmed here, but the hypothesis itself is {}",
+                lifecycle_words(&self.lifecycle)
+            );
+        }
+        match self.reopened_words() {
+            Some(reopened) => format!("confirmed by this conclusion, {reopened}"),
+            None => "confirmed by this conclusion".to_owned(),
+        }
+    }
 }
 
 /// Where a "would change it" sentence comes from.
@@ -557,7 +575,7 @@ impl ConclusionAccount {
             lines.push(format!(
                 "Confirms: {} ({}{via})",
                 name(explanation),
-                explanation.state_words()
+                explanation.confirmed_words()
             ));
             if explanation.support.is_empty() {
                 lines.push("  Because: no current assessment supports it".to_owned());
@@ -803,6 +821,25 @@ mod tests {
     }
 
     #[test]
+    fn a_confirmed_explanation_reads_as_confirmed_not_as_still_open() {
+        let rows = pool();
+        let account = records(&rows, &[]).account("concl-1").unwrap();
+        let mut h = account.confirmed[0].clone();
+        assert_eq!(h.confirmed_words(), "confirmed by this conclusion");
+        h.reopened_from = Some("rejected_within_scope".into());
+        assert_eq!(
+            h.confirmed_words(),
+            "confirmed by this conclusion, reopened after it was ruled out within this scope"
+        );
+        h.reopened_from = None;
+        h.lifecycle = "rejected_within_scope".into();
+        assert_eq!(
+            h.confirmed_words(),
+            "confirmed here, but the hypothesis itself is ruled out within this scope"
+        );
+    }
+
+    #[test]
     fn a_confirmed_explanation_carries_the_reasons_of_its_supporting_assessments() {
         let rows = pool();
         let account = records(&rows, &[]).account("concl-1").unwrap();
@@ -856,7 +893,7 @@ mod tests {
         assert_eq!(
             lines,
             [
-                "Confirms: hyp-1 \"The callback wait held the only connection\" (still open)",
+                "Confirms: hyp-1 \"The callback wait held the only connection\" (confirmed by this conclusion)",
                 "  Because (assess-1): \"The timeout falls inside the held checkout\"; evidence obs-1, obs-2",
                 "  Because (assess-2): \"Only conn-7 was checked out\"; evidence obs-1",
                 "Rules out: hyp-2 \"A leak elsewhere exhausted the pool\" (ruled out within this scope)",

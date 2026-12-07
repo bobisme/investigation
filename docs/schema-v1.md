@@ -450,7 +450,7 @@ c1: conclusion add 'The callback wait held the connection' --support @o1 --suppo
 makes `show <C1>` and `explain <C1>` print:
 
 ```text
-Confirms: <H1> "The callback wait held the only connection" (still open)
+Confirms: <H1> "The callback wait held the only connection" (confirmed by this conclusion)
   Because (<A1>): "The timeout falls inside the held checkout"; evidence <O1>, <O2>, <O3>
 Rules out: <H2> "A leak elsewhere exhausted the pool" (the hypothesis itself is still open)
   Against it (<A2>): "conn-7 came back when the callback arrived, so nothing leaked"; evidence <O3>

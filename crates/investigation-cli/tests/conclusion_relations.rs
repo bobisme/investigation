@@ -377,7 +377,7 @@ fn pool_case_show_and_explain_name_what_the_answer_confirms_and_rules_out() {
     );
 
     let expected = [
-        "Confirms: <H1> \"The callback wait held the only connection\" (still open)",
+        "Confirms: <H1> \"The callback wait held the only connection\" (confirmed by this conclusion)",
         "Because (<A1>): \"The timeout falls inside the held checkout\"; evidence <O1>, <O2>, <O3>",
         "Rules out: <H2> \"A leak elsewhere exhausted the pool\" (the hypothesis itself is still open)",
         "Against it (<A2>): \"conn-7 came back when the callback arrived, so nothing leaked\"; evidence <O3>",
