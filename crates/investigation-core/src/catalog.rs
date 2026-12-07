@@ -461,6 +461,69 @@ const OBSERVATION_CORRECT_ARGS: &[ShortcutArgument] = &[
         false,
     ),
 ];
+const MEASUREMENT_ASSESS_ARGS: &[ShortcutArgument] = &[
+    pos(
+        "observation",
+        "OBS_ID",
+        "The observation whose reading you judge; its current revision is judged.",
+        &["observation_ref"],
+        true,
+    ),
+    flag(
+        "validity",
+        "validity",
+        "VALIDITY",
+        "Your judgement of the reading: whether the instrument, setup and controls support interpreting it. valid and partial need --check.",
+        &["validity"],
+        true,
+        false,
+    ),
+    flag(
+        "reason",
+        "reason",
+        "TEXT",
+        "Why the reading is judged so.",
+        &["rationale"],
+        true,
+        false,
+    ),
+    flag(
+        "check",
+        "check",
+        "TEXT",
+        "How you checked it: the instrument check, control or equivalent the judgement relies on; needed for valid or partial.",
+        &["verification"],
+        false,
+        false,
+    ),
+    flag(
+        "evidence",
+        "evidence",
+        "ID",
+        "A record the check rests on (repeatable); needs --check.",
+        &["verification"],
+        false,
+        true,
+    ),
+    flag(
+        "channel",
+        "channel",
+        "NAME",
+        "Judge one named channel or series of the observation; default: the whole observation.",
+        &["channel"],
+        false,
+        false,
+    ),
+    flag(
+        "caveat",
+        "caveat",
+        "TEXT",
+        "A limit of the judgement (repeatable).",
+        &["limits"],
+        false,
+        true,
+    ),
+];
 const OBSERVATION_RETRACT_ARGS: &[ShortcutArgument] = &[
     pos(
         "observation",
@@ -2111,6 +2174,12 @@ const SHORTCUTS: &[ShortcutDescriptor] = &[
         OBSERVATION_RETRACT_ARGS,
     ),
     op(
+        &["measurement", "assess"],
+        "measurement.assess",
+        "Judge whether a measurement's reading is valid, with how you checked it",
+        MEASUREMENT_ASSESS_ARGS,
+    ),
+    op(
         &["note", "add"],
         "annotation.add",
         "Attach a note to a record or the case; a note is not evidence",
@@ -2316,6 +2385,10 @@ pub const SHORTCUT_PARENTS: &[(&str, &str)] = &[
     (
         "observation",
         "Record what a source shows, in its exact words: add, correct, retract, list",
+    ),
+    (
+        "measurement",
+        "Judge whether a recorded measurement's reading holds: assess",
     ),
     ("note", "Attach a note that is not evidence: add"),
     (

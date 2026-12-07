@@ -329,7 +329,10 @@ fn the_root_help_is_a_short_index_that_names_the_full_help() {
         .flat_map(|(heading, names)| names.iter().map(move |name| (*heading, *name)))
     {
         let index = crate::index_entry(&root, heading, name);
-        assert!(short.contains(&index), "the index lacks {index}");
+        assert!(
+            crate::INDEX_UNLISTED.contains(&name) || short.contains(&index),
+            "the index lacks {index}"
+        );
         let about = root
             .find_subcommand(name)
             .and_then(clap::Command::get_about)

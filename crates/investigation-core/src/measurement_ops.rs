@@ -901,7 +901,7 @@ pub fn is_measurement(body: &Value) -> bool {
 /// The warning `observation.add` and `observation.correct` give when a
 /// measurement carries a recorded `valid` or `partial` validity and no
 /// attributed judgment: the recorder's own statement is the effective basis
-/// (`recorded_only`), and the frontier keeps asking for `measurement.assess`.
+/// (`recorded_only`), and the frontier keeps asking for `measurement assess`.
 pub fn recorded_validity_warning(record: &Record) -> Option<String> {
     if record.header.id.kind() != Kind::Observation || !is_measurement(&record.body) {
         return None;
@@ -919,8 +919,8 @@ pub fn recorded_validity_warning(record: &Record) -> Option<String> {
         return None;
     }
     Some(format!(
-        "Observation {} records validity `{label}` as the recorder's own statement (validity basis recorded_only). It is a measurement, so frontier keeps observation.validity_context_missing until measurement.assess records an attributed judgment with an instrument_check, a comparable control or a justified equivalent. A confirmatory basis needs that judgment too (empirical.confirmatory_basis_incomplete).",
-        record.header.id
+        "Observation {} records validity `{label}` as the recorder's own statement (validity basis recorded_only). It is a measurement, so frontier keeps observation.validity_context_missing until an attributed judgment is recorded, with measurement assess {} --validity valid --reason WHY --check HOW (the measurement.assess operation; the check is an instrument check, a comparable control or a justified equivalent). A confirmatory basis needs that judgment too (empirical.confirmatory_basis_incomplete).",
+        record.header.id, record.header.id
     ))
 }
 

@@ -421,6 +421,7 @@ const NOT_CASE_TARGETED: &[(&str, &str)] = &[
 /// the path of `observation add`, `note add --on` and `hypothesis add`, which
 /// the fuzz sends.
 const SAME_PATH_AS_FUZZED: &[&str] = &[
+    "measurement assess",
     "observation correct",
     "observation retract",
     "hypothesis amend",

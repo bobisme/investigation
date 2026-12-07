@@ -159,7 +159,10 @@ const FULL_HELP_POINTER: &str =
 /// exactly one group.
 pub(crate) const GROUPS: &[(&str, &[&str])] = &[
     ("Start", &["init", "start", "demo", "onboard", "docs"]),
-    ("Evidence", &["source", "observation", "note", "capture"]),
+    (
+        "Evidence",
+        &["source", "observation", "measurement", "note", "capture"],
+    ),
     (
         "Reasoning",
         &[
@@ -213,6 +216,12 @@ const INDEX_NAMES_ONLY: &[&str] = &["Workspace"];
 /// noun's help and by `docs help`: `report`'s line stays one line (bn-2gmb,
 /// the root-help gate on the first 60 lines).
 const INDEX_OMITTED: &[(&str, &str)] = &[("report", "request-review"), ("report", "list")];
+
+/// Nouns the short root help's index leaves out, each still in its group of
+/// `docs help` and reached from the commands that name it (`next`, `gaps
+/// list`, the write receipts): the first lines of `--help` stay as agents
+/// adopted them (bn-3xf8, `measurement assess`).
+pub(crate) const INDEX_UNLISTED: &[&str] = &["measurement"];
 
 /// One entry of the short root help's index: the command, and for a noun
 /// its visible verbs, read from the live tree so the index cannot go stale.
@@ -275,6 +284,10 @@ pub(crate) fn root_template(root: &clap::Command, full: bool) -> String {
         );
         for (heading, names) in GROUPS {
             let mut line = format!("  {heading}:");
+            let names: Vec<&&str> = names
+                .iter()
+                .filter(|name| !INDEX_UNLISTED.contains(name))
+                .collect();
             let last = names.len() - 1;
             for (index, name) in names.iter().enumerate() {
                 let mut entry = index_entry(root, heading, name);

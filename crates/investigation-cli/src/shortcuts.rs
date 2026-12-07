@@ -973,6 +973,9 @@ one command per line. To finish: next until the case closes, or say what is left
 /// reading holds; nothing here can judge that.
 const VALIDITY_REASON: &str = "WHY THE READING HOLDS";
 
+/// The placeholder check of a measurement's validity repair.
+const MEASUREMENT_CHECK: &str = "HOW YOU CHECKED IT";
+
 /// An Observation of unknown validity cited as support or contradiction
 /// (bn-3dri): the gate's remedy names record operations, and agents then
 /// looked for a `measurement` command. Name the command that records the
@@ -985,6 +988,22 @@ pub(crate) fn validity_repair(
     actor: &Actor,
 ) -> Failure {
     let case = envelope["case_id"].as_str().map(str::to_owned);
+    // The measurements of the case: their validity is judged with
+    // `measurement assess` (bn-3xf8); a quote or code reading with
+    // `observation correct`.
+    let measurements: std::collections::BTreeSet<String> = case
+        .as_deref()
+        .and_then(|case| case.parse::<Id>().ok())
+        .and_then(|case| store.case(case).ok())
+        .map(|replay| {
+            replay
+                .state
+                .records_of_kind(Kind::Observation)
+                .filter(|record| investigation_core::measurement_ops::is_measurement(&record.body))
+                .map(|record| record.header.id.to_string())
+                .collect()
+        })
+        .unwrap_or_default();
     let repair = |detail: &mut investigation_core::wire::ErrorDetail| {
         if detail.code != ErrorCode::GateFailed
             || detail
@@ -1021,26 +1040,50 @@ pub(crate) fn validity_repair(
         if let Some(at) = detail.message.find(" To use it, judge its validity first") {
             detail.message.truncate(at);
         }
-        detail.message.push_str(&format!(
-            " To use it, check the reading, then record that it holds with observation correct {id} --validity valid --reason '{VALIDITY_REASON}'."
-        ));
+        let measurement = measurements.contains(id);
+        if measurement {
+            detail.message.push_str(&format!(
+                " To use it, check the measurement, then record that its reading holds with measurement assess {id} --validity valid --reason '{VALIDITY_REASON}' --check '{MEASUREMENT_CHECK}'."
+            ));
+        } else {
+            detail.message.push_str(&format!(
+                " To use it, check the reading, then record that it holds with observation correct {id} --validity valid --reason '{VALIDITY_REASON}'."
+            ));
+        }
         let mut argv = vec![investigation_core::PROGRAM_NAME.to_owned()];
         if let Some(case) = &case {
             argv.extend(["--case".to_owned(), case.clone()]);
         }
         argv.extend(["--actor".to_owned(), actor.to_string()]);
-        argv.extend(
-            [
-                "observation",
-                "correct",
-                id,
-                "--validity",
-                "valid",
-                "--reason",
-                VALIDITY_REASON,
-            ]
-            .map(str::to_owned),
-        );
+        if measurement {
+            argv.extend(
+                [
+                    "measurement",
+                    "assess",
+                    id,
+                    "--validity",
+                    "valid",
+                    "--reason",
+                    VALIDITY_REASON,
+                    "--check",
+                    MEASUREMENT_CHECK,
+                ]
+                .map(str::to_owned),
+            );
+        } else {
+            argv.extend(
+                [
+                    "observation",
+                    "correct",
+                    id,
+                    "--validity",
+                    "valid",
+                    "--reason",
+                    VALIDITY_REASON,
+                ]
+                .map(str::to_owned),
+            );
+        }
         crate::scope_argv(store.workspace(), &mut argv);
         detail.repair = Some(investigation_core::wire::Repair {
             argv: Some(argv),
@@ -1369,6 +1412,37 @@ pub(crate) fn build_operation_payload(
                 }
                 set_revises(&at, shortcut, &mut body)?;
                 body
+            }
+            "measurement.assess" => {
+                // The same payload a `measurement.assess` envelope carries.
+                // --check is an assessor-justified equivalent; --evidence
+                // names the records it rests on.
+                let mut payload = json!({
+                    "observation_ref": at.one("observation", Some(Kind::Observation))?,
+                    "channel": shortcut.values.get("channel"),
+                    "validity": value(shortcut, "validity"),
+                    "rationale": value(shortcut, "reason"),
+                    "limits": at.texts("caveat"),
+                    "verification": [],
+                });
+                match shortcut.values.get("check") {
+                    Some(check) => {
+                        payload["verification"] = json!([{
+                            "kind": "equivalent",
+                            "justification": check,
+                            "evidence_refs": at.many("evidence", None)?,
+                        }]);
+                    }
+                    None if shortcut.lists.contains_key("evidence") => {
+                        return Err(Failure::new(
+                            ErrorCode::InvalidInput,
+                            "--evidence names the records a check rests on; it needs --check TEXT saying how you checked the reading.",
+                        )
+                        .at("--check"));
+                    }
+                    None => {}
+                }
+                payload
             }
             "observation.retract" => json!({
                 "observation_ref": at.one("observation", Some(Kind::Observation))?,
@@ -3857,6 +3931,7 @@ pub(crate) fn disposition_status(path: &[impl AsRef<str>]) -> Option<&'static st
 pub(crate) const REVISES: &[&str] = &[
     "observation.correct",
     "observation.retract",
+    "measurement.assess",
     "hypothesis.amend",
     "hypothesis.disposition",
     "option.amend",

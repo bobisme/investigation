@@ -91,12 +91,12 @@ investigation --workspace ./demo-case export --kind decision-record --audience i
 ```
 
 ```text
-exported  decision-record  complete  exports/decision-record-case-2ro-45-15b99c6b1602
+exported  decision-record  complete  exports/decision-record-case-2ro-45-9e126af1e0f6
 ...
 ```
 
 ```sh
-cat ./demo-case/exports/decision-record-case-2ro-45-15b99c6b1602/decision-record.md
+cat ./demo-case/exports/decision-record-case-2ro-45-9e126af1e0f6/decision-record.md
 ```
 
 ```text
@@ -268,7 +268,7 @@ investigation --workspace ./demo-case record --dry-run --input - <<'EOF'
  "operations": [
   {"op": "retrospective.record", "client_ref": "account", "payload": {
     "case_ref": {"id": "case-2ro", "revision": 1},
-    "snapshot": {"sequence": 45, "head_hash": "sha256:dc8038c9bfb2349fd083de91967a5b3c9c9dd6a2cc6e6af5004bde94553f4f53"},
+    "snapshot": {"sequence": 45, "head_hash": "sha256:4801c1bcb19b08a57a3b46c26e5bce66fcf3b6934e40b005fe5ade869e639125"},
     "methods_attempted": [{"name": "Option-by-criterion comparison with a do-nothing baseline and a conditional decision"}],
     "effective_steps": [{"description": "Retaining the recovery-time source let every cell be judged again against the new threshold.",
       "support_refs": ["obs-1od"]}],

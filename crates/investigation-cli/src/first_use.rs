@@ -1098,20 +1098,6 @@ fn renamed_command(error: &clap::Error, words: &[String]) -> Option<Failure> {
             Failure::new(ErrorCode::InvalidInput, message).with_argv(with(2, &[noun, "list"])),
         );
     }
-    if word == "measurement" {
-        let message = "measurement is not a command. To record that an observation's reading \
-                       holds, run observation correct OBS_ID --validity valid --reason WHY; \
-                       measurement.assess is a record operation (schema measurement.assess)."
-            .to_owned();
-        return Some(
-            Failure::new(ErrorCode::InvalidInput, message).with_argv(argv(&[
-                PROGRAM_NAME,
-                "observation",
-                "correct",
-                "--help",
-            ])),
-        );
-    }
     let (old, new) = RENAMED.iter().find(|(old, _)| {
         old.len() <= rest.len() && old.iter().zip(rest).all(|(old, word)| old == word)
     })?;
