@@ -547,6 +547,29 @@ fn write_part(
                 batch.revised.borrow_mut().insert(id, revision);
                 revisers.insert(id, (revision, line.number));
             }
+            // Close, pause and reopen revise the case: a later line reads it
+            // at the revision they write (bn-1eqd).
+            if matches!(operation, "case.close" | "case.pause" | "case.reopen") {
+                for precondition in &built.preconditions {
+                    if precondition.id.kind() == investigation_core::identity::Kind::Case {
+                        // The transaction pins the case at one revision, so
+                        // a second change to it cannot commit with the first.
+                        if revisers.contains_key(&precondition.id) {
+                            return Err(Failure::new(
+                                ErrorCode::InvalidInput,
+                                format!(
+                                    "{operation} changes the case again; an earlier line of \
+                                     this batch already changed it. Run this line in a later \
+                                     batch."
+                                ),
+                            ));
+                        }
+                        let revision = precondition.revision + 1;
+                        batch.revised.borrow_mut().insert(precondition.id, revision);
+                        revisers.insert(precondition.id, (revision, line.number));
+                    }
+                }
+            }
             let mut line_preconditions = built.preconditions;
             // Validation on a review this batch submits: that review's read
             // set and the conclusion (bn-1ane).

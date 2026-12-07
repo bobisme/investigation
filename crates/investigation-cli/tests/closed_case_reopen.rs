@@ -533,3 +533,47 @@ fn a_review_on_a_closed_case_says_acting_on_it_needs_a_reopen() {
         "{note}"
     );
 }
+
+/// A batch of `lines` in the case workspace: exit code and both streams.
+fn batch_lines(cwd: &Path, lines: &str) -> (i32, String) {
+    let (code, stdout, stderr) = run(
+        cwd,
+        &["--workspace", "casework", "--actor", ACTOR, "batch", "-"],
+        Some(lines),
+    );
+    (code, format!("{stdout}\n{stderr}"))
+}
+
+/// bn-1eqd: a note on the case after `case reopen` in one batch binds to the
+/// revision the reopen wrote, so it is current once the batch commits; a
+/// second change to the case in the same batch is refused by line, not as a
+/// duplicate precondition of the whole batch.
+#[test]
+fn a_note_after_a_case_reopen_in_a_batch_binds_to_the_reopened_revision() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let closed = closed_case(cwd);
+    let case = &closed.case;
+    let (code, out) = batch_lines(
+        cwd,
+        &format!(
+            "\
+case reopen --reason 'New evidence'
+n1: note add 'Reopened to look again' --on {case}
+case pause --reason 'Waiting for a log'
+"
+        ),
+    );
+    assert_eq!(code, 8, "{out}");
+    assert!(
+        out.contains("Line 3") && out.contains("changes the case again"),
+        "{out}"
+    );
+    assert_eq!(lifecycle(cwd, case), "active");
+    let note = out
+        .split_whitespace()
+        .find(|word| word.starts_with("ann-"))
+        .unwrap_or_else(|| panic!("{out}"));
+    let shown = json_of(cwd, &["show", note, "--depth", "full"]);
+    assert_eq!(shown["freshness"]["effective"], "current", "{shown}");
+}

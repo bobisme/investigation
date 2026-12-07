@@ -1251,8 +1251,7 @@ pub(crate) fn build_operation_payload(
         }
         if matches!(operation, "case.close" | "case.pause" | "case.reopen") {
             preconditions.push(
-                serde_json::from_value(current_ref(state, case, earlier))
-                    .expect("a current ref is a RevisionRef"),
+                serde_json::from_value(at.current(case)).expect("a current ref is a RevisionRef"),
             );
         }
         payload = match operation {
