@@ -1275,7 +1275,7 @@ fn misplaced_flag(error: &clap::Error, words: &[String]) -> Option<Failure> {
         return None;
     };
     let flag = given.split('=').next()?;
-    let noun = ["assessment", "hypothesis"]
+    let noun = ["assessment", "hypothesis", "conclusion"]
         .into_iter()
         .find(|noun| words.iter().any(|word| word == noun))?;
     let (value, rest) = take_flag(words, flag)?;
@@ -1303,6 +1303,14 @@ fn misplaced_flag(error: &clap::Error, words: &[String]) -> Option<Failure> {
              would refute it with --falsifier. The repair passes the text as --applicability."
                 .to_owned(),
             with_text(rest, "--applicability", &joined(&value), "; "),
+        ),
+        ("--question", "conclusion") => (
+            "A conclusion has no --question. It is tied to a question through the hypotheses it \
+             confirms: name a hypothesis of that question with conclusion add --confirms \
+             HYP_ID (hypothesis add --question Q_ID puts a hypothesis on a question). The repair \
+             drops --question; add --confirms to tie the conclusion."
+                .to_owned(),
+            rest,
         ),
         ("--validity", _) => (
             format!(

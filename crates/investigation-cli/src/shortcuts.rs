@@ -905,6 +905,9 @@ fn run_operation(
         .record(&bytes)
         .map_err(|failure| validity_repair(store, failure, &envelope, actor))
         .map_err(|failure| with_workspace_repair(store.workspace(), failure))
+        .map_err(|failure| {
+            crate::question_targeting::explain_option_question(store, &envelope, failure)
+        })
         .map_err(|failure| match (operation, case_id) {
             // One refusal lists every step left before the close (bn-1ane).
             ("case.close", Some(case)) => {
@@ -4295,9 +4298,6 @@ impl Refs<'_> {
         if let Some(selector) = self.shortcut.values.get("question") {
             return self.resolve(selector, Some(Kind::Question), "--question");
         }
-        if self.batch.is_some_and(|batch| batch.question_queued.get()) {
-            return Ok(json!({"client_ref": NEW_QUESTION}));
-        }
         let open: Vec<Id> = self
             .state
             .records()
@@ -4308,9 +4308,39 @@ impl Refs<'_> {
             })
             .map(|record| record.header.id)
             .collect();
-        match open.as_slice() {
-            [only] => Ok(self.current(*only)),
-            [] => {
+        // Questions this batch records (bn-1bpy): the case-title question a
+        // line queued, and each question an earlier line adds, once each
+        // although it is named by its label and by its line number.
+        let mut in_batch: Vec<(String, String)> = Vec::new();
+        if let Some(batch) = self.batch {
+            if batch.question_queued.get() {
+                in_batch.push((
+                    NEW_QUESTION.to_owned(),
+                    "the case-title question".to_owned(),
+                ));
+            }
+            let labels = batch.labels.borrow();
+            for (name, (client_ref, kind)) in labels.iter() {
+                if *kind != Kind::Question || in_batch.iter().any(|(r, _)| r == client_ref) {
+                    continue;
+                }
+                // Prefer a given label over the line number.
+                let best = labels
+                    .iter()
+                    .filter(|(_, (other, _))| other == client_ref)
+                    .map(|(key, _)| key)
+                    .find(|key| !key.chars().all(|c| c.is_ascii_digit()))
+                    .unwrap_or(name);
+                in_batch.push((
+                    client_ref.clone(),
+                    format!("@{best}, recorded by this batch"),
+                ));
+            }
+        }
+        match (open.as_slice(), in_batch.as_slice()) {
+            ([only], []) => Ok(self.current(*only)),
+            ([], [(client_ref, _)]) => Ok(json!({"client_ref": client_ref})),
+            ([], []) => {
                 let title = self
                     .state
                     .current(self.case)
@@ -4320,10 +4350,29 @@ impl Refs<'_> {
                     Some(json!({"wording": title, "importance": "normal"}));
                 Ok(json!({"client_ref": NEW_QUESTION}))
             }
-            several => {
+            (several, batch_made) => {
+                let mut listed: Vec<String> = several
+                    .iter()
+                    .map(|id| {
+                        let wording = self
+                            .state
+                            .current(*id)
+                            .and_then(|record| record.body["wording"].as_str().map(str::to_owned))
+                            .unwrap_or_default();
+                        format!("{id} {wording:?}")
+                    })
+                    .collect();
+                listed.extend(batch_made.iter().map(|(_, what)| what.clone()));
                 let mut failure = Failure::new(
                     ErrorCode::AmbiguousReference,
-                    "The case has several open questions; name one with --question.",
+                    format!(
+                        "The case has {} open questions ({}); this line does not say which one it \
+                         belongs to, and a wrong default files it under another question. Name \
+                         one with --question Q_ID (or --question @LABEL for a question of this \
+                         batch).",
+                        listed.len(),
+                        listed.join("; ")
+                    ),
                 )
                 .at("--question");
                 failure.error.actual = Some(json!(several));

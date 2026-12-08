@@ -194,6 +194,22 @@ impl<'a> Case<'a> {
                         .to_owned(),
                 ),
             };
+            // bn-1bpy: name the question by its wording, and say whether a
+            // decision settles it, so the step reads as that question's and
+            // not as the next step of other work.
+            let wording = self
+                .state
+                .current(opening.question)
+                .and_then(|record| field(&record.body, "wording").and_then(Value::as_str))
+                .unwrap_or_default();
+            let settled = if self.decisions.iter().any(|decision| {
+                exact_ref(field(content(&decision.body), "question_ref"))
+                    .is_some_and(|reference| reference.id == opening.question)
+            }) {
+                "decided"
+            } else {
+                "answered by a conclusion, with no decision recorded"
+            };
             let label = field(&option.body, "description")
                 .and_then(Value::as_str)
                 .unwrap_or_default();
@@ -209,7 +225,7 @@ impl<'a> Case<'a> {
                 subject_refs: vec![opening.option],
                 gap_subjects: vec![opening.option],
                 summary: format!(
-                    "Option {id} (\"{label}\") of answered question {} is still proposed: rule it out (the first command) or mark it eligible and say why (the second), so the report names it by its label with its state.",
+                    "Option {id} (\"{label}\") of question {} (\"{wording}\", {settled}) is still proposed: rule it out (the first command) or mark it eligible and say why (the second), so the report names it by its label with its state. This step belongs to that question only; it is not a step of work on another question.",
                     opening.question
                 ),
                 reason: "An option of a question that the case answers has no disposition and is not the chosen one, so the record does not say whether it was set aside or is still a contender, and a report can leave this rival out.".into(),

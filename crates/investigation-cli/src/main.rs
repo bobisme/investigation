@@ -41,6 +41,7 @@ mod next;
 mod noun_list;
 mod obsidian_setup;
 mod onboard;
+mod question_targeting;
 mod quote_hint;
 mod quote_numbers;
 mod read_only;

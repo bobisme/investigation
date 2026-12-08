@@ -864,6 +864,7 @@ fn write_part(
         }
         let failure = shortcuts::validity_repair(store, failure, &envelope, actor);
         let failure = with_workspace_repair(store.workspace(), failure);
+        let failure = crate::question_targeting::explain_option_question(store, &envelope, failure);
         let (failure, entries) = by_line(failure, &line_of, &lines);
         attempts += 1;
         let refused_lines: BTreeSet<usize> = std::iter::once(&*failure.error)
