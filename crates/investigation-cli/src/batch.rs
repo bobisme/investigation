@@ -570,6 +570,20 @@ fn write_part(
                     }
                 }
             }
+            // `case close --answer` resolves the question in the close's own
+            // transaction: a later line reads it at the revision the
+            // resolution writes (bn-1pwe).
+            if let Some(resolve) = &built.resolve
+                && let Some(target) = resolve.get("question_ref")
+                && let Some(id) = target
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .and_then(|id| id.parse::<investigation_core::identity::Id>().ok())
+                && let Some(revision) = target.get("revision").and_then(Value::as_u64)
+            {
+                batch.revised.borrow_mut().insert(id, revision + 1);
+                revisers.insert(id, (revision + 1, line.number));
+            }
             let mut line_preconditions = built.preconditions;
             // Validation on a review this batch submits: that review's read
             // set and the conclusion (bn-1ane).

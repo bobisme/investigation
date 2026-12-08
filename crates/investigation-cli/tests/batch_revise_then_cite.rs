@@ -211,6 +211,26 @@ v1: review submit @d1 --verdict supports --method 'Re-read the comparison' --iso
         revise: "case close --outcome inconclusive --reason 'No more evidence' --retrospective-waived 'One-file case'",
         cites: "x1: note add 'Closed in this batch' --on {case}\n",
     },
+    Row {
+        op: "case.close",
+        setup: "\
+conclusion request-review @c1
+v1: review submit @c1 --verdict supports --method 'Re-read the log' --isolation same_session_self_review
+conclusion validate @c1 --review @v1
+r1: retrospective record --method 'Log tracing' --worked 'Read the log' --none-misled 'Every step held' --costs 'One hour' --no-lesson-reason 'Nothing transfers'
+",
+        revise: "case close --outcome answered --answer 'The cache is cold' --reason 'Answered' --retrospective-ref @r1",
+        cites: "x1: note add 'Resolved in this batch' --on {q}\n",
+    },
+    Row {
+        op: "review.submit",
+        setup: "\
+conclusion request-review @c1
+v1: review submit @c1 --verdict supports --method 'Re-read the log' --isolation same_session_self_review
+",
+        revise: "v2: review submit @c1 --verdict supports --method 'Re-read it again' --isolation same_session_self_review --supersedes @v1",
+        cites: "x1: note add 'Superseded in this batch' --on @v1\n",
+    },
 ];
 
 /// A second change to the case in one batch is refused by design: the
@@ -235,6 +255,11 @@ const SECOND_CASE_CHANGE: &[(&str, &str, &str)] = &[
 
 /// Operations that create a record, or only name existing records without
 /// writing a new revision of them: nothing to revise-then-cite.
+///
+/// `review.submit` is here though `--supersedes` names an earlier review
+/// (bn-1pwe): the new review records the link and the earlier review reads
+/// superseded by derivation, so it gains no revision. The `review.submit` row
+/// above still proves a note on the superseded review stays current.
 const NOT_REVISING: &[&str] = &[
     "observation.add",
     "annotation.add",
