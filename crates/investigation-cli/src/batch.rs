@@ -715,6 +715,30 @@ fn write_part(
                     built.payload["criterion_ref"].clone(),
                 ));
             }
+            if let Some(client_ref) = &client_ref {
+                if operation == "observation.add" && built.payload["value"]["kind"] == "measurement"
+                {
+                    batch.measured.borrow_mut().insert(
+                        client_ref.clone(),
+                        (
+                            built.payload["value"]["value"]
+                                .as_str()
+                                .unwrap_or_default()
+                                .to_owned(),
+                            built.payload["value"]["unit"]
+                                .as_str()
+                                .unwrap_or_default()
+                                .to_owned(),
+                        ),
+                    );
+                }
+                if operation == "criterion.create" {
+                    batch
+                        .criteria
+                        .borrow_mut()
+                        .insert(client_ref.clone(), built.payload.clone());
+                }
+            }
             operations.push(Operation {
                 op: operation.to_owned(),
                 client_ref: client_ref.clone(),

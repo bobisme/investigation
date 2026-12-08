@@ -1345,9 +1345,42 @@ pub(crate) fn build_operation_payload(
                     source,
                     value(shortcut, "text"),
                 )?;
+                let reading = measured_reading(shortcut)?;
+                let mut basis = source_basis(state, source, &passages)?;
+                if let Some(number) = shortcut.values.get("value").filter(|_| reading.is_some()) {
+                    // A measurement quotes no text: the core takes the
+                    // selector alone (the lines), so its quote and further
+                    // passages are dropped (bn-16w0).
+                    if shortcut
+                        .lists
+                        .get("lines")
+                        .is_some_and(|lines| lines.len() > 1)
+                        || shortcut.lists.contains_key("quote")
+                    {
+                        return Err(Failure::new(
+                            ErrorCode::InvalidInput,
+                            "A measurement cites one range of its source and quotes no text: give --lines N or --lines N-M once, and no --quote. For a second reading, record a second observation.",
+                        )
+                        .at("--lines"));
+                    }
+                    basis["text_quote"] = Value::Null;
+                    if let Some(object) = basis.as_object_mut() {
+                        object.remove("more_quotes");
+                    }
+                    if shortcut.lists.contains_key("lines")
+                        && let Some(read) = passages.first()
+                        && !read.quote.contains(number.trim())
+                    {
+                        notes.push(format!(
+                            "The cited lines do not contain {}. Check --lines names the line that states the number.",
+                            number.trim()
+                        ));
+                    }
+                }
                 let mut body = json!({
-                    "value":{"kind":"text","statement":value(shortcut,"text")},
-                    "basis": source_basis(state, source, &passages)?,
+                    "value": reading.clone().unwrap_or_else(
+                        || json!({"kind":"text","statement":value(shortcut,"text")})),
+                    "basis": basis,
                     "extraction_method":"direct_read",
                     "validity": shortcut.values.get("validity").map_or("unknown", String::as_str),
                     "quality":[],"limitations": at.texts("caveat"),
@@ -1358,10 +1391,20 @@ pub(crate) fn build_operation_payload(
                 // verifies the quote (bn-h5r7, ADR 0027). The statement
                 // quoted as itself gets no default.
                 if !shortcut.values.contains_key("validity")
+                    && reading.is_none()
                     && (shortcut.lists.contains_key("lines")
                         || shortcut.lists.contains_key("quote"))
                 {
                     body["validity_default"] = json!("quoted");
+                }
+                // The core's quoted default needs a verified text quote, and
+                // a measurement has none, so its validity is the author's
+                // judgement or a measurement assessment (bn-16w0).
+                if reading.is_some() && body["validity"] != "valid" {
+                    notes.push(
+                        "This measurement is not judged valid, so a comparison that cites it stays unverified and decision.accept refuses the hard criterion it measures. If the cited line holds, record it with --validity valid (your judgement), or judge it afterwards with measurement assess OBS --validity valid --reason WHY --check HOW."
+                            .to_owned(),
+                    );
                 }
                 set_revises(&at, shortcut, &mut body)?;
                 body
@@ -1666,10 +1709,12 @@ pub(crate) fn build_operation_payload(
                 "threshold": threshold(shortcut.values.get("threshold").map(String::as_str))?,
                 "overlaps": [],
             }),
-            "comparison.add" => json!({
+            "comparison.add" => {
+                let measured = measured_comparison(&at, &mut notes)?;
+                let mut payload = json!({
                 "option_ref": at.one("option", Some(Kind::Option))?,
                 "criterion_ref": at.one("criterion", Some(Kind::Criterion))?,
-                "outcome": value(shortcut, "outcome"),
+                "outcome": measured.as_ref().map_or_else(|| value(shortcut, "outcome").to_owned(), |m| m.outcome.clone()),
                 "rationale": value(shortcut, "reason"),
                 "evidence_refs": at.many("evidence", None)?,
                 "assumption_refs": [],
@@ -1678,6 +1723,7 @@ pub(crate) fn build_operation_payload(
                 // A measured --value is the basis itself (bn-h5r7).
                 "basis": if shortcut.values.contains_key("value")
                     || shortcut.payload_overrides.contains_key("value")
+                    || measured.is_some()
                 {
                     Value::Null
                 } else if value(shortcut, "outcome") == "unknown" {
@@ -1687,7 +1733,18 @@ pub(crate) fn build_operation_payload(
                 },
                 "method": shortcut.values.get("method").map_or("inspection", String::as_str),
                 "uncertainty": shortcut.values.get("uncertainty").map_or("not stated", String::as_str),
-            }),
+                });
+                if let Some(measured) = measured {
+                    payload["value"] = json!({"decimal": measured.decimal, "unit": measured.unit});
+                    let cited = payload["evidence_refs"]
+                        .as_array_mut()
+                        .expect("evidence is a list");
+                    if !cited.contains(&measured.observation) {
+                        cited.insert(0, measured.observation);
+                    }
+                }
+                payload
+            }
             "assessment.add" => json!({
                 "subject_ref": at.one("subject", None)?,
                 "relation": value(shortcut, "relation"),
@@ -4026,6 +4083,13 @@ pub(crate) struct BatchRefs {
     /// `eligible` where an earlier line creates it, since a disposition
     /// cannot name an option its own transaction creates.
     pub(crate) eligible: std::cell::RefCell<BTreeMap<String, String>>,
+    /// Each measurement an earlier line records (bn-16w0): its client
+    /// reference with the decimal and unit, so a later `option compare
+    /// --measured-by @LABEL` reads the number.
+    pub(crate) measured: std::cell::RefCell<BTreeMap<String, (String, String)>>,
+    /// Each criterion an earlier line defines: its client reference and
+    /// payload, so a measured comparison reads its unit and threshold.
+    pub(crate) criteria: std::cell::RefCell<BTreeMap<String, Value>>,
 }
 
 /// The committed record `operation` revises and the revision it then has,
@@ -4842,6 +4906,198 @@ fn already_held(
                 .and_then(|id| id.parse().ok())
         })
         .next())
+}
+
+/// `observation add --value N --unit U` as the Observation's measurement
+/// value; `None` for a text observation (bn-16w0).
+fn measured_reading(shortcut: &ParsedShortcut) -> Result<Option<Value>, Failure> {
+    let (number, unit) = (shortcut.values.get("value"), shortcut.values.get("unit"));
+    let (number, unit) = match (number, unit) {
+        (None, None) => return Ok(None),
+        (Some(number), Some(unit)) => (number.trim(), unit.trim()),
+        (Some(_), None) => {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                "--value records a measurement and needs its unit. Add --unit UNIT, spelled as the criterion it will measure declares it (us, ms, %).",
+            )
+            .at("--unit"));
+        }
+        (None, Some(_)) => {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                "--unit names the unit of a measurement and needs its number. Add --value DECIMAL, the number as the source writes it (27.4).",
+            )
+            .at("--value"));
+        }
+    };
+    if unit.is_empty() {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            "--unit is empty; name the unit (us, ms, %).",
+        )
+        .at("--unit"));
+    }
+    if serde_json::from_value::<investigation_core::input::DecimalString>(json!(number)).is_err() {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            format!(
+                "--value {number:?} is not a plain decimal number. Give digits with an optional point and sign (27.4, 0.5, -3), and the unit in --unit; no unit, thousands separator or exponent in the number."
+            ),
+        )
+        .at("--value"));
+    }
+    Ok(Some(
+        json!({"kind": "measurement", "value": number, "unit": unit}),
+    ))
+}
+
+/// What `option compare --measured-by` takes from the Observation and the
+/// criterion (bn-16w0).
+struct MeasuredComparison {
+    observation: Value,
+    decimal: String,
+    unit: String,
+    outcome: String,
+}
+
+fn measured_comparison(
+    at: &Refs<'_>,
+    notes: &mut Vec<String>,
+) -> Result<Option<MeasuredComparison>, Failure> {
+    let shortcut = at.shortcut;
+    let Some(selector) = shortcut.values.get("measured_by") else {
+        if !shortcut.values.contains_key("outcome") {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                "--outcome is required: meets, fails, partially_meets, unknown or not_applicable. To let a measurement decide a hard criterion with a measured threshold, record the reading with observation add 'TEXT' --source S --lines N --value DECIMAL --unit UNIT and pass --measured-by OBS_ID instead.",
+            )
+            .at("--outcome"));
+        }
+        return Ok(None);
+    };
+    if shortcut.payload_overrides.contains_key("value") {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            "--measured-by takes the value from the observation; drop --value (the JSON value), or drop --measured-by to state the value yourself.",
+        )
+        .at("--value"));
+    }
+    let observation = at.one("measured_by", Some(Kind::Observation))?;
+    let criterion = at.one("criterion", Some(Kind::Criterion))?;
+    let reading = |observation: &Value| -> Option<(String, String)> {
+        if let Some(client) = observation["client_ref"].as_str() {
+            return at.batch?.measured.borrow().get(client).cloned();
+        }
+        let body = at.body(observation);
+        (body["value"]["kind"] == "measurement").then(|| {
+            (
+                body["value"]["value"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned(),
+                body["value"]["unit"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned(),
+            )
+        })
+    };
+    let Some((decimal, unit)) = reading(&observation) else {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            format!(
+                "{selector} records its reading as text, not as a measurement, so it has no number for a threshold to judge. Record the reading again with observation add 'TEXT' --source S --lines N --value DECIMAL --unit UNIT, and pass that observation to --measured-by."
+            ),
+        )
+        .at("--measured-by"));
+    };
+    let terms = if let Some(client) = criterion["client_ref"].as_str() {
+        at.batch
+            .and_then(|batch| batch.criteria.borrow().get(client).cloned())
+    } else {
+        Some(at.body(&criterion))
+    }
+    .unwrap_or_else(|| json!({}));
+    let declared = terms.pointer("/scale/unit").and_then(Value::as_str);
+    let criterion_name = value(shortcut, "criterion");
+    if declared != Some(unit.as_str()) {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            match declared {
+                Some(declared) => format!(
+                    "{selector} reads {decimal} {unit}, but criterion {criterion_name} declares the unit {declared}. Record the reading in {declared} (observation add 'TEXT' --source S --lines N --value DECIMAL --unit {declared}) and pass that observation to --measured-by, or compare against a criterion whose unit is {unit}."
+                ),
+                None => format!(
+                    "Criterion {criterion_name} declares no unit, so it cannot take a measurement of {decimal} {unit}. Define the criterion with --unit {unit} (option criterion NAME --kind hard --unit {unit} --threshold JSON)."
+                ),
+            },
+        )
+        .at("--measured-by"));
+    }
+    let given = shortcut.values.get("outcome");
+    let decided = (terms["kind"] == "hard" && terms["threshold"]["kind"] == "measured")
+        .then(|| threshold_outcome(&terms["threshold"], &decimal))
+        .flatten();
+    let outcome = match (decided, given) {
+        (Some(decided), Some(given)) if given != decided => {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                format!(
+                    "{decimal} {unit} {} the threshold of criterion {criterion_name}, so the outcome is {decided}, not {given}. Drop --outcome to take it from the number, or pass --outcome {decided}.",
+                    if decided == "meets" { "meets" } else { "does not meet" }
+                ),
+            )
+            .at("--outcome"));
+        }
+        (Some(decided), _) => decided.to_owned(),
+        (None, Some(given)) => given.clone(),
+        (None, None) => {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                format!(
+                    "Criterion {criterion_name} has no measured hard threshold to judge {decimal} {unit} by, so the number does not decide the outcome. Pass --outcome meets|fails|partially_meets with your reason."
+                ),
+            )
+            .at("--outcome"));
+        }
+    };
+    if let Some(id) = observation["id"]
+        .as_str()
+        .and_then(|id| id.parse::<Id>().ok())
+        && let Some(record) = at.state.current(id)
+        && investigation_core::measurement_ops::effective_validity(at.state, record)
+            != investigation_core::evidence::MeasurementValidity::Valid
+    {
+        notes.push(format!(
+            "{selector} is not judged valid, so this comparison is unverified and decision.accept refuses a hard criterion it measures. Judge it with measurement assess {selector} --validity valid --reason WHY --check HOW (the check is an instrument check, a comparable control or a justified equivalent)."
+        ));
+    }
+    Ok(Some(MeasuredComparison {
+        observation,
+        decimal,
+        unit,
+        outcome,
+    }))
+}
+
+/// `meets` or `fails` for `decimal` against a measured threshold JSON.
+fn threshold_outcome(threshold: &Value, decimal: &str) -> Option<&'static str> {
+    use std::cmp::Ordering;
+    let number = |value: &Value| {
+        serde_json::from_value::<investigation_core::input::DecimalString>(value.clone()).ok()
+    };
+    let measured = number(&json!(decimal))?;
+    let limit = number(&threshold["value"]["decimal"])?;
+    let order = measured.numeric_cmp(&limit);
+    let meets = match threshold["operator"].as_str()? {
+        "less_than" => order == Ordering::Less,
+        "at_most" => order != Ordering::Greater,
+        "equal" => order == Ordering::Equal,
+        "at_least" => order != Ordering::Less,
+        "greater_than" => order == Ordering::Greater,
+        _ => return None,
+    };
+    Some(if meets { "meets" } else { "fails" })
 }
 
 fn value<'a>(shortcut: &'a ParsedShortcut, key: &str) -> &'a str {

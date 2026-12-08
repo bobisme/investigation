@@ -172,7 +172,7 @@ Common rules, so that an agent can guess one command from another:
 | `option amend OPT_ID` | `option.amend` | **`--reason`**, `--description`, `--tradeoff`, `--dependency` |
 | `option dispose OPT_ID` | `option.disposition` | **`--lifecycle eligible\|ruled_out\|withdrawn\|superseded`**, **`--reason`**, `--criterion CRIT_ID` |
 | `option criterion NAME` | `criterion.create` | **`--kind hard\|soft`**, **`--direction higher\|lower\|target\|unordered`**, **`--scale TEXT`**, `--unit`, `--threshold JSON`, `--weight JSON`; scope defaults to all options of the question |
-| `option compare OPT_ID` | `comparison.add` | **`--criterion CRIT_ID`**, **`--outcome meets\|fails\|partially_meets\|unknown\|not_applicable`**, **`--reason`**, `--evidence ID`, `--method TEXT` (default `inspection`), `--uncertainty TEXT` (default `not stated`) |
+| `option compare OPT_ID` | `comparison.add` | **`--criterion CRIT_ID`**, **`--outcome meets\|fails\|partially_meets\|unknown\|not_applicable`**, **`--reason`**, `--evidence ID`, `--measured-by OBS_ID` (a measurement observation, `observation add --value N --unit U`: its number and unit become the value, and a hard measured threshold decides `--outcome`), `--method TEXT` (default `inspection`), `--uncertainty TEXT` (default `not stated`) |
 | `assessment add SUBJECT_ID` | `assessment.add` | **`--relation supports\|contradicts\|non_diagnostic\|inconclusive`**, **`--evidence ID`** (repeatable), **`--reason`** |
 | `assessment retract ASSESS_ID` | `assessment.retract` | **`--reason`** |
 | `conclusion add STATEMENT` | `conclusion.create` | **`--support ID`** (repeatable), **`--scope TEXT`**, **`--significance TEXT`**, `--caveat TEXT`, `--contradiction ID` (repeatable) |
