@@ -344,6 +344,27 @@ fn skipped(chars: &[char], start: usize, end: usize, written: usize) -> bool {
             return true;
         }
     }
+    // A hash that ends in letters (`488587ae`): a run of at least six hex
+    // digits and letters, both kinds present. A short unit (`4096B`) and an
+    // exponent (`1000e3`) are not hashes.
+    if !decimal && after.is_some_and(char::is_alphabetic) {
+        let mut at = end;
+        while chars.get(at).is_some_and(|c| c.is_ascii_alphanumeric()) {
+            at += 1;
+        }
+        let token = &chars[start..at];
+        let tail = &chars[end..at];
+        let exponent = matches!(tail.first(), Some('e' | 'E'))
+            && tail.len() > 1
+            && tail[1..].iter().all(char::is_ascii_digit);
+        if token.len() >= 6
+            && !exponent
+            && token.iter().all(char::is_ascii_hexdigit)
+            && token.iter().any(char::is_ascii_alphabetic)
+        {
+            return true;
+        }
+    }
     // A time (`12:30`, `3:1` ratio) or a date or version around it.
     let joined = |at: usize, separators: &[char]| {
         chars.get(at).is_some_and(|c| separators.contains(c)) && digit_at(Some(at + 1))
@@ -548,6 +569,29 @@ mod tests {
         let text = "Recorded in obs-3hd at commit 0f893a71 on 2026-12-07 at 08:19:05, \
                     version 1.22.333, in December 2026.";
         assert_eq!(warn(text, quote), None);
+    }
+
+    #[test]
+    fn a_hash_with_digits_then_hex_letters_is_an_identifier() {
+        let quote = "run time 144.7 us";
+        for hash in ["488587ae", "cf43da13", "570c3e29", "8fd80c94", "123456ab"] {
+            let text = format!("Commit {hash} ran in 144.7 us");
+            assert_eq!(warn(&text, quote), None, "{hash}");
+        }
+    }
+
+    #[test]
+    fn a_number_with_a_glued_unit_is_still_checked() {
+        let quote = "run time 144.7 us";
+        for text in [
+            "It ran in 147.4us.",
+            "It took 9.55ms.",
+            "It sized 4096B.",
+            "Commit 488587ae ran in 147.4 us",
+        ] {
+            assert!(warn(text, quote).is_some(), "{text}");
+        }
+        assert_eq!(warn("It ran in 144.7us.", quote), None);
     }
 
     #[test]
