@@ -399,6 +399,10 @@ const NOT_CASE_TARGETED: &[(&str, &str)] = &[
         "--apply changes the workspace format; case journals, blobs and IDs are never changed",
     ),
     (
+        "docs",
+        "--install FILE changes one file the user names outside any workspace (the agents block, as integration apply does)",
+    ),
+    (
         "integration apply",
         "changes one file the user names outside any workspace",
     ),

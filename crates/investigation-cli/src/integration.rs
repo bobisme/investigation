@@ -633,6 +633,137 @@ fn change(args: ChangeArgs, remove: bool) -> Result<Output, Failure> {
     Ok(Output::success(result, value, text))
 }
 
+/// `docs agents --install FILE`: apply the agents block, unmarked hand copies refused.
+pub(crate) fn install(path: PathBuf) -> Result<Output, Failure> {
+    let file = open_target(&path)?;
+    if let Some(text) = read_text(&file)?
+        && let Some(version) = unmarked_copy(&text)
+    {
+        return Err(unmarked(&version));
+    }
+    change(
+        ChangeArgs {
+            target: Target::AgentsBlock,
+            path,
+            dry_run: false,
+        },
+        false,
+    )
+}
+
+/// The version of a hand-pasted copy of the agents page (its first-line
+/// marker with no managed markers around it), if `text` holds no block.
+fn unmarked_copy(text: &str) -> Option<String> {
+    if find_block(text).ok()?.is_some() {
+        return None;
+    }
+    let family = docs::AGENT_INSTRUCTIONS_VERSION
+        .rsplit_once('.')
+        .map_or("", |(family, _)| family);
+    text.lines().find_map(|line| {
+        let version = line.strip_prefix("<!-- ")?.strip_suffix(" -->")?;
+        let number = version.strip_prefix(family)?.strip_prefix(".v")?;
+        (!number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| version.to_owned())
+    })
+}
+
+fn unmarked(version: &str) -> Failure {
+    refusal(
+        "UNMARKED_COPY",
+        format!(
+            "The file holds a pasted copy of the agents page ({version}) outside any managed block, and installing would add a second one. Delete the pasted copy by hand, then run the install again."
+        ),
+    )
+}
+
+/// The number in `inv.agent-instructions.v23`.
+fn version_number(version: &str) -> Option<u32> {
+    version.rsplit_once(".v")?.1.parse().ok()
+}
+
+fn short(version: &str) -> String {
+    version
+        .rsplit_once('.')
+        .map_or(version, |(_, v)| v)
+        .to_owned()
+}
+
+/// `docs agents --check FILE`: exit 0 only when the file holds the current block.
+pub(crate) fn check(path: PathBuf) -> Result<Output, Failure> {
+    let file = open_target(&path)?;
+    let text = read_text(&file)?;
+    let label = path.display().to_string();
+    let target = Target::AgentsBlock;
+    let current = target.page().version;
+    let install_argv = argv(&["docs", "agents", "--install", &label]);
+    let install = display_argv(&install_argv);
+    let block_state = match text.as_deref() {
+        None => None,
+        Some(text) => find_block(text).map_err(malformed)?.map(|span| {
+            let same = text[span.start..span.end] == target.content();
+            (span.version, same)
+        }),
+    };
+    let installed = block_state.as_ref().map(|(version, _)| version.clone());
+    let (status, message, exit) = match block_state {
+        None => match text.as_deref().and_then(unmarked_copy) {
+            Some(version) => (
+                "unmarked",
+                format!(
+                    "{label}: pasted copy of {} outside a managed block; delete it by hand, then run {install}",
+                    short(&version)
+                ),
+                1,
+            ),
+            None => (
+                "absent",
+                format!("{label}: no investigation block; run {install}"),
+                1,
+            ),
+        },
+        Some((version, true)) if version == current => (
+            "current",
+            format!("{label}: {}, current", short(&version)),
+            0,
+        ),
+        Some((version, _)) if version_number(&version) > version_number(current) => (
+            "newer",
+            format!(
+                "{label}: {}, newer than this binary ({}); update the binary, do not install",
+                short(&version),
+                short(current)
+            ),
+            1,
+        ),
+        Some((version, same)) if version == current && !same => (
+            "edited",
+            format!(
+                "{label}: {}, edited inside the block: run {install}",
+                short(&version)
+            ),
+            1,
+        ),
+        Some((version, _)) => (
+            "stale",
+            format!("{label}: {}, stale: run {install}", short(&version)),
+            1,
+        ),
+    };
+    let value = json!({
+        "path": label,
+        "status": status,
+        "current": status == "current",
+        "version": current,
+        "installed_version": installed,
+        "install_argv": install_argv,
+        "exit_codes": {"0": "current", "1": "absent, stale, edited, newer or unmarked", "2": "damaged markers or unreadable file"},
+    });
+    let mut output = Output::success("agents_block_check", value, message);
+    output.exit = exit;
+    Ok(output)
+}
+
 fn inspect() -> Output {
     let targets: Vec<Value> = TARGETS.into_iter().map(describe).collect();
     let pages: Vec<Value> = docs::PAGES

@@ -35,9 +35,18 @@ pub(crate) const EXPOSURE_GUIDANCE_VERSION: &str = "inv.exposure-guidance.v5";
 pub(crate) const AFTER_HELP: &str = "\
 Prints one embedded page as Markdown; without PAGE, lists the pages.
 Pages are compiled into the binary and need no workspace or network.
+To keep the agents page in an AGENTS.md as a managed, versioned block:
+  --install FILE  write it between begin and end markers: append, or replace
+                  the block of any version in place; text outside is kept;
+                  an unchanged block says so; exit 0
+  --check FILE    report current, stale, edited, newer or absent; exit 0 only
+                  when current, 1 otherwise, 2 for damaged markers
+Both take --format json. The page text itself is the same either way.
 Examples:
   investigation docs
   investigation docs agents
+  investigation docs agents --install AGENTS.md
+  investigation docs agents --check AGENTS.md
   investigation docs skill";
 
 #[derive(clap::Args)]
@@ -45,6 +54,12 @@ pub(crate) struct Args {
     /// Page name, for example agents. Omit it to list the pages.
     #[arg(value_name = "PAGE")]
     page: Option<String>,
+    /// Install the agents page into FILE as a managed block (agents only).
+    #[arg(long, value_name = "FILE", conflicts_with = "check")]
+    install: Option<std::path::PathBuf>,
+    /// Report whether FILE holds a current agents block (agents only).
+    #[arg(long, value_name = "FILE")]
+    check: Option<std::path::PathBuf>,
 }
 
 /// One embedded page.
@@ -113,6 +128,23 @@ pub(crate) fn onboard_line() -> String {
 }
 
 pub(crate) fn run(args: Args) -> Result<Output, Failure> {
+    if args.install.is_some() || args.check.is_some() {
+        if args.page.as_deref() != Some("agents") {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                format!(
+                    "--install and --check apply to the agents page only: {PROGRAM_NAME} docs agents --install FILE."
+                ),
+            )
+            .at("/page")
+            .with_argv(argv(Some("agents"))));
+        }
+        return match (args.install, args.check) {
+            (Some(path), _) => crate::integration::install(path),
+            (None, Some(path)) => crate::integration::check(path),
+            (None, None) => unreachable!("one of the two flags is set"),
+        };
+    }
     // `docs tldr`: the quick reference, built from the command list in
     // tldr.rs rather than embedded from docs/agent/ (bn-3dri).
     if args.page.as_deref() == Some("tldr") {

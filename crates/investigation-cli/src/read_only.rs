@@ -60,7 +60,8 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
     ("capture recover", Effect::Read),
     ("schema", Effect::Read),
     ("onboard", Effect::Read),
-    ("docs", Effect::Read),
+    // --install FILE writes the agents block into the file it names.
+    ("docs", Effect::ReadUnlessFlag(&["install"])),
     ("next", Effect::Read),
     ("gaps list", Effect::Read),
     ("gaps audit", Effect::Read),
