@@ -1706,7 +1706,7 @@ pub(crate) fn build_operation_payload(
                 "preferred_direction": shortcut.values.get("direction").map_or("unordered", String::as_str),
                 "scale": {"description": shortcut.values.get("scale").map_or_else(|| value(shortcut, "name"), String::as_str), "unit": shortcut.values.get("unit"), "anchors": []},
                 "scope": {"kind": "all_options", "question_ref": at.question()?},
-                "threshold": threshold(shortcut.values.get("threshold").map(String::as_str))?,
+                "threshold": criterion_threshold(shortcut)?,
                 "overlaps": [],
             }),
             "comparison.add" => {
@@ -3515,6 +3515,86 @@ fn rival_repair(
     ));
 }
 
+/// The measured-threshold flags and the operator each one names (bn-2908).
+const OPERATOR_FLAGS: [(&str, &str); 5] = [
+    ("less-than", "less_than"),
+    ("at-most", "at_most"),
+    ("equal", "equal"),
+    ("at-least", "at_least"),
+    ("greater-than", "greater_than"),
+];
+
+/// The criterion's threshold: `--threshold` (words or JSON), or one of
+/// `--at-most N`, `--at-least N`, `--less-than N`, `--greater-than N`,
+/// `--equal N` with `--unit` as a measured threshold (bn-2908).
+fn criterion_threshold(shortcut: &ParsedShortcut) -> Result<Value, Failure> {
+    let given: Vec<(&str, &str, &String)> = OPERATOR_FLAGS
+        .iter()
+        .filter_map(|(flag, operator)| {
+            shortcut
+                .values
+                .get(*flag)
+                .map(|number| (*flag, *operator, number))
+        })
+        .collect();
+    let text = shortcut.values.get("threshold").map(String::as_str);
+    let Some(&(flag, operator, number)) = given.first() else {
+        return threshold(text);
+    };
+    if given.len() > 1 {
+        let names: Vec<String> = given.iter().map(|(flag, ..)| format!("--{flag}")).collect();
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            format!(
+                "{} each set the measured threshold; keep one. A criterion has one operator: \
+                 --at-most N means no more than N, --at-least N no less than N.",
+                names.join(" and ")
+            ),
+        )
+        .at(format!("--{flag}")));
+    }
+    if text.is_some() {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            format!(
+                "--{flag} and --threshold both set the threshold; keep one. For a measured \
+                 threshold use --{flag} N --unit UNIT alone; for one in words use --threshold 'TEXT' alone."
+            ),
+        )
+        .at("--threshold"));
+    }
+    let Some(unit) = shortcut.values.get("unit").map(|unit| unit.trim()) else {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            format!(
+                "--{flag} {number} is a measured threshold and needs its unit. Add --unit UNIT \
+                 (us, ms, %); the unit is the criterion's, and a measurement is compared in it."
+            ),
+        )
+        .at("--unit"));
+    };
+    if unit.is_empty() {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            "--unit is empty; name the unit (us, ms, %).",
+        )
+        .at("--unit"));
+    }
+    let number = number.trim();
+    if serde_json::from_value::<investigation_core::input::DecimalString>(json!(number)).is_err() {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            format!(
+                "--{flag} {number:?} is not a plain decimal number. Give digits with an optional \
+                 point and sign (20, 0.5, -3), and the unit in --unit; no unit, thousands \
+                 separator or exponent in the number."
+            ),
+        )
+        .at(format!("--{flag}")));
+    }
+    Ok(json!({"kind":"measured","operator":operator,"value":{"decimal":number,"unit":unit}}))
+}
+
 /// `--threshold` (bn-2ycn): a JSON object as given, or plain text as a
 /// qualitative threshold, the requirement in words.
 fn threshold(given: Option<&str>) -> Result<Value, Failure> {
@@ -3556,8 +3636,8 @@ fn threshold_repair(detail: &mut investigation_core::wire::ErrorDetail) {
         && !detail.message.contains("--threshold")
     {
         detail.message.push_str(
-            " Pass --threshold 'WHAT AN OPTION MUST MEET', in words, or a measured threshold as \
-             JSON: --threshold '{\"kind\":\"measured\",\"operator\":\"at_most\",\"value\":{\"decimal\":\"10\",\"unit\":\"min\"}}'.",
+            " Pass --threshold 'WHAT AN OPTION MUST MEET', in words, or a measured threshold: \
+             --at-most 10 --unit min (also --at-least, --less-than, --greater-than, --equal).",
         );
     }
 }
@@ -5028,7 +5108,7 @@ fn measured_comparison(
                     "{selector} reads {decimal} {unit}, but criterion {criterion_name} declares the unit {declared}. Record the reading in {declared} (observation add 'TEXT' --source S --lines N --value DECIMAL --unit {declared}) and pass that observation to --measured-by, or compare against a criterion whose unit is {unit}."
                 ),
                 None => format!(
-                    "Criterion {criterion_name} declares no unit, so it cannot take a measurement of {decimal} {unit}. Define the criterion with --unit {unit} (option criterion NAME --kind hard --unit {unit} --threshold JSON)."
+                    "Criterion {criterion_name} declares no unit, so it cannot take a measurement of {decimal} {unit}. Define the criterion with --unit {unit} (option criterion NAME --kind hard --unit {unit} --at-most N)."
                 ),
             },
         )

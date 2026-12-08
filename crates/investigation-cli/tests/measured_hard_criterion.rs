@@ -617,3 +617,165 @@ fn a_measurement_not_judged_valid_says_so_and_a_later_assessment_makes_it_count(
     ]);
     assert_eq!(assessed["ok"], true, "{assessed:#}");
 }
+
+/// bn-2908: `--at-most 20 --unit us` stores the JSON form's payload, and
+/// the whole path from the flag to an accepted decision needs no JSON.
+#[test]
+fn an_at_most_flag_stores_the_json_threshold_and_the_decision_is_accepted() {
+    let root = tempfile::tempdir().unwrap();
+    let c = Case::new(root.path(), "flags");
+    let by_flag = c.id(&[
+        "option",
+        "criterion",
+        "Tick latency",
+        "--kind",
+        "hard",
+        "--direction",
+        "lower",
+        "--unit",
+        "us",
+        "--at-most",
+        "20",
+    ]);
+    let by_json = c.id(&[
+        "option",
+        "criterion",
+        "Tick latency json",
+        "--kind",
+        "soft",
+        "--direction",
+        "lower",
+        "--unit",
+        "us",
+        "--threshold",
+        THRESHOLD,
+    ]);
+    let flagged = c.show(&by_flag);
+    assert_eq!(flagged["threshold"], c.show(&by_json)["threshold"]);
+    assert_eq!(
+        flagged["threshold"],
+        serde_json::from_str::<Value>(THRESHOLD).unwrap()
+    );
+    let least = c.id(&[
+        "option",
+        "criterion",
+        "Floor",
+        "--kind",
+        "soft",
+        "--unit",
+        "us",
+        "--at-least",
+        "5",
+    ]);
+    assert_eq!(c.show(&least)["threshold"]["operator"], "at_least");
+
+    let fast = c.id(&["option", "add", "Fast tick"]);
+    let good = c.id(&[
+        "observation",
+        "add",
+        "Tick takes 12.5 us at p50",
+        "--source",
+        &c.source,
+        "--lines",
+        "3",
+        "--value",
+        "12.5",
+        "--unit",
+        "us",
+        "--validity",
+        "valid",
+    ]);
+    let cmp = c.id(&[
+        "option",
+        "compare",
+        &fast,
+        "--criterion",
+        &by_flag,
+        "--measured-by",
+        &good,
+        "--reason",
+        "Measured at p50",
+    ]);
+    assert_eq!(c.show(&cmp)["outcome"], "meets");
+    let proposal = c.ok(&[
+        "decision",
+        "propose",
+        &fast,
+        "--consequence",
+        "Ship the fast tick",
+        "--reopen-trigger",
+        "p50 passes 20 us",
+    ]);
+    let decision = proposal["created"][0]["id"].as_str().unwrap().to_owned();
+    let (exit, review) = run(
+        &c.ws,
+        &[
+            "--case",
+            &c.case,
+            "--actor",
+            REVIEWER,
+            "review",
+            "submit",
+            &decision,
+            "--verdict",
+            "supports",
+            "--method",
+            "Read it",
+            "--isolation",
+            "fresh_context_unblinded",
+        ],
+        None,
+    );
+    assert_eq!(exit, 0, "{review:#}");
+    let review = review["created"][0]["id"].as_str().unwrap().to_owned();
+    c.ok(&["decision", "accept", &decision, "--review", &review]);
+    assert_eq!(c.show(&decision)["lifecycle"], "accepted");
+
+    // A batch line takes the same flags.
+    let batch = "k9: option criterion 'Batch latency' --kind soft --unit ms --greater-than 3\n";
+    let (exit, receipt) = run(
+        &c.ws,
+        &["--case", &c.case, "--actor", ACTOR, "batch", "-"],
+        Some(batch.as_bytes()),
+    );
+    assert_eq!(exit, 0, "{receipt:#}");
+    let id = receipt["created"][0]["id"].as_str().unwrap().to_owned();
+    assert_eq!(
+        c.show(&id)["threshold"],
+        json!({"kind":"measured","operator":"greater_than","value":{"decimal":"3","unit":"ms"}})
+    );
+}
+
+#[test]
+fn a_threshold_flag_misuse_is_refused_with_the_repair() {
+    let root = tempfile::tempdir().unwrap();
+    let c = Case::new(root.path(), "flag-refusals");
+    let base = ["option", "criterion", "Tick latency", "--kind", "hard"];
+    let with = |extra: &[&str]| {
+        let mut args = base.to_vec();
+        args.extend_from_slice(extra);
+        c.go(&args)
+    };
+    let (exit, refusal) = with(&["--unit", "us", "--at-most", "20", "--at-least", "5"]);
+    assert_ne!(exit, 0, "{refusal:#}");
+    assert!(message(&refusal).contains("keep one"), "{refusal:#}");
+    let (exit, refusal) = with(&["--at-most", "20"]);
+    assert_ne!(exit, 0, "{refusal:#}");
+    assert!(message(&refusal).contains("--unit UNIT"), "{refusal:#}");
+    let (exit, refusal) = with(&["--unit", "us", "--at-most", "20 us"]);
+    assert_ne!(exit, 0, "{refusal:#}");
+    assert!(message(&refusal).contains("plain decimal"), "{refusal:#}");
+    let (exit, refusal) = with(&["--unit", "us", "--at-most", "20", "--threshold", THRESHOLD]);
+    assert_ne!(exit, 0, "{refusal:#}");
+    assert!(message(&refusal).contains("keep one"), "{refusal:#}");
+    // A qualitative text threshold still works.
+    c.ok(&[
+        "option",
+        "criterion",
+        "Readable",
+        "--kind",
+        "hard",
+        "--threshold",
+        "Reads cleanly",
+    ]);
+}
