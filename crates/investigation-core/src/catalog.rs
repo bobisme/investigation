@@ -2085,7 +2085,7 @@ const DECISION_PROPOSE_ARGS: &[ShortcutArgument] = &[
         "comparison",
         "comparison",
         "ID",
-        "A comparison it rests on (repeatable).",
+        "A comparison it rests on (repeatable); default: the option's current comparisons.",
         &["comparison_refs"],
         false,
         true,
@@ -2107,6 +2107,24 @@ const DECISION_PROPOSE_ARGS: &[ShortcutArgument] = &[
         &["compared_alternatives"],
         false,
         true,
+    ),
+    flag(
+        "hard_condition",
+        "hard-condition",
+        "CRIT_ID=TEXT",
+        "Accept a hard criterion unmeasured, for this reason (repeatable).",
+        &[],
+        false,
+        true,
+    ),
+    flag(
+        "eligible_because",
+        "eligible-because",
+        "TEXT",
+        "Why a proposed chosen option is eligible; default: it is chosen by this proposal.",
+        &[],
+        false,
+        false,
     ),
 ];
 const DECISION_ACCEPT_ARGS: &[ShortcutArgument] = &[

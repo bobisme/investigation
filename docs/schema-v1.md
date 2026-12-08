@@ -169,15 +169,21 @@ A Conclusion may declare `claim_form`: `absence` or `equivalence`. `conclusion.r
 
 `decision.supersede` replaces a `proposed` or an `accepted` Decision ([ADR 0020](adr/0020-proposals-are-superseded-and-choices-made-eligible-first.md)). The old Decision keeps its content and becomes `superseded`, with `change_reason` and `superseded_by`. The replacement is a new proposal that names it in `supersedes`. A Decision that is already `superseded` is refused at `/decision_ref`; supersede its successor instead. A Decision has no withdrawn state. To withdraw a choice, supersede the proposal with a replacement whose `choice` is `{"kind": "defer", "reason": ...}`. `decision.propose` warns once for each other proposal of the same question that stays live, and names `decision.supersede`. `brief` leads with live outcomes. The decision record export lists accepted Decisions first, then live proposals, and puts superseded ones in its supersession history.
 
-`decision.accept` chooses only an `eligible` option, and `option.create` makes an option `proposed`. A Comparison and a Decision pin the option's exact revision, and an eligible option is a member of the review's scoped option set. A later `option.disposition` therefore stales every Comparison of the option, the Decision that cites them and its review. Use this order:
+`decision.accept` chooses only an `eligible` option, and `option.create` makes an option `proposed`. A Comparison and a Decision pin an exact revision of the option, and an eligible option is a member of the review's scoped option set ([ADR 0038](adr/0038-the-obvious-order-reaches-an-accepted-decision.md)). The order that works is the obvious one:
 
-1. `option.disposition` to `eligible`.
-2. `comparison.add` for each criterion.
-3. `decision.propose`.
+1. `option add` and `option criterion`, as many as needed.
+2. `option compare` (before or after an `option dispose`).
+3. `decision propose OPT_ID`.
 4. `review.submit`.
 5. `decision.accept`.
 
-`decision.propose` (and the replacement in `decision.supersede`) warns when the selected option is not `eligible`. The `decision.accept` refusal at `/choice` gives the option and its lifecycle in `error.actual` and the repair order in its message. `repair.argv` is `schema option.disposition`. For a proposal that already cites comparisons of a `proposed` option, the order is: dispose the option, `comparison.revise` each of its comparisons, supersede the proposal with one that cites the new revisions, submit a fresh review, then accept.
+A lifecycle-only revision of an Option (`lifecycle`, `disposition_reason`, `amendment_reason`, `criterion_ref`) or of a Criterion (`lifecycle`, `change_reason`, `material_change`) keeps a cited Comparison acceptable: `decision.accept`, `decision.propose`'s unmeasured-criterion warning and `pareto` accept a cell that pins an earlier revision when the current one is a benign successor of it, the predicate the freshness index uses. A change in substance (a new description, threshold or scale) still refuses the cell, with `comparison.revise` as the one command. The shortcut `decision propose OPT_ID` also:
+
+- cites the option's current comparisons when no `--comparison` is given: for each active criterion that applies to the option, its one current, non-retracted Comparison (and, in a batch, the comparisons earlier lines add). Two current comparisons for one criterion are refused with their IDs. A comparison that needs review is not cited, and the receipt says so. Any `--comparison` replaces the default.
+- writes an `option.disposition` to `eligible` in the same transaction when the chosen option is `proposed`, with the reason `Chosen by a decision proposal of this question.` or `--eligible-because TEXT`. The proposal pins the revision that disposition writes. An option that is `ruled_out`, `withdrawn` or `superseded` is not changed, and an option added by an earlier line of the same batch has no revision to dispose, so it keeps `proposed` and the proposal warns.
+- takes `--hard-condition CRIT_ID=REASON` (repeatable), written to `hard_conditions` with the criterion at its current revision. A hard criterion without a measured Comparison or a condition still fails `decision.accept`.
+
+`decision.propose` warns once, naming every hard criterion left unaddressed, and once when the selected option is not `eligible`, each with one command. The `decision.accept` refusal at `/choice` gives the option and its lifecycle in `error.actual`; `repair.argv` is `schema option.disposition`. A disposition recorded after the review still changes the scoped option set and stales the review.
 
 The accept receipt gives one warning for all uncertain comparisons, with their count and IDs. A Comparison is uncertain when its outcome is `unknown`, or when no cited Observation is a valid, verified measurement whose value matches the Comparison's. `acceptance_challenges.uncertain_comparisons` stores each one.
 

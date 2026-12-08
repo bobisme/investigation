@@ -215,8 +215,8 @@ fn scenario_c_reports_the_hard_criterion_whose_cells_cite_its_superseded_thresho
         json!(recovery_cells)
     );
 
-    // A proposal that ignores both hard criteria is recorded with a warning
-    // for each; one that states a hard condition for each has none.
+    // A proposal that ignores both hard criteria is recorded with one warning
+    // for both; one that states a hard condition for each has none.
     let option = |description: &str| {
         after
             .iter()
@@ -248,21 +248,21 @@ fn scenario_c_reports_the_hard_criterion_whose_cells_cite_its_superseded_thresho
             .unwrap()
             .iter()
             .filter_map(|warning| warning.as_str())
-            .filter(|warning| warning.starts_with("Hard criterion "))
+            .filter(|warning| warning.starts_with("Hard criteri"))
             .map(str::to_owned)
             .collect::<Vec<_>>()
     };
     let warnings = propose("hard-unmeasured-ignored", json!([]));
-    assert_eq!(warnings.len(), 2, "{warnings:#?}");
+    // One warning names every criterion and the one command (ADR 0038).
+    assert_eq!(warnings.len(), 1, "{warnings:#?}");
     for criterion in [&recovery, &restated] {
         let id = criterion["id"].as_str().unwrap();
         assert!(
-            warnings.iter().any(
-                |warning| warning.contains(id) && warning.contains("criterion.hard_unmeasured")
-            ),
+            warnings[0].contains(id) && warnings[0].contains("criterion.hard_unmeasured"),
             "{id} in {warnings:#?}"
         );
     }
+    assert!(warnings[0].contains("--hard-condition"), "{warnings:#?}");
     let conditioned = propose(
         "hard-unmeasured-conditioned",
         json!([

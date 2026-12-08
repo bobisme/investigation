@@ -137,12 +137,13 @@ fn a_choice_still_proposed_warns_at_propose_and_the_accept_refusal_gives_the_ord
     let warned = warnings(&receipt);
     let eligibility: Vec<&String> = warned
         .iter()
-        .filter(|warning| warning.contains("decision.accept refuses a choice that is not eligible"))
+        .filter(|warning| warning.contains("and decision.accept refuses it"))
         .collect();
     assert_eq!(eligibility.len(), 1, "{receipt:#}");
     assert!(eligibility[0].contains(&option), "{receipt:#}");
+    // One command, not the five-step order (ADR 0038).
     assert!(
-        eligibility[0].contains("option.disposition to eligible, then comparison.revise"),
+        eligibility[0].contains("Run: decision propose") && !eligibility[0].contains("Order:"),
         "{receipt:#}"
     );
     // The fixture's own proposal for the question is still live: named once.
@@ -186,7 +187,7 @@ fn a_choice_still_proposed_warns_at_propose_and_the_accept_refusal_gives_the_ord
         "{refusal:#}"
     );
     assert!(
-        message.contains("then decision.supersede this proposal"),
+        message.contains("Make it eligible with the proposal"),
         "{refusal:#}"
     );
     let argv: Vec<&str> = error["repair"]["argv"]
@@ -411,4 +412,631 @@ fn packet_help_and_the_review_schema_state_what_a_reviewer_must_cite() {
         ),
         "{schema:#}"
     );
+}
+
+// ADR 0038: the obvious order reaches an accepted decision.
+
+fn shortcut(choice: &Choice, actor: &str, args: &[&str]) -> (i32, Value) {
+    let mut all = vec!["--case", choice.case.as_str(), "--actor", actor];
+    all.extend_from_slice(args);
+    run(&choice.ws, &all, None)
+}
+
+fn written(choice: &Choice, args: &[&str]) -> Value {
+    let (exit, receipt) = shortcut(choice, ACTOR, args);
+    assert_eq!(exit, 0, "{args:?}: {receipt:#}");
+    receipt
+}
+
+fn created(receipt: &Value) -> String {
+    receipt["created"][0]["id"].as_str().unwrap().to_owned()
+}
+
+/// A third option, still `proposed`, and an unknown comparison of it against
+/// the fixture's hard criterion, made with the shortcuts.
+fn proposed_option(choice: &Choice) -> (String, String) {
+    let option = created(&written(choice, &["option", "add", "Adopt a third store"]));
+    let comparison = created(&written(
+        choice,
+        &[
+            "option",
+            "compare",
+            &option,
+            "--criterion",
+            &choice.criterion,
+            "--outcome",
+            "unknown",
+            "--reason",
+            "No trial yet",
+        ],
+    ));
+    (option, comparison)
+}
+
+fn propose(choice: &Choice, option: &str, more: &[&str]) -> (i32, Value) {
+    let mut args = vec![
+        "decision",
+        "propose",
+        option,
+        "--consequence",
+        "Adopt it pending a check",
+        "--reopen-trigger",
+        "A trial loses a write",
+    ];
+    args.extend_from_slice(more);
+    shortcut(choice, ACTOR, &args)
+}
+
+fn review_and_accept(choice: &Choice, decision: &str) -> (i32, Value) {
+    let (exit, review) = shortcut(
+        choice,
+        REVIEWER,
+        &[
+            "review",
+            "submit",
+            decision,
+            "--verdict",
+            "supports",
+            "--method",
+            "Read it",
+            "--isolation",
+            "fresh_context_unblinded",
+        ],
+    );
+    assert_eq!(exit, 0, "{review:#}");
+    let review = created(&review);
+    shortcut(
+        choice,
+        ACTOR,
+        &["decision", "accept", decision, "--review", &review],
+    )
+}
+
+fn waive(choice: &Choice) -> String {
+    format!(
+        "{}=Verify that no acknowledged write is lost",
+        choice.criterion
+    )
+}
+
+#[test]
+fn compare_then_propose_then_review_then_accept_with_no_revise_or_supersede() {
+    let root = tempfile::tempdir().unwrap();
+    let choice = Choice::new(root.path(), "obvious");
+    let (option, comparison) = proposed_option(&choice);
+    let waiver = waive(&choice);
+    let (exit, receipt) = propose(&choice, &option, &["--hard-condition", &waiver]);
+    assert_eq!(exit, 0, "{receipt:#}");
+    let decision = created(&receipt);
+    let notes = warnings(&receipt);
+    // The option was made eligible in the proposal's own transaction.
+    let made = notes
+        .iter()
+        .find(|n| n.contains("decision.option_made_eligible"));
+    assert!(
+        made.is_some_and(|n| n.contains(&option) && n.contains("Chosen by a decision proposal")),
+        "{receipt:#}"
+    );
+    let shown = choice.show(&option);
+    assert_eq!(
+        shown["record"]["body"]["lifecycle"], "eligible",
+        "{shown:#}"
+    );
+    assert_eq!(
+        shown["record"]["body"]["disposition_reason"],
+        "Chosen by a decision proposal of this question."
+    );
+    // The comparison taken before the proposal is cited by default, and the
+    // receipt says so.
+    let body = choice.show(&decision)["record"]["body"].clone();
+    assert_eq!(
+        body["comparison_refs"],
+        json!([reference(&comparison, 1)]),
+        "{body:#}"
+    );
+    assert_eq!(body["choice"]["option_ref"]["revision"], 2, "{body:#}");
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.contains("decision.comparisons_defaulted") && n.contains(&comparison)),
+        "{receipt:#}"
+    );
+    let (exit, accepted) = review_and_accept(&choice, &decision);
+    assert_eq!(exit, 0, "{accepted:#}");
+    assert_eq!(
+        choice.show(&decision)["record"]["body"]["lifecycle"],
+        "accepted"
+    );
+}
+
+#[test]
+fn an_eligible_because_reason_replaces_the_default() {
+    let root = tempfile::tempdir().unwrap();
+    let choice = Choice::new(root.path(), "because");
+    let (option, _) = proposed_option(&choice);
+    let waiver = waive(&choice);
+    let (exit, receipt) = propose(
+        &choice,
+        &option,
+        &[
+            "--hard-condition",
+            &waiver,
+            "--eligible-because",
+            "Runs on the current hosts",
+        ],
+    );
+    assert_eq!(exit, 0, "{receipt:#}");
+    let shown = choice.show(&option);
+    assert_eq!(
+        shown["record"]["body"]["disposition_reason"], "Runs on the current hosts",
+        "{shown:#}"
+    );
+}
+
+#[test]
+fn a_dispose_after_the_comparison_no_longer_blocks_accept() {
+    // The agents' sequence: compare, dispose eligible, then propose citing
+    // the comparison from its receipt. The dispose gave the option a new
+    // revision, and accept refused the comparison as stale before ADR 0038.
+    let root = tempfile::tempdir().unwrap();
+    let choice = Choice::new(root.path(), "dispose");
+    let (option, comparison) = proposed_option(&choice);
+    written(
+        &choice,
+        &[
+            "option",
+            "dispose",
+            &option,
+            "--lifecycle",
+            "eligible",
+            "--reason",
+            "Plausible",
+        ],
+    );
+    let waiver = waive(&choice);
+    let (exit, receipt) = propose(
+        &choice,
+        &option,
+        &["--comparison", &comparison, "--hard-condition", &waiver],
+    );
+    assert_eq!(exit, 0, "{receipt:#}");
+    let decision = created(&receipt);
+    // An explicit --comparison replaces the default, and nothing is said of one.
+    assert!(
+        !warnings(&receipt)
+            .iter()
+            .any(|n| n.contains("comparisons_defaulted")),
+        "{receipt:#}"
+    );
+    let body = choice.show(&decision)["record"]["body"].clone();
+    assert_eq!(body["comparison_refs"], json!([reference(&comparison, 1)]));
+    let (exit, accepted) = review_and_accept(&choice, &decision);
+    assert_eq!(exit, 0, "{accepted:#}");
+}
+
+#[test]
+fn an_amended_option_still_stales_the_comparison_taken_before() {
+    // Control: a change in substance is not benign.
+    let root = tempfile::tempdir().unwrap();
+    let choice = Choice::new(root.path(), "amend");
+    let (option, comparison) = proposed_option(&choice);
+    written(
+        &choice,
+        &[
+            "option",
+            "amend",
+            &option,
+            "--reason",
+            "Narrowed",
+            "--description",
+            "Adopt a third store, hosted",
+        ],
+    );
+    let waiver = waive(&choice);
+    let (exit, receipt) = propose(
+        &choice,
+        &option,
+        &["--comparison", &comparison, "--hard-condition", &waiver],
+    );
+    assert_eq!(exit, 0, "{receipt:#}");
+    let decision = created(&receipt);
+    // The review cannot read the stale comparison (a material revision of
+    // the option it pins), so the proposal never reaches accept.
+    let (exit, refusal) = shortcut(
+        &choice,
+        REVIEWER,
+        &[
+            "review",
+            "submit",
+            &decision,
+            "--verdict",
+            "supports",
+            "--method",
+            "Read it",
+            "--isolation",
+            "fresh_context_unblinded",
+        ],
+    );
+    assert_eq!(exit, 4, "{refusal:#}");
+    assert!(
+        refusal["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("material revision"),
+        "{refusal:#}"
+    );
+    assert_eq!(
+        choice.show(&decision)["record"]["body"]["lifecycle"],
+        "proposed"
+    );
+    // The default does not cite it either, and says why.
+    let (exit, receipt) = propose(&choice, &option, &["--hard-condition", &waiver]);
+    assert_eq!(exit, 0, "{receipt:#}");
+    assert!(
+        warnings(&receipt)
+            .iter()
+            .any(|n| n.contains("comparisons_skipped") && n.contains(&comparison)),
+        "{receipt:#}"
+    );
+}
+
+#[test]
+fn a_disposition_after_the_review_still_stales_it() {
+    // Safety control: the review read the option set it saw.
+    let root = tempfile::tempdir().unwrap();
+    let choice = Choice::new(root.path(), "stale-review");
+    let (option, _) = proposed_option(&choice);
+    let waiver = waive(&choice);
+    let (_, receipt) = propose(&choice, &option, &["--hard-condition", &waiver]);
+    let decision = created(&receipt);
+    let (exit, review) = shortcut(
+        &choice,
+        REVIEWER,
+        &[
+            "review",
+            "submit",
+            &decision,
+            "--verdict",
+            "supports",
+            "--method",
+            "Read it",
+            "--isolation",
+            "fresh_context_unblinded",
+        ],
+    );
+    assert_eq!(exit, 0, "{review:#}");
+    let review = created(&review);
+    // An option of the question is withdrawn after the review read the set.
+    let other = choice.options[1]["id"].as_str().unwrap();
+    written(
+        &choice,
+        &[
+            "option",
+            "dispose",
+            other,
+            "--lifecycle",
+            "withdrawn",
+            "--reason",
+            "Dropped",
+        ],
+    );
+    let (exit, refusal) = shortcut(
+        &choice,
+        ACTOR,
+        &["decision", "accept", &decision, "--review", &review],
+    );
+    assert_ne!(exit, 0, "{refusal:#}");
+    assert_eq!(
+        choice.show(&decision)["record"]["body"]["lifecycle"],
+        "proposed"
+    );
+}
+
+#[test]
+fn a_hard_criterion_neither_measured_nor_waived_is_still_refused_at_accept() {
+    let root = tempfile::tempdir().unwrap();
+    let choice = Choice::new(root.path(), "unwaived");
+    let (option, _) = proposed_option(&choice);
+    let (exit, receipt) = propose(&choice, &option, &[]);
+    assert_eq!(exit, 0, "{receipt:#}");
+    // One warning, one command.
+    let hard: Vec<String> = warnings(&receipt)
+        .into_iter()
+        .filter(|n| n.contains("no measured Comparison cited"))
+        .collect();
+    assert_eq!(hard.len(), 1, "{receipt:#}");
+    assert!(
+        hard[0].contains(&choice.criterion) && hard[0].contains("--hard-condition"),
+        "{receipt:#}"
+    );
+    let decision = created(&receipt);
+    let (exit, refusal) = review_and_accept(&choice, &decision);
+    assert_eq!(exit, 5, "{refusal:#}");
+    assert!(
+        refusal["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("Acknowledge uncertain hard criterion"),
+        "{refusal:#}"
+    );
+}
+
+#[test]
+fn a_hard_condition_needs_a_reason_and_a_criterion() {
+    let root = tempfile::tempdir().unwrap();
+    let choice = Choice::new(root.path(), "empty-reason");
+    let (option, _) = proposed_option(&choice);
+    let bare = format!("{}=", choice.criterion);
+    let (exit, refusal) = propose(&choice, &option, &["--hard-condition", &bare]);
+    assert_eq!(exit, 2, "{refusal:#}");
+    assert!(
+        refusal["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("needs a reason"),
+        "{refusal:#}"
+    );
+    let (exit, refusal) = propose(
+        &choice,
+        &option,
+        &["--hard-condition", "crit-nonexistent=why"],
+    );
+    assert_ne!(exit, 0, "{refusal:#}");
+}
+
+#[test]
+fn two_current_comparisons_for_one_criterion_are_not_guessed() {
+    let root = tempfile::tempdir().unwrap();
+    let choice = Choice::new(root.path(), "two");
+    let (option, first) = proposed_option(&choice);
+    let second = created(&written(
+        &choice,
+        &[
+            "option",
+            "compare",
+            &option,
+            "--criterion",
+            &choice.criterion,
+            "--outcome",
+            "unknown",
+            "--reason",
+            "A second look",
+        ],
+    ));
+    let waiver = waive(&choice);
+    let (exit, refusal) = propose(&choice, &option, &["--hard-condition", &waiver]);
+    assert_ne!(exit, 0, "{refusal:#}");
+    let message = refusal["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains(&first) && message.contains(&second) && message.contains("--comparison"),
+        "{refusal:#}"
+    );
+    // Naming one is accepted, and nothing is written by the refusal.
+    let (exit, receipt) = propose(
+        &choice,
+        &option,
+        &["--hard-condition", &waiver, "--comparison", &second],
+    );
+    assert_eq!(exit, 0, "{receipt:#}");
+    let body = choice.show(&created(&receipt))["record"]["body"].clone();
+    assert_eq!(body["comparison_refs"], json!([reference(&second, 1)]));
+}
+
+#[test]
+fn a_ruled_out_option_is_not_made_eligible_by_a_proposal() {
+    let root = tempfile::tempdir().unwrap();
+    let choice = Choice::new(root.path(), "ruled-out");
+    let (option, _) = proposed_option(&choice);
+    written(
+        &choice,
+        &[
+            "option",
+            "dispose",
+            &option,
+            "--lifecycle",
+            "ruled_out",
+            "--reason",
+            "Too slow",
+            "--criterion",
+            &choice.criterion,
+        ],
+    );
+    let waiver = waive(&choice);
+    let (exit, receipt) = propose(&choice, &option, &["--hard-condition", &waiver]);
+    assert_eq!(exit, 0, "{receipt:#}");
+    let notes = warnings(&receipt);
+    assert!(
+        !notes.iter().any(|n| n.contains("option_made_eligible")),
+        "{receipt:#}"
+    );
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.contains("ruled_out") && n.contains("decision.accept refuses it")),
+        "{receipt:#}"
+    );
+    assert_eq!(
+        choice.show(&option)["record"]["body"]["lifecycle"],
+        "ruled_out"
+    );
+}
+
+#[test]
+fn a_batch_cites_the_comparison_it_adds_and_makes_the_committed_option_eligible() {
+    let root = tempfile::tempdir().unwrap();
+    let choice = Choice::new(root.path(), "batch");
+    let option = created(&written(&choice, &["option", "add", "Adopt a third store"]));
+    let batch = format!(
+        "c1: option compare {option} --criterion {criterion} --outcome unknown --reason 'No trial'\n\
+         d1: decision propose {option} --consequence 'Adopt it' --reopen-trigger 'A write is lost' --hard-condition '{criterion}=No trial yet'\n",
+        criterion = choice.criterion
+    );
+    let (exit, receipt) = run(
+        &choice.ws,
+        &["--case", &choice.case, "--actor", ACTOR, "batch", "-"],
+        Some(batch.as_bytes()),
+    );
+    assert_eq!(exit, 0, "{receipt:#}");
+    let ids: Vec<String> = receipt["created"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["id"].as_str().unwrap().to_owned())
+        .collect();
+    let decision = ids
+        .iter()
+        .find(|id| id.starts_with("dec-"))
+        .unwrap()
+        .clone();
+    let comparison = ids
+        .iter()
+        .find(|id| id.starts_with("cmp-"))
+        .unwrap()
+        .clone();
+    let body = choice.show(&decision)["record"]["body"].clone();
+    assert_eq!(
+        body["comparison_refs"],
+        json!([reference(&comparison, 1)]),
+        "{receipt:#} {body:#}"
+    );
+    assert_eq!(body["choice"]["option_ref"]["revision"], 2, "{body:#}");
+    let (exit, accepted) = review_and_accept(&choice, &decision);
+    assert_eq!(exit, 0, "{accepted:#}");
+}
+
+#[test]
+fn several_unaddressed_hard_criteria_give_one_short_warning() {
+    let root = tempfile::tempdir().unwrap();
+    let choice = Choice::new(root.path(), "several");
+    let second = created(&written(
+        &choice,
+        &[
+            "option",
+            "criterion",
+            "Restores within a minute",
+            "--kind",
+            "hard",
+            "--threshold",
+            "under a minute",
+        ],
+    ));
+    let (option, _) = proposed_option(&choice);
+    let (exit, receipt) = propose(&choice, &option, &[]);
+    assert_eq!(exit, 0, "{receipt:#}");
+    let hard: Vec<String> = warnings(&receipt)
+        .into_iter()
+        .filter(|n| n.contains("no measured Comparison cited"))
+        .collect();
+    assert_eq!(hard.len(), 1, "{receipt:#}");
+    assert!(
+        hard[0].contains(&second) && hard[0].contains(&choice.criterion),
+        "{receipt:#}"
+    );
+    assert!(
+        !warnings(&receipt).iter().any(|n| n.contains("Order:")),
+        "{receipt:#}"
+    );
+}
+
+#[test]
+fn four_decisions_in_the_orders_agents_use_all_reach_accepted() {
+    // The flint dogfood proposed four decisions and accepted none. Each order
+    // below is one an agent used or would use; every one now reaches accepted
+    // with no comparison.revise and no decision.supersede.
+    let root = tempfile::tempdir().unwrap();
+    let mut accepted = 0;
+    for (name, order) in [
+        "compare-propose",
+        "dispose-compare-propose",
+        "compare-dispose-propose",
+        "batch",
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(n, order)| (format!("flint-{n}"), order))
+    {
+        let choice = Choice::new(root.path(), &name);
+        let option = created(&written(&choice, &["option", "add", "Adopt a third store"]));
+        let waiver = waive(&choice);
+        let dispose = |choice: &Choice| {
+            written(
+                choice,
+                &[
+                    "option",
+                    "dispose",
+                    &option,
+                    "--lifecycle",
+                    "eligible",
+                    "--reason",
+                    "Plausible",
+                ],
+            )
+        };
+        let compare = |choice: &Choice| {
+            created(&written(
+                choice,
+                &[
+                    "option",
+                    "compare",
+                    &option,
+                    "--criterion",
+                    &choice.criterion,
+                    "--outcome",
+                    "unknown",
+                    "--reason",
+                    "No trial yet",
+                ],
+            ))
+        };
+        let decision = match order {
+            "compare-propose" => {
+                compare(&choice);
+                created(&propose(&choice, &option, &["--hard-condition", &waiver]).1)
+            }
+            "dispose-compare-propose" => {
+                dispose(&choice);
+                compare(&choice);
+                created(&propose(&choice, &option, &["--hard-condition", &waiver]).1)
+            }
+            "compare-dispose-propose" => {
+                let comparison = compare(&choice);
+                dispose(&choice);
+                created(
+                    &propose(
+                        &choice,
+                        &option,
+                        &["--comparison", &comparison, "--hard-condition", &waiver],
+                    )
+                    .1,
+                )
+            }
+            _ => {
+                let batch = format!(
+                    "option compare {option} --criterion {c} --outcome unknown --reason 'No trial'\n\
+                     d1: decision propose {option} --consequence 'Adopt it' --reopen-trigger 'A write is lost' --hard-condition '{c}=No trial yet'\n",
+                    c = choice.criterion
+                );
+                let (exit, receipt) = run(
+                    &choice.ws,
+                    &["--case", &choice.case, "--actor", ACTOR, "batch", "-"],
+                    Some(batch.as_bytes()),
+                );
+                assert_eq!(exit, 0, "{receipt:#}");
+                receipt["created"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|c| c["id"].as_str().unwrap())
+                    .find(|id| id.starts_with("dec-"))
+                    .unwrap()
+                    .to_owned()
+            }
+        };
+        let (exit, receipt) = review_and_accept(&choice, &decision);
+        assert_eq!(exit, 0, "{order}: {receipt:#}");
+        if choice.show(&decision)["record"]["body"]["lifecycle"] == "accepted" {
+            accepted += 1;
+        }
+    }
+    assert_eq!(accepted, 4);
 }

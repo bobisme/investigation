@@ -675,6 +675,12 @@ fn write_part(
             // An objecting review's withdrawals of the objections it records
             // as caveats, just before it (bn-185e).
             for (op, payload) in built.before {
+                // A disposition the line writes first: a later line reads
+                // the option at the revision it writes (ADR 0038).
+                if let Some((id, revision)) = shortcuts::revised_target(&op, &payload) {
+                    batch.revised.borrow_mut().insert(id, revision);
+                    revisers.insert(id, (revision, line.number));
+                }
                 operations.push(Operation {
                     op,
                     client_ref: None,
@@ -698,6 +704,15 @@ fn write_part(
                     .raised
                     .borrow_mut()
                     .push((name, client_ref.clone(), built.payload.clone()));
+            }
+            if operation == "comparison.add"
+                && let Some(client_ref) = &client_ref
+            {
+                batch.compared.borrow_mut().push((
+                    client_ref.clone(),
+                    built.payload["option_ref"].clone(),
+                    built.payload["criterion_ref"].clone(),
+                ));
             }
             operations.push(Operation {
                 op: operation.to_owned(),

@@ -1954,10 +1954,10 @@ pub(crate) fn build_operation_payload(
                 payload
             }
             "decision.propose" => {
-                let chosen = at.optional("option", Some(Kind::Option))?;
-                let choice = match (&chosen, shortcut.values.get("defer")) {
-                    (Some(option), None) => json!({"kind": "select", "option_ref": option}),
-                    (None, Some(reason)) => json!({"kind": "defer", "reason": reason}),
+                let mut chosen = at.optional("option", Some(Kind::Option))?;
+                let choice_kind = match (&chosen, shortcut.values.get("defer")) {
+                    (Some(_), None) => "select",
+                    (None, Some(_)) => "defer",
                     _ => {
                         return Err(Failure::new(
                             ErrorCode::InvalidInput,
@@ -1966,20 +1966,102 @@ pub(crate) fn build_operation_payload(
                         .at("OPT_ID"));
                     }
                 };
+                let question = at.question()?;
                 let mut alternatives = at.many("alternative", Some(Kind::Option))?;
-                if let Some(option) = chosen.filter(|option| !alternatives.contains(option)) {
+                if let Some(option) = chosen
+                    .clone()
+                    .filter(|option| !alternatives.contains(option))
+                {
                     alternatives.insert(0, option);
                 }
+                // ADR 0038: a proposed choice is made eligible in this
+                // transaction, so the proposal pins the revision that
+                // disposition writes and a review reads the eligible set.
+                if let Some(option) = chosen.clone() {
+                    let reason = shortcut
+                        .values
+                        .get("eligible_because")
+                        .cloned()
+                        .unwrap_or_else(|| {
+                            "Chosen by a decision proposal of this question.".to_owned()
+                        });
+                    // An option an earlier line of this batch adds has no
+                    // revision to dispose in the same transaction.
+                    let made = if let Some(id) =
+                        option["id"].as_str().and_then(|id| id.parse::<Id>().ok())
+                        && let Some(record) = state.current(id)
+                        && (record.body["lifecycle"] == json!("proposed")
+                            || at.earlier.updated.contains_key(&id))
+                        && at
+                            .batch
+                            .is_none_or(|batch| !batch.revised.borrow().contains_key(&id))
+                    {
+                        let revision = option["revision"].as_u64().unwrap_or(1);
+                        Some((id.to_string(), json!({"id": id, "revision": revision + 1})))
+                    } else {
+                        None
+                    };
+                    if let Some((name, pinned)) = made {
+                        before.push((
+                            "option.disposition".to_owned(),
+                            json!({"option_ref": option, "lifecycle": "eligible", "reason": reason, "criterion_ref": null}),
+                        ));
+                        for slot in alternatives.iter_mut() {
+                            if *slot == option {
+                                *slot = pinned.clone();
+                            }
+                        }
+                        chosen = Some(pinned);
+                        notes.push(format!(
+                            "decision.option_made_eligible: {name} was proposed; this write also made it eligible (reason: {reason}). Pass --eligible-because TEXT to give another reason."
+                        ));
+                    }
+                }
+                let choice = match (&chosen, shortcut.values.get("defer")) {
+                    (Some(option), _) if choice_kind == "select" => {
+                        json!({"kind": "select", "option_ref": option})
+                    }
+                    (_, Some(reason)) => json!({"kind": "defer", "reason": reason}),
+                    _ => unreachable!("one of the choice kinds"),
+                };
+                // ADR 0038: with no --comparison, cite the option's current
+                // comparisons; any --comparison replaces the default.
+                let comparisons = if shortcut.lists.contains_key("comparison") {
+                    at.many("comparison", Some(Kind::Comparison))?
+                } else if let Some(option) = &chosen {
+                    let (cited, line) = default_comparisons(&at, option, &question)?;
+                    notes.extend(line);
+                    cited
+                } else {
+                    Vec::new()
+                };
+                let mut hard_conditions = Vec::new();
+                for item in at.texts("hard_condition") {
+                    let (criterion, reason) = item.split_once('=').unwrap_or((item.as_str(), ""));
+                    if reason.trim().is_empty() {
+                        return Err(Failure::new(
+                            ErrorCode::InvalidInput,
+                            format!(
+                                "--hard-condition {criterion} needs a reason: --hard-condition CRIT_ID='WHY IT IS ACCEPTED UNMEASURED'."
+                            ),
+                        )
+                        .at("--hard-condition"));
+                    }
+                    let criterion =
+                        at.resolve(criterion, Some(Kind::Criterion), "--hard-condition")?;
+                    hard_conditions
+                        .push(json!({"criterion_ref": criterion, "reason": reason.trim()}));
+                }
                 json!({
-                    "question_ref": at.question()?,
+                    "question_ref": question,
                     "choice": choice,
                     "compared_alternatives": alternatives,
-                    "comparison_refs": at.many("comparison", Some(Kind::Comparison))?,
+                    "comparison_refs": comparisons,
                     "evidence_refs": at.many("evidence", None)?,
                     "consequences": at.texts("consequence"),
                     "tradeoffs": at.texts("tradeoff"),
                     "reopen_trigger": value(shortcut, "reopen_trigger"),
-                    "hard_conditions": [],
+                    "hard_conditions": hard_conditions,
                     "reversal_conditions": [],
                     "assumption_refs": [],
                 })
@@ -3868,6 +3950,10 @@ pub(crate) struct BatchRefs {
     /// Each objection an earlier line raises (bn-185e): the name a later
     /// line gives it (`@LABEL` or `@N`), its client reference and payload.
     pub(crate) raised: std::cell::RefCell<Vec<(String, String, Value)>>,
+    /// Each comparison an earlier line adds (ADR 0038): its client reference
+    /// with the option and criterion it compares, so a later proposal of that
+    /// option cites it by default.
+    pub(crate) compared: std::cell::RefCell<Vec<(String, Value, Value)>>,
 }
 
 /// The committed record `operation` revises and the revision it then has,
@@ -4037,6 +4123,118 @@ fn set_revises(at: &Refs<'_>, shortcut: &ParsedShortcut, body: &mut Value) -> Re
         .collect();
     body["revises"] = json!(links);
     Ok(())
+}
+
+/// The comparisons `decision propose` cites when it is given none (ADR 0038):
+/// for each active criterion that applies to the chosen option, its one
+/// current, non-retracted Comparison, and the comparisons of the option that
+/// earlier lines of the batch add. Two current comparisons for one criterion
+/// are refused, not guessed. Returns the references and the receipt note.
+fn default_comparisons(
+    at: &Refs<'_>,
+    option: &Value,
+    question: &Value,
+) -> Result<(Vec<Value>, Vec<String>), Failure> {
+    use investigation_core::decision_ops::{EffectiveComparison, effective_comparison_with};
+    let state = at.state;
+    let mut cited: Vec<(String, Value, String)> = Vec::new();
+    let mut skipped = Vec::new();
+    let option_id = option["id"].as_str().and_then(|id| id.parse::<Id>().ok());
+    let question_id = question["id"].as_str().and_then(|id| id.parse::<Id>().ok());
+    if let (Some(option_id), Some(question_id)) = (option_id, question_id) {
+        let index = investigation_core::freshness::FreshnessIndex::build(state, at.case);
+        for criterion in state.records_of_kind(Kind::Criterion).filter(|criterion| {
+            criterion.header.case_id == at.case
+                && criterion.body["lifecycle"] == json!("active")
+                && criterion.body["question_ref"]["id"] == json!(question_id)
+                && (criterion.body["option_refs"].is_null()
+                    || criterion.body["option_refs"]
+                        .as_array()
+                        .is_some_and(|refs| refs.iter().any(|r| r["id"] == json!(option_id))))
+        }) {
+            let mut current = Vec::new();
+            for record in state.records_of_kind(Kind::Comparison).filter(|record| {
+                record.header.case_id == at.case
+                    && record.body["option_ref"]["id"] == json!(option_id)
+                    && record.body["criterion_ref"]["id"] == json!(criterion.header.id)
+                    && record.body["retracted"] != json!(true)
+            }) {
+                match effective_comparison_with(state, &index, record) {
+                    Ok(EffectiveComparison::Current) => current.push(record),
+                    _ => skipped.push(record.header.id.to_string()),
+                }
+            }
+            match current.as_slice() {
+                [] => {}
+                [only] => cited.push((
+                    criterion.header.id.to_string(),
+                    at.current(only.header.id),
+                    format!(
+                        "{} ({} {})",
+                        only.header.id,
+                        criterion.header.id,
+                        only.body["outcome"].as_str().unwrap_or("recorded")
+                    ),
+                )),
+                several => {
+                    let ids: Vec<String> =
+                        several.iter().map(|r| r.header.id.to_string()).collect();
+                    return Err(Failure::new(
+                        ErrorCode::InvalidInput,
+                        format!(
+                            "{} comparisons are current for criterion {} of the chosen option: {}. Name the one this decision rests on: --comparison {}.",
+                            ids.len(),
+                            criterion.header.id,
+                            ids.join(", "),
+                            ids[0]
+                        ),
+                    )
+                    .at("--comparison"));
+                }
+            }
+        }
+    }
+    // Comparisons an earlier line of the batch adds for this option.
+    if let Some(batch) = at.batch {
+        let key = |reference: &Value| {
+            reference["id"]
+                .as_str()
+                .or_else(|| reference["client_ref"].as_str())
+                .map(str::to_owned)
+        };
+        let wanted = key(option);
+        for (client_ref, compared_option, criterion) in batch.compared.borrow().iter() {
+            if wanted.is_some() && key(compared_option) == wanted {
+                let criterion_key = key(criterion).unwrap_or_default();
+                cited.retain(|(existing, _, _)| *existing != criterion_key);
+                cited.push((
+                    criterion_key,
+                    json!({"client_ref": client_ref}),
+                    format!("{client_ref} (added by this batch)"),
+                ));
+            }
+        }
+    }
+    let mut notes = Vec::new();
+    if !cited.is_empty() {
+        notes.push(format!(
+            "decision.comparisons_defaulted: no --comparison was given, so the proposal cites the option's current comparisons: {}. Pass --comparison ID to cite others.",
+            cited.iter().map(|(_, _, line)| line.as_str()).collect::<Vec<_>>().join(", ")
+        ));
+    }
+    if !skipped.is_empty() {
+        notes.push(format!(
+            "decision.comparisons_skipped: {} needs review and is not cited; comparison revise it first.",
+            skipped.join(", ")
+        ));
+    }
+    Ok((
+        cited
+            .into_iter()
+            .map(|(_, reference, _)| reference)
+            .collect(),
+        notes,
+    ))
 }
 
 /// Resolves the record arguments of one shortcut against the case state.

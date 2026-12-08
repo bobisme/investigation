@@ -450,7 +450,7 @@ fn a_repair_schema_for_another_operation_is_kept_and_warnings_are_said_once() {
             warning
                 .as_str()
                 .unwrap()
-                .contains("decision.accept refuses a choice that is not eligible")
+                .contains("and decision.accept refuses it")
         })
         .count();
     assert_eq!(eligibility, 1, "{receipt:#}");

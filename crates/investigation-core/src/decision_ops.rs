@@ -536,6 +536,24 @@ pub(crate) fn verified(s: &State, case: Id, cell: &ComparisonBody) -> bool {
     })
 }
 
+/// Whether `pinned`, the revision a Comparison (`reader`) pinned, still
+/// stands for `current`: the same revision, or one whose every later revision
+/// is benign to the reader, as the freshness index judges it (a lifecycle-only
+/// Option revision, a criterion re-scoped to other options; ADR 0038). A
+/// changed description, threshold or scale is not benign.
+pub(crate) fn pin_holds(
+    s: &State,
+    case: Id,
+    reader: &Record,
+    pinned: RevisionRef,
+    current: RevisionRef,
+) -> bool {
+    pinned == current
+        || (pinned.id == current.id
+            && crate::freshness::benign_successor_for(s, case, pinned, reader)
+                .is_some_and(|record| record.reference() == current))
+}
+
 /// Applicable hard criteria of a selected option that a proposal leaves
 /// unaddressed: it cites no Comparison of the option against the criterion's
 /// current revision with a known outcome, and it states no hard condition for
@@ -556,12 +574,16 @@ fn unconditioned_hard(s: &State, case: Id, b: &DecisionBody) -> Vec<RevisionRef>
     let Ok(criteria) = membership(s, MembershipRule::ActiveHardCriteria, scope) else {
         return Vec::new();
     };
-    let cited: Vec<ComparisonBody> = b
+    let cited: Vec<(&Record, ComparisonBody)> = b
         .comparison_refs
         .iter()
         .filter_map(|reference| s.revision(*reference))
-        .filter_map(|record| decode::<ComparisonBody>(&record.body).ok())
-        .filter(|cell| !cell.retracted && cell.option_ref.id == selected.id)
+        .filter_map(|record| {
+            decode::<ComparisonBody>(&record.body)
+                .ok()
+                .map(|cell| (record, cell))
+        })
+        .filter(|(_, cell)| !cell.retracted && cell.option_ref.id == selected.id)
         .collect();
     criteria
         .members
@@ -571,8 +593,8 @@ fn unconditioned_hard(s: &State, case: Id, b: &DecisionBody) -> Vec<RevisionRef>
             !b.hard_conditions
                 .iter()
                 .any(|condition| condition.criterion_ref == *current)
-                && !cited.iter().any(|cell| {
-                    cell.criterion_ref == *current
+                && !cited.iter().any(|(record, cell)| {
+                    pin_holds(s, case, record, cell.criterion_ref, *current)
                         && matches!(
                             cell.outcome,
                             ComparisonOutcome::Meets | ComparisonOutcome::Fails
@@ -586,12 +608,23 @@ fn warn_unconditioned_hard(c: &mut OperationContext<'_>, b: &DecisionBody) {
     let Some(case) = c.case_id() else {
         return;
     };
-    for criterion in unconditioned_hard(c.state(), case, b) {
-        c.warn(format!(
-            "Hard criterion {} applies to the selected option, but the proposal cites no Comparison of its current revision with a known outcome and states no hard condition for it (see criterion.hard_unmeasured). decision.accept refuses it until the cell is measured or a hard condition with a reason is stated.",
-            criterion.id
-        ));
-    }
+    let open = unconditioned_hard(c.state(), case, b);
+    let Some(first) = open.first() else {
+        return;
+    };
+    let names: Vec<String> = open
+        .iter()
+        .map(|criterion| criterion.id.to_string())
+        .collect();
+    let verb = if names.len() == 1 { "has" } else { "have" };
+    c.warn(format!(
+        "Hard criteri{} {} {verb} no measured Comparison cited, so decision.accept will refuse {}. To accept {} unmeasured, propose again with --hard-condition {}='REASON' (see criterion.hard_unmeasured).",
+        if names.len() == 1 { "on" } else { "a" },
+        names.join(", "),
+        if names.len() == 1 { "it" } else { "them" },
+        if names.len() == 1 { "it" } else { "them" },
+        first.id,
+    ));
 }
 
 /// Acceptance examines every applicable hard criterion; missing and uncertain
@@ -643,7 +676,13 @@ fn check_cells(s: &State, case: Id, b: &DecisionBody) -> Result<(), Failure> {
             .ok_or_else(|| fail("/comparison_refs", "Criterion disappeared."))?;
         let cell = cells.get(&member.id);
         let outcome = if let Some((cell_ref, cell)) = cell {
-            if cell.option_ref != selected || cell.criterion_ref != cr.reference() {
+            // A lifecycle-only revision of the option or criterion keeps the
+            // cell citable, as it keeps it current in the freshness index
+            // (ADR 0038); a change in substance does not.
+            let reader = s.revision(*cell_ref).expect("a cited comparison exists");
+            if !pin_holds(s, case, reader, cell.option_ref, selected)
+                || !pin_holds(s, case, reader, cell.criterion_ref, cr.reference())
+            {
                 return Err(stale_cell(*cell_ref, cell, selected, cr.reference()));
             }
             if verified(s, case, cell) && crate::absence_gate::comparison_basis_holds(s, case, cell)
@@ -689,19 +728,28 @@ fn stale_cell(
     option: RevisionRef,
     criterion: RevisionRef,
 ) -> Failure {
+    // Name what changed: the comparison pins revisions of both records, and
+    // only a change in substance reaches this refusal (ADR 0038).
+    let changed = match (cell.option_ref != option, cell.criterion_ref != criterion) {
+        (true, true) => format!("option {} and criterion {}", option.id, criterion.id),
+        (true, false) => format!("option {}", option.id),
+        _ => format!("criterion {}", criterion.id),
+    };
     let mut failure = fail(
         "/comparison_refs",
         &format!(
-            "Comparison {} of the selected option pins option revision {} and criterion revision \
-             {}, but the decision chooses option revision {} and the criterion is at revision {}. \
-             comparison.revise it against those revisions, then decision.supersede this proposal \
-             with one that cites the new comparison revision, submit a fresh review.submit, and \
-             accept the replacement.",
+            "Comparison {} was made against an earlier revision of {changed}, and the change is \
+             in substance (option {} is at revision {}, criterion {} at revision {}; the \
+             comparison pins {} and {}). Run: comparison revise {} --reason TEXT, then propose \
+             again (decision.supersede replaces this proposal) and review it.",
             cell_ref.id,
+            option.id,
+            option.revision,
+            criterion.id,
+            criterion.revision,
             cell.option_ref.revision,
             cell.criterion_ref.revision,
-            option.revision,
-            criterion.revision
+            cell_ref.id,
         ),
     )
     .with_argv(vec![
@@ -720,6 +768,14 @@ fn stale_cell(
     failure
 }
 
+/// [`pin_holds`] against the current revision of the pinned record, if it is
+/// in the case.
+fn pin_is_current(s: &State, case: Id, reader: &Record, pinned: RevisionRef) -> bool {
+    s.current(pinned.id)
+        .filter(|current| current.header.case_id == case)
+        .is_some_and(|current| pin_holds(s, case, reader, pinned, current.reference()))
+}
+
 fn lifecycle_label(lifecycle: OptionLifecycle) -> &'static str {
     match lifecycle {
         OptionLifecycle::Proposed => "proposed",
@@ -730,12 +786,12 @@ fn lifecycle_label(lifecycle: OptionLifecycle) -> &'static str {
     }
 }
 
-/// The order that makes an option choosable. Comparisons and the Decision pin
-/// the option's exact revision, and an `eligible` option is a member of the
-/// review's scoped option set, so the disposition must come first (bn-30vf).
-const ELIGIBILITY_ORDER: &str = "Order: option.disposition to eligible, then comparison.revise \
-     each comparison of the option (they pin its revision), then decision.supersede this proposal \
-     with one that cites the new revisions, then a fresh review.submit, then decision.accept.";
+/// What makes an option choosable: an `eligible` option is a member of the
+/// review's scoped option set, so it is made eligible before the review. The
+/// `decision propose` command does it in the proposal's own transaction
+/// (ADR 0038).
+const ELIGIBILITY_ORDER: &str = "Make it eligible with the proposal (decision propose OPT_ID …), \
+     then review.submit, then decision.accept.";
 
 fn not_eligible(option: RevisionRef, lifecycle: OptionLifecycle) -> Failure {
     let mut failure = fail(
@@ -772,9 +828,10 @@ fn warn_ineligible_choice(c: &mut OperationContext<'_>, b: &DecisionBody) -> Res
         decode(&exact(c.state(), case, option_ref, Kind::Option, "/choice")?.body)?;
     if option.lifecycle != OptionLifecycle::Eligible {
         c.warn(format!(
-            "Selected option {} is {}; decision.accept refuses a choice that is not eligible. {ELIGIBILITY_ORDER}",
+            "Selected option {} is {}, and decision.accept refuses it. Run: decision propose {} … with the committed option, which makes it eligible in the same write.",
             option_ref.id,
-            lifecycle_label(option.lifecycle)
+            lifecycle_label(option.lifecycle),
+            option_ref.id,
         ));
     }
     Ok(())
@@ -986,8 +1043,8 @@ impl ParetoInputs {
                 Kind::Comparison => {
                     let c: ComparisonBody = decode(&r.body)?;
                     if !c.retracted
-                        && exact(s, case, c.option_ref, Kind::Option, "/option").is_ok()
-                        && exact(s, case, c.criterion_ref, Kind::Criterion, "/criterion").is_ok()
+                        && pin_is_current(s, case, r, c.option_ref)
+                        && pin_is_current(s, case, r, c.criterion_ref)
                         && verified(s, case, &c)
                     {
                         cells
@@ -1604,6 +1661,127 @@ mod tests {
         };
         b.hard_conditions.clear();
         assert!(unconditioned_hard(&s, case, &b).is_empty());
+    }
+    /// A hard-criterion fixture: a cell of the option against the criterion,
+    /// pinned at the revisions the cell is made against, with a stated hard
+    /// condition so only the cell's pins decide `check_cells`.
+    fn pinned_cell_fixture() -> (State, Id, Id, Id, Id, Id) {
+        let (mut s, case, q, o, d, _) = fixture();
+        let k = id("crit", 30);
+        add(&mut s, rec(k, case, 6, criterion(q)));
+        let cell = id("cmp", 31);
+        let comparison = json!({"option_ref":{"id":o,"revision":1},"criterion_ref":{"id":k,"revision":1},"outcome":"meets","method":"Benchmark","value":{"decimal":"20","unit":"ms"},"basis":null,"evidence_refs":[],"assumption_refs":[],"limitations":null,"uncertainty":"One run.","rationale":"Below the limit.","retracted":false,"change_reason":null});
+        add(&mut s, rec(cell, case, 7, comparison));
+        (s, case, q, o, d, k)
+    }
+    /// The decision of the fixture, as of the current revisions of its option
+    /// and criterion, citing the cell and waiving the criterion by a hard
+    /// condition (the cell is unverified in these tests).
+    fn decision_at_current(s: &State, case: Id, q: Id, o: Id, d: Id, k: Id) -> DecisionBody {
+        let mut b: DecisionBody = decode(&s.current(d).unwrap().body).unwrap();
+        let option = s.current(o).unwrap().reference();
+        b.choice = Choice::Select { option_ref: option };
+        b.compared_alternatives = vec![option];
+        b.comparison_refs = vec![RevisionRef {
+            id: id("cmp", 31),
+            revision: 1,
+        }];
+        b.hard_conditions = vec![HardCondition {
+            criterion_ref: s.current(k).unwrap().reference(),
+            reason: "Accept only if measured below limit".into(),
+        }];
+        let scope = MembershipScope::Question {
+            case_id: case,
+            question_id: q,
+            option_id: Some(o),
+        };
+        b.criteria_set_version = membership(s, MembershipRule::ActiveHardCriteria, scope)
+            .unwrap()
+            .digest
+            .as_str()
+            .to_owned();
+        b
+    }
+    #[test]
+    fn a_lifecycle_only_option_revision_keeps_a_cited_comparison_acceptable() {
+        // ADR 0038: the dispose after the comparison gave the option a new
+        // revision, and accept refused the cell as stale.
+        let (mut s, case, q, o, d, k) = pinned_cell_fixture();
+        let mut revised = option(q);
+        revised["disposition_reason"] = json!("Feasible");
+        update_body(&mut s, o, revised);
+        let b = decision_at_current(&s, case, q, o, d, k);
+        assert_eq!(b.comparison_refs.len(), 1);
+        check_cells(&s, case, &b).expect("a lifecycle-only revision is benign to the cell");
+        // Control: a changed description is a change in substance.
+        let mut amended = option(q);
+        amended["disposition_reason"] = json!("Feasible");
+        amended["description"] = json!("A different option");
+        update_body(&mut s, o, amended);
+        let b = decision_at_current(&s, case, q, o, d, k);
+        let refusal = check_cells(&s, case, &b).expect_err("an amended option stales the cell");
+        assert!(
+            refusal.error.message.contains("in substance"),
+            "{}",
+            refusal.error.message
+        );
+    }
+    #[test]
+    fn a_lifecycle_only_criterion_revision_keeps_a_cited_comparison_acceptable() {
+        let (mut s, case, q, o, d, k) = pinned_cell_fixture();
+        let mut revised = criterion(q);
+        revised["change_reason"] = json!("Typo in the scale description");
+        update_body(&mut s, k, revised);
+        let b = decision_at_current(&s, case, q, o, d, k);
+        check_cells(&s, case, &b).expect("a lifecycle-only criterion revision is benign");
+        assert!(
+            unconditioned_hard(&s, case, &{
+                let mut open = b.clone();
+                open.hard_conditions.clear();
+                open
+            })
+            .is_empty()
+        );
+        // Control: a changed threshold is substantive.
+        let mut stricter = criterion(q);
+        stricter["threshold"]["value"]["decimal"] = json!("15");
+        update_body(&mut s, k, stricter);
+        let b = decision_at_current(&s, case, q, o, d, k);
+        assert!(check_cells(&s, case, &b).is_err());
+    }
+    #[test]
+    fn an_unconditioned_hard_criterion_counts_a_cell_pinned_to_a_benign_older_option() {
+        let (mut s, case, q, o, d, k) = pinned_cell_fixture();
+        let mut revised = option(q);
+        revised["disposition_reason"] = json!("Feasible");
+        update_body(&mut s, o, revised);
+        let mut b = decision_at_current(&s, case, q, o, d, k);
+        b.hard_conditions.clear();
+        assert!(unconditioned_hard(&s, case, &b).is_empty());
+        b.comparison_refs.clear();
+        assert_eq!(
+            unconditioned_hard(&s, case, &b),
+            vec![s.current(k).unwrap().reference()]
+        );
+    }
+    #[test]
+    fn pareto_keeps_a_verified_cell_whose_option_only_changed_lifecycle() {
+        let rows = [[Cell::Measured(10); 3]];
+        let (mut state, case, question) = generated_table(&rows, &[0]);
+        let option_id = id("opt", 1100);
+        let before = pareto(&state, case, question).unwrap();
+        assert!(before[0].uncertain_criteria.is_empty(), "{before:?}");
+        let mut revised = state.current(option_id).unwrap().body.clone();
+        revised["disposition_reason"] = json!("Feasible");
+        update_body(&mut state, option_id, revised.clone());
+        let after = pareto(&state, case, question).unwrap();
+        assert_eq!(after[0].status, before[0].status, "{after:?}");
+        assert!(after[0].uncertain_criteria.is_empty(), "{after:?}");
+        // Control: an amended option no longer matches what the cells compared.
+        revised["description"] = json!("Another option");
+        update_body(&mut state, option_id, revised);
+        let amended = pareto(&state, case, question).unwrap();
+        assert!(!amended[0].uncertain_criteria.is_empty(), "{amended:?}");
     }
     #[test]
     fn generated_unknown_tables_never_prove_dominance_and_threshold_changes_stale_basis() {
