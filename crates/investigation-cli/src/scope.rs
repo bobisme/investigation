@@ -135,7 +135,7 @@ impl Scope {
         let root_title = state
             .current(root)
             .filter(|record| classifier.may_show(record, Field::Title, &policy))
-            .map(crate::views::record_title);
+            .map(|record| crate::views::record_title_in(state, record));
         Ok(Self {
             root,
             thread,

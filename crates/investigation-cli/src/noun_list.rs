@@ -15,7 +15,7 @@ use investigation_core::{
 use investigation_store::Store;
 use serde_json::{Value, json};
 
-use crate::{Global, Output, scope::Scope, selection::select_case, views::record_title};
+use crate::{Global, Output, scope::Scope, selection::select_case};
 
 /// The nouns with a `list` command, their record kind and plural.
 pub(crate) const LISTED: &[(&str, Kind, &str)] = &[
@@ -338,7 +338,10 @@ pub(crate) fn run(
                     .and_then(|id| replay.state.current(id))
                     .filter(|weighed| classifier.may_show(weighed, Field::Title, &policy))
                 {
-                    line.push_str(&format!(" [authored_data]: {:?}", record_title(weighed)));
+                    line.push_str(&format!(
+                        " [authored_data]: {:?}",
+                        crate::views::record_title_in(&replay.state, weighed)
+                    ));
                 }
                 fields.insert("subject".to_owned(), json!(subject));
             }
@@ -357,7 +360,7 @@ pub(crate) fn run(
         }
         let title = classifier
             .may_show(record, Field::Title, &policy)
-            .then(|| record_title(record));
+            .then(|| crate::views::record_title_in(&replay.state, record));
         match &title {
             Some(title) => line.push_str(&format!("  title [authored_data]: {title:?}")),
             None => line.push_str("  (title withheld)"),

@@ -630,7 +630,7 @@ fn result_value(context: &Context<'_>, hit: &Hit, position: usize, terms: &[Stri
         "revision":record.header.revision.0,
         "result_role":"pointer",
         "classification":classifier.effective(record).level,
-        "title":views::record_title(record),
+        "title":views::record_title_in(&replay.state, record),
         "synopsis":{
             "text":views::record_summary(record),
             "label":TextLabel::EditorialSummary,

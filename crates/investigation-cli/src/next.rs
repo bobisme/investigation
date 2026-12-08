@@ -246,7 +246,10 @@ pub(crate) fn run(
         .flat_map(|recommendation| recommendation.subject_refs.iter())
         .filter_map(|reference| {
             let record = replay.state.current(reference.id)?;
-            Some((reference.id.to_string(), crate::views::record_title(record)))
+            Some((
+                reference.id.to_string(),
+                crate::views::record_title_in(&replay.state, record),
+            ))
         })
         .collect();
     // A closed case to reopen (bn-26ba) writes its report after it closes

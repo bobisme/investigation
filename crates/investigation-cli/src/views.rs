@@ -473,18 +473,7 @@ pub(crate) fn project_record(
             "effective_status":effective.status,
         });
     }
-    let selected = record.body["choice"]["option_ref"].clone();
-    let selected_option = if record.header.id.kind() == Kind::Decision {
-        serde_json::from_value::<RevisionRef>(selected)
-            .ok()
-            .and_then(|reference| replay.state.revision(reference))
-    } else {
-        None
-    };
-    let title = selected_option
-        .filter(|option| !hidden(option))
-        .map(record_title)
-        .unwrap_or_else(|| record_title(record));
+    let title = record_title_in(&replay.state, record);
     let summary = record_summary(record);
     let mut out = Map::new();
     out.insert("id".into(), json!(record.header.id));
@@ -1134,7 +1123,8 @@ pub(crate) fn cited_by(
         // stale synopsis is not shown as an account of its subject, so its
         // line names the annotation without quoting it.
         if citing.kind() != Kind::Annotation && classifier.may_show(record, Field::Title, &policy) {
-            item["title"] = json!(title_source(record).map_or_else(
+            let source = chosen_option(state, record).unwrap_or(record);
+            item["title"] = json!(title_source(source).map_or_else(
                 || format!("{} {}", citing.kind(), citing),
                 |text| display_title(&text, CITED_BY_TITLE_CHARS),
             ));
@@ -1186,6 +1176,29 @@ pub(crate) fn record_title(record: &Record) -> String {
         || format!("{} {}", record.header.id.kind(), record.header.id),
         |text| display_title(&text, 160),
     )
+}
+
+/// The title of `record` as `show` gives it, where `state` can resolve what
+/// the record chose. A Decision is titled by its chosen option (a select),
+/// else by its own text: the reason for a deferral or for the choice, never
+/// its reopen trigger (bn-1q4t). An option the default audience may not see
+/// is not named, so the title falls through to the Decision's own text. Every
+/// other kind is titled as [`record_title`] does.
+pub(crate) fn record_title_in(state: &State, record: &Record) -> String {
+    chosen_option(state, record).map_or_else(|| record_title(record), record_title)
+}
+
+/// The option a Decision selects, when it resolves and its title may be shown.
+fn chosen_option<'a>(state: &'a State, record: &Record) -> Option<&'a Record> {
+    if record.header.id.kind() != Kind::Decision {
+        return None;
+    }
+    let reference =
+        serde_json::from_value::<RevisionRef>(record.body["choice"]["option_ref"].clone()).ok()?;
+    let option = state.revision(reference)?;
+    Classifier::new(state)
+        .may_show(option, Field::Title, &AudiencePolicy::default())
+        .then_some(option)
 }
 
 /// The whole text a record's title is cut from: the first of its kind's
@@ -1243,7 +1256,6 @@ fn title_fields(kind: Kind) -> &'static [&'static str] {
         Kind::Conclusion => &["statement", "claim", "title"],
         Kind::Decision => &[
             "choice.reason",
-            "reopen_trigger",
             "statement",
             "choice",
             "content.statement",
@@ -1816,7 +1828,7 @@ pub(crate) fn ambiguous_reference(
             Some(record) => message.push_str(&investigation_core::authored_text::quoted(
                 &name,
                 investigation_core::authored_text::AUTHORED_DATA,
-                &record_title(record),
+                &record_title_in(state, record),
             )),
             None => message.push_str(&name),
         }
@@ -1933,10 +1945,6 @@ mod tests {
         assert!(summary_prints_title(&record_of(
             Kind::Review,
             json!({"scope":long})
-        )));
-        assert!(summary_prints_title(&record_of(
-            Kind::Decision,
-            json!({"reopen_trigger":long})
         )));
         // A text too long for the summary is printed whole only at full depth.
         let longer = "word ".repeat(200);
