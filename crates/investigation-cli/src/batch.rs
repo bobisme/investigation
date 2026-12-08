@@ -493,6 +493,7 @@ fn write_part(
             continue;
         }
         uses.insert(line.number, names);
+        batch.eligible.borrow_mut().clear();
         let result = (|| -> Result<(), Failure> {
             if let Some(label) = &line.label
                 && batch.labels.borrow().contains_key(label)
@@ -721,6 +722,16 @@ fn write_part(
                 extensions: None,
             });
             line_of.push(line.number);
+            // A proposal of an option this batch adds: the option's own line
+            // writes it eligible (bn-3sjq).
+            for (option, reason) in std::mem::take(&mut *batch.eligible.borrow_mut()) {
+                if let Some(created) = operations.iter_mut().find(|operation| {
+                    operation.op == "option.create"
+                        && operation.client_ref.as_deref() == Some(option.as_str())
+                }) {
+                    created.payload["eligibility_reason"] = serde_json::json!(reason);
+                }
+            }
             if let (Some(client_ref), Some(kind)) = (client_ref, created) {
                 let mut labels = batch.labels.borrow_mut();
                 if let Some(label) = &line.label {

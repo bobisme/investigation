@@ -216,6 +216,13 @@ fn load<T: serde::de::DeserializeOwned>(
 }
 fn normalize_option(ctx: &OperationContext<'_>, p: OptionCreate) -> Result<OptionBody, Failure> {
     text(&p.description, "/description")?;
+    let (lifecycle, disposition_reason) = match p.eligibility_reason {
+        Some(reason) => {
+            text(&reason, "/eligibility_reason")?;
+            (OptionLifecycle::Eligible, Some(reason))
+        }
+        None => (OptionLifecycle::Proposed, None),
+    };
     Ok(OptionBody {
         question_ref: resolve(ctx, &p.question_ref, Kind::Question, "/question_ref")?,
         description: p.description,
@@ -223,8 +230,8 @@ fn normalize_option(ctx: &OperationContext<'_>, p: OptionCreate) -> Result<Optio
         feasibility: p.feasibility,
         dependencies: p.dependencies,
         tradeoff_notes: p.tradeoff_notes,
-        lifecycle: OptionLifecycle::Proposed,
-        disposition_reason: None,
+        lifecycle,
+        disposition_reason,
         amendment_reason: None,
         criterion_ref: None,
     })

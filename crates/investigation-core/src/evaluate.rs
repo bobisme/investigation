@@ -26,6 +26,11 @@ pub struct OptionCreate {
     pub feasibility: Option<String>,
     pub dependencies: Vec<String>,
     pub tradeoff_notes: Vec<String>,
+    /// Creates the option `eligible` with this reason instead of `proposed`,
+    /// for an option a batch adds and proposes in one transaction, where a
+    /// disposition cannot name the option the transaction creates (ADR 0038).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eligibility_reason: Option<String>,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

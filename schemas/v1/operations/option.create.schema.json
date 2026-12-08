@@ -68,6 +68,13 @@
     "description": {
       "type": "string"
     },
+    "eligibility_reason": {
+      "description": "Creates the option `eligible` with this reason instead of `proposed`,\nfor an option a batch adds and proposes in one transaction, where a\ndisposition cannot name the option the transaction creates (ADR 0038).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "feasibility": {
       "type": [
         "string",

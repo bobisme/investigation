@@ -2053,6 +2053,21 @@ pub(crate) fn build_operation_payload(
                     } else {
                         None
                     };
+                    // An option an earlier line of this batch adds (bn-3sjq)
+                    // is created eligible by the batch, at its own line.
+                    if made.is_none()
+                        && let Some(client_ref) = option["client_ref"].as_str()
+                        && let Some(batch) = at.batch
+                    {
+                        batch
+                            .eligible
+                            .borrow_mut()
+                            .insert(client_ref.to_owned(), reason.clone());
+                        notes.push(format!(
+                            "decision.option_made_eligible: {} was proposed; this write also made it eligible (reason: {reason}). Pass --eligible-because TEXT to give another reason.",
+                            client_ref.strip_prefix("batch-").unwrap_or(client_ref)
+                        ));
+                    }
                     if let Some((name, pinned)) = made {
                         before.push((
                             "option.disposition".to_owned(),
@@ -4006,6 +4021,11 @@ pub(crate) struct BatchRefs {
     /// with the option and criterion it compares, so a later proposal of that
     /// option cites it by default.
     pub(crate) compared: std::cell::RefCell<Vec<(String, Value, Value)>>,
+    /// Options of this batch that the line being built proposes (bn-3sjq),
+    /// each with the eligibility reason: the batch writes the option
+    /// `eligible` where an earlier line creates it, since a disposition
+    /// cannot name an option its own transaction creates.
+    pub(crate) eligible: std::cell::RefCell<BTreeMap<String, String>>,
 }
 
 /// The committed record `operation` revises and the revision it then has,

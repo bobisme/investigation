@@ -1083,3 +1083,100 @@ fn a_repeated_reopen_trigger_is_refused_with_the_repair_and_writes_nothing() {
     let (exit, ok) = propose(&choice, &option, &[]);
     assert_eq!(exit, 0, "{ok:#}");
 }
+
+// bn-3sjq: an option the same batch adds is made eligible by the batch's
+// proposal of it, and an option the batch does not propose stays proposed.
+
+fn batch_ids(receipt: &Value) -> Vec<String> {
+    receipt["created"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn an_option_added_and_proposed_in_one_batch_is_eligible_and_reaches_accepted() {
+    let root = tempfile::tempdir().unwrap();
+    let choice = Choice::new(root.path(), "one-batch");
+    let batch = format!(
+        "p1: option add 'Adopt a third store'\n\
+         p2: option add 'Keep the second store'\n\
+         option compare @p1 --criterion {c} --outcome unknown --reason 'No trial'\n\
+         d1: decision propose @p1 --alternative @p2 --consequence 'Adopt it' --reopen-trigger 'A write is lost' --hard-condition '{c}=No trial yet'\n",
+        c = choice.criterion
+    );
+    let (exit, receipt) = run(
+        &choice.ws,
+        &["--case", &choice.case, "--actor", ACTOR, "batch", "-"],
+        Some(batch.as_bytes()),
+    );
+    assert_eq!(exit, 0, "{receipt:#}");
+    assert!(
+        warnings(&receipt)
+            .iter()
+            .any(|n| n.contains("option_made_eligible")),
+        "the receipt says the option was made eligible: {receipt:#}"
+    );
+    assert!(
+        !warnings(&receipt)
+            .iter()
+            .any(|n| n.contains("is proposed, and decision.accept refuses it")),
+        "{receipt:#}"
+    );
+    let ids = batch_ids(&receipt);
+    let decision = ids.iter().find(|id| id.starts_with("dec-")).unwrap();
+    let options: Vec<&String> = ids.iter().filter(|id| id.starts_with("opt-")).collect();
+    assert_eq!(options.len(), 2, "{receipt:#}");
+    let body = choice.show(decision)["record"]["body"].clone();
+    let chosen = body["choice"]["option_ref"]["id"].as_str().unwrap();
+    let chosen_body = choice.show(chosen)["record"]["body"].clone();
+    assert_eq!(chosen_body["lifecycle"], "eligible", "{chosen_body:#}");
+    let other = options.iter().find(|id| id.as_str() != chosen).unwrap();
+    assert_eq!(
+        choice.show(other)["record"]["body"]["lifecycle"],
+        "proposed",
+        "the alternative is not changed"
+    );
+    // A second invocation reviews and accepts.
+    let (exit, accepted) = review_and_accept(&choice, decision);
+    assert_eq!(exit, 0, "{accepted:#}");
+    assert_eq!(
+        choice.show(decision)["record"]["body"]["lifecycle"],
+        "accepted"
+    );
+}
+
+#[test]
+fn an_option_the_batch_does_not_propose_stays_proposed() {
+    let root = tempfile::tempdir().unwrap();
+    let choice = Choice::new(root.path(), "control");
+    let batch = format!(
+        "p1: option add 'Adopt a third store'\n\
+         p2: option add 'Keep the second store'\n\
+         option compare @p1 --criterion {c} --outcome unknown --reason 'No trial'\n\
+         d1: decision propose @p2 --alternative @p1 --consequence 'Keep it' --reopen-trigger 'A write is lost' --hard-condition '{c}=No trial yet'\n",
+        c = choice.criterion
+    );
+    let (exit, receipt) = run(
+        &choice.ws,
+        &["--case", &choice.case, "--actor", ACTOR, "batch", "-"],
+        Some(batch.as_bytes()),
+    );
+    assert_eq!(exit, 0, "{receipt:#}");
+    let ids = batch_ids(&receipt);
+    let decision = ids.iter().find(|id| id.starts_with("dec-")).unwrap();
+    let body = choice.show(decision)["record"]["body"].clone();
+    let alternatives = body["compared_alternatives"].as_array().unwrap();
+    let chosen = body["choice"]["option_ref"]["id"].as_str().unwrap();
+    for alternative in alternatives {
+        let id = alternative["id"].as_str().unwrap();
+        let lifecycle = &choice.show(id)["record"]["body"]["lifecycle"];
+        if id == chosen {
+            assert_eq!(lifecycle, "eligible");
+        } else {
+            assert_eq!(lifecycle, "proposed", "an option not proposed: {id}");
+        }
+    }
+}
