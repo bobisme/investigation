@@ -4083,18 +4083,25 @@ impl Refs<'_> {
             return Ok(self.current(id));
         }
         let Some((client_ref, created)) = labels.get(label) else {
+            // This batch's labels, then the case's earlier ones with their IDs.
+            let numbered = |key: &str| key.chars().all(|c| c.is_ascii_digit());
             let mut known: Vec<String> = labels
                 .keys()
-                .chain(batch.committed.keys())
-                .filter(|key| !key.chars().all(|c| c.is_ascii_digit()))
+                .filter(|key| !numbered(key))
                 .map(|key| format!("@{key}"))
                 .collect();
-            known.dedup();
+            known.extend(
+                batch
+                    .committed
+                    .iter()
+                    .filter(|(key, _)| !numbered(key) && !labels.contains_key(key.as_str()))
+                    .map(|(key, id)| format!("@{key} {id}")),
+            );
             return Err(Failure::new(
                 ErrorCode::InvalidInput,
                 format!(
-                    "No earlier line of this batch is @{label}. A line refers to an item an \
-                     earlier line creates, by its label or line number{}.",
+                    "No earlier line of this batch or case is @{label}. A line refers to an item an \
+                     earlier line or batch creates, by its label or line number{}.",
                     if known.is_empty() {
                         String::new()
                     } else {

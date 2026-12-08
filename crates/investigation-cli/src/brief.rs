@@ -842,6 +842,36 @@ pub(crate) fn encoded_len(value: &Value) -> usize {
         .len()
 }
 
+/// Batch labels by the ID they name, without the numbered `@N` forms.
+pub(crate) fn id_labels(
+    labels: &std::collections::BTreeMap<String, investigation_core::identity::Id>,
+) -> std::collections::BTreeMap<String, String> {
+    labels
+        .iter()
+        .filter(|(name, _)| !name.chars().all(|c| c.is_ascii_digit()))
+        .map(|(name, id)| (id.to_string(), name.clone()))
+        .collect()
+}
+
+/// `text` with ` @label` after each line that opens with an ID the batches
+/// labelled; a `cite ID` line and any other line stay as they are.
+pub(crate) fn annotate_labels(
+    text: &str,
+    labels: &std::collections::BTreeMap<String, String>,
+) -> String {
+    text.lines()
+        .map(|line| {
+            let first = line.split_whitespace().next().unwrap_or_default();
+            match labels.get(first) {
+                Some(label) => format!("{line}  @{label}"),
+                None => line.to_owned(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+        + if text.ends_with('\n') { "\n" } else { "" }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

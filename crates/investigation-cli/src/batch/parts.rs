@@ -479,8 +479,13 @@ pub(super) fn run(
         .filter(|(name, _)| !name.chars().all(|c| c.is_ascii_digit()))
         .map(|(name, id)| format!("@{name} {id}"))
         .collect();
+    let earlier = super::earlier_labels(store, case, |name| {
+        committed
+            .iter()
+            .any(|part| part.items.iter().any(|(item, _)| item == name))
+    });
     output.text = format!(
-        "Written as {count} transactions, in order:\n{}{}{}\n{rest}",
+        "Written as {count} transactions, in order:\n{}{}{}{}\n{rest}",
         summary.join("\n"),
         sources_text
             .map(|text| format!("\n{text}"))
@@ -490,7 +495,14 @@ pub(super) fn run(
         } else {
             format!("\nItems: {}", items_text.join(", "))
         },
+        earlier
+            .as_ref()
+            .map(|(line, _)| format!("\n{line}"))
+            .unwrap_or_default(),
     );
+    if let Some((_, value)) = earlier {
+        output.value["earlier_labels"] = value;
+    }
     output.value["parts"] = Value::Array(
         committed
             .iter()

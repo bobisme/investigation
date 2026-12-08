@@ -1553,6 +1553,13 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
     })?;
     let mut view = view;
     let mut text = view_text::brief(&view);
+    // Each record a batch label names shows it beside its ID, so a later
+    // batch can write `@o1` without a list kept by hand (bn-164c).
+    let labels = brief::id_labels(&shortcuts::case_labels(replay));
+    if !labels.is_empty() {
+        text = brief::annotate_labels(&text, &labels);
+        view["labels"] = json!(labels);
+    }
     if let Some(line) = views::cut_titles_line(&view, &prefix, |cut| {
         Some(views::whole_title_read(&replay.state, cut))
     }) {

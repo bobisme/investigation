@@ -898,7 +898,14 @@ fn write_part(
                 listed.join("\n")
             ),
         );
-        output.value["items"] = Value::Object(labels);
+        output.value["items"] = Value::Object(labels.clone());
+    }
+    // The labels of the case's earlier batches, so a later batch can name
+    // them without a list kept by hand (bn-164c).
+    if let Some((line, value)) = earlier_labels(store, case, |name| labels.contains_key(name)) {
+        let at = output.text.rfind("\nNext: ").unwrap_or(output.text.len());
+        output.text.insert_str(at, &format!("\n{line}"));
+        output.value["earlier_labels"] = value;
     }
     if preview {
         output.value["placeholder_ids"] = json!(true);
@@ -1288,6 +1295,47 @@ fn split_words(line: &str) -> Result<Vec<String>, String> {
         words.push(word);
     }
     Ok(words)
+}
+
+/// The case's labels that `this` does not name, as a text line and a JSON
+/// object: `Earlier labels: @h1 hyp-1og, @o1 obs-zaj`. At most
+/// `EARLIER_LABELS_SHOWN` are listed; `brief` shows each beside its record.
+pub(super) fn earlier_labels(
+    store: &mut Store,
+    case: Id,
+    this: impl Fn(&str) -> bool,
+) -> Option<(String, Value)> {
+    const EARLIER_LABELS_SHOWN: usize = 12;
+    let labels = shortcuts::case_labels(&store.case(case).ok()?);
+    let earlier: Vec<(&String, &Id)> = labels
+        .iter()
+        .filter(|(name, _)| !this(name) && !name.chars().all(|c| c.is_ascii_digit()))
+        .collect();
+    if earlier.is_empty() {
+        return None;
+    }
+    let mut line = format!(
+        "Earlier labels: {}",
+        earlier
+            .iter()
+            .take(EARLIER_LABELS_SHOWN)
+            .map(|(name, id)| format!("@{name} {id}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    if earlier.len() > EARLIER_LABELS_SHOWN {
+        line.push_str(&format!(
+            " (+{} more; brief lists each beside its record)",
+            earlier.len() - EARLIER_LABELS_SHOWN
+        ));
+    }
+    let value = Value::Object(
+        earlier
+            .iter()
+            .map(|(name, id)| ((*name).clone(), json!(id)))
+            .collect(),
+    );
+    Some((line, value))
 }
 
 /// One `source add` line of a batch, as committed: its line, label and the

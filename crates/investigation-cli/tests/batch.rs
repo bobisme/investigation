@@ -176,7 +176,10 @@ fn a_batch_writes_every_line_in_one_transaction() {
         Some("note add 'Check the schema history' --on @x\nn: note add 'Recheck'\n"),
     );
     assert_eq!(exit, 2, "{out}");
-    assert!(out.contains("No earlier line of this batch is @x"), "{out}");
+    assert!(
+        out.contains("No earlier line of this batch or case is @x"),
+        "{out}"
+    );
     assert!(out.contains("Nothing was written"), "{out}");
     let (exit, out) = text(cwd, &["batch", "-"], Some("n1: hypothesis add 'H2'\n"));
     assert_eq!(exit, 0, "{out}");
@@ -209,7 +212,7 @@ fn a_refused_line_writes_nothing_and_every_refusal_names_its_line() {
     assert!(out.contains("is not a write a batch holds"), "{out}");
     assert!(out.contains("Line 4"), "{out}");
     assert!(
-        out.contains("No earlier line of this batch is @h2"),
+        out.contains("No earlier line of this batch or case is @h2"),
         "{out}"
     );
     assert!(
@@ -1921,4 +1924,57 @@ fn a_hypothesis_line_names_a_rival_or_a_question_by_batch_label() {
         0,
     );
     assert!(later["created"].as_array().unwrap().len() == 1, "{later}");
+}
+
+#[test]
+fn labels_of_earlier_batches_show_in_the_receipt_the_refusal_and_the_brief() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let source = casework(cwd);
+    let first = format!(
+        "o1: observation add 'Migration failed' --source {source} --lines 2 --validity valid\n\
+         h1: hypothesis add 'Ran twice'\n"
+    );
+    let (exit, out) = text(cwd, &["batch", "-"], Some(&first));
+    assert_eq!(exit, 0, "{out}");
+    assert!(!out.contains("Earlier labels"), "{out}");
+
+    // A later batch (a new process) resolves @h1 and lists the case's labels.
+    let second = format!(
+        "o2: observation add 'Second' --source {source} --lines 3 --validity valid\n\
+         assessment add @h1 --relation supports --evidence @o2 --reason r\n"
+    );
+    let (exit, out) = text(cwd, &["batch", "-"], Some(&second));
+    assert_eq!(exit, 0, "{out}");
+    assert!(out.contains("  @o2 obs-"), "{out}");
+    assert!(
+        out.contains("\nEarlier labels: @h1 hyp-") && out.contains(", @o1 obs-"),
+        "{out}"
+    );
+    assert!(!out.contains("Earlier labels: @o2"), "{out}");
+
+    // An unknown label names the known ones with their IDs.
+    let (exit, out) = text(
+        cwd,
+        &["batch", "-", "--atomic"],
+        Some("assessment add @h1 --relation supports --evidence @o9 --reason r\n"),
+    );
+    assert_eq!(exit, 2, "{out}");
+    assert!(
+        out.contains("is @o9") && out.contains("@h1 hyp-") && out.contains("@o1 obs-"),
+        "{out}"
+    );
+
+    // The brief shows each label beside its record's ID.
+    let (exit, out) = text(cwd, &["brief"], None);
+    assert_eq!(exit, 0, "{out}");
+    let labelled = |id: &str, label: &str| {
+        out.lines()
+            .any(|line| line.starts_with(id) && line.ends_with(label))
+    };
+    assert!(labelled("obs-", "  @o1"), "{out}");
+    assert!(labelled("obs-", "  @o2"), "{out}");
+    let (exit, out) = text(cwd, &["brief", "--since", "1"], None);
+    assert_eq!(exit, 0, "{out}");
+    assert!(out.contains("  @h1\n"), "{out}");
 }
