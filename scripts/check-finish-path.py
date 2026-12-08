@@ -124,7 +124,8 @@ def one(pattern, text, what):
 
 def items(receipt):
     """A batch receipt's `Items:` block: label to ID."""
-    return dict(re.findall(r"^  @(\w+) (\w+-\w+)$", receipt, re.MULTILINE))
+    block = re.search(r"^Items:(.*?)(?=^\S)", receipt, re.MULTILINE | re.DOTALL)
+    return dict(re.findall(r"@(\w+) (\w+-\w+)", block.group(1))) if block else {}
 
 
 def finishing(next_text):

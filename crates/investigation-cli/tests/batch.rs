@@ -183,7 +183,7 @@ fn a_batch_writes_every_line_in_one_transaction() {
     assert!(out.contains("Nothing was written"), "{out}");
     let (exit, out) = text(cwd, &["batch", "-"], Some("n1: hypothesis add 'H2'\n"));
     assert_eq!(exit, 0, "{out}");
-    assert!(out.contains("Items:\n  @n1 hyp-"), "{out}");
+    assert!(out.contains("Items: @n1 hyp-"), "{out}");
     // The case has an answer, so the closing line names its first finishing
     // step with the command to run (ADR 0031).
     assert!(
@@ -464,6 +464,86 @@ fn receipt_conclusion_amend_and_duplicate_sources() {
     );
 }
 
+/// bn-3jd7: agents read a receipt through `tail`: the lines not written come
+/// last, Items is one wrapped line, a refused label is not an "earlier" one,
+/// and a resend and `receipt KEY` still say which lines were not written.
+#[test]
+fn a_partly_refused_batch_ends_with_its_refused_lines_and_a_resend_repeats_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let source = casework(cwd);
+    let (exit, _) = text(
+        cwd,
+        &["batch", "-"],
+        Some(&format!(
+            "c1: hypothesis add 'First' --caveat x\nobs1: observation add 'One' --source {source} --lines 2 --validity valid --caveat 'One run'\n"
+        )),
+    );
+    assert_eq!(exit, 0);
+    let lines = format!(
+        "o2: observation add 'Two' --source {source} --lines 2 --validity valid --caveat 'One run'\n\
+         o3: observation add 'Other' --source {source} --quote 'not in the file at all'\n\
+         c1: conclusion add 'Broke it' --support @o2 --scope 'The deploy' --significance 'Fix it'\n"
+    );
+    let (exit, out) = text(
+        cwd,
+        &["batch", "-", "--command-id", "k-partial"],
+        Some(&lines),
+    );
+    assert_eq!(exit, 8, "{out}");
+    let report = |out: &str| {
+        let all: Vec<&str> = out.lines().collect();
+        let next = all
+            .iter()
+            .rposition(|line| line.starts_with("Next: "))
+            .unwrap();
+        let heading = all
+            .iter()
+            .rposition(|line| line.starts_with("Not written: "))
+            .unwrap_or_else(|| panic!("{out}"));
+        // Only the lines not written sit between their heading and Next.
+        assert!(
+            all[heading + 1..next]
+                .iter()
+                .all(|line| line.starts_with(' ')),
+            "{out}"
+        );
+        assert!(!out.contains("Warning: Not written"), "{out}");
+        all[heading..next].join("\n")
+    };
+    let block = report(&out);
+    assert!(block.contains("Line 2 (o3:"), "{block}");
+    assert!(block.contains("Line 3 (c1: conclusion add"), "{block}");
+    assert!(out.contains("\nItems: @o2 obs-"), "{out}");
+    // c1 is this batch's own (refused) label, not an earlier batch's.
+    assert!(
+        out.contains("Earlier labels: @obs1 obs-") && !out.contains("@c1 hyp-"),
+        "{out}"
+    );
+
+    // The identical batch again lists the same lines, not "nothing".
+    let (exit, again) = text(
+        cwd,
+        &["batch", "-", "--command-id", "k-partial"],
+        Some(&lines),
+    );
+    assert_eq!(exit, 8, "{again}");
+    assert!(again.contains("already_committed"), "{again}");
+    let block = report(&again);
+    assert!(
+        block.contains("Line 2 (o3:") && block.contains("Line 3 (c1:"),
+        "{block}"
+    );
+
+    // `receipt KEY` says what the batch wrote and where to see the rest.
+    let (_, receipt) = text(cwd, &["receipt", "k-partial"], None);
+    assert!(receipt.contains("Items: @o2 obs-"), "{receipt}");
+    assert!(
+        receipt.contains("not stored: resend the same batch"),
+        "{receipt}"
+    );
+}
+
 #[test]
 fn a_batch_writes_its_valid_lines_and_lists_the_rest_with_their_dependants() {
     let dir = tempfile::tempdir().unwrap();
@@ -498,7 +578,7 @@ fn a_batch_writes_its_valid_lines_and_lists_the_rest_with_their_dependants() {
     assert!(out.contains("Line 4 (note add"), "{out}");
     assert!(out.contains("held back: it names @a1"), "{out}");
     assert!(out.contains("Line 6 (assessment add"), "{out}");
-    assert!(out.contains("Items:\n  @h1 hyp-"), "{out}");
+    assert!(out.contains("Items: @h1 hyp-"), "{out}");
     let observations = json(cwd, &["observation", "list"], None, 0);
     assert_eq!(ids(&observations).len(), 1, "{observations}");
     let observation = json(
@@ -725,7 +805,7 @@ fn a_later_line_reads_the_revision_an_earlier_line_writes() {
         out.contains("Line 2 (assessment add @h3 --relation …) held back: it builds on line 1"),
         "{out}"
     );
-    assert!(out.contains("Items:\n  @3 hyp-"), "{out}");
+    assert!(out.contains("Items: @3 hyp-"), "{out}");
 }
 
 #[test]
@@ -1705,24 +1785,25 @@ fn a_receipt_lists_one_label_and_id_per_line_and_a_dry_run_says_its_ids_are_plac
     let (exit, real) = text(cwd, &["batch", "-"], Some(&lines));
     assert_eq!(exit, 0, "{real}");
 
-    // One pair per line, indented under the heading: a grep for a label finds
-    // its ID alone.
+    // The pairs wrap on a few lines under one heading (bn-3jd7): `@label ID,`.
     let items = |out: &str| -> Vec<(String, String)> {
         let at = out.find("Items").expect("an Items heading");
-        out[at..]
-            .lines()
-            .skip(1)
-            .take_while(|line| line.starts_with("  @"))
-            .map(|line| {
-                let mut words = line.split_whitespace();
-                (
-                    words.next().unwrap().to_owned(),
-                    words.next().unwrap().to_owned(),
-                )
-            })
+        let mut block = String::new();
+        for (number, line) in out[at..].lines().enumerate() {
+            if number > 0 && !line.starts_with(' ') {
+                break;
+            }
+            block.push_str(line);
+            block.push(' ');
+        }
+        let words: Vec<&str> = block.split_whitespace().collect();
+        words
+            .windows(2)
+            .filter(|pair| pair[0].starts_with('@') && !pair[0].ends_with(','))
+            .map(|pair| (pair[0].to_owned(), pair[1].trim_end_matches(',').to_owned()))
             .collect()
     };
-    assert!(real.contains("\nItems:\n  @"), "{real}");
+    assert!(real.contains("\nItems: @"), "{real}");
     let real_items = items(&real);
     assert_eq!(
         real_items
@@ -1732,7 +1813,6 @@ fn a_receipt_lists_one_label_and_id_per_line_and_a_dry_run_says_its_ids_are_plac
         ["@h1", "@h2", "@o1"],
         "{real}"
     );
-    assert!(!real.contains("Items: @"), "{real}");
     assert!(!real.contains("placeholder"), "{real}");
 
     // The dry run lists the same labels, says plainly that the IDs are
@@ -1946,7 +2026,10 @@ fn labels_of_earlier_batches_show_in_the_receipt_the_refusal_and_the_brief() {
     );
     let (exit, out) = text(cwd, &["batch", "-"], Some(&second));
     assert_eq!(exit, 0, "{out}");
-    assert!(out.contains("  @o2 obs-"), "{out}");
+    assert!(
+        out.contains("Items: @2 assess-") && out.contains(", @o2 obs-"),
+        "{out}"
+    );
     assert!(
         out.contains("\nEarlier labels: @h1 hyp-") && out.contains(", @o1 obs-"),
         "{out}"

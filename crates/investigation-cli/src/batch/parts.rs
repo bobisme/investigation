@@ -483,6 +483,7 @@ pub(super) fn run(
         committed
             .iter()
             .any(|part| part.items.iter().any(|(item, _)| item == name))
+            || lines.iter().any(|line| line.label.as_deref() == Some(name))
     });
     output.text = format!(
         "Written as {count} transactions, in order:\n{}{}{}{}\n{rest}",
@@ -493,7 +494,7 @@ pub(super) fn run(
         if items_text.is_empty() {
             String::new()
         } else {
-            format!("\nItems: {}", items_text.join(", "))
+            format!("\n{}", super::wrapped("Items:", &items_text))
         },
         earlier
             .as_ref()
@@ -648,8 +649,8 @@ fn partly_written(
     let (state_value, state_lines) = super::case_state(&store.case(case)?.state);
     let first_unwritten = lines[part.start].number;
     let text = format!(
-        "Written in parts: {} of {} committed:\n{}\nPart {} ({}) was refused, so lines \
-         {first_unwritten}–{} are not written:\n{}\n{state_lines}\nNext: fix the refused lines \
+        "Written in parts: {} of {} committed:\n{}\n{state_lines}\nPart {} ({}) was refused, so lines \
+         {first_unwritten}–{} are not written:\n{}\nNext: fix the refused lines \
          and resend the whole batch as `{program} batch FIXED_FILE --command-id {command_id}` (the fixed file has other content, so name the key): the committed parts replay \
          by their command IDs and the batch continues at part {}.",
         committed.len(),

@@ -276,7 +276,10 @@ pub(crate) fn stamp_attribution(output: &mut crate::Output) {
         .map(|(index, _)| index)
         .find(|index| {
             let rest = &text[index + 1..];
-            rest.starts_with("Next: ") || rest.starts_with("Commit: ")
+            // A batch receipt's "Not written" block is the last before Next.
+            rest.starts_with("Next: ")
+                || rest.starts_with("Commit: ")
+                || rest.starts_with("Not written: ")
         });
     let block = lines.join("\n");
     match at {

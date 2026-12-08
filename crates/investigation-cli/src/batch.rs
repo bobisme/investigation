@@ -205,7 +205,40 @@ pub(crate) fn run(
     if !preview {
         crate::handoff::add_long(&mut output, store.workspace(), case, before);
     }
+    not_written_last(&mut output.text);
     Ok(output)
+}
+
+/// Move the "Not written" warning, with its lines, to the end of the text,
+/// just before `Next:`: agents read a receipt through `tail`, and the lines
+/// not written are the part they act on (bn-3jd7). The JSON keeps the warning
+/// where it was.
+fn not_written_last(text: &mut String) {
+    let Some(start) = text.find("\nWarning: Not written: ") else {
+        return;
+    };
+    let body = start + "\nWarning: ".len();
+    let mut cursor = body;
+    let end = loop {
+        match text[cursor..].find('\n') {
+            None => break text.len(),
+            Some(offset) => {
+                let newline = cursor + offset;
+                if text[newline + 1..].starts_with(' ') {
+                    cursor = newline + 1;
+                } else {
+                    break newline;
+                }
+            }
+        }
+    };
+    let block = text[body..end].to_owned();
+    text.replace_range(start..end, "");
+    let block = format!("\n{block}");
+    match text.rfind("\nNext: ") {
+        Some(at) => text.insert_str(at, &block),
+        None => text.push_str(&block),
+    }
 }
 
 /// The key of a batch given no `--command-id` (bn-37vu): the case, the
@@ -769,6 +802,66 @@ fn write_part(
             Ok(receipt) => break receipt,
             Err(failure) => failure,
         };
+        // A resend of a batch that the store partly refused at commit (bn-3jd7):
+        // the first run wrote only some lines, so the whole envelope is a
+        // different request under this key. The lines whose items the
+        // receipt does not list are the lines not written; they are named,
+        // and the rest is sent again, which replays the receipt.
+        if failure.error.code == ErrorCode::IdempotencyKeyReused
+            && attempts < 3
+            && let investigation_store::store::ReceiptLookup::Found { receipt: first } =
+                store.receipt(actor, &command_id)?
+        {
+            let written: BTreeSet<&str> = first
+                .created
+                .iter()
+                .filter_map(|change| change.client_ref.as_deref())
+                .collect();
+            let missing: BTreeSet<usize> = operations
+                .iter()
+                .zip(&line_of)
+                .filter(|(operation, number)| {
+                    **number > 0
+                        && operation.client_ref.as_deref().is_some_and(|name| {
+                            name.starts_with("batch-") && !written.contains(name)
+                        })
+                })
+                .map(|(_, number)| *number)
+                .collect();
+            if !missing.is_empty() {
+                attempts += 1;
+                for line in lines.iter().filter(|line| missing.contains(&line.number)) {
+                    let reason = "this batch did not write it when it first ran, because the \
+                                  store refused it at commit. The reason is not stored; resend \
+                                  it alone to see the reason now.";
+                    refused.push(refused_entry(line, reason, None));
+                    refusals.push(at_line(
+                        *Failure::new(ErrorCode::InvalidInput, reason).error,
+                        line,
+                    ));
+                }
+                set_aside(
+                    missing,
+                    &mut operations,
+                    &mut line_of,
+                    &mut held,
+                    &mut unwritten_names,
+                    &uses,
+                    &lines,
+                );
+                hold_summaries(
+                    &mut operations,
+                    &mut line_of,
+                    &mut held,
+                    &mut unwritten_names,
+                    &uses,
+                    &lines,
+                );
+                if writes(&line_of) {
+                    continue;
+                }
+            }
+        }
         let failure = shortcuts::validity_repair(store, failure, &envelope, actor);
         let failure = with_workspace_repair(store.workspace(), failure);
         let (failure, entries) = by_line(failure, &line_of, &lines);
@@ -910,25 +1003,37 @@ fn write_part(
     let mut output = receipt_output(store.workspace(), receipt);
     with_sources(&mut output, &sources);
     if !labels.is_empty() {
-        // One pair per line, so a reader can grep a label (bn-3a7k).
+        // One wrapped line (bn-3jd7): a reader of the tail sees the end of
+        // the receipt, not thirty lines of labels.
         let listed: Vec<String> = labels
             .iter()
-            .map(|(name, id)| format!("  @{name} {}", id.as_str().unwrap_or_default()))
+            .map(|(name, id)| format!("@{name} {}", id.as_str().unwrap_or_default()))
             .collect();
         let at = output.text.rfind("\nNext: ").unwrap_or(output.text.len());
         output.text.insert_str(
             at,
             &format!(
-                "\nItems{}:\n{}",
-                if preview { PLACEHOLDERS } else { "" },
-                listed.join("\n")
+                "\n{}",
+                wrapped(
+                    &format!("Items{}:", if preview { PLACEHOLDERS } else { "" }),
+                    &listed
+                )
             ),
         );
         output.value["items"] = Value::Object(labels.clone());
     }
     // The labels of the case's earlier batches, so a later batch can name
     // them without a list kept by hand (bn-164c).
-    if let Some((line, value)) = earlier_labels(store, case, |name| labels.contains_key(name)) {
+    // Not those this batch defines, written or refused: a refused `c1:` is not
+    // a collision with an earlier batch's `@c1` (bn-3jd7).
+    let defined: BTreeSet<String> = lines
+        .iter()
+        .filter_map(|line| line.label.clone())
+        .chain(sources.iter().filter_map(|source| source.label.clone()))
+        .collect();
+    if let Some((line, value)) = earlier_labels(store, case, |name| {
+        labels.contains_key(name) || defined.contains(name)
+    }) {
         let at = output.text.rfind("\nNext: ").unwrap_or(output.text.len());
         output.text.insert_str(at, &format!("\n{line}"));
         output.value["earlier_labels"] = value;
@@ -1323,6 +1428,87 @@ fn split_words(line: &str) -> Result<Vec<String>, String> {
     Ok(words)
 }
 
+/// The labelled items a batch's receipt lists, by label (a line number for a
+/// line without one): empty when the receipt is not a batch's.
+pub(crate) fn receipt_items(receipt: &investigation_core::wire::Receipt) -> BTreeMap<String, Id> {
+    receipt
+        .created
+        .iter()
+        .filter_map(|change| {
+            let name = change.client_ref.as_deref()?.strip_prefix("batch-")?;
+            let name = name.strip_prefix("line-").unwrap_or(name);
+            Some((name.to_owned(), change.id))
+        })
+        .collect()
+}
+
+/// What `receipt KEY` adds for a batch (bn-3jd7): its items on one wrapped
+/// line, and a plain statement that the lines it did not write are not kept
+/// in the receipt, with the way to see them again: resending the same batch
+/// re-checks each line now and lists those not written.
+pub(crate) fn describe_batch_receipt(output: &mut Output, key: &str, items: BTreeMap<String, Id>) {
+    if items.is_empty() {
+        return;
+    }
+    let listed: Vec<String> = items
+        .iter()
+        .map(|(name, id)| format!("@{name} {id}"))
+        .collect();
+    let note = format!(
+        "{}\nA batch's receipt lists what it wrote. The lines it did not write, and why, are not \
+         stored: resend the same batch with --command-id {key} to see which lines it did not write \
+         (the receipt of that resend names them).",
+        wrapped("Items:", &listed)
+    );
+    let at = output.text.rfind("\nNext: ").unwrap_or(output.text.len());
+    output.text.insert_str(at, &format!("\n{note}"));
+    output.value["items"] = json!(items);
+    output.value["refused_lines_stored"] = json!(false);
+}
+
+/// `PREFIX entry, entry, …` on lines of about 100 columns, each continuation
+/// aligned under the first entry. It is not indented by two spaces, so a
+/// reader that drops `^  @` lines (as agents do) still sees it (bn-3jd7).
+pub(super) fn wrapped(prefix: &str, entries: &[String]) -> String {
+    const WIDTH: usize = 100;
+    // A long heading (the dry run's) stands on its own line.
+    let own_line = prefix.chars().count() > 30;
+    let indent = " ".repeat(if own_line {
+        2
+    } else {
+        prefix.chars().count() + 1
+    });
+    let mut text = prefix.to_owned();
+    let mut column = text.chars().count();
+    if own_line {
+        text.push('\n');
+        text.push_str(&indent);
+        column = indent.len();
+    }
+    for (index, entry) in entries.iter().enumerate() {
+        let last = index + 1 == entries.len();
+        let piece = if last {
+            entry.clone()
+        } else {
+            format!("{entry},")
+        };
+        let width = piece.chars().count();
+        if index > 0 && column + 1 + width > WIDTH {
+            text.push('\n');
+            text.push_str(&indent);
+            column = indent.len();
+        } else if own_line && index == 0 {
+            // The first entry follows the indent just written.
+        } else {
+            text.push(' ');
+            column += 1;
+        }
+        text.push_str(&piece);
+        column += width;
+    }
+    text
+}
+
 /// The case's labels that `this` does not name, as a text line and a JSON
 /// object: `Earlier labels: @h1 hyp-1og, @o1 obs-zaj`. At most
 /// `EARLIER_LABELS_SHOWN` are listed; `brief` shows each beside its record.
@@ -1340,21 +1526,18 @@ pub(super) fn earlier_labels(
     if earlier.is_empty() {
         return None;
     }
-    let mut line = format!(
-        "Earlier labels: {}",
-        earlier
-            .iter()
-            .take(EARLIER_LABELS_SHOWN)
-            .map(|(name, id)| format!("@{name} {id}"))
-            .collect::<Vec<_>>()
-            .join(", ")
-    );
+    let mut entries: Vec<String> = earlier
+        .iter()
+        .take(EARLIER_LABELS_SHOWN)
+        .map(|(name, id)| format!("@{name} {id}"))
+        .collect();
     if earlier.len() > EARLIER_LABELS_SHOWN {
-        line.push_str(&format!(
-            " (+{} more; brief lists each beside its record)",
+        entries.push(format!(
+            "(+{} more; brief lists each beside its record)",
             earlier.len() - EARLIER_LABELS_SHOWN
         ));
     }
+    let line = wrapped("Earlier labels:", &entries);
     let value = Value::Object(
         earlier
             .iter()

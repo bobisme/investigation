@@ -2083,7 +2083,10 @@ fn lookup_receipt(store: &mut Store, global: &Global, key: &str) -> Result<Outpu
                     .at("/case_id"));
                 }
             }
-            Ok(receipt_output(store.workspace(), *receipt))
+            let items = batch::receipt_items(&receipt);
+            let mut output = receipt_output(store.workspace(), *receipt);
+            batch::describe_batch_receipt(&mut output, key, items);
+            Ok(output)
         }
         ReceiptLookup::NotFoundAtSnapshot { cases } => {
             let mut output = Output::success(
