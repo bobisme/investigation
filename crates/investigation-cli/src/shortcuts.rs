@@ -32,6 +32,9 @@ pub(crate) struct ParsedShortcut {
     /// The command-line position of each value in `lists`, to order the
     /// values of different flags (`--applies-when` after its `--lesson`).
     pub(crate) positions: BTreeMap<String, Vec<usize>>,
+    /// Flags that take one value but were given again (bn-306e): the id and
+    /// every value given. Refused by `refuse_repeated` with a repair.
+    pub(crate) repeated: BTreeMap<String, Vec<String>>,
     pub(crate) payload_overrides: BTreeMap<String, Value>,
     pub(crate) command_id: Option<String>,
     pub(crate) print_envelope: bool,
@@ -227,6 +230,11 @@ fn shortcut_leaf(
             .help(bare(argument.help))
             .required(argument.required)
             .allow_hyphen_values(argument.value_name == "TEXT");
+        if !argument.multiple && !argument.positional && repeat_is_refused(spec, argument.id) {
+            // Clap would say only "cannot be used multiple times"; accept
+            // the repeat and refuse it with a repair (bn-306e).
+            arg = arg.action(ArgAction::Append);
+        }
         if argument.multiple {
             arg = arg.action(ArgAction::Append);
             if argument.positional {
@@ -679,6 +687,7 @@ pub(crate) fn from_matches(matches: &mut ArgMatches) -> Option<ParsedShortcut> {
     let mut values = BTreeMap::new();
     let mut lists = BTreeMap::new();
     let mut positions = BTreeMap::new();
+    let mut repeated = BTreeMap::new();
     for argument in spec.arguments {
         if argument.multiple {
             if let Some(found) = values_matches.get_many::<String>(argument.id) {
@@ -687,8 +696,12 @@ pub(crate) fn from_matches(matches: &mut ArgMatches) -> Option<ParsedShortcut> {
             if let Some(found) = values_matches.indices_of(argument.id) {
                 positions.insert(argument.id.to_owned(), found.collect());
             }
-        } else if let Some(value) = values_matches.get_one::<String>(argument.id) {
-            values.insert(argument.id.to_owned(), value.clone());
+        } else if let Some(found) = values_matches.get_many::<String>(argument.id) {
+            let found: Vec<String> = found.cloned().collect();
+            values.insert(argument.id.to_owned(), found[0].clone());
+            if found.len() > 1 {
+                repeated.insert(argument.id.to_owned(), found);
+            }
         }
     }
     let mut payload_overrides = BTreeMap::new();
@@ -713,6 +726,7 @@ pub(crate) fn from_matches(matches: &mut ArgMatches) -> Option<ParsedShortcut> {
         values,
         lists,
         positions,
+        repeated,
         payload_overrides,
         command_id,
         print_envelope,
@@ -722,7 +736,45 @@ pub(crate) fn from_matches(matches: &mut ArgMatches) -> Option<ParsedShortcut> {
     })
 }
 
+/// The one-value flags whose repeat is accepted by the parser and refused
+/// with a repair (bn-306e): the event schema holds one source per
+/// observation quote and one reopen trigger per decision.
+fn repeat_is_refused(spec: &ShortcutDescriptor, id: &str) -> bool {
+    matches!(
+        (spec.path.first().copied(), id),
+        (Some("observation"), "source") | (Some("decision"), "reopen_trigger")
+    )
+}
+
+/// Refuse a one-value flag given twice, naming the repair (bn-306e).
+pub(crate) fn refuse_repeated(shortcut: &ParsedShortcut) -> Result<(), Failure> {
+    if let Some(sources) = shortcut.repeated.get("source") {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            format!(
+                "--source was given {} times ({}), but an observation quotes one source: each quote is pinned to its source's digest. Record one observation per source, each with its own --lines and --quote, then cite them together (--support or --evidence on the later records); a batch holds both lines.",
+                sources.len(),
+                sources.join(", ")
+            ),
+        )
+        .at("--source"));
+    }
+    if let Some(triggers) = shortcut.repeated.get("reopen_trigger") {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            format!(
+                "--reopen-trigger was given {} times, but a decision records one reopen trigger. Join them in one flag: --reopen-trigger {:?}.",
+                triggers.len(),
+                triggers.join("; ")
+            ),
+        )
+        .at("--reopen-trigger"));
+    }
+    Ok(())
+}
+
 pub(crate) fn run(store: &mut Store, shortcut: ParsedShortcut) -> Result<Output, Failure> {
+    refuse_repeated(&shortcut)?;
     let spec = shortcut_specs()
         .iter()
         .find(|spec| {

@@ -694,3 +694,55 @@ fn fixture_report_shows_the_before_and_after_quotes() {
     );
     assert!(evidence.contains("after: p99 210 ms"), "{evidence}");
 }
+
+/// bn-306e: the event schema pins every quote of an observation to one
+/// source (a `more_quotes` entry has no artifact of its own), so a second
+/// `--source` is refused with the split as the repair, by the single command
+/// and by a batch line, and writes nothing. The two-observation split the
+/// repair names is accepted.
+#[test]
+fn a_second_source_is_refused_with_the_split_and_writes_nothing() {
+    let case = Case::start();
+    let before = case.observations();
+    let (success, out, err) = case.try_run(
+        &[
+            "observation",
+            "add",
+            "Pool timed out, then p99 fell",
+            "--source",
+            &case.pool,
+            "--lines",
+            "3",
+            "--source",
+            &case.bench,
+            "--lines",
+            "5",
+        ],
+        None,
+    );
+    assert!(!success, "{out}");
+    let text = format!("{out}{err}");
+    assert!(text.contains("--source was given 2 times"), "{text}");
+    assert!(text.contains("one observation per source"), "{text}");
+    assert!(!text.contains("cannot be used multiple times"), "{text}");
+    let batch = format!(
+        "o1: observation add 'Pool timed out, then p99 fell' --source {} --lines 3 --source {} --lines 5\n",
+        case.pool, case.bench
+    );
+    let (success, out, err) =
+        case.try_run(&["batch", "-", "--format", "json"], Some(batch.as_bytes()));
+    assert!(!success, "{out}");
+    let text = format!("{out}{err}");
+    assert!(text.contains("--source was given 2 times"), "{text}");
+    assert_eq!(case.observations(), before);
+    // The repair: one observation per source.
+    let split = format!(
+        "o1: observation add 'The pool timed out' --source {} --lines 3\n\
+         o2: observation add 'p99 fell to 210 ms' --source {} --lines 5\n",
+        case.pool, case.bench
+    );
+    let (success, out, err) =
+        case.try_run(&["batch", "-", "--format", "json"], Some(split.as_bytes()));
+    assert!(success, "{out}{err}");
+    assert_eq!(case.observations(), before + 2);
+}

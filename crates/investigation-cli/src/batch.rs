@@ -2273,6 +2273,7 @@ fn parse_shortcut(
             ),
         )
     })?;
+    shortcuts::refuse_repeated(&parsed)?;
     let spec = shortcut_specs()
         .iter()
         .find(|spec| {

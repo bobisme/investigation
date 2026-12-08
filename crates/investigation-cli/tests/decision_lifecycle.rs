@@ -1040,3 +1040,46 @@ fn four_decisions_in_the_orders_agents_use_all_reach_accepted() {
     }
     assert_eq!(accepted, 4);
 }
+
+/// bn-306e: a decision records one reopen trigger, so a repeated
+/// `--reopen-trigger` is refused with the repair, by the single command and
+/// by a batch line, and writes nothing.
+#[test]
+fn a_repeated_reopen_trigger_is_refused_with_the_repair_and_writes_nothing() {
+    let root = tempfile::tempdir().unwrap();
+    let choice = Choice::new(root.path(), "triggers");
+    let (option, _) = proposed_option(&choice);
+    let (exit, refusal) = propose(
+        &choice,
+        &option,
+        &["--reopen-trigger", "The vendor ships a fix"],
+    );
+    assert_ne!(exit, 0, "{refusal:#}");
+    let text = refusal.to_string();
+    assert!(
+        text.contains("--reopen-trigger was given 2 times"),
+        "{text}"
+    );
+    assert!(
+        text.contains("A trial loses a write; The vendor ships a fix"),
+        "{text}"
+    );
+    let batch = format!(
+        "d1: decision propose {option} --consequence 'Adopt it' --reopen-trigger 'A' --reopen-trigger 'B'\n"
+    );
+    let (exit, receipt) = run(
+        &choice.ws,
+        &["--case", &choice.case, "--actor", ACTOR, "batch", "-"],
+        Some(batch.as_bytes()),
+    );
+    assert_ne!(exit, 0, "{receipt:#}");
+    let text = receipt.to_string();
+    assert!(
+        text.contains("--reopen-trigger was given 2 times"),
+        "{text}"
+    );
+    assert!(!text.contains("cannot be used multiple times"), "{text}");
+    // The joined trigger is accepted, so the repair works.
+    let (exit, ok) = propose(&choice, &option, &[]);
+    assert_eq!(exit, 0, "{ok:#}");
+}
