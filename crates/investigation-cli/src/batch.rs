@@ -866,6 +866,18 @@ fn write_part(
     let after = store.state_after_write(case)?;
     let warnings = crate::views::account_warnings(&after, &receipt);
     receipt.warnings.extend(warnings);
+    // bn-c6qc: a number of an observation's text that its quoted lines do not
+    // hold, named by the batch line that wrote it.
+    let drift = crate::quote_numbers::receipt_warnings(&after, &receipt, |client_ref| {
+        match client_ref.and_then(|name| name.strip_prefix("batch-")) {
+            Some(name) => match name.strip_prefix("line-") {
+                Some(number) => format!("Line {number}: "),
+                None => format!("@{name}: "),
+            },
+            None => String::new(),
+        }
+    });
+    receipt.warnings.extend(drift);
     // bn-26ba: a review or objection on a closed case's answer names the
     // reopen; a close on an answer only its author self-reviewed says so.
     {

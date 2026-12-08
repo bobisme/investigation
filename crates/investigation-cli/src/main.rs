@@ -42,6 +42,7 @@ mod noun_list;
 mod obsidian_setup;
 mod onboard;
 mod quote_hint;
+mod quote_numbers;
 mod read_only;
 mod report;
 mod report_check;

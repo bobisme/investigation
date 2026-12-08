@@ -925,6 +925,16 @@ fn run_operation(
         let warnings = crate::views::account_warnings(&store.case(case)?.state, &receipt);
         receipt.warnings.extend(warnings);
     }
+    // bn-c6qc: a number of the text that the quoted lines do not hold.
+    if operation == "observation.add"
+        && let Some(case) = request.case_id
+    {
+        let warnings =
+            crate::quote_numbers::receipt_warnings(&store.case(case)?.state, &receipt, |_| {
+                String::new()
+            });
+        receipt.warnings.extend(warnings);
+    }
     // bn-26ba: a review or objection on a closed case's answer names the
     // reopen; a close on an answer only its author self-reviewed says so.
     if matches!(
