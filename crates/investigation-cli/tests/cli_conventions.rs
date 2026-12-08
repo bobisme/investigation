@@ -1013,3 +1013,37 @@ fn brief_names_files_beside_the_case_that_it_has_not_retained() {
     assert_eq!(pinned["historical"], json!(true), "{pinned}");
     assert!(pinned.get("unretained").is_none(), "{pinned}");
 }
+
+/// bn-z9cw: a shell that does not split `$c` passes `option add` as one
+/// argument. The refusal says so and shows the words apart; real prose keeps
+/// the first-steps advice.
+#[test]
+fn a_command_passed_as_one_argument_is_named_not_treated_as_prose() {
+    let temporary = tempfile::tempdir().unwrap();
+    let cwd = temporary.path();
+    for (joined, apart) in [
+        ("option add", ["option", "add"]),
+        ("observation add", ["observation", "add"]),
+        ("decision propose", ["decision", "propose"]),
+    ] {
+        let refused = json(cwd, &[joined, "--help"], 2);
+        let message = refused["error"]["message"].as_str().unwrap();
+        assert!(message.contains("as one argument"), "{message}");
+        assert!(
+            message.contains(&format!("investigation {joined} --help")),
+            "{message}"
+        );
+        assert!(!message.contains("not free text"), "{message}");
+        assert_eq!(
+            refused["error"]["repair"]["argv"],
+            json!(["investigation", apart[0], apart[1], "--help"])
+        );
+    }
+    // Words that are not a command path stay prose.
+    for prose in ["option nonsense", "Initial discovery of the source"] {
+        let refused = json(cwd, &[prose], 2);
+        let message = refused["error"]["message"].as_str().unwrap();
+        assert!(message.contains("not free text"), "{message}");
+        assert!(!message.contains("as one argument"), "{message}");
+    }
+}

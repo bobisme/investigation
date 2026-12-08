@@ -2423,6 +2423,22 @@ fn parse_error(error: clap::Error, help: Vec<String>) -> Output {
                 .get(clap::error::ContextKind::InvalidSubcommand)
                 .map(ToString::to_string)
                 .unwrap_or_default();
+            if let Some(words) = command_words(&help_teach::command_tree(), &word) {
+                let shown = words.join(" ");
+                let message = format!(
+                    "{}\n'{word}' reached investigation as one argument, but its words are a command. \
+Pass them as separate arguments: investigation {shown} --help\n\
+(A shell that does not split an unquoted variable, such as zsh with c='{word}', passes it whole; \
+write ${{=c}} there, or spell the words out.)",
+                    error.to_string().trim_end()
+                );
+                let mut repair = vec![PROGRAM_NAME.to_owned()];
+                repair.extend(words);
+                repair.push("--help".to_owned());
+                return Output::failure(
+                    Failure::new(ErrorCode::InvalidInput, message).with_argv(repair),
+                );
+            }
             let (advice, repair) = if word.contains(char::is_whitespace) {
                 (ROOT_PROSE_ADVICE, first_use::prose_repair())
             } else {
@@ -2435,6 +2451,22 @@ fn parse_error(error: clap::Error, help: Vec<String>) -> Output {
             Failure::new(ErrorCode::InvalidInput, error.to_string()).with_argv(help),
         ),
     }
+}
+
+/// The words of `argument` when it holds several and they name a command
+/// path, such as `option add`: one argument a shell failed to split.
+fn command_words(root: &clap::Command, argument: &str) -> Option<Vec<String>> {
+    let words: Vec<&str> = argument.split_whitespace().collect();
+    if words.len() < 2 {
+        return None;
+    }
+    let mut command = root;
+    let mut path = Vec::new();
+    for word in words {
+        command = command.find_subcommand(word)?;
+        path.push(command.get_name().to_owned());
+    }
+    Some(path)
 }
 
 const SHOW_HELP: &str = "\

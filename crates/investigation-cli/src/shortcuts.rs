@@ -749,6 +749,22 @@ pub(crate) fn run(store: &mut Store, shortcut: ParsedShortcut) -> Result<Output,
         }
         ShortcutTarget::Ingest => run_ingest(store, spec, &shortcut, &actor, &command_id, announce),
     })
+    .map_err(|failure| {
+        // The flag the refusal points at holds the ID that matched nothing.
+        let selector = failure
+            .error
+            .path
+            .as_deref()
+            .map(|path| path.trim_start_matches("--").trim_start_matches('/'))
+            .and_then(|key| {
+                shortcut
+                    .values
+                    .get(key)
+                    .or_else(|| shortcut.lists.get(key).and_then(|list| list.first()))
+            })
+            .cloned();
+        crate::selection::name_holding_case(store, failure, selector.as_deref())
+    })
 }
 
 pub(crate) fn generated_command_id() -> String {

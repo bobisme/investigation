@@ -561,6 +561,54 @@ fn in_creation_order(store: &mut Store, cases: &mut [Id]) {
     });
 }
 
+/// The generic refusals a lookup of a record ID gives when the selected case
+/// does not hold it (bn-z9cw).
+const NOT_IN_CASE_SOURCE: &str = "No Source or Artifact matches in the selected case.";
+const NOT_IN_CASE_RECORD: &str = "No matching record exists in the selected case.";
+
+/// A lookup that found no record in the selected case, made specific when
+/// another case of the workspace holds the ID: the message names that case
+/// and the repair. Sources and Artifacts belong to one case, so for those
+/// the repair is `source add FILE` here or `--case`. Any other failure, and
+/// an ID no case holds, comes back unchanged.
+pub(crate) fn name_holding_case(
+    store: &mut Store,
+    mut failure: Failure,
+    selector: Option<&str>,
+) -> Failure {
+    let source = failure.error.message == NOT_IN_CASE_SOURCE;
+    if failure.error.code != ErrorCode::UnknownReference
+        || !(source || failure.error.message == NOT_IN_CASE_RECORD)
+    {
+        return failure;
+    }
+    let Some(id) = selector else {
+        return failure;
+    };
+    let Ok(found) = store.locate_records(id) else {
+        return failure;
+    };
+    let mut holders: Vec<Id> = found.into_keys().collect();
+    if holders.is_empty() {
+        return failure;
+    }
+    in_creation_order(store, &mut holders);
+    let listed = listed_cases(store, &holders);
+    let plural = if holders.len() == 1 { "case" } else { "cases" };
+    let first = holders[0];
+    failure.error.message = if source {
+        format!(
+            "{id} is in {plural} {listed}, not in the selected case; sources are per case. Add the file to this case with source add FILE, or select {first} with --case {first}."
+        )
+    } else {
+        format!(
+            "{id} is in {plural} {listed}, not in the selected case. Select it with --case {first}."
+        )
+    };
+    failure.error.actual = Some(json!({"id": id, "cases": holders}));
+    failure
+}
+
 /// `case list`: every case in the workspace, oldest first, with its state,
 /// head sequence and title (a title above the default audience is withheld).
 pub(crate) fn case_list(store: &mut Store) -> Result<crate::Output, Failure> {
