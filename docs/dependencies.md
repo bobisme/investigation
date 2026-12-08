@@ -15,7 +15,7 @@ in that snapshot.
 | --- | --- | --- | --- |
 | [`clap` 4.6.9](https://docs.rs/crate/clap/4.6.9) | MIT OR Apache-2.0 | CLI parsing when command dispatch lands. | Clear |
 | [`serde` 1.0.229](https://docs.rs/crate/serde/1.0.229), A pin 1.0.228 | MIT OR Apache-2.0 | Typed serialization and wire validation. | Clear |
-| [`serde_json` 1.0.154](https://docs.rs/crate/serde_json/1.0.154), A pin 1.0.149 | MIT OR Apache-2.0 | JSON. Reject duplicate object keys with a recursive visitor before accepting a value. Enable `float_roundtrip` for stable finite float parsing. | Clear |
+| [`serde_json` 1.0.157](https://docs.rs/crate/serde_json/1.0.157), A pin 1.0.157 | MIT OR Apache-2.0 | JSON. Reject duplicate object keys with a recursive visitor before accepting a value. Enable `float_roundtrip` for stable finite float parsing. | Patched for RUSTSEC-2026-0649 and RUSTSEC-2026-0650 |
 | [`serde_path_to_error` 0.1.20](https://docs.rs/crate/serde_path_to_error/0.1.20) | MIT OR Apache-2.0 | Field-level input errors. | Clear |
 | [`schemars` 1.2.3](https://docs.rs/crate/schemars/1.2.3) | MIT | Derive versioned JSON Schema from the operation types. | Clear |
 | [`rusqlite` 0.43.0](https://docs.rs/crate/rusqlite/0.43.0), [`libsqlite3-sys` 0.40.0](https://docs.rs/crate/libsqlite3-sys/0.40.0) | MIT, with SQLite itself in the public domain | Rebuildable index. Enable `bundled`. The selected build script sets `SQLITE_ENABLE_FTS5` and includes SQLite 3.54.1. | Patched for RUSTSEC-2020-0014, RUSTSEC-2021-0128, RUSTSEC-2022-0090, and RUSTSEC-2026-0459 |
