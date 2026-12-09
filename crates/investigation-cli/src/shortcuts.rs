@@ -23,6 +23,7 @@ use crate::{
     with_workspace_repair,
 };
 
+#[derive(Clone)]
 pub(crate) struct ParsedShortcut {
     pub(crate) global: Global,
     pub(crate) path: Vec<String>,
@@ -151,6 +152,54 @@ pub(crate) fn augment(command: Command) -> Command {
 
 /// Values a payload field's schema allows that the operation always refuses,
 /// left out of a shortcut's choices: a question is never resolved as open.
+/// What a refused choice of a review flag says: the word the caller meant
+/// when it is a common synonym, and each choice with its meaning, one line
+/// each. Other flags keep the plain list.
+fn choice_refusal(operation: &str, path: &str, input: &str, values: &[String]) -> String {
+    let plain = format!("expected one of: {}", values.join(", "));
+    if operation != "review.submit" {
+        return plain;
+    }
+    let meaning = |value: &str| -> String {
+        match (path, value) {
+            ("verdict", "supports") => "the subject holds; the review accepts it".to_owned(),
+            ("verdict", "objects") => {
+                "the subject does not hold as recorded; say why with a caveat or an objection"
+                    .to_owned()
+            }
+            ("verdict", "inconclusive") => "the review could not decide".to_owned(),
+            ("context_isolation", word) => investigation_view::vocab::phrase_or_word(
+                investigation_view::vocab::Of::Isolation,
+                word,
+            ),
+            _ => String::new(),
+        }
+    };
+    let list = |values: &[String]| {
+        values
+            .iter()
+            .map(|value| format!("\n  {value}: {}", meaning(value)))
+            .collect::<String>()
+    };
+    match path {
+        "verdict"
+            if matches!(
+                input.to_ascii_lowercase().as_str(),
+                "approve" | "approved" | "accept" | "accepted" | "agree" | "lgtm" | "yes" | "pass"
+            ) =>
+        {
+            format!(
+                "there is no verdict {input:?}; a review that accepts the subject says --verdict supports. The choices:{}",
+                list(values)
+            )
+        }
+        "verdict" | "context_isolation" => {
+            format!("expected one of:{}", list(values))
+        }
+        _ => plain,
+    }
+}
+
 const REFUSED_CHOICES: &[(&str, &str, &str)] = &[("question.resolve", "disposition", "open")];
 
 /// The string choices of a top-level payload field, if it is an enum.
@@ -277,7 +326,7 @@ fn shortcut_leaf(
                 if values.iter().any(|candidate| candidate == input) {
                     Ok(input.to_owned())
                 } else {
-                    Err(format!("expected one of: {}", values.join(", ")))
+                    Err(choice_refusal(operation, path, input, &values))
                 }
             }));
         }
@@ -920,8 +969,8 @@ fn run_operation(
     }
     for (op, payload) in before {
         operations.push(Operation {
+            client_ref: before_client_ref(&op, &payload),
             op,
-            client_ref: None,
             payload,
             extensions: None,
         });
@@ -1294,6 +1343,12 @@ pub(crate) fn build_operation_payload(
         let reviewer = match (operation, batch.and_then(|batch| batch.actor.clone())) {
             ("review.submit", Some(actor)) => Some(actor),
             ("review.submit", None) => Some(select_actor(
+                store.workspace(),
+                shortcut.global.actor.as_ref(),
+                None,
+            )?),
+            ("decision.accept", Some(actor)) => Some(actor),
+            ("decision.accept", None) => Some(select_actor(
                 store.workspace(),
                 shortcut.global.actor.as_ref(),
                 None,
@@ -2253,10 +2308,38 @@ pub(crate) fn build_operation_payload(
                 "reason": value(shortcut, "reason"),
                 "evidence_refs": [],
             }),
-            "decision.accept" => json!({
-                "decision_ref": at.one("decision", Some(Kind::Decision))?,
-                "review_ref": at.one("review", Some(Kind::Review))?,
-            }),
+            "decision.accept" => {
+                if shortcut.values.contains_key("review") && shortcut.values.contains_key("method")
+                {
+                    return Err(Failure::new(
+                        ErrorCode::InvalidInput,
+                        "--method describes the review this command records when it is given no --review; with --review REV the review already states its method. Drop one of them.",
+                    )
+                    .at("--method"));
+                }
+                let decision = at.one("decision", Some(Kind::Decision))?;
+                let review_ref = match at.optional("review", Some(Kind::Review))? {
+                    Some(review) => review,
+                    None => {
+                        let actor = reviewer.as_ref().ok_or_else(|| {
+                            Failure::new(
+                                ErrorCode::IntegrityFailure,
+                                "decision accept has no accepting actor.",
+                            )
+                        })?;
+                        authority_review(
+                            &at,
+                            &replay,
+                            shortcut,
+                            actor,
+                            &decision,
+                            &mut before,
+                            &mut notes,
+                        )?
+                    }
+                };
+                json!({"decision_ref": decision, "review_ref": review_ref})
+            }
             "case.close" => json!({
                 "outcome": value(shortcut, "outcome"),
                 "reason": value(shortcut, "reason"),
@@ -2870,6 +2953,117 @@ fn review_submission(
     }
     review_declarations(at, shortcut, record, &mut body["context"])?;
     Ok(body)
+}
+
+/// The `client_ref` a `review.submit` that `decision accept` writes first
+/// carries, so the acceptance in the same transaction cites it (ADR 0039).
+pub(crate) fn authority_alias(decision: &Value) -> String {
+    format!(
+        "authority-review-{}",
+        decision["id"].as_str().unwrap_or("decision")
+    )
+}
+
+/// The alias of an operation a line writes first: only the review an
+/// authority acceptance cites has one.
+pub(crate) fn before_client_ref(op: &str, payload: &Value) -> Option<String> {
+    (op == "review.submit").then(|| authority_alias(&payload["subject_ref"]))
+}
+
+/// `decision accept DEC` with no `--review` (ADR 0039): the accepting actor,
+/// who must not be the proposer, is the deciding authority. The command
+/// writes a supporting review of the decision and the acceptance in one
+/// transaction, so it commits whole or not at all. The review says so: its
+/// method names the authority acceptance, it carries
+/// [`AUTHORITY_CAVEAT`](investigation_view::vocab::AUTHORITY_CAVEAT), it
+/// declares the context it cannot vouch for as unknown, and it claims no
+/// independent re-check. Returns the reference the acceptance cites.
+fn authority_review(
+    at: &Refs<'_>,
+    replay: &investigation_store::journal::CaseReplay,
+    shortcut: &ParsedShortcut,
+    actor: &Actor,
+    decision: &Value,
+    before: &mut Vec<(String, Value)>,
+    notes: &mut Vec<String>,
+) -> Result<Value, Failure> {
+    let record = decision["id"]
+        .as_str()
+        .and_then(|id| id.parse::<Id>().ok())
+        .and_then(|id| at.state.current(id))
+        .ok_or_else(|| {
+            Failure::new(
+                ErrorCode::InvalidInput,
+                "decision accept accepts a committed Decision. Commit the proposal, then accept it in a later command or batch.",
+            )
+            .at("DEC_ID")
+        })?;
+    let proposers = investigation_core::pack_policy::content_authors(at.state, record)?;
+    if proposers.contains(actor) {
+        let names: Vec<String> = proposers.iter().map(ToString::to_string).collect();
+        return Err(Failure::new(
+            ErrorCode::GateFailed,
+            format!(
+                "{} was proposed by {}, which is the actor of this command ({actor}). A decision is not accepted by its proposer: another actor, the deciding authority, runs decision accept {} (no --review is needed), with --actor ACTOR. To accept on a review you or another reviewer already recorded, pass --review REV.",
+                record.header.id,
+                names.join(", "),
+                record.header.id,
+            ),
+        )
+        .at("--actor"));
+    }
+    let method = shortcut
+        .values
+        .get("method")
+        .cloned()
+        .unwrap_or_else(|| format!("Accepted by {actor} as the deciding authority"));
+    let mut synthetic = shortcut.clone();
+    synthetic.path = vec!["review".to_owned(), "submit".to_owned()];
+    synthetic.values.clear();
+    synthetic.lists.clear();
+    synthetic.positions.clear();
+    synthetic.payload_overrides.clear();
+    for (key, text) in [
+        ("subject", shortcut.values.get("decision").cloned().unwrap_or_default()),
+        ("verdict", "supports".to_owned()),
+        ("method", method.clone()),
+        ("isolation", "fresh_context_unblinded".to_owned()),
+        ("work_kind", "unknown".to_owned()),
+        ("read_other_reviews", "unknown".to_owned()),
+        (
+            "activity",
+            format!("{method}. The accepting actor did not re-run the evidence."),
+        ),
+        (
+            "dependence_basis",
+            "Independence rests on the accepting actor being different from the proposer, not on a blinded re-check (ADR 0039).".to_owned(),
+        ),
+    ] {
+        synthetic.values.insert(key.to_owned(), text);
+    }
+    synthetic
+        .lists
+        .insert("prior_involvement".to_owned(), vec!["unknown".to_owned()]);
+    synthetic.lists.insert(
+        "caveat".to_owned(),
+        vec![investigation_view::vocab::AUTHORITY_CAVEAT.to_owned()],
+    );
+    let inner = Refs {
+        state: at.state,
+        shortcut: &synthetic,
+        case: at.case,
+        earlier: at.earlier,
+        new_question: std::cell::RefCell::new(None),
+        operation: "review.submit",
+        batch: at.batch,
+    };
+    let review = review_submission(&inner, replay, &synthetic)?;
+    before.push(("review.submit".to_owned(), review));
+    notes.push(format!(
+        "decision.accepted_as_authority: no --review was given, so this command recorded a supporting review by {actor} as the deciding authority (method: {method}; isolation fresh_context_unblinded; context unknown) and accepted {} in the same transaction. It is an authority acceptance, not a blinded validation. Pass --review REV to accept on another review, or --method TEXT to say how you decided.",
+        record.header.id
+    ));
+    Ok(json!({"client_ref": authority_alias(decision)}))
 }
 
 /// One objection the reviewer raised on the subject since their last review

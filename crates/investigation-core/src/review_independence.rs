@@ -146,6 +146,10 @@ pub struct ReviewEntry {
     pub dependence_group: String,
     /// Other reviews of the same subject named in this review's read set.
     pub reviews_read: Vec<RevisionRef>,
+    /// The review is a deciding authority's acceptance of a decision, not a
+    /// blinded validation (ADR 0039). Absent otherwise.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub authority_acceptance: bool,
     /// Whether it is current, read records that changed since, or was
     /// superseded by a later review of the same reviewer (ADR 0033).
     pub standing: ReviewStanding,
@@ -161,6 +165,10 @@ pub struct ReviewLine {
     pub verdict: String,
     pub recorded_by: Actor,
     pub standing: ReviewStanding,
+    /// The review is a deciding authority's acceptance of a decision, not a
+    /// blinded validation (ADR 0039). Absent otherwise.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub authority_acceptance: bool,
 }
 
 /// Reviews whose self-reported descriptors place them in one group.
@@ -256,6 +264,8 @@ struct StoredReview {
     context: ReviewContext,
     #[serde(default)]
     audited_snapshot: Option<crate::wire::Snapshot>,
+    #[serde(default)]
+    caveats: Vec<String>,
 }
 
 fn stored(record: &Record) -> Option<StoredReview> {
@@ -385,6 +395,10 @@ fn entry(state: &State, record: &Record, review: &StoredReview) -> ReviewEntry {
         low_independence_reasons: reasons,
         dependence_group: group_of(record).0,
         reviews_read,
+        authority_acceptance: review
+            .caveats
+            .iter()
+            .any(|caveat| caveat == investigation_view::vocab::AUTHORITY_CAVEAT),
         declarations,
         standing: crate::review_supersession::standing(
             state,
@@ -592,6 +606,7 @@ fn view(
                 verdict: entry.verdict.clone(),
                 recorded_by: entry.recorded_by.clone(),
                 standing: entry.standing.clone(),
+                authority_acceptance: entry.authority_acceptance,
             })
             .collect(),
     };
@@ -728,12 +743,17 @@ pub fn text(view: &Value) -> String {
     }
     for review in summary["reviews"].as_array().into_iter().flatten() {
         line.push_str(&format!(
-            "\n  {}  {} {}  by {}  {}",
+            "\n  {}  {} {}  by {}  {}{}",
             review["review_ref"]["id"].as_str().unwrap_or("?"),
             review["kind"].as_str().unwrap_or("?"),
             review["verdict"].as_str().unwrap_or("?"),
             review["recorded_by"].as_str().unwrap_or("?"),
-            standing_words(&review["standing"])
+            standing_words(&review["standing"]),
+            if review["authority_acceptance"] == true {
+                "  (authority acceptance, not a blinded validation)"
+            } else {
+                ""
+            }
         ));
     }
     line

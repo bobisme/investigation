@@ -957,6 +957,13 @@ impl<'a> Report<'_, 'a> {
             if !state.is_empty() {
                 let _ = write!(line, " {state}");
             }
+            if let Some(review) = refs(body.get("review_ref"))
+                .first()
+                .and_then(|reference| self.shown(reference.id))
+                .and_then(|review| self.authority_sentence(review))
+            {
+                let _ = write!(line, " {review}");
+            }
             line.push_str(" The decision record gives the choice in full.");
             let _ = writeln!(self.out, "{line}");
             self.caveats(decision, "  ");

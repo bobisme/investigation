@@ -295,12 +295,17 @@ pub fn brief(
                         entry["reviews"] = reviews
                             .iter()
                             .map(|review| {
-                                json!({
+                                let mut line = json!({
                                     "review_ref": review["review_ref"],
                                     "verdict": review["verdict"],
                                     "recorded_by": review["recorded_by"],
                                     "standing": review["standing"],
-                                })
+                                });
+                                // ADR 0039: said only when it is so.
+                                if review["authority_acceptance"] == true {
+                                    line["authority_acceptance"] = json!(true);
+                                }
+                                line
                             })
                             .collect();
                     }

@@ -394,7 +394,7 @@ struct Cli {
 
 /// Flags every command takes, listed under their own heading in each help
 /// (bn-wp1b) so a command's own options come first.
-#[derive(clap::Args)]
+#[derive(clap::Args, Clone)]
 #[command(next_help_heading = "Global options")]
 pub(crate) struct Global {
     /// Open this workspace instead of discovering the nearest investigation.toml.

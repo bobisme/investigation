@@ -683,8 +683,8 @@ fn write_part(
                     revisers.insert(id, (revision, line.number));
                 }
                 operations.push(Operation {
+                    client_ref: shortcuts::before_client_ref(&op, &payload),
                     op,
-                    client_ref: None,
                     payload,
                     extensions: None,
                 });

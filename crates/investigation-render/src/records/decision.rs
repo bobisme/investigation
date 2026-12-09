@@ -38,6 +38,13 @@ pub(super) fn sections(f: &mut Facts<'_, '_, '_>) -> Result<(), RenderError> {
                     ", {}",
                     inline_code(super::reviews::freshness_word(f.notes, review))
                 );
+                if investigation_view::vocab::is_authority_acceptance(&review.body) {
+                    let _ = write!(
+                        line,
+                        "; an acceptance by {} as the deciding authority, not a blinded validation",
+                        review.header.recorded_by
+                    );
+                }
             }
             let _ = writeln!(f.out, "{line}");
         }

@@ -1181,6 +1181,19 @@ pub fn phrase_or_word(of: Of, word: &str) -> String {
     phrase(of, word).map_or_else(|| word.replace('_', " "), str::to_owned)
 }
 
+/// The caveat of the review `decision accept DEC` records when it is given
+/// no `--review` (ADR 0039). Readers know an authority acceptance by it: it
+/// is the deciding authority's acceptance, not a blinded validation.
+pub const AUTHORITY_CAVEAT: &str =
+    "Authority acceptance: the accepting actor decided; this is not a blinded validation.";
+
+/// Whether a stored review body is an authority acceptance (ADR 0039).
+pub fn is_authority_acceptance(review: &serde_json::Value) -> bool {
+    review["caveats"]
+        .as_array()
+        .is_some_and(|caveats| caveats.iter().any(|c| c.as_str() == Some(AUTHORITY_CAVEAT)))
+}
+
 /// How a report opens its sentence about the review that validated or
 /// accepted an answer, without the full stop (bn-13gs). `isolation` is the
 /// review's `context_isolation`; `author_only` is true when the answer's

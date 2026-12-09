@@ -423,6 +423,18 @@ impl<'a> Report<'_, 'a> {
         );
     }
 
+    /// "Accepted by agent:lead as the deciding authority, not a blinded
+    /// validation." for the review `decision accept` records when it is given
+    /// no `--review` (ADR 0039); `None` for any other review.
+    pub(super) fn authority_sentence(&self, review: &Record) -> Option<String> {
+        vocab::is_authority_acceptance(&review.body).then(|| {
+            format!(
+                "Accepted by {} as the deciding authority, not a blinded validation: the accepting actor did not re-check the evidence independently.",
+                review.header.recorded_by
+            )
+        })
+    }
+
     /// "Reviewed once: in a separate session that saw the answer." for the
     /// review that validated or accepted it; "Reviewed only by its author,
     /// in the same session (low independence); no one else has checked
@@ -431,6 +443,9 @@ impl<'a> Report<'_, 'a> {
         let reference = refs(record.body.get("review_ref")).first().copied()?;
         let review = self.shown(reference.id)?;
         let body = &review.body;
+        if let Some(line) = self.authority_sentence(review) {
+            return Some(line);
+        }
         let isolation = text_at(body, "context_isolation");
         let mut line = match self.reviewers(record, review) {
             Reviewers::Withheld => vocab::review_head(isolation, false),

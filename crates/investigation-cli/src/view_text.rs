@@ -381,11 +381,16 @@ pub(crate) fn record(item: &Value, out: &mut Vec<String>) {
     };
     for review in reviews.into_iter().flatten() {
         out.push(format!(
-            "  review {}  {}  by {}  {}",
+            "  review {}  {}  by {}  {}{}",
             review["review_ref"]["id"].as_str().unwrap_or("?"),
             review["verdict"].as_str().unwrap_or("?"),
             review["recorded_by"].as_str().unwrap_or("?"),
-            investigation_core::review_independence::standing_words(&review["standing"])
+            investigation_core::review_independence::standing_words(&review["standing"]),
+            if review["authority_acceptance"] == true {
+                "  (authority acceptance, not a blinded validation)"
+            } else {
+                ""
+            }
         ));
     }
     details(item, out, HANDLED);
