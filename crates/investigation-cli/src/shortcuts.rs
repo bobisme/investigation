@@ -696,6 +696,9 @@ pub(crate) fn from_matches(matches: &mut ArgMatches) -> Option<ParsedShortcut> {
             if let Some(found) = values_matches.indices_of(argument.id) {
                 positions.insert(argument.id.to_owned(), found.collect());
             }
+            if argument.id == "lines" {
+                split_lines_lists(&mut lists, &mut positions);
+            }
         } else if let Some(found) = values_matches.get_many::<String>(argument.id) {
             let found: Vec<String> = found.cloned().collect();
             values.insert(argument.id.to_owned(), found[0].clone());
@@ -3706,6 +3709,39 @@ fn with_caveats(base: Option<String>, caveats: &[String]) -> Option<String> {
     (!parts.is_empty()).then(|| parts.join("; "))
 }
 
+/// `--lines 9,14` and `--lines 2-5,7-10` are sugar for repeating `--lines`
+/// once per element (bn-jps1): split each comma list into its elements, in
+/// order, so the rest of the command sees exactly the repeated-flag form. A
+/// list with an empty element is left whole, and `observation_passages`
+/// refuses it with a message.
+fn split_lines_lists(
+    lists: &mut BTreeMap<String, Vec<String>>,
+    positions: &mut BTreeMap<String, Vec<usize>>,
+) {
+    let Some(given) = lists.get("lines") else {
+        return;
+    };
+    let at = positions.get("lines").cloned().unwrap_or_default();
+    let (mut split, mut split_at) = (Vec::new(), Vec::new());
+    for (index, item) in given.iter().enumerate() {
+        let position = at.get(index).copied().unwrap_or_default();
+        let parts: Vec<&str> = item.split(',').collect();
+        if parts.len() > 1 && parts.iter().all(|part| !part.trim().is_empty()) {
+            for part in parts {
+                split.push(part.trim().to_owned());
+                split_at.push(position);
+            }
+        } else {
+            split.push(item.clone());
+            split_at.push(position);
+        }
+    }
+    lists.insert("lines".to_owned(), split);
+    if positions.contains_key("lines") {
+        positions.insert("lines".to_owned(), split_at);
+    }
+}
+
 /// One quoted passage an observation shortcut records: its exact quote and,
 /// with `--lines`, the lines it was read from.
 struct Passage {
@@ -3759,25 +3795,32 @@ fn observation_passages(
     let range = crate::source_text::parse_line_span;
     let mut read: Vec<((u64, u64), String)> = Vec::new();
     for lines in &given {
-        // A list of lines is not one quote (bn-1a7q: --lines 4,7 in 15
-        // runs): each range is its own --lines.
-        if let Some((first, rest)) = lines.split_once(',') {
-            let last = rest.rsplit(',').next().unwrap_or(rest).trim();
-            let first = first.trim();
+        // A comma list was split into one --lines each when parsed
+        // (bn-jps1); what is left with a comma has an empty element.
+        if lines.contains(',') {
             return Err(Failure::new(
                 ErrorCode::InvalidInput,
                 format!(
-                    "--lines takes one line or one range: a quote is contiguous text. For lines {lines} \
-                     repeat the flag, one range each (--lines {first} --lines {last}), or quote \
-                     the range with --lines {first}-{last}."
+                    "--lines {lines:?} has an empty element: give lines or ranges separated by single commas, for example --lines 9,14 or --lines 2-5,7-10."
                 ),
             )
             .at("--lines"));
         }
         let Some((start, end)) = range(lines) else {
+            let reversed = lines
+                .split_once(['-', ':'])
+                .and_then(|(a, b)| {
+                    Some((a.trim().parse::<u64>().ok()?, b.trim().parse::<u64>().ok()?))
+                })
+                .is_some_and(|(a, b)| a >= 1 && b < a);
+            let hint = if reversed {
+                " The range is reversed: write the smaller line first."
+            } else {
+                ""
+            };
             return Err(Failure::new(
                 ErrorCode::InvalidInput,
-                format!("--lines takes a line N or a range N-M (or N:M) of the source, 1-based, for example --lines 12 or --lines 12-14; got {lines:?}."),
+                format!("--lines takes a line N or a range N-M (or N:M) of the source, 1-based, for example --lines 12 or --lines 12-14, or a comma list such as --lines 9,14; got {lines:?}.{hint}"),
             )
             .at("--lines"));
         };
@@ -3816,6 +3859,10 @@ fn observation_passages(
             .map_err(|mut failure| {
                 if failure.error.path.as_deref() == Some("/basis/selector") {
                     failure.error.path = Some("--lines".to_owned());
+                    if failure.error.message.contains("is past the end") {
+                        failure.error.message =
+                            format!("{} (in source {source})", failure.error.message);
+                    }
                 }
                 failure
             })?;

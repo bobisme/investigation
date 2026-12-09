@@ -751,8 +751,8 @@ fn a_batch_writes_its_valid_lines_and_lists_the_rest_with_their_dependants() {
         "candidate"
     );
 
-    // A list of lines is not one quote: the repair offers both forms,
-    // repeating the flag (ADR 0034) or one range.
+    // A comma list of lines is sugar for repeating the flag (bn-jps1):
+    // a malformed element is refused, with the form that works.
     let refused = json(
         cwd,
         &[
@@ -762,15 +762,14 @@ fn a_batch_writes_its_valid_lines_and_lists_the_rest_with_their_dependants() {
             "--source",
             &source,
             "--lines",
-            "1,3",
+            "1,,3",
         ],
         None,
         2,
     );
     let message = refused["error"]["message"].as_str().unwrap();
     assert!(
-        message.contains("repeat the flag, one range each (--lines 1 --lines 3)")
-            && message.contains("--lines 1-3"),
+        message.contains("empty element") && message.contains("--lines 9,14"),
         "{refused}"
     );
 

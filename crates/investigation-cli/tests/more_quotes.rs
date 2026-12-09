@@ -298,7 +298,12 @@ fn refused_ranges_write_nothing() {
     );
     refused(&["--lines", "3", "--lines", "3"], "--lines", "overlap");
     // One range out of bounds.
-    refused(&["--lines", "1", "--lines", "9"], "--lines", "1..=4");
+    refused(
+        &["--lines", "1", "--lines", "9"],
+        "--lines",
+        "line 9 is past the end: the source has 4 lines (in source",
+    );
+    refused(&["--lines", "1,9"], "--lines", "line 9 is past the end");
     // A quote in none of the ranges, and several quotes that do not pair.
     refused(
         &["--lines", "1", "--lines", "3", "--quote", "released"],
@@ -317,8 +322,12 @@ fn refused_ranges_write_nothing() {
         "--quote",
         "Several --quote need --lines",
     );
-    // A list in one flag points at repeating it.
-    refused(&["--lines", "1,4"], "--lines", "--lines 1 --lines 4");
+    // A comma list is accepted (see the equivalence test); a malformed
+    // element is refused.
+    refused(&["--lines", "1,,4"], "--lines", "empty element");
+    refused(&["--lines", "1,"], "--lines", "empty element");
+    refused(&["--lines", "1,x"], "--lines", "got \"x\"");
+    refused(&["--lines", "1,4-2"], "--lines", "reversed");
     assert_eq!(case.observations(), before);
 }
 
@@ -745,4 +754,49 @@ fn a_second_source_is_refused_with_the_split_and_writes_nothing() {
         case.try_run(&["batch", "-", "--format", "json"], Some(split.as_bytes()));
     assert!(success, "{out}{err}");
     assert_eq!(case.observations(), before + 2);
+}
+
+/// bn-jps1: `--lines 1,4` and `--lines 2-3,4` are sugar for repeating the
+/// flag: the recorded passages are the same, for the command and a batch line.
+#[test]
+fn a_comma_list_of_lines_records_what_the_repeated_flag_records() {
+    let case = Case::start();
+    let record = |tail: &[&str]| -> Value {
+        let mut argv = vec!["observation", "add", "A reading", "--source", &case.pool];
+        argv.extend(tail);
+        let receipt = case.json(&argv);
+        case.body(&Case::created(&receipt, "obs-"))["basis"].clone()
+    };
+    let quotes = |basis: &Value| -> Vec<((u64, u64), String)> {
+        std::iter::once(basis)
+            .chain(basis["more_quotes"].as_array().unwrap())
+            .map(|passage| (lines(passage), exact(passage).to_owned()))
+            .collect()
+    };
+    for (list, repeated) in [
+        ("4,1", vec!["--lines", "4", "--lines", "1"]),
+        ("1-2,4", vec!["--lines", "1-2", "--lines", "4"]),
+        (
+            "1, 3,4",
+            vec!["--lines", "1", "--lines", "3", "--lines", "4"],
+        ),
+    ] {
+        let comma = quotes(&record(&["--lines", list]));
+        assert_eq!(comma, quotes(&record(&repeated)), "{list}");
+        assert!(comma.len() > 1, "{list}");
+    }
+    // A batch line takes the same list.
+    let batch = format!(
+        "o1: observation add 'A reading' --source {} --lines 1-2,4\n",
+        case.pool
+    );
+    let (success, out, err) =
+        case.try_run(&["batch", "-", "--format", "json"], Some(batch.as_bytes()));
+    assert!(success, "{out}{err}");
+    let receipt: Value = serde_json::from_str(&out).unwrap();
+    let basis = case.body(&Case::created(&receipt, "obs-"))["basis"].clone();
+    assert_eq!(
+        quotes(&basis),
+        quotes(&record(&["--lines", "1-2", "--lines", "4"]))
+    );
 }

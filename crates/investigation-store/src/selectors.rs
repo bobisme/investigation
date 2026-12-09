@@ -300,9 +300,15 @@ fn line_span(s: &str, a: u64, b: u64) -> Result<(usize, usize), SelectorError> {
             end = Some(offset);
         }
     }
-    if a == 0 || a > b || b > total {
+    if a == 0 || a > b {
         return Err(invalid(&format!(
-            "line range must be 1..={total} and inclusive"
+            "line range must start at 1 or later and not end before it starts (got {a}..={b}; the source has {total} lines)"
+        )));
+    }
+    if b > total {
+        let past = if a > total { a } else { b };
+        return Err(invalid(&format!(
+            "line {past} is past the end: the source has {total} lines"
         )));
     }
     Ok((
