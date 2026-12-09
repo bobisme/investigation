@@ -36,6 +36,34 @@ impl FromStr for Actor {
         Ok(Self(s.to_owned()))
     }
 }
+fn identity_of(name: &str) -> std::borrow::Cow<'_, str> {
+    if name.contains(':') {
+        std::borrow::Cow::Borrowed(name)
+    } else {
+        std::borrow::Cow::Owned(format!("agent:{name}"))
+    }
+}
+/// [`Actor::same_identity`] for two actor strings that may not parse as actors.
+pub fn same_actor_identity(a: &str, b: &str) -> bool {
+    identity_of(a) == identity_of(b)
+}
+impl Actor {
+    /// The actor as an identity: a bare `X` (an `AGENT` value written before
+    /// the launcher added the type) is `agent:X`; any typed name keeps its type.
+    fn identity(&self) -> std::borrow::Cow<'_, str> {
+        identity_of(&self.0)
+    }
+    /// Whether two recorded actors are the same identity for independence
+    /// checks. A bare `X` and `agent:X` are the same; `human:X` is not
+    /// `agent:X`. Recorded events keep the exact string.
+    pub fn same_identity(&self, other: &Actor) -> bool {
+        self.identity() == other.identity()
+    }
+    /// Whether `actors` holds an identity equal to this one ([`Self::same_identity`]).
+    pub fn is_among<'a>(&self, actors: impl IntoIterator<Item = &'a Actor>) -> bool {
+        actors.into_iter().any(|other| self.same_identity(other))
+    }
+}
 impl fmt::Display for Actor {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
@@ -282,6 +310,16 @@ pub fn display_title(input: &str, max_chars: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_bare_actor_and_its_agent_form_are_one_identity() {
+        let a = |s: &str| s.parse::<Actor>().unwrap();
+        assert!(a("x").same_identity(&a("agent:x")));
+        assert!(a("agent:x").same_identity(&a("x")));
+        assert!(!a("human:x").same_identity(&a("agent:x")));
+        assert!(!a("human:x").same_identity(&a("x")));
+        assert!(!a("x").same_identity(&a("y")));
+        assert!(a("agent:x").is_among(&[a("y"), a("x")]));
+    }
     #[test]
     fn unknown_is_not_zero_or_empty() {
         assert_ne!(

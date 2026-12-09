@@ -2641,7 +2641,8 @@ fn objection_change(
     }
     // Withdrawing is the raiser's act (bn-7nnv, ADR 0030 addendum): another
     // actor would drop the challenge alone, with no review and no disclosure.
-    if status == ObjectionStatus::Withdrawn && record.header.created_by != *ctx.actor() {
+    if status == ObjectionStatus::Withdrawn && !record.header.created_by.same_identity(ctx.actor())
+    {
         return Err(withdraw_by_other(
             record.header.id,
             &record.header.created_by,
@@ -2667,7 +2668,7 @@ fn objection_change(
     // answered it, recorded by another actor (bn-2e02, ADR 0030 addendum):
     // someone other than the actor settling it checked the answer.
     let raiser = &record.header.created_by;
-    if status == ObjectionStatus::Resolved && raiser != ctx.actor() {
+    if status == ObjectionStatus::Resolved && !raiser.same_identity(ctx.actor()) {
         let shortfall = match review_ref {
             None => None,
             Some(reference) => Some(review_shortfall(
@@ -2774,7 +2775,7 @@ fn review_shortfall(
     if !answered {
         return Ok(Some(format!("does not answer {objection}")));
     }
-    if review.header.created_by == *actor {
+    if review.header.created_by.same_identity(actor) {
         return Ok(Some(format!("was recorded by {actor} too")));
     }
     Ok(None)

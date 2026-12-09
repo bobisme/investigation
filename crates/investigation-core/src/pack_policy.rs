@@ -306,7 +306,7 @@ impl Consulted {
                 PolicyInput::DistinctActor => {
                     let record = subject.record.ok_or_else(integrity)?;
                     let authors = content_authors(state, record)?;
-                    authors.contains(actor).then(
+                    actor.is_among(&authors).then(
                         || json!({"missing": "distinct_actor", "actor": actor, "authors": authors}),
                     )
                 }

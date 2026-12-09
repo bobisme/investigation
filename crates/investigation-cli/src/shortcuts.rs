@@ -3006,7 +3006,7 @@ fn authority_review(
             .at("DEC_ID")
         })?;
     let proposers = investigation_core::pack_policy::content_authors(at.state, record)?;
-    if proposers.contains(actor) {
+    if actor.is_among(&proposers) {
         let names: Vec<String> = proposers.iter().map(ToString::to_string).collect();
         return Err(Failure::new(
             ErrorCode::GateFailed,

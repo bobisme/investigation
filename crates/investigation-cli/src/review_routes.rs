@@ -185,11 +185,11 @@ pub(crate) fn also_review_note(
                 .map(|first| &first.header.recorded_by);
             let reviewed = state.records().any(|record| {
                 record.header.id.kind() == Kind::Review
-                    && record.header.recorded_by == *reviewer
+                    && record.header.recorded_by.same_identity(reviewer)
                     && record.body["subject_ref"]["id"] == answer.id.to_string()
                     && record.body["subject_ref"]["revision"] == current.header.revision.0
             });
-            author != Some(reviewer) && !reviewed
+            !author.is_some_and(|author| author.same_identity(reviewer)) && !reviewed
         })
         .collect();
     if others.is_empty() {

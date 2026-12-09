@@ -236,7 +236,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, _args: Args) -> Result<Out
     let (mine, others): (Vec<&Item>, Vec<&Item>) = items.iter().partition(|item| {
         actor
             .as_ref()
-            .is_some_and(|actor| item.proposers.contains(actor))
+            .is_some_and(|actor| actor.is_among(&item.proposers))
     });
     let value = json!({
         "result": "review_queue",

@@ -161,8 +161,9 @@ fn admit(payload: LessonAdmit, ctx: &mut OperationContext<'_>) -> Result<(), Fai
     // supersession, so its content is its body. Actor strings are compared,
     // a procedural check that authenticates nobody.
     let authors = authors_by(ctx.state(), record, |revision| Ok(revision.body.clone()))?;
-    let self_admission = authors
-        .contains(ctx.actor())
+    let self_admission = ctx
+        .actor()
+        .is_among(&authors)
         .then(|| json!({"actor": ctx.actor(), "authors": authors}));
     let classification = record.header.classification.clone();
     let snapshot: Snapshot =

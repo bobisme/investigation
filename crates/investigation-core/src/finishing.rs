@@ -495,7 +495,8 @@ impl FinishingStep {
         !review_first
             || (routes.self_review.is_some()
                 && routes.others_objections.is_empty()
-                && actor.is_some_and(|actor| actor == routes.author))
+                && actor
+                    .is_some_and(|actor| crate::header::same_actor_identity(actor, &routes.author)))
     }
 
     /// The commands that take the step for `actor`: the step's commands,
@@ -506,7 +507,9 @@ impl FinishingStep {
         let Some(own) = self
             .review_routes
             .as_ref()
-            .filter(|routes| actor.is_some_and(|actor| actor == routes.author))
+            .filter(|routes| {
+                actor.is_some_and(|actor| crate::header::same_actor_identity(actor, &routes.author))
+            })
             .and_then(|routes| routes.self_review.as_ref())
         else {
             return self.commands.clone();
@@ -1060,7 +1063,9 @@ impl<'a> Case<'a> {
         let mut earlier_reviews = Vec::new();
         let mut disputing = Vec::new();
         for review in &self.records {
-            if review.header.id.kind() != Kind::Review || review.header.recorded_by == *author {
+            if review.header.id.kind() != Kind::Review
+                || review.header.recorded_by.same_identity(author)
+            {
                 continue;
             }
             let Some(subject) =
@@ -1098,7 +1103,7 @@ impl<'a> Case<'a> {
                     revision: 1,
                 })
                 .map(|first| &first.header.recorded_by);
-            if raised_by.is_some_and(|actor| actor != author) {
+            if raised_by.is_some_and(|actor| !actor.same_identity(author)) {
                 others_objections.push(objection.objection_ref.id);
                 if self.unchanged_since(answer, objection.subject_ref) {
                     disputing.push(format!("{} open", objection.objection_ref.id));

@@ -89,6 +89,11 @@ fn proposed(cwd: &Path) -> String {
 
 /// As [`proposed`], with the proposal's extra flags.
 fn proposed_with(cwd: &Path, flags: &str) -> String {
+    proposed_as(cwd, flags, WORKER)
+}
+
+/// As [`proposed_with`], recorded by `worker`.
+fn proposed_as(cwd: &Path, flags: &str, worker: &str) -> String {
     std::fs::write(cwd.join("note.txt"), NOTE).unwrap();
     let (code, stdout, stderr) = run(
         cwd,
@@ -98,18 +103,18 @@ fn proposed_with(cwd: &Path, flags: &str) -> String {
             "--attach",
             "./note.txt",
             "--actor",
-            WORKER,
+            worker,
         ],
         None,
     );
     assert_eq!(code, 0, "{stdout}\n{stderr}");
-    let source = json(cwd, WORKER, &["source", "list"], None)["sources"][0]["id"]
+    let source = json(cwd, worker, &["source", "list"], None)["sources"][0]["id"]
         .as_str()
         .unwrap()
         .to_owned();
     let receipt = json(
         cwd,
-        WORKER,
+        worker,
         &["batch", "-"],
         Some(&format!(
             "\
@@ -283,6 +288,44 @@ fn the_proposer_cannot_accept_its_own_decision() {
     // Nothing was written: no review, still proposed.
     assert_eq!(review_count(cwd, &decision), 0);
     assert!(!accepted(cwd, &decision));
+}
+
+/// bn-3jrs, ADR 0040: a bare actor (AGENT=worker) and `agent:worker` are one
+/// identity, so the bare proposer's own session cannot accept either way.
+#[test]
+fn a_bare_actor_proposer_is_refused_as_its_agent_form() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let decision = proposed_as(
+        cwd,
+        " --hard-condition @k1='Read once from the note'",
+        "worker",
+    );
+    let (code, text) = inv(cwd, WORKER, &["decision", "accept", &decision]);
+    assert_ne!(code, 0, "{text}");
+    assert!(text.contains("was proposed by worker"), "{text}");
+    assert_eq!(review_count(cwd, &decision), 0);
+    assert!(!accepted(cwd, &decision));
+    // The recorded actor is not rewritten, and another actor still accepts.
+    let (code, text) = inv(cwd, LEAD, &["decision", "accept", &decision]);
+    assert_eq!(code, 0, "{text}");
+    assert!(accepted(cwd, &decision), "{text}");
+}
+
+/// A different type prefix is a different identity: `human:worker` accepts
+/// what the bare `worker` proposed.
+#[test]
+fn a_human_of_the_same_name_may_accept_a_bare_actors_decision() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let decision = proposed_as(
+        cwd,
+        " --hard-condition @k1='Read once from the note'",
+        "worker",
+    );
+    let (code, text) = inv(cwd, "human:worker", &["decision", "accept", &decision]);
+    assert_eq!(code, 0, "{text}");
+    assert!(accepted(cwd, &decision), "{text}");
 }
 
 #[test]

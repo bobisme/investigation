@@ -365,7 +365,7 @@ fn entry(state: &State, record: &Record, review: &StoredReview) -> ReviewEntry {
     }
     if let Some(subject) = state.revision(review.subject_ref)
         && content_authors(state, subject)
-            .is_ok_and(|authors| authors.contains(&record.header.recorded_by))
+            .is_ok_and(|authors| record.header.recorded_by.is_among(&authors))
     {
         reasons.push(LowIndependence::ReviewerRecordedSubject);
     }

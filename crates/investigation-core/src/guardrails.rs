@@ -434,7 +434,7 @@ impl Write<'_> {
 
     fn distinct_actor(&self) -> Result<Unmet, Failure> {
         let authors = self.authors()?;
-        Ok(authors.contains(self.actor).then(|| {
+        Ok(self.actor.is_among(&authors).then(|| {
             (
                 json!({"missing": "distinct_actor", "actor": self.actor, "authors": authors}),
                 json!({
@@ -547,7 +547,7 @@ impl Write<'_> {
             Some(confirmation) => {
                 let authors = self.authors()?;
                 let by = &confirmation.confirmed_by;
-                (by == self.actor || authors.contains(by)).then(|| {
+                (by.same_identity(self.actor) || by.is_among(&authors)).then(|| {
                     (
                         json!({
                             "missing": "human_confirmation_by_another_actor",

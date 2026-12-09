@@ -455,3 +455,100 @@ fn an_empty_queue_says_so_in_one_line() {
         0
     );
 }
+
+/// bn-3jrs, ADR 0040: an item a bare actor proposed waits on another actor for
+/// the same name with the `agent:` prefix, and awaits `human:` of that name.
+#[test]
+fn a_bare_actor_item_waits_on_its_agent_form_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (case, source) = start(cwd, "Which archive format should we use?");
+    let (decision, _) = propose(cwd, "flint-dev", &case, &source);
+
+    let own = json(cwd, "agent:flint-dev", None, &["review", "queue"], None);
+    assert_eq!(
+        own["awaiting_acceptance"].as_array().unwrap().len(),
+        0,
+        "{own:#}"
+    );
+    let waiting = own["waiting_on_another_actor"].as_array().unwrap();
+    assert_eq!(waiting.len(), 1, "{own:#}");
+    assert_eq!(waiting[0]["id"], decision.as_str());
+    assert_eq!(waiting[0]["proposed_by"][0], "flint-dev");
+
+    let other = json(cwd, "human:flint-dev", None, &["review", "queue"], None);
+    assert_eq!(
+        other["awaiting_acceptance"].as_array().unwrap().len(),
+        1,
+        "{other:#}"
+    );
+    assert_eq!(
+        other["waiting_on_another_actor"].as_array().unwrap().len(),
+        0,
+        "{other:#}"
+    );
+}
+
+/// bn-3jrs, ADR 0040: a conclusion review is not refused for the proposer
+/// (the review path records and flags it), so the identity shows in the queue
+/// grouping and in the review's low-independence reasons.
+#[test]
+fn a_bare_actor_conclusion_is_flagged_for_its_agent_form_review() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (case, source) = start(cwd, "Does Lattice 2 meet the need?");
+    let receipt = json(
+        cwd,
+        "flint-dev",
+        Some(&case),
+        &["batch", "-"],
+        Some(&requested_conclusion(&source)),
+    );
+    let conclusion = receipt["items"]["c1"].as_str().unwrap().to_owned();
+
+    let queue = json(cwd, "agent:flint-dev", None, &["review", "queue"], None);
+    let waiting = queue["waiting_on_another_actor"].as_array().unwrap();
+    assert_eq!(waiting.len(), 1, "{queue:#}");
+    assert_eq!(waiting[0]["id"], conclusion.as_str());
+
+    let review = json(
+        cwd,
+        "agent:flint-dev",
+        Some(&case),
+        &[
+            "review",
+            "submit",
+            &conclusion,
+            "--verdict",
+            "supports",
+            "--method",
+            "Read the note again",
+            "--isolation",
+            "fresh_context_unblinded",
+        ],
+        None,
+    );
+    let review_id = review
+        .to_string()
+        .split('"')
+        .find(|word| word.starts_with("rev-"))
+        .unwrap_or_else(|| panic!("{review:#}"))
+        .to_owned();
+    let shown = json(
+        cwd,
+        "agent:flint-dev",
+        Some(&case),
+        &["show", &review_id],
+        None,
+    );
+    assert_eq!(
+        shown["review_independence"]["low_independence"], true,
+        "{shown:#}"
+    );
+    assert!(
+        shown["review_independence"]["low_independence_reasons"]
+            .to_string()
+            .contains("reviewer_recorded_subject"),
+        "{shown:#}"
+    );
+}
