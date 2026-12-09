@@ -87,6 +87,7 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
         Effect::WriteUnlessFlag(&["print_envelope", "dry_run"]),
     ),
     ("review calibration", Effect::Read),
+    ("review queue", Effect::Read),
     ("search", Effect::Read),
     ("workspace check", Effect::Read),
     // Reads every workspace file; writes nothing, not even cache entries.

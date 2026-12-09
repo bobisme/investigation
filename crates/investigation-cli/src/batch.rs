@@ -1040,6 +1040,11 @@ fn write_part(
             receipt.warnings.extend(notes);
         }
     }
+    // bn-1td4: a decision or conclusion this batch leaves for another actor.
+    if !preview {
+        let program = crate::selection::workspace_argv(store.workspace());
+        crate::review_queue::note_receipt(&program, &after, case, &receipt);
+    }
     let labels: serde_json::Map<String, Value> = receipt
         .created
         .iter()

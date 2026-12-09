@@ -1082,6 +1082,13 @@ fn run_operation(
             receipt.warnings.push(note);
         }
     }
+    // bn-1td4: a decision or conclusion this write leaves for another actor.
+    if matches!(operation, "decision.propose" | "conclusion.request_review")
+        && let Some(case) = request.case_id
+    {
+        let program = crate::selection::workspace_argv(store.workspace());
+        crate::review_queue::note_receipt(&program, &store.case(case)?.state, case, &receipt);
+    }
     let mut output = receipt_output(store.workspace(), receipt);
     // The receipt's own next step is a `show` of what was written. In the
     // first 48-family run (bn-3dri), investigators followed it, or ran a brief,

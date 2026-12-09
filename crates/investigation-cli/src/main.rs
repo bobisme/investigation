@@ -52,6 +52,7 @@ mod report_submit;
 mod retention;
 mod retrospective;
 mod review_packet;
+mod review_queue;
 mod review_routes;
 mod schema;
 mod scope;
@@ -608,7 +609,7 @@ enum Commands {
     /// Cases in this workspace: new, list, close, pause, reopen.
     #[command(subcommand)]
     Case(CaseCommand),
-    /// Review aids: packet, retrospective, calibration.
+    /// Review aids: queue, packet, retrospective, calibration.
     #[command(subcommand)]
     Review(ReviewCommand),
     /// The case's account of its own process: draft, record.
@@ -688,6 +689,9 @@ enum ReviewCommand {
     /// Brier calibration of resolved likelihoods by self-reported model family.
     #[command(after_help = calibration::AFTER_HELP)]
     Calibration(calibration::Args),
+    /// Decisions awaiting acceptance and conclusions awaiting review, across every case.
+    #[command(after_help = review_queue::AFTER_HELP)]
+    Queue(review_queue::Args),
 }
 
 #[derive(Subcommand)]
@@ -1071,6 +1075,9 @@ fn dispatch_open(store: &mut Store, global: &Global, command: Commands) -> Resul
                 }
                 Commands::Review(ReviewCommand::Calibration(args)) => {
                     calibration::run(store, global, args)
+                }
+                Commands::Review(ReviewCommand::Queue(args)) => {
+                    review_queue::run(store, global, args)
                 }
                 Commands::Review(ReviewCommand::Packet(args)) => {
                     review_packet::run(store, global, args)
@@ -2278,6 +2285,7 @@ fn main() -> ExitCode {
     };
     // Every write's receipt names its actor and where it came from (bn-2wct).
     selection::stamp_attribution(&mut output);
+    review_queue::stamp(&mut output);
 
     // Authored and recorded text never reaches a terminal with a literal
     // control, bidirectional override or invisible character.

@@ -2512,7 +2512,7 @@ pub const SHORTCUT_PARENTS: &[(&str, &str)] = &[
     ("decision", "Choices among options: propose, accept, list"),
     (
         "review",
-        "Review aids: submit, packet, retrospective, calibration",
+        "Review aids: submit, queue, packet, retrospective, calibration",
     ),
     (
         "objection",
