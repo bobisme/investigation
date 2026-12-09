@@ -1048,6 +1048,10 @@ fn run_operation(
             let failure = crate::first_use::explain_quote_failure(failure, quote);
             crate::quote_hint::point_at_nearest_passage(store, &envelope, quote, failure)
         })?;
+    // The authority explanation is a note, not a warning (bn-2b21).
+    let (authority_notes, notes): (Vec<String>, Vec<String>) = notes
+        .into_iter()
+        .partition(|note| note.starts_with(AUTHORITY_NOTE_PREFIX));
     receipt.warnings.extend(notes);
     if operation == "annotation.add" && !shortcut.values.contains_key("on") {
         receipt.warnings.push(format!(
@@ -1108,6 +1112,17 @@ fn run_operation(
         let program = crate::selection::workspace_argv(store.workspace());
         crate::review_queue::note_receipt(&program, &store.case(case)?.state, case, &receipt);
     }
+    let accepted_line = match (operation, request.case_id) {
+        ("decision.accept", Some(case)) if !store.is_dry_run() => accepted_line(
+            store,
+            case,
+            &payload,
+            &receipt,
+            actor,
+            !authority_notes.is_empty(),
+        )?,
+        _ => None,
+    };
     let mut output = receipt_output(store.workspace(), receipt);
     // The receipt's own next step is a `show` of what was written. In the
     // first 48-family run (bn-3dri), investigators followed it, or ran a brief,
@@ -1117,7 +1132,116 @@ fn run_operation(
         output.text.truncate(at);
         output.text.push_str(WRITE_NEXT);
     }
+    if let Some(line) = accepted_line {
+        let mut lines = format!("\n{line}");
+        for note in &authority_notes {
+            let message = note
+                .strip_prefix(AUTHORITY_NOTE_PREFIX)
+                .unwrap_or(note)
+                .trim();
+            lines.push_str(&format!("\nNote: {message}"));
+        }
+        let at = ["\nWarning: ", "\nNext: "]
+            .iter()
+            .filter_map(|marker| output.text.find(marker))
+            .min()
+            .unwrap_or(output.text.len());
+        output.text.insert_str(at, &lines);
+        if !authority_notes.is_empty() {
+            output.value["notes"] = json!(
+                authority_notes
+                    .iter()
+                    .map(|note| json!({
+                        "code": "decision.accepted_as_authority",
+                        "message": note.strip_prefix(AUTHORITY_NOTE_PREFIX).unwrap_or(note).trim(),
+                    }))
+                    .collect::<Vec<_>>()
+            );
+        }
+        // What is left for the case, as `next` ranks it, instead of the
+        // generic next write.
+        if let Some(step) = case_request_next(store, &shortcut.global, request.case_id)
+            && let Some(at) = output.text.rfind("\nNext: ")
+        {
+            output.text.truncate(at);
+            output.text.push_str(&format!("\nNext: {step}"));
+        }
+    }
     Ok(output)
+}
+
+/// The prefix of the note an authority acceptance writes; the receipt prints
+/// the rest as a `Note:`, with the code in the JSON `notes`.
+const AUTHORITY_NOTE_PREFIX: &str = "decision.accepted_as_authority:";
+
+/// The plain line a committed `decision accept` prints after the IDs: that
+/// the decision is accepted, by whom and on which review (bn-2b21).
+fn accepted_line(
+    store: &mut Store,
+    case: Id,
+    payload: &Value,
+    receipt: &investigation_core::wire::Receipt,
+    actor: &Actor,
+    authority: bool,
+) -> Result<Option<String>, Failure> {
+    if receipt.result != investigation_core::wire::CommitResult::Committed {
+        return Ok(None);
+    }
+    let Some(decision) = payload["decision_ref"]["id"]
+        .as_str()
+        .and_then(|id| id.parse::<Id>().ok())
+    else {
+        return Ok(None);
+    };
+    let review = receipt
+        .created
+        .iter()
+        .map(|change| change.id)
+        .find(|id| id.kind() == Kind::Review)
+        .map(|id| id.to_string())
+        .or_else(|| payload["review_ref"]["id"].as_str().map(str::to_owned));
+    let replay = store.case(case)?;
+    let title = replay
+        .state
+        .current(decision)
+        .map(|record| crate::views::record_title_in(&replay.state, record))
+        .unwrap_or_default();
+    let title = investigation_core::authored_text::quote(&title);
+    let recorded = review.map_or_else(String::new, |review| format!("; {review} records it"));
+    Ok(Some(if authority {
+        format!("Accepted {decision} ({title}) by {actor} as the deciding authority{recorded}.")
+    } else {
+        format!("Accepted {decision} ({title}){recorded}.")
+    }))
+}
+
+/// What `next` would print first for the case, in one line: the step and its
+/// first command. `None` when `next` names nothing.
+fn case_request_next(
+    store: &mut Store,
+    global: &crate::Global,
+    case: Option<Id>,
+) -> Option<String> {
+    let mut global = global.clone();
+    global.case = Some(case?.to_string());
+    let output =
+        crate::next::run(store, &global, 1, &crate::snapshot::SnapshotArgs::default()).ok()?;
+    let first = output.value["recommendations"].get(0)?;
+    let purpose = first["purpose"].as_str()?;
+    let argv = first["commands"]
+        .get(0)
+        .or_else(|| {
+            first["inspect_argv"]
+                .as_array()
+                .map(|_| &first["inspect_argv"])
+        })
+        .and_then(Value::as_array)?;
+    let argv: Vec<String> = argv
+        .iter()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect();
+    Some(format!("{purpose} {}", crate::display_argv(&argv)))
 }
 
 /// The text receipt's last line after a noun-command write.
@@ -3086,8 +3210,7 @@ fn authority_review(
     let review = review_submission(&inner, replay, &synthetic)?;
     before.push(("review.submit".to_owned(), review));
     notes.push(format!(
-        "decision.accepted_as_authority: no --review was given, so this command recorded a supporting review by {actor} as the deciding authority (method: {method}; isolation fresh_context_unblinded; context unknown) and accepted {} in the same transaction. It is an authority acceptance, not a blinded validation. Pass --review REV to accept on another review, or --method TEXT to say how you decided.",
-        record.header.id
+        "{AUTHORITY_NOTE_PREFIX} No --review was given, so a supporting review by {actor} as the deciding authority was recorded with it (method: {method}; context unknown). It is an authority acceptance, not a blinded validation. Pass --review REV to accept on another review."
     ));
     Ok(json!({"client_ref": authority_alias(decision)}))
 }

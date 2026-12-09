@@ -163,15 +163,60 @@ fn the_lead_accepts_a_workers_decision_in_one_command() {
     let (code, text) = inv(cwd, LEAD, &["decision", "accept", &decision]);
     assert_eq!(code, 0, "{text}");
     assert!(accepted(cwd, &decision), "{text}");
-    // The receipt says what it recorded, and honestly.
+    // The receipt says plainly that it is accepted, then explains the
+    // authority as a note, not a warning (bn-2b21).
+    let review_id_in_receipt = text
+        .lines()
+        .nth(1)
+        .unwrap()
+        .split_whitespace()
+        .next()
+        .unwrap();
+    assert!(review_id_in_receipt.starts_with("rev-"), "{text}");
+    let accepted_line = text
+        .lines()
+        .find(|line| line.starts_with("Accepted "))
+        .unwrap_or_else(|| panic!("{text}"));
     assert!(
-        text.contains("recorded a supporting review by agent:lead as the deciding authority"),
+        accepted_line.starts_with(&format!("Accepted {decision} (\""))
+            && accepted_line.ends_with(&format!(
+                ") by agent:lead as the deciding authority; {review_id_in_receipt} records it."
+            )),
         "{text}"
     );
     assert!(
-        text.contains("an authority acceptance, not a blinded validation")
-            || text.contains("It is an authority acceptance, not a blinded validation"),
+        text.contains("\nNote: ")
+            && text.contains("It is an authority acceptance, not a blinded validation"),
         "{text}"
+    );
+    assert!(!text.contains("Warning: decision.accepted"), "{text}");
+    assert!(!text.contains("Warning: No --review"), "{text}");
+    // The Accepted line follows the IDs and precedes the note.
+    assert!(
+        text.find("Accepted ").unwrap() < text.find("Note: ").unwrap()
+            && text.find("revision 2").unwrap() < text.find("Accepted ").unwrap(),
+        "{text}"
+    );
+    // Next names what is left for the case, not the generic next write.
+    let next = text
+        .lines()
+        .find(|line| line.starts_with("Next: "))
+        .unwrap();
+    assert!(next.starts_with("Next: "), "{text}");
+    assert!(!next.contains("the next write"), "{text}");
+    // The JSON keeps the code, as a note.
+    let other = {
+        let dir2 = tempfile::tempdir().unwrap();
+        let decision2 = proposed(dir2.path());
+        json(dir2.path(), LEAD, &["decision", "accept", &decision2], None)
+    };
+    assert_eq!(
+        other["notes"][0]["code"], "decision.accepted_as_authority",
+        "{other:#}"
+    );
+    assert!(
+        !other["warnings"].to_string().contains("authority"),
+        "{other:#}"
     );
     assert_eq!(review_count(cwd, &decision), 1);
 
@@ -376,6 +421,14 @@ fn the_review_path_still_accepts() {
     assert_eq!(code, 0, "{text}");
     assert!(accepted(cwd, &decision), "{text}");
     assert!(!text.contains("deciding authority"), "{text}");
+    // The review form gets the same plain line, without the authority wording.
+    assert!(
+        text.lines()
+            .any(|line| line.starts_with(&format!("Accepted {decision} (\""))
+                && line.ends_with(&format!("); {review} records it."))),
+        "{text}"
+    );
+    assert!(!text.contains("Note:"), "{text}");
 }
 
 #[test]
