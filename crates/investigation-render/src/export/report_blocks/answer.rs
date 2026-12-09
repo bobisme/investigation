@@ -427,6 +427,12 @@ impl<'a> Report<'_, 'a> {
     /// validation." for the review `decision accept` records when it is given
     /// no `--review` (ADR 0039); `None` for any other review.
     pub(super) fn authority_sentence(&self, review: &Record) -> Option<String> {
+        if vocab::is_self_acceptance(&review.body) {
+            return Some(format!(
+                "Accepted by its proposer {}, no second actor: nobody else looked at it, and it is not an independent review.",
+                review.header.recorded_by
+            ));
+        }
         vocab::is_authority_acceptance(&review.body).then(|| {
             format!(
                 "Accepted by {} as the deciding authority, not a blinded validation: the accepting actor did not re-check the evidence independently.",

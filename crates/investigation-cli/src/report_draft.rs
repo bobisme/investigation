@@ -117,6 +117,9 @@ fn material(body: &str) -> String {
 /// The words for how a review was isolated, safe beside its ID: a
 /// same-session review is never called independent or separate.
 fn isolation_words(review: &Record) -> &'static str {
+    if investigation_view::vocab::is_self_acceptance(&review.body) {
+        return "an acceptance by its proposer, with no second actor";
+    }
     if investigation_view::vocab::is_authority_acceptance(&review.body) {
         return "an acceptance by the deciding authority, not a blinded validation";
     }

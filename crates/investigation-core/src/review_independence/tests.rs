@@ -41,6 +41,7 @@ fn entry(n: u8, sequence: u64, read_other: Declared<bool>) -> ReviewEntry {
         audited_sequence: None,
         recorded_by: "agent:reviewer".parse().unwrap(),
         authority_acceptance: false,
+        self_acceptance: false,
         actor_descriptor_self_reported: None,
         declarations: Declarations {
             context_isolation: ContextIsolation::FreshContextBlinded,

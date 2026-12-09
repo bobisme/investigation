@@ -308,7 +308,7 @@ const TEACH: &[Teach] = &[
     t!(&["question", "list"], ["investigation --workspace ./casework question list"], "investigation --workspace ./casework question resolve <Q_ID> --answer 'ANSWER' --evidence <CONCL_ID>"),
     t!(&["decision"], ["investigation --workspace ./casework decision propose <OPT_ID> --consequence 'Region data waits for the fix' --reopen-trigger 'The fix ships'"], "investigation --workspace ./casework review packet <DEC_ID>"),
     t!(&["decision", "propose"], ["investigation --workspace ./casework decision propose <OPT_ID> --consequence 'Region data waits for the fix' --reopen-trigger 'The fix ships' --hard-condition <CRIT_ID>='Measured once; accepted for now'", "investigation --workspace ./casework decision propose --defer 'Await the vendor log' --consequence 'The deploy stays rolled back' --reopen-trigger 'The log arrives'"], "investigation --workspace ./casework review packet <DEC_ID>", WRITES),
-    t!(&["decision", "accept"], ["investigation --workspace ./casework --actor DECIDER decision accept <DEC_ID>", "investigation --workspace ./casework decision accept <DEC_ID> --review <REV_ID>"], "investigation --workspace ./casework brief", WRITES),
+    t!(&["decision", "accept"], ["investigation --workspace ./casework --actor DECIDER decision accept <DEC_ID>", "investigation --workspace ./casework decision accept <DEC_ID> --self 'within my delegated authority'", "investigation --workspace ./casework decision accept <DEC_ID> --review <REV_ID>"], "investigation --workspace ./casework brief", WRITES),
 ];
 
 fn has_label(text: &str, label: &str) -> bool {

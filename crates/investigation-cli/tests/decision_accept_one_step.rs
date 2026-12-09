@@ -545,3 +545,282 @@ fn review_submit_repairs_the_common_wrong_words() {
     }
     assert_eq!(review_count(cwd, &decision), 0);
 }
+
+// ---- bn-2u79, ADR 0041: a sole decider accepts its own decision ----
+
+const SELF_WORDS: &str = "accepted by its proposer, no second actor";
+const SELF_REASON: &str = "within the lead's delegated authority for perf work";
+
+fn self_accept(cwd: &Path, actor: &str, decision: &str) -> (i32, String) {
+    inv(
+        cwd,
+        actor,
+        &["decision", "accept", decision, "--self", SELF_REASON],
+    )
+}
+
+fn accepted_review(cwd: &Path, decision: &str) -> Value {
+    let decision_json = json(cwd, LEAD, &["show", decision, "--depth", "full"], None);
+    let review_id = decision_json["record"]["body"]["review_ref"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    json(cwd, LEAD, &["show", &review_id, "--depth", "full"], None)
+}
+
+#[test]
+fn the_proposer_accepts_its_own_decision_with_self() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let decision = proposed(cwd);
+    // Without --self the proposer is refused, and the refusal teaches --self.
+    let (code, refusal) = inv(cwd, WORKER, &["decision", "accept", &decision]);
+    assert_ne!(code, 0, "{refusal}");
+    assert!(
+        refusal.contains(&format!(
+            "decision accept {decision} --self REASON; the record says no second actor looked"
+        )),
+        "{refusal}"
+    );
+    assert_eq!(review_count(cwd, &decision), 0);
+
+    let (code, receipt) = self_accept(cwd, WORKER, &decision);
+    assert_eq!(code, 0, "{receipt}");
+    assert!(
+        receipt.contains("by its proposer agent:worker, no second actor"),
+        "{receipt}"
+    );
+    assert!(accepted(cwd, &decision));
+    assert_eq!(review_count(cwd, &decision), 1);
+
+    let review = accepted_review(cwd, &decision);
+    let body = &review["record"]["body"];
+    assert_eq!(body["context_isolation"], "same_session_self_review");
+    assert_eq!(
+        body["method"],
+        format!("Accepted by its proposer agent:worker, with no second actor: {SELF_REASON}")
+    );
+    assert_eq!(
+        body["caveats"][0],
+        "Self-acceptance: the proposer accepted its own decision; no second actor looked at it."
+    );
+
+    let (_, shown) = inv(cwd, LEAD, &["show", &decision]);
+    assert!(shown.contains(SELF_WORDS), "{shown}");
+    assert!(!shown.contains("authority acceptance"), "{shown}");
+    let (_, brief) = inv(cwd, LEAD, &["brief"]);
+    assert!(brief.contains(SELF_WORDS), "{brief}");
+    let brief_json = json(cwd, LEAD, &["brief", "--format", "json"], None);
+    assert!(brief_json.to_string().contains("\"self_acceptance\":true"));
+    let (code, export) = inv(cwd, LEAD, &["export", &decision]);
+    if code == 0 {
+        assert!(export.contains(SELF_WORDS), "{export}");
+    }
+}
+
+#[test]
+fn self_without_a_reason_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let decision = proposed(cwd);
+    let (code, text) = inv(
+        cwd,
+        WORKER,
+        &["decision", "accept", &decision, "--self", "  "],
+    );
+    assert_ne!(code, 0, "{text}");
+    assert!(text.contains("--self needs a reason"), "{text}");
+    let (code, text) = inv(cwd, WORKER, &["decision", "accept", &decision, "--self"]);
+    assert_ne!(code, 0, "{text}");
+    assert!(!accepted(cwd, &decision));
+    assert_eq!(review_count(cwd, &decision), 0);
+}
+
+#[test]
+fn self_with_review_or_method_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let decision = proposed(cwd);
+    for (flag, value) in [("--review", "rev-aaa"), ("--method", "x")] {
+        let (code, text) = inv(
+            cwd,
+            WORKER,
+            &[
+                "decision",
+                "accept",
+                &decision,
+                "--self",
+                SELF_REASON,
+                flag,
+                value,
+            ],
+        );
+        assert_ne!(code, 0, "{text}");
+        assert!(
+            text.contains(&format!("cannot be combined with {flag}")),
+            "{text}"
+        );
+    }
+    assert_eq!(review_count(cwd, &decision), 0);
+}
+
+#[test]
+fn self_by_another_actor_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let decision = proposed(cwd);
+    let (code, text) = self_accept(cwd, LEAD, &decision);
+    assert_ne!(code, 0, "{text}");
+    assert!(text.contains("--self is for the proposer"), "{text}");
+    assert!(!accepted(cwd, &decision));
+}
+
+#[test]
+fn a_batch_line_accepts_with_self() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let decision = proposed(cwd);
+    let line = format!(
+        "decision accept {decision} --self 'Within the delegated authority for perf work'\n"
+    );
+    let receipt = json(cwd, WORKER, &["batch", "-"], Some(&line));
+    assert!(receipt.to_string().contains("proposer"), "{receipt:#}");
+    assert!(accepted(cwd, &decision));
+    assert_eq!(review_count(cwd, &decision), 1);
+}
+
+#[test]
+fn review_queue_gives_the_self_command_for_the_actors_own_items() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let decision = proposed(cwd);
+    let (code, text) = inv(cwd, WORKER, &["review", "queue"]);
+    assert_eq!(code, 0, "{text}");
+    assert!(
+        text.contains(&format!("decision accept {decision} --self REASON")),
+        "{text}"
+    );
+    // Another actor's command has no --self.
+    let (_, lead) = inv(cwd, LEAD, &["review", "queue"]);
+    assert!(
+        lead.contains(&format!("decision accept {decision}")),
+        "{lead}"
+    );
+    assert!(!lead.contains("--self REASON"), "{lead}");
+}
+
+#[test]
+fn a_later_review_by_another_actor_is_recorded_on_a_self_accepted_decision() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let decision = proposed(cwd);
+    let (code, text) = self_accept(cwd, WORKER, &decision);
+    assert_eq!(code, 0, "{text}");
+    let (code, text) = inv(
+        cwd,
+        LEAD,
+        &[
+            "review",
+            "submit",
+            &decision,
+            "--verdict",
+            "supports",
+            "--method",
+            "Read the comparison afterwards",
+            "--isolation",
+            "fresh_context_unblinded",
+        ],
+    );
+    assert_eq!(code, 0, "{text}");
+    assert!(accepted(cwd, &decision));
+    assert_eq!(review_count(cwd, &decision), 2);
+}
+
+/// A pinned pack whose guardrail needs a distinct actor on `decision.accept`.
+fn pin_distinct_actor_pack(cwd: &Path, rule: &str) {
+    let pack = format!(
+        "schema_version = \"inv.method-pack.v1\"\nid = \"second-look\"\nversion = \"1.0.0\"\n\
+         title = \"Second look\"\nsummary = \"A second actor accepts.\"\n\
+         modes = [\"explain\", \"measure\", \"evaluate\", \"explore\", \"record\"]\n\n{rule}"
+    );
+    let config = cwd.join("casework").join("investigation.toml");
+    let config = if config.exists() {
+        config
+    } else {
+        cwd.join("investigation.toml")
+    };
+    let text = std::fs::read_to_string(&config).unwrap();
+    std::fs::write(
+        &config,
+        text.replace("import_roots = []", "import_roots = [\".\"]"),
+    )
+    .unwrap();
+    std::fs::write(cwd.join("second-look.toml"), pack).unwrap();
+    let case = json(cwd, WORKER, &["case", "list"], None);
+    let case = case.to_string();
+    let case_id = case
+        .split('"')
+        .find(|word| word.starts_with("case-"))
+        .unwrap_or_else(|| panic!("{case}"))
+        .to_owned();
+    let manifest = serde_json::json!({
+        "schema_version": "inv.ingest.v1", "command_id": "retain-pack", "actor": WORKER,
+        "case_id": case_id, "source": {"title": "Second look pack", "format": "application/toml"},
+        "paths": ["second-look.toml"]
+    });
+    let retained = json(
+        cwd,
+        WORKER,
+        &["source", "ingest", "--input", "-"],
+        Some(&manifest.to_string()),
+    );
+    let adopt = serde_json::json!({
+        "schema_version": "inv.command.v1", "command_id": "adopt", "actor": WORKER,
+        "case_id": case_id, "preconditions": [{"id": case_id, "revision": 1}],
+        "operations": [{"op": "method_pack.adopt", "payload": {
+            "artifact_ref": {"id": retained["items"][0]["artifact_id"], "revision": 1},
+            "pack_id": "second-look", "version": "1.0.0",
+            "digest": retained["items"][0]["digest"],
+            "reason": "A second actor accepts decisions."
+        }}]
+    });
+    json(
+        cwd,
+        WORKER,
+        &["record", "--input", "-"],
+        Some(&adopt.to_string()),
+    );
+}
+
+#[test]
+fn a_distinct_actor_rule_refuses_self_and_names_the_rule() {
+    for (name, rule) in [
+        (
+            "pack policy",
+            "[[policies]]\nname = \"second-decider\"\ngate = \"decision.accept\"\ninput = \"distinct_actor\"\nrationale = \"A second actor accepts.\"\n",
+        ),
+        (
+            "guardrail",
+            "[[guardrails]]\nname = \"second-decider\"\noperation = \"decision.accept\"\nrequirement = \"distinct_actor\"\nrationale = \"A second actor accepts.\"\n",
+        ),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let cwd = dir.path();
+        let decision = proposed(cwd);
+        pin_distinct_actor_pack(cwd, rule);
+        let (code, text) = self_accept(cwd, WORKER, &decision);
+        assert_ne!(code, 0, "{name}: {text}");
+        assert!(text.contains("second-decider"), "{name}: {text}");
+        assert!(text.contains("distinct_actor"), "{name}: {text}");
+        assert!(
+            text.contains("--self does not apply here"),
+            "{name}: {text}"
+        );
+        assert!(text.contains("Another actor"), "{name}: {text}");
+        assert!(!accepted(cwd, &decision), "{name}");
+        assert_eq!(review_count(cwd, &decision), 0, "{name}");
+        // The lead is not refused by the rule.
+        let (code, text) = inv(cwd, LEAD, &["decision", "accept", &decision]);
+        assert_eq!(code, 0, "{name}: {text}");
+    }
+}

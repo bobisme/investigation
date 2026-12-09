@@ -2224,6 +2224,15 @@ const DECISION_ACCEPT_ARGS: &[ShortcutArgument] = &[
         false,
         false,
     ),
+    flag(
+        "self",
+        "self",
+        "REASON",
+        "Accept your own proposed decision when you decide alone: one sentence on why no second actor is needed. The record says the proposer accepted it and no second actor looked (ADR 0041). Not with --review or --method.",
+        &[],
+        false,
+        false,
+    ),
 ];
 
 const fn op(

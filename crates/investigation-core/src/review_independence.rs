@@ -150,6 +150,10 @@ pub struct ReviewEntry {
     /// blinded validation (ADR 0039). Absent otherwise.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub authority_acceptance: bool,
+    /// The review is the proposer's acceptance of its own decision, with no
+    /// second actor (ADR 0041). Absent otherwise.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub self_acceptance: bool,
     /// Whether it is current, read records that changed since, or was
     /// superseded by a later review of the same reviewer (ADR 0033).
     pub standing: ReviewStanding,
@@ -169,6 +173,9 @@ pub struct ReviewLine {
     /// blinded validation (ADR 0039). Absent otherwise.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub authority_acceptance: bool,
+    /// As on [`ReviewEntry`] (ADR 0041). Absent otherwise.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub self_acceptance: bool,
 }
 
 /// Reviews whose self-reported descriptors place them in one group.
@@ -399,6 +406,10 @@ fn entry(state: &State, record: &Record, review: &StoredReview) -> ReviewEntry {
             .caveats
             .iter()
             .any(|caveat| caveat == investigation_view::vocab::AUTHORITY_CAVEAT),
+        self_acceptance: review
+            .caveats
+            .iter()
+            .any(|caveat| caveat == investigation_view::vocab::SELF_ACCEPTANCE_CAVEAT),
         declarations,
         standing: crate::review_supersession::standing(
             state,
@@ -607,6 +618,7 @@ fn view(
                 recorded_by: entry.recorded_by.clone(),
                 standing: entry.standing.clone(),
                 authority_acceptance: entry.authority_acceptance,
+                self_acceptance: entry.self_acceptance,
             })
             .collect(),
     };
@@ -749,7 +761,9 @@ pub fn text(view: &Value) -> String {
             review["verdict"].as_str().unwrap_or("?"),
             review["recorded_by"].as_str().unwrap_or("?"),
             standing_words(&review["standing"]),
-            if review["authority_acceptance"] == true {
+            if review["self_acceptance"] == true {
+                "  (accepted by its proposer, no second actor)"
+            } else if review["authority_acceptance"] == true {
                 "  (authority acceptance, not a blinded validation)"
             } else {
                 ""

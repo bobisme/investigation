@@ -386,7 +386,9 @@ pub(crate) fn record(item: &Value, out: &mut Vec<String>) {
             review["verdict"].as_str().unwrap_or("?"),
             review["recorded_by"].as_str().unwrap_or("?"),
             investigation_core::review_independence::standing_words(&review["standing"]),
-            if review["authority_acceptance"] == true {
+            if review["self_acceptance"] == true {
+                "  (accepted by its proposer, no second actor)"
+            } else if review["authority_acceptance"] == true {
                 "  (authority acceptance, not a blinded validation)"
             } else {
                 ""

@@ -38,7 +38,14 @@ pub(super) fn sections(f: &mut Facts<'_, '_, '_>) -> Result<(), RenderError> {
                     ", {}",
                     inline_code(super::reviews::freshness_word(f.notes, review))
                 );
-                if investigation_view::vocab::is_authority_acceptance(&review.body) {
+                if investigation_view::vocab::is_self_acceptance(&review.body) {
+                    let _ = write!(
+                        line,
+                        "; {} ({}), not an independent review",
+                        investigation_view::vocab::SELF_ACCEPTANCE_WORDS,
+                        review.header.recorded_by
+                    );
+                } else if investigation_view::vocab::is_authority_acceptance(&review.body) {
                     let _ = write!(
                         line,
                         "; an acceptance by {} as the deciding authority, not a blinded validation",

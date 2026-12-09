@@ -1187,6 +1187,24 @@ pub fn phrase_or_word(of: Of, word: &str) -> String {
 pub const AUTHORITY_CAVEAT: &str =
     "Authority acceptance: the accepting actor decided; this is not a blinded validation.";
 
+/// The caveat of the review `decision accept DEC --self REASON` records
+/// (ADR 0041). Readers know a self-acceptance by it: the proposer accepted its
+/// own decision and no second actor looked.
+pub const SELF_ACCEPTANCE_CAVEAT: &str =
+    "Self-acceptance: the proposer accepted its own decision; no second actor looked at it.";
+
+/// How every reader names a self-acceptance (ADR 0041).
+pub const SELF_ACCEPTANCE_WORDS: &str = "accepted by its proposer, no second actor";
+
+/// Whether a stored review body is a self-acceptance (ADR 0041).
+pub fn is_self_acceptance(review: &serde_json::Value) -> bool {
+    review["caveats"].as_array().is_some_and(|caveats| {
+        caveats
+            .iter()
+            .any(|c| c.as_str() == Some(SELF_ACCEPTANCE_CAVEAT))
+    })
+}
+
 /// Whether a stored review body is an authority acceptance (ADR 0039).
 pub fn is_authority_acceptance(review: &serde_json::Value) -> bool {
     review["caveats"]

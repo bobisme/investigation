@@ -1039,6 +1039,13 @@ fn run_operation(
             _ => failure,
         })
         .map_err(|failure| {
+            if operation == "decision.accept" && shortcut.values.contains_key("self") {
+                self_refused_by_rule(failure)
+            } else {
+                failure
+            }
+        })
+        .map_err(|failure| {
             let quote = envelope
                 .pointer(&format!(
                     "/operations/{}/payload/basis/text_quote/exact",
@@ -1049,9 +1056,10 @@ fn run_operation(
             crate::quote_hint::point_at_nearest_passage(store, &envelope, quote, failure)
         })?;
     // The authority explanation is a note, not a warning (bn-2b21).
-    let (authority_notes, notes): (Vec<String>, Vec<String>) = notes
-        .into_iter()
-        .partition(|note| note.starts_with(AUTHORITY_NOTE_PREFIX));
+    let (authority_notes, notes): (Vec<String>, Vec<String>) =
+        notes.into_iter().partition(|note| {
+            note.starts_with(AUTHORITY_NOTE_PREFIX) || note.starts_with(SELF_NOTE_PREFIX)
+        });
     receipt.warnings.extend(notes);
     if operation == "annotation.add" && !shortcut.values.contains_key("on") {
         receipt.warnings.push(format!(
@@ -1119,7 +1127,7 @@ fn run_operation(
             &payload,
             &receipt,
             actor,
-            !authority_notes.is_empty(),
+            Acceptance::of(&authority_notes),
         )?,
         _ => None,
     };
@@ -1135,10 +1143,7 @@ fn run_operation(
     if let Some(line) = accepted_line {
         let mut lines = format!("\n{line}");
         for note in &authority_notes {
-            let message = note
-                .strip_prefix(AUTHORITY_NOTE_PREFIX)
-                .unwrap_or(note)
-                .trim();
+            let message = note_message(note);
             lines.push_str(&format!("\nNote: {message}"));
         }
         let at = ["\nWarning: ", "\nNext: "]
@@ -1152,8 +1157,12 @@ fn run_operation(
                 authority_notes
                     .iter()
                     .map(|note| json!({
-                        "code": "decision.accepted_as_authority",
-                        "message": note.strip_prefix(AUTHORITY_NOTE_PREFIX).unwrap_or(note).trim(),
+                        "code": if note.starts_with(SELF_NOTE_PREFIX) {
+                            "decision.accepted_by_proposer"
+                        } else {
+                            "decision.accepted_as_authority"
+                        },
+                        "message": note_message(note),
                     }))
                     .collect::<Vec<_>>()
             );
@@ -1170,9 +1179,73 @@ fn run_operation(
     Ok(output)
 }
 
+/// A `--self` acceptance refused by a pack policy or guardrail that needs a
+/// distinct actor or a human confirmation (ADR 0041): say that `--self`
+/// relaxes only the default proposer refusal, name the rule, and say who can
+/// accept. The blockers stay in `expected`.
+fn self_refused_by_rule(mut failure: Failure) -> Failure {
+    let Some(expected) = failure.error.expected.clone() else {
+        return failure;
+    };
+    let mut rules = Vec::new();
+    for (key, name_key, required_key) in [
+        ("policy_blockers", "policy", "input"),
+        ("guardrail_blockers", "guardrail", "requirement"),
+    ] {
+        for blocker in expected[key].as_array().into_iter().flatten() {
+            let required = blocker[required_key].as_str().unwrap_or("?");
+            if matches!(required, "distinct_actor" | "human_confirmation") {
+                rules.push(format!(
+                    "{} ({required}, pack {})",
+                    blocker[name_key].as_str().unwrap_or("?"),
+                    blocker["pack_id"].as_str().unwrap_or("?"),
+                ));
+            }
+        }
+    }
+    if rules.is_empty() {
+        return failure;
+    }
+    failure.error.message = format!(
+        "--self does not apply here: a rule this workspace or pack chose requires someone other than the proposer to accept: {}. --self relaxes only the default proposer refusal, never a rule a pack or guardrail set. Another actor (or, for human_confirmation, a confirming person other than the writer) accepts it with decision accept DEC. Nothing was written.",
+        rules.join("; ")
+    );
+    failure
+}
+
 /// The prefix of the note an authority acceptance writes; the receipt prints
 /// the rest as a `Note:`, with the code in the JSON `notes`.
 const AUTHORITY_NOTE_PREFIX: &str = "decision.accepted_as_authority:";
+
+/// The prefix of the note a self-acceptance writes (ADR 0041).
+const SELF_NOTE_PREFIX: &str = "decision.accepted_by_proposer:";
+
+fn note_message(note: &str) -> &str {
+    note.strip_prefix(AUTHORITY_NOTE_PREFIX)
+        .or_else(|| note.strip_prefix(SELF_NOTE_PREFIX))
+        .unwrap_or(note)
+        .trim()
+}
+
+/// How a committed `decision accept` was made, for its plain line.
+#[derive(Clone, Copy, PartialEq)]
+enum Acceptance {
+    Review,
+    Authority,
+    Proposer,
+}
+
+impl Acceptance {
+    fn of(notes: &[String]) -> Self {
+        if notes.iter().any(|note| note.starts_with(SELF_NOTE_PREFIX)) {
+            Self::Proposer
+        } else if notes.is_empty() {
+            Self::Review
+        } else {
+            Self::Authority
+        }
+    }
+}
 
 /// The plain line a committed `decision accept` prints after the IDs: that
 /// the decision is accepted, by whom and on which review (bn-2b21).
@@ -1182,7 +1255,7 @@ fn accepted_line(
     payload: &Value,
     receipt: &investigation_core::wire::Receipt,
     actor: &Actor,
-    authority: bool,
+    how: Acceptance,
 ) -> Result<Option<String>, Failure> {
     if receipt.result != investigation_core::wire::CommitResult::Committed {
         return Ok(None);
@@ -1208,10 +1281,14 @@ fn accepted_line(
         .unwrap_or_default();
     let title = investigation_core::authored_text::quote(&title);
     let recorded = review.map_or_else(String::new, |review| format!("; {review} records it"));
-    Ok(Some(if authority {
-        format!("Accepted {decision} ({title}) by {actor} as the deciding authority{recorded}.")
-    } else {
-        format!("Accepted {decision} ({title}){recorded}.")
+    Ok(Some(match how {
+        Acceptance::Proposer => format!(
+            "Accepted {decision} ({title}) by its proposer {actor}, no second actor{recorded}."
+        ),
+        Acceptance::Authority => {
+            format!("Accepted {decision} ({title}) by {actor} as the deciding authority{recorded}.")
+        }
+        Acceptance::Review => format!("Accepted {decision} ({title}){recorded}."),
     }))
 }
 
@@ -2459,6 +2536,46 @@ pub(crate) fn build_operation_payload(
                 "evidence_refs": [],
             }),
             "decision.accept" => {
+                if shortcut.values.contains_key("self") {
+                    for other in ["review", "method"] {
+                        if shortcut.values.contains_key(other) {
+                            return Err(Failure::new(
+                                ErrorCode::InvalidInput,
+                                format!(
+                                    "--self accepts your own decision on a review it records itself, with the reason as its method; it cannot be combined with --{other}. Drop one of them."
+                                ),
+                            )
+                            .at("--self"));
+                        }
+                    }
+                    if shortcut.values["self"].trim().is_empty() {
+                        return Err(Failure::new(
+                            ErrorCode::InvalidInput,
+                            "--self needs a reason: one sentence on why no second actor is needed, for example --self 'within the lead's delegated authority for perf work'.",
+                        )
+                        .at("--self"));
+                    }
+                }
+                if shortcut.values.contains_key("self") {
+                    for other in ["review", "method"] {
+                        if shortcut.values.contains_key(other) {
+                            return Err(Failure::new(
+                                ErrorCode::InvalidInput,
+                                format!(
+                                    "--self accepts your own decision on a review it records itself, with the reason as its method; it cannot be combined with --{other}. Drop one of them."
+                                ),
+                            )
+                            .at("--self"));
+                        }
+                    }
+                    if shortcut.values["self"].trim().is_empty() {
+                        return Err(Failure::new(
+                            ErrorCode::InvalidInput,
+                            "--self needs a reason: one sentence on why no second actor is needed, for example --self 'within the lead's delegated authority for perf work'.",
+                        )
+                        .at("--self"));
+                    }
+                }
                 if shortcut.values.contains_key("review") && shortcut.values.contains_key("method")
                 {
                     return Err(Failure::new(
@@ -3149,24 +3266,44 @@ fn authority_review(
             .at("DEC_ID")
         })?;
     let proposers = investigation_core::pack_policy::content_authors(at.state, record)?;
-    if actor.is_among(&proposers) {
+    let own = shortcut.values.get("self");
+    if own.is_some() && !actor.is_among(&proposers) {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            format!(
+                "--self is for the proposer accepting its own decision, and {} was not proposed by {actor}. Run decision accept {} with no --self to accept it as the deciding authority.",
+                record.header.id, record.header.id
+            ),
+        )
+        .at("--self"));
+    }
+    if own.is_none() && actor.is_among(&proposers) {
         let names: Vec<String> = proposers.iter().map(ToString::to_string).collect();
         return Err(Failure::new(
             ErrorCode::GateFailed,
             format!(
-                "{} was proposed by {}, which is the actor of this command ({actor}). A decision is not accepted by its proposer: another actor, the deciding authority, runs decision accept {} (no --review is needed), with --actor ACTOR. To accept on a review you or another reviewer already recorded, pass --review REV.",
+                "{} was proposed by {}, which is the actor of this command ({actor}). A decision is not accepted by its proposer: another actor, the deciding authority, runs decision accept {} (no --review is needed), with --actor ACTOR. To accept on a review you or another reviewer already recorded, pass --review REV. If you decide alone, accept it as its proposer with decision accept {} --self REASON; the record says no second actor looked.",
                 record.header.id,
                 names.join(", "),
+                record.header.id,
                 record.header.id,
             ),
         )
         .at("--actor"));
     }
-    let method = shortcut
-        .values
-        .get("method")
-        .cloned()
-        .unwrap_or_else(|| format!("Accepted by {actor} as the deciding authority"));
+    let method = match own {
+        Some(reason) => {
+            format!(
+                "Accepted by its proposer {actor}, with no second actor: {}",
+                reason.trim()
+            )
+        }
+        None => shortcut
+            .values
+            .get("method")
+            .cloned()
+            .unwrap_or_else(|| format!("Accepted by {actor} as the deciding authority")),
+    };
     let mut synthetic = shortcut.clone();
     synthetic.path = vec!["review".to_owned(), "submit".to_owned()];
     synthetic.values.clear();
@@ -3177,7 +3314,15 @@ fn authority_review(
         ("subject", shortcut.values.get("decision").cloned().unwrap_or_default()),
         ("verdict", "supports".to_owned()),
         ("method", method.clone()),
-        ("isolation", "fresh_context_unblinded".to_owned()),
+        (
+            "isolation",
+            if own.is_some() {
+                "same_session_self_review"
+            } else {
+                "fresh_context_unblinded"
+            }
+            .to_owned(),
+        ),
         ("work_kind", "unknown".to_owned()),
         ("read_other_reviews", "unknown".to_owned()),
         (
@@ -3186,17 +3331,34 @@ fn authority_review(
         ),
         (
             "dependence_basis",
-            "Independence rests on the accepting actor being different from the proposer, not on a blinded re-check (ADR 0039).".to_owned(),
+            if own.is_some() {
+                "The proposer accepted its own decision; no second actor is involved and nothing here is independent (ADR 0041)."
+            } else {
+                "Independence rests on the accepting actor being different from the proposer, not on a blinded re-check (ADR 0039)."
+            }
+            .to_owned(),
         ),
     ] {
         synthetic.values.insert(key.to_owned(), text);
     }
-    synthetic
-        .lists
-        .insert("prior_involvement".to_owned(), vec!["unknown".to_owned()]);
+    synthetic.lists.insert(
+        "prior_involvement".to_owned(),
+        if own.is_some() {
+            vec![format!("{actor} proposed this decision")]
+        } else {
+            vec!["unknown".to_owned()]
+        },
+    );
     synthetic.lists.insert(
         "caveat".to_owned(),
-        vec![investigation_view::vocab::AUTHORITY_CAVEAT.to_owned()],
+        vec![
+            if own.is_some() {
+                investigation_view::vocab::SELF_ACCEPTANCE_CAVEAT
+            } else {
+                investigation_view::vocab::AUTHORITY_CAVEAT
+            }
+            .to_owned(),
+        ],
     );
     let inner = Refs {
         state: at.state,
@@ -3209,9 +3371,15 @@ fn authority_review(
     };
     let review = review_submission(&inner, replay, &synthetic)?;
     before.push(("review.submit".to_owned(), review));
-    notes.push(format!(
+    notes.push(if own.is_some() {
+        format!(
+            "{SELF_NOTE_PREFIX} {actor} proposed this decision and accepted it with --self: a review by {actor} was recorded with it (isolation same_session_self_review). The record says it was accepted by its proposer and no second actor looked; a later review by another actor can still be recorded."
+        )
+    } else {
+        format!(
         "{AUTHORITY_NOTE_PREFIX} No --review was given, so a supporting review by {actor} as the deciding authority was recorded with it (method: {method}; context unknown). It is an authority acceptance, not a blinded validation. Pass --review REV to accept on another review."
-    ));
+        )
+    });
     Ok(json!({"client_ref": authority_alias(decision)}))
 }
 

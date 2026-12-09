@@ -305,6 +305,9 @@ pub fn brief(
                                 if review["authority_acceptance"] == true {
                                     line["authority_acceptance"] = json!(true);
                                 }
+                                if review["self_acceptance"] == true {
+                                    line["self_acceptance"] = json!(true);
+                                }
                                 line
                             })
                             .collect();

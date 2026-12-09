@@ -29,7 +29,8 @@ Lists, for every open case in the workspace (no --case needed), each proposed
 decision awaiting acceptance and each conclusion awaiting review: case, ID,
 kind, short title, proposer, age and the one command another actor runs.
 Items the current actor (--actor, AGENT or the init actor) proposed are listed
-apart, as waiting on another actor, because that actor cannot accept them.
+apart, as waiting on another actor; a decision among them shows the --self
+REASON command that accepts it as its proposer (ADR 0041).
 Writes nothing.
 Example: investigation review queue";
 
@@ -233,6 +234,17 @@ pub(crate) fn run(store: &mut Store, global: &Global, _args: Args) -> Result<Out
     items.sort_by(|a, b| {
         (a.since.instant_key(), a.id.to_string()).cmp(&(b.since.instant_key(), b.id.to_string()))
     });
+    // A decision the actor proposed is one it can accept as its proposer,
+    // alone, with `--self` (ADR 0041); the placeholder is its reason.
+    for item in &mut items {
+        if item.id.kind() == Kind::Decision
+            && actor
+                .as_ref()
+                .is_some_and(|actor| actor.is_among(&item.proposers))
+        {
+            item.command.extend(["--self", "REASON"].map(str::to_owned));
+        }
+    }
     let (mine, others): (Vec<&Item>, Vec<&Item>) = items.iter().partition(|item| {
         actor
             .as_ref()
@@ -281,7 +293,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, _args: Args) -> Result<Out
         );
         section(
             format!(
-                "Waiting on another actor ({}): you proposed these, so you cannot accept them.",
+                "Waiting on another actor ({}): you proposed these, so another actor accepts them. If you decide alone, a decision takes --self REASON: the record then says no second actor looked.",
                 mine.len()
             ),
             &mine,
