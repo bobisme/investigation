@@ -321,6 +321,57 @@ fn misplaced_observation_flags_repair_to_the_right_field() {
     );
 }
 
+/// bn-qpu2: `conclusion add --evidence` is what agents write after
+/// `option compare --evidence`; the refusal names `--support`, as a command
+/// and as a batch line.
+#[test]
+fn a_conclusion_written_with_evidence_is_repaired_to_support() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let source = casework(cwd);
+    let refused = json(
+        cwd,
+        &[
+            "conclusion",
+            "add",
+            "A",
+            "--evidence",
+            "obs-x",
+            "--evidence=obs-y",
+            "--scope",
+            "S",
+        ],
+        None,
+        2,
+    );
+    let message = refused["error"]["message"].as_str().unwrap();
+    assert!(
+        message.starts_with("A conclusion has no --evidence")
+            && message.ends_with("renames --evidence to --support."),
+        "{refused}"
+    );
+    let argv = refused["error"]["repair"]["argv"].to_string();
+    assert!(
+        argv.contains("\"--support\",\"obs-x\"")
+            && argv.contains("\"--support=obs-y\"")
+            && !argv.contains("--evidence"),
+        "{refused}"
+    );
+    let (exit, out) = text(
+        cwd,
+        &["batch", "-", "--atomic"],
+        Some(&format!(
+            "o1: observation add 'O' --source {source} --quote 'deploy started' --validity valid\n\
+             conclusion add 'A' --evidence @o1 --scope 'S'\n"
+        )),
+    );
+    assert_eq!(exit, 2, "{out}");
+    assert!(
+        out.contains("A conclusion has no --evidence") && out.contains("--support"),
+        "{out}"
+    );
+}
+
 #[test]
 fn schema_names_a_nouns_operations_and_is_compact_by_default() {
     let dir = tempfile::tempdir().unwrap();

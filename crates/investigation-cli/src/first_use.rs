@@ -1312,6 +1312,20 @@ fn misplaced_flag(error: &clap::Error, words: &[String]) -> Option<Failure> {
                 .to_owned(),
             rest,
         ),
+        ("--evidence", "conclusion") => (
+            "A conclusion has no --evidence (option compare and assessment add take it). Cite the \
+             observations with conclusion add --support OBS_ID, once per observation. The repair \
+             renames --evidence to --support."
+                .to_owned(),
+            words
+                .iter()
+                .map(|word| match word.strip_prefix("--evidence=") {
+                    Some(value) => format!("--support={value}"),
+                    None if word == "--evidence" => "--support".to_owned(),
+                    None => word.clone(),
+                })
+                .collect(),
+        ),
         ("--validity", _) => (
             format!(
                 "A {noun} has no --validity: validity judges an observation's reading \
