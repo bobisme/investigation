@@ -871,6 +871,25 @@ pub(crate) fn run(store: &mut Store, shortcut: ParsedShortcut) -> Result<Output,
     })
 }
 
+/// [`select_case`] for a write: without `--case`, a refusal names the case
+/// that holds the record IDs the command names (bn-3dnp).
+fn select_case_naming_ids(store: &mut Store, shortcut: &ParsedShortcut) -> Result<Id, Failure> {
+    select_case(store, shortcut.global.case.as_deref()).map_err(|failure| {
+        let words = shortcut
+            .values
+            .values()
+            .cloned()
+            .chain(shortcut.lists.values().flatten().cloned())
+            .flat_map(|value| {
+                value
+                    .split(|c: char| c.is_whitespace() || c == ',')
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>()
+            });
+        crate::selection::name_case_of_ids(store, failure, words)
+    })
+}
+
 pub(crate) fn generated_command_id() -> String {
     // Made before the commit lock, so the workspace cannot check it.
     SystemIdSource
@@ -928,7 +947,7 @@ fn run_operation(
         }
         None
     } else {
-        Some(select_case(store, shortcut.global.case.as_deref())?)
+        Some(select_case_naming_ids(store, shortcut)?)
     };
     let Built {
         payload,
@@ -1344,7 +1363,7 @@ pub(crate) fn build_operation_payload(
                 .unwrap_or("explore")
         );
     } else {
-        let case = select_case(store, shortcut.global.case.as_deref())?;
+        let case = select_case_naming_ids(store, shortcut)?;
         // The reviewer, and whether this is a dry run: an objecting review
         // asks of the reviewer's new objections (bn-185e).
         let reviewer = match (operation, batch.and_then(|batch| batch.actor.clone())) {

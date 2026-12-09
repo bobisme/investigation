@@ -177,7 +177,13 @@ pub(crate) fn run(
     let input_digest = investigation_store::journal::hash_bytes(text.as_bytes()).to_string();
     let (lines, layout_warnings) = lines(&text)?;
     let actor = select_actor(store.workspace(), global.actor.as_ref(), None)?;
-    let case = select_case(store, global.case.as_deref())?;
+    let case = select_case(store, global.case.as_deref()).map_err(|failure| {
+        let words = text
+            .split_whitespace()
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        crate::selection::name_case_of_ids(store, failure, words)
+    })?;
     // The snapshot before anything this batch writes, for the handoff line.
     let before = store.case(case)?.snapshot.sequence;
     let preview = store.is_dry_run();

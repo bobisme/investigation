@@ -522,6 +522,68 @@ pub(crate) fn select_case_for(
     }
 }
 
+/// A `CASE_REQUIRED` refusal for a write without `--case`, made specific when
+/// the record IDs the command names are all held by one case (bn-3dnp): the
+/// message says which case holds them and the repaired invocation adds
+/// `--case`. The case is never selected here. IDs held by several cases or
+/// by none, or IDs split across cases, leave the refusal unchanged (the list).
+pub(crate) fn name_case_of_ids(
+    store: &mut Store,
+    mut failure: Failure,
+    candidates: impl IntoIterator<Item = String>,
+) -> Failure {
+    if failure.error.code != ErrorCode::CaseRequired
+        || failure.error.path.as_deref() != Some("/case_id")
+    {
+        return failure;
+    }
+    let mut seen: Vec<String> = Vec::new();
+    let mut holding: Option<(String, Id)> = None;
+    for word in candidates {
+        let word = word
+            .trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '-')
+            .to_owned();
+        let typed = word.split_once('-').is_some_and(|(tag, rest)| {
+            !tag.is_empty()
+                && !rest.is_empty()
+                && tag.chars().all(|c| c.is_ascii_lowercase())
+                && rest.chars().all(|c| c.is_ascii_alphanumeric())
+        });
+        if !typed || seen.contains(&word) || word.starts_with("case-") {
+            continue;
+        }
+        if seen.len() >= 64 {
+            break;
+        }
+        seen.push(word.clone());
+        let Ok(found) = store.locate_records(&word) else {
+            continue;
+        };
+        let holders: Vec<Id> = found.into_keys().collect();
+        match holders.as_slice() {
+            [] => {}
+            [case] => match &holding {
+                Some((_, held)) if held != case => return failure,
+                Some(_) => {}
+                None => holding = Some((word.clone(), *case)),
+            },
+            _ => return failure,
+        }
+    }
+    let Some((id, case)) = holding else {
+        return failure;
+    };
+    failure.error.message = format!(
+        "{id} is in {case}. Select it with --case {case}; a write does not pick the case for you."
+    );
+    failure.error.actual = Some(json!({"id": id, "cases": [case]}));
+    failure.error.repair = None;
+    match with_case(env::args_os(), case) {
+        Some(argv) => failure.with_argv(argv),
+        None => failure,
+    }
+}
+
 /// This invocation again with `--case CASE` before its first argument.
 /// `None` when an argument is not UTF-8 or the invocation has no command.
 fn with_case(args: impl Iterator<Item = std::ffi::OsString>, case: Id) -> Option<Vec<String>> {
