@@ -300,13 +300,14 @@ fn set_index_user_version(index: &Path, version: u32) {
 }
 
 #[test]
-fn default_search_never_crosses_cases() {
+fn without_case_search_covers_every_case() {
     let mut workspace = Workspace::new();
     let first = workspace.start("Why did the pool stall?", "first.log", "pool\n");
     let second = workspace.start("Which pool size fits?", "second.log", "pool\n");
 
-    let ambiguous = workspace.search(&["pool"], 3);
-    assert_eq!(ambiguous["error"]["code"], "CASE_REQUIRED");
+    let implicit = workspace.search(&["pool"], 0);
+    assert_eq!(implicit["scope"]["all_cases"], true);
+    assert_eq!(implicit["counts"]["matching_records"], 2, "{implicit}");
 
     for case in [&first, &second] {
         let found = workspace.search(&["pool", "--case", &case.id], 0);
@@ -332,6 +333,64 @@ fn default_search_never_crosses_cases() {
 
     let both = workspace.search(&["pool", "--all-cases", "--case", &first.id], 2);
     assert_eq!(both["error"]["code"], "INVALID_INPUT");
+}
+
+#[test]
+fn a_hit_in_one_of_two_cases_names_that_case_in_text_and_json() {
+    let mut workspace = Workspace::new();
+    let first = workspace.start("Why did the pool stall?", "first.log", "pool\n");
+    let second = workspace.start("Which walrus size fits?", "second.log", "walrus\n");
+
+    let found = workspace.search(&["walrus"], 0);
+    assert_eq!(found["counts"]["matching_records"], 1, "{found}");
+    let hit = &found["results"][0];
+    assert_eq!(hit["case_id"], second.id.as_str());
+    assert_eq!(hit["case_title"], "Which walrus size fits?");
+
+    let text = invoke(
+        &workspace.root,
+        &["search", "walrus", "--format", "text"],
+        None,
+        0,
+    );
+    assert!(text.contains(&second.id), "{text}");
+    assert!(text.contains("Which walrus size fits?"), "{text}");
+    assert!(!text.contains(&first.id), "{text}");
+}
+
+#[test]
+fn a_query_with_no_hits_says_so_in_one_line_without_case_ids() {
+    let mut workspace = Workspace::new();
+    let first = workspace.start("Why did the pool stall?", "first.log", "pool\n");
+    let second = workspace.start("Which walrus size fits?", "second.log", "cache\n");
+
+    let text = invoke(
+        &workspace.root,
+        &["search", "nonexistentword", "--format", "text"],
+        None,
+        0,
+    );
+    assert_eq!(
+        text.trim_end(),
+        "No record in any of 2 cases matches \"nonexistentword\"."
+    );
+    assert!(
+        !text.contains(&first.id) && !text.contains(&second.id),
+        "{text}"
+    );
+}
+
+#[test]
+fn case_still_limits_the_search_to_one_case() {
+    let mut workspace = Workspace::new();
+    let first = workspace.start("Why did the pool stall?", "first.log", "pool\n");
+    let second = workspace.start("Which walrus size fits?", "second.log", "walrus\n");
+
+    let limited = workspace.search(&["walrus", "--case", &first.id], 0);
+    assert_eq!(limited["scope"]["all_cases"], false);
+    assert_eq!(limited["counts"]["matching_records"], 0, "{limited}");
+    let found = workspace.search(&["walrus", "--case", &second.id], 0);
+    assert_eq!(found["counts"]["matching_records"], 1, "{found}");
 }
 
 #[test]

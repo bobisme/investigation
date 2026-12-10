@@ -22,7 +22,7 @@ The rule leaves an agent that decides alone two bad choices. It can leave the de
 
 7. *Batch lines work the same way.* `decision accept @d1 --self 'REASON'` in a batch takes the same path.
 
-**What this does not do.** It does not let a conclusion's author validate it; conclusions keep their review rules. It does not change `--review REV` or ADR 0039's authority form. It does not make self-acceptance look independent: every reader shows it as the proposer's own act. An actor string is a claim, not authentication ([ADR 0007](0007-v1-schema-freeze.md)). The flag makes an honest sole decider's record true. It does not make a dishonest one's record false.
+**What this does not do.** It does not change conclusions' review rules: a conclusion's author can already validate it on a same-session self-review, which readers flag as low-independence and `case close` names (ADR 0035); `--self` is the decision counterpart of that route. (Corrected 2026-12-10: the first text said an author could not validate its own conclusion.) It does not change `--review REV` or ADR 0039's authority form. It does not make self-acceptance look independent: every reader shows it as the proposer's own act. An actor string is a claim, not authentication ([ADR 0007](0007-v1-schema-freeze.md)). The flag makes an honest sole decider's record true. It does not make a dishonest one's record false.
 
 **Why not drop the proposer rule.** Dropping it would erase the difference between "one agent decided" and "two parties agreed", the thing reports most need to say. With a required reason and a visible label, the difference stays in the record, and nobody has to act as a rubber stamp.
 

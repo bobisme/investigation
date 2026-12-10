@@ -40,8 +40,10 @@ to list the gaps about records of one kind, use gaps list --kind KIND. A search
 that finds nothing, for a query that names a kind or an ID, returns a hint
 with that read.
 
-Searches the selected case by default. Use --all-cases to search every case.
-With --all-cases, a Retrospective lesson matches only after its case admitted it,
+Searches every case unless --case ID names one; a workspace with one case searches
+that case. Each hit shows its case ID and title. --all-cases is accepted and
+changes nothing when no --case is given.
+When searching every case, a Retrospective lesson matches only after its case admitted it,
 and only as a pointer: read its text with review retrospective --lessons --consult.
 Every query word must appear in one recorded text field. Query syntax is not
 interpreted: punctuation separates words.
@@ -73,7 +75,8 @@ pub(crate) struct Args {
     /// Words to find. Every word must appear in one field.
     #[arg(value_name = "QUERY", required = true, num_args = 1..)]
     query: Vec<String>,
-    /// Search every case instead of only the selected case.
+    /// Search every case (the default when no --case is given and the
+    /// workspace has several cases).
     #[arg(long)]
     all_cases: bool,
     /// Also return records classified above the default internal audience.
@@ -101,7 +104,11 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         )
         .at("--all-cases"));
     }
-    let scope = if args.all_cases {
+    // Search is read-only, so with several cases and no --case it searches all
+    // of them instead of refusing (bn-n7jx). `--under` needs one case.
+    let all_cases = args.all_cases
+        || (global.case.is_none() && args.under.is_none() && store.case_ids()?.len() > 1);
+    let scope = if all_cases {
         None
     } else {
         Some(select_case(store, global.case.as_deref())?)
@@ -122,7 +129,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         .iter()
         .map(|(id, replay)| (*id, Classifier::new(&replay.state)))
         .collect();
-    let verified = verify(&snapshot, &classifiers, &terms, &policy, args.all_cases);
+    let verified = verify(&snapshot, &classifiers, &terms, &policy, all_cases);
     // `--under`: keep only matches in the thread, before counting and paging.
     let thread_scope = match (&args.under, scope) {
         (Some(selector), Some(case)) => {
@@ -203,7 +210,17 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
                 policy: &policy,
                 workspace: &workspace,
             };
-            result_value(&context, hit, offset.saturating_add(position) + 1, &terms)
+            let mut value =
+                result_value(&context, hit, offset.saturating_add(position) + 1, &terms);
+            if all_cases {
+                value["case_title"] = case_title(
+                    &snapshot.cases[&hit.case_id].state,
+                    hit.case_id,
+                    &classifiers[&hit.case_id],
+                    &policy,
+                );
+            }
+            value
         })
         .collect();
     let snapshots: Vec<_> = snapshot
@@ -214,8 +231,9 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     let value = json!({
         "query":{"text":text,"terms":terms,"rules":SEARCH_TEXT_VERSION},
         "scope":{
-            "all_cases":args.all_cases,
+            "all_cases":all_cases,
             "case_id":scope,
+            "cases_searched":snapshot.cases.len(),
             "audience":policy.audience.as_str(),
             "restricted_material":if args.include_restricted {"included"} else {"excluded"},
         },
@@ -266,6 +284,33 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     }
     let rendered = render(&value);
     Ok(Output::success("search_results", value, rendered))
+}
+
+/// A short title for a case, as a JSON string, or null when the case has none
+/// or its title is above the audience.
+fn case_title(
+    state: &State,
+    case: Id,
+    classifier: &Classifier<'_>,
+    policy: &AudiencePolicy,
+) -> Value {
+    const MAX: usize = 60;
+    let Some(record) = state.current(case) else {
+        return Value::Null;
+    };
+    if !classifier.may_show(record, Field::Title, policy) {
+        return json!("(title restricted)");
+    }
+    match record.body.get("title").and_then(Value::as_str) {
+        Some(title) => {
+            let mut shown: String = title.chars().take(MAX).collect();
+            if title.chars().count() > MAX {
+                shown.push('…');
+            }
+            json!(shown)
+        }
+        None => Value::Null,
+    }
 }
 
 struct Match {
@@ -846,6 +891,29 @@ fn render(value: &Value) -> String {
         format!("{}-{}", offset + 1, offset + shown)
     };
     let any_word = value["ranking"] == "any_word";
+    if value["scope"]["all_cases"] == true
+        && !any_word
+        && offset == 0
+        && counts["matching_records"].as_u64() == Some(0)
+    {
+        let query = value["query"]["text"].as_str().unwrap_or("");
+        let mut line = format!(
+            "No record in any of {} cases matches \"{}\".",
+            value["scope"]["cases_searched"],
+            query.replace('"', "'")
+        );
+        if let Some(message) = value["hint"]["message"].as_str() {
+            line.push_str(&format!("\n{message}"));
+            if let Some(argv) = value["hint"]["argv"].as_array() {
+                let argv: Vec<String> = argv
+                    .iter()
+                    .filter_map(|word| word.as_str().map(str::to_owned))
+                    .collect();
+                line.push_str(&format!("\nRead: {}", crate::display_argv(&argv)));
+            }
+        }
+        return line;
+    }
     let restricted = value["scope"]["restricted_material"].as_str().unwrap_or("");
     let mut text = if any_word {
         "0 of 0 records have every word".to_owned()
@@ -892,6 +960,13 @@ fn render(value: &Value) -> String {
             result["type"].as_str().unwrap_or(""),
             quote(result["title"].as_str().unwrap_or(""))
         ));
+        if value["scope"]["all_cases"] == true {
+            text.push_str(&format!(
+                "\n   case {} {}",
+                result["case_id"].as_str().unwrap_or(""),
+                quote(result["case_title"].as_str().unwrap_or(""))
+            ));
+        }
         if let Some(found) = result["matched_terms"].as_array() {
             let found: Vec<&str> = found.iter().filter_map(Value::as_str).collect();
             text.push_str(&format!("\n   matched: {}", found.join(", ")));
