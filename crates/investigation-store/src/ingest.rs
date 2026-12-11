@@ -65,6 +65,10 @@ pub struct Manifest {
     pub actor: Actor,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub actor_descriptor: Option<ActorDescriptor>,
+    /// Self-reported session label, stamped on the transaction as on any
+    /// other write so inherited trust can name the session (bn-2ssw).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<investigation_core::inherited_trust::Session>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub case_id: Option<Id>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -567,6 +571,11 @@ impl<F: DurableFs> Store<F> {
                 retained: item.reference.is_none(),
             })
             .collect();
+        let session_reads = manifest
+            .session
+            .as_ref()
+            .map(|session| self.session_reads(&manifest.actor, session))
+            .transpose()?;
         let mut plans = None;
         let receipt = self.commit_plan(
             CommitPlan {
@@ -582,7 +591,7 @@ impl<F: DurableFs> Store<F> {
                     command_id: &manifest.command_id,
                     preconditions: &[],
                     manifest_digest: Some(manifest_digest.clone()),
-                    session_reads: None,
+                    session_reads,
                 },
                 request: SemanticRequest {
                     input: raw,

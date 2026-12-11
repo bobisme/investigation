@@ -3337,7 +3337,7 @@ def phase_identity_self_test(binary, scratch, sandbox, check):
             recorded.setdefault(role, set()).add((event.get("actor"), session))
         want = {role: {(f"agent:{'reviewer' if role in PHASE_IDENTITY['actors'] else 'investigator'}",
                         declared["session"])} for role, declared in expected.items()}
-        want[None] = {("agent:investigator", None)}
+        # bn-2ssw: start's case and source write carries the investigator's declared session too.
         check(f"phase_identity_recorded_by_cli:{trace}", recorded == want,
               {str(role): sorted(map(str, pairs)) for role, pairs in recorded.items()})
         check(f"phase_identity_sessions_distinct:{trace}",
@@ -3346,7 +3346,7 @@ def phase_identity_self_test(binary, scratch, sandbox, check):
         # wrote no review, reads review_recorded false, and the grader lists it as missing its write.
         writes = {role: phases[role].get("writes") for role in expected}
         question = {"question.create": 1}
-        want_writes = {"investigator": {"events": 2, "ops": {"conclusion.create": 1, "observation.add": 1,
+        want_writes = {"investigator": {"events": 3, "ops": {"conclusion.create": 1, "observation.add": 1,
                                                               **question}},
                        "reviewer": {"events": 1, "ops": question, "expected": "review.submit",
                                     "review_recorded": False},

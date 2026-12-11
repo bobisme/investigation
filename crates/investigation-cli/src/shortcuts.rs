@@ -423,6 +423,7 @@ fn generated_fields(
                 "command_id",
                 "actor",
                 "actor_descriptor",
+                "session",
                 "case_id",
                 "new_case",
                 "paths",

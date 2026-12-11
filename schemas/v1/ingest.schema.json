@@ -825,6 +825,13 @@
       ],
       "type": "string"
     },
+    "Session": {
+      "description": "Self-reported session label. Evidence reads made through investigation by the same actor under this label before the commit are recorded on the transaction for inherited trust.",
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9:_.-]+$",
+      "type": "string"
+    },
     "SourceManifest": {
       "additionalProperties": false,
       "properties": {
@@ -1078,6 +1085,17 @@
     },
     "schema_version": {
       "$ref": "#/$defs/IngestVersion"
+    },
+    "session": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Session"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Self-reported session label, stamped on the transaction as on any\nother write so inherited trust can name the session (bn-2ssw)."
     },
     "source": {
       "$ref": "#/$defs/SourceManifest"

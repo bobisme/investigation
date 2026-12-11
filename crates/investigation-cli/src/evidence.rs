@@ -281,6 +281,9 @@ pub(crate) fn start(
         "source":{"title":investigation_view::citation::ATTACHMENT_TITLE},
         "extract_text":true,
     });
+    if let Some(session) = crate::inherited_trust::select_session(global)? {
+        manifest["session"] = json!(session);
+    }
     if stdin {
         manifest["content"] =
             json!({"kind":"stdin","name":investigation_view::citation::ATTACHMENT_TITLE});
