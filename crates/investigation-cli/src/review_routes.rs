@@ -63,6 +63,17 @@ pub(crate) fn routes_json(
 /// The routes as text lines, each starting with `indent`; `routes` is
 /// [`routes_json`]'s value.
 pub(crate) fn routes_text(routes: &Value, indent: &str) -> String {
+    routes_text_with(routes, indent, false)
+}
+
+/// [`routes_text`], and with `compact` the handoff's commands for the other
+/// answers print once, naming the rest (bn-17mp): the same command, with
+/// each ID in turn.
+pub(crate) fn routes_text_compact(routes: &Value, indent: &str) -> String {
+    routes_text_with(routes, indent, true)
+}
+
+fn routes_text_with(routes: &Value, indent: &str, compact: bool) -> String {
     let mut text = format!(
         "{indent}Review routes: {}\n",
         routes["summary"].as_str().unwrap_or_default()
@@ -80,6 +91,7 @@ pub(crate) fn routes_text(routes: &Value, indent: &str) -> String {
         }
         text.push_str(&format!("{indent}  {label}:\n"));
         let save = route["save_output_to"].as_str();
+        let mut also: Vec<String> = Vec::new();
         for (index, command) in route["commands"]
             .as_array()
             .into_iter()
@@ -93,6 +105,18 @@ pub(crate) fn routes_text(routes: &Value, indent: &str) -> String {
                 .filter_map(Value::as_str)
                 .map(str::to_owned)
                 .collect();
+            if compact && key == "independent" && index >= 2 {
+                let subject = argv
+                    .iter()
+                    .position(|word| word == "submit")
+                    .and_then(|at| argv.get(at + 1));
+                if index > 2 {
+                    also.extend(subject.cloned());
+                    continue;
+                }
+                // The first of the others prints in full; the rest follow.
+                also.extend(subject.cloned());
+            }
             let redirect = match save {
                 Some(file) if index == 0 => format!(" > {file}"),
                 _ => String::new(),
@@ -120,6 +144,12 @@ pub(crate) fn routes_text(routes: &Value, indent: &str) -> String {
             {
                 text.push_str(&format!("{indent}      {purpose}\n"));
             }
+        }
+        if also.len() > 1 {
+            text.push_str(&format!(
+                "{indent}      Likewise for {}: the same command with each ID.\n",
+                also[1..].join(", ")
+            ));
         }
         text.push_str(&format!(
             "{indent}    {} The report then says: \"{}\"\n",

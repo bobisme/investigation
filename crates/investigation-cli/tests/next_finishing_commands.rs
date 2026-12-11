@@ -323,3 +323,69 @@ fn a_waiting_review_step_prints_its_request_review_command() {
     assert!(has(&lines, "conclusion", "request-review"), "{text}");
     assert!(has(&lines, "case", "close"), "{text}");
 }
+
+/// bn-17mp: many conclusions of one shape print as grouped entries, the
+/// review routes once, and the text stays small; the grouped Run lines run.
+#[test]
+fn many_same_shape_steps_group_and_stay_small() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    std::fs::write(cwd.join("pool.log"), "a held conn-7\nb released conn-7\n").unwrap();
+    let (code, out, err) = run(
+        cwd,
+        &[
+            "start",
+            "What held the connection?",
+            "--attach",
+            "./pool.log",
+            "--actor",
+            ACTOR,
+        ],
+        None,
+    );
+    assert_eq!(code, 0, "{out}\n{err}");
+    let list = ok(
+        cwd,
+        &[
+            "--workspace",
+            "casework",
+            "--format",
+            "json",
+            "source",
+            "list",
+        ],
+    );
+    let value: serde_json::Value = serde_json::from_str(&list).unwrap();
+    let source = value["sources"][0]["id"].as_str().unwrap().to_owned();
+    let mut batch = String::new();
+    for i in 0..9 {
+        batch.push_str(&format!(
+            "o{i}: observation add 'Job {i} held conn-7' --source {source} --lines 1-2\n\
+             c{i}: conclusion add 'Wait {i} held the connection' --support @o{i} --scope 'This log' --caveat 'One log'\n"
+        ));
+    }
+    let (code, out, err) = run(
+        cwd,
+        &["--workspace", "casework", "--actor", ACTOR, "batch", "-"],
+        Some(&batch),
+    );
+    assert_eq!(code, 0, "{out}\n{err}");
+    let text = next_text(cwd);
+    assert!(text.len() < 12_000, "{} bytes\n{text}", text.len());
+    assert_eq!(
+        text.matches("Review routes: ").count(),
+        text.matches("Review routes: as for step").count() + 1,
+        "{text}"
+    );
+    assert!(text.contains("Same for"), "{text}");
+    // The grouped request-review Run line runs.
+    let lines = run_lines(&text);
+    let request = lines
+        .iter()
+        .find(|argv| {
+            argv.windows(2)
+                .any(|p| p[0] == "conclusion" && p[1] == "request-review")
+        })
+        .expect("a grouped request-review line");
+    execute(cwd, request, &[]);
+}

@@ -437,7 +437,7 @@ fn render_text(
         }
         let routes = &value["recommendations"][recommendation.rank - 1]["review_routes"];
         if routes.is_object() {
-            text.push_str(&crate::review_routes::routes_text(routes, "   "));
+            text.push_str(&crate::review_routes::routes_text_compact(routes, "   "));
         }
         let guide = &value["recommendations"][recommendation.rank - 1]["guide"];
         if let (Some(card), Some(pack), Some(summary)) = (
@@ -560,7 +560,25 @@ fn render_text(
             .iter()
             .map(|recommendation| recommendation.gap_id.as_str())
             .collect();
-        text.push_str(&finishing_text(finishing, &value["finishing"], &shown));
+        // The command that lists every step, from the frontier route's
+        // workspace and case words.
+        let list_all = value["frontier_argv"].as_array().and_then(|argv| {
+            let words: Vec<String> = argv
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect();
+            let end = words.iter().position(|word| word == "gaps")?;
+            let mut command = words[..end].to_vec();
+            command.extend(["--format", "json", "next"].map(str::to_owned));
+            Some(display_argv(&command))
+        });
+        text.push_str(&finishing_text(
+            finishing,
+            &value["finishing"],
+            &shown,
+            list_all.as_deref(),
+        ));
     }
     if let Some(reason) = value["report_step"]["reason"].as_str() {
         text.push_str(&format!("Report: {reason}\n"));
@@ -642,33 +660,101 @@ fn render_text(
     text
 }
 
-/// The finishing steps, one line each, in the order of the work: what can
-/// be done now, and what waits for which earlier step.
-/// A step's review routes (bn-13gs) follow its line, unless a shown
-/// recommendation (`shown`, by gap ID) already printed them; `value` is the
+/// How many step entries (after grouping) `next` prints before it points at
+/// the full list (bn-17mp).
+const FINISHING_ENTRY_CAP: usize = 10;
+
+/// The finishing steps, in the order of the work: what can be done now, and
+/// what waits for which earlier step.
+///
+/// Steps of one shape (same words and commands, differing only in the first
+/// record ID) print as one entry with one Run line (bn-17mp); entries are
+/// numbered 1, 2, ... and "after step N" names an entry. The first entry
+/// with review routes (bn-13gs) prints them; later entries point back at it.
+/// An entry a shown recommendation (`shown`, by gap ID) already printed
+/// commands for does not repeat them. At most [`FINISHING_ENTRY_CAP`] entries
+/// print; `list_all` is the command that lists every step. `value` is the
 /// `finishing` JSON, whose commands carry their `argv`.
 pub(crate) fn finishing_text(
     finishing: &investigation_core::finishing::FinishingSteps,
     value: &Value,
     shown: &std::collections::BTreeSet<&str>,
+    list_all: Option<&str>,
 ) -> String {
     let count = finishing.steps.len();
     let mut text = format!(
         "Finishing: {count} step{} between this case and a final answer:\n",
         if count == 1 { "" } else { "s" }
     );
+    // Group by shape: the summary and command words with the first subject
+    // ID masked, and the same readiness.
+    let shape = |step: &investigation_core::finishing::FinishingStep| -> String {
+        let mask = |word: &str| match step.subject_refs.first() {
+            Some(first) => word.replace(&first.id.to_string(), "\u{1}"),
+            None => word.to_owned(),
+        };
+        let mut key = format!("{:?}|{}", step.ready, mask(&step.summary));
+        for argv in value["steps"][step.position - 1]["commands"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            for word in argv["argv"].as_array().into_iter().flatten() {
+                key.push('\u{2}');
+                key.push_str(&mask(word.as_str().unwrap_or_default()));
+            }
+            key.push('\u{3}');
+        }
+        key
+    };
+    let mut groups: Vec<Vec<&investigation_core::finishing::FinishingStep>> = Vec::new();
+    let mut shapes: Vec<String> = Vec::new();
     for step in &finishing.steps {
-        let when = step_when(finishing, step);
-        text.push_str(&format!("  {}. {when}: {}\n", step.position, step.summary));
-        let already_shown = step
-            .gap_id
-            .as_deref()
-            .is_some_and(|gap| shown.contains(gap));
-        // A step no recommendation shows gets its commands here, as the
-        // finishing steps of `report draft` do (bn-2huj): the same
-        // commands, real IDs where known, placeholders otherwise.
-        if !already_shown {
-            for argv in value["steps"][step.position - 1]["commands"]
+        let key = if step.subject_refs.is_empty() {
+            format!("unique{}", step.position)
+        } else {
+            shape(step)
+        };
+        match shapes.iter().position(|known| *known == key) {
+            Some(index) => groups[index].push(step),
+            None => {
+                shapes.push(key);
+                groups.push(vec![step]);
+            }
+        }
+    }
+    let number = |position: usize| {
+        groups
+            .iter()
+            .position(|group| group.iter().any(|step| step.position == position))
+            .map_or(position, |index| index + 1)
+    };
+    let mut routes_at: Option<usize> = None;
+    for (index, group) in groups.iter().enumerate().take(FINISHING_ENTRY_CAP) {
+        let entry = index + 1;
+        let first = group[0];
+        let when = step_when_numbered(finishing, first, &number);
+        text.push_str(&format!("  {entry}. {when}: {}\n", first.summary));
+        if group.len() > 1 {
+            let others: Vec<String> = group[1..]
+                .iter()
+                .filter_map(|step| step.subject_refs.first().map(|r| r.id.to_string()))
+                .collect();
+            text.push_str(&format!(
+                "     Same for {} others: {}\n",
+                others.len(),
+                others.join(", ")
+            ));
+        }
+        let is_shown = |step: &investigation_core::finishing::FinishingStep| {
+            step.gap_id
+                .as_deref()
+                .is_some_and(|gap| shown.contains(gap))
+        };
+        // The commands come from the first member no recommendation
+        // printed them for (bn-2huj); placeholders where IDs are unknown.
+        if let Some(rep) = group.iter().find(|step| !is_shown(step)) {
+            for argv in value["steps"][rep.position - 1]["commands"]
                 .as_array()
                 .into_iter()
                 .flatten()
@@ -677,11 +763,34 @@ pub(crate) fn finishing_text(
                     text.push_str(&format!("     Run: {command}\n"));
                 }
             }
+            if group.len() > 1 {
+                text.push_str("     (The same command for each other ID.)\n");
+            }
         }
-        let routes = &value["steps"][step.position - 1]["review_routes"];
-        if routes.is_object() && !already_shown {
-            text.push_str(&crate::review_routes::routes_text(routes, "     "));
+        if let Some(rep) = group.iter().find(|step| !is_shown(step))
+            && value["steps"][rep.position - 1]["review_routes"].is_object()
+        {
+            match routes_at {
+                None => {
+                    routes_at = Some(entry);
+                    text.push_str(&crate::review_routes::routes_text_compact(
+                        &value["steps"][rep.position - 1]["review_routes"],
+                        "     ",
+                    ));
+                }
+                Some(earlier) => text.push_str(&format!(
+                    "     Review routes: as for step {earlier} above.\n"
+                )),
+            }
         }
+    }
+    if groups.len() > FINISHING_ENTRY_CAP {
+        let hidden: usize = groups[FINISHING_ENTRY_CAP..].iter().map(Vec::len).sum();
+        text.push_str(&format!(
+            "  +{hidden} more step{}{}\n",
+            if hidden == 1 { "" } else { "s" },
+            list_all.map_or(String::new(), |command| format!(": run {command}"))
+        ));
     }
     text
 }
@@ -691,6 +800,15 @@ pub(crate) fn finishing_text(
 fn step_when(
     finishing: &investigation_core::finishing::FinishingSteps,
     step: &investigation_core::finishing::FinishingStep,
+) -> String {
+    step_when_numbered(finishing, step, &|position| position)
+}
+
+/// [`step_when`], naming the step a step waits for by `number(position)`.
+fn step_when_numbered(
+    finishing: &investigation_core::finishing::FinishingSteps,
+    step: &investigation_core::finishing::FinishingStep,
+    number: &dyn Fn(usize) -> usize,
 ) -> String {
     if step.ready {
         if step.gap_status == Some(investigation_core::gap_rules::GapStatus::Deferred) {
@@ -718,7 +836,7 @@ fn step_when(
             .or_else(|| of_kind().next())
             .map(|earlier| earlier.position)
     }) {
-        format!("after step {position}")
+        format!("after step {}", number(position))
     } else if !step.open_inquiry_refs.is_empty() {
         format!(
             "after inquiry {}",
