@@ -372,6 +372,15 @@ pub(crate) fn case_gaps(state: &State, case_id: Id) -> Result<Vec<Gap>, Failure>
         }
     }
 
+    // A Run that ended (completed, failed, cancelled, blocked) has a result;
+    // only its evidence may be incomplete. Once an Observation cites the Run,
+    // what it showed is recorded and nothing is left to reconcile (bn-3qfh).
+    let observed_runs: BTreeSet<Id> = observations
+        .iter()
+        .filter(|observation| !is_retracted(&observation.body))
+        .filter_map(|observation| exact_ref(field(&observation.body, "run_ref")))
+        .map(|run| run.id)
+        .collect();
     for run in &runs {
         let status = field(&run.body, "execution_status")
             .and_then(Value::as_str)
@@ -379,24 +388,46 @@ pub(crate) fn case_gaps(state: &State, case_id: Id) -> Result<Vec<Gap>, Failure>
         let completeness = field(&run.body, "evidence_completeness")
             .and_then(Value::as_str)
             .unwrap_or("unknown");
-        if matches!(status, "declared" | "running" | "unknown")
-            || matches!(completeness, "partial" | "missing" | "unknown")
-        {
+        let unfinished = matches!(status, "declared" | "running" | "unknown");
+        if !unfinished && observed_runs.contains(&run.header.id) {
+            continue;
+        }
+        if unfinished || matches!(completeness, "partial" | "missing" | "unknown") {
             let run_ref = reference(run);
+            let (reason, prerequisite_note) = if unfinished {
+                (
+                    "The Run has a partial or unknown outcome; reconcile recorded facts without treating a process status as evidence validity.",
+                    "A consumer must supply a terminal outcome or explicitly retain uncertainty.",
+                )
+            } else {
+                (
+                    "The Run ended with its status recorded, but no Observation records what it showed; record an Observation from it (observation add --run-ref), or reconcile the Run to say its evidence stays incomplete.",
+                    "Record what the Run showed, or reconcile it to retain the incomplete evidence explicitly.",
+                )
+            };
             gaps.push(make_gap(GapFields {
-    rule_id: "run.outcome_incomplete_or_unknown",
-    subject_refs: vec![run_ref],
-    read_set: vec![run_ref],
-    status: GapStatus::RequiresExternalAction,
-    reason: "The Run has a partial or unknown outcome; reconcile recorded facts without treating a process status as evidence validity.",
-    prerequisites: vec![prerequisite("terminal_outcome", PrerequisiteState::Unmet, "A consumer must supply a terminal outcome or explicitly retain uncertainty.", vec![run_ref])],
-    suggested_operation: Some("run.reconcile"),
-    unresolved_fields: vec!["outcome".into(), "evidence_validity".into(), "rationale".into()],
-    outcome_branches: vec![],
-    decision_effect: "could_discriminate",
-    time_sensitive: false,
-    creation_sequence: run.header.acceptance_sequence,
-}));
+                rule_id: "run.outcome_incomplete_or_unknown",
+                subject_refs: vec![run_ref],
+                read_set: vec![run_ref],
+                status: GapStatus::RequiresExternalAction,
+                reason,
+                prerequisites: vec![prerequisite(
+                    "terminal_outcome",
+                    PrerequisiteState::Unmet,
+                    prerequisite_note,
+                    vec![run_ref],
+                )],
+                suggested_operation: Some("run.reconcile"),
+                unresolved_fields: vec![
+                    "outcome".into(),
+                    "evidence_validity".into(),
+                    "rationale".into(),
+                ],
+                outcome_branches: vec![],
+                decision_effect: "could_discriminate",
+                time_sensitive: false,
+                creation_sequence: run.header.acceptance_sequence,
+            }));
         }
     }
 
@@ -479,9 +510,16 @@ pub(crate) fn case_gaps(state: &State, case_id: Id) -> Result<Vec<Gap>, Failure>
             .into_iter()
             .flatten()
             .filter(|reference| {
+                // A later revision that is benign to the comparison (an
+                // option's lifecycle change, as the freshness index judges
+                // it) leaves it current (bn-2egi).
                 state
                     .current(reference.id)
                     .is_some_and(|current| current.reference() != *reference)
+                    && crate::freshness::benign_successor_for(
+                        state, case_id, *reference, comparison,
+                    )
+                    .is_none()
             })
             .collect();
         if !stale_refs.is_empty() {

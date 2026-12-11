@@ -954,8 +954,11 @@ fn a_benign_criterion_revision_keeps_its_cells_measured() {
     );
     let gaps = crate::gap_rules::enumerate_gaps(&case.state, &case.snapshot(), case.case.unwrap())
         .unwrap();
+    // The frontier rule reads the same predicate (bn-2egi): a benign later
+    // revision does not stale the comparison there either.
     assert!(
-        gaps.gaps
+        !gaps
+            .gaps
             .iter()
             .any(|gap| gap.rule_id == "comparison.stale_dependency_revision"
                 && gap.subject_refs == vec![recovery[0]])

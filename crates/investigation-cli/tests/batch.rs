@@ -2111,3 +2111,152 @@ fn labels_of_earlier_batches_show_in_the_receipt_the_refusal_and_the_brief() {
     assert_eq!(exit, 0, "{out}");
     assert!(out.contains("  @h1\n"), "{out}");
 }
+
+/// The `gaps list` entries of one rule.
+fn gaps_of(cwd: &Path, rule: &str) -> Vec<Value> {
+    json(cwd, &["gaps", "list"], None, 0)["gaps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|gap| gap["rule_id"] == rule)
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn ruling_an_option_out_leaves_its_comparisons_current_in_next_and_gaps() {
+    // bn-2egi: ruling out an option against a criterion revised the option,
+    // and `next` then listed every comparison of it as stale although `show`
+    // judged them current. A changed description still stales them.
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let source = casework(cwd);
+    let written = json(
+        cwd,
+        &["batch", "-"],
+        Some(&format!(
+            "oa: option add 'Option A'\n\
+             ob: option add 'Option B'\n\
+             k1: option criterion 'Speed' --kind soft\n\
+             k2: option criterion 'Cost' --kind soft\n\
+             o1: observation add 'Migration 0042 failed' --source {source} --lines 2 --caveat 'One run'\n\
+             option compare @oa --criterion @k1 --outcome fails --reason r1 --evidence @o1\n\
+             option compare @oa --criterion @k2 --outcome meets --reason r2 --evidence @o1\n\
+             option compare @ob --criterion @k1 --outcome meets --reason r3 --evidence @o1\n\
+             option compare @ob --criterion @k2 --outcome meets --reason r4 --evidence @o1\n\
+             option dispose @oa --lifecycle ruled_out --criterion @k1 --reason 'Too slow'\n"
+        )),
+        0,
+    );
+    let rule = "comparison.stale_dependency_revision";
+    assert!(gaps_of(cwd, rule).is_empty(), "{:#?}", gaps_of(cwd, rule));
+    for line in ["6", "7", "8", "9"] {
+        let id = written["items"][line].as_str().unwrap();
+        let shown = json(cwd, &["show", id], None, 0);
+        assert_eq!(shown["freshness"]["state"], "current", "{shown:#}");
+    }
+    let (exit, next) = text(cwd, &["next"], None);
+    assert_eq!(exit, 0, "{next}");
+    assert!(!next.contains("earlier Option or Criterion"), "{next}");
+    // Control: a changed description is a change in substance.
+    let option = written["items"]["oa"].as_str().unwrap();
+    json(
+        cwd,
+        &[
+            "option",
+            "amend",
+            option,
+            "--reason",
+            "Clarify",
+            "--description",
+            "Option A, nightly",
+        ],
+        None,
+        0,
+    );
+    assert_eq!(gaps_of(cwd, rule).len(), 2, "{:#?}", gaps_of(cwd, rule));
+}
+
+#[test]
+fn a_finished_run_asks_what_it_showed_not_for_reconciliation() {
+    // bn-3qfh: a failed run with a recorded status was listed in `next` as a
+    // Run with "a partial or unknown outcome" to reconcile, the same as a
+    // run still running. A finished run has a result; what is missing is an
+    // Observation of what it showed, and that clears the gap.
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let source = casework(cwd);
+    let case = json(cwd, &["case", "list"], None, 0)["cases"][0]["id"].clone();
+    let record = |key: &str, status: &str| {
+        let envelope = json!({
+            "schema_version":"inv.command.v1","command_id":key,"case_id":case,"actor":ACTOR,
+            "preconditions":[],"operations":[{"op":"run.record","payload":{
+                "intent":{"kind":"exploration","intent":format!("Run {key}.")},
+                "producer":ACTOR,"artifact_refs":[],"execution_status":status,
+                "evidence_completeness":"missing","evidence_kind":"observational",
+                "variables_changed":[]}}],
+        });
+        let receipt = json(
+            cwd,
+            &["record", "--input", "-"],
+            Some(&envelope.to_string()),
+            0,
+        );
+        receipt["created"][0]["id"].as_str().unwrap().to_owned()
+    };
+    let failed = record("failed-run", "failed");
+    let running = record("live-run", "running");
+    let rule = "run.outcome_incomplete_or_unknown";
+    let reason_of = |id: &str| {
+        gaps_of(cwd, rule)
+            .iter()
+            .find(|gap| gap["subject_refs"][0]["id"] == id)
+            .map(|gap| gap["reason"].as_str().unwrap().to_owned())
+    };
+    let failed_reason = reason_of(&failed).expect("a failed run with missing evidence is listed");
+    assert!(
+        failed_reason.contains("no Observation records what it showed"),
+        "{failed_reason}"
+    );
+    assert!(
+        !failed_reason.contains("partial or unknown"),
+        "{failed_reason}"
+    );
+    let running_reason = reason_of(&running).expect("a running run is listed");
+    assert!(
+        running_reason.contains("partial or unknown outcome"),
+        "{running_reason}"
+    );
+    let (_, next) = text(cwd, &["next"], None);
+    assert!(
+        next.contains("no Observation records what it showed"),
+        "{next}"
+    );
+
+    json(
+        cwd,
+        &[
+            "observation",
+            "add",
+            "The suite failed at migration 0042",
+            "--source",
+            &source,
+            "--lines",
+            "2",
+            "--caveat",
+            "One run",
+            "--run-ref",
+            &format!(r#"{{"id":"{failed}","revision":1}}"#),
+        ],
+        None,
+        0,
+    );
+    assert!(
+        reason_of(&failed).is_none(),
+        "an observed failed run needs nothing"
+    );
+    assert!(
+        reason_of(&running).is_some(),
+        "a running run is still unfinished"
+    );
+}

@@ -442,10 +442,10 @@ const RULES: &[RuleSpec] = &[
         rule_id: "run.outcome_incomplete_or_unknown",
         subject_kinds: &[Kind::Run],
         status: GapStatus::RequiresExternalAction,
-        condition: "A Run has execution_status declared, running, unknown or absent, or evidence_completeness partial, missing, unknown or absent.",
+        condition: "A Run has execution_status declared, running, unknown or absent, or evidence_completeness partial, missing, unknown or absent. A Run with a terminal status that an Observation cites through run_ref is not listed: its result is recorded.",
         inspected_fields: &["execution_status", "evidence_completeness"],
         suggested_operation: Some("run.reconcile"),
-        persistence: "Stops when the Run records a terminal status with complete evidence. A process status is never read as evidence validity.",
+        persistence: "Stops when the Run records a terminal status with complete evidence, or, for a Run with a terminal status, when an Observation cites it. A process status is never read as evidence validity.",
     },
     RuleSpec {
         rule_id: "run.repeated_same_failure",

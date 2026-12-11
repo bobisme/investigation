@@ -192,9 +192,16 @@ pub(crate) fn plain_gap(c: &Case, g: &Value) -> String {
                 Some("blocked") => "is blocked",
                 _ => "is unfinished",
             };
-            format!(
-                "The test {names} {status} and has no recorded final result. Record what became of it, or record that its result stays unknown (that is how you defer it)."
-            )
+            if status == "failed" {
+                // A failed run is a result; only what it showed is missing.
+                format!(
+                    "The test {names} failed, and nothing records what it showed. Record an observation from it, or record that its result stays unknown (that is how you defer it)."
+                )
+            } else {
+                format!(
+                    "The test {names} {status} and has no recorded final result. Record what became of it, or record that its result stays unknown (that is how you defer it)."
+                )
+            }
         }
         "case.blockers_unchanged" => {
             let items: Vec<String> = ids_in(g.at("reason").as_str().unwrap_or_default())
@@ -699,8 +706,8 @@ pub(crate) fn gap_heading(c: &Case, g: &Value) -> Option<String> {
             let n = name(0);
             match c.body(&subj[0]).at("execution_status").as_str() {
                 Some("failed") => match n.strip_prefix("the ") {
-                    Some(rest) => format!("Settle the failed {rest}"),
-                    None => format!("Settle the failed test {n}"),
+                    Some(rest) => format!("Record what the failed {rest} showed"),
+                    None => format!("Record what the failed test {n} showed"),
                 },
                 Some("blocked") => format!("Unblock {n}, or defer it"),
                 _ => format!("Record the result of {n}"),
