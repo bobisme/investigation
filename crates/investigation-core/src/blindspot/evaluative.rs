@@ -866,6 +866,12 @@ fn material_closure_without_retrospective(
             ),
         }
     }
+    // Material work is counted at the revision that made it material, which
+    // a later revision (a Decision marked superseded) may have moved past.
+    // The finding names what a reader can act on, so it cites current
+    // revisions and points a superseded Decision at its successor.
+    let material = current_readings(context.state, &material);
+    let changed = current_readings(context.state, &changed);
     let mut facts = signals;
     facts.push(fact("material_work", material.clone()));
     if retrospectives.is_empty() {
@@ -884,6 +890,35 @@ fn material_closure_without_retrospective(
         related_refs: related,
         facts,
     }])
+}
+
+/// The current revision of each record `references` names, in order and
+/// without repeats. A Decision that was superseded is replaced by its
+/// successor's current revision, the record a review of the work reads.
+fn current_readings(state: &State, references: &[RevisionRef]) -> Vec<RevisionRef> {
+    let mut readings = Vec::<RevisionRef>::new();
+    for reference in references {
+        let mut record = state.current(reference.id);
+        // A chain of replacements ends at the live Decision; the bound only
+        // guards a journal that cites in a circle.
+        for _ in 0..16 {
+            let successor = record
+                .filter(|record| record.header.id.kind() == Kind::Decision)
+                .and_then(decode::<DecisionBody>)
+                .filter(|decision| decision.lifecycle == DecisionLifecycle::Superseded)
+                .and_then(|decision| decision.superseded_by)
+                .and_then(|next| state.current(next.id));
+            match successor {
+                Some(next) => record = Some(next),
+                None => break,
+            }
+        }
+        let current = record.map_or(*reference, Record::reference);
+        if !readings.contains(&current) {
+            readings.push(current);
+        }
+    }
+    readings
 }
 
 #[cfg(test)]
