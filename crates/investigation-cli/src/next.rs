@@ -660,13 +660,26 @@ pub(crate) fn finishing_text(
     for step in &finishing.steps {
         let when = step_when(finishing, step);
         text.push_str(&format!("  {}. {when}: {}\n", step.position, step.summary));
+        let already_shown = step
+            .gap_id
+            .as_deref()
+            .is_some_and(|gap| shown.contains(gap));
+        // A step no recommendation shows gets its commands here, as the
+        // finishing steps of `report draft` do (bn-2huj): the same
+        // commands, real IDs where known, placeholders otherwise.
+        if !already_shown {
+            for argv in value["steps"][step.position - 1]["commands"]
+                .as_array()
+                .into_iter()
+                .flatten()
+            {
+                if let Some(command) = argv_text(&argv["argv"]) {
+                    text.push_str(&format!("     Run: {command}\n"));
+                }
+            }
+        }
         let routes = &value["steps"][step.position - 1]["review_routes"];
-        if routes.is_object()
-            && !step
-                .gap_id
-                .as_deref()
-                .is_some_and(|gap| shown.contains(gap))
-        {
+        if routes.is_object() && !already_shown {
             text.push_str(&crate::review_routes::routes_text(routes, "     "));
         }
     }
