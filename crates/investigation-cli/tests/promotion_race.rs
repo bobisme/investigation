@@ -16,7 +16,7 @@ use std::{
     fs,
     io::Write,
     path::{Path, PathBuf},
-    process::{Child, Stdio},
+    process::Stdio,
 };
 
 use investigation_store::test_pause::{PAUSE_COMMIT, PAUSE_READY};
@@ -31,7 +31,7 @@ use choice::{ACTOR, Choice, REVIEWER, command, envelope, hard_criterion, referen
 
 /// A promotion of `bytes` paused at the start of its commit.
 struct Paused {
-    child: Child,
+    child: pause::Reaped,
     ready: PathBuf,
 }
 
@@ -39,23 +39,31 @@ impl Paused {
     fn start(ws: &Path, bytes: &[u8]) -> Self {
         let ready = ws.parent().unwrap().join(".promotion-paused");
         let _ = fs::remove_file(&ready);
-        let mut child = command(ws, &["record", "--input", "-"])
-            .env(PAUSE_COMMIT, "lock")
-            .env(PAUSE_READY, &ready)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
+        let mut child = pause::Reaped::new(
+            command(ws, &["record", "--input", "-"])
+                .env(PAUSE_COMMIT, "lock")
+                .env(PAUSE_READY, &ready)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        );
+        child
+            .child()
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(bytes)
             .unwrap();
-        child.stdin.take().unwrap().write_all(bytes).unwrap();
-        pause::wait_for_ready(&mut child, &ready, "lock", "the promotion");
+        pause::wait_for_ready(child.child(), &ready, "lock", "the promotion");
         Self { child, ready }
     }
 
     /// Let it go on; its exit code and response.
     fn resume(self) -> (i32, Value) {
         fs::remove_file(&self.ready).unwrap();
-        let output = self.child.wait_with_output().unwrap();
+        let output = self.child.take().wait_with_output().unwrap();
         let value = serde_json::from_slice(&output.stdout).unwrap_or_else(|_| {
             panic!(
                 "{} {}",

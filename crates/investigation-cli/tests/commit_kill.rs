@@ -108,21 +108,30 @@ fn command(cwd: &Path, args: &[&str]) -> Command {
 fn kill_at(cwd: &Path, args: &[&str], stdin: Option<&[u8]>, point: &str) {
     let ready = cwd.join(".commit-paused");
     let _ = fs::remove_file(&ready);
-    let mut child = command(cwd, args)
-        .env(PAUSE_COMMIT, point)
-        .env(PAUSE_READY, &ready)
-        .stdin(if stdin.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
-        .spawn()
-        .unwrap();
+    let mut guard = pause::Reaped::new(
+        command(cwd, args)
+            .env(PAUSE_COMMIT, point)
+            .env(PAUSE_READY, &ready)
+            .stdin(if stdin.is_some() {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            })
+            .spawn()
+            .unwrap(),
+    );
     if let Some(bytes) = stdin {
         use std::io::Write;
-        child.stdin.take().unwrap().write_all(bytes).unwrap();
+        guard
+            .child()
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(bytes)
+            .unwrap();
     }
-    pause::wait_for_ready(&mut child, &ready, point, &format!("{args:?}"));
+    pause::wait_for_ready(guard.child(), &ready, point, &format!("{args:?}"));
+    let mut child = guard.take();
     child.kill().unwrap();
     let status = child.wait().unwrap();
     assert_eq!(status.signal(), Some(9), "{point}: {status}");
@@ -590,7 +599,7 @@ fn the_ready_handshake_waits_for_the_whole_point_name() {
 while [ ! -e "$2" ]; do sleep 0.01; done
 printf lock > "$1" || exit 4
 exec sleep 300"#;
-    let mut child = pause::Reaped(
+    let mut child = pause::Reaped::new(
         Command::new("/bin/sh")
             .args(["-c", script, "sh"])
             .arg(&ready)
@@ -604,7 +613,7 @@ exec sleep 300"#;
     // The child has created the file and waits for `go`: it is empty.
     let started = Instant::now();
     while !ready.exists() {
-        if let Some(status) = child.0.try_wait().unwrap() {
+        if let Some(status) = child.child().try_wait().unwrap() {
             panic!("sh exited with {status} before creating the ready file");
         }
         assert!(
@@ -617,7 +626,7 @@ exec sleep 300"#;
 
     std::thread::scope(|scope| {
         let waiting = scope.spawn(|| {
-            pause::wait_for_ready_within(&mut child.0, &ready, "lock", "sh", bound);
+            pause::wait_for_ready_within(child.child(), &ready, "lock", "sh", bound);
         });
         // The file stays empty until `go`, so the wait cannot have returned.
         std::thread::sleep(Duration::from_millis(50));

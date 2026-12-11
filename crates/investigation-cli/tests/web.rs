@@ -805,12 +805,24 @@ fn a_burst_of_commits_costs_a_few_rebuilds() {
         "10 commits in {burst:?}: {rebuilds} rebuilds, {} events",
         seen.len()
     );
-    // One rebuild per second at most, plus the one after the burst.
+    // One rebuild per second at most, plus the one after the burst. The count follows the burst's
+    // duration, so a burst stretched by an oversubscribed machine (59 s at load 100+, 58
+    // rebuilds, bn-3pv4) measures the machine, not the code: there the bound is reported, not
+    // asserted, as in bn-1bnq. At least one rebuild, and a last build that saw every commit,
+    // hold regardless.
     let bound = burst.as_secs() + 2;
     assert!(
-        (1..=bound).contains(&rebuilds) && rebuilds <= 4,
+        rebuilds >= 1,
         "{rebuilds} rebuilds for 10 commits in {burst:?}"
     );
+    if oversubscribed() {
+        eprintln!("load exceeds the cores: the rebuild bound is reported, not asserted");
+    } else {
+        assert!(
+            rebuilds <= bound && rebuilds <= 4,
+            "{rebuilds} rebuilds for 10 commits in {burst:?}"
+        );
+    }
     assert_eq!(
         last["head"],
         head(&workspace, &case),

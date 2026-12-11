@@ -74,20 +74,39 @@ pub fn wait_for_ready_within(
     }
 }
 
+/// A child that is killed and reaped when the guard drops, on every path, a failed assertion
+/// included, so a test that panics before it kills a paused child never leaves it sleeping at its
+/// pause point (bn-jm5q).
+/// [`Reaped::take`] hands the child back for the normal path, which kills it and checks its status.
+pub struct Reaped(Option<Child>);
+
+impl Reaped {
+    pub fn new(child: Child) -> Self {
+        Self(Some(child))
+    }
+
+    /// The child, no longer guarded.
+    pub fn take(mut self) -> Child {
+        self.0.take().expect("the guard holds its child")
+    }
+
+    pub fn child(&mut self) -> &mut Child {
+        self.0.as_mut().expect("the guard holds its child")
+    }
+}
+
+impl Drop for Reaped {
+    fn drop(&mut self) {
+        if let Some(child) = &mut self.0 {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
 /// Kill and reap `child`, then panic with `message`.
 fn fail(child: &mut Child, message: &str) -> ! {
     let _ = child.kill();
     let _ = child.wait();
     panic!("{message}");
-}
-
-/// A child that is killed and reaped when the test leaves its scope, on
-/// every path, a failed assertion included.
-pub struct Reaped(pub Child);
-
-impl Drop for Reaped {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
 }

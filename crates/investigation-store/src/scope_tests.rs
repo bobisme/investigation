@@ -687,3 +687,24 @@ fn a_record_is_located_in_its_case_from_verified_events_whatever_the_index_says(
     let refused = fixture.store.locate_records(&id).unwrap_err();
     assert_eq!(refused.error.code, ErrorCode::IntegrityFailure);
 }
+
+/// bn-1drf: a writer killed before it published leaves its staged event in `state/tmp`. A
+/// transaction ID is three characters at first, so a later writer can mint the same one; it
+/// must try another instead of failing to stage beside the leftover with AlreadyExists.
+#[test]
+fn a_transaction_id_a_killed_writer_staged_under_is_not_minted_again() {
+    let scratch = tempfile::tempdir().unwrap();
+    let store = Store::open(Workspace::init(scratch.path(), false).unwrap());
+    let staged = Id::new(Kind::Transaction, "abc").unwrap();
+    let created = Id::new(Kind::Transaction, "def").unwrap();
+    let free = Id::new(Kind::Transaction, "ghi").unwrap();
+    let observation = Id::new(Kind::Observation, "abc").unwrap();
+    let tmp = scratch.path().join(TMP);
+    fs::create_dir_all(&tmp).unwrap();
+    fs::write(tmp.join(format!("event-{staged}.tmp")), b"left by a kill").unwrap();
+    fs::create_dir(tmp.join(format!("create-{created}"))).unwrap();
+    assert!(store.left_in_tmp(staged));
+    assert!(store.left_in_tmp(created));
+    assert!(!store.left_in_tmp(free));
+    assert!(!store.left_in_tmp(observation));
+}

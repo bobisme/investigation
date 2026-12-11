@@ -256,6 +256,35 @@ const PKG_REVIEW_CAVEATS: [&str; 4] = [
     "The interval treats the six families as exchangeable pairs; the conclusion is that the pair cannot resolve a 6-13% effect, which holds, but it does not show the package had no effect.",
 ];
 
+/// `pkg_cost_case` in a new folder, made again when a fixture's random record ID equals an ID
+/// that appears in the sample or its caveats as plain text for another record. `normalized`
+/// reads words, so such a clash names the plain text by the wrong sample ID and the golden
+/// differs from run to run (a three-character ID is one of 46,656; bn-2nny).
+fn pkg_cost_case_without_clashes() -> (tempfile::TempDir, BTreeMap<&'static str, String>) {
+    let sample = std::fs::read_to_string(repo().join("docs/adr/0035-samples/pkg-cost.md")).unwrap();
+    let plain: BTreeSet<String> = sample
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
+        .chain(
+            PKG_CAVEATS
+                .iter()
+                .chain(&PKG_REVIEW_CAVEATS)
+                .flat_map(|text| text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))),
+        )
+        .map(str::to_owned)
+        .collect();
+    for _ in 0..50 {
+        let temp = tempfile::tempdir().unwrap();
+        let ids = pkg_cost_case(temp.path());
+        let clash = ids
+            .iter()
+            .any(|(sample, fixture)| fixture != sample && plain.contains(fixture));
+        if !clash {
+            return (temp, ids);
+        }
+    }
+    panic!("fifty fixtures in a row drew a record ID that is plain text in the sample");
+}
+
 /// The pkg-cost sample's record IDs and the batch labels that stand for them.
 const PKG_SAMPLE_LABELS: [(&str, &str); 11] = [
     ("hyp-7p6", "p76"),
@@ -2514,9 +2543,18 @@ fn assert_golden(name: &str, actual: &str) {
             path.display()
         )
     });
+    // The first differing line, so a failure under load is diagnosable from a log that kept
+    // only the end of the output (bn-2nny).
+    let first_difference = actual
+        .lines()
+        .zip(expected.lines())
+        .enumerate()
+        .find(|(_, (got, want))| got != want)
+        .map(|(line, (got, want))| format!("line {}:\n  got:  {got}\n  want: {want}", line + 1))
+        .unwrap_or_else(|| "one is a prefix of the other".to_owned());
     assert_eq!(
         actual, expected,
-        "{name} changed; bless with INVESTIGATION_BLESS_WEB=1"
+        "{name} changed; bless with INVESTIGATION_BLESS_WEB=1\nfirst difference at {first_difference}"
     );
 }
 
@@ -2527,9 +2565,8 @@ fn assert_golden(name: &str, actual: &str) {
 /// snapshot. The banner follows the report's review and freshness.
 #[test]
 fn the_web_export_shows_the_report_first_and_links_each_cited_record() {
-    let temp = tempfile::tempdir().unwrap();
+    let (temp, ids) = pkg_cost_case_without_clashes();
     let cwd = temp.path();
-    let ids = pkg_cost_case(cwd);
     write_sample(cwd, "pkg-cost.md", &ids);
     let (code, stdout, stderr) = submit(cwd, "pkg-cost.md", &[]);
     assert_eq!(code, 0, "{stdout}\n{stderr}");

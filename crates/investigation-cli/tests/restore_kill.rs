@@ -17,7 +17,7 @@ use std::{
     fs,
     os::unix::{fs::symlink, process::ExitStatusExt},
     path::{Path, PathBuf},
-    process::{Child, Command, Stdio},
+    process::{Command, Stdio},
 };
 
 use investigation_render::export::restore::{PAUSE_AT, PAUSE_READY, STAGING};
@@ -93,23 +93,35 @@ fn command(root: &Path, verb: &str, dir: &Path, path: &Path, resume: bool) -> Co
 }
 
 /// Start the command paused at `step`; return once it is there.
-fn paused(root: &Path, verb: &str, dir: &Path, path: &Path, resume: bool, step: &str) -> Child {
+fn paused(
+    root: &Path,
+    verb: &str,
+    dir: &Path,
+    path: &Path,
+    resume: bool,
+    step: &str,
+) -> pause::Reaped {
     let ready = root.join(format!(
         "ready-{}",
         path.file_name().unwrap().to_str().unwrap()
     ));
     let _ = fs::remove_file(&ready);
-    let mut child = command(root, verb, dir, path, resume)
-        .env(PAUSE_AT, step)
-        .env(PAUSE_READY, &ready)
-        .spawn()
-        .unwrap();
-    pause::wait_for_ready(&mut child, &ready, step, verb);
+    let mut child = pause::Reaped::new(
+        command(root, verb, dir, path, resume)
+            .env(PAUSE_AT, step)
+            .env(PAUSE_READY, &ready)
+            .spawn()
+            .unwrap(),
+    );
+    pause::wait_for_ready(child.child(), &ready, step, verb);
     fs::remove_file(&ready).unwrap();
     child
 }
 
-fn kill(mut child: Child) {
+/// SIGKILL the paused child and check its status. A child dropped unkilled (a failed
+/// assertion on the way) is killed by its guard (bn-jm5q).
+fn kill(child: pause::Reaped) {
+    let mut child = child.take();
     child.kill().unwrap();
     let status = child.wait().unwrap();
     assert_eq!(status.signal(), Some(9), "{status}");

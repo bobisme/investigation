@@ -391,6 +391,28 @@ pub(super) struct WorkspaceIds<'a, F: DurableFs> {
     pub(super) scope: &'a Scope,
 }
 
+impl<F: DurableFs> Store<F> {
+    /// Whether a writer killed before it published left a staging name for the transaction `id`
+    /// in `state/tmp` (`event-<id>.tmp`, `create-<id>`). A transaction ID is three characters at
+    /// first, so a new writer can mint one a dead writer staged under; staging exclusively
+    /// beside it would fail with an AlreadyExists IO failure (bn-1drf). Another ID is tried.
+    pub(super) fn left_in_tmp(&self, id: Id) -> bool {
+        if id.kind() != Kind::Transaction {
+            return false;
+        }
+        let staged = [format!("event-{id}.tmp"), format!("create-{id}")];
+        match self.fs.list(Path::new(TMP)) {
+            Ok(entries) => entries.iter().any(|entry| {
+                entry
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| staged.iter().any(|staged| staged == name))
+            }),
+            Err(error) => error.kind() != io::ErrorKind::NotFound,
+        }
+    }
+}
+
 impl<F: DurableFs> IdSource for WorkspaceIds<'_, F> {
     fn next_seed(&mut self) -> [u8; 16] {
         self.seeds.next_seed()
@@ -403,6 +425,7 @@ impl<F: DurableFs> IdSource for WorkspaceIds<'_, F> {
                 .store
                 .already_recorded(self.scope, [id])
                 .unwrap_or(true)
+            || self.store.left_in_tmp(id)
     }
 
     fn count(&mut self, kind: Kind) -> usize {
