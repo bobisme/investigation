@@ -25,6 +25,8 @@ fn investigation(workspace: &Path, args: &[&str]) -> Value {
         .args(args)
         .args(["--format", "json"])
         .env_remove("INVESTIGATION_SESSION")
+        // Writes need an attributed actor; do not depend on the caller's AGENT.
+        .env("AGENT", "agent:web-test")
         .output()
         .unwrap();
     assert!(
