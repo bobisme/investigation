@@ -18,6 +18,9 @@ fn run(root: &Path, args: &[&str]) -> (i32, Value) {
         .env_remove("AGENT")
         .env_remove("FORMAT")
         .env_remove("INVESTIGATION_READ_ONLY")
+        // The product waits 30 s; these tests hold a lock on purpose and
+        // look for the refusal, so the wait is short (bn-37wu).
+        .env("INVESTIGATION_LOCK_WAIT_MS", "500")
         .arg("--workspace")
         .arg(root)
         .args(args)
@@ -107,6 +110,21 @@ fn parallel_reads_answer_while_another_read_holds_the_lock_past_the_wait() {
     );
     assert_eq!(exit, 7, "{refused}");
     assert_eq!(refused["error"]["code"], "WORKSPACE_BUSY");
+    // The refusal says another writer held the workspace and names the same
+    // command as the repair (bn-37wu).
+    assert!(
+        refused["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("Another writer held the workspace"),
+        "{refused}"
+    );
+    let argv = refused["error"]["repair"]["argv"].as_array().unwrap();
+    assert_eq!(argv[0], "investigation", "{refused}");
+    assert!(
+        argv.iter()
+            .any(|arg| arg == "Refused while a read holds the lock")
+    );
     slow.unlock().unwrap();
 
     // A writer holding the lock still keeps reads out: the read refuses with

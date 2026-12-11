@@ -25,7 +25,7 @@ use investigation_store::{
 use serde_json::{Value, json};
 
 const LOCK: &str = "state/locks/commit.lock";
-/// Longer than the store's fixed wait for the coordination lock.
+/// Longer than the wait `workspace()` sets for the coordination lock.
 const PAST_THE_WAIT: Duration = Duration::from_millis(2_600);
 
 fn command(key: &str, case_id: Option<Id>, operation: Value) -> Vec<u8> {
@@ -49,6 +49,9 @@ fn question(key: &str, case: Id) -> Vec<u8> {
 }
 
 fn workspace() -> (tempfile::TempDir, PathBuf, Id) {
+    // The product waits 30 s; these tests hold a lock on purpose and look for
+    // the refusal, so the wait is short (bn-37wu).
+    investigation_store::store::set_lock_wait(Duration::from_millis(500));
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path().join("workspace");
     let mut store = Store::open(Workspace::init(&root, false).unwrap());

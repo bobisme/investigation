@@ -38,7 +38,13 @@ fn child(root: &Path, name: &str, input: &Value) -> Child {
     let request = root.join(format!("{name}.request.json"));
     let response = root.join(format!("{name}.response.json"));
     fs::write(&request, serde_json::to_vec_pretty(input).unwrap()).unwrap();
-    Command::new(std::env::current_exe().unwrap())
+    let mut command = Command::new(std::env::current_exe().unwrap());
+    // The "blocked" worker meets a lock held on purpose and must give up
+    // quickly; the racing workers keep the product's full wait (bn-37wu).
+    if name == "blocked" {
+        command.env("INVESTIGATION_LOCK_WAIT_MS", "500");
+    }
+    command
         .args(["--exact", "record_worker", "--nocapture"])
         .env("INV_TEST_WORKSPACE", root)
         .env("INV_TEST_STORE_INPUT", request)
@@ -145,6 +151,40 @@ fn processes_serialize_additions_and_recover_the_original_receipt() {
     assert_eq!(result["error"]["code"], "WORKSPACE_BUSY");
     drop(lock);
     assert_eq!(store.case(id).unwrap().snapshot.sequence, 3);
+}
+
+/// A writer whose turn is slow still gets it: the commit lock is held longer
+/// than the old fixed 2 s wait, and the second writer waits it out instead of
+/// refusing with WORKSPACE_BUSY (bn-37wu).
+#[test]
+fn a_writer_waits_out_a_commit_that_holds_the_lock_past_the_old_two_second_limit() {
+    let temporary = tempfile::tempdir().unwrap();
+    let root = temporary.path().join("workspace");
+    let mut store = Store::open(Workspace::init(&root, false).unwrap());
+    let case = submit(&mut store, &create("initial", "Slow holder"))
+        .unwrap()
+        .created[0]
+        .id;
+    let lock = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(root.join("state/locks/commit.lock"))
+        .unwrap();
+    lock.lock().unwrap();
+    let waiting = child(
+        &root,
+        "patient",
+        &command(
+            "patient",
+            Some(case),
+            json!({"op":"question.create","payload":{"wording":"Did the second writer wait?","importance":"normal"}}),
+        ),
+    );
+    std::thread::sleep(std::time::Duration::from_millis(2_600));
+    drop(lock);
+    let result = finish(waiting, &root, "patient");
+    assert_eq!(result["ok"], true, "{result}");
+    assert_eq!(store.case(case).unwrap().snapshot.sequence, 2);
 }
 
 #[test]

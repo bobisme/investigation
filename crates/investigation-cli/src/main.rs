@@ -821,6 +821,28 @@ impl Output {
     }
 
     fn failure(failure: Failure) -> Self {
+        // A busy workspace means another writer held it for the whole wait
+        // and nothing was committed: the repair is the same command again
+        // (bn-37wu).
+        let failure = if failure.error.code == ErrorCode::WorkspaceBusy
+            && failure
+                .error
+                .repair
+                .as_ref()
+                .is_none_or(|repair| repair.argv.is_none())
+        {
+            failure.with_argv(
+                std::iter::once(PROGRAM_NAME.to_owned())
+                    .chain(
+                        env::args_os()
+                            .skip(1)
+                            .map(|arg| arg.to_string_lossy().into_owned()),
+                    )
+                    .collect(),
+            )
+        } else {
+            failure
+        };
         let exit = failure.exit_code();
         let mut text = failure.to_string();
         // A refused close lists its finishing steps and their commands in

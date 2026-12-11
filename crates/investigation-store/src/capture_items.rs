@@ -561,20 +561,20 @@ impl<F: DurableFs> Store<F> {
             LockError::Busy { waited } => Failure::new(
                 ErrorCode::WorkspaceBusy,
                 format!(
-                    "Timed out after {} ms waiting for another call on this capture handle. Retry the identical request.",
+                    "Another call held this capture handle for {} ms, so this request waited its turn and timed out; nothing was recorded. Retry the identical request.",
                     waited.as_millis()
                 ),
             ),
             LockError::Io(error) => io_failure(error),
         };
-        match self.fs.lock(&path, WAIT_FOR_LOCK) {
+        match self.fs.lock(&path, lock_wait()) {
             Err(LockError::Io(error)) if error.kind() == ErrorKind::NotFound => {
                 match self.fs.create_private(&path) {
                     Ok(_) => {}
                     Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
                     Err(error) => return Err(io_failure(error)),
                 }
-                self.fs.lock(&path, WAIT_FOR_LOCK).map_err(busy)
+                self.fs.lock(&path, lock_wait()).map_err(busy)
             }
             result => result.map_err(busy),
         }

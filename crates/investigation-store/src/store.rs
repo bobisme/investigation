@@ -117,7 +117,36 @@ const BLOBS: &str = "state/blobs/sha256";
 const COORDINATION_LOCK: &str = "state/locks/commit.lock";
 const CASE_LOCK: &str = "commit.lock";
 const RECOVERY_MARKER: &str = "local/writes-stopped";
-const WAIT_FOR_LOCK: Duration = Duration::from_secs(2);
+/// How long a writer waits for the workspace commit lock (and the per-case and
+/// per-handle locks) before it refuses with `WORKSPACE_BUSY`. Several agents
+/// write to one workspace at once, and a commit that holds the lock can run
+/// for seconds on a loaded machine or a busy disk (journal replay plus fsyncs),
+/// so a second writer waits its turn this long rather than failing (bn-37wu).
+pub const DEFAULT_LOCK_WAIT: Duration = Duration::from_secs(30);
+/// Environment variable that overrides the lock wait, in milliseconds. Tests
+/// that hold a lock on purpose to see the refusal set it short.
+pub const LOCK_WAIT_ENV: &str = "INVESTIGATION_LOCK_WAIT_MS";
+static LOCK_WAIT_OVERRIDE_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Override the lock wait for this process (zero restores the default).
+pub fn set_lock_wait(wait: Duration) {
+    let millis = u64::try_from(wait.as_millis()).unwrap_or(u64::MAX);
+    LOCK_WAIT_OVERRIDE_MS.store(millis, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The wait in force: [`set_lock_wait`], else [`LOCK_WAIT_ENV`], else
+/// [`DEFAULT_LOCK_WAIT`].
+pub fn lock_wait() -> Duration {
+    let set = LOCK_WAIT_OVERRIDE_MS.load(std::sync::atomic::Ordering::Relaxed);
+    if set > 0 {
+        return Duration::from_millis(set);
+    }
+    std::env::var(LOCK_WAIT_ENV)
+        .ok()
+        .and_then(|value| value.trim().parse::<u64>().ok())
+        .filter(|millis| *millis > 0)
+        .map_or(DEFAULT_LOCK_WAIT, Duration::from_millis)
+}
 
 pub struct Store<F = LocalFs> {
     workspace: Workspace,
@@ -512,7 +541,7 @@ impl<F: DurableFs> Store<F> {
         let _case_lock = case_id
             .map(|id| {
                 self.fs
-                    .lock(&case_directory(id).join(CASE_LOCK), WAIT_FOR_LOCK)
+                    .lock(&case_directory(id).join(CASE_LOCK), lock_wait())
                     .map_err(lock_failure)
             })
             .transpose()?;
@@ -779,7 +808,7 @@ impl<F: DurableFs> Store<F> {
     fn coordinate(&mut self) -> Result<F::Guard, Failure> {
         self.gate.check().map_err(durability_failure)?;
         self.fs
-            .lock_preferred(Path::new(COORDINATION_LOCK), WAIT_FOR_LOCK)
+            .lock_preferred(Path::new(COORDINATION_LOCK), lock_wait())
             .map_err(lock_failure)
     }
 
@@ -790,7 +819,7 @@ impl<F: DurableFs> Store<F> {
     fn coordinate_read(&mut self) -> Result<F::Guard, Failure> {
         self.gate.check().map_err(durability_failure)?;
         self.fs
-            .lock_shared(Path::new(COORDINATION_LOCK), WAIT_FOR_LOCK)
+            .lock_shared(Path::new(COORDINATION_LOCK), lock_wait())
             .map_err(lock_failure)
     }
 
@@ -1296,7 +1325,7 @@ fn lock_failure(error: LockError) -> Failure {
         LockError::Busy { waited } => Failure::new(
             ErrorCode::WorkspaceBusy,
             format!(
-                "Timed out after {} ms waiting for the workspace commit lock. Retry the identical request.",
+                "Another writer held the workspace for {} ms, so this request waited its turn and timed out; nothing was committed. Retry the identical request.",
                 waited.as_millis()
             ),
         ),

@@ -236,7 +236,7 @@ impl Store {
                     .fs
                     .lock(
                         &case_directory(planned.file.case_id).join(CASE_LOCK),
-                        WAIT_FOR_LOCK,
+                        lock_wait(),
                     )
                     .map_err(lock_failure)?;
                 self.replace(&planned.relative, &planned.bytes)?;
