@@ -94,7 +94,12 @@ use crate::{
 /// report's `snapshot`, cited or not, does too
 /// ([`Trigger::ChangedAfterReport`]): the report's account of the answers and
 /// the rivals no longer matches the case.
-pub const FRESHNESS_RULES_VERSION: u32 = 13;
+/// Version 14 (bn-123k) extends version 9's acknowledgment to a synopsis
+/// annotation: it summarizes the subject as it stood when written, so it
+/// acknowledges every cause accepted at or before it, an open objection
+/// included. A subject's dispute does not make its summary disputed: a cause
+/// that arrived after the synopsis makes it `needs_review`, never `disputed`.
+pub const FRESHNESS_RULES_VERSION: u32 = 14;
 
 /// Change-only fields naming what a record judges or predicts about: ending
 /// the named record does not make the judgment `needs_review`.
@@ -1594,7 +1599,10 @@ struct Node {
     read_at: u64,
     /// A Retrospective: an account of the case as it stood at `read_at`,
     /// which acknowledges every cause accepted by then (rules version 9).
+    /// A synopsis annotation is one too (rules version 14).
     account: bool,
+    /// A synopsis: what it still owes reads `needs_review` at worst.
+    synopsis: bool,
     lifecycle: Option<String>,
     inactive: bool,
     targets: BTreeSet<Id>,
@@ -1616,7 +1624,9 @@ impl Node {
         let mut inherit = Vec::new();
         let mut targets = BTreeSet::new();
         let read_at = record.header.acceptance_sequence;
-        let account = record.header.id.kind() == Kind::Retrospective;
+        let synopsis = record.header.id.kind() == Kind::Annotation
+            && record.body["role"] == crate::synopsis::SYNOPSIS_ROLE;
+        let account = synopsis || record.header.id.kind() == Kind::Retrospective;
         let settled = settled_objection(record);
         match dependency_edges(record) {
             Ok(edges) => {
@@ -1704,6 +1714,7 @@ impl Node {
             reference: record.reference(),
             read_at,
             account,
+            synopsis,
             lifecycle: lifecycle(record),
             inactive: out_of_use(record)
                 || source_withdrawn(state, case, record)
@@ -1843,9 +1854,16 @@ fn resolve(
             );
         }
     }
-    let (acknowledged, reasons): (Vec<_>, Vec<_>) = reasons.into_values().partition(|reason| {
+    let (acknowledged, mut reasons): (Vec<_>, Vec<_>) = reasons.into_values().partition(|reason| {
         reason.acknowledged_at(node.read_at) || (node.account && reason.accepted_by(node.read_at))
     });
+    if node.synopsis {
+        // A dispute that arrived after the synopsis asks for a new reading
+        // of it; the synopsis itself is not disputed (rules version 14).
+        for reason in &mut reasons {
+            reason.freshness = reason.freshness.min(Freshness::NeedsReview);
+        }
+    }
     RecordFreshness {
         record: node.reference,
         lifecycle: node.lifecycle.clone(),

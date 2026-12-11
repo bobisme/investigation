@@ -248,3 +248,88 @@ fn a_review_of_an_earlier_round_leaves_the_overview() {
             .any(|reference| reference.id == f.conclusion.id)
     );
 }
+
+/// A synopsis of the conclusion, bound to its current revision.
+fn synopsis(case: &mut Case, f: &Fixture) -> RevisionRef {
+    let subject = case.current(f.conclusion);
+    case.one(
+        "annotation.add",
+        json!({
+            "subject_refs":[subject],"role":"synopsis",
+            "content":{"kind":"text","text":"The managed queue met the limit."}
+        }),
+    )
+}
+
+fn open_objection(case: &mut Case, f: &Fixture) -> RevisionRef {
+    let subject = case.current(f.conclusion);
+    case.one(
+        "objection.raise",
+        json!({
+            "subject_ref":subject,"statement":"One benchmark is thin.","scope":"The conclusion.",
+            "severity":"critical","evidence_refs":{"state":"unknown"}
+        }),
+    )
+}
+
+#[test]
+fn a_synopsis_written_after_an_objection_is_current() {
+    let mut case = Case::new();
+    let f = case.fixture();
+    let objection = open_objection(&mut case, &f);
+    let written = synopsis(&mut case, &f);
+    // The subject stays disputed; the synopsis was written knowing it.
+    assert_eq!(case.freshness(f.conclusion).freshness, Freshness::Disputed);
+    let result = case.freshness(written);
+    assert_eq!(result.freshness, Freshness::Current, "{result:#?}");
+    assert!(
+        result
+            .acknowledged
+            .iter()
+            .any(|reason| reason.cause == objection),
+        "{result:#?}"
+    );
+    // A change after the synopsis is new to it.
+    let corrected = changed_observation(&mut case, &f, "24");
+    let result = case.freshness(written);
+    assert_eq!(result.freshness, Freshness::NeedsReview, "{result:#?}");
+    assert!(
+        result
+            .reasons
+            .iter()
+            .all(|reason| reason.cause == corrected),
+        "{result:#?}"
+    );
+}
+
+#[test]
+fn a_synopsis_written_before_an_objection_needs_review_not_disputed() {
+    let mut case = Case::new();
+    let f = case.fixture();
+    let written = synopsis(&mut case, &f);
+    current(&case, written);
+    let objection = open_objection(&mut case, &f);
+    assert_eq!(case.freshness(f.conclusion).freshness, Freshness::Disputed);
+    let result = case.freshness(written);
+    assert_eq!(result.freshness, Freshness::NeedsReview, "{result:#?}");
+    assert!(
+        result
+            .reasons
+            .iter()
+            .any(|reason| reason.cause == objection),
+        "{result:#?}"
+    );
+}
+
+#[test]
+fn a_note_annotation_still_inherits_what_it_was_written_after() {
+    let mut case = Case::new();
+    let f = case.fixture();
+    open_objection(&mut case, &f);
+    let subject = case.current(f.conclusion);
+    let note = case.one(
+        "annotation.add",
+        json!({"subject_refs":[subject],"content":{"kind":"text","text":"Context."}}),
+    );
+    assert_eq!(case.freshness(note).freshness, Freshness::Disputed);
+}

@@ -1946,13 +1946,14 @@ mod tests {
         )));
         assert!(answer.contains(&format!("- Contradiction: {DISPUTED} Objections: [[")));
 
-        // The dispute makes the synopsis stale: it is not quoted.
+        // The synopsis was written after the objection (rules version 14,
+        // bn-123k): the dispute is not staleness, so it is quoted.
         assert!(
-            answer.contains("- Summary: `summary_stale`: the newest authored synopsis [["),
+            answer.contains("- Summary: `summary_current`: the authored synopsis [["),
             "{answer}"
         );
-        assert!(answer.contains("  - `disputed` because of `critical_objection` at [["));
-        assert!(!answer.contains("[!quote]"));
+        assert!(!answer.contains("because of `critical_objection`"));
+        assert!(answer.contains("[!quote] Authored synopsis (editorial, not evidence)"));
 
         // The case's own review is shown with its freshness.
         let reviews = section(&note, "Reviews and retrospectives");

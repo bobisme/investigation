@@ -287,7 +287,8 @@ fn a_real_synopsis_is_editorial_in_search_and_turns_stale_after_a_source_withdra
     assert!(!briefed.to_string().contains("exhaustion"));
 
     // A new synopsis replaces the old one; history keeps both. The subject
-    // still needs review, so the new synopsis cannot read as current either.
+    // still needs review, but the new synopsis was written after the
+    // withdrawal it summarizes, so it reads current (rules version 14).
     let newer = created(&record(
         "annotation.add",
         synopsis_payload(1, "The stall is unexplained after the trace was withdrawn."),
@@ -296,7 +297,7 @@ fn a_real_synopsis_is_editorial_in_search_and_turns_stale_after_a_source_withdra
     let full = show(&conclusion, "full");
     let block = &full["authored_synopsis"];
     assert_eq!(block["latest"]["annotation_ref"], exact(&newer, 1));
-    assert_eq!(block["state"], "stale");
+    assert_eq!(block["state"], "current");
     assert_eq!(block["history"][0]["annotation_ref"], exact(&synopsis, 1));
     assert_eq!(block["history"][0]["state"], "replaced");
     assert_eq!(block["history"][0]["replaced_by"], exact(&newer, 1));

@@ -123,7 +123,10 @@ use crate::{
 /// review or objection of a report links to it.
 /// v39 (bn-26ba): no new layout; the Overview's "next ranks first" names
 /// the step that reopens a closed case whose answer needs review.
-pub const RENDERER_VERSION: &str = "inv.vault-renderer.v39";
+/// v40 (bn-123k): no new layout; freshness rules version 14 lets a synopsis
+/// acknowledge the causes accepted at or before it, so a synopsis written
+/// after its subject's objection or change reads current in case notes.
+pub const RENDERER_VERSION: &str = "inv.vault-renderer.v40";
 
 const MAX_PATH_BYTES: usize = 1024;
 const MAX_COMPONENT_BYTES: usize = 255;
