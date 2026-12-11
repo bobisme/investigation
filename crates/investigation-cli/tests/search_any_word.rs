@@ -372,7 +372,7 @@ fn no_word_in_the_thread_keeps_todays_output() {
     let out = fixture.text(&["zebra", "giraffe", "--under", &question]);
     assert!(
         out.starts_with(&format!(
-            "0 of 0 matching record(s), 0 source hit(s); restricted material excluded under {question}"
+            "0 of 0 matching record(s), 0 source hit(s); restricted material excluded; under {question}"
         )) && !out.contains("ranked by any word"),
         "{out}"
     );

@@ -293,6 +293,80 @@ fn an_objection_round_validates_on_the_one_review_that_answers_it() {
     assert_current(cwd, "validation on the answering review");
 }
 
+/// bn-32cp: `--examined OBJ` is refused with the flag that answers an
+/// objection and the repaired command; nothing is written.
+#[test]
+fn examining_an_objection_is_refused_with_the_answers_flag() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    pool_case(cwd);
+    text(cwd, &["conclusion", "request-review", "@c1"]);
+    let objecting = created(&review(cwd, "objects", "Read pool.log", &[]));
+    let raised = created(&json_as(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "raise",
+            "@c1",
+            "The log shows one job, not the whole pool",
+            "--scope",
+            "Statement",
+            "--severity",
+            "material",
+            "--would-settle",
+            "A second reading of the record.",
+            "--review",
+            &objecting,
+        ],
+    ));
+    let args = [
+        "--workspace",
+        "casework",
+        "--actor",
+        REVIEWER,
+        "--format",
+        "json",
+        "review",
+        "submit",
+        "@c1",
+        "--verdict",
+        "supports",
+        "--method",
+        "Re-read the log",
+        "--isolation",
+        "fresh_context_unblinded",
+        "--examined",
+        &raised,
+    ];
+    let (code, stdout, stderr) = run(cwd, &args, None);
+    assert_ne!(code, 0, "{stdout}{stderr}");
+    let out = format!("{stdout}{stderr}");
+    assert!(
+        out.contains(&format!(
+            "{raised} is an objection. --examined takes observation"
+        )),
+        "{out}"
+    );
+    assert!(
+        out.contains(&format!("To answer an objection, pass --answers {raised}")),
+        "{out}"
+    );
+    let argv = serde_json::from_str::<Value>(&stdout).unwrap()["error"]["repair"]["argv"].clone();
+    let argv: Vec<&str> = argv
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|word| word.as_str().unwrap())
+        .collect();
+    assert!(
+        argv.windows(2)
+            .any(|pair| pair == ["--answers", raised.as_str()]),
+        "{argv:?}"
+    );
+    assert!(!argv.contains(&"--examined"), "{argv:?}");
+}
+
 /// Genuine staleness: an objection raised after the answering review still
 /// disputes it, and validation refuses it.
 #[test]

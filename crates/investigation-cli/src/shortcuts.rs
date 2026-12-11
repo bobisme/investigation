@@ -2476,6 +2476,7 @@ pub(crate) fn build_operation_payload(
                 })
             }
             "review.submit" => {
+                examined_objection_refusal(&at, shortcut, store.workspace())?;
                 let mut review = review_submission(&at, &replay, shortcut)?;
                 let reviewer = reviewer.as_ref().ok_or_else(|| {
                     Failure::new(
@@ -3101,6 +3102,63 @@ fn question_resolution(
         "answer": answer,
         "evidence_refs": evidence,
     }))
+}
+
+/// `review submit --examined OBJ` (bn-32cp): an objection is not material a
+/// review examines; the review answers it. Refused with the flag that does
+/// that and the command repaired: each objection moves from --examined to
+/// --answers. Core review validation stays as it is.
+fn examined_objection_refusal(
+    at: &Refs,
+    shortcut: &ParsedShortcut,
+    workspace: &investigation_store::Workspace,
+) -> Result<(), Failure> {
+    let subject = at.one("subject", None)?["id"]
+        .as_str()
+        .unwrap_or("SUBJECT_ID")
+        .to_owned();
+    let given = shortcut.lists.get("examined").cloned().unwrap_or_default();
+    let is_objection = |selector: &String| {
+        !selector.starts_with('@')
+            && resolve_any_subject(selector, at.state).is_ok_and(|id| id.kind() == Kind::Objection)
+    };
+    let Some(first) = given.iter().find(|selector| is_objection(selector)) else {
+        return Ok(());
+    };
+    let mut argv = vec![
+        investigation_core::PROGRAM_NAME.to_owned(),
+        "--case".to_owned(),
+        at.case.to_string(),
+        "review".to_owned(),
+        "submit".to_owned(),
+        subject,
+    ];
+    for flag in ["verdict", "method", "isolation"] {
+        if let Some(text) = shortcut.values.get(flag) {
+            argv.extend([format!("--{flag}"), text.clone()]);
+        }
+    }
+    let kept = given.iter().filter(|selector| !is_objection(selector));
+    for selector in kept {
+        argv.extend(["--examined".to_owned(), selector.clone()]);
+    }
+    let answered = shortcut.lists.get("answers").into_iter().flatten();
+    let moved = given.iter().filter(|selector| is_objection(selector));
+    for selector in answered.chain(moved) {
+        argv.extend(["--answers".to_owned(), selector.clone()]);
+    }
+    crate::scope_argv(workspace, &mut argv);
+    Err(Failure::new(
+        ErrorCode::InvalidInput,
+        format!(
+            "{first} is an objection. --examined takes observation, assessment, artifact, \
+             source, run, comparison, conclusion, hypothesis or option IDs. To answer an \
+             objection, pass --answers {first}: {}",
+            crate::display_argv(&argv)
+        ),
+    )
+    .at("--examined")
+    .with_argv(argv))
 }
 
 /// `review submit SUBJECT_ID`: the subject's current basis (as `show

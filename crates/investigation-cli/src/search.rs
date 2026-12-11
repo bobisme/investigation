@@ -924,6 +924,9 @@ fn render(value: &Value) -> String {
         )
     };
     if let Some(root) = value["under"]["root"].as_str() {
+        if !any_word {
+            text.push(';');
+        }
         text.push_str(&crate::scope::under_text(
             root,
             value["under"]["root_title"].as_str(),
