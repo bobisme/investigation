@@ -2940,3 +2940,204 @@ fn review_status_words_in_the_answer_warn_and_point_to_limits() {
         "{value}"
     );
 }
+
+// ---- the live viewer's Report screen (bn-25cg) -----------------------------
+
+/// `investigation web` on the case workspace, stopped when dropped.
+struct Viewer {
+    child: std::process::Child,
+    port: u16,
+    cookie: String,
+}
+
+impl Viewer {
+    fn start(cwd: &Path) -> Self {
+        let (mut viewer, token) = Self::spawn(cwd);
+        let (status, head, _) = viewer.fetch(&format!("/?token={token}"));
+        assert_eq!(status, 303, "{head}");
+        viewer.cookie = head
+            .lines()
+            .find_map(|line| {
+                line.to_ascii_lowercase()
+                    .starts_with("set-cookie:")
+                    .then(|| line.split_once(':').unwrap().1.trim().to_owned())
+            })
+            .unwrap()
+            .split(';')
+            .next()
+            .unwrap()
+            .to_owned();
+        viewer
+    }
+
+    /// The server, with its one-time token still unspent.
+    fn spawn(cwd: &Path) -> (Self, String) {
+        use std::io::BufRead as _;
+        let mut child = Command::new(env!("CARGO_BIN_EXE_investigation"))
+            .env_remove("AGENT")
+            .env_remove("INVESTIGATION_SESSION")
+            .arg("--workspace")
+            .arg(cwd.join("casework"))
+            .args(["web", "--no-open", "--format", "json"])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .unwrap();
+        let mut line = String::new();
+        std::io::BufReader::new(child.stdout.take().unwrap())
+            .read_line(&mut line)
+            .unwrap();
+        let start: Value = serde_json::from_str(&line).unwrap();
+        let token = start["url"]
+            .as_str()
+            .unwrap()
+            .split_once("token=")
+            .unwrap()
+            .1
+            .to_owned();
+        let port = u16::try_from(start["port"].as_u64().unwrap()).unwrap();
+        (
+            Self {
+                child,
+                port,
+                cookie: String::new(),
+            },
+            token,
+        )
+    }
+
+    /// One GET: the status, the head and the body bytes.
+    fn fetch(&self, path: &str) -> (u16, String, Vec<u8>) {
+        use std::io::{Read as _, Write as _};
+        let mut stream = std::net::TcpStream::connect(("127.0.0.1", self.port)).unwrap();
+        let cookie = if self.cookie.is_empty() {
+            String::new()
+        } else {
+            format!("Cookie: {}\r\n", self.cookie)
+        };
+        write!(
+            stream,
+            "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n{cookie}Connection: close\r\n\r\n",
+            self.port
+        )
+        .unwrap();
+        let mut bytes = Vec::new();
+        stream.read_to_end(&mut bytes).unwrap();
+        let end = bytes.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+        let head = String::from_utf8_lossy(&bytes[..end]).into_owned();
+        let status = head.split(' ').nth(1).unwrap().parse().unwrap();
+        (status, head, bytes[end + 4..].to_vec())
+    }
+
+    /// The case's `view.json` report object, once `until` accepts it.
+    fn report_until(&self, case: &str, until: impl Fn(&Value) -> bool) -> Value {
+        for _ in 0..100 {
+            let (status, _, body) = self.fetch(&format!("/case/{case}/view.json"));
+            assert_eq!(status, 200);
+            let view: Value = serde_json::from_slice(&body).unwrap();
+            if until(&view["report"]) {
+                return view["report"].clone();
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        panic!("the report never reached the viewer");
+    }
+}
+
+impl Drop for Viewer {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// Before a submit the Report screen says there is none and what is lacking; the
+/// submit reaches the open viewer without a reload; the screen then carries the
+/// check line, the status, the cited records as links to their screens and the
+/// exact submitted bytes at `report.md`.
+#[test]
+fn the_viewer_shows_the_submitted_report_and_says_so_when_there_is_none() {
+    let (temp, ids) = pkg_cost_case_without_clashes();
+    let cwd = temp.path();
+    let case = ids["case-2tz"].clone();
+    let viewer = Viewer::start(cwd);
+
+    let none = viewer.report_until(&case, |report| report["present"] == false);
+    assert_eq!(none["audience"], "internal", "{none}");
+    assert!(none.get("html").is_none(), "{none}");
+    let (status, _, _) = viewer.fetch(&format!("/case/{case}/report.md"));
+    assert_eq!(status, 404);
+
+    write_sample(cwd, "pkg-cost.md", &ids);
+    let (code, stdout, stderr) = submit(cwd, "pkg-cost.md", &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let report_id = stdout
+        .split_whitespace()
+        .find(|word| word.starts_with("rpt-"))
+        .unwrap()
+        .to_owned();
+
+    let report = viewer.report_until(&case, |report| report["present"] == true);
+    assert_eq!(report["id"], report_id.as_str(), "{report}");
+    assert_eq!(report["stance"], "final", "{report}");
+    let check = report["check"].as_str().unwrap();
+    assert!(
+        check.starts_with("Report checked at snapshot ") && check.ends_with("(pass, 4 warnings)"),
+        "{check}"
+    );
+    assert_eq!(report["warnings"].as_array().unwrap().len(), 4, "{report}");
+    let html = report["html"].as_str().unwrap();
+    let cited: Vec<String> = show(cwd, &report_id)["record"]["body"]["cited_refs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|reference| reference["id"].as_str().unwrap().to_owned())
+        .collect();
+    assert!(cited.len() > 5, "{cited:?}");
+    for id in &cited {
+        assert!(
+            html.contains(&format!("<a href=\"#{id}\"><code>{id}</code></a>")),
+            "{id} is not a link to its screen"
+        );
+    }
+    // The exact submitted bytes.
+    let (status, head, body) = viewer.fetch(&format!("/case/{case}/report.md"));
+    assert_eq!(status, 200, "{head}");
+    assert!(
+        head.to_ascii_lowercase()
+            .contains("content-type: text/markdown"),
+        "{head}"
+    );
+    assert_eq!(body, std::fs::read(cwd.join("pkg-cost.md")).unwrap());
+    // The page is the viewer's own: its script loads from itself only.
+    let (_, _, app) = viewer.fetch("/app.js");
+    assert!(String::from_utf8(app).unwrap().contains("report.md"));
+}
+
+/// Report text is untrusted: markup in it reaches the viewer as text.
+#[test]
+fn a_report_with_script_and_markup_renders_inert_in_the_viewer() {
+    let (temp, ids) = pkg_cost_case_without_clashes();
+    let cwd = temp.path();
+    let case = ids["case-2tz"].clone();
+    write_sample(cwd, "pkg-cost.md", &ids);
+    let mut text = std::fs::read_to_string(cwd.join("pkg-cost.md")).unwrap();
+    text.push_str(
+        "\n<script>alert(1)</script>\n\n<img src=x onerror=alert(2)> [bad](javascript:alert(3))\n",
+    );
+    std::fs::write(cwd.join("pkg-cost.md"), &text).unwrap();
+    let (code, stdout, stderr) = submit(cwd, "pkg-cost.md", &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let viewer = Viewer::start(cwd);
+    let report = viewer.report_until(&case, |report| report["present"] == true);
+    let html = report["html"].as_str().unwrap();
+    assert!(
+        html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"),
+        "{html}"
+    );
+    for live in ["<script", "<img", "javascript:", "onerror=alert(2)>"] {
+        assert!(!html.contains(live), "{live} reached the page: {html}");
+    }
+    let (_, _, raw) = viewer.fetch(&format!("/case/{case}/report.md"));
+    assert_eq!(raw, text.as_bytes());
+}

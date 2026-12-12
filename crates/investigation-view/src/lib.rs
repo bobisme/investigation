@@ -74,6 +74,12 @@ pub struct Reads {
     /// `source read ARTIFACT --lines 1:10` of each CSV source cited.
     #[serde(default)]
     pub csv_headers: BTreeMap<String, Value>,
+    /// The case's written report for the viewer's audience, ready to show
+    /// (bn-25cg): `{"present": true, ...}` with its check line, standing,
+    /// warnings and rendered HTML, or `{"present": false, ...}` with what
+    /// the case still lacks. Null when the caller reads no report.
+    #[serde(default)]
+    pub report: Value,
 }
 
 /// How commands on the page name the workspace.
@@ -97,6 +103,9 @@ pub struct CaseView {
     pub sections: Value,
     /// The three-group summary.
     pub summary: Value,
+    /// The written report screen's data, passed through from the reads.
+    #[serde(default, skip_serializing_if = "Value::is_null")]
+    pub report: Value,
 }
 
 /// The view of one case, from its verified reads.
@@ -128,6 +137,7 @@ pub fn build(reads: &Reads, options: &Options) -> CaseView {
         records: std::mem::take(&mut model.records),
         sections,
         summary,
+        report: reads.report.clone(),
     }
 }
 

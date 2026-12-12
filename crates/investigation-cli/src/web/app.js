@@ -492,6 +492,52 @@
       h('details', { 'class': 'more' }, [h('summary', { text: 'Read commands that print the same records' }), h('ol', { 'class': 'commands' }, M.commands.map(function (c) { return h('li', null, h('code', { text: c })); }))])]);
   }
 
+  // ---- the written report (bn-25cg) ----------------------------------------
+  // The report is the agent-written, checked one (ADR 0035). Its HTML comes from the export's own
+  // renderer on the server, which escapes everything it was given; a record ID in it links to
+  // that record's screen. The exact submitted bytes are at report.md.
+  function reportView() {
+    var P = D.report || {};
+    var v = h('section', { 'class': 'view report' });
+    add(v, h('p', { 'class': 'kicker', text: 'Report' }));
+    if (!P.present) {
+      add(v, [h('h2', { tabindex: '-1', text: 'No report has been submitted yet' }),
+        h('p', { 'class': 'intro', text: 'This case has no submitted report for the ' + (P.audience || 'internal') + ' audience. ' +
+          'The report a person reads is written by the agent, checked with report check, and submitted with report submit.' })]);
+      if (P.reason) add(v, h('p', { text: P.reason }));
+      if (P.steps && P.steps.length) {
+        add(v, h('div', { 'class': 'group' }, [h('h3', { text: 'What the case still lacks for a final report' }),
+          h('ol', null, P.steps.map(function (st) { return h('li', { text: st.summary }); }))]));
+      } else if (P.lead === 'no_answer') {
+        add(v, h('p', { 'class': 'secondary', text: 'No answer is recorded yet, so there is nothing to write up.' }));
+      }
+      add(v, h('p', { 'class': 'secondary', text: 'To start one, run the outline command and write each slot in your own words:' }));
+      add(v, copyLine(null, 'investigation report draft'));
+      return v;
+    }
+    var final = P.stance === 'final';
+    add(v, h('div', { 'class': 'banner-box', 'data-needs-review': P.needs_review ? 'yes' : 'no' }, [
+      h('p', null, [h('strong', { text: (final ? 'Final' : 'Draft') + '. ' }), P.check + '. ' + (P.needs_review ? 'Needs review: the case changed after it was checked. ' : '')]),
+      h('p', { 'class': 'secondary' }, [P.summary + '. Record ', h('code', { text: P.id }), ' revision ' + P.revision + ', digest ', h('code', { text: P.digest || '' }), '. ']),
+      P.needs_review && P.reasons && P.reasons.length ? h('ul', null, P.reasons.map(function (r) { return h('li', { text: r }); })) : null,
+      h('p', { 'class': 'actions' }, [
+        h('button', { type: 'button', 'class': 'copy-md', text: 'Copy as Markdown' }), ' ',
+        h('a', { href: 'report.md', text: 'Open the Markdown' }), ' ',
+        (P.warnings && P.warnings.length) ? h('a', { href: '#report-warnings', 'class': 'jump-warnings', text: 'The warnings' }) : null])]));
+    var art = h('article', { id: 'report-text' });
+    // Parsed inertly (DOMParser runs no script and loads nothing), then moved in.
+    var parsed = new DOMParser().parseFromString(P.html, 'text/html');
+    while (parsed.body.firstChild) art.appendChild(document.importNode(parsed.body.firstChild, true));
+    var first = art.querySelector('h2');
+    if (first) first.setAttribute('tabindex', '-1');
+    add(v, art);
+    if (P.warnings && P.warnings.length) {
+      add(v, h('section', { id: 'report-warnings', 'class': 'group' }, [h('h3', { text: 'Warnings of the check' }),
+        h('ul', null, P.warnings.map(function (w) { return h('li', { text: (w.line ? 'line ' + w.line + ': ' : '') + (w.warning || '') }); }))]));
+    }
+    return v;
+  }
+
   // ---- shell and routing -------------------------------------------------
   var SIDEBAR = ['summary', 'conclusions', 'explanations', 'tests', 'evidence', 'synopses', 'reviews', 'retrospectives', 'gaps', 'sources'];
   var view = h('main', { id: 'view' });
@@ -620,11 +666,12 @@
   add(app, h('header', { 'class': 'top' }, [h('p', { 'class': 'kicker', text: 'Case viewer · read only' }), h('h1', null, titleLink), liveBox, searchBox]));
   add(app, [banner, announcer]);
   function sideList() {
-    return h('ul', null, SIDEBAR.map(function (n) {
+    var reportItem = h('li', null, h('a', { href: '#report', 'data-section': 'report' }, [h('span', { text: 'Report' }), D.report && D.report.present ? h('span', { 'class': 'n', text: D.report.stance === 'final' ? 'final' : 'draft' }) : null]));
+    return h('ul', null, [reportItem].concat(SIDEBAR.map(function (n) {
       var label = n === 'summary' ? 'Summary' : S[n].name;
       var count = n !== 'summary' && S[n].count !== undefined ? String(S[n].count) : '';
       return h('li', null, h('a', { href: '#' + n, 'data-section': n }, [h('span', { text: label }), count ? h('span', { 'class': 'n', text: count }) : null]));
-    }).concat([h('li', { 'class': 'minor' }, h('a', { href: '#key', 'data-section': 'key', text: 'Status key' })),
+    })).concat([h('li', { 'class': 'minor' }, h('a', { href: '#key', 'data-section': 'key', text: 'Status key' })),
       h('li', { 'class': 'minor' }, h('a', { href: '#about', 'data-section': 'about', text: 'About' }))]));
   }
   {
@@ -637,9 +684,10 @@
   function render(initial) {
     hideTip();
     if (query) { showSearch(); return; }
-    var name = decodeURIComponent(location.hash.replace(/^#/, '')) || 'summary';
+    var name = decodeURIComponent(location.hash.replace(/^#/, '')) || (D.report && D.report.present ? 'report' : 'summary');
     var node, title, section;
-    if (R[name]) { node = recordView(name); title = R[name].short; section = R[name].section; }
+    if (name === 'report') { node = reportView(); title = 'Report'; section = 'report'; }
+    else if (R[name]) { node = recordView(name); title = R[name].short; section = R[name].section; }
     else if (S[name]) { node = sectionView(name); title = S[name].name; section = name; }
     else if (name === 'key') { node = keyView(); title = 'Status key'; section = 'key'; }
     else if (name === 'about') { node = aboutView(); title = 'About'; section = 'about'; }
@@ -668,6 +716,18 @@
     if (hop) { clearSearch(); if (hop.getAttribute('href') === location.hash) render(false); return; }
     var back = ev.target.closest('button.back');
     if (back) { if (navCount > 0) { navCount -= 2; history.back(); } else { location.hash = 'summary'; } return; }
+    var md = ev.target.closest('button.copy-md');
+    if (md) {
+      var say = function (word) { md.textContent = word; setTimeout(function () { md.textContent = 'Copy as Markdown'; }, 1500); };
+      fetch('report.md', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); }).then(function (text) {
+        var viaFallback = function () {
+          var a = document.createElement('textarea'); a.value = text; document.body.appendChild(a); a.select();
+          try { document.execCommand('copy'); say('Copied'); } catch (e) { say('Copy failed'); } a.remove();
+        };
+        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { say('Copied'); }, viaFallback); else viaFallback();
+      }, function () { say('Copy failed'); });
+      return;
+    }
     var b = ev.target.closest('button.copy');
     if (!b) return;
     var t = b.getAttribute('data-copy');
@@ -772,6 +832,7 @@
   function apply(got) {
     var oldR = R, counts = sideCounts(), y = window.scrollY, opened = {};
     detailsKeys(function (d, k) { if (d.open) opened[k] = true; });
+    var oldReport = D.report && D.report.present ? D.report.id + '@' + D.report.revision : '';
     D = got.view; R = D.records; S = D.sections; M = D.meta;
     ST = {};
     D.status.forEach(function (s) { ST[s[0]] = s.slice(1); });
@@ -789,6 +850,12 @@
     });
     markFresh(fresh, counts);
     app.setAttribute('data-version', String(version));
+    var newReport = D.report && D.report.present ? D.report.id + '@' + D.report.revision : '';
+    if (newReport !== oldReport && newReport) {
+      var rl = side.querySelector('a[data-section="report"]');
+      if (rl) { rl.classList.add('fresh'); rl.setAttribute('data-fresh', 'changed'); }
+      announcer.textContent = (oldReport ? 'The report was replaced by a new revision.' : 'A report was submitted.');
+    }
     if (added || changed) announcer.textContent = 'Case updated: ' + (added ? added + ' new' : '') + (added && changed ? ', ' : '') + (changed ? changed + ' changed' : '') + '.';
   }
   function refetch() {

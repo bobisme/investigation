@@ -609,6 +609,7 @@ fn route(server: &Server, request: &Request) -> Response {
             match rest.split_once('/') {
                 Some((case, "")) => case_page(server, case),
                 Some((case, "view.json")) => case_view(server, case),
+                Some((case, "report.md")) => report_markdown(server, case),
                 None => Response::redirect(&format!("{path}/")),
                 Some(_) => Response::text(404, "There is no such page."),
             }
@@ -720,6 +721,23 @@ fn case_page(server: &Server, case: &str) -> Response {
                  <p class=\"secondary\">Reading the case…</p></div><script src=\"/app.js\"></script></body></html>\n",
         ),
         Ok(None) => Response::text(404, "This workspace has no such case."),
+        Err(failure) => Response::text(500, &failure.to_string()),
+    }
+}
+
+/// The case's written report, as the exact bytes submitted (bn-25cg), for
+/// the viewer's Copy as Markdown. Nothing else is read or written.
+fn report_markdown(server: &Server, case: &str) -> Response {
+    let found = known_case(server, case).and_then(|known| {
+        let Some(case) = known else { return Ok(None) };
+        let mut store = open_store(server)?;
+        let replay = store.case(case)?;
+        Ok(shown_report(&replay.state, case)
+            .map(|record| record.body["text"].as_str().unwrap_or_default().to_owned()))
+    });
+    match found {
+        Ok(Some(text)) => Response::new(200, "text/markdown; charset=utf-8", text),
+        Ok(None) => Response::text(404, "This case has no submitted report."),
         Err(failure) => Response::text(500, &failure.to_string()),
     }
 }
@@ -957,6 +975,7 @@ pub(crate) fn gather(root: &std::path::Path, case: Id) -> Result<Reads, Failure>
     })
     .collect();
     commands.push(json!({"argv": ["--workspace", root, "--read-only", "source", "read", "ARTIFACT", "--selector-file", "SELECTOR.json"]}));
+    let report = report_data(&replay.state, case, &records, &next);
     Ok(Reads {
         meta: json!({
             "workspace": root,
@@ -974,6 +993,72 @@ pub(crate) fn gather(root: &std::path::Path, case: Id) -> Result<Reads, Failure>
         history,
         excerpts,
         csv_headers,
+        report,
+    })
+}
+
+/// The viewer's audience for the written report: the one `show` uses when
+/// no audience is named.
+const REPORT_LEVEL: investigation_core::header::ClassificationLevel =
+    investigation_core::header::ClassificationLevel::Internal;
+
+/// The case's current written report for the viewer's audience, when the
+/// audience may read its text.
+fn shown_report(
+    state: &investigation_core::state::State,
+    case: Id,
+) -> Option<&investigation_core::state::Record> {
+    let record = investigation_core::report_ops::current_report(state, case, REPORT_LEVEL)?;
+    Classifier::new(state)
+        .may_show(record, Field::Content, &AudiencePolicy::default())
+        .then_some(record)
+}
+
+/// What the Report screen shows (bn-25cg): the latest submitted report,
+/// rendered by the export's renderer, with its check line, standing and
+/// warnings; or, with none, what `next` says the case still lacks.
+fn report_data(
+    state: &investigation_core::state::State,
+    case: Id,
+    records: &BTreeMap<String, Value>,
+    next: &Value,
+) -> Value {
+    use investigation_render::export::web::{check_line, viewer_report_html};
+    let Some(record) = shown_report(state, case) else {
+        let steps: Vec<Value> = next["finishing"]["steps"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|step| json!({"position": step["position"], "summary": step["summary"]}))
+            .collect();
+        return json!({
+            "present": false,
+            "audience": "internal",
+            "lead": next["finishing"]["status"],
+            "reason": next["report_step"]["reason"],
+            "steps": steps,
+        });
+    };
+    let body = &record.body;
+    let shown: std::collections::BTreeSet<Id> =
+        records.keys().filter_map(|id| id.parse().ok()).collect();
+    let freshness =
+        investigation_core::freshness::FreshnessIndex::build(state, case).assess(state, record);
+    json!({
+        "present": true,
+        "id": record.header.id.to_string(),
+        "revision": record.header.revision.0,
+        "stance": body["stance"],
+        "audience": body["audience"],
+        "snapshot": body["snapshot"],
+        "digest": body["digest"],
+        "check": check_line(body, true).trim_end().trim_end_matches('.'),
+        "summary": investigation_core::report_ops::plain_summary(body),
+        "warnings": body["warnings"],
+        "freshness": freshness.label(),
+        "needs_review": freshness.needs_review(),
+        "reasons": freshness.reasons.iter().map(|reason| reason.describe()).collect::<Vec<_>>(),
+        "html": viewer_report_html(body["text"].as_str().unwrap_or_default(), &shown, 1),
     })
 }
 

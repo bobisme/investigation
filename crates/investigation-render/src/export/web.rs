@@ -693,23 +693,7 @@ fn report_block(input: &ExportInput<'_>, site: &Site<'_>, record: &Record) -> St
     let id = record.header.id;
     let warnings: Vec<&serde_json::Value> =
         body["warnings"].as_array().into_iter().flatten().collect();
-    let mut banner = if input.remapped() {
-        "Report checked".to_owned()
-    } else {
-        format!(
-            "Report checked at snapshot {}",
-            body["snapshot"].as_u64().unwrap_or_default()
-        )
-    };
-    let _ = write!(
-        banner,
-        " ({}). ",
-        match warnings.len() {
-            0 => "pass".to_owned(),
-            1 => "pass, 1 warning".to_owned(),
-            n => format!("pass, {n} warnings"),
-        }
-    );
+    let banner = check_line(body, !input.remapped());
     let mut html = format!(
         "<section id=\"report-banner\" class=\"banner\">\n<p>{}",
         escape(&banner)
@@ -758,6 +742,65 @@ fn report_block(input: &ExportInput<'_>, site: &Site<'_>, record: &Record) -> St
         html.push_str("</ul>\n</section>\n");
     }
     html
+}
+
+/// What the check said of a submitted report: "Report checked at snapshot 12
+/// (pass, 4 warnings). " A remapped export names no snapshot. The bundle's
+/// banner and the live viewer's Report screen say it the same way.
+pub fn check_line(body: &serde_json::Value, with_snapshot: bool) -> String {
+    let warnings = body["warnings"].as_array().map_or(0, Vec::len);
+    let mut line = if with_snapshot {
+        format!(
+            "Report checked at snapshot {}",
+            body["snapshot"].as_u64().unwrap_or_default()
+        )
+    } else {
+        "Report checked".to_owned()
+    };
+    let _ = write!(
+        line,
+        " ({}). ",
+        match warnings {
+            0 => "pass".to_owned(),
+            1 => "pass, 1 warning".to_owned(),
+            n => format!("pass, {n} warnings"),
+        }
+    );
+    line
+}
+
+/// Resolves the links of a written report inside the live viewer: a record
+/// the viewer shows is a link to its screen (`#ID`); an https address
+/// stays a link; nothing else resolves.
+struct ViewerLinks<'s> {
+    shown: &'s BTreeSet<Id>,
+}
+
+impl Links for ViewerLinks<'_> {
+    fn wiki(&self, _target: &str) -> Option<String> {
+        None
+    }
+
+    fn link(&self, destination: &str) -> Option<String> {
+        https(destination)
+    }
+
+    fn record(&self, code: &str) -> Option<String> {
+        let id: Id = code.trim().parse().ok()?;
+        self.shown.contains(&id).then(|| format!("#{id}"))
+    }
+
+    fn block(&self, _anchor: &str) -> Option<String> {
+        None
+    }
+}
+
+/// A written report's Markdown as inert HTML for the live viewer, by the
+/// same renderer as the web export's first page (bn-25cg). `shown` is the
+/// records the viewer has a screen for; `shift` moves the report's headings
+/// down so the page keeps one top heading.
+pub fn viewer_report_html(markdown: &str, shown: &BTreeSet<Id>, shift: usize) -> String {
+    render(markdown, &ViewerLinks { shown }, shift)
 }
 
 /// The report's standing in words: its freshness, its reviews and its open
@@ -860,4 +903,42 @@ fn page(title: &str, root: &str, body: &str) -> String {
         companion = super::case_report::FILE,
         manifest = super::MANIFEST_FILE,
     )
+}
+
+#[cfg(test)]
+mod viewer_tests {
+    use super::*;
+
+    #[test]
+    fn the_viewer_links_shown_records_and_keeps_markup_inert() {
+        let shown: BTreeSet<Id> = ["obs-abc".parse().unwrap()].into();
+        let html = viewer_report_html(
+            "# T\n\nSee `obs-abc` and `obs-xyz`.\n\n<script>alert(1)</script>\n\n[x](javascript:alert(1)) ![i](a.png) <img src=x onerror=alert(1)>\n",
+            &shown,
+            1,
+        );
+        assert!(
+            html.contains("<a href=\"#obs-abc\"><code>obs-abc</code></a>"),
+            "{html}"
+        );
+        assert!(!html.contains("href=\"#obs-xyz\""), "{html}");
+        assert!(!html.contains("<script"), "{html}");
+        assert!(!html.contains("<img"), "{html}");
+        assert!(!html.contains("javascript:"), "{html}");
+        assert!(html.contains("&lt;script&gt;"), "{html}");
+        assert!(html.contains("<h2>"), "{html}");
+    }
+
+    #[test]
+    fn the_check_line_matches_the_banner() {
+        let body = serde_json::json!({"snapshot": 12, "warnings": [{}, {}]});
+        assert_eq!(
+            check_line(&body, true),
+            "Report checked at snapshot 12 (pass, 2 warnings). "
+        );
+        assert_eq!(
+            check_line(&body, false),
+            "Report checked (pass, 2 warnings). "
+        );
+    }
 }

@@ -292,3 +292,11 @@ body.is-stale #view,body.is-stale nav.side{opacity:.5;filter:grayscale(1)}
 @keyframes fresh-tag-fade{0%,75%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:no-preference){.fresh{animation:fresh-fade 3.6s ease-out 1 both}.fresh-tag{animation:fresh-tag-fade 3.6s ease-in 1 both}}
 @media (prefers-reduced-motion:reduce){.fresh{background-color:var(--fresh);outline:1px solid var(--fresh-edge)}}
+.report .banner-box{border:1px solid var(--rule,currentColor);border-left-width:4px;padding:8px 14px;margin:0 0 18px}
+.report .banner-box[data-needs-review="yes"]{border-left-style:double}
+.report .actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.report #report-text{max-width:46rem;overflow-wrap:anywhere}
+.report #report-text pre{overflow-x:auto}
+.report #report-text table{border-collapse:collapse;display:block;overflow-x:auto}
+.report #report-text td,.report #report-text th{border:1px solid currentColor;padding:2px 6px}
+.report #report-text blockquote{border-left:3px solid currentColor;margin-left:0;padding-left:12px}

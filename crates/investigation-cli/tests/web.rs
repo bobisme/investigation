@@ -1181,7 +1181,9 @@ fn every_section_and_a_record_of_each_kind_renders_in_a_browser() {
     for scenario in ["debug", "choice"] {
         let (dir, workspace, case, server) = scenario_server(scenario);
         let view = server.get(&format!("/case/{case}/view.json")).json();
-        let mut routes: Vec<String> = ["summary", "key", "about"].map(str::to_owned).to_vec();
+        let mut routes: Vec<String> = ["summary", "key", "about", "report"]
+            .map(str::to_owned)
+            .to_vec();
         routes.extend(view["sections"].as_object().unwrap().keys().cloned());
         let mut kinds = std::collections::BTreeSet::new();
         for route in view["records"].as_object().unwrap().keys() {
