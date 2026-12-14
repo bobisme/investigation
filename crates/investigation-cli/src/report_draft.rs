@@ -97,6 +97,10 @@ data:
   After: obs-b
 ~~~
 
+If the draft suggests source: obs-ID, check the comparison against that
+observation. Keep the values, units and row names together. You can edit
+the title or discard the block.
+
 For retained CSV or TSV replace data and its rows with source: src-ID,
 x: LABEL_COLUMN and y: VALUE_COLUMN on separate lines. Or enter numbers
 in place of IDs and add unit: ms. Keep the evidence citations in prose.
@@ -251,6 +255,7 @@ fn suggested_chart(
         answer.body["support_refs"].as_array()?.iter().collect()
     };
     let mut readings = Vec::new();
+    let mut reported = Vec::new();
     for reference in refs {
         let r = serde_json::from_value::<RevisionRef>(reference.clone()).ok()?;
         if !causal && r.id.kind() != Kind::Observation {
@@ -265,7 +270,24 @@ fn suggested_chart(
                 return None;
             }
             readings.push(obs);
+        } else if obs.body["value"]["kind"] == "text" {
+            reported.push(r.id);
         }
+    }
+    if !measurement_flags::record_flags(state, answer)?
+        .flags
+        .is_empty()
+    {
+        return None;
+    }
+    if readings.is_empty() && !causal {
+        let spec = reported
+            .into_iter()
+            .take(12)
+            .find_map(|id| evidence.reported_comparison(id))?;
+        return Some(format!(
+            "\nOptional figure from reported values. Verify the workload, labels and scope before moving it. Keep the citation.\n~~~chart\n{spec}~~~\n"
+        ));
     }
     if !(2..=6).contains(&readings.len())
         || readings
@@ -274,9 +296,6 @@ fn suggested_chart(
             .collect::<BTreeSet<_>>()
             .len()
             != readings.len()
-        || !measurement_flags::record_flags(state, answer)?
-            .flags
-            .is_empty()
     {
         return None;
     }
@@ -753,7 +772,7 @@ pub(crate) fn run(
             case,
             submitted: None,
             visible: &|r| visible(r, Field::Identity) && visible(r, Field::Content),
-            text: &|_| None,
+            text: &|artifact| retained_text(store, Some(artifact)),
         };
         let disputed = blockers.iter().any(|b| match b {
             Blocker::NeedsReview(id) | Blocker::Objection { conclusion: id, .. } => {

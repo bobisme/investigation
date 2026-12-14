@@ -1,5 +1,7 @@
 //! The optional report chart language. One reader serves report check, the
 //! live report and the offline bundle. Authors supply data, never markup.
+mod reported;
+
 use super::markdown::{Links, escape};
 use investigation_core::{
     command::RevisionRef,
@@ -356,38 +358,51 @@ impl Chart {
         let mut refs = BTreeSet::new();
         let ev = || evidence.ok_or("chart evidence unavailable");
         let sequence = matches!(style, Style::Timeline | Style::Flow);
-        let (raw, series): (Data, Vec<String>) = if let Some(source) = source {
-            if sequence || !data.is_empty() || x.is_empty() {
-                return Err("a numeric table needs source, x and y instead of data");
+        let observation = source.filter(|id| id.kind() == Kind::Observation);
+        if let Some(obs) = observation {
+            let reported = ev()?
+                .reported(obs)
+                .ok_or("the reported comparison is unavailable or ambiguous")?;
+            if !x.is_empty() || !reported.matches(style, &unit, series, &data) {
+                return Err(
+                    "the rows, unit and layout must match the reported comparison in report draft",
+                );
             }
-            let (artifact, text) = ev()?.file(source)?;
-            refs.extend([source, artifact]);
-            table(&text, &x, y.ok_or("name the y column")?, series)?
-        } else {
-            if y.is_some() {
-                return Err("y requires a retained source");
-            }
-            let names = series
-                .map(|s| {
-                    s.split(',')
-                        .map(|n| label(n.trim()))
-                        .collect::<Result<Vec<_>>>()
-                })
-                .transpose()?
-                .unwrap_or_default();
-            let raw = data
-                .into_iter()
-                .map(|(k, s)| {
-                    let values = if sequence {
-                        vec![s]
-                    } else {
-                        s.split(',').map(|n| n.trim().to_owned()).collect()
-                    };
-                    (k, values)
-                })
-                .collect();
-            (raw, names)
-        };
+            refs.extend(reported.refs);
+        }
+        let (raw, series): (Data, Vec<String>) =
+            if let Some(source) = source.filter(|_| observation.is_none()) {
+                if sequence || !data.is_empty() || x.is_empty() {
+                    return Err("a numeric table needs source, x and y instead of data");
+                }
+                let (artifact, text) = ev()?.file(source)?;
+                refs.extend([source, artifact]);
+                table(&text, &x, y.ok_or("name the y column")?, series)?
+            } else {
+                if y.is_some() {
+                    return Err("y requires a retained source");
+                }
+                let names = series
+                    .map(|s| {
+                        s.split(',')
+                            .map(|n| label(n.trim()))
+                            .collect::<Result<Vec<_>>>()
+                    })
+                    .transpose()?
+                    .unwrap_or_default();
+                let raw = data
+                    .into_iter()
+                    .map(|(k, s)| {
+                        let values = if sequence {
+                            vec![s]
+                        } else {
+                            s.split(',').map(|n| n.trim().to_owned()).collect()
+                        };
+                        (k, values)
+                    })
+                    .collect();
+                (raw, names)
+            };
         if !(2..=MAX_ROWS).contains(&raw.len()) {
             return Err("supply 2–64 data rows");
         }
@@ -698,7 +713,12 @@ impl Chart {
             );
         }
         if let Some(id) = self.source {
-            meta.push(format!("From {}", link(id, links)));
+            let prefix = if id.kind() == Kind::Observation {
+                "Reported in"
+            } else {
+                "From"
+            };
+            meta.push(format!("{prefix} {}", link(id, links)));
         } else if !self.refs.is_empty() {
             meta.push("Recorded measurements".to_owned());
         } else if !matches!(self.style, Style::Timeline | Style::Flow) {

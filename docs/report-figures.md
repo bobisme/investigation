@@ -20,6 +20,54 @@ clear from single rows in one visible source, such as `Index | 22 ms`.
 The draft skips ambiguous or flagged comparisons. It never infers which
 direction is better. You can still write a figure by hand.
 
+## Reuse a comparison already in the evidence
+
+For an answer backed by text observations, the draft can offer an explicit
+before/after pair from a verified quote or a change stated in the observation,
+such as “Median lookup time fell from 27 to 15 ms.” A single pair gets bars.
+Several comparable rows get a heatmap. The caption links to the observation
+with “Reported in”. Treat the labels and interpretation as proposals.
+Check the scope and any differences between runs before keeping a figure.
+
+You can capture multiple benchmark rows with one observation. For example,
+attach this CSV as a source.
+
+```csv
+workload,before_ms,after_ms
+lookup,27,15
+write,4,6
+```
+
+Run `investigation observation add 'Lookup sped up and writes slowed' --source src-ID --lines 2-3`.
+Use the returned observation as support for the relevant conclusion.
+The draft can read the header and use only the cited rows.
+This records the passage as a single observation. Where individual readings
+need their own validity or are used in calculations, record measurements
+with `--value` and `--unit` in a batch instead.
+
+~~~chart
+title: Lookup improved but writes slowed
+source: obs-ID
+unit: ms
+type: heatmap
+series: Before, After
+data:
+  lookup: 27, 15
+  write: 4, 6
+~~~
+
+With `source: obs-ID`, keep the unit, layout, labels and values in the
+suggested order. You can change the title. The checker compares the rows
+with the reported comparison. It cannot verify the observation's accuracy
+or the meaning of the title. The viewer withholds the plot if the evidence
+changes or becomes unavailable.
+
+Suggestions use a bounded set of formats. Examples include `before=27 ms after=15 ms`,
+`Lookup: 27 → 15 ms` and three-column CSV, TSV or pipe tables with explicitly
+labeled before and after columns. The unit may be in the header or in both cells.
+The draft considers up to 12 supporting text observations, 16 KiB of quoted text
+per observation and six pairs per figure. A bare “vs” does not establish order.
+
 ## Compare existing measurements
 
 Replace the IDs with active, valid measured observations in this case.

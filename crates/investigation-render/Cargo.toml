@@ -17,6 +17,8 @@ investigation-view.workspace = true
 # The web export (bn-3jki) parses report and note Markdown and writes every
 # event itself, escaped; no `html` feature, so no raw-HTML writer is linked.
 pulldown-cmark = { version = "=0.13.6", default-features = false }
+# Bounded, literal benchmark formats in cited observations.
+regex = { version = "=1.13.2", default-features = false, features = ["std", "perf", "unicode-case"] }
 rustix = { version = "=1.1.6", features = ["fs"] }
 schemars = "=1.2.3"
 serde = { version = "=1.0.228", features = ["derive"] }

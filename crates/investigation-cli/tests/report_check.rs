@@ -3271,10 +3271,19 @@ fn chart_report_checks_sources_and_renders_in_viewer_and_offline() {
             .as_str()
             .unwrap()
             .to_owned();
+        std::fs::write(
+            cwd.join("latency.csv"),
+            "workload,before_ms,after_ms\nlookup,27,15\n",
+        )
+        .unwrap();
+        let csv = json_as(cwd, ACTOR, &["source", "add", "latency.csv"])["items"][0]["source_id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
         readings = batch(
             cwd,
             &format!(
-                "whole: observation add 'Whole reads' --source {src} --lines 2 --value 87 --unit reads --validity valid\nshort: observation add 'Short reads' --source {src} --lines 3 --value 20 --unit reads --validity valid\n"
+                "latency: observation add 'Lookup timing' --source {csv} --lines 2\nwhole: observation add 'Whole reads' --source {src} --lines 2 --value 87 --unit reads --validity valid\nshort: observation add 'Short reads' --source {src} --lines 3 --value 20 --unit reads --validity valid\n"
             ),
         );
     });
@@ -3291,6 +3300,7 @@ fn chart_report_checks_sources_and_renders_in_viewer_and_offline() {
     };
     let whole = &readings["whole"];
     let short = &readings["short"];
+    let latency = &readings["latency"];
     for bad in [
         format!("title: Reads\nunit: ms\ndata:\n  Whole: {whole}\n  Short: {short}"),
         format!("title: Reads\nsource: {src}\nx: View\ny: Missing"),
@@ -3308,7 +3318,7 @@ fn chart_report_checks_sources_and_renders_in_viewer_and_offline() {
         );
     }
     write(&format!(
-        "~~~chart\ntitle: Views read by agents\nsource: {src}\nx: View\ny: Reads\nunit: reads\n~~~\n\n~~~chart\ntitle: Reading <script>\nWhole: {whole}\nShort: {short}\n~~~"
+        "~~~chart\ntitle: Views read by agents\nsource: {src}\nx: View\ny: Reads\nunit: reads\n~~~\n\n~~~chart\ntitle: Reading <script>\nWhole: {whole}\nShort: {short}\n~~~\n\n~~~chart\ntitle: Lookup time\nsource: {latency}\nunit: ms\ndata:\n  Before: 27\n  After: 15\n~~~"
     ));
     let (code, out, err) = submit(cwd, name, &[]);
     assert_eq!(code, 0, "{out} {err}");
@@ -3332,12 +3342,14 @@ fn chart_report_checks_sources_and_renders_in_viewer_and_offline() {
     for html in [live, export.as_str()] {
         assert_eq!(
             html.matches("<figure class=\"ig-figure\">").count(),
-            2,
+            3,
             "{html}"
         );
         assert!(html.contains("Reading &lt;script&gt;") && !html.contains("<script>"));
         assert!(html.contains(&format!("#{whole}\"")) && html.contains(&format!("#{src}\"")));
         assert!(html.contains(">87</strong>") && html.contains(">20</strong>"));
+        assert!(html.contains("Reported in") && html.contains(&format!("#{latency}\"")));
+        assert!(html.contains(">27</strong>") && html.contains(">15</strong>"));
     }
     assert_eq!(
         viewer
@@ -3366,10 +3378,24 @@ fn chart_report_checks_sources_and_renders_in_viewer_and_offline() {
             "Clarify what was counted",
         ],
     );
+    json_as(
+        cwd,
+        ACTOR,
+        &[
+            "observation",
+            "correct",
+            latency,
+            "Revised lookup",
+            "--lines",
+            "2",
+            "--reason",
+            "Changed the scope",
+        ],
+    );
     let updated = viewer.report_until(&ids["case-2tz"], |p| {
         p["html"]
             .as_str()
-            .is_some_and(|s| s.contains("Figure unavailable"))
+            .is_some_and(|s| s.matches("Figure unavailable").count() == 2)
     });
     export_web(cwd, "internal", "updated");
     let exported = std::fs::read_to_string(cwd.join("updated/index.html")).unwrap();
@@ -3450,4 +3476,82 @@ fn draft_suggests_an_optional_checked_comparison_only_for_matching_readings() {
         );
         assert!(!draft(cwd, &[]).0.contains("~~~chart"));
     }
+}
+
+#[test]
+fn reported_comparison_survives_drafting_only_while_its_evidence_still_matches() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cwd = tmp.path();
+    std::fs::write(
+        cwd.join("bench.csv"),
+        "workload,before_ms,after_ms\nscan,11,7\nwrite,4,6\nuncited,90,12\n",
+    )
+    .unwrap();
+    std::fs::write(cwd.join("note.txt"), "The median fell from 13 to 5 ms.\n").unwrap();
+    let (_, table, note) = start(cwd, "What changed?", "./bench.csv", "./note.txt");
+    let ids = batch(
+        cwd,
+        &format!(
+            "rows: observation add 'The two workloads moved in opposite directions' --source {table} --lines 2-3\n\
+        text: observation add 'The median fell from 13 to 5 ms.' --source {note} --lines 1\n\
+        a: conclusion add 'Scan improved while writes slowed' --support @rows --scope 'Two rows' --caveat 'One host' --would-change 'A repeat'\n\
+        b: conclusion add 'Median decreased' --support @text --scope 'Index' --caveat 'One host' --would-change 'A repeat'\n"
+        ),
+    );
+    let (doc, _, _) = draft(cwd, &[]);
+    let rows = &ids["rows"];
+    let text = &ids["text"];
+    assert!(doc.contains(&format!("source: {rows}\nunit: ms\ntype: heatmap\nseries: Before, After\ndata:\n  scan: 11, 7\n  write: 4, 6")),"{doc}");
+    assert!(!doc.contains("uncited"));
+    assert!(
+        doc.contains(&format!(
+            "source: {text}\nunit: ms\ndata:\n  Before: 13\n  After: 5"
+        )),
+        "{doc}"
+    );
+    assert!(!draft(cwd, &["--audience", "public"]).0.contains("~~~chart"));
+    // Two unanswered findings and their finishing steps can trigger a length
+    // warning. All check problems must still be ordinary unfilled slots.
+    let unfenced = material_blocks(&doc, true);
+    std::fs::write(cwd.join("offered.md"), &unfenced).unwrap();
+    let (_, result) = check_json(cwd, "offered.md", &[]);
+    let problems = result["error"]["actual"]["problems"].as_array().unwrap();
+    assert!(
+        problems
+            .iter()
+            .all(|p| p["problem"] == "a slot from report draft is still here."),
+        "{problems:?}"
+    );
+    for bad in [
+        unfenced.replace("scan: 11, 7", "scan: 7, 11"),
+        unfenced.replace("After: 5", "After: 6"),
+        unfenced.replace("unit: ms", "unit: ns"),
+        unfenced.replace("write: 4, 6", "read: 4, 6"),
+    ] {
+        std::fs::write(cwd.join("bad.md"), bad).unwrap();
+        let (_, v) = check_json(cwd, "bad.md", &[]);
+        assert!(
+            v["error"]["actual"]["problems"]
+                .to_string()
+                .contains("Chart:"),
+            "{v}"
+        );
+    }
+    json_as(
+        cwd,
+        ACTOR,
+        &[
+            "observation",
+            "correct",
+            rows,
+            "Revised timing",
+            "--lines",
+            "2",
+            "--reason",
+            "Only one workload applies",
+        ],
+    );
+    let stale = draft(cwd, &[]).0;
+    assert!(!stale.contains(&format!("source: {rows}")));
+    assert!(stale.contains(&format!("source: {text}")));
 }
