@@ -70,11 +70,16 @@ struct Server {
 
 impl Server {
     fn start(workspace: &Path, extra: &[&str]) -> Self {
+        Self::start_web(workspace, extra, &[])
+    }
+
+    fn start_web(workspace: &Path, extra: &[&str], options: &[&str]) -> Self {
         let mut child = Command::new(BIN)
             .arg("--workspace")
             .arg(workspace)
             .args(extra)
             .args(["web", "--no-open", "--format", "json"])
+            .args(options)
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
@@ -556,6 +561,90 @@ fn picker_drops_cached_titles_and_previews_when_the_case_becomes_restricted() {
     assert!(!hidden.contains("Queue architecture choice"));
     assert!(!hidden.contains("Latest decision"));
     assert!(!hidden.contains("<time"));
+}
+
+#[test]
+fn guide_tracks_only_the_verified_head_and_preserves_the_ordinary_picker() {
+    let dir = tempfile::tempdir().unwrap();
+    let workspace = dir.path().join("ws");
+    let case = demo(&workspace, "research");
+    let brief = investigation(&workspace, &["brief"]);
+    let record = &brief["outcomes"][0]["id"];
+    assert!(record.is_string());
+    let path = dir.path().join("guide.json");
+    let guide = serde_json::json!({
+        "goal":"Compare <alternatives>",
+        "terms":[["A","A & B"]],
+        "topics":[{"title":"Is it working?", "context":"An example", "entries":[{
+            "case":case, "record":record, "head_hash":brief["snapshot"]["head_hash"],
+            "text":"Editorial <b>claim</b>", "outcome":"Tradeoff", "highlight":true,
+            "comparison":{"caption":"Units <per run>", "values":[["A",22],["B",5]]}
+        }]}]
+    });
+    fs::write(&path, guide.to_string()).unwrap();
+    let server = Server::start_web(
+        &workspace,
+        &[],
+        &["--reading-guide", path.to_str().unwrap()],
+    );
+    let original = tree(&workspace, true);
+    let home = server.get("/").text();
+    assert!(
+        home.contains("Editorial &lt;b&gt;claim&lt;/b&gt;"),
+        "{home}"
+    );
+    assert!(home.contains(&format!("/case/{case}/#{}", record.as_str().unwrap())));
+    assert!(home.contains("Units &lt;per run&gt;"));
+    assert_eq!(home.matches("<meter ").count(), 2);
+    let detail = format!("/case/{case}/");
+    assert!(server.get(&detail).text().contains("guide-note"));
+    assert!(
+        !server
+            .get(&format!("{detail}view.json"))
+            .text()
+            .contains("Editorial")
+    );
+    assert_eq!(tree(&workspace, true), original);
+    let extra = investigation(&workspace, &["case", "new", "Another case"]);
+    let other = extra["created"][0]["id"].as_str().unwrap();
+    let expanded = server.get("/cases/").text();
+    assert!(expanded.contains("New or missing from this guide (1)"));
+    assert!(expanded.contains(&format!("href=\"/case/{other}/\"")));
+    if let Some(chrome) = chromium() {
+        let server2 = Server::start_web(
+            &workspace,
+            &[],
+            &["--reading-guide", path.to_str().unwrap()],
+        );
+        let mut browser = Browser::launch(&chrome, &dir.path().join("guide-profile"), 390, 700);
+        browser.open(server2.start["url"].as_str().unwrap());
+        let limit = Duration::from_secs(15);
+        assert!(browser.wait("!!document.querySelector('.highlight')", limit));
+        browser.eval("document.querySelector('.highlight').click()");
+        assert!(browser.wait(
+            "!!document.querySelector('.story[open] article:target')",
+            limit
+        ));
+        assert_eq!(
+            browser.eval("document.documentElement.scrollWidth <= innerWidth"),
+            true
+        );
+        browser.eval("document.querySelector('article a').click()");
+        assert!(browser.wait("!!document.querySelector('#app .guide-note')", limit));
+        browser.eval("document.querySelector('.guide-note a').click()");
+        assert!(browser.wait(
+            "!!document.querySelector('.story[open] article:target')",
+            limit
+        ));
+    }
+    investigation(
+        &workspace,
+        &["--case", &case, "note", "add", "An intervening observation"],
+    );
+    let updated = server.get("/cases/").text();
+    assert!(!updated.contains("Editorial"));
+    assert!(updated.contains("No guide entries") && updated.contains(&case));
+    assert!(!server.get(&detail).text().contains("guide-note"));
 }
 
 #[test]

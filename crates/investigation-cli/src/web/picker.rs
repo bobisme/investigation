@@ -20,7 +20,7 @@ use investigation_view::{
     watch::{FileStamp, HeadFiles},
 };
 
-use super::{Response, Server, escape_html, open_store};
+use super::{Response, Server, escape_html, guide::Guide, open_store};
 use crate::views::record_title_in;
 
 pub(super) fn home(server: &Server, auto_open: bool) -> Response {
@@ -33,7 +33,10 @@ pub(super) fn home(server: &Server, auto_open: bool) -> Response {
 fn list(server: &Server, auto_open: bool) -> Result<Response, Failure> {
     let mut store = open_store(server)?;
     let cases = store.case_ids()?;
-    if auto_open && let [case] = &cases[..] {
+    if auto_open
+        && server.guide.is_none()
+        && let [case] = &cases[..]
+    {
         return Ok(Response::redirect(&format!("/case/{case}/")));
     }
     let mut cache = server.picker.lock().unwrap_or_else(PoisonError::into_inner);
@@ -45,7 +48,7 @@ fn list(server: &Server, auto_open: bool) -> Result<Response, Failure> {
         let entry = cache
             .remove(&case)
             .filter(|entry| entry.files.is_current(entry.stamp))
-            .or_else(|| Entry::read(&mut store, case));
+            .or_else(|| Entry::read(&mut store, case, server.guide.as_ref()));
         if let Some(entry) = entry {
             rows.push((case, entry.row.clone()));
             fresh.insert(case, entry);
@@ -67,7 +70,7 @@ fn list(server: &Server, auto_open: bool) -> Result<Response, Failure> {
     Ok(Response::new(
         200,
         "text/html; charset=utf-8",
-        page(&server.root, &rows),
+        page(&server.root, &rows, server.guide.as_ref()),
     ))
 }
 
@@ -80,7 +83,7 @@ pub(super) struct Entry {
 }
 
 impl Entry {
-    fn read(store: &mut Store, case: Id) -> Option<Self> {
+    fn read(store: &mut Store, case: Id, guide: Option<&Guide>) -> Option<Self> {
         let replay = store.case(case).ok()?;
         let last = &replay.events.last()?.event;
         let sequence = last.sequence;
@@ -91,13 +94,16 @@ impl Entry {
             next: path(sequence.checked_add(1)?)?,
         };
         let stamp = FileStamp::of(&files.head).ok();
-        let row = Row::read(&replay.state, case, &last.recorded_at)?;
+        let mut row = Row::read(&replay.state, case, &last.recorded_at)?;
+        row.guide_status =
+            guide.and_then(|g| g.status(case, replay.snapshot.head_hash.as_str(), &replay.state));
         Some(Self { files, stamp, row })
     }
 }
 
 #[derive(Clone)]
 struct Row {
+    guide_status: Option<&'static str>,
     title: String,
     lifecycle: &'static str,
     phase: &'static str,
@@ -108,6 +114,7 @@ struct Row {
 impl Row {
     fn unavailable(title: &str) -> Self {
         Self {
+            guide_status: None,
             title: title.to_owned(),
             lifecycle: "Unavailable",
             phase: "Unavailable",
@@ -171,6 +178,7 @@ impl Row {
                     (label, record_title_in(state, r))
                 });
         Some(Self {
+            guide_status: None,
             title: root.body["title"].as_str()?.to_owned(),
             lifecycle,
             phase,
@@ -253,7 +261,7 @@ pub(super) fn phase(
     }
 }
 
-fn preview_status(state: &State, answer: &Record) -> &'static str {
+pub(super) fn preview_status(state: &State, answer: &Record) -> &'static str {
     let index = FreshnessIndex::build(state, answer.header.case_id);
     match effective_disposition_with(state, &index, answer) {
         EffectiveDisposition::NeedsReview => "Needs review",
@@ -275,7 +283,7 @@ fn preview_status(state: &State, answer: &Record) -> &'static str {
     }
 }
 
-fn page(root: &Path, rows: &[(Id, Row)]) -> String {
+fn page(root: &Path, rows: &[(Id, Row)], guide: Option<&Guide>) -> String {
     let name = if root.ends_with("casework") {
         root.parent().unwrap_or(root)
     } else {
@@ -300,7 +308,15 @@ fn page(root: &Path, rows: &[(Id, Row)]) -> String {
     if rows.is_empty() {
         html.push_str("<p>No cases yet. Reload this page after the first case is recorded.</p>");
     } else {
-        html.push_str(r#"<div class="filters" hidden>
+        if let Some(guide) = guide {
+            html.push_str(
+                &guide.render(
+                    rows.iter()
+                        .map(|(id, row)| (*id, row.title.as_str(), row.guide_status)),
+                ),
+            );
+        }
+        html.push_str(r#"<div id="all-cases" tabindex="-1"></div><div class="filters" hidden>
 <input type="search" id="find" autocomplete="off" aria-label="Search cases" placeholder="Search by topic, workload, case or bone">
 <select id="state" aria-label="Case status"><option value="">All statuses</option>
 <optgroup label="Case status"><option>Active</option><option>Paused</option><option>Closed</option></optgroup>

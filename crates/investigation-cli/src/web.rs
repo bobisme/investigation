@@ -57,6 +57,7 @@ use crate::{
     Cli, Format, Global, PROGRAM_NAME, dispatch, evidence, selection, snapshot, views::ViewDepth,
 };
 
+mod guide;
 mod picker;
 
 pub(crate) const AFTER_HELP: &str = "\
@@ -99,6 +100,9 @@ pub(crate) struct Args {
     /// Print the URL without opening a browser.
     #[arg(long)]
     no_open: bool,
+    /// Add a trusted local JSON reading guide to the workspace overview.
+    #[arg(long, value_name = "FILE")]
+    reading_guide: Option<PathBuf>,
 }
 
 struct Server {
@@ -114,6 +118,7 @@ struct Server {
     cookie: String,
     case: Option<Id>,
     picker: Mutex<picker::Cache>,
+    guide: Option<guide::Guide>,
     /// One head watcher per case opened since the server started.
     watches: Mutex<BTreeMap<Id, Arc<Watch<Vec<u8>>>>>,
     streams: Arc<AtomicUsize>,
@@ -122,6 +127,13 @@ struct Server {
 /// Start the server and serve until the process is stopped. It returns
 /// only when the server cannot start or stops listening.
 pub(crate) fn run(global: &Global, args: Args) -> Result<crate::Output, Failure> {
+    if global.case.is_some() && args.reading_guide.is_some() {
+        return Err(Failure::new(
+            ErrorCode::InvalidInput,
+            "The reading guide groups multiple cases. Omit --case or --reading-guide.",
+        )
+        .at("--reading-guide"));
+    }
     let workspace = selection::open_workspace(global.workspace.as_deref())?;
     let root = workspace.root().to_path_buf();
     let mut store = Store::open(workspace);
@@ -152,6 +164,11 @@ pub(crate) fn run(global: &Global, args: Args) -> Result<crate::Output, Failure>
         token_used: AtomicBool::new(false),
         session,
         case,
+        guide: args
+            .reading_guide
+            .as_deref()
+            .map(guide::Guide::load)
+            .transpose()?,
         picker: Mutex::default(),
         watches: Mutex::new(BTreeMap::new()),
         streams: Arc::new(AtomicUsize::new(0)),
@@ -675,15 +692,20 @@ fn escape_html(text: &str) -> String {
 
 fn case_page(server: &Server, case: &str) -> Response {
     match known_case(server, case) {
-        Ok(Some(_)) => Response::new(
+        Ok(Some(id)) => Response::new(
             200,
             "text/html; charset=utf-8",
             format!(
                 "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
                  <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
                  <title>Case viewer</title><link rel=\"stylesheet\" href=\"/app.css\"></head>\
-                 <body><div id=\"app\"{}><noscript>This page needs JavaScript to show the case.</noscript>\
+                 <body>{}<div id=\"app\"{}><noscript>This page needs JavaScript to show the case.</noscript>\
                  <p class=\"secondary\">Reading the case…</p></div><script src=\"/time.js\"></script><script src=\"/app.js\"></script></body></html>\n",
+                server
+                    .guide
+                    .as_ref()
+                    .and_then(|guide| guide.case_intro(server, id))
+                    .unwrap_or_default(),
                 if server.case.is_some() {
                     " data-single-case"
                 } else {

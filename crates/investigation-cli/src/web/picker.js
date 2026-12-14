@@ -7,8 +7,21 @@
   var reset = document.getElementById('reset');
   var count = document.getElementById('count');
   var empty = document.getElementById('empty');
+  var guide = document.getElementById('guide');
+  function revealEntry() {
+    if (!guide || !location.hash.startsWith('#guide-case-')) return false;
+    var entry = document.getElementById(location.hash.slice(1));
+    if (!entry || !guide.contains(entry)) return false;
+    entry.closest('details').open = true;
+    entry.focus({ preventScroll: true });
+    entry.scrollIntoView({ block: 'center' });
+    return true;
+  }
+  window.addEventListener('hashchange', revealEntry);
   var rows = Array.from(picker.querySelectorAll('li'), function (el) {
-    return { el: el, text: el.textContent.toLowerCase() };
+    var entry = guide && document.getElementById('guide-' + el.querySelector('code').textContent);
+    var extra = entry ? ' ' + entry.closest('details').querySelector('summary').textContent + ' ' + entry.textContent : '';
+    return { el: el, text: (el.textContent + extra).toLowerCase() };
   });
 
   function updateTimes() {
@@ -51,6 +64,7 @@
       state.value = saved.state || '';
     }
     filter();
+    if (revealEntry()) return;
     if (!saved) return;
     var link = Array.from(picker.querySelectorAll('li:not([hidden]) a')).find(function (a) {
       return a.getAttribute('href') === saved.href;
@@ -63,6 +77,7 @@
     }
   }
   function change() {
+    if (guide && location.hash.startsWith('#guide-')) history.replaceState(null, '', '#all-cases');
     filter();
     remember();
   }
@@ -76,7 +91,16 @@
   });
   picker.addEventListener('click', function (event) {
     var link = event.target.closest('a');
-    if (link) remember(link);
+    if (guide && guide.contains(link)) {
+      var entry = link && link.closest('article');
+      if (entry) history.replaceState(null, '', '#' + entry.id);
+      else if (link && link.hash === location.hash) revealEntry();
+      return;
+    }
+    if (link) {
+      if (guide && location.hash.startsWith('#guide-')) history.replaceState(null, '', '#all-cases');
+      remember(link);
+    }
   });
   picker.querySelector('.filters').hidden = false;
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';

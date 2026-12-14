@@ -841,6 +841,10 @@
     else if (name === 'key') { node = keyView(); title = 'Status key'; section = 'key'; }
     else if (name === 'about') { node = aboutView(); title = 'About'; section = 'about'; }
     else { node = summaryView(); title = 'Summary'; section = 'summary'; }
+    var note = document.getElementById('guide-note');
+    if (note && note.dataset.head === M.head && (section === 'summary' || section === 'report')) {
+      node.prepend(note.content.cloneNode(true));
+    }
     if (section === 'summary' && D.report && D.report.present) {
       node.prepend(h('p', { 'class': 'browse' }, link('report', 'Read the submitted report')));
     }
