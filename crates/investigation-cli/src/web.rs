@@ -59,6 +59,7 @@ use crate::{
 
 mod guide;
 mod picker;
+pub(crate) use picker::progress_visible;
 
 pub(crate) const AFTER_HELP: &str = "\
 The server listens on 127.0.0.1 only and answers GET requests only. It records nothing; like every read command, it may fill the workspace's disposable verification cache. The printed URL carries a random one-time token: its first use gives that browser a session cookie, and the token is refused after that, so a request without the cookie is refused. To open the viewer in a second browser, stop the server and start it again with --no-open, then paste the new URL there.
@@ -118,10 +119,18 @@ struct Server {
     cookie: String,
     case: Option<Id>,
     picker: Mutex<picker::Cache>,
-    guide: Option<guide::Guide>,
+    guide_path: Option<PathBuf>,
     /// One head watcher per case opened since the server started.
     watches: Mutex<BTreeMap<Id, Arc<Watch<Vec<u8>>>>>,
     streams: Arc<AtomicUsize>,
+}
+
+impl Server {
+    // Pick up an atomic replacement on page load. If the guide disappears
+    // or becomes invalid, keep the original case data available.
+    fn reading_guide(&self) -> Option<guide::Guide> {
+        guide::Guide::load(self.guide_path.as_deref()?).ok()
+    }
 }
 
 /// Start the server and serve until the process is stopped. It returns
@@ -156,6 +165,9 @@ pub(crate) fn run(global: &Global, args: Args) -> Result<crate::Output, Failure>
         .port();
     let token = random_token()?;
     let session = random_token()?;
+    if let Some(path) = &args.reading_guide {
+        guide::Guide::load(path)?;
+    }
     let server = Arc::new(Server {
         root,
         port,
@@ -164,11 +176,7 @@ pub(crate) fn run(global: &Global, args: Args) -> Result<crate::Output, Failure>
         token_used: AtomicBool::new(false),
         session,
         case,
-        guide: args
-            .reading_guide
-            .as_deref()
-            .map(guide::Guide::load)
-            .transpose()?,
+        guide_path: args.reading_guide,
         picker: Mutex::default(),
         watches: Mutex::new(BTreeMap::new()),
         streams: Arc::new(AtomicUsize::new(0)),
@@ -702,8 +710,7 @@ fn case_page(server: &Server, case: &str) -> Response {
                  <body>{}<div id=\"app\"{}><noscript>This page needs JavaScript to show the case.</noscript>\
                  <p class=\"secondary\">Reading the case…</p></div><script src=\"/time.js\"></script><script src=\"/app.js\"></script></body></html>\n",
                 server
-                    .guide
-                    .as_ref()
+                    .reading_guide()
                     .and_then(|guide| guide.case_intro(server, id))
                     .unwrap_or_default(),
                 if server.case.is_some() {

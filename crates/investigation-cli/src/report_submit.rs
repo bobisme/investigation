@@ -297,7 +297,9 @@ pub(crate) fn submit(
             {"kind": "local_read", "argv": bundle},
         ],
     });
-    Ok(Output::success("report_submitted", value, lines.join("\n")))
+    let mut output = Output::success("report_submitted", value, lines.join("\n"));
+    crate::handoff::reading_guide(store, case, &mut output);
+    Ok(output)
 }
 
 pub(crate) fn request_review(

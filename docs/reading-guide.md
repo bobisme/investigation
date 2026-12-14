@@ -6,7 +6,7 @@ Use a reading guide when someone opening a workspace needs the big picture befor
 investigation --workspace casework --read-only web --reading-guide ./reading-guide.json
 ```
 
-This is a web-only prototype. It reads one trusted local file at startup, up to 1 MiB. The file is an interpretation of the work. It has no effect on case records, CLI answers, reports or exports. It needs no model connection or work from the investigator. Leave off the flag to use the ordinary viewer. A single-case viewer (`--case`) cannot load a workspace guide.
+This is a web-only prototype. It checks a trusted local file of up to 1 MiB at startup and reads it again when you load the list or a case. The file is an interpretation of the work. It has no effect on case records, CLI answers, reports or exports. It needs no model connection. Leave off the flag to use the ordinary viewer. A single-case viewer (`--case`) cannot load a workspace guide.
 
 ## Prepare a guide
 
@@ -51,4 +51,10 @@ A person or a separate summarizer can prepare this JSON from existing records. U
 
 On each request for the list, the viewer checks the case against the guide. It omits an entry if the case head has changed, the citation is missing or the case is restricted. A live case page also drops its explanation when its head changes. Reload the overview to see new and uncovered cases.
 
-To refresh, compare the saved hashes with the new snapshots, revisit only affected explanations and their evidence, and restart the viewer with the revised file. Never advance a hash without checking the text. No background job or automatic model calls are enabled.
+To refresh, compare the saved hashes with the new snapshots, revisit only affected explanations and their evidence, then replace the guide atomically and reload the page. If the file disappears or fails to parse, the viewer falls back to the ordinary cases. Never advance a hash without checking the text. No background job or automatic model calls are enabled.
+
+## Remind agents at handoff
+
+If your agents have a `reading-guide` skill that knows where to find this workspace’s guide, opt in on this machine with `touch casework/local/reading-guide.enabled`. The file is an empty marker. Remove it to turn off reminders.
+
+A successful `case pause`, `case close` (including a batch) or `report submit` then includes a short reminder in the text and a `reading_guide` field in JSON. The reminder asks for a single update to that case after the agent’s final write. It carries no authority to edit case records, publish a guide or send evidence elsewhere. The CLI never runs the skill. Other workspaces, ordinary notes, dry runs, replays and cases with withheld content stay quiet.

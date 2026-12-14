@@ -1014,6 +1014,7 @@ fn write_part(
     // What each written conclusion leaves unaddressed (ADR 0029).
     // A dry run reads the state its plan would leave (bn-28yx).
     let after = store.state_after_write(case)?;
+    let case_updated = receipt.updated.iter().any(|change| change.id == case);
     let warnings = crate::views::account_warnings(&after, &receipt);
     receipt.warnings.extend(warnings);
     // bn-c6qc: a number of an observation's text that its quoted lines do not
@@ -1033,7 +1034,7 @@ fn write_part(
     {
         let mut case_argv = crate::selection::workspace_argv(store.workspace());
         case_argv.extend(["--case".into(), case.to_string()]);
-        let closed_here = receipt.updated.iter().any(|change| change.id == case)
+        let closed_here = case_updated
             && after
                 .current(case)
                 .is_some_and(|record| record.body["lifecycle"] == "closed");
@@ -1157,6 +1158,13 @@ fn write_part(
         output.text.push_str("\nNext: no read-back is needed; this is the case state. Another batch when more evidence arrives; brief > FILE when you write a review or hand off (brief --since SNAPSHOT > FILE lists only what you added; see Handoff).");
     }
     output.value["case_state"] = state_value;
+    if case_updated
+        && after
+            .current(case)
+            .is_some_and(|r| matches!(r.body["lifecycle"].as_str(), Some("paused" | "closed")))
+    {
+        crate::handoff::reading_guide(store, case, &mut output);
+    }
     // Part written, part not: a distinct exit (bn-22op), and each line not
     // written with its reason and the line to resend.
     if partial {

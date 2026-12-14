@@ -1177,6 +1177,11 @@ fn run_operation(
             output.text.push_str(&format!("\nNext: {step}"));
         }
     }
+    if matches!(operation, "case.close" | "case.pause")
+        && let Some(case) = request.case_id
+    {
+        crate::handoff::reading_guide(store, case, &mut output);
+    }
     Ok(output)
 }
 

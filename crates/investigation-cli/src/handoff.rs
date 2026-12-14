@@ -13,6 +13,38 @@ use serde_json::{Value, json};
 
 use crate::Output;
 
+/// A final write invalidates the guide's previous snapshot. Keep the
+/// reminder out of the journal, receipt replay, and ordinary workspaces.
+/// The opt-in marker supplies neither text nor a path to follow.
+pub(crate) fn reading_guide(store: &mut Store, case: Id, output: &mut Output) {
+    if store.is_dry_run()
+        || !matches!(
+            output.value["result"].as_str(),
+            Some("committed" | "report_submitted")
+        )
+        || !store
+            .workspace()
+            .root()
+            .join("local/reading-guide.enabled")
+            .is_file()
+        || !store
+            .case(case)
+            .is_ok_and(|r| crate::web::progress_visible(&r.state))
+    {
+        return;
+    }
+    let message = format!(
+        "At handoff, update the web reading guide for {case} after your last write (reading-guide skill)."
+    );
+    let at = output
+        .text
+        .rfind("\nNext: ")
+        .or_else(|| output.text.rfind("\nnext: "))
+        .unwrap_or(output.text.len());
+    output.text.insert_str(at, &format!("\n{message}"));
+    output.value["reading_guide"] = json!({"case_id": case, "message": message});
+}
+
 const SAYS: &str = "brief --since this snapshot lists every record added after it. Use the value your session's first write printed.";
 
 /// Add the batch's long Handoff line and `handoff` object, before `Next:`.

@@ -1968,11 +1968,14 @@ fn a_submitted_report_reads_back_and_a_second_submit_is_a_revision() {
     let listed = json_as(cwd, ACTOR, &["report", "list"]);
     assert!(listed.to_string().contains(&report), "{listed}");
 
+    assert!(!stdout.contains("reading guide"));
+    std::fs::write(cwd.join("casework/local/reading-guide.enabled"), "").unwrap();
     // A new submit is a new revision of the same record.
     let (code, stdout, stderr) = submit(cwd, "pkg-cost.md", &["--reason", "Resubmitted unchanged"]);
     assert_eq!(code, 0, "{stdout}\n{stderr}");
     assert!(
-        stdout.contains(&format!("recorded {report} revision 2.")),
+        stdout.contains(&format!("recorded {report} revision 2."))
+            && stdout.contains("reading guide"),
         "{stdout}"
     );
     let shown = show(cwd, &report);

@@ -33,8 +33,9 @@ pub(super) fn home(server: &Server, auto_open: bool) -> Response {
 fn list(server: &Server, auto_open: bool) -> Result<Response, Failure> {
     let mut store = open_store(server)?;
     let cases = store.case_ids()?;
+    let guide = server.reading_guide();
     if auto_open
-        && server.guide.is_none()
+        && guide.is_none()
         && let [case] = &cases[..]
     {
         return Ok(Response::redirect(&format!("/case/{case}/")));
@@ -45,10 +46,14 @@ fn list(server: &Server, auto_open: bool) -> Result<Response, Failure> {
     let mut rows = Vec::with_capacity(cases.len());
     let mut fresh = BTreeMap::new();
     for case in cases {
+        let citation = guide
+            .as_ref()
+            .and_then(|g| g.citation(case))
+            .map(|(head, id)| (head.to_owned(), id));
         let entry = cache
             .remove(&case)
-            .filter(|entry| entry.files.is_current(entry.stamp))
-            .or_else(|| Entry::read(&mut store, case, server.guide.as_ref()));
+            .filter(|entry| entry.citation == citation && entry.files.is_current(entry.stamp))
+            .or_else(|| Entry::read(&mut store, case, guide.as_ref(), citation));
         if let Some(entry) = entry {
             rows.push((case, entry.row.clone()));
             fresh.insert(case, entry);
@@ -70,7 +75,7 @@ fn list(server: &Server, auto_open: bool) -> Result<Response, Failure> {
     Ok(Response::new(
         200,
         "text/html; charset=utf-8",
-        page(&server.root, &rows, server.guide.as_ref()),
+        page(&server.root, &rows, guide.as_ref()),
     ))
 }
 
@@ -80,10 +85,16 @@ pub(super) struct Entry {
     files: HeadFiles,
     stamp: Option<FileStamp>,
     row: Row,
+    citation: Option<(String, Id)>,
 }
 
 impl Entry {
-    fn read(store: &mut Store, case: Id, guide: Option<&Guide>) -> Option<Self> {
+    fn read(
+        store: &mut Store,
+        case: Id,
+        guide: Option<&Guide>,
+        citation: Option<(String, Id)>,
+    ) -> Option<Self> {
         let replay = store.case(case).ok()?;
         let last = &replay.events.last()?.event;
         let sequence = last.sequence;
@@ -97,7 +108,12 @@ impl Entry {
         let mut row = Row::read(&replay.state, case, &last.recorded_at)?;
         row.guide_status =
             guide.and_then(|g| g.status(case, replay.snapshot.head_hash.as_str(), &replay.state));
-        Some(Self { files, stamp, row })
+        Some(Self {
+            files,
+            stamp,
+            row,
+            citation,
+        })
     }
 }
 
@@ -225,7 +241,7 @@ impl Row {
 
 /// Progress combines the case's records. Do not expose a derived status when
 /// any of those records is outside this audience's view.
-pub(super) fn progress_visible(state: &State) -> bool {
+pub(crate) fn progress_visible(state: &State) -> bool {
     let classifier = Classifier::new(state);
     let policy = AudiencePolicy::default();
     state

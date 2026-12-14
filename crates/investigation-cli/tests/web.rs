@@ -694,6 +694,27 @@ fn guide_tracks_only_the_verified_head_and_preserves_the_ordinary_picker() {
     assert!(!updated.contains("Editorial"));
     assert!(updated.contains("No guide entries") && updated.contains(&case));
     assert!(!server.get(&detail).text().contains("guide-note"));
+
+    // A guide replacement alone must invalidate the cached citation check.
+    let mut revised = guide.clone();
+    let entry = &mut revised["topics"][0]["entries"][0];
+    entry["head_hash"] =
+        investigation(&workspace, &["--case", &case, "brief"])["snapshot"]["head_hash"].clone();
+    entry["text"] = serde_json::json!("Updated explanation");
+    let save = |value: &serde_json::Value| {
+        let tmp = dir.path().join("replacement");
+        fs::write(&tmp, value.to_string()).unwrap();
+        fs::rename(tmp, &path).unwrap();
+    };
+    save(&revised);
+    assert!(server.get("/cases/").text().contains("Updated explanation"));
+    assert!(server.get(&detail).text().contains("Updated explanation"));
+    revised["topics"][0]["entries"][0]["record"] = serde_json::json!(other);
+    save(&revised);
+    assert!(!server.get("/cases/").text().contains("Updated explanation"));
+    fs::write(&path, "{").unwrap();
+    assert!(server.get("/cases/").text().contains(&case));
+    assert!(!server.get(&detail).text().contains("guide-note"));
 }
 
 #[test]

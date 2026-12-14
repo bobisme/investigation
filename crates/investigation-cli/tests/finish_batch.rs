@@ -904,10 +904,12 @@ fn case_finish_guides_review_then_prints_an_editable_atomic_batch() {
     assert!(text.contains("Review routes") && text.contains("investigation"));
     assert_eq!(events(cwd), before);
 
+    std::fs::write(cwd.join("casework/local/reading-guide.enabled"), "").unwrap();
     let review = commands(2, 5);
     let (code, receipt) = json(cwd, &["batch", "-"], Some(&review));
     assert_eq!(code, 0, "{receipt:#}");
-    let (code, _) = inv(
+    assert!(receipt.get("reading_guide").is_none());
+    let (code, pause) = inv(
         cwd,
         &[
             "case",
@@ -918,6 +920,10 @@ fn case_finish_guides_review_then_prints_an_editable_atomic_batch() {
         None,
     );
     assert_eq!(code, 0);
+    assert!(
+        pause.contains(&format!("web reading guide for {case}")),
+        "{pause}"
+    );
     let paused = finish();
     assert_eq!(paused["status"], "paused");
     assert!(paused.get("batch_template").is_none());
@@ -1005,8 +1011,13 @@ fn case_finish_guides_review_then_prints_an_editable_atomic_batch() {
     let (code, dry_run) = run_batch("dry_run_argv");
     assert_eq!(code, 0, "{dry_run:#}");
     assert_eq!(events(cwd), expected_snapshot);
+    assert!(dry_run.get("reading_guide").is_none());
     let (code, receipt) = run_batch("apply_argv");
     assert_eq!(code, 0, "{receipt:#}");
+    assert_eq!(receipt["reading_guide"]["case_id"], case);
+    let (code, replay) = run_batch("apply_argv");
+    assert_eq!(code, 0, "{replay:#}");
+    assert!(replay.get("reading_guide").is_none());
     assert_eq!(events(cwd), expected_snapshot + 1);
     assert_eq!(lifecycle(cwd, &case), "closed");
 

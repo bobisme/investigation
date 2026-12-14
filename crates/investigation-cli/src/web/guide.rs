@@ -87,6 +87,9 @@ impl Guide {
             )
             .at("--reading-guide")
         };
+        if !path.is_file() {
+            return Err(invalid("expected a regular file".into()));
+        }
         let file = File::open(path).map_err(|e| invalid(e.to_string()))?;
         if !file
             .metadata()
@@ -115,6 +118,12 @@ impl Guide {
         let &(i, j) = self.index.get(&case)?;
         let topic = &self.topics[i];
         Some((topic, &topic.entries[j]))
+    }
+
+    // A cached visibility decision applies only to this head and source.
+    pub(super) fn citation(&self, case: Id) -> Option<(&str, Id)> {
+        let (_, entry) = self.entry(case)?;
+        Some((&entry.head_hash, entry.record))
     }
 
     pub(super) fn status(&self, case: Id, head: &str, state: &State) -> Option<&'static str> {
