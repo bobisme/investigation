@@ -3379,3 +3379,75 @@ fn chart_report_checks_sources_and_renders_in_viewer_and_offline() {
         assert!(html.contains("Views read by agents"));
     }
 }
+
+#[test]
+fn draft_suggests_an_optional_checked_comparison_only_for_matching_readings() {
+    for (workload, statistic, unit, present) in [
+        ("lookup", "mean", "ms", true),
+        ("import", "mean", "ms", false),
+        ("lookup", "maximum", "ms", false),
+        ("lookup", "mean", "s", false),
+    ] {
+        let temp = tempfile::tempdir().unwrap();
+        let cwd = temp.path();
+        std::fs::write(
+            cwd.join("rows.txt"),
+            format!("Scan | 85 ms\nIndex | 22 {unit}\n"),
+        )
+        .unwrap();
+        std::fs::write(cwd.join("context.txt"), "One host only.\n").unwrap();
+        let (_, source, _) = start(
+            cwd,
+            "Which approach took less time?",
+            "./rows.txt",
+            "./context.txt",
+        );
+        let meta = |work: &str, stat: &str| {
+            serde_json::json!({
+                "workload":{"state":"known","value":work},
+                "statistic":{"state":"known","value":{"kind":stat}}
+            })
+        };
+        let first = meta("lookup", "mean");
+        let second = meta(workload, statistic);
+        let ids = batch(
+            cwd,
+            &format!(
+                "a: observation add Scan --source {source} --lines 1 --value 85 --unit ms --validity valid --measurement '{first}'\n\
+            b: observation add Index --source {source} --lines 2 --value 22 --unit {unit} --validity valid --measurement '{second}'\n\
+            ans: conclusion add 'The two readings differ' --support @a --support @b --scope 'Recorded runs' --caveat 'One host only' --would-change 'A matched repeat'\n"
+            ),
+        );
+        let (text, _, _) = draft(cwd, &[]);
+        assert_eq!(text.contains("~~~chart"), present, "{text}");
+        if !present {
+            continue;
+        }
+        let (a, b) = (&ids["a"], &ids["b"]);
+        assert!(
+            text.contains(&format!(
+                "~~~chart\ntitle: Mean · lookup\ndata:\n  Scan: {a}\n  Index: {b}\n~~~\n~~~~\n"
+            )),
+            "{text}"
+        );
+        assert!(!material_blocks(&text, false).contains("~~~chart"));
+        assert!(!text.contains("lower-is-better"));
+        refused_only_for_slots(cwd, "original.md", &[]);
+        assert!(!draft(cwd, &["--audience", "public"]).0.contains("~~~chart"));
+        json_as(
+            cwd,
+            ACTOR,
+            &[
+                "observation",
+                "correct",
+                a,
+                "Corrected scan",
+                "--lines",
+                "1",
+                "--reason",
+                "Correct the label",
+            ],
+        );
+        assert!(!draft(cwd, &[]).0.contains("~~~chart"));
+    }
+}

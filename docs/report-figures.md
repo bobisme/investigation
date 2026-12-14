@@ -6,6 +6,20 @@ standalone `chart` fence below that paragraph. The viewer and the offline
 web export handle layout, colors, labels and links. No image files or scripts
 are needed. Run `investigation report check report.md` before submitting.
 
+## Use a draft suggestion
+
+A finding in `investigation report draft` can include one optional
+`~~~chart` inside its material block. Check the row labels, units and scope.
+Move just the chart fence and its contents beside the finding, or discard it
+with the notes. Keep the decisive quote directly below its citation.
+
+The draft uses explicit baseline, treatment and reversal roles when available.
+Otherwise it looks for two to six current measurements the same conclusion
+cites, with matching known workload, statistic and unit. The labels must be
+clear from single rows in one visible source, such as `Index | 22 ms`.
+The draft skips ambiguous or flagged comparisons. It never infers which
+direction is better. You can still write a figure by hand.
+
 ## Compare existing measurements
 
 Replace the IDs with active, valid measured observations in this case.

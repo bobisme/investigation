@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v26 -->
+<!-- inv.agent-instructions.v27 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -97,9 +97,10 @@ Main loop (not a mandatory sequence):
     each slot in short, plain sentences (ASD-STE100 style: one idea per
     sentence, active voice, common words, one word for one thing). Each
     `~~~material` block holds notes to choose from, not text: move out
-    only the quote that makes each point, as it is, and delete the block.
-    For useful comparisons, optionally add a `chart` fence (see
-    `report draft --help`). Keep the supporting citations.
+    the decisive quote unchanged. Use bars for comparable values, lines for trends and timelines
+    for events. Skip a figure if a sentence is clearer. Prefer measured IDs.
+    Check a suggested `chart` and move it out if useful (see `report draft --help`).
+    Keep the supporting citations. Delete the material block.
     Then run `investigation report check report.md` and fix each problem
     it names, until it passes. Record the report with
     `investigation report submit report.md`, then write the full case

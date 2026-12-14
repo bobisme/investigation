@@ -22,17 +22,25 @@
 //! unedited draft is refused only for its slots and material blocks, and
 //! with the material blocks' fences taken away, only for its slots.
 
-use std::{collections::BTreeSet, fmt::Write as _};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt::Write as _,
+};
 
 use investigation_core::{
     classification::{Classifier, Field},
+    command::RevisionRef,
     identity::{Id, Kind},
+    measurement_flags,
     state::Record,
     wire::{Digest, ErrorCode, Failure},
 };
 use investigation_render::{
     Audience,
-    export::{ExportSnapshot, Pin},
+    export::{
+        ExportSnapshot, Pin,
+        web::chart::{Chart, Evidence},
+    },
 };
 use investigation_store::Store;
 use investigation_view::account::{self, Explanation, Reasoning};
@@ -73,10 +81,10 @@ notes to choose from, not text: each answer, the explanations it names and
 the assessments behind them, quotes of their evidence already in citation
 form (what the assessments that decide cite first), each rival with the words for its state and what decided it,
 the caveats, the objections and revisions, what would change the answer.
-Move only the quote that makes each point out of its block, as it is; say
-the rest in your own words where the reader needs it; delete each block and
-each slot, then run report check on the file. It refuses a slot or a material
-block left in. Nothing is written into the workspace.
+Move the decisive quote out unchanged. You can also move a suggested chart
+after checking its labels and scope. Write the rest in your own words.
+Delete every material block and slot, then run report check on the file.
+It refuses any left in. Nothing is written into the workspace.
 
 Optional figures in web reports. Add a chart fence after the supporting
 paragraph. Replace the example IDs with valid measured observations:
@@ -162,6 +170,7 @@ fn isolation_words(review: &Record) -> &'static str {
 
 /// One quote ready to print: the citation line and the fenced block.
 struct QuoteText {
+    label: Option<String>,
     chars: usize,
     text: String,
 }
@@ -198,6 +207,126 @@ fn fence(lines: &[&str]) -> String {
         .max()
         .unwrap_or(0);
     "`".repeat((longest + 1).max(3))
+}
+
+/// Only reuse a short, unambiguous row label next to the exact reading.
+/// Evidence is data: no newlines, fence markers, options or free-form prose.
+fn row_label(line: &str, value: &str, unit: &str) -> Option<String> {
+    let line = line.trim();
+    let numeric = line.strip_suffix(unit).unwrap_or(line).trim_end();
+    let left = numeric.strip_suffix(value)?.trim_end_matches(' ');
+    let label = left.strip_suffix(['|', ',', '\t', ':'])?.trim();
+    simple_label(label)
+}
+
+fn simple_label(label: &str) -> Option<String> {
+    let safe = |c: char| c.is_alphanumeric() || " -_./()%+".contains(c);
+    (label.chars().count() <= 48
+        && label.chars().any(char::is_alphanumeric)
+        && label.chars().all(safe))
+    .then(|| label.to_owned())
+}
+
+/// A single comparison within this finding. Never guess a baseline, metric
+/// direction or treatment from the order of the conclusion's citations.
+fn suggested_chart(
+    answer: &Record,
+    evidence: &Evidence<'_>,
+    mut label: impl FnMut(Id) -> Option<String>,
+) -> Option<String> {
+    let state = evidence.state;
+    if !(evidence.visible)(answer) {
+        return None;
+    }
+    let test = &answer.body["causal_test"];
+    let roles = [
+        ("baseline", "Baseline"),
+        ("treatment", "With change"),
+        ("reversal", "Undone"),
+    ];
+    let causal = test.is_object();
+    let refs: Vec<_> = if causal {
+        roles.iter().map(|(key, _)| &test[key]).collect()
+    } else {
+        answer.body["support_refs"].as_array()?.iter().collect()
+    };
+    let mut readings = Vec::new();
+    for reference in refs {
+        let r = serde_json::from_value::<RevisionRef>(reference.clone()).ok()?;
+        if !causal && r.id.kind() != Kind::Observation {
+            continue;
+        }
+        let obs = state.current(r.id)?;
+        if r != obs.reference() || !(evidence.visible)(obs) {
+            return None;
+        }
+        if causal || obs.body["value"]["kind"] == "measurement" {
+            if readings.len() == 6 {
+                return None;
+            }
+            readings.push(obs);
+        }
+    }
+    if !(2..=6).contains(&readings.len())
+        || readings
+            .iter()
+            .map(|r| r.header.id)
+            .collect::<BTreeSet<_>>()
+            .len()
+            != readings.len()
+        || !measurement_flags::record_flags(state, answer)?
+            .flags
+            .is_empty()
+    {
+        return None;
+    }
+    let first = &readings[0].body;
+    let meta = &first["measurement"];
+    for obs in &readings {
+        let fields = &obs.body["measurement"];
+        for key in ["workload", "statistic"] {
+            if fields[key] != meta[key]
+                || (!fields[key].is_null() && fields[key]["state"] != "known")
+            {
+                return None;
+            }
+        }
+        if !causal
+            && (obs.body["basis"]["artifact_ref"] != first["basis"]["artifact_ref"]
+                || obs.body["basis"]["artifact_ref"].is_null())
+        {
+            return None;
+        }
+    }
+    let title = if causal {
+        simple_label(test["variable"].as_str()?)?
+    } else {
+        let workload = simple_label(meta["workload"]["value"].as_str()?)?;
+        let statistic = &meta["statistic"]["value"];
+        let metric = match statistic["kind"].as_str()? {
+            "mean" => "Mean".to_owned(),
+            "minimum" => "Minimum".to_owned(),
+            "maximum" => "Maximum".to_owned(),
+            "quantile" => format!("Quantile {}", statistic["quantile"].as_str()?),
+            _ => return None,
+        };
+        format!("{metric} · {workload}")
+    };
+    let mut spec = format!("title: {title}\ndata:\n");
+    for (index, obs) in readings.iter().enumerate() {
+        let id = obs.header.id;
+        let name = if causal {
+            roles[index].1.to_owned()
+        } else {
+            label(id)?
+        };
+        let _ = writeln!(spec, "  {name}: {id}");
+    }
+    // Same unit, availability, validity and syntax rules as report check.
+    Chart::parse(&spec, Some(evidence)).ok()?;
+    Some(format!(
+        "\nOptional figure. Check the labels and scope. Move this block beside the finding if it helps. Keep the citations.\n~~~chart\n{spec}~~~\n"
+    ))
 }
 
 fn ids(list: &[impl std::fmt::Display]) -> String {
@@ -460,7 +589,7 @@ pub(crate) fn run(
             out,
             "{}\n",
             slot(
-                "this finding in short, plain sentences, from the material below; add a numbered finding for each further point. Move the one quote that makes each point out of the material as it is, then delete the material block"
+                "this finding in short, plain sentences, from the material below; add a numbered finding for each further point. Move the decisive quote out unchanged, directly under its citation with no blank line. Delete the material block"
             )
         );
         let scope = text_of(record, "scope")
@@ -469,6 +598,16 @@ pub(crate) fn run(
         // The notes of this finding, inside its material block.
         let mut notes = format!("Answer `{id}` says: \"{statement}\".{scope}\n");
         let account = account_records.account(&id);
+        // Reuse the short labels while selecting quotes. Do not retain or
+        // re-read every full excerpt just to construct a suggestion.
+        let mut labels = BTreeMap::new();
+        let mut quote_for = |id: &str| {
+            let q = quote(store, state, &snapshot, id, &cite, &visible)?;
+            if let Some(label) = &q.label {
+                labels.insert(id.to_owned(), label.clone());
+            }
+            Some(q)
+        };
         let mut quoted: BTreeSet<String> = BTreeSet::new();
         // Quotes in groups, each with what it is evidence of.
         let mut quotes: Vec<(String, Vec<QuoteText>)> = Vec::new();
@@ -517,9 +656,12 @@ pub(crate) fn run(
                     .support
                     .iter()
                     .flat_map(|reasoning| reasoning.evidence.iter());
-                let picked = pick(evidence, QUOTES_PER_EXPLANATION, &mut quoted, &mut |id| {
-                    quote(store, state, &snapshot, id, &cite, &visible)
-                });
+                let picked = pick(
+                    evidence,
+                    QUOTES_PER_EXPLANATION,
+                    &mut quoted,
+                    &mut quote_for,
+                );
                 if !picked.is_empty() {
                     quotes.push((format!("For `{}`:", explanation.id), picked));
                 }
@@ -567,9 +709,7 @@ pub(crate) fn run(
                     .iter()
                     .flat_map(|reasoning| reasoning.evidence.iter())
                     .chain(rival.disposition.iter().flat_map(|d| d.evidence.iter()));
-                let picked = pick(evidence, left, &mut quoted, &mut |id| {
-                    quote(store, state, &snapshot, id, &cite, &visible)
-                });
+                let picked = pick(evidence, left, &mut quoted, &mut quote_for);
                 left -= picked.len();
                 if !picked.is_empty() {
                     let label = if cite(&rival.id).is_some() {
@@ -585,7 +725,7 @@ pub(crate) fn run(
             let mut rest: Vec<QuoteText> = support
                 .iter()
                 .filter(|id| !quoted.contains(*id))
-                .filter_map(|id| quote(store, state, &snapshot, id, &cite, &visible))
+                .filter_map(|id| quote_for(id))
                 .collect();
             // Stable: equal lengths keep the answer's order.
             rest.sort_by_key(|quote| quote.chars);
@@ -607,6 +747,29 @@ pub(crate) fn run(
             for quote in group {
                 let _ = write!(notes, "\n{}", quote.text);
             }
+        }
+        let evidence = Evidence {
+            state,
+            case,
+            submitted: None,
+            visible: &|r| visible(r, Field::Identity) && visible(r, Field::Content),
+            text: &|_| None,
+        };
+        let disputed = blockers.iter().any(|b| match b {
+            Blocker::NeedsReview(id) | Blocker::Objection { conclusion: id, .. } => {
+                *id == record.header.id
+            }
+            _ => false,
+        });
+        if !disputed
+            && let Some(figure) = suggested_chart(record, &evidence, |id| {
+                let id = id.to_string();
+                labels
+                    .remove(&id)
+                    .or_else(|| quote(store, state, &snapshot, &id, &cite, &visible)?.label)
+            })
+        {
+            notes.push_str(&figure);
         }
         blocks += 1;
         let _ = writeln!(out, "{}", material(&notes));
@@ -1303,12 +1466,39 @@ fn quote<'a>(
         out.push('\n');
     }
     let _ = writeln!(out, "{fence}");
-    Some(QuoteText { chars, text: out })
+    let value = &record.body["value"];
+    let label = (span.start == span.end && value["kind"] == "measurement")
+        .then(|| row_label(all[0], value["value"].as_str()?, value["unit"].as_str()?))
+        .flatten();
+    Some(QuoteText {
+        label,
+        chars,
+        text: out,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn labels_only_come_from_unambiguous_source_rows() {
+        for line in ["Cold | 2 ms", "Cold: 2ms", "Cold,2", "Cold\t2"] {
+            assert_eq!(row_label(line, "2", "ms").as_deref(), Some("Cold"));
+        }
+        for line in [
+            "Not cold 2 ms",
+            "Cold,12 ms",
+            "Cold,2 s",
+            "Cold,2,2",
+            "~~~chart: 2",
+            "x: y: 2",
+            "A\nB: 2",
+            "Cold | 2 ms more",
+        ] {
+            assert!(row_label(line, "2", "ms").is_none(), "{line}");
+        }
+    }
 
     #[test]
     fn record_text_cannot_cite_or_open_a_slot() {
