@@ -199,6 +199,7 @@ struct Fence {
     line: usize,
     /// Its info string, such as `text`.
     info: String,
+    closed: bool,
     body: Vec<String>,
     /// The line right above the opening fence, when it is prose.
     above: Option<usize>,
@@ -590,6 +591,7 @@ impl Report {
                     fences.push(Fence {
                         line: number,
                         info,
+                        closed: index < lines.len(),
                         body,
                         above,
                     });
@@ -659,6 +661,12 @@ impl Report {
         // quote of the last citation on that line.
         let mut loose_fences = Vec::new();
         for fence in fences {
+            // A figure can illustrate a reading. It is never the required
+            // verbatim quote under a line citation.
+            if fence.info == "chart" {
+                loose_fences.push(fence);
+                continue;
+            }
             let cite = fence
                 .above
                 .and_then(|above| line_cites.iter_mut().rev().find(|cite| cite.line == above));
@@ -1314,6 +1322,34 @@ pub(crate) fn evaluate(
     };
     let visible = |record: &Record, field: Field| classifier.may_show(record, field, &policy);
 
+    // Bind chart inputs to the same snapshot as the checked prose. Figure
+    // references count for freshness but cannot substitute for prose citations.
+    use investigation_render::export::web::chart::{Chart, Evidence};
+    let chart_evidence = Evidence {
+        state,
+        case,
+        submitted: None,
+        visible: &|r| visible(r, Field::Identity) && visible(r, Field::Content),
+        text: &|r| retained_text(store, Some(r)),
+    };
+    let mut chart_refs = BTreeSet::new();
+    for block in report.loose_fences.iter().filter(|f| f.info == "chart") {
+        let result = if block.closed {
+            Chart::parse(&block.body.join("\n"), Some(&chart_evidence))
+        } else {
+            Err("missing closing fence")
+        };
+        match result {
+            Ok(chart) => chart_refs.extend(chart.references().map(|id| id.to_string())),
+            Err(problem) => problems.push(Problem {
+                line: Some(block.line),
+                message: format!("Chart: {problem}."),
+                fix: "Check the chart inputs. See report draft --help for examples.".into(),
+                argv: Some(argv(&["report", "draft", "--help"])),
+            }),
+        }
+    }
+
     // Every backticked record ID resolves in the case and is visible.
     let mut seen: BTreeSet<&str> = BTreeSet::new();
     let mut by_kind: BTreeMap<Kind, usize> = BTreeMap::new();
@@ -1345,6 +1381,13 @@ pub(crate) fn evaluate(
             // The case itself is checked, not counted as a cited record.
             Some(record) if record.header.id.kind() == Kind::Case => {}
             Some(record) => *by_kind.entry(record.header.id.kind()).or_default() += 1,
+        }
+    }
+    for id in &chart_refs {
+        if seen.insert(id)
+            && let Some(record) = of_case(id)
+        {
+            *by_kind.entry(record.header.id.kind()).or_default() += 1;
         }
     }
     let resolved: usize = by_kind.values().sum();

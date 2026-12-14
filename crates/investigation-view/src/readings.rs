@@ -44,6 +44,7 @@ fn change(before: &str, after: &str) -> Option<(String, i128)> {
 pub(crate) fn comparison(case: &Case<'_>, test: &Value) -> Option<Value> {
     let mut rows = Vec::new();
     let mut baseline = None;
+    let mut magnitudes = Vec::new();
     for (role, label) in [
         ("baseline", "Baseline"),
         ("treatment", "With change"),
@@ -62,6 +63,12 @@ pub(crate) fn comparison(case: &Case<'_>, test: &Value) -> Option<Value> {
         }
         let unit = reading.at("unit").s()?;
         let value = reading.at("value").s()?;
+        magnitudes.push(
+            value
+                .parse::<f64>()
+                .ok()
+                .filter(|v| v.is_finite() && *v >= 0.0),
+        );
         let delta = match baseline {
             Some((before, before_unit)) if unit == before_unit => {
                 change(before, value).map(|v| v.0)
@@ -77,11 +84,21 @@ pub(crate) fn comparison(case: &Case<'_>, test: &Value) -> Option<Value> {
             {"v": delta.unwrap_or_else(|| "—".to_owned()), "refs": []}
         ]]));
     }
-    Some(json!({
+    // Only the explicitly matched, same-unit stages above share a scale.
+    // A meter is decorative. Preserve the exact decimal and its record link.
+    let mut table = json!({
         "t": "table", "rk": "Stage", "cols": ["Reading", "Change"], "rows": rows,
         "caption": "Change from baseline",
         "derived": "The viewer divides each difference by the baseline and rounds to two decimal places. A dash means no calculation."
-    }))
+    });
+    let max = magnitudes.iter().flatten().copied().fold(0f64, f64::max);
+    if max > 0. && magnitudes.iter().all(Option::is_some) {
+        table["maximum"] = json!(max);
+        for (i, v) in magnitudes.iter().enumerate() {
+            table["rows"][i][1][0]["magnitude"] = json!(v);
+        }
+    }
+    Some(table)
 }
 
 /// Side by side when an assessment weighs several measurements. Do not
@@ -250,6 +267,8 @@ mod tests {
             );
         }
         let table = comparison(&Case::new(&reads, ""), &test).unwrap();
+        assert_eq!(table["maximum"], 5.2);
+        assert_eq!(table["rows"][1][1][0]["magnitude"], 2.5);
         assert_eq!(table["rows"][0][1][0]["v"], "5.00 ms");
         assert_eq!(table["rows"][1][1][1]["v"], "−50.00%");
         assert_eq!(table["rows"][2][1][1]["v"], "+4.00%");

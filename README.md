@@ -55,6 +55,8 @@ To learn on a worked case first, `investigation demo ./demo-case --scenario choi
 
 Run `investigation --workspace casework web` to read a case in the browser. The read-only viewer shows how long ago each case changed, newest first. Search by topic, workload, case ID or bone. Filter by stage to find cases that need review or closure. An active case stays open until someone explicitly pauses or closes it. `All cases` returns to the same list. Use `--case ID` to open a single case, `--port N` to choose the port or `--no-open` to print the URL without opening it.
 
+Add an optional [report figure](docs/report-figures.md) with a short `chart` block. The web viewer and offline HTML export draw it from inline data, measured observations or a retained CSV or TSV.
+
 **Overview** opens the agent’s submitted report, with a warning if it needs review. Without a report it groups findings by question and shows limits, open questions and next steps. **Findings** lists current and earlier answers. **Evidence** leads to measurements and exact excerpts. **History** orders the latest revision of each record by journal step. **Records** includes the other sections and report preparation. Agents use `report draft`, write the brief, then run `report check` and `report submit`. See the [agent instructions](docs/agent/agents.md).
 
 The server listens on `127.0.0.1` and answers only `GET` requests. The printed URL works once. Start a second viewer for a second browser. An open case updates live and keeps your place and open sections. The header shows the recorded date separately from the connection state. If the connection drops, the viewer warns you and retries. Stop it with Ctrl-C.

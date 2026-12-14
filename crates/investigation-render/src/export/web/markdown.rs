@@ -68,6 +68,18 @@ pub(super) fn https(destination: &str) -> Option<String> {
 /// Render `markdown` as HTML. Headings move down by `shift` levels (at most
 /// to `h6`), so a note's title sits under the page's own.
 pub(super) fn render(markdown: &str, links: &dyn Links, shift: usize) -> String {
+    report(markdown, links, shift, None)
+}
+
+/// Only report bodies opt into figures. Evidence excerpts and record notes
+/// keep every code fence verbatim.
+pub(super) fn report(
+    markdown: &str,
+    links: &dyn Links,
+    shift: usize,
+    charts: Option<&super::chart::Evidence<'_>>,
+) -> String {
+    let mut chart: Option<String> = None;
     let mut options = Options::empty();
     options.insert(Options::ENABLE_TABLES);
     options.insert(Options::ENABLE_STRIKETHROUGH);
@@ -88,6 +100,11 @@ pub(super) fn render(markdown: &str, links: &dyn Links, shift: usize) -> String 
                 }
                 Tag::BlockQuote(_) => {
                     out.push_str("<blockquote>\n");
+                }
+                Tag::CodeBlock(pulldown_cmark::CodeBlockKind::Fenced(info))
+                    if info.as_ref() == "chart" && charts.is_some() =>
+                {
+                    chart = Some(String::new());
                 }
                 Tag::CodeBlock(_) => {
                     out.push_str("<pre><code>");
@@ -143,6 +160,20 @@ pub(super) fn render(markdown: &str, links: &dyn Links, shift: usize) -> String 
                 TagEnd::BlockQuote(_) => {
                     out.push_str("</blockquote>\n");
                 }
+                TagEnd::CodeBlock if chart.is_some() => {
+                    let body = chart.take().unwrap();
+                    match super::chart::Chart::parse(&body, charts) {
+                        Ok(figure) => out.push_str(&figure.html(links)),
+                        Err(problem) => {
+                            let _ = writeln!(
+                                out,
+                                "<p>Figure unavailable. {}</p><pre><code>{}</code></pre>",
+                                escape(problem),
+                                escape(&body)
+                            );
+                        }
+                    }
+                }
                 TagEnd::CodeBlock => {
                     out.push_str("</code></pre>\n");
                     in_code = false;
@@ -173,7 +204,9 @@ pub(super) fn render(markdown: &str, links: &dyn Links, shift: usize) -> String 
                 _ => {}
             },
             Event::Text(text) => {
-                if in_code {
+                if let Some(body) = &mut chart {
+                    body.push_str(&text);
+                } else if in_code {
                     out.push_str(&escape(&text));
                 } else {
                     let mut text: &str = &text;

@@ -52,6 +52,7 @@
 //! no time is read, so the same snapshot, audience and identifiers give the
 //! same bytes. Identifiers are remapped after planning like any kind's.
 
+pub mod chart;
 mod markdown;
 
 use std::{
@@ -87,7 +88,7 @@ pub const KIND: &str = "web";
 /// Output format of this kind. It renders the review-vault notes, so a
 /// change to their bytes (`review_vault::VERSION`, the vault templates)
 /// changes the pages too.
-pub const VERSION: &str = "inv.export.web.v1";
+pub const VERSION: &str = "inv.export.web.v2";
 
 /// The first page.
 pub const INDEX_FILE: &str = "index.html";
@@ -720,10 +721,30 @@ fn report_block(input: &ExportInput<'_>, site: &Site<'_>, record: &Record) -> St
         section: "report".to_owned(),
         external: true,
     };
-    html.push_str(&render(
+    let state = input.case.state();
+    let charts = chart::Evidence {
+        state,
+        case: input.case.case_id(),
+        submitted: Some(record),
+        visible: &|r| {
+            site.ids.contains(&r.header.id)
+                && input.includes(r)
+                && input.inclusion.may_show(r, Field::Content)
+                && (r.header.id.kind() != Kind::Artifact
+                    || site.held.contains(&source_path(r.header.id)))
+        },
+        text: &|r| {
+            let digest = derivation::artifact_body(state, r.reference())?.digest?;
+            std::str::from_utf8(input.retained.get(&digest)?)
+                .ok()
+                .map(str::to_owned)
+        },
+    };
+    html.push_str(&markdown::report(
         body["text"].as_str().unwrap_or_default(),
         &links,
         0,
+        Some(&charts),
     ));
     html.push_str("</article>\n");
     if !warnings.is_empty() {
@@ -801,6 +822,15 @@ impl Links for ViewerLinks<'_> {
 /// down so the page keeps one top heading.
 pub fn viewer_report_html(markdown: &str, shown: &BTreeSet<Id>, shift: usize) -> String {
     render(markdown, &ViewerLinks { shown }, shift)
+}
+
+/// Render the checked report with its visible, revision-bound chart data.
+pub fn viewer_charts_html(
+    markdown: &str,
+    shown: &BTreeSet<Id>,
+    charts: &chart::Evidence<'_>,
+) -> String {
+    markdown::report(markdown, &ViewerLinks { shown }, 1, Some(charts))
 }
 
 /// The report's standing in words: its freshness, its reviews and its open
@@ -895,11 +925,16 @@ fn page(title: &str, root: &str, body: &str) -> String {
         "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
          <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">\n\
-         <meta name=\"referrer\" content=\"no-referrer\">\n<title>{title}</title>\n<style>{CSS}</style>\n</head>\n<body>\n\
+         <meta name=\"referrer\" content=\"no-referrer\">\n<title>{title}</title>\n<style>{CSS}{figures}</style>\n</head>\n<body>\n\
          <nav class=\"top\"><a href=\"{root}{INDEX_FILE}\">Report</a> \u{b7} <a href=\"{root}{CASE_FILE}\">Records</a> \u{b7} \
          <a href=\"{root}{companion}\">Generated report</a> \u{b7} <a href=\"{root}{manifest}\">Manifest</a></nav>\n\
          {body}</body>\n</html>\n",
         title = escape(title),
+        figures = if body.contains("class=\"ig-figure\"") {
+            chart::CSS
+        } else {
+            ""
+        },
         companion = super::case_report::FILE,
         manifest = super::MANIFEST_FILE,
     )

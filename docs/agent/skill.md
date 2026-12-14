@@ -2,7 +2,7 @@
 name: investigation
 description: Record evidence, rival explanations, options and decisions with the local investigation CLI. Use when a question needs several observations, the explanation of a failure, controlled measurements, a comparison of sources or options, or a handoff to another agent. Skip it for one-shot lookups and ordinary coding tasks.
 ---
-<!-- inv.agent-instructions.v25 -->
+<!-- inv.agent-instructions.v26 -->
 # Investigation
 
 The full instructions are in the binary and work offline:
@@ -63,7 +63,9 @@ The full instructions are in the binary and work offline:
    sentences (ASD-STE100 style). Check for missing question links. Lead with
    the whole answer, cited evidence, main limit and what remains open. For each
    workload give baseline, result, units and source. Distinguish proposals from
-   accepted decisions. When evidence changes, revise, check and submit again
+   accepted decisions. For useful comparisons, optionally add a `chart` fence
+   (see `report draft --help`). Keep the supporting citations.
+   When evidence changes, revise, check and submit again
    for the same audience. Each `~~~material` block is notes, not
    text: move out only the quote that makes each point, delete the block,
    then fix what `investigation report check report.md` names until it

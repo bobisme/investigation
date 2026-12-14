@@ -226,9 +226,9 @@
     var head = h('tr', null, [h('th', { scope: 'col', text: b.rk })].concat(b.cols.map(function (c) { return h('th', { scope: 'col', text: c }); })));
     var body = b.rows.map(function (r) {
       return h('tr', null, [h('th', { scope: 'row' }, [b.linkRows ? link(r[0], r[0]) : r[0]])].concat(r[1].map(function (cell) {
-        if (cell.magnitude !== undefined) return h('td', null, [
-          h('meter', { 'aria-hidden': 'true', min: '0', max: b.maximum, value: cell.magnitude }), cell.v]);
-        return h('td', null, [cell.v].concat(cell.refs.map(function (id) { return [' ', link(id, '→ ' + (R[id] ? R[id].kind.toLowerCase() : 'record'))]; }).reduce(function (a, b) { return a.concat(b); }, [])));
+        var values = cell.magnitude === undefined ? [cell.v] :
+          [h('meter', { 'aria-hidden': 'true', min: '0', max: b.maximum, value: cell.magnitude }), cell.v];
+        return h('td', null, values.concat((cell.refs || []).map(function (id) { return [' ', link(id, '→ ' + (R[id] ? R[id].kind.toLowerCase() : 'record'))]; }).reduce(function (a, b) { return a.concat(b); }, [])));
       })));
     });
     var cap = b.caption ? [b.caption, ' ', derivedTag(b.derived)] : ['Rows: ' + b.rk + '. Columns: ' + b.ck + '.'];

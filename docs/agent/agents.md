@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v25 -->
+<!-- inv.agent-instructions.v26 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -98,6 +98,8 @@ Main loop (not a mandatory sequence):
     sentence, active voice, common words, one word for one thing). Each
     `~~~material` block holds notes to choose from, not text: move out
     only the quote that makes each point, as it is, and delete the block.
+    For useful comparisons, optionally add a `chart` fence (see
+    `report draft --help`). Keep the supporting citations.
     Then run `investigation report check report.md` and fix each problem
     it names, until it passes. Record the report with
     `investigation report submit report.md`, then write the full case

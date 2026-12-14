@@ -614,7 +614,15 @@ fn route(server: &Server, request: &Request) -> Response {
             "text/css; charset=utf-8",
             include_str!("web/picker.css"),
         ),
-        "/app.css" => Response::new(200, "text/css; charset=utf-8", include_str!("web/app.css")),
+        "/app.css" => Response::new(
+            200,
+            "text/css; charset=utf-8",
+            [
+                include_str!("web/app.css"),
+                investigation_render::export::web::chart::CSS,
+            ]
+            .concat(),
+        ),
         // The page names no icon; this keeps the browser from logging a 404.
         "/favicon.ico" => Response::new(204, "text/plain; charset=utf-8", ""),
         "/app.js" => Response::new(
@@ -938,7 +946,7 @@ pub(crate) fn gather(root: &std::path::Path, case: Id) -> Result<Reads, Failure>
     })
     .collect();
     commands.push(json!({"argv": ["--workspace", root, "--read-only", "source", "read", "ARTIFACT", "--selector-file", "SELECTOR.json"]}));
-    let report = report_data(&replay.state, case, &records, &next);
+    let report = report_data(&store, &replay.state, case, &records, &next);
     let root_record = replay.state.current(case);
     let visible = root_record.is_some_and(|r| {
         Classifier::new(&replay.state).may_show(r, Field::Metadata, &AudiencePolicy::default())
@@ -1024,12 +1032,13 @@ fn shown_report(
 /// rendered by the export's renderer, with its check line, standing and
 /// warnings; or, with none, what `next` says the case still lacks.
 fn report_data(
+    store: &Store,
     state: &investigation_core::state::State,
     case: Id,
     records: &BTreeMap<String, Value>,
     next: &Value,
 ) -> Value {
-    use investigation_render::export::web::{check_line, viewer_report_html};
+    use investigation_render::export::web::{chart, check_line, viewer_charts_html};
     let Some(record) = shown_report(state, case) else {
         let steps: Vec<Value> = next["finishing"]["steps"]
             .as_array()
@@ -1048,6 +1057,17 @@ fn report_data(
     let body = &record.body;
     let shown: std::collections::BTreeSet<Id> =
         records.keys().filter_map(|id| id.parse().ok()).collect();
+    let classifier = Classifier::new(state);
+    let policy = crate::report_check::strict_policy(investigation_render::Audience::Internal);
+    let charts = chart::Evidence {
+        state,
+        case,
+        submitted: Some(record),
+        visible: &|r| {
+            shown.contains(&r.header.id) && classifier.may_show(r, Field::Content, &policy)
+        },
+        text: &|r| crate::report_check::retained_text(store, Some(r)),
+    };
     let freshness =
         investigation_core::freshness::FreshnessIndex::build(state, case).assess(state, record);
     json!({
@@ -1064,7 +1084,7 @@ fn report_data(
         "freshness": freshness.label(),
         "needs_review": freshness.needs_review(),
         "reasons": freshness.reasons.iter().map(|reason| reason.describe()).collect::<Vec<_>>(),
-        "html": viewer_report_html(body["text"].as_str().unwrap_or_default(), &shown, 1),
+        "html": viewer_charts_html(body["text"].as_str().unwrap_or_default(), &shown, &charts),
     })
 }
 

@@ -303,6 +303,10 @@ const PKG_SAMPLE_LABELS: [(&str, &str); 11] = [
 /// The pkg-cost case: answered, validated by a fresh-context review with
 /// four caveats, closed; `hyp-3f4` stays open and unaddressed.
 fn pkg_cost_case(cwd: &Path) -> BTreeMap<&'static str, String> {
+    pkg_cost_with(cwd, || {})
+}
+
+fn pkg_cost_with(cwd: &Path, extra: impl FnOnce()) -> BTreeMap<&'static str, String> {
     copy_evidence(cwd, "pkg-cost");
     let (case, spread, depth) = start(
         cwd,
@@ -310,6 +314,7 @@ fn pkg_cost_case(cwd: &Path) -> BTreeMap<&'static str, String> {
         "./evidence/run-spread.txt",
         "./evidence/depth-provenance.txt",
     );
+    extra();
     let quote = |text: &str| format!("'{}'", text.replace('\'', "'\\''"));
     let caveats: String = PKG_CAVEATS
         .iter()
@@ -3252,4 +3257,125 @@ fn a_browser_reads_a_report_once_follows_citations_and_receives_revisions() {
         timeout
     ));
     assert_eq!(page.eval(check), true);
+}
+
+#[test]
+fn chart_report_checks_sources_and_renders_in_viewer_and_offline() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let mut src = String::new();
+    let mut readings = BTreeMap::new();
+    let ids = pkg_cost_with(cwd, || {
+        std::fs::write(cwd.join("reads.csv"), "View,Reads\nWhole,87\nShort,20\n").unwrap();
+        src = json_as(cwd, ACTOR, &["source", "add", "reads.csv"])["items"][0]["source_id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        readings = batch(
+            cwd,
+            &format!(
+                "whole: observation add 'Whole reads' --source {src} --lines 2 --value 87 --unit reads --validity valid\nshort: observation add 'Short reads' --source {src} --lines 3 --value 20 --unit reads --validity valid\n"
+            ),
+        );
+    });
+    let name = "pkg-cost.md";
+    write_sample(cwd, name, &ids);
+    let file = cwd.join(name);
+    let original = std::fs::read_to_string(&file).unwrap();
+    let write = |block: &str| {
+        std::fs::write(
+            &file,
+            original.replace("## Limits", &format!("{block}\n\n## Limits")),
+        )
+        .unwrap()
+    };
+    let whole = &readings["whole"];
+    let short = &readings["short"];
+    for bad in [
+        format!("title: Reads\nunit: ms\ndata:\n  Whole: {whole}\n  Short: {short}"),
+        format!("title: Reads\nsource: {src}\nx: View\ny: Missing"),
+        format!("title: Reads\ndata:\n  Whole: {whole}\n  Short: obs-missing"),
+        "title: Broken\ndata:\n  A: NaN\n  B: 2".into(),
+    ] {
+        write(&format!("~~~chart\n{bad}\n~~~"));
+        let (code, v) = check_json(cwd, name, &[]);
+        assert_eq!(code, 5, "{bad} {v}");
+        let problems = v["error"]["actual"]["problems"].as_array().unwrap();
+        assert!(
+            problems.iter().any(|p| p["line"].is_number()
+                && p["problem"].as_str().unwrap().contains("Chart:")),
+            "{v}"
+        );
+    }
+    write(&format!(
+        "~~~chart\ntitle: Views read by agents\nsource: {src}\nx: View\ny: Reads\nunit: reads\n~~~\n\n~~~chart\ntitle: Reading <script>\nWhole: {whole}\nShort: {short}\n~~~"
+    ));
+    let (code, out, err) = submit(cwd, name, &[]);
+    assert_eq!(code, 0, "{out} {err}");
+    let viewer = Viewer::start(cwd);
+    let report = viewer.report_until(&ids["case-2tz"], |p| p["present"] == true);
+    let live = report["html"].as_str().unwrap();
+    json_as(
+        cwd,
+        ACTOR,
+        &[
+            "export",
+            "--kind",
+            "web",
+            "--audience",
+            "internal",
+            "--out",
+            "site",
+        ],
+    );
+    let export = std::fs::read_to_string(cwd.join("site/index.html")).unwrap();
+    for html in [live, export.as_str()] {
+        assert_eq!(
+            html.matches("<figure class=\"ig-figure\">").count(),
+            2,
+            "{html}"
+        );
+        assert!(html.contains("Reading &lt;script&gt;") && !html.contains("<script>"));
+        assert!(html.contains(&format!("#{whole}\"")) && html.contains(&format!("#{src}\"")));
+        assert!(html.contains(">87</strong>") && html.contains(">20</strong>"));
+    }
+    assert_eq!(
+        viewer
+            .fetch(&format!("/case/{}/report.md", ids["case-2tz"]))
+            .2,
+        std::fs::read(file).unwrap()
+    );
+
+    // A correction must not silently change what a submitted figure says.
+    json_as(
+        cwd,
+        ACTOR,
+        &["case", "reopen", "--reason", "Check the whole view count"],
+    );
+    json_as(
+        cwd,
+        ACTOR,
+        &[
+            "observation",
+            "correct",
+            whole,
+            "Whole reads, including retries",
+            "--lines",
+            "2",
+            "--reason",
+            "Clarify what was counted",
+        ],
+    );
+    let updated = viewer.report_until(&ids["case-2tz"], |p| {
+        p["html"]
+            .as_str()
+            .is_some_and(|s| s.contains("Figure unavailable"))
+    });
+    export_web(cwd, "internal", "updated");
+    let exported = std::fs::read_to_string(cwd.join("updated/index.html")).unwrap();
+    for html in [updated["html"].as_str().unwrap(), exported.as_str()] {
+        assert_eq!(html.matches("<figure class=\"ig-figure\">").count(), 1);
+        assert!(html.contains("the cited record changed"));
+        assert!(html.contains("Views read by agents"));
+    }
 }

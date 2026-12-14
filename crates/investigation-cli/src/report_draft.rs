@@ -78,6 +78,24 @@ the rest in your own words where the reader needs it; delete each block and
 each slot, then run report check on the file. It refuses a slot or a material
 block left in. Nothing is written into the workspace.
 
+Optional figures in web reports. Add a chart fence after the supporting
+paragraph. Replace the example IDs with valid measured observations:
+
+~~~chart
+title: Request latency
+type: before-after
+data:
+  Before: obs-a
+  After: obs-b
+~~~
+
+For retained CSV or TSV replace data and its rows with source: src-ID,
+x: LABEL_COLUMN and y: VALUE_COLUMN on separate lines. Or enter numbers
+in place of IDs and add unit: ms. Keep the evidence citations in prose.
+Types: comparison (default), before-after, line, scatter, stacked, heatmap,
+flow, timeline. For several columns use series: A, B and comma-separated
+values per row. For notes use annotate: with indented label: text rows.
+
 Open the Summary with a short answer to the whole question. Cite the decisive
 evidence and state the main limit beside it. For comparisons give one line per
 workload with the baseline, result, units and scope. Distinguish proposals from
