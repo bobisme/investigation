@@ -1214,9 +1214,42 @@ impl Model<'_> {
                 if but.truthy() {
                     but["owner"] = json!(id);
                 }
-                json!({"id": id, "kind": kind, "questions": questions, "but": but})
+                let field = if kind_of(rid) == "dec" {
+                    "evidence_refs"
+                } else {
+                    "support_refs"
+                };
+                json!({"id": id, "kind": kind, "questions": questions, "but": but,
+                    "basis": self.visible_basis(rid, field)})
             })
             .collect()
+    }
+
+    // Keep the record's order and direction. Counterevidence stays in the
+    // visible qualification, separate from this list of direct citations.
+    fn visible_basis(&self, rid: &str, field: &str) -> Vec<String> {
+        ref_ids(self.c.body(rid).at(field))
+            .into_iter()
+            .filter(|id| {
+                self.c
+                    .rec(id)
+                    .is_some_and(|r| r.at("content_state") != "restricted")
+            })
+            .map(|id| self.hid(&id))
+            .collect()
+    }
+
+    /// A resolved question can carry an answer even in a case without a
+    /// conclusion. Keep its provenance distinct from a reviewed finding.
+    fn question_answers(&self) -> Vec<Value> {
+        self.c.ids("q").iter().filter_map(|id| {
+            let q = self.c.body(id);
+            if self.c.rec(id)?.at("content_state") == "restricted" || q.at("disposition") != "answered" {
+                return None;
+            }
+            let answer = q.at("answer").s().filter(|s| !s.trim().is_empty())?;
+            Some(json!({"id":self.hid(id), "answer":answer, "basis":self.visible_basis(id, "evidence_refs")}))
+        }).collect()
     }
 
     /// Unknown outcomes matter even before an agent proposes a decision.
@@ -1394,6 +1427,8 @@ impl Model<'_> {
         let open_questions = open_q.iter().map(|id| self.hid(id)).collect::<Vec<_>>();
         let mut out = json!({
             "case": self.hid(&c.case_id),
+            "closure": brief.path(&["case", "closure_outcome"]),
+            "questionAnswers": if answers.is_empty() { self.question_answers() } else { Vec::new() },
             "question": question,
             "questionId": self.hid(shown_q.as_deref().unwrap_or(&c.case_id)),
             "scope": brief.path(&["case", "scope", "value"]),
@@ -1425,5 +1460,45 @@ impl Model<'_> {
         });
         out["trust"] = self.trust_rows(&out, &answers);
         out
+    }
+}
+
+#[cfg(test)]
+mod reading_tests {
+    use crate::{Options, Reads, build};
+    use serde_json::json;
+
+    #[test]
+    fn question_only_answer_is_distinct_from_a_conclusion_and_omits_unavailable_citations() {
+        let mut reads = Reads {
+            brief: json!({"case":{"id":"case-111","closure_outcome":"answered"}}),
+            ..Reads::default()
+        };
+        reads.records.insert(
+            "q-111".into(),
+            json!({"record":{"body":{
+                "disposition":"answered","wording":"Worth doing?","answer":"Below target",
+                "evidence_refs":[{"id":"obs-111"},{"id":"obs-222"},{"id":"obs-333"}]
+            }}}),
+        );
+        reads.records.insert(
+            "obs-111".into(),
+            json!({"record":{"body":{"statement":"One run"}}}),
+        );
+        reads
+            .records
+            .insert("obs-222".into(), json!({"content_state":"restricted"}));
+        let summary = build(&reads, &Options::default()).summary;
+        assert_eq!(summary["cards"], json!([]));
+        assert_eq!(summary["closure"], "answered");
+        assert_eq!(
+            summary["questionAnswers"],
+            json!([{"id":"q-111","answer":"Below target","basis":["obs-111"]}])
+        );
+        reads.records.get_mut("q-111").unwrap()["record"]["body"]["disposition"] = json!("open");
+        assert_eq!(
+            build(&reads, &Options::default()).summary["questionAnswers"],
+            json!([])
+        );
     }
 }

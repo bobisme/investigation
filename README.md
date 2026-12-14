@@ -55,7 +55,7 @@ To learn on a worked case first, `investigation demo ./demo-case --scenario choi
 
 Run `investigation --workspace casework web` to read a case in the browser. The read-only viewer shows how long ago each case changed, newest first. Search by topic, workload, case ID or bone. Filter by stage to find cases that need review or closure. An active case stays open until someone explicitly pauses or closes it. `All cases` returns to the same list. Use `--case ID` to open a single case, `--port N` to choose the port or `--no-open` to print the URL without opening it.
 
-For a workspace with related cases, `web --reading-guide FILE` adds a [project overview](docs/reading-guide.md) with plain-language explanations, terms and links to the original records. The guide is optional and lives outside the cases.
+In a case, expand **Evidence for this answer** below a finding to check its citations and exact excerpts. **On this page** jumps between findings or sections on long pages. Back returns to the evidence you had open. An optional [reading guide](docs/reading-guide.md) adds short questions, background, comparisons and terms to the case and groups related cases on the workspace overview.
 
 When the evidence supports a comparison, `report draft` can suggest an optional [report figure](docs/report-figures.md). Move the `chart` block into your finding or discard it with the notes. The web viewer and offline HTML export draw it from measurements, reported comparisons, retained CSV or TSV tables, or inline data.
 

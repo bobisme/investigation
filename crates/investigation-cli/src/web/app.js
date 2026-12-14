@@ -123,6 +123,10 @@
       [x.jsonValue ? 'Selected JSON value from ' : 'Exact text from ', x.src ? link(x.src, x.srcTitle) : x.srcTitle, x.where ? ', ' + x.where : '', x.verified === false && x.states ? ' (' + x.states + ')' : '']);
     var fig = h('figure', { 'class': 'excerpt' }, [cap, x.text !== null && x.text !== undefined ? h('pre', { text: x.text }) : h('p', { text: 'The bytes could not be read back.' }),
       x.header ? h('p', { 'class': 'secondary' }, ['Column names in that file: ', h('code', { text: x.header })]) : null]);
+    // Preserve aligned columns on narrow screens. Prose wraps by default.
+    if (x.text && x.text.includes('\n') && /\S(?: {2,}|\t)\S/.test(x.text)) {
+      add(cap, h('label', { 'class': 'wrap-lines' }, [h('input', {type:'checkbox'}), ' Wrap lines']));
+    }
     if (full) {
       fig.appendChild(h('details', { 'class': 'more' }, [h('summary', { text: 'Selector and file' }), h('ul', null, [
         x.cite ? h('li', null, ['Cited as: ' + x.cite]) : null,
@@ -385,9 +389,32 @@
     return h('li', { 'class': 'trow', 'data-line': r.label.replace(/[^A-Za-z]+/g, '-').toLowerCase() },
       [h('span', { 'class': 'tlabel', text: r.label }), text, r.bar ? tallyBar(r.bar) : null]);
   }
+  // Only direct references supplied with this answer. Leave other evidence,
+  // even on the same question, in its own record.
+  function basisPanel(answer) {
+    var ids = answer.basis;
+    if (!ids.length) return null;
+    var panel = h('details', { 'class': 'basis', 'data-key': 'basis-' + answer.id }, [
+      h('summary', { text: 'Evidence for this answer (' + ids.length + ')' })]);
+    var list = h('ol');
+    ids.forEach(function (id) {
+      var r = R[id];
+      var item = h('li');
+      if (r) {
+        add(item, [h('p', { 'class': 'evidence-label' }, [link(id, r.kind + ' →'), ' ', badges(id, true)]),
+          h('p', { text: r.title }), excerptFig(id, false)]);
+      } else add(item, 'Record unavailable');
+      add(list, item);
+    });
+    add(panel, list);
+    return panel;
+  }
+
   function answerCard(card) {
     var id = card.id;
-    var li = h('li', { 'class': 'line answer', 'data-line': 'current-' + card.kind });
+    var li = h('li', { 'class': 'line answer', 'data-line': 'current-' + card.kind, 'data-answer': id });
+    var heading = currentGuide()?.content.querySelector('[data-finding="' + id + '"]');
+    if (heading) add(li, h('h4', { 'class': 'answer-heading', text: heading.textContent }));
     add(li, h('p', { 'class': 'label' }, [
       h('a', { 'class': 'inspect', href: '#' + id, text: card.kind + ' →', 'aria-label': 'Read ' + card.kind + ' ' + id }),
       badges(id, true)]));
@@ -413,7 +440,12 @@
       // recorded as the statement. Preserve every word of the original.
       if (limit.childNodes.length) li.insertBefore(limit, R[id].title.length > 350 ? claim : null);
     }
+    add(li, basisPanel(card));
     return li;
+  }
+
+  function repeatsTitle(text) {
+    return text === M.title || (M.title.endsWith('…') && text.startsWith(M.title.slice(0, -1).trimEnd()));
   }
 
   // Use the whole set of linked questions as the group key. A result covering
@@ -428,16 +460,20 @@
       card.questions.forEach(function (id) { linked.add(id); });
     });
     var lines = [];
-    if (!linked.has(s.questionId) && s.question) {
+    if (!linked.has(s.questionId) && s.question && !s.questionAnswers.some(function (q) { return q.id === s.questionId; })) {
       if (s.questionId !== s.case) {
-        lines.push(line('Question', s.questionId, [s.question === M.title ? 'Case question' : s.question, ' ', badges(s.questionId, false)]));
-      } else if (s.question !== M.title) lines.push(line('Objective', s.case, [s.question]));
+        lines.push(line('Question', s.questionId, [repeatsTitle(s.question) ? 'Case question' : s.question, ' ', badges(s.questionId, false)]));
+      } else if (!repeatsTitle(s.question)) lines.push(line('Objective', s.case, [s.question]));
     }
     groups.forEach(function (cards) {
       var ids = cards[0].questions;
       var headings = ids.map(function (id) {
-        var title = R[id].title === M.title ? 'Case question' : R[id].title;
-        return h('h4', { 'class': 'finding-question' }, [link(id, title), ' ', badges(id, true),
+        if (ids.length === 1 && (repeatsTitle(R[id].title) || cards.every(function (card) {
+          return currentGuide()?.content.querySelector('[data-finding="' + card.id + '"]');
+        }))) {
+          return h('div', { 'class': 'question-ref' }, [link(id, 'View question'), ' ', badges(id, true)]);
+        }
+        return h('h4', { 'class': 'finding-question' }, [link(id, R[id].title), ' ', badges(id, true),
           dmark(null, 'Grouped by the question on a decision or a confirmed explanation, or by a question resolution that cites the conclusion.')]);
       });
       // Surface the recorded decision state before its supporting analysis.
@@ -446,18 +482,25 @@
     });
     if (unlinked.length) {
       lines.push(h('li', { 'class': 'line' }, [
-        h('h4', { 'class': 'finding-question', text: 'No question linked' }),
+        groups.size ? h('h4', { 'class': 'finding-question', text: 'Other findings without a linked question' }) : null,
         h('ul', { 'class': 'lines' }, unlinked.map(answerCard))]));
     }
     if (!s.cards.length) {
-      lines.push(line('Investigation status', 'conclusions', ['No current conclusion or decision.']));
+      s.questionAnswers.forEach(function (q) {
+        lines.push(h('li', { 'class': 'line answer', 'data-answer': q.id }, [
+          h('h4', { 'class': 'finding-question' }, [link(q.id, repeatsTitle(R[q.id].title) || (currentGuide() && s.questionAnswers.length === 1) ? 'View question' : R[q.id].title), ' ', badges(q.id, true)]),
+          h('p', { 'class': 'big', text: q.answer }), basisPanel(q)]));
+      });
+      if (!s.questionAnswers.length) {
+        lines.push(line('Investigation status', 'conclusions', [s.rejected ? 'No current finding. See earlier findings →' : 'No current conclusion or decision.']));
+      }
       if (s.observations.length) {
         var recent = s.observations.slice(-3).reverse();
         lines.push(h('li', { 'class': 'line' }, [
           h('p', { 'class': 'label' }, [link('evidence', s.observations.length === 1 ? '1 observation' : s.observations.length + ' observations'),
             s.observations.length > recent.length ? ' · latest ' + recent.length : '']),
           h('ul', { 'class': 'rows compact' }, recent.map(function (id) { return row(id); }))]));
-      } else {
+      } else if (!s.questionAnswers.length) {
         lines.push(line('Evidence', 'evidence', ['No observations recorded yet.']));
       }
     }
@@ -472,28 +515,10 @@
     }
     outstanding(remaining, 'conclusions', 'Open questions without a linked finding');
     outstanding(s.openComparisons, 'comparisons', 'Unresolved comparisons');
-    var section = group(s.cards.length ? 'Findings so far' : 'Work in progress', lines);
-    // A broad case can span dozens of screens. Navigate by the agent's
-    // questions without choosing a winner or clipping the answers.
-    var questions = section.querySelectorAll('.finding-question');
-    if (questions.length > 3) {
-      var menu = h('details', { 'class': 'question-index' }, [
-        h('summary', { text: 'Jump to a question · ' + s.cards.length + (s.cards.length === 1 ? ' finding' : ' findings') })]);
-      var list = h('ol');
-      questions.forEach(function (heading) {
-        var button = h('button', { type: 'button', text: (heading.querySelector('a') || heading).textContent });
-        button.addEventListener('click', function () {
-          menu.open = false;
-          heading.setAttribute('tabindex', '-1');
-          heading.focus({ preventScroll: true });
-          heading.scrollIntoView({ block: 'start' });
-        });
-        add(list, h('li', null, button));
-      });
-      add(menu, list);
-      section.firstChild.after(menu);
-    }
-    return section;
+    var heading = s.cards.length ? (s.cards.length === 1 ? 'Finding' : 'Findings (' + s.cards.length + ')') :
+      s.questionAnswers.length ? 'Recorded answer' + (s.questionAnswers.length > 1 ? 's' : '') :
+      M.caseLifecycle === 'Closed' ? 'Case outcome' : M.caseLifecycle === 'Paused' ? 'Investigation paused' : 'Work in progress';
+    return group(heading, lines);
   }
   function openRow(it) {
     var r = R[it.id];
@@ -758,14 +783,26 @@
   var phase = h('span', { 'class': 'case-phase' });
   var recorded = h('time');
   function updateCaseStatus() {
-    phase.textContent = M.casePhase ? M.casePhase + (M.caseLifecycle && !M.casePhase.startsWith(M.caseLifecycle) ? ' · ' + M.caseLifecycle : '') : '';
+    var closure = M.caseLifecycle === 'Closed' && D.summary.closure;
+    phase.textContent = M.casePhase ? M.casePhase + (M.caseLifecycle && !M.casePhase.startsWith(M.caseLifecycle) ? ' · ' + M.caseLifecycle : '') +
+      (closure ? ' · ' + closure.replace(/_/g, ' ') : '') : '';
     window.caseTime(recorded, M.caseChanged);
   }
   updateCaseStatus();
   setInterval(updateCaseStatus, 60000);
   var announcer = h('p', { 'class': 'sr', role: 'status', 'aria-live': 'polite' });
   var banner = h('div', { 'class': 'stale-banner', id: 'stale-banner', hidden: '' });
-  var titleLink = h('a', { href: '#overview', text: M.title });
+  function currentGuide() {
+    var note = document.getElementById('guide-note');
+    return note && note.dataset.head === M.head ? note : null;
+  }
+  function caseTitle() {
+    var heading = currentGuide()?.dataset.heading;
+    if (heading) return heading;
+    var question = D.summary.question;
+    return question && M.title.endsWith('…') && repeatsTitle(question) ? question : M.title;
+  }
+  var titleLink = h('a', { href: '#overview', text: caseTitle() });
   var allCases = app.hasAttribute('data-single-case') ? null : h('a', { href: '/cases/', text: '← All cases' });
   add(app, h('header', { 'class': 'top case-head' }, [
     h('p', { 'class': 'context' }, [allCases, h('span', { 'class': 'handle', text: M.case }), 'Read only']),
@@ -825,6 +862,96 @@
     return v;
   }
 
+  // Page-local jumps leave the record route and browser history intact.
+  // Every finding gets its own stop, including those without a question.
+  function contents(node) {
+    var stops = [];
+    function stop(el, title) {
+      if (el && title) stops.push({ el: el, title: title });
+    }
+    var answers = node.querySelectorAll('[data-answer]');
+    if (node.classList.contains('summary')) {
+      node.querySelectorAll('.sgroup').forEach(function (section) {
+        var items = section.querySelectorAll('[data-answer]');
+        if (items.length < 2) stop(section, section.querySelector('h3').textContent);
+        else items.forEach(function (item) {
+          var title = item.querySelector('.answer-heading');
+          var question = !item.previousElementSibling && item.parentNode.parentNode.querySelector('.finding-question a');
+          stop(question ? question.parentNode : item, title?.textContent || (question ? question.textContent : R[item.dataset.answer].short));
+        });
+        section.querySelectorAll('.line > .label > a[href="#conclusions"], .line > .label > a[href="#comparisons"]').forEach(function (a) {
+          stop(a.closest('li'), a.textContent);
+        });
+      });
+    } else {
+      node.querySelectorAll('#report-text :is(h2,h3,h4):not(.sr), #report-warnings > h3, .block > h3, .group > h3').forEach(function (el) {
+        if (!el.closest('details')) stop(el, el.childNodes[0]?.textContent.trim());
+      });
+    }
+    if (stops.length < 2 || (answers.length < 2 && stops.length < 3 && !node.classList.contains('report'))) return;
+    stops.unshift({ el: app, title: 'Top of case' });
+    var menu = h('details', { 'data-key': 'case-contents' }, [h('summary', { text: 'On this page' })]);
+    var list = h('ol');
+    var position = h('span', { 'class': 'position' });
+    var nav = h('nav', { 'class': 'contents', 'aria-label': 'On this page' });
+    var jumped = null;
+    function jump(i) {
+      menu.open = false;
+      var el = stops[i].el;
+      el.setAttribute('tabindex', '-1');
+      el.focus({ preventScroll: true });
+      el.scrollIntoView({ block: 'start' });
+      jumped = { y: scrollY, index: i };
+      update();
+    }
+    stops.forEach(function (s, i) {
+      var button = h('button', { type: 'button', text: s.title });
+      button.addEventListener('click', function () { jump(i); });
+      add(list, h('li', null, button));
+    });
+    add(menu, list);
+    menu.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') { menu.open = false; menu.firstChild.focus(); }
+    });
+    menu.addEventListener('focusout', function (ev) {
+      if (!menu.contains(ev.relatedTarget)) menu.open = false;
+    });
+    var prev = h('button', { type: 'button', text: '↑', 'aria-label': 'Previous section' });
+    var next = h('button', { type: 'button', text: '↓', 'aria-label': 'Next section' });
+    var index = 0;
+    menu.addEventListener('toggle', function () {
+      if (menu.open) list.scrollTop = list.children[index].offsetTop - list.clientHeight / 3;
+    });
+    prev.addEventListener('click', function () { jump(Math.max(0, index - 1)); });
+    next.addEventListener('click', function () { jump(Math.min(stops.length - 1, index + 1)); });
+    add(nav, [menu, position, prev, next]);
+    node.prepend(nav);
+    function update() {
+      var edge = nav.getBoundingClientRect().bottom + 24;
+      var active = 0;
+      for (var i = 1; i < stops.length; i++) {
+        if (stops[i].el.getBoundingClientRect().top > edge) break;
+        active = i;
+      }
+      if (scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 2) active = stops.length - 1;
+      if (jumped && scrollY === jumped.y) active = jumped.index;
+      else jumped = null;
+      if (active === index && position.textContent) return;
+      list.children[index].removeAttribute('aria-current');
+      index = active;
+      list.children[index].setAttribute('aria-current', 'location');
+      position.textContent = (active + 1) + ' / ' + stops.length + ' · ' + stops[active].title;
+      prev.disabled = !active;
+      next.disabled = active === stops.length - 1;
+    }
+    nav.updatePosition = update;
+    requestAnimationFrame(update);
+  }
+  function trackSection() { view.querySelector('nav.contents')?.updatePosition(); }
+  window.addEventListener('scroll', trackSection, { passive: true });
+  window.addEventListener('resize', trackSection);
+  view.addEventListener('toggle', trackSection, true);
+
   // initial: the first layout; false: after navigation (focus the heading); 'keep': a live
   // update, which keeps the scroll position and the focus.
   function render(initial) {
@@ -841,16 +968,17 @@
     else if (name === 'key') { node = keyView(); title = 'Status key'; section = 'key'; }
     else if (name === 'about') { node = aboutView(); title = 'About'; section = 'about'; }
     else { node = summaryView(); title = 'Summary'; section = 'summary'; }
-    var note = document.getElementById('guide-note');
-    if (note && note.dataset.head === M.head && (section === 'summary' || section === 'report')) {
-      node.prepend(note.content.cloneNode(true));
+    var note = currentGuide();
+    if (note && (name === 'summary' || name === 'report' || name === 'report-warnings')) {
+      node.prepend(note.content.querySelector('aside').cloneNode(true));
     }
     if (section === 'summary' && D.report && D.report.present) {
       node.prepend(h('p', { 'class': 'browse' }, link('report', 'Read the submitted report')));
     }
+    contents(node);
     view.textContent = '';
     view.appendChild(node);
-    document.title = title + ' · ' + M.title;
+    document.title = title + ' · ' + caseTitle();
     if (side) {
       if (section === 'summary' || section === 'report') section = 'overview';
       if (!['overview', 'conclusions', 'history', 'evidence'].includes(section)) section = 'records';
@@ -967,7 +1095,8 @@
     var seen = {};
     Array.prototype.forEach.call(view.querySelectorAll('details'), function (d) {
       var s = d.querySelector('summary');
-      var k = (s ? s.textContent : '').replace(/[0-9]+/g, '#');
+      var owner = d.closest('.basis');
+      var k = d.dataset.key || ((owner ? owner.dataset.key + ':' : '') + (s ? s.textContent : '').replace(/[0-9]+/g, '#'));
       seen[k] = (seen[k] || 0) + 1;
       each(d, k + '\u0000' + seen[k]);
     });
@@ -1019,7 +1148,7 @@
     INDEX = null;
     version = got.version;
     since = Date.now();
-    titleLink.textContent = M.title;
+    titleLink.textContent = caseTitle();
     updateCaseStatus();
     SIDEBAR = Object.keys(S);
     side.replaceChild(sideList(), side.firstChild);

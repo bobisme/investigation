@@ -37,6 +37,9 @@ struct Entry {
     case: Id,
     head_hash: String,
     record: Id,
+    heading: Option<String>,
+    #[serde(default)]
+    finding_headings: BTreeMap<Id, String>,
     outcome: String,
     text: String,
     #[serde(default)]
@@ -155,17 +158,61 @@ impl Guide {
         let replay = open_store(server).ok()?.case(case).ok()?;
         let head = replay.snapshot.head_hash.as_str();
         let status = self.status(case, head, &replay.state)?;
-        Some(format!(
-            r##"<template id="guide-note" data-head="{head}"><aside class="guide-note">
-        <a href="/cases/#guide-{case}">← {}</a> · Reading guide
-        <p>{}</p><strong>{}</strong> · {} · <a href="#{}">Source · {}</a></aside></template>"##,
-            esc(&topic.title),
-            esc(&entry.text),
+        let mut html = format!(
+            r##"<template id="guide-note" data-head="{head}" data-heading="{}"><aside class="guide-note">
+            <div class="guide-label"><strong>{}</strong> · Reading guide · <a href="/cases/#guide-{case}">{}</a></div>
+            <p>{}</p>"##,
+            esc(entry.heading.as_deref().unwrap_or_default()),
             esc(&entry.outcome),
-            status,
+            esc(&topic.title),
+            esc(&entry.text)
+        );
+        if let Some(comparison) = &entry.comparison {
+            comparison.render(&mut html);
+        }
+        let _ = write!(
+            html,
+            r##"<div class="guide-credit"><a href="#{}">View source →</a> · {status} · {}</div>
+            <details class="guide-background"><summary>Background and original question</summary>
+            <p>{}</p><p><strong>Original question</strong> {}</p>"##,
             entry.record,
-            entry.record
-        ))
+            entry.record,
+            esc(&topic.context),
+            esc(replay.state.current(case)?.body["title"].as_str()?)
+        );
+        if !self.terms.is_empty() {
+            html.push_str("<details><summary>Terms explained</summary>");
+            self.term_list(&mut html);
+            html.push_str("</details>");
+        }
+        html.push_str("</details></aside>");
+        for (id, label) in &entry.finding_headings {
+            if matches!(id.kind(), Kind::Conclusion | Kind::Decision)
+                && replay.state.current(*id).is_some_and(|r| {
+                    Classifier::new(&replay.state).may_show(
+                        r,
+                        Field::Title,
+                        &AudiencePolicy::default(),
+                    )
+                })
+            {
+                let _ = write!(
+                    html,
+                    r#"<span hidden data-finding="{id}">{}</span>"#,
+                    esc(label)
+                );
+            }
+        }
+        html.push_str("</template>");
+        Some(html)
+    }
+
+    fn term_list(&self, html: &mut String) {
+        html.push_str("<dl>");
+        for (term, meaning) in &self.terms {
+            let _ = write!(html, "<dt>{}</dt><dd>{}</dd>", esc(term), esc(meaning));
+        }
+        html.push_str("</dl>");
     }
 
     /// Rows arrive newest first. Uncovered cases still have their ordinary
@@ -231,11 +278,9 @@ impl Guide {
             );
         }
         if !self.terms.is_empty() {
-            html.push_str("<details class=\"terms\"><summary>Terms explained</summary><dl>");
-            for (term, meaning) in &self.terms {
-                let _ = write!(html, "<dt>{}</dt><dd>{}</dd>", esc(term), esc(meaning));
-            }
-            html.push_str("</dl></details>");
+            html.push_str("<details class=\"terms\"><summary>Terms explained</summary>");
+            self.term_list(&mut html);
+            html.push_str("</details>");
         }
         if !recent.is_empty() {
             html.push_str("<h3>Other recent updates</h3>");

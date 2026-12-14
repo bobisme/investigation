@@ -23,6 +23,7 @@ A person or a separate summarizer can prepare this JSON from existing records. U
       "entries": [
         {
           "case": "case-123",
+          "heading": "Does delaying setup make the first request faster?",
           "head_hash": "sha256:replace-with-the-complete-case-head",
           "record": "obs-234",
           "outcome": "Early result",
@@ -42,6 +43,7 @@ A person or a separate summarizer can prepare this JSON from existing records. U
 - Get the case ID from `investigation --workspace casework --format json case list`. Read `investigation --workspace casework --read-only --case ID --format json brief` for the snapshot, outcomes and caveats. Inspect a source with `show RECORD --all` and check its snapshot matches.
 - Cite a conclusion, observation, question, assessment or the case itself. Use the case for an open question or closure. Distinguish an idea, a measurement, a recommendation and a change that actually shipped. Put any important limit in the explanation.
 - Order entries to tell the story. Keep the goal, topic descriptions and optional terms general. They should make sense even if any individual result disappears. Up to four entries marked `highlight` appear at the top. The other recent updates follow journal activity.
+- An optional `heading` gives an individual case a short question. Open **Background and original question** to read the original wording, topic context and glossary. For a case with many findings, `"finding_headings": {"concl-123": "Setup took half the time"}` adds a short heading to that finding and its place in **On this page**. Keep each label within the cited finding’s scope.
 - An optional comparison shows two nonnegative values in the same units on a shared scale. Copy the numbers from the cited record, with the units and scope in the caption. The viewer checks the record and snapshot. It cannot verify the accuracy of paraphrases, outcome labels or copied numbers.
 - Keep the guide outside the workspace's case data and limit its audience to people who may read the whole file. Its text is plain text. The viewer never loads instructions or markup from it.
 

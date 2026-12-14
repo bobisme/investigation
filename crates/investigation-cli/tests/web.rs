@@ -577,6 +577,8 @@ fn guide_tracks_only_the_verified_head_and_preserves_the_ordinary_picker() {
         "terms":[["A","A & B"]],
         "topics":[{"title":"Is it working?", "context":"An example", "entries":[{
             "case":case, "record":record, "head_hash":brief["snapshot"]["head_hash"],
+            "heading":"What changed <here>?",
+            "finding_headings":{(record.as_str().unwrap()):"A <small> change"},
             "text":"Editorial <b>claim</b>", "outcome":"Tradeoff", "highlight":true,
             "comparison":{"caption":"Units <per run>", "values":[["A",22],["B",5]]}
         }]}]
@@ -631,6 +633,53 @@ fn guide_tracks_only_the_verified_head_and_preserves_the_ordinary_picker() {
         );
         browser.eval("document.querySelector('article a').click()");
         assert!(browser.wait("!!document.querySelector('#app .guide-note')", limit));
+        assert_eq!(
+            browser.eval("document.querySelector('h1').textContent"),
+            "What changed <here>?"
+        );
+        assert_eq!(
+            browser.eval(
+                "document.querySelector('.guide-note figure').querySelectorAll('meter').length"
+            ),
+            2
+        );
+        assert_eq!(
+            browser.eval("document.querySelector('.answer-heading').textContent"),
+            "A <small> change"
+        );
+        assert_eq!(
+            browser.eval(
+                "document.querySelector('.guide-background').textContent.includes('An example')"
+            ),
+            true
+        );
+        browser.eval("document.querySelector('.basis summary').click()");
+        assert!(browser.wait(
+            "!!document.querySelector('.basis[open] .evidence-label a')",
+            limit
+        ));
+        browser.eval("document.querySelector('.basis .evidence-label a').click()");
+        assert!(browser.wait("!!document.querySelector('.record')", limit));
+        browser.eval("document.querySelector('button.back').click()");
+        assert!(browser.wait("!!document.querySelector('.summary .basis[open]')", limit));
+        browser.eval("document.querySelector('.answer .inspect').click()");
+        assert!(browser.wait("!!document.querySelector('.record .contents')", limit));
+        browser.eval("document.querySelector('.contents summary').click(); document.querySelector('.contents li:nth-child(3) button').click()");
+        assert_eq!(
+            browser.eval(
+                "document.querySelector('.contents li:nth-child(3)').getAttribute('aria-current')"
+            ),
+            "location"
+        );
+        browser.eval("document.querySelector('.contents > button').click()");
+        assert_eq!(
+            browser.eval(
+                "document.querySelector('.contents li:nth-child(2)').getAttribute('aria-current')"
+            ),
+            "location"
+        );
+        browser.eval("document.querySelector('button.back').click()");
+        assert!(browser.wait("!!document.querySelector('.summary .basis[open]')", limit));
         browser.eval("document.querySelector('.guide-note a').click()");
         assert!(browser.wait(
             "!!document.querySelector('.story[open] article:target')",

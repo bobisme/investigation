@@ -484,6 +484,11 @@ const EXAMPLES: &[(&str, usize, Example)] = &[
         4,
         Example::Schema("capture.finalize"),
     ),
+    (
+        "docs/reading-guide.md",
+        1,
+        Example::Unschematized("optional web viewer configuration has no published CLI schema"),
+    ),
     ("docs/recording.md", 1, Example::Schema("capture.begin")),
     ("docs/recording.md", 2, Example::Schema("capture.append")),
     ("docs/recording.md", 3, Example::Schema("capture.attach")),
