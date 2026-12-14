@@ -362,3 +362,5 @@ body.is-stale #view,body.is-stale nav.side{opacity:.5;filter:grayscale(1)}
 .report #report-text table{border-collapse:collapse;display:block;overflow-x:auto}
 .report #report-text td,.report #report-text th{border:1px solid currentColor;padding:2px 6px}
 .report #report-text blockquote{border-left:3px solid currentColor;margin-left:0;padding-left:12px}
+
+@media (max-width:700px){time .exact-time{display:none}}

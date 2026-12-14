@@ -2,7 +2,7 @@
 name: investigation
 description: Record evidence, rival explanations, options and decisions with the local investigation CLI. Use when a question needs several observations, the explanation of a failure, controlled measurements, a comparison of sources or options, or a handoff to another agent. Skip it for one-shot lookups and ordinary coding tasks.
 ---
-<!-- inv.agent-instructions.v24 -->
+<!-- inv.agent-instructions.v25 -->
 # Investigation
 
 The full instructions are in the binary and work offline:
@@ -50,9 +50,15 @@ The full instructions are in the binary and work offline:
    would change the answer (`--would-settle TEXT`); a limit that nothing
    available could settle is a caveat on the answer, not an objection. Hold
    all the evidence to the same standard, whether found early or late.
-6. Finish: follow `investigation next` until the case closes, or say what is
-   still left. Then write the report for the person you answer to, a Draft
-   or a Final: `investigation report draft > report.md` gives the material
+6. Follow `investigation next` through review and closure. Use
+   `investigation case finish` to see what remains. If it offers a batch,
+   fill it in and check it with `investigation batch --atomic --dry-run finish.txt`
+   before applying it with `investigation batch --atomic finish.txt`.
+   Hand over the case ID and outcome. If blocked, use
+   `investigation case pause --reason TEXT` with the blocker and restart
+   condition. For ongoing work name the owner and next action, or flag
+   missing ownership. Write a Draft or a Final even if work remains.
+   `investigation report draft > report.md` gives the material
    and a `<!-- write: ... -->` slot for each part you write in short, plain
    sentences (ASD-STE100 style). Check for missing question links. Lead with
    the whole answer, cited evidence, main limit and what remains open. For each

@@ -599,6 +599,11 @@ fn route(server: &Server, request: &Request) -> Response {
     match request.path.as_str() {
         "/" => picker::home(server, true),
         "/cases/" => picker::home(server, false),
+        "/time.js" => Response::new(
+            200,
+            "text/javascript; charset=utf-8",
+            include_str!("web/time.js"),
+        ),
         "/picker.js" => Response::new(
             200,
             "text/javascript; charset=utf-8",
@@ -670,7 +675,7 @@ fn case_page(server: &Server, case: &str) -> Response {
                  <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
                  <title>Case viewer</title><link rel=\"stylesheet\" href=\"/app.css\"></head>\
                  <body><div id=\"app\"{}><noscript>This page needs JavaScript to show the case.</noscript>\
-                 <p class=\"secondary\">Reading the case…</p></div><script src=\"/app.js\"></script></body></html>\n",
+                 <p class=\"secondary\">Reading the case…</p></div><script src=\"/time.js\"></script><script src=\"/app.js\"></script></body></html>\n",
                 if server.case.is_some() {
                     " data-single-case"
                 } else {
@@ -934,12 +939,55 @@ pub(crate) fn gather(root: &std::path::Path, case: Id) -> Result<Reads, Failure>
     .collect();
     commands.push(json!({"argv": ["--workspace", root, "--read-only", "source", "read", "ARTIFACT", "--selector-file", "SELECTOR.json"]}));
     let report = report_data(&replay.state, case, &records, &next);
+    let root_record = replay.state.current(case);
+    let visible = root_record.is_some_and(|r| {
+        Classifier::new(&replay.state).may_show(r, Field::Metadata, &AudiencePolicy::default())
+    });
+    let lifecycle = if visible {
+        root_record.and_then(|r| r.body["lifecycle"].as_str())
+    } else {
+        None
+    };
+    let lifecycle = match lifecycle {
+        Some("active") => "Active",
+        Some("paused") => "Paused",
+        Some("closed") => "Closed",
+        _ => "Unknown",
+    };
+    // `next` omits finishing when there are no steps.
+    use investigation_core::finishing::FinishingStatus;
+    let status = match next["finishing"]["status"].as_str() {
+        Some("draft") => Some(FinishingStatus::Draft),
+        Some("no_answer") => Some(FinishingStatus::NoAnswer),
+        Some("final") => Some(FinishingStatus::Final),
+        Some("reopen") => Some(FinishingStatus::Reopen),
+        None if lifecycle == "Active" => Some(FinishingStatus::NoAnswer),
+        None if lifecycle == "Closed" => Some(FinishingStatus::Final),
+        _ => None,
+    };
+    let first_step = next["finishing"]["steps"][0]["step"].as_str();
+    let phase = if picker::progress_visible(&replay.state) {
+        picker::phase(lifecycle, status, first_step)
+    } else {
+        "Status unavailable"
+    };
+    let changed = visible
+        .then(|| {
+            replay
+                .events
+                .last()
+                .map(|e| e.event.recorded_at.to_string())
+        })
+        .flatten();
     Ok(Reads {
         meta: json!({
             "workspace": root,
             "snapshot": {"sequence": sequence, "head_hash": head_hash},
             "version": format!("{PROGRAM_NAME} {}", env!("CARGO_PKG_VERSION")),
             "generated_at": generated_at(),
+            "case_lifecycle": lifecycle,
+            "case_phase": phase,
+            "case_changed": changed,
             "commands": commands,
         }),
         brief,

@@ -76,7 +76,7 @@ const TASKS: &[Task] = &[
     },
     Task {
         heading: concat!(
-            "Finish: follow next until the case closes, or say what is left, then ",
+            "Use case finish to plan closure or hand off the next step, then ",
             crate::help_teach::finish_path!()
         ),
         commands: &[

@@ -508,6 +508,15 @@ fn picker_orders_by_last_change_and_refreshes_changed_rows() {
     assert!(updated.contains(&format!(
         "data-state=\"Closed\"><a href=\"/case/{second}/\""
     )));
+    let detail = server.get(&format!("/case/{second}/view.json")).json();
+    assert_eq!(detail["meta"]["casePhase"], "Closed");
+    assert_eq!(detail["meta"]["caseLifecycle"], "Closed");
+    assert!(
+        detail["meta"]["caseChanged"]
+            .as_str()
+            .unwrap()
+            .ends_with('Z')
+    );
     assert_eq!(updated, server.get("/").text());
     assert_eq!(tree(&workspace, true), before);
 
@@ -578,6 +587,7 @@ fn picker_preserves_filter_and_place_when_returning_to_the_list() {
         browser.eval("document.documentElement.scrollWidth <= innerWidth"),
         true
     );
+    assert_eq!(browser.eval("[...document.querySelectorAll('#picker time')].every(t => t.textContent.includes('Last change: ') && t.getAttribute('aria-label').includes(t.dateTime))"), true);
     let count = "document.querySelectorAll('#picker li:not([hidden])').length";
     browser.eval("const search = document.querySelector('#find'); const filter = document.querySelector('#state'); const find = q => { search.value = q; search.dispatchEvent(new Event('input')); }; find('TELEMETRY bn-work8')");
     assert_eq!(browser.eval(count), 1);
@@ -593,7 +603,10 @@ fn picker_preserves_filter_and_place_when_returning_to_the_list() {
     );
     browser.eval("document.querySelector('#reset').click()");
     assert_eq!(browser.eval(count), 11);
-    browser.eval("filter.value = 'Active'; find('telemetry'); const target = document.querySelectorAll('li:not([hidden]) a')[5]; target.scrollIntoView({block:'center'})");
+    // Filtering by lifecycle still includes all active research cases.
+    browser.eval("filter.value = 'Active'; find('telemetry')");
+    assert_eq!(browser.eval(count), 10);
+    browser.eval("filter.value = 'Research'; find('telemetry'); const target = document.querySelectorAll('li:not([hidden]) a')[5]; target.scrollIntoView({block:'center'})");
     let y = browser.eval("window.scrollY");
     assert!(y.as_f64().unwrap() > 0.0);
     browser.eval("target.click()");
@@ -609,7 +622,7 @@ fn picker_preserves_filter_and_place_when_returning_to_the_list() {
     assert_eq!(browser.eval(count), 10);
     assert_eq!(
         browser.eval("document.querySelector('#state').value"),
-        "Active"
+        "Research"
     );
     assert_eq!(
         browser.eval("document.querySelector('#find').value"),
@@ -1351,7 +1364,7 @@ fn reader_keeps_record_routes_and_restores_history_position() {
         ),
         serde_json::json!(["Overview", "Findings", "Evidence", "History", "Records"])
     );
-    assert_eq!(page.eval("document.querySelector('.journal').textContent.includes('Recorded ') && !document.querySelector('.live').textContent.includes('updated')"), true);
+    assert_eq!(page.eval("document.querySelector('.journal').textContent.includes('Last change: ') && !document.querySelector('.live').textContent.includes('updated')"), true);
     assert_eq!(
         page.eval("document.documentElement.scrollWidth <= innerWidth"),
         true

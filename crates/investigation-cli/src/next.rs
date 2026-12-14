@@ -269,7 +269,7 @@ pub(crate) fn run(
 /// with no current written report, write one, check it and submit it. A
 /// report that needs review is named with why. `None` on an open or paused
 /// case, or when a report is current.
-fn report_step(
+pub(crate) fn report_step(
     state: &investigation_core::state::State,
     case_id: investigation_core::identity::Id,
     case_argv: &[String],
@@ -578,6 +578,7 @@ fn render_text(
             &value["finishing"],
             &shown,
             list_all.as_deref(),
+            FINISHING_ENTRY_CAP,
         ));
     }
     if let Some(reason) = value["report_step"]["reason"].as_str() {
@@ -680,6 +681,7 @@ pub(crate) fn finishing_text(
     value: &Value,
     shown: &std::collections::BTreeSet<&str>,
     list_all: Option<&str>,
+    entry_cap: usize,
 ) -> String {
     let count = finishing.steps.len();
     let mut text = format!(
@@ -730,7 +732,7 @@ pub(crate) fn finishing_text(
             .map_or(position, |index| index + 1)
     };
     let mut routes_at: Option<usize> = None;
-    for (index, group) in groups.iter().enumerate().take(FINISHING_ENTRY_CAP) {
+    for (index, group) in groups.iter().enumerate().take(entry_cap) {
         let entry = index + 1;
         let first = group[0];
         let when = step_when_numbered(finishing, first, &number);
@@ -784,8 +786,8 @@ pub(crate) fn finishing_text(
             }
         }
     }
-    if groups.len() > FINISHING_ENTRY_CAP {
-        let hidden: usize = groups[FINISHING_ENTRY_CAP..].iter().map(Vec::len).sum();
+    if groups.len() > entry_cap {
+        let hidden: usize = groups[entry_cap..].iter().map(Vec::len).sum();
         text.push_str(&format!(
             "  +{hidden} more step{}{}\n",
             if hidden == 1 { "" } else { "s" },

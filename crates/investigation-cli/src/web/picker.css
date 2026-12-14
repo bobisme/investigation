@@ -16,7 +16,7 @@
 #picker .list-head{display:flex;justify-content:space-between;gap:10px;margin:24px 0 7px;font-size:.8rem;color:var(--muted)}
 #picker ul{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}
 #picker li{border-bottom:1px solid var(--line)}
-#picker a{display:grid;grid-template-columns:minmax(0,1fr) 11rem;gap:1.75rem;align-items:baseline;padding:18px 5px;text-decoration:none}
+#picker a{display:grid;grid-template-columns:minmax(0,1fr) 16rem;gap:1.75rem;align-items:baseline;padding:18px 5px;text-decoration:none}
 #picker a:hover,#picker a:focus-visible{background:var(--surface)}
 #picker a:hover .topic>bdi,#picker a:focus-visible .topic>bdi{text-decoration:underline;text-decoration-thickness:1px}
 #picker .topic>bdi{font:550 1rem/1.4 var(--body);color:var(--ink)}
@@ -25,9 +25,10 @@
 #picker .preview strong::after{content:" · "}
 #picker .info{display:flex;gap:4px 12px;align-items:baseline;justify-content:flex-end;flex-wrap:wrap;color:var(--muted);font-size:.78rem}
 #picker .info code{font:400 .74rem var(--mono)}
-#picker time{font-variant-numeric:tabular-nums}
-#picker [data-state="Active"] .phase{color:var(--good)}
-#picker [data-state="Paused"] .phase{color:var(--warn)}
+#picker .phase{font-weight:550}
+#picker time{width:100%;text-align:right;font-variant-numeric:tabular-nums}
+#picker [data-phase="Research"] .phase{color:var(--good)}
+#picker [data-phase="Awaiting review"] .phase{color:var(--warn)}
 #picker #empty{margin:30px 0}
 @media (max-width:700px){
   #picker{padding:0 16px 32px}
@@ -35,7 +36,8 @@
   #picker h1{font-size:1.58rem}
   #picker .filters{flex-wrap:wrap}
   #picker input{flex-basis:100%;width:100%;font-size:16px}
-  #picker select{flex:1}
+  #picker select{flex:1;min-width:0}
+  #picker time{text-align:left}
   #picker a{grid-template-columns:1fr;gap:9px;padding:15px 0}
   #picker .info{justify-content:flex-start;font-size:.75rem}
 }

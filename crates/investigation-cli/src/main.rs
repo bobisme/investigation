@@ -9,6 +9,7 @@ mod bundle_import;
 mod calibration;
 mod capture;
 mod capture_schema;
+mod case_finish;
 mod citation;
 mod close_refusal;
 mod closed_case;
@@ -666,6 +667,9 @@ enum CaseCommand {
     /// List every case in this workspace.
     #[command(after_help = CASE_LIST_HELP)]
     List,
+    /// Plan the remaining closing steps and draft an editable batch when eligible.
+    #[command(after_help = case_finish::AFTER_HELP)]
+    Finish,
 }
 
 #[derive(Subcommand)]
@@ -1058,6 +1062,7 @@ fn dispatch_open(store: &mut Store, global: &Global, command: Commands) -> Resul
                 }
                 Commands::Source(SourceCommand::List) => evidence::list(store, global),
                 Commands::Case(CaseCommand::List) => selection::case_list(store),
+                Commands::Case(CaseCommand::Finish) => case_finish::run(store, global),
                 Commands::Start {
                     question,
                     attach,

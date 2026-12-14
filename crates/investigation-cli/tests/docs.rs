@@ -184,11 +184,20 @@ fn a_cold_reader_can_run_every_command_of_the_agent_instructions_in_order() {
         // A batch reads its lines from FILE: the reader writes one first.
         let batch = argv.iter().any(|w| w == "batch");
         if batch {
-            fs::write(
-                cwd.join("writes.txt"),
-                "n1: note add 'Check the timeout'\nhypothesis add 'The pool is exhausted'\n",
-            )
-            .unwrap();
+            // The example has no answer yet. Exercise the documented dry
+            // run and atomic apply on a note instead of inventing a close.
+            let (file, lines) = if argv.iter().any(|w| w == "finish.txt") {
+                (
+                    "finish.txt",
+                    "note add 'Still waiting for the timeout log'\n",
+                )
+            } else {
+                (
+                    "writes.txt",
+                    "n1: note add 'Check the timeout'\nhypothesis add 'The pool is exhausted'\n",
+                )
+            };
+            fs::write(cwd.join(file), lines).unwrap();
         }
         for (index, word) in argv.clone().iter().enumerate() {
             let previous = index.checked_sub(1).map(|i| argv[i].as_str());
@@ -272,8 +281,12 @@ fn a_cold_reader_can_run_every_command_of_the_agent_instructions_in_order() {
         "{ran:#?}"
     );
     assert!(ran.iter().any(|c| c.contains(" receipt KEY")), "{ran:#?}");
-    // The closing step (v19, bn-3dv5): draft, check, submit, then the web bundle.
+    // The guide covers a remaining blocker as well as the report.
     for step in [
+        " case finish",
+        " batch --atomic --dry-run finish.txt",
+        " batch --atomic finish.txt",
+        " case pause --reason",
         " report draft ",
         " report check ",
         " report submit ",

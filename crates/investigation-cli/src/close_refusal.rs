@@ -218,22 +218,26 @@ fn batch_lines(steps: &[&FinishingStep], close: Option<Vec<String>>) -> Vec<Stri
         } else {
             None
         };
-        // A batch item reads as `@LABEL`, unquoted.
-        let line = words
-            .iter()
-            .map(|word| {
-                if word.starts_with('@') {
-                    word.clone()
-                } else {
-                    display_argv(std::slice::from_ref(word))
-                }
-            })
-            .collect::<Vec<_>>()
-            .join(" ");
-        lines.push(match label {
-            Some(label) => format!("{label}: {line}"),
-            None => line,
-        });
+        lines.push(format_batch_line(&words, label.as_deref()));
     }
     lines
+}
+
+pub(crate) fn format_batch_line(words: &[String], label: Option<&str>) -> String {
+    // A batch item reads as `@LABEL`, unquoted.
+    let line = words
+        .iter()
+        .map(|word| {
+            if word.starts_with('@') {
+                word.clone()
+            } else {
+                display_argv(std::slice::from_ref(word))
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    match label {
+        Some(label) => format!("{label}: {line}"),
+        None => line,
+    }
 }

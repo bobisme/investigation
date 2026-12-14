@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v24 -->
+<!-- inv.agent-instructions.v25 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -81,9 +81,17 @@ Main loop (not a mandatory sequence):
    and record a bounded `retrospective.record` whose lessons cite digest items
    or record IDs; the same transaction can close the case. Never invent a
    failure. A small or abandoned case can waive it with a reason.
-10. Finish: follow `investigation next` until the case closes, or say what
-    is still left. Then write the report for the person you answer to: a
-    Draft or a Final, never withheld because the case is not closed.
+10. Follow `investigation next` through review and closure. Run
+    `investigation case finish` to see what remains. When it offers a
+    batch, copy just the batch lines to finish.txt and supply your own
+    judgments. Check `investigation batch --atomic --dry-run finish.txt`
+    before running `investigation batch --atomic finish.txt`.
+    At handoff, give the case ID and outcome. If work must wait, use
+    `investigation case pause --reason TEXT` with the blocker and what
+    would let work resume. For continuing work name the owner and next
+    action, or say that ownership is still needed. Leave shared cases
+    open while other questions are being investigated.
+    Write a Draft or a Final for the reader even when work remains.
     `investigation report draft > report.md` prints the material from the
     case, with a `<!-- write: ... -->` slot wherever you must write. Write
     each slot in short, plain sentences (ASD-STE100 style: one idea per

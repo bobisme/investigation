@@ -283,6 +283,7 @@ const TEACH: &[Teach] = &[
     t!(&["case"], ["investigation --workspace ./casework case list", "investigation --workspace ./casework case new 'Request latency'"], "investigation --workspace ./casework case list"),
     t!(&["case", "new"], ["investigation --workspace ./casework case new 'Request latency'"], "investigation --workspace ./casework source add ./results.log"),
     t!(&["case", "list"], [], "investigation --workspace ./casework --case <CASE_ID> brief"),
+    t!(&["case", "finish"], ["investigation --workspace ./casework case finish"], "investigation --workspace ./casework batch finish.txt --atomic --dry-run"),
     t!(&["case", "close"], ["investigation --workspace ./casework case close --outcome answered --reason 'Migration 0042 broke the deploy' --retrospective-ref <RETRO_ID>", "investigation --workspace ./casework case close --outcome answered --reason 'One log line settled it' --retrospective-waived 'One-file case'"], "investigation --workspace ./casework case list"),
     t!(&["case", "pause"], ["investigation --workspace ./casework case pause --reason 'Waiting for the vendor log'"], "investigation --workspace ./casework case reopen --reason 'The vendor log arrived'"),
     t!(&["case", "reopen"], ["investigation --workspace ./casework case reopen --reason 'The vendor log arrived'"], "investigation --workspace ./casework brief"),

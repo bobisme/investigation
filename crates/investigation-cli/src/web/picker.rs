@@ -5,6 +5,7 @@ use std::{collections::BTreeMap, path::Path, sync::PoisonError};
 use investigation_core::{
     classification::{AudiencePolicy, Classifier, Field},
     decision_ops::{EffectiveDecision, effective_decision_with},
+    finishing::{FinishingStatus, case_finishing_steps},
     freshness::FreshnessIndex,
     header::UtcTimestamp,
     identity::{Id, Kind},
@@ -99,6 +100,7 @@ impl Entry {
 struct Row {
     title: String,
     lifecycle: &'static str,
+    phase: &'static str,
     changed: Option<UtcTimestamp>,
     preview: Option<(String, String)>,
 }
@@ -108,6 +110,7 @@ impl Row {
         Self {
             title: title.to_owned(),
             lifecycle: "Unavailable",
+            phase: "Unavailable",
             changed: None,
             preview: None,
         }
@@ -125,6 +128,19 @@ impl Row {
             Some("paused") => "Paused",
             Some("closed") => "Closed",
             _ => "Unknown",
+        };
+        let phase = if progress_visible(state) {
+            case_finishing_steps(state, case)
+                .ok()
+                .map_or("Status unavailable", |steps| {
+                    phase(
+                        lifecycle,
+                        Some(steps.status),
+                        steps.steps.first().map(|s| s.step.as_str()),
+                    )
+                })
+        } else {
+            "Status unavailable"
         };
         // Describe the latest visible answer explicitly as such. A more
         // recent answer is not necessarily the answer to the main question.
@@ -157,6 +173,7 @@ impl Row {
         Some(Self {
             title: root.body["title"].as_str()?.to_owned(),
             lifecycle,
+            phase,
             changed: classifier
                 .may_show(root, Field::Metadata, &policy)
                 .then(|| changed.clone()),
@@ -168,7 +185,7 @@ impl Row {
         let time = self.changed.as_ref().map_or_else(String::new, |timestamp| {
             let iso = timestamp.to_string();
             format!(
-                "<time datetime=\"{iso}\">{}</time>",
+                "<time datetime=\"{iso}\" title=\"{iso}\">{}</time>",
                 when(&iso).as_deref().unwrap_or(&iso)
             )
         });
@@ -181,15 +198,58 @@ impl Row {
                     escape_html(text)
                 )
             });
+        let label = if self.lifecycle != "Unknown" && !self.phase.starts_with(self.lifecycle) {
+            format!("{} · {}", self.phase, self.lifecycle)
+        } else {
+            self.phase.to_string()
+        };
         format!(
-            "<li data-state=\"{}\"><a href=\"/case/{case}/\">\
+            "<li data-phase=\"{}\" data-state=\"{}\"><a href=\"/case/{case}/\">\
             <span class=\"topic\"><bdi>{}</bdi>{preview}</span>\
-            <span class=\"info\"><span class=\"phase\">{}</span> <code>{case}</code>{time}</span>\
+            <span class=\"info\"><span class=\"phase\">{label}</span> <code>{case}</code>{time}</span>\
             </a></li>",
+            self.phase,
             self.lifecycle,
-            escape_html(&self.title),
-            self.lifecycle
+            escape_html(&self.title)
         )
+    }
+}
+
+/// Progress combines the case's records. Do not expose a derived status when
+/// any of those records is outside this audience's view.
+pub(super) fn progress_visible(state: &State) -> bool {
+    let classifier = Classifier::new(state);
+    let policy = AudiencePolicy::default();
+    state
+        .records()
+        .all(|r| classifier.may_show(r, Field::Content, &policy))
+}
+
+/// Use the first step in the core's ordered plan. A pending review
+/// cannot start while a rival explanation still needs to be addressed.
+pub(super) fn phase(
+    lifecycle: &str,
+    status: Option<FinishingStatus>,
+    first_step: Option<&str>,
+) -> &'static str {
+    use FinishingStatus as Status;
+    match (lifecycle, status, first_step) {
+        ("Paused", _, _) => "Paused",
+        ("Closed", Some(Status::Reopen), _) => "Closed · needs attention",
+        ("Closed", Some(Status::Final), _) => "Closed",
+        ("Active", Some(Status::Draft), Some("answer_needs_review" | "answer_not_reviewed")) => {
+            "Awaiting review"
+        }
+        ("Active", Some(Status::Draft), Some("retrospective_missing" | "case_not_closed")) => {
+            "Awaiting closure"
+        }
+        (
+            "Active",
+            Some(Status::Draft),
+            Some("alternative_open" | "reasoning_missing" | "change_condition_missing"),
+        ) => "Refine answer",
+        ("Active", Some(Status::Draft | Status::NoAnswer), _) => "Research",
+        _ => "Status unavailable",
     }
 }
 
@@ -243,15 +303,57 @@ fn page(root: &Path, rows: &[(Id, Row)]) -> String {
         html.push_str(r#"<div class="filters" hidden>
 <input type="search" id="find" autocomplete="off" aria-label="Search cases" placeholder="Search by topic, workload, case or bone">
 <select id="state" aria-label="Case status"><option value="">All statuses</option>
-<option>Active</option><option>Paused</option><option>Closed</option></select>
+<optgroup label="Case status"><option>Active</option><option>Paused</option><option>Closed</option></optgroup>
+<optgroup label="Progress"><option>Research</option><option>Refine answer</option><option>Awaiting review</option><option>Awaiting closure</option><option>Closed · needs attention</option></optgroup></select>
 <button type="button" id="reset">Reset</button></div>
 <div class="list-head"><span id="count" role="status"></span><span>Latest change first</span></div>
 <ul aria-label="Cases by last change">"#);
         for (id, row) in rows {
             html.push_str(&row.render(*id));
         }
-        html.push_str("</ul><p id=\"empty\" hidden>No matches. Try another search or reset the filters.</p><script src=\"/picker.js\"></script>");
+        html.push_str("</ul><p id=\"empty\" hidden>No matches. Try another search or reset the filters.</p><script src=\"/time.js\"></script><script src=\"/picker.js\"></script>");
     }
     html.push_str("</main></body></html>");
     html
+}
+
+#[cfg(test)]
+mod phase_tests {
+    use super::{FinishingStatus as S, phase};
+    use investigation_core::finishing::FinishingStepKind as K;
+    #[test]
+    fn labels_respect_lifecycle_and_finishing_rules() {
+        let label = |life, status, steps: &[K]| {
+            phase(life, Some(status), steps.first().map(|s| s.as_str()))
+        };
+        assert_eq!(label("Active", S::NoAnswer, &[]), "Research");
+        assert_eq!(
+            label(
+                "Active",
+                S::Draft,
+                &[K::AlternativeOpen, K::AnswerNotReviewed]
+            ),
+            "Refine answer"
+        );
+        assert_eq!(
+            label("Active", S::Draft, &[K::AnswerNotReviewed]),
+            "Awaiting review"
+        );
+        assert_eq!(
+            label(
+                "Active",
+                S::Draft,
+                &[K::RetrospectiveMissing, K::CaseNotClosed]
+            ),
+            "Awaiting closure"
+        );
+        assert_eq!(
+            label("Active", S::Draft, &[K::QuestionOpen, K::CaseNotClosed]),
+            "Research"
+        );
+        assert_eq!(label("Closed", S::Reopen, &[]), "Closed · needs attention");
+        assert_eq!(label("Closed", S::Final, &[]), "Closed");
+        assert_eq!(label("Paused", S::Draft, &[]), "Paused");
+        assert_eq!(phase("Active", None, None), "Status unavailable");
+    }
 }

@@ -11,11 +11,17 @@
     return { el: el, text: el.textContent.toLowerCase() };
   });
 
+  function updateTimes() {
+    picker.querySelectorAll('time[datetime]').forEach(function (time) { window.caseTime(time, time.getAttribute('datetime')); });
+  }
+  updateTimes();
+  setInterval(updateTimes, 60000);
+
   function filter() {
     var words = search.value.toLowerCase().trim().split(/\s+/);
     var visible = 0;
     rows.forEach(function (row) {
-      row.el.hidden = (state.value && row.el.dataset.state !== state.value) ||
+      row.el.hidden = (state.value && row.el.dataset.state !== state.value && row.el.dataset.phase !== state.value) ||
         !words.every(function (word) { return row.text.includes(word); });
       if (!row.el.hidden) visible++;
     });

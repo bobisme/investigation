@@ -755,14 +755,21 @@
   var side = null;
   // Journal time describes the records. The connection has its own state.
   var liveBox = h('span', { 'class': 'live', id: 'live', 'data-state': 'live' });
-  var recorded = h('span', { text: M.recordedAt ? 'Recorded ' + M.recordedAt : '' });
+  var phase = h('span', { 'class': 'case-phase' });
+  var recorded = h('time');
+  function updateCaseStatus() {
+    phase.textContent = M.casePhase ? M.casePhase + (M.caseLifecycle && !M.casePhase.startsWith(M.caseLifecycle) ? ' · ' + M.caseLifecycle : '') : '';
+    window.caseTime(recorded, M.caseChanged);
+  }
+  updateCaseStatus();
+  setInterval(updateCaseStatus, 60000);
   var announcer = h('p', { 'class': 'sr', role: 'status', 'aria-live': 'polite' });
   var banner = h('div', { 'class': 'stale-banner', id: 'stale-banner', hidden: '' });
   var titleLink = h('a', { href: '#overview', text: M.title });
   var allCases = app.hasAttribute('data-single-case') ? null : h('a', { href: '/cases/', text: '← All cases' });
   add(app, h('header', { 'class': 'top case-head' }, [
     h('p', { 'class': 'context' }, [allCases, h('span', { 'class': 'handle', text: M.case }), 'Read only']),
-    h('h1', null, titleLink), h('div', { 'class': 'journal' }, [liveBox, recorded]), searchBox]));
+    h('h1', null, titleLink), h('div', { 'class': 'journal' }, [liveBox, phase, recorded]), searchBox]));
   add(app, [banner, announcer]);
 
   function sideList() {
@@ -1009,7 +1016,7 @@
     version = got.version;
     since = Date.now();
     titleLink.textContent = M.title;
-    recorded.textContent = M.recordedAt ? 'Recorded ' + M.recordedAt : '';
+    updateCaseStatus();
     SIDEBAR = Object.keys(S);
     side.replaceChild(sideList(), side.firstChild);
     render('keep');

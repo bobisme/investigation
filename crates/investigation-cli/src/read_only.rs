@@ -261,6 +261,7 @@ pub(crate) const EFFECTS: &[(&str, Effect)] = &[
     ),
     ("source list", Effect::Read),
     ("case list", Effect::Read),
+    ("case finish", Effect::Read),
     ("observation list", Effect::Read),
     ("hypothesis list", Effect::Read),
     ("assessment list", Effect::Read),

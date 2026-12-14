@@ -866,3 +866,153 @@ fn a_one_transaction_close_with_its_retrospective_replays_after_the_close() {
     assert_eq!(again["transaction_id"], first["transaction_id"]);
     assert_eq!(events(cwd), after);
 }
+
+#[test]
+fn case_finish_guides_review_then_prints_an_editable_atomic_batch() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (case, _) = pool(cwd);
+    let finish = || {
+        let (code, result) = json(cwd, &["--read-only", "case", "finish"], None);
+        assert_eq!(code, 0, "{result:#}");
+        result
+    };
+
+    let before = events(cwd);
+    let exploring = finish();
+    assert_eq!(exploring["status"], "no_answer");
+    assert!(exploring.get("batch_template").is_none());
+    assert_eq!(events(cwd), before);
+
+    let (code, _) = json(cwd, &["batch", "-"], Some(&commands(0, 2)));
+    assert_eq!(code, 0);
+    let before = events(cwd);
+    let blocked = finish();
+    assert_eq!(blocked["status"], "blocked");
+    assert!(blocked.get("batch_template").is_none());
+    assert!(
+        blocked["finishing"]["steps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|step| step["step"] == "answer_not_reviewed"
+                && step["review_routes"]["independent"].is_object()),
+        "{blocked:#}"
+    );
+    let (code, text) = inv(cwd, &["case", "finish"], None);
+    assert_eq!(code, 0);
+    assert!(text.contains("Review routes") && text.contains("investigation"));
+    assert_eq!(events(cwd), before);
+
+    let review = commands(2, 5);
+    let (code, receipt) = json(cwd, &["batch", "-"], Some(&review));
+    assert_eq!(code, 0, "{receipt:#}");
+    let (code, _) = inv(
+        cwd,
+        &[
+            "case",
+            "pause",
+            "--reason",
+            "Wait for the scheduled handoff",
+        ],
+        None,
+    );
+    assert_eq!(code, 0);
+    let paused = finish();
+    assert_eq!(paused["status"], "paused");
+    assert!(paused.get("batch_template").is_none());
+    let (code, _) = inv(
+        cwd,
+        &["case", "reopen", "--reason", "The handoff window started"],
+        None,
+    );
+    assert_eq!(code, 0);
+
+    let expected_snapshot = events(cwd);
+    let ready = finish();
+    assert_eq!(ready["status"], "template", "{ready:#}");
+    assert_eq!(ready["case_id"], case);
+    assert_eq!(events(cwd), expected_snapshot);
+    let template = &ready["batch_template"];
+    let run_batch = |key: &str| {
+        let argv = template[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .skip(1)
+            .map(|word| word.as_str().unwrap())
+            .chain(["--json"])
+            .collect::<Vec<_>>();
+        let (code, stdout, stderr) = run(cwd, &argv, None);
+        let receipt: Value = serde_json::from_str(&stdout)
+            .unwrap_or_else(|error| panic!("{error}: {stdout}\n{stderr}"));
+        (code, receipt)
+    };
+    let file = cwd.join(template["file"].as_str().unwrap());
+    let lines = template["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|line| line.as_str().unwrap())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(
+        lines.contains("--retrospective-ref @finish-retro"),
+        "{lines}"
+    );
+    assert!(
+        lines.contains("question resolve") && lines.contains("--answer ''"),
+        "{lines}"
+    );
+    assert!(
+        !lines.contains("review submit") && !lines.contains("conclusion validate"),
+        "{lines}"
+    );
+    std::fs::write(&file, &lines).unwrap();
+    let (code, refusal) = run_batch("apply_argv");
+    assert_ne!(code, 0, "{refusal:#}");
+    assert_eq!(events(cwd), expected_snapshot);
+
+    let mut filled = lines;
+    for (flag, argument) in [
+        ("answer", "The callback held conn-7 until it returned"),
+        ("method", "Log tracing"),
+        (
+            "worked",
+            "Correlating checkout and release by connection ID",
+        ),
+        (
+            "none-misled",
+            "Both observed branches remained consistent with the log",
+        ),
+        ("residual", "Only one timed-out job appears in this log"),
+        ("costs", "Ten minutes spent reading the log"),
+        (
+            "no-lesson-reason",
+            "The tracing method was already documented",
+        ),
+        ("outcome", "answered"),
+        (
+            "reason",
+            "The reviewed timeline explains the delay in this job",
+        ),
+    ] {
+        let blank = format!("--{flag} ''");
+        assert!(filled.contains(&blank), "missing {blank} in {filled}");
+        filled = filled.replace(&blank, &format!("--{flag} '{argument}'"));
+    }
+    std::fs::write(&file, &filled).unwrap();
+    let (code, dry_run) = run_batch("dry_run_argv");
+    assert_eq!(code, 0, "{dry_run:#}");
+    assert_eq!(events(cwd), expected_snapshot);
+    let (code, receipt) = run_batch("apply_argv");
+    assert_eq!(code, 0, "{receipt:#}");
+    assert_eq!(events(cwd), expected_snapshot + 1);
+    assert_eq!(lifecycle(cwd, &case), "closed");
+
+    let closed = finish();
+    assert_eq!(closed["status"], "closed");
+    assert!(closed.get("batch_template").is_none());
+    assert_eq!(closed["report_step"]["steps"][0]["step"], "draft");
+    assert_eq!(events(cwd), expected_snapshot + 1);
+}
