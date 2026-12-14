@@ -296,6 +296,25 @@ impl<'a> Records<'a> {
         self.by_id.get(id).map(|index| &self.order[*index])
     }
 
+    /// Visible questions linked to a conclusion, through explanations it
+    /// confirms or a question resolution citing it. A link alone does not
+    /// establish that a question has been answered.
+    pub fn linked_questions(&self, account: &ConclusionAccount) -> BTreeSet<String> {
+        self.order
+            .iter()
+            .filter(|r| r.visible && r.id.starts_with("q-"))
+            .filter(|r| {
+                account.questions.iter().any(|q| q == r.id)
+                    || r.body
+                        .at("evidence_refs")
+                        .arr()
+                        .iter()
+                        .any(|reference| reference.rid() == Some(account.conclusion.as_str()))
+            })
+            .map(|r| r.id.to_owned())
+            .collect()
+    }
+
     /// The account of conclusion `id`, or `None` when it is not a record
     /// of these, or the reader may not see it.
     pub fn account(&self, id: &str) -> Option<ConclusionAccount> {
@@ -818,6 +837,26 @@ mod tests {
             body,
             visible: !hidden.contains(&id.as_str()),
         }))
+    }
+
+    #[test]
+    fn linked_questions_include_resolutions_and_only_visible_explanations_and_questions() {
+        let mut rows = pool();
+        rows.push((
+            "q-2".into(),
+            2,
+            json!({
+                "disposition":"answered", "evidence_refs":[{"id":"concl-1","revision":1}]
+            }),
+        ));
+        let linked = |hidden: &[&str]| {
+            let records = records(&rows, hidden);
+            records.linked_questions(&records.account("concl-1").unwrap())
+        };
+        assert_eq!(linked(&[]), BTreeSet::from(["q-1".into(), "q-2".into()]));
+        assert_eq!(linked(&["hyp-1"]), BTreeSet::from(["q-2".into()]));
+        assert_eq!(linked(&["q-2"]), BTreeSet::from(["q-1".into()]));
+        assert!(linked(&["q-1", "q-2"]).is_empty());
     }
 
     #[test]

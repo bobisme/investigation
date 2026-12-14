@@ -100,6 +100,17 @@ fn assert_links_resolve(view: &CaseView) {
             "open item {item} has no screen"
         );
     }
+    for ids in ["observations", "openQuestionIds", "openComparisons"] {
+        for item in view.summary[ids].as_array().unwrap() {
+            assert!(known(item.as_str().unwrap()), "{ids} route {item}");
+        }
+    }
+    for card in view.summary["cards"].as_array().unwrap() {
+        assert!(known(card["id"].as_str().unwrap()));
+        for id in card["questions"].as_array().unwrap() {
+            assert!(known(id.as_str().unwrap()));
+        }
+    }
 }
 
 #[test]
@@ -296,6 +307,63 @@ fn evaluative_case_reads_as_a_decision_with_chosen_and_not_chosen_options() {
     let matrix = &s.view.sections["comparisons"]["matrix"];
     assert_eq!(matrix["cells"].as_array().unwrap().len(), 3);
     assert_links_resolve(&s.view);
+}
+
+#[test]
+fn before_a_decision_the_reader_can_find_observations_and_outstanding_comparisons() {
+    let mut reads = scenario("choice").reads;
+    reads.records.retain(|rid, _| !rid.starts_with("dec-"));
+    let view = build(&reads);
+    let summary = &view.summary;
+    assert_eq!(summary["cards"], json!([]));
+    assert!(!summary["observations"].as_array().unwrap().is_empty());
+    assert!(!summary["openQuestionIds"].as_array().unwrap().is_empty());
+    let unknown = summary["openComparisons"].as_array().unwrap();
+    assert!(!unknown.is_empty());
+    for id in unknown {
+        let body = &mut reads.records.get_mut(id.as_str().unwrap()).unwrap()["record"]["body"];
+        assert_eq!(body["outcome"], "unknown");
+        body["retracted"] = json!(true);
+    }
+    assert_eq!(build(&reads).summary["openComparisons"], json!([]));
+    reads
+        .records
+        .retain(|rid, _| rid.starts_with("case-") || rid.starts_with("q-"));
+    let empty = build(&reads).summary;
+    assert_eq!(empty["observations"], json!([]));
+    assert_eq!(empty["cards"], json!([]));
+    assert!(empty["question"].is_string());
+}
+
+#[test]
+fn a_finding_can_relate_to_multiple_questions_without_picking_one() {
+    let mut reads = scenario("debug").reads;
+    let before = build(&reads);
+    let card = &before.summary["cards"][0];
+    let id = card["id"].as_str().unwrap();
+    let first = card["questions"][0].as_str().unwrap();
+    assert_eq!(card["questions"], json!([first]));
+    let mut other = reads.records[first].clone();
+    other["record"]["body"] = json!({
+        "wording": "What did the follow-up rule out?",
+        "disposition": "answered",
+        "answer": "The second timeout had the same cause.",
+        "evidence_refs": [{"id":id,"revision":1}]
+    });
+    reads.records.insert("q-second".into(), other);
+    let after = build(&reads);
+    let questions = after.summary["cards"][0]["questions"].as_array().unwrap();
+    assert_eq!(questions.len(), 2);
+    assert!(questions.contains(&json!(first)));
+    assert!(questions.contains(&json!("q-second")));
+    assert!(
+        after.records["q-second"]["blocks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|b| b["h"] == "Answer")
+    );
+    assert_links_resolve(&after);
 }
 
 #[test]
@@ -600,44 +668,54 @@ fn every_gap_rule_and_status_the_product_can_emit_has_plain_words() {
 }
 
 #[test]
-fn an_unseen_performance_case_gives_one_answer_per_question() {
+fn performance_keeps_every_finding_in_its_own_scope() {
     let s = scenario("performance");
     let summary = &s.view.summary;
     let cards = summary["cards"].as_array().unwrap();
-    // An explain case: the lead conclusion first, then the decision.
-    let labels: Vec<&str> = cards.iter().map(|c| c["label"].as_str().unwrap()).collect();
-    assert_eq!(labels, ["Current conclusion", "Current decision"]);
-    let lead = &s.view.records[cards[0]["id"].as_str().unwrap()];
-    assert!(
-        lead["title"]
-            .as_str()
-            .unwrap()
-            .starts_with("Optimization A and the treatment build are practically equivalent")
-    );
-    assert_eq!(
-        lead["badges"][0], "review_ready",
-        "ready for review before candidates"
-    );
-    // The candidate with the same wording is named on the lead card, not repeated.
-    assert_eq!(cards[0]["same"].as_array().unwrap().len(), 1);
-    assert_eq!(cards[0]["same"][0]["badge"], "candidate");
-    let also = &summary["also"];
-    assert_eq!(also["n"], 4);
-    assert!(
-        also["rows"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|r| r["badge"].is_string())
-    );
-    // The interval caveat belongs to the lead conclusion only.
-    assert!(
-        cards[0]["but"]["text"]
-            .as_str()
-            .unwrap()
-            .contains("interval")
-    );
-    assert!(cards[1]["but"].is_null(), "{}", cards[1]["but"]);
+    // One assessment-ready finding is not the answer to the whole case.
+    assert_eq!(cards.len(), 7);
+    assert_eq!(cards.len(), summary["conclusion"].as_array().unwrap().len());
+    assert!(summary.get("also").is_none());
+    let mut seen = std::collections::BTreeSet::new();
+    for card in cards {
+        let id = card["id"].as_str().unwrap();
+        assert!(seen.insert(id));
+        assert!(card.get("leadNote").is_none());
+        assert!(card["but"].is_null() || card["but"]["owner"] == id);
+    }
+    let decision = cards.iter().find(|c| c["kind"] == "decision").unwrap();
+    let question = decision["questions"][0].as_str().unwrap();
+    assert!(question.starts_with("q-"));
+    assert!(decision["but"].is_null());
+    let linked: Vec<_> = cards
+        .iter()
+        .filter(|c| c["questions"] == json!([question]))
+        .collect();
+    assert_eq!(linked.len(), 2, "{cards:?}");
+    assert!(linked.iter().any(|c| c["kind"] == "conclusion"));
+    // A later validation step must not hide a different record with the same text.
+    let equivalents: Vec<_> = cards
+        .iter()
+        .filter(|c| {
+            s.view.records[c["id"].as_str().unwrap()]["title"]
+                .as_str()
+                .unwrap()
+                .starts_with("Optimization A and the treatment build are practically equivalent")
+        })
+        .collect();
+    assert_eq!(equivalents.len(), 2);
+    let mut stages = vec![];
+    for card in equivalents {
+        assert!(card["but"]["text"].as_str().unwrap().contains("interval"));
+        assert_eq!(card["questions"], json!([]));
+        stages.push(
+            s.view.records[card["id"].as_str().unwrap()]["badges"][0]
+                .as_str()
+                .unwrap(),
+        );
+    }
+    stages.sort_unstable();
+    assert_eq!(stages, ["candidate", "review_ready"]);
     // Every status shown has a sentence-case label.
     let keys: std::collections::BTreeSet<&str> =
         s.view.status.iter().map(|row| row[0].as_str()).collect();

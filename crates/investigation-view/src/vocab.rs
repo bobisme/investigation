@@ -66,7 +66,7 @@ pub(crate) const STATUS: &[(&str, &str, &str, &str, &str)] = &[
         "Proposed",
         "?",
         "info",
-        "An explanation still in play: not yet ruled in or out.",
+        "Under consideration. A proposed decision still awaits acceptance.",
     ),
     ("open", "Open", "○", "info", "Not answered yet."),
     (
@@ -783,9 +783,10 @@ pub(crate) fn lead(kind: &str) -> &'static [&'static str] {
             "What is against it",
         ],
         "obs" => &[
+            "Limits",
+            "It contradicts",
             "The exact text it cites",
             "Came from the test",
-            "It contradicts",
         ],
         "rev" => &["About", "Gaps it found", "New gaps it raised"],
         "opt" => &["In the current decision", "How it compared"],

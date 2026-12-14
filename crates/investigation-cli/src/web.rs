@@ -57,6 +57,8 @@ use crate::{
     Cli, Format, Global, PROGRAM_NAME, dispatch, evidence, selection, snapshot, views::ViewDepth,
 };
 
+mod picker;
+
 pub(crate) const AFTER_HELP: &str = "\
 The server listens on 127.0.0.1 only and answers GET requests only. It records nothing; like every read command, it may fill the workspace's disposable verification cache. The printed URL carries a random one-time token: its first use gives that browser a session cookie, and the token is refused after that, so a request without the cookie is refused. To open the viewer in a second browser, stop the server and start it again with --no-open, then paste the new URL there.
 
@@ -111,6 +113,7 @@ struct Server {
     session: String,
     cookie: String,
     case: Option<Id>,
+    picker: Mutex<picker::Cache>,
     /// One head watcher per case opened since the server started.
     watches: Mutex<BTreeMap<Id, Arc<Watch<Vec<u8>>>>>,
     streams: Arc<AtomicUsize>,
@@ -149,6 +152,7 @@ pub(crate) fn run(global: &Global, args: Args) -> Result<crate::Output, Failure>
         token_used: AtomicBool::new(false),
         session,
         case,
+        picker: Mutex::default(),
         watches: Mutex::new(BTreeMap::new()),
         streams: Arc::new(AtomicUsize::new(0)),
     });
@@ -593,7 +597,18 @@ fn admit(server: &Server, request: &Request) -> Option<Response> {
 
 fn route(server: &Server, request: &Request) -> Response {
     match request.path.as_str() {
-        "/" => home(server),
+        "/" => picker::home(server, true),
+        "/cases/" => picker::home(server, false),
+        "/picker.js" => Response::new(
+            200,
+            "text/javascript; charset=utf-8",
+            include_str!("web/picker.js"),
+        ),
+        "/picker.css" => Response::new(
+            200,
+            "text/css; charset=utf-8",
+            include_str!("web/picker.css"),
+        ),
         "/app.css" => Response::new(200, "text/css; charset=utf-8", include_str!("web/app.css")),
         // The page names no icon; this keeps the browser from logging a 404.
         "/favicon.ico" => Response::new(204, "text/plain; charset=utf-8", ""),
@@ -630,35 +645,6 @@ fn known_case(server: &Server, text: &str) -> Result<Option<Id>, Failure> {
         .find(|case| case.to_string() == text))
 }
 
-fn home(server: &Server) -> Response {
-    if let Some(case) = server.case {
-        return Response::redirect(&format!("/case/{case}/"));
-    }
-    let listed = open_store(server).and_then(|mut store| {
-        let cases = store.case_ids()?;
-        Ok(cases
-            .into_iter()
-            .map(|case| (case, case_title(&mut store, case)))
-            .collect::<Vec<_>>())
-    });
-    match listed {
-        Ok(cases) if cases.len() == 1 => Response::redirect(&format!("/case/{}/", cases[0].0)),
-        Ok(cases) => Response::new(200, "text/html; charset=utf-8", picker(server, &cases)),
-        Err(failure) => Response::text(500, &failure.to_string()),
-    }
-}
-
-/// The case's title as `show` would disclose it, or `None` when the audience
-/// policy restricts it or the case cannot be read.
-fn case_title(store: &mut Store, case: Id) -> Option<String> {
-    let replay = store.case(case).ok()?;
-    let record = replay.state.current(case)?;
-    if !Classifier::new(&replay.state).may_show(record, Field::Title, &AudiencePolicy::default()) {
-        return None;
-    }
-    record.body.get("title")?.as_str().map(str::to_owned)
-}
-
 fn escape_html(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for character in text.chars() {
@@ -674,51 +660,23 @@ fn escape_html(text: &str) -> String {
     out
 }
 
-fn shell(title: &str, body: &str) -> String {
-    format!(
-        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
-         <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
-         <title>{}</title><link rel=\"stylesheet\" href=\"/app.css\"></head>\
-         <body><div id=\"app\">{body}</div></body></html>\n",
-        escape_html(title)
-    )
-}
-
-fn picker(server: &Server, cases: &[(Id, Option<String>)]) -> String {
-    let mut body = format!(
-        "<header class=\"top\"><p class=\"kicker\">Case viewer · read only</p><h1>{}</h1></header>\
-         <section class=\"picker\"><h2>Cases in this workspace</h2>",
-        escape_html(&server.root.to_string_lossy())
-    );
-    if cases.is_empty() {
-        body.push_str(
-            "<p>This workspace has no case yet. Create one with <code>investigation start QUESTION --attach FILE</code>, then reload this page.</p>",
-        );
-    } else {
-        body.push_str("<p class=\"intro\">Choose a case to read.</p><ul>");
-        for (case, title) in cases {
-            let title = title.as_deref().unwrap_or("(title not shown)");
-            body.push_str(&format!(
-                "<li><a href=\"/case/{case}/\">{}<span class=\"handle\">{case}</span></a></li>",
-                escape_html(title)
-            ));
-        }
-        body.push_str("</ul>");
-    }
-    body.push_str("</section>");
-    shell("Cases", &body)
-}
-
 fn case_page(server: &Server, case: &str) -> Response {
     match known_case(server, case) {
         Ok(Some(_)) => Response::new(
             200,
             "text/html; charset=utf-8",
-            "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
+            format!(
+                "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
                  <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
                  <title>Case viewer</title><link rel=\"stylesheet\" href=\"/app.css\"></head>\
-                 <body><div id=\"app\"><noscript>This page needs JavaScript to show the case.</noscript>\
+                 <body><div id=\"app\"{}><noscript>This page needs JavaScript to show the case.</noscript>\
                  <p class=\"secondary\">Reading the case…</p></div><script src=\"/app.js\"></script></body></html>\n",
+                if server.case.is_some() {
+                    " data-single-case"
+                } else {
+                    ""
+                }
+            ),
         ),
         Ok(None) => Response::text(404, "This workspace has no such case."),
         Err(failure) => Response::text(500, &failure.to_string()),

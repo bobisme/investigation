@@ -78,6 +78,15 @@ the rest in your own words where the reader needs it; delete each block and
 each slot, then run report check on the file. It refuses a slot or a material
 block left in. Nothing is written into the workspace.
 
+Open the Summary with a short answer to the whole question. Cite the decisive
+evidence and state the main limit beside it. For comparisons give one line per
+workload with the baseline, result, units and scope. Distinguish proposals from
+accepted decisions. Each finding lists its linked questions or flags a missing
+link. A confirmed hypothesis links its question. When the evidence settles a
+question, question resolve Q_ID --answer TEXT --evidence CONCL_ID links it too.
+After evidence changes, draft to a new file, revise the report, run report
+check and submit the revision for the same audience.
+
 When the case is not finished, a block under the status line, and stderr,
 list the finishing steps next gives, with their commands. Take them first,
 then draft again. Hand over a Draft only for the steps that need someone
@@ -353,24 +362,67 @@ pub(crate) fn run(
         let _ = writeln!(out, "{}", material(text));
     }
 
+    let mut blocks = usize::from(unfinished.is_some());
+    // Give the writer the state of the reader's report, even before close
+    // (when `next` still leads with the remaining investigation work).
+    let mut handoff = String::new();
+    for (id, record) in &shown_records {
+        if !matches!(record.header.id.kind(), Kind::Decision | Kind::Report)
+            || !visible(record, Field::Content)
+        {
+            continue;
+        }
+        match record.header.id.kind() {
+            Kind::Report if record.body["audience"] == audience.as_str() => {
+                let index = investigation_core::freshness::FreshnessIndex::build(state, case);
+                if index.assess(state, record).needs_review() {
+                    let _ = writeln!(
+                        handoff,
+                        "The submitted report {id} needs review. Check what changed with show {id}. Revise the affected claims and citations, run report check and submit a new revision for the same audience."
+                    );
+                }
+            }
+            Kind::Decision => match record.body["lifecycle"].as_str() {
+                Some("proposed") => {
+                    let _ = writeln!(
+                        handoff,
+                        "Decision `{id}` is a proposal. Say what remains to decide."
+                    );
+                }
+                Some("accepted") => {
+                    let _ = writeln!(
+                        handoff,
+                        "Decision `{id}` was accepted. Check its current standing before recommending action."
+                    );
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+    if !handoff.is_empty() {
+        blocks += 1;
+        let _ = writeln!(out, "{}", material(&handoff));
+    }
+
     let _ = writeln!(out, "## Summary\n");
     let _ = writeln!(
         out,
         "{}\n",
         slot(
-            "the answer the evidence supports, in one or two sentences, then the two or three things the reader must know. The status line gives the review status; limits and caveats go under Limits"
+            "the answer to the whole question in one or two sentences. Cite the decisive observation and state the main limit beside the result. If the evidence answers only part, say which. For comparisons give one line per workload with baseline, result, units, scope and source. The status line gives the review status"
         )
     );
     let _ = writeln!(
         out,
         "**What to do:** {}\n",
-        slot("what the reader should do next")
+        slot(
+            "list outstanding work and what the reader should do next, if anything. Distinguish proposed decisions from accepted ones"
+        )
     );
 
     // Findings: one per current conclusion.
     let _ = writeln!(out, "## Findings\n");
-    // The status line's block of finishing steps counts too.
-    let mut blocks = usize::from(unfinished.is_some());
     let mut caveats: Vec<String> = Vec::new();
     let mut review_caveats: Vec<String> = Vec::new();
     let mut withdrawn_caveats: Vec<(String, String)> = Vec::new();
@@ -403,6 +455,21 @@ pub(crate) fn run(
         // Quotes in groups, each with what it is evidence of.
         let mut quotes: Vec<(String, Vec<QuoteText>)> = Vec::new();
         if let Some(account) = &account {
+            let questions = account_records.linked_questions(account);
+            if questions.is_empty() {
+                let _ = writeln!(
+                    notes,
+                    "No visible question link for `{id}`. State the scope of this finding. If it settles a question, use question resolve Q_ID --answer TEXT --evidence {id} and draft again. Otherwise leave the question open."
+                );
+            }
+            for question in questions {
+                if let Some(q) = cite(&question) {
+                    let wording = text_of(q, "wording")
+                        .map(|text| format!(": \"{text}\""))
+                        .unwrap_or_default();
+                    let _ = writeln!(notes, "Linked question `{question}`{wording}");
+                }
+            }
             for explanation in &account.confirmed {
                 let Some(hypothesis) = cite(&explanation.id) else {
                     continue;

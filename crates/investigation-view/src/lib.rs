@@ -29,6 +29,7 @@ pub mod citation;
 mod json;
 mod model;
 mod names;
+mod readings;
 mod summary;
 pub mod text;
 pub mod vocab;

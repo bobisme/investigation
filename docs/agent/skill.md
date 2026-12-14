@@ -2,7 +2,7 @@
 name: investigation
 description: Record evidence, rival explanations, options and decisions with the local investigation CLI. Use when a question needs several observations, the explanation of a failure, controlled measurements, a comparison of sources or options, or a handoff to another agent. Skip it for one-shot lookups and ordinary coding tasks.
 ---
-<!-- inv.agent-instructions.v23 -->
+<!-- inv.agent-instructions.v24 -->
 # Investigation
 
 The full instructions are in the binary and work offline:
@@ -22,7 +22,11 @@ The full instructions are in the binary and work offline:
    with their caveats (`--caveat TEXT`), and `--validity unknown` when a
    quoted reading may not hold;
    the explanations or options still in play; how the evidence bears on
-   them; and a bounded conclusion. Write several records in one call, one
+   them; and a bounded conclusion. Choose the question with
+   `hypothesis add TEXT --question Q_ID`. A conclusion links through the
+   hypothesis it confirms. If a finding settles a question directly, use
+   `question resolve Q_ID --answer TEXT --evidence CONCL_ID`. Keep unresolved
+   questions open. Write several records in one call, one
    batch per arrival of evidence, written and run in one command with
    `investigation batch - <<'EOF'` (or `investigation batch FILE`): one
    command per line (`observation add`, `source add` for a later file,
@@ -50,7 +54,11 @@ The full instructions are in the binary and work offline:
    still left. Then write the report for the person you answer to, a Draft
    or a Final: `investigation report draft > report.md` gives the material
    and a `<!-- write: ... -->` slot for each part you write in short, plain
-   sentences (ASD-STE100 style); each `~~~material` block is notes, not
+   sentences (ASD-STE100 style). Check for missing question links. Lead with
+   the whole answer, cited evidence, main limit and what remains open. For each
+   workload give baseline, result, units and source. Distinguish proposals from
+   accepted decisions. When evidence changes, revise, check and submit again
+   for the same audience. Each `~~~material` block is notes, not
    text: move out only the quote that makes each point, delete the block,
    then fix what `investigation report check report.md` names until it
    passes. Record it with `investigation report submit report.md`, write

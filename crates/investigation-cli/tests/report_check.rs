@@ -1609,6 +1609,58 @@ fn an_unedited_draft_is_refused_only_for_its_slots() {
     );
 }
 
+#[test]
+fn the_draft_shows_which_question_each_finding_addresses_without_guessing() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let pool = pool_case(cwd);
+    let ids = batch(
+        cwd,
+        &format!(
+            "q2: question add 'Did the pool time out?'\n\
+             c2: conclusion add 'The pool timed out' --support {} --scope 'This log'\n",
+            pool["o2"]
+        ),
+    );
+    let (text, _, _) = draft(cwd, &[]);
+    assert!(text.contains("one line per workload"), "{text}");
+    assert!(text.contains("Linked question `q-"), "{text}");
+    assert!(text.contains("What held the connection?"), "{text}");
+    let missing = format!("No visible question link for `{}`", ids["c2"]);
+    assert!(text.contains(&missing), "{text}");
+    assert_eq!(
+        text.matches("No visible question link").count(),
+        1,
+        "{text}"
+    );
+    assert!(text.contains(&format!("--evidence {}", ids["c2"])));
+    json_as(
+        cwd,
+        ACTOR,
+        &[
+            "question",
+            "resolve",
+            &ids["q2"],
+            "--answer",
+            "Yes",
+            "--evidence",
+            &ids["c2"],
+        ],
+    );
+    let (resolved, _, _) = draft(cwd, &[]);
+    assert!(!resolved.contains(&missing), "{resolved}");
+    assert!(
+        resolved.contains(&format!(
+            "Linked question `{}`: \"Did the pool time out?\"",
+            ids["q2"]
+        )),
+        "{resolved}"
+    );
+    let (public, _, _) = draft(cwd, &["--audience", "public"]);
+    assert!(!public.contains(&ids["q2"]), "{public}");
+    assert!(!public.contains("Did the pool time out?"), "{public}");
+}
+
 /// A draft printed in a directory whose one child is the workspace names
 /// that workspace on stderr, so `report draft > report.md` holds only the
 /// report; a report whose first line is that notice is refused at line 1,
@@ -2055,6 +2107,15 @@ fn a_report_needs_review_when_a_cited_record_changes_and_not_for_unrelated_recor
     assert!(
         reasons.contains("material_revision") && reasons.contains(observation.as_str()),
         "the reason names the observation\n{reasons}"
+    );
+    let (updated, _, _) = draft(cwd, &[]);
+    assert!(
+        updated.contains(&format!("The submitted report {report} needs review")),
+        "{updated}"
+    );
+    assert!(
+        updated.contains("submit a new revision for the same audience"),
+        "{updated}"
     );
     let (code, stdout, stderr) = run(
         cwd,
@@ -3140,4 +3201,55 @@ fn a_report_with_script_and_markup_renders_inert_in_the_viewer() {
     }
     let (_, _, raw) = viewer.fetch(&format!("/case/{case}/report.md"));
     assert_eq!(raw, text.as_bytes());
+}
+
+#[path = "support/browser.rs"]
+mod browser;
+
+/// Exercise the actual DOM. A correct view.json alone missed the non-advancing
+/// clone loop that left every submitted report blank.
+#[test]
+fn a_browser_reads_a_report_once_follows_citations_and_receives_revisions() {
+    use std::time::Duration;
+    let Some(chrome) = browser::chromium() else {
+        eprintln!("skipped: set INVESTIGATION_TEST_CHROME to run the browser tests");
+        return;
+    };
+    let (temp, ids) = pkg_cost_case_without_clashes();
+    let cwd = temp.path();
+    write_sample(cwd, "pkg-cost.md", &ids);
+    let (code, stdout, stderr) = submit(cwd, "pkg-cost.md", &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let (viewer, token) = Viewer::spawn(cwd);
+    let mut page = browser::Browser::launch(&chrome, &cwd.join("profile"), 1024, 600);
+    page.open(&format!("http://127.0.0.1:{}/?token={token}", viewer.port));
+    let timeout = Duration::from_secs(20);
+    assert!(page.wait(
+        "document.querySelector('#report-text a[href^=\"#\"]')",
+        timeout
+    ));
+    let check = r#"(async () => {
+        const data = await (await fetch('view.json')).json();
+        const expected = new DOMParser().parseFromString(data.report.html, 'text/html').body;
+        const art = document.querySelector('#report-text');
+        const title = expected.querySelector('h2');
+        title.setAttribute('tabindex', '-1');
+        if (title.textContent.trim() === data.meta.title.trim()) title.classList.add('sr');
+        return expected.querySelectorAll('p').length > 1 &&
+            art.innerHTML === expected.innerHTML;
+    })()"#;
+    assert_eq!(page.eval(check), true);
+    page.eval("document.querySelector('.jump-warnings').click()");
+    assert!(page.wait("document.activeElement.id === 'report-warnings'", timeout));
+    page.eval("document.querySelector('#report-text a[href^=\"#\"]').click()");
+    assert!(page.wait("document.querySelector('main .record')", timeout));
+    page.eval("history.back()");
+    assert!(page.wait("document.querySelector('#report-text')", timeout));
+    let (code, stdout, stderr) = submit(cwd, "pkg-cost.md", &["--reason", "Check live refresh"]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    assert!(page.wait(
+        "document.querySelector('.banner-box')?.textContent.includes('revision 2')",
+        timeout
+    ));
+    assert_eq!(page.eval(check), true);
 }

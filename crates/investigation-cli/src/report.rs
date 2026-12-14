@@ -98,6 +98,9 @@ pub(crate) struct Args {
 
 /// `report --help` text after the options.
 pub(crate) const AFTER_HELP: &str = "\
+For the short report a human reads in the viewer, use report draft, write
+the Summary and findings, then run report check and report submit.
+
 Prints the report of the current case for the person the agent answers to:
 what was found, how far it holds and what is still open, in Markdown on
 stdout. It writes nothing into the workspace, so it also runs with

@@ -218,7 +218,16 @@ impl<'a> Model<'a> {
                     _ => vec![state],
                 }
             }
-            "hyp" | "case" | "dec" | "asm" | "obj" => vec![c.state(rid)],
+            "dec" => {
+                let mut states = vec![c.state(rid)];
+                if let Some(stage) = b.at("lifecycle").s()
+                    && stage != states[0]
+                {
+                    states.push(stage.to_owned());
+                }
+                states
+            }
+            "hyp" | "case" | "asm" | "obj" => vec![c.state(rid)],
             "cmp" => vec![or_unknown(s(b.at("outcome")))],
             "crit" => match b.at("kind").as_str() {
                 Some(kind @ ("hard" | "soft")) => vec![kind.into()],
@@ -283,10 +292,11 @@ impl<'a> Model<'a> {
         } else {
             format!("{oid}#{at}")
         };
-        let text =
+        let excerpt =
             c.d.excerpts
                 .get(&key)
-                .map_or(&NULL, |read| read.path(&["excerpt", "text"]));
+                .map_or(&NULL, |read| read.at("excerpt"));
+        let text = excerpt.at("text");
         // The citation `show` gives (bn-1sob): the file, the lines and the
         // quote state, worded as every other surface words them.
         let citation = c.recs.get(oid).and_then(|shown| {
@@ -380,7 +390,8 @@ impl<'a> Model<'a> {
             "verified": citation.as_ref().is_none_or(Citation::verified),
             "states": citation.as_ref().map(Citation::state_words),
             "where": where_,
-            "text": text,
+            "text": text.as_str().map(str::to_owned).or_else(|| excerpt.get("value").map(Value::to_string)),
+            "jsonValue": excerpt.get("value").is_some(),
             "header": header,
             "selector": match (s.at("start"), s.at("end")) {
                 (Value::Null, Value::Null) => pystr(s.at("type")),
@@ -594,12 +605,21 @@ impl<'a> Model<'a> {
         ]);
         if k == "obs" {
             out["excerpt"] = self.excerpt(rid);
+            if let Some(pairs) = crate::readings::paired_rows(&out["excerpt"]) {
+                out["pairs"] = pairs;
+            }
         }
         let mut blocks: Vec<Option<Value>> = Vec::new();
         let section = match k {
             "case" => self.rec_case(b, &mut blocks),
             "q" => {
                 blocks.extend([
+                    text("Answer", b.at("answer")),
+                    text("Reason for the resolution", b.at("resolution_reason")),
+                    self.refs_of(
+                        "Evidence for the resolution",
+                        &ref_ids(b.at("evidence_refs")),
+                    ),
                     text("Context", b.at("context")),
                     text("Importance", b.at("importance")),
                     self.backlinks(rid, &[]),
@@ -754,7 +774,7 @@ impl<'a> Model<'a> {
         if !cur.iter().any(|r| r == rid) {
             if let Some(succ) = b.at("successor_ref").rid() {
                 bl.push(self.refs_one("Replaced by", Some(succ)));
-            } else if let Some(first) = cur.first() {
+            } else if let [first] = cur.as_slice() {
                 bl.push(Some(derived(
                     Some("Replaced by"),
                     format!(
@@ -798,6 +818,7 @@ impl<'a> Model<'a> {
                 .iter()
                 .map(|role| ct.at(role).rid().map(str::to_owned))
                 .collect();
+            bl.push(crate::readings::comparison(c, ct));
             bl.push(self.refs(
                 None,
                 causal.clone(),
@@ -832,7 +853,13 @@ impl<'a> Model<'a> {
         ));
         // What it confirms, rules out and what would change it (ADR 0029),
         // from the one derivation every surface uses.
-        if let Some(account) = self.account(rid).filter(|account| !account.is_empty()) {
+        let records = self.account_records();
+        let account = records.account(rid);
+        if let Some(account) = &account {
+            // A resolution can cite even a conclusion with no confirmed hypotheses.
+            out["questions"] = json!(records.linked_questions(account));
+        }
+        if let Some(account) = account.filter(|account| !account.is_empty()) {
             let reasons = |explanation: &crate::account::Explanation, words: &str| -> Value {
                 let mut parts = vec![capitalize(words)];
                 if let Some(reason) = &explanation.open_reason {
@@ -916,13 +943,13 @@ impl<'a> Model<'a> {
         "conclusions"
     }
 
-    /// The account of conclusion `rid` over the records of this case
+    /// The records for the account of a conclusion in this case
     /// (ADR 0029). A restricted record carries no body and is not named.
-    fn account(&self, rid: &str) -> Option<crate::account::ConclusionAccount> {
+    fn account_records(&self) -> crate::account::Records<'_> {
         let c = &self.c;
         let mut ids: Vec<&String> = c.recs.keys().collect();
         ids.sort_by_key(|id| (c.seq(id), (*id).clone()));
-        let records = crate::account::Records::new(ids.into_iter().map(|id| {
+        crate::account::Records::new(ids.into_iter().map(|id| {
             let rec = c.rec(id);
             crate::account::Record {
                 id,
@@ -933,8 +960,7 @@ impl<'a> Model<'a> {
                 body: c.body(id),
                 visible: rec.is_some_and(|rec| rec.at("content_state") != "restricted"),
             }
-        }));
-        records.account(rid)
+        }))
     }
 
     fn incoming_reviews(&self, rid: &str) -> Vec<String> {
@@ -1044,6 +1070,7 @@ impl<'a> Model<'a> {
         bl.extend([
             text("Reasoning", b.at("rationale")),
             self.refs_one("About", b.at("subject_ref").rid()),
+            crate::readings::measured_evidence(self, b.at("evidence_refs")),
             self.refs_ex("Evidence it weighs", &ref_ids(b.at("evidence_refs"))),
             items("Against rivals", rivals),
         ]);
@@ -1056,17 +1083,27 @@ impl<'a> Model<'a> {
             json!({"t": "excerpt", "h": "The exact text it cites", "id": self.hid(rid)}),
         ));
         bl.push(text("How it was read", b.at("extraction_method")));
-        bl.push(items_of("Limits", b.at("limitations")));
+        let mut limits = b.at("limitations").arr().to_vec();
+        for limit in b.path(&["measurement", "limitations"]).arr() {
+            if !limits.contains(limit) {
+                limits.push(limit.clone());
+            }
+        }
+        bl.push(items("Limits", limits));
         let judgments = b
             .path(&["measurement_assessment", "judgments"])
             .arr()
             .iter()
             .map(|j| {
-                json!(format!(
+                let mut judgment = format!(
                     "Judged {}: {}",
                     pystr(j.at("validity")),
                     pystr(j.at("rationale"))
-                ))
+                );
+                for limit in j.at("limits").arr() {
+                    judgment.push_str(&format!(" · {}", pystr(limit)));
+                }
+                json!(judgment)
             })
             .collect();
         bl.push(items("Validity judgments", judgments));

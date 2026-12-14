@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use crate::{
     case::kind_of,
-    json::{J, NULL, dedupe, pystr},
+    json::{J, NULL, dedupe},
     model::{Model, ref_ids, review_kind},
     names::{grid_label, stall_info, subjects, without_ids},
     text::{brief_name, ordinal, upper_first, when},
@@ -429,19 +429,6 @@ impl Model<'_> {
         out
     }
 
-    fn question_of(&self, answers: &[String]) -> Option<String> {
-        let c = &self.c;
-        let qs = dedupe(
-            answers
-                .iter()
-                .map(|a| c.body(a).at("question_ref").rid().map(str::to_owned)),
-        );
-        match qs.as_slice() {
-            [Some(q)] if c.rec(q).is_some() => Some(q.clone()),
-            _ => None,
-        }
-    }
-
     /// The brief's material caveat: a sentence, or a reason with conditions
     /// that name criteria.
     fn caveat(&self) -> Value {
@@ -452,12 +439,8 @@ impl Model<'_> {
         )
     }
 
-    /// The caveat a card shows: the record's own material caveat. The
-    /// brief's caveat (with its conditions and the reading that contradicts
-    /// it) is used only when it is that same caveat, or when the case has a
-    /// single answer; the brief reports one caveat for the case, taken from
-    /// one outcome, so on a case with several answers it would otherwise
-    /// repeat on every card.
+    /// Use only this record's own conditions and counterevidence when
+    /// multiple findings share the same material caveat.
     fn card_caveat(&self, rid: &str, single: bool) -> Value {
         let c = &self.c;
         let rec = c.rec(rid).unwrap_or(&NULL);
@@ -468,10 +451,27 @@ impl Model<'_> {
             && known(brief)
             && own.at("value") == brief.at("value")
             && own.at("reason") == brief.at("reason");
-        if same || (single && !known(own)) {
-            return self.caveat();
+        let mut but = if single && (same || !known(own)) {
+            self.caveat()
+        } else {
+            self.caveat_from(own, rec.path(&["contradiction", "references"]))
+        };
+        if but["contradiction"].arr().is_empty() {
+            let ids: Vec<_> = ref_ids(c.body(rid).at("contradiction_refs"))
+                .into_iter()
+                .filter(|r| {
+                    c.rec(r)
+                        .is_some_and(|v| v.at("content_state") != "restricted")
+                })
+                .collect();
+            if !ids.is_empty() {
+                if but.is_null() {
+                    but = json!({"conditions":[]});
+                }
+                but["contradiction"] = json!(self.rows(&ids));
+            }
         }
-        self.caveat_from(own, rec.path(&["contradiction", "references"]))
+        but
     }
 
     fn caveat_from(&self, mc: &Value, contradiction: &Value) -> Value {
@@ -868,17 +868,31 @@ impl Model<'_> {
         let rv = s.path(&["reviews", "rows"]).arr();
         let mine: Vec<&Value> = rv.iter().filter(|r| !r["about"].truthy()).collect();
         if let Some(last) = mine.last() {
+            // Never combine verdicts on several findings into one claim of validation.
             let sentence = s
                 .path(&["reviews", "sentence"])
                 .as_str()
+                .filter(|_| answers.len() == 1)
                 .unwrap_or_default()
                 .trim_end_matches('.')
                 .to_owned();
-            let mut parts = vec![if sentence.is_empty() {
-                json!("Latest: ")
+            let mut parts = if answers.len() > 1
+                && let Some(subject) = last["id"].s().and_then(|id| self.review_subject(id))
+            {
+                vec![
+                    json!("Latest on "),
+                    link(
+                        &self.hid(&subject),
+                        &c.short_title(&subject),
+                        Some(c.title(&subject)),
+                    ),
+                    json!(" · "),
+                ]
+            } else if sentence.is_empty() {
+                vec![json!("Latest: ")]
             } else {
-                json!(format!("{sentence}: "))
-            }];
+                vec![json!(format!("{sentence}: "))]
+            };
             parts.push(link(
                 last["id"].as_str().unwrap_or_default(),
                 last["kind"].as_str().unwrap_or_default(),
@@ -894,7 +908,7 @@ impl Model<'_> {
                 parts.push(link("reviews", &format!("{} earlier", rv.len() - 1), None));
             }
             let mut row = json!({"label": "Reviews", "parts": parts});
-            if !sentence.is_empty() {
+            if !sentence.is_empty() || last["verdict"] == "gaps_identified" {
                 row["mark"] = json!(mark(
                     "the review summary, from each review's kind and verdict; whether a challenge is open, from the questions it raised (the product records no status for a challenge)"
                 ));
@@ -1165,102 +1179,57 @@ impl Model<'_> {
         items
     }
 
-    /// The lead among current answers of one kind (derived): the one linked
-    /// to the case's question, then the furthest along in review
-    /// (validated or accepted, then ready for review, then the rest), then
-    /// the latest.
-    fn lead(&self, ids: &[String], question: Option<&str>) -> Option<String> {
+    /// Keep the scope, review state and caveat of each current record together.
+    /// A conclusion can bear on several questions or none. Never infer a link
+    /// from the wording, order of arrival, or how far a review has progressed.
+    fn answer_cards(&self, answers: &[String]) -> Vec<Value> {
         let c = &self.c;
-        let rank = |rid: &String| {
-            let linked = question.is_some_and(|q| c.body(rid).at("question_ref").rid() == Some(q));
-            let stage = match c.state(rid).as_str() {
-                "validated" | "accepted" | "conditional" => 0,
-                "review_ready" => 1,
-                "candidate" | "proposed" => 2,
-                _ => 3,
-            };
-            (!linked, stage, std::cmp::Reverse(c.seq(rid)))
-        };
-        ids.iter().min_by_key(|rid| rank(rid)).cloned()
-    }
-
-    /// One card per kind of answer, the lead conclusion and the lead
-    /// decision, ordered by the case's mode; every other current answer as
-    /// one line under them, with the answers that share a title together.
-    fn answer_cards(
-        &self,
-        conclusions: &[String],
-        decisions: &[String],
-        question: Option<&str>,
-    ) -> (Vec<String>, Value, Value) {
-        let c = &self.c;
-        let lead_c = self.lead(conclusions, question);
-        let lead_d = self.lead(decisions, question);
-        let evaluate = c.body(&c.case_id).at("mode").as_str() == Some("evaluate")
-            || c.d.brief.path(&["case", "mode"]).as_str() == Some("evaluate");
-        let mut leads: Vec<String> = if evaluate {
-            lead_d.iter().chain(lead_c.iter()).cloned().collect()
-        } else {
-            lead_c.iter().chain(lead_d.iter()).cloned().collect()
-        };
-        leads.dedup();
-        let single = conclusions.len() + decisions.len() == 1;
-        let others: Vec<&String> = conclusions
-            .iter()
-            .chain(decisions)
-            .filter(|rid| !leads.contains(rid))
-            .collect();
-        let several = conclusions.len() > 1 || decisions.len() > 1;
-        let lead_note = "Picked by this viewer as the lead answer: first the one linked to the case's question, then the one furthest along in review (validated or accepted, then ready for review), then the latest. The product does not mark one answer as the answer.";
-        let cards: Vec<Value> = leads
+        answers
             .iter()
             .map(|rid| {
-                let title = c.title(rid);
-                let same: Vec<Value> = others
-                    .iter()
-                    .filter(|o| c.title(o) == title)
-                    .map(|o| json!({"id": self.hid(o), "badge": self.badges(o).first()}))
-                    .collect();
+                let id = self.hid(rid);
                 let kind = kind_name(kind_of(rid))
                     .unwrap_or("Conclusion")
                     .to_lowercase();
-                let mut but = self.card_caveat(rid, single);
+                let questions = if kind_of(rid) == "dec" {
+                    c.body(rid)
+                        .at("question_ref")
+                        .rid()
+                        .into_iter()
+                        .filter(|q| {
+                            c.rec(q)
+                                .is_some_and(|r| r.at("content_state") != "restricted")
+                        })
+                        .map(|q| self.hid(q))
+                        .collect::<Vec<_>>()
+                } else {
+                    // Reuse the record screen's account of confirmed hypotheses and resolutions.
+                    self.records[&id]["questions"]
+                        .arr()
+                        .iter()
+                        .filter_map(|q| q.s().map(|q| self.hid(q)))
+                        .collect()
+                };
+                let mut but = self.card_caveat(rid, answers.len() == 1);
                 if but.truthy() {
-                    but["owner"] = json!(self.hid(rid));
+                    but["owner"] = json!(id);
                 }
-                json!({
-                    "id": self.hid(rid),
-                    "label": format!("Current {kind}"),
-                    "kind": kind,
-                    "but": but,
-                    "same": same,
-                    "leadNote": if several { json!(lead_note) } else { Value::Null },
-                })
+                json!({"id": id, "kind": kind, "questions": questions, "but": but})
             })
-            .collect();
-        // Other current answers, one line each; identical titles share a line.
-        let mut rows: Vec<(String, Vec<String>)> = Vec::new();
-        for rid in &others {
-            let title = c.title(rid);
-            if leads.iter().any(|l| c.title(l) == title) {
-                continue;
-            }
-            match rows.iter_mut().find(|(t, _)| *t == title) {
-                Some((_, ids)) => ids.push((*rid).clone()),
-                None => rows.push((title, vec![(*rid).clone()])),
-            }
-        }
-        let n: usize = rows.iter().map(|(_, ids)| ids.len()).sum();
-        let also = json!({
-            "n": n,
-            "rows": rows.iter().map(|(_, ids)| json!({
-                "id": self.hid(&ids[0]),
-                "badge": self.badges(&ids[0]).first(),
-                "kind": kind_name(kind_of(&ids[0])).unwrap_or("Record").to_lowercase(),
-                "same": ids[1..].iter().map(|o| json!({"id": self.hid(o), "badge": self.badges(o).first()})).collect::<Vec<_>>(),
-            })).collect::<Vec<_>>(),
-        });
-        (leads, json!(cards), also)
+            .collect()
+    }
+
+    /// Unknown outcomes matter even before an agent proposes a decision.
+    fn open_comparisons(&self) -> Vec<String> {
+        let c = &self.c;
+        c.ids("cmp")
+            .iter()
+            .filter(|id| {
+                let body = c.body(id);
+                !body.at("retracted").truthy() && body.at("outcome") == "unknown"
+            })
+            .map(|id| self.hid(id))
+            .collect()
     }
 
     pub(crate) fn summary(&self) -> Value {
@@ -1313,45 +1282,6 @@ impl Model<'_> {
             .filter(|q| c.body(q).at("disposition").as_str() == Some("open"))
             .collect();
         let contra = ref_ids(brief.path(&["contradiction", "references"]));
-        let q = self.question_of(&answers);
-        let unlinked: Vec<&String> = answers
-            .iter()
-            .filter(|a| c.body(a).at("question_ref").rid().is_none())
-            .collect();
-        let kind_lower = |rid: &str| kind_name(kind_of(rid)).unwrap_or("Record").to_lowercase();
-        let (remark, remark_note) = if let (Some(first), false) =
-            (unlinked.first(), open_q.is_empty())
-        {
-            (
-                json!(format!(
-                    "{} {} still recorded as open; nothing links the {} to a question.",
-                    open_q.len(),
-                    if open_q.len() == 1 {
-                        "question is"
-                    } else {
-                        "questions are"
-                    },
-                    kind_lower(first)
-                )),
-                json!(
-                    "Noticed by this viewer: the product does not link this answer to a question."
-                ),
-            )
-        } else if q
-            .as_ref()
-            .is_some_and(|q| c.body(q).at("disposition").as_str() == Some("open"))
-            && !answers.is_empty()
-        {
-            (
-                json!(format!(
-                    "The question this {} answers is still recorded as open.",
-                    kind_lower(&answers[0])
-                )),
-                json!("Noticed by this viewer from the question's recorded disposition."),
-            )
-        } else {
-            (Value::Null, Value::Null)
-        };
         let cmp_ids = dedupe(
             answers
                 .iter()
@@ -1432,14 +1362,21 @@ impl Model<'_> {
                     .map(|(key, n)| json!([key, n]))
             })
             .collect();
-        // The question the answers name; else the case's only question;
-        // else its objective; else its title (a case recorded without an
-        // objective is often titled with its question).
-        let only_question = match c.ids("q") {
-            [one] => Some(one.clone()),
-            _ => None,
+        // A shared question must apply to every current answer. Otherwise
+        // keep the case's objective and let the groups describe their scope.
+        let cards = self.answer_cards(&answers);
+        let shared = cards.first().filter(|first| {
+            cards
+                .iter()
+                .all(|card| card["questions"] == first["questions"])
+        });
+        let shown_q = match shared.map(|card| card["questions"].arr()) {
+            Some([one]) => one.s().map(str::to_owned),
+            _ => match c.ids("q") {
+                [one] if c.body(one).at("wording").s().is_some() => Some(one.clone()),
+                _ => None,
+            },
         };
-        let shown_q = q.clone().or_else(|| only_question.clone());
         let question = shown_q
             .as_ref()
             .and_then(|q| c.body(q).at("wording").s().map(|w| json!(w)))
@@ -1454,20 +1391,20 @@ impl Model<'_> {
                     .and_then(|id| self.gap_ids.get(id).cloned())
             })
             .collect();
-        let decisions = self.current_decisions();
-        let (leads, cards, also) = self.answer_cards(&cur, &decisions, q.as_deref());
+        let open_questions = open_q.iter().map(|id| self.hid(id)).collect::<Vec<_>>();
         let mut out = json!({
             "case": self.hid(&c.case_id),
             "question": question,
             "questionId": self.hid(shown_q.as_deref().unwrap_or(&c.case_id)),
             "scope": brief.path(&["case", "scope", "value"]),
             "openQuestions": open_q.len(),
-            "conclusion": self.rows(&leads),
+            "openQuestionIds": open_questions,
+            "conclusion": self.rows(&answers),
             "cards": cards,
-            "also": also,
+            "observations": self.rows(c.ids("obs")),
+            "openComparisons": self.open_comparisons(),
             "rejected": c.ids("concl").len() - cur.len(),
-            "answerKind": leads.first().map_or_else(|| "conclusion".to_owned(), |a| kind_name(kind_of(a)).unwrap_or("Conclusion").to_lowercase()),
-            "remark": remark, "remarkNote": remark_note,
+            "answerKind": if cur.is_empty() && !answers.is_empty() { "decision" } else { "conclusion" },
             "caveat": brief.path(&["material_caveat", "value"]),
             "contradiction": self.rows(&contra),
             "but": self.caveat(),
@@ -1487,25 +1424,6 @@ impl Model<'_> {
             "gaps": c.d.frontier.at("gaps").arr().len(),
         });
         out["trust"] = self.trust_rows(&out, &answers);
-        let has_conditions = out["trust"]["rows"]
-            .arr()
-            .iter()
-            .any(|r| r["label"] == "Conditions");
-        if out["but"].truthy() && has_conditions {
-            out["but"]["toRow"] = json!("conditions");
-        }
-        if has_conditions {
-            for card in out["cards"].as_array_mut().into_iter().flatten() {
-                if card["but"]["conditions"]
-                    .arr()
-                    .iter()
-                    .any(|x| x["label"].truthy())
-                {
-                    card["but"]["toRow"] = json!("conditions");
-                }
-            }
-        }
-        let _ = pystr;
         out
     }
 }

@@ -154,6 +154,32 @@ fn review_count(cwd: &Path, decision: &str) -> usize {
 }
 
 #[test]
+fn a_reader_draft_separates_proposals_from_accepted_decisions() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let decision = proposed(cwd);
+    let draft = || {
+        let (code, text) = inv(cwd, LEAD, &["report", "draft"]);
+        assert_eq!(code, 0, "{text}");
+        text
+    };
+    let proposal = format!("Decision `{decision}` is a proposal");
+    let accepted = format!("Decision `{decision}` was accepted");
+    let before = draft();
+    assert!(
+        before.contains(&proposal) && !before.contains(&accepted),
+        "{before}"
+    );
+    let (code, text) = inv(cwd, LEAD, &["decision", "accept", &decision]);
+    assert_eq!(code, 0, "{text}");
+    let after = draft();
+    assert!(
+        !after.contains(&proposal) && after.contains(&accepted),
+        "{after}"
+    );
+}
+
+#[test]
 fn the_lead_accepts_a_workers_decision_in_one_command() {
     let dir = tempfile::tempdir().unwrap();
     let cwd = dir.path();

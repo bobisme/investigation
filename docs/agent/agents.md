@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v23 -->
+<!-- inv.agent-instructions.v24 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -45,6 +45,11 @@ Core model:
 
 Main loop (not a mandatory sequence):
 1. Frame an answerable question. Keep raw observations even when unsure.
+   In a larger case use `hypothesis add TEXT --question Q_ID`. A conclusion
+   that names this explanation with `--confirms HYP_ID` links to the same
+   question. When a finding settles a question directly, record
+   `question resolve Q_ID --answer TEXT --evidence CONCL_ID`. Check the
+   draft for missing links. Never close a question just to create a link.
 2. Attach sources and provenance; retain each later file with
    `investigation source add FILE`. Never invent a digest, author, timestamp,
    measurement validity or missing artifact. Retention preserves bytes and
@@ -100,6 +105,14 @@ point; What else we considered, each rival with its state (ruled out, open,
 set aside) and what decided it; How the answer changed, only after an
 objection or a revision; Limits; What would change this; a Terms line. Cite
 a record by its ID in backticks, and quote source lines as the draft does.
+
+Keep the Summary short enough to read at a glance. Answer the whole question
+first. Cite the decisive observation and give the main limit beside the result.
+For a comparison, give one line per workload with baseline, result, units,
+scope and source. Say what is still open. Distinguish a proposed decision from
+one someone accepted. Ask for a decision only when the case calls for one.
+After new evidence arrives, draft to a fresh file. Revise the affected claims
+and citations, check again and submit for the same audience with `--reason`.
 
 What to record: the observations that decide the question, each with its
 caveats (`--caveat TEXT`, repeatable), and `--validity unknown` or

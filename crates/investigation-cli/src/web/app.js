@@ -36,7 +36,7 @@
   var R = D.records, S = D.sections, M = D.meta;
   var ST = {};
   D.status.forEach(function (s) { ST[s[0]] = s.slice(1); });
-  var navCount = 0;
+  var navCount = history.state?.depth || 0;
   var HANDLE_NOTE = 'The record ID every command uses.';
 
   // ---- tiny DOM helpers -------------------------------------------------
@@ -70,6 +70,7 @@
     return h('span', { 'class': 'derived', tabindex: '0', 'data-tip': note || 'Worked out by this viewer; the product does not state it.', 'data-tip-title': 'Derived by this viewer' }, ['derived', h('span', { 'class': 'sr', text: ' — ' + (note || 'Worked out by this viewer; the product does not state it.') })]);
   }
   function link(id, text) {
+    if (['summary', 'report', 'key', 'about'].includes(id)) return h('a', { href: '#' + id, text: text });
     if (!R[id] && !S[id]) return h('span', { text: text || id });
     return h('a', { href: '#' + id, text: text || (R[id] ? R[id].short : S[id].name) });
   }
@@ -90,14 +91,36 @@
       tag ? h('span', { 'class': 'tag', text: tag }) : null, r.handle ? h('span', { 'class': 'handle', text: r.handle }) : null]);
     return h('li', null, [a, note ? h('p', { 'class': 'row-note', text: note }) : null]);
   }
-  // One figure per quoted passage: the first, then each of x.more in order.
+  // All passages of one observation cite the same artifact (ADR 0034).
+  // Keep its source and any verification problems visible when folded.
   function excerptFig(id, full) {
     var x = R[id] && R[id].excerpt;
     if (!x) return null;
-    return [passageFig(x, full)].concat((x.more || []).map(function (m) { return passageFig(m, full); }));
+    if (full && !x.more) return passageFig(x, true, false);
+    var passages = [x].concat(x.more || []);
+    var group = h('div', { 'class': 'passages' }, [
+      h('p', { 'class': 'passage-source' }, [x.src ? link(x.src, x.srcTitle) : x.srcTitle,
+        passages.length === 1 && x.where ? ', ' + x.where : null])]);
+    passages.forEach(function (m) {
+      var problem = m.text == null ? 'The bytes could not be read back.' : (m.verified === false ? m.states : null);
+      if (problem) add(group, h('p', { 'class': 'passage-warning', text: (m.where || m.selector) + ' · ' + problem }));
+    });
+    var pairs = R[id].pairs;
+    if (pairs) {
+      var layout = full ? group : h('details', { 'class': 'passage-text' }, [h('summary', { text: 'Inspect paired readings' })]);
+      if (!full) add(group, layout);
+      add(layout, table(pairs));
+      if (pairs.changes) add(layout, h('details', { 'class': 'passage-text compare-pairs' }, [
+        h('summary', { text: 'Compare B with A' }), table(pairs.changes)]));
+    }
+    var label = passages.length === 1 ? (x.jsonValue ? 'Inspect selected JSON value' : 'Inspect exact text') : 'Inspect ' + passages.length + ' excerpts';
+    add(group, h('details', { 'class': 'passage-text' }, [h('summary', { text: label })]
+      .concat(passages.map(function (m) { return passageFig(m, full, true); }))));
+    return group;
   }
-  function passageFig(x, full) {
-    var cap = h('figcaption', null, ['Exact text from ', x.src ? link(x.src, x.srcTitle) : x.srcTitle, x.where ? ', ' + x.where : '', x.verified === false && x.states ? ' (' + x.states + ')' : '']);
+  function passageFig(x, full, grouped) {
+    var cap = h('figcaption', null, grouped ? [x.where || x.selector] :
+      [x.jsonValue ? 'Selected JSON value from ' : 'Exact text from ', x.src ? link(x.src, x.srcTitle) : x.srcTitle, x.where ? ', ' + x.where : '', x.verified === false && x.states ? ' (' + x.states + ')' : '']);
     var fig = h('figure', { 'class': 'excerpt' }, [cap, x.text !== null && x.text !== undefined ? h('pre', { text: x.text }) : h('p', { text: 'The bytes could not be read back.' }),
       x.header ? h('p', { 'class': 'secondary' }, ['Column names in that file: ', h('code', { text: x.header })]) : null]);
     if (full) {
@@ -128,7 +151,7 @@
           if (r.ex) add(li, excerptFig(r.id, false));
           return li;
         };
-        var cut = b.v.length > 6 ? 5 : b.v.length;
+        var cut = b.v.length > 6 && b.h !== 'What is against it' ? 5 : b.v.length;
         out.appendChild(h('ul', { 'class': 'rows' }, b.v.slice(0, cut).map(refRow)));
         if (cut < b.v.length) out.appendChild(h('details', { 'class': 'more show-all' }, [h('summary', { text: 'Show all ' + b.v.length + ' (' + (b.v.length - cut) + ' more)' }),
           h('ul', { 'class': 'rows' }, b.v.slice(cut).map(refRow))]));
@@ -202,11 +225,15 @@
   function table(b) {
     var head = h('tr', null, [h('th', { scope: 'col', text: b.rk })].concat(b.cols.map(function (c) { return h('th', { scope: 'col', text: c }); })));
     var body = b.rows.map(function (r) {
-      return h('tr', null, [h('th', { scope: 'row', text: r[0] })].concat(r[1].map(function (cell) {
+      return h('tr', null, [h('th', { scope: 'row' }, [b.linkRows ? link(r[0], r[0]) : r[0]])].concat(r[1].map(function (cell) {
+        if (cell.magnitude !== undefined) return h('td', null, [
+          h('meter', { 'aria-hidden': 'true', min: '0', max: b.maximum, value: cell.magnitude }), cell.v]);
         return h('td', null, [cell.v].concat(cell.refs.map(function (id) { return [' ', link(id, '→ ' + (R[id] ? R[id].kind.toLowerCase() : 'record'))]; }).reduce(function (a, b) { return a.concat(b); }, [])));
       })));
     });
-    return h('div', { 'class': 'scroll' }, h('table', null, [h('caption', { text: 'Rows: ' + b.rk + '. Columns: ' + b.ck + '.' }), h('thead', null, head), h('tbody', null, body)]));
+    var cap = b.caption ? [b.caption, ' ', derivedTag(b.derived)] : ['Rows: ' + b.rk + '. Columns: ' + b.ck + '.'];
+    return h('div', { 'class': 'scroll' }, h('table', { 'class': b.caption ? 'readings' : null },
+      [h('caption', null, cap), h('thead', null, head), h('tbody', null, body)]));
   }
 
   // ---- views ------------------------------------------------------------
@@ -214,7 +241,7 @@
     var nav = h('nav', { 'class': 'crumbs', 'aria-label': 'Where you are' });
     add(nav, h('button', { type: 'button', 'class': 'back', text: '← Back' }));
     var trail = h('ol');
-    add(trail, h('li', null, link('summary', 'Summary')));
+    add(trail, h('li', null, h('a', { href: '#overview', text: 'Overview' })));
     if (section && S[section] && section !== here) add(trail, h('li', null, link(section, S[section].name)));
     add(trail, h('li', { 'aria-current': 'page', text: here && S[here] ? S[here].name : (here && R[here] ? R[here].kind : here) }));
     add(nav, trail);
@@ -264,12 +291,22 @@
     var s = S[name];
     var v = h('section', { 'class': 'view list' });
     // One plain sentence on what the section is for; a derived grouping is marked inline.
-    add(v, [crumbs(null, name), h('h2', { tabindex: '-1' }, [s.name, s.count !== undefined ? h('span', { 'class': 'count', text: ' (' + s.count + ')' }) : null]),
+    add(v, [crumbs(null, name), h('h2', { tabindex: '-1' }, [name === 'conclusions' ? 'Findings' : s.name, s.count !== undefined ? h('span', { 'class': 'count', text: ' (' + s.count + ')' }) : null]),
       s.intro ? h('p', { 'class': 'intro' }, [s.intro, s.derived ? ' ' : null, s.derived ? derivedTag(s.derived) : null]) : null]);
+    if (name === 'conclusions' || name === 'evidence') {
+      var related = name === 'conclusions' ? ['explanations', 'reviews', 'gaps'] : ['sources', 'tests'];
+      add(v, h('p', { 'class': 'browse' }, related.filter(function (key) {
+        return S[key].groups.some(function (g) { return g.rows.length; });
+      }).map(function (key) { return link(key, S[key].name); })));
+    }
     if (s.matrix) add(v, h('div', { 'class': 'group' }, [s.matrix.h ? h('h3', { text: s.matrix.h }) : null, matrix(s.matrix)]));
     s.groups.forEach(function (g) {
       if (!g.rows.length && !g.empty) return;
-      var list = h('ul', { 'class': 'rows' }, g.rows.map(function (id) { return row(id, null, g.tag ? g.tag[id] : null, g.badge, g.over ? g.over[id] : null); }));
+      var list = h('ul', { 'class': 'rows' }, g.rows.map(function (id) {
+        var item = row(id, null, g.tag ? g.tag[id] : null, g.badge, g.over ? g.over[id] : null);
+        if (name === 'conclusions' && R[id]) item.querySelector('.row-title').textContent = R[id].title;
+        return item;
+      }));
       var inner = [g.def ? h('p', { 'class': 'definition', text: g.def }) : null, g.rows.length ? list : h('p', { text: g.empty }), g.cmd ? copyLine(null, g.cmd) : null];
       var head = [g.badge ? badge(g.badge, true) : null, g.badge ? ' ' : null, g.badge ? null : (g.link ? link(g.link, g.h) : g.h), h('span', { 'class': 'count', text: ' (' + g.rows.length + ')' }), g.derived ? ' ' : null, g.derived ? derivedTag(g.derived) : null];
       if (g.old) add(v, h('details', { 'class': 'old' }, [h('summary', null, [g.h, h('span', { 'class': 'count', text: ' (' + g.rows.length + ')' })]), h('p', { 'class': 'definition', text: 'Kept as history; shown collapsed.' })].concat(inner)));
@@ -348,65 +385,115 @@
     return h('li', { 'class': 'trow', 'data-line': r.label.replace(/[^A-Za-z]+/g, '-').toLowerCase() },
       [h('span', { 'class': 'tlabel', text: r.label }), text, r.bar ? tallyBar(r.bar) : null]);
   }
-  // The current answer, with its caveat inside the card as a "but".
-  // Other answers with the same wording: one link each, with its status.
-  function sameAs(list) {
-    var out = [];
-    list.forEach(function (o, i) { if (i) out.push(', '); out.push(h('a', { href: '#' + o.id, text: R[o.id] ? R[o.id].handle || 'the other' : o.id })); if (o.badge) out.push(' ', badge(o.badge, false)); });
-    return out;
-  }
-  function answerCard(card, s) {
+  function answerCard(card) {
     var id = card.id;
     var li = h('li', { 'class': 'line answer', 'data-line': 'current-' + card.kind });
-    add(li, h('p', { 'class': 'label' }, [card.label].concat(card.leadNote ? [dmark(null, card.leadNote)] : [])));
-    add(li, h('a', { href: '#' + id, 'class': 'line-link' }, [h('span', { 'class': 'big', text: R[id].title }), ' ', badges(id, false)]));
-    if (card.same && card.same.length) {
-      // Separate records with this exact wording; neither replaces the other.
-      add(li, h('p', { 'class': 'row-note same' }, [(card.same.length + 1) + ' ' + card.kind + 's with this wording; the other: '].concat(sameAs(card.same))));
-    }
+    add(li, h('p', { 'class': 'label' }, [
+      h('a', { 'class': 'inspect', href: '#' + id, text: card.kind + ' →', 'aria-label': 'Read ' + card.kind + ' ' + id }),
+      badges(id, true)]));
+    var claim = h('p', { 'class': 'big', text: R[id].title });
+    add(li, claim);
     var b = card.but;
-    if (b && b.text) {
+    if (b) {
+      var limit = h('div', { 'class': 'but' });
       var named = b.conditions.filter(function (x) { return x.id && x.label; });
-      var but;
-      if (!b.contradiction.length && named.length && b.toRow) {
-        // The Conditions row below names them; the card says how many and jumps there.
-        var jump = h('a', { href: '#summary', 'class': 'jump', text: (named.length === 1 ? '1 condition is' : named.length + ' conditions are') + ' unresolved \u2192' });
-        jump.addEventListener('click', function (ev) {
-          var row = document.querySelector('li.trow[data-line="' + b.toRow + '"]');
-          if (!row) return;
-          ev.preventDefault();
-          row.setAttribute('tabindex', '-1');
-          row.scrollIntoView({ block: 'center' });
-          row.focus({ preventScroll: true });
+      if (named.length) {
+        var names = [];
+        named.forEach(function (x, i) {
+          if (i) names.push(', ');
+          names.push(parts([{ a: x.id, t: x.label, title: x.title !== x.label ? x.title : null }])[0]);
         });
-        but = h('div', { 'class': 'but' }, [h('p', null, [h('strong', { text: 'But ' }), jump])]);
-      } else if (!b.contradiction.length && named.length) {
-        // The conditions themselves, by short name, in place of "Material conditions remain unresolved".
-        var ls = [];
-        named.forEach(function (x, i) { if (i) ls.push(', '); ls.push(parts([{ a: x.id, t: x.label, title: x.title !== x.label ? x.title : null }])[0]); });
-        but = h('div', { 'class': 'but' }, [h('p', null, [h('strong', { text: 'But ' }), (named.length === 1 ? '1 condition is' : named.length + ' conditions are') + ' unresolved: ']
-          .concat(ls).concat(b.note ? [dmark(null, b.note)] : []))]);
-      } else {
-        but = h('div', { 'class': 'but' }, [h('p', null, [h('strong', { text: 'But: ' }), b.text])]);
-        // One short link to where the detail is, never a second copy of it.
-        if (b.contradiction.length) add(but, h('p', { 'class': 'see' }, ['See ', h('a', { href: '#' + b.contradiction[0], text: 'the contradicting reading' + (b.contradiction.length > 1 ? 's' : '') }), ' \u2192']));
+        add(limit, h('p', null, [h('strong', { text: named.length === 1 ? 'Unresolved condition · ' : 'Unresolved conditions · ' })]
+          .concat(names).concat(b.note ? [dmark(null, b.note)] : [])));
+      } else if (b.text) {
+        add(limit, h('p', null, [h('strong', { text: 'Limit · ' }), b.text]));
       }
-      add(li, but);
+      if (b.contradiction.length) add(limit, h('p', { 'class': 'see' }, ['Conflicting evidence · '].concat(links(b.contradiction))));
+      // Keep the qualification in view even when a whole analysis was
+      // recorded as the statement. Preserve every word of the original.
+      if (limit.childNodes.length) li.insertBefore(limit, R[id].title.length > 350 ? claim : null);
     }
     return li;
   }
-  // The other current answers, one line each, under the lead cards.
-  function alsoLine(also) {
-    var rows = also.rows.map(function (r) {
-      var kids = [h('a', { href: '#' + r.id, 'class': 'row' }, [h('span', { 'class': 'badges' }, r.badge ? [badge(r.badge, false)] : []),
-        h('span', { 'class': 'row-title', text: R[r.id] ? R[r.id].short : r.id })])];
-      if (r.same.length) kids.push(h('p', { 'class': 'row-note' }, [(r.same.length + 1) + ' ' + r.kind + 's with this wording; the other: '].concat(sameAs(r.same))));
-      return h('li', { 'class': r.same.length ? 'split' : null }, kids);
+
+  // Use the whole set of linked questions as the group key. A result covering
+  // two questions appears once and names both. Journal order conveys no vote.
+  function findingGroups(s) {
+    var groups = new Map(), unlinked = [], linked = new Set();
+    s.cards.forEach(function (card) {
+      if (!card.questions.length) { unlinked.push(card); return; }
+      var key = card.questions.join(',');
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(card);
+      card.questions.forEach(function (id) { linked.add(id); });
     });
-    var li = h('li', { 'class': 'line', 'data-line': 'also-current' });
-    add(li, h('p', { 'class': 'label', text: 'Also current (' + also.n + ')' }));
-    add(li, h('ul', { 'class': 'rows' }, rows));
-    return li;
+    var lines = [];
+    if (!linked.has(s.questionId) && s.question) {
+      if (s.questionId !== s.case) {
+        lines.push(line('Question', s.questionId, [s.question === M.title ? 'Case question' : s.question, ' ', badges(s.questionId, false)]));
+      } else if (s.question !== M.title) lines.push(line('Objective', s.case, [s.question]));
+    }
+    groups.forEach(function (cards) {
+      var ids = cards[0].questions;
+      var headings = ids.map(function (id) {
+        var title = R[id].title === M.title ? 'Case question' : R[id].title;
+        return h('h4', { 'class': 'finding-question' }, [link(id, title), ' ', badges(id, true),
+          dmark(null, 'Grouped by the question on a decision or a confirmed explanation, or by a question resolution that cites the conclusion.')]);
+      });
+      // Surface the recorded decision state before its supporting analysis.
+      cards.sort(function (a, b) { return Number(b.kind === 'decision') - Number(a.kind === 'decision'); });
+      lines.push(h('li', { 'class': 'line' }, headings.concat(h('ul', { 'class': 'lines' }, cards.map(answerCard)))));
+    });
+    if (unlinked.length) {
+      lines.push(h('li', { 'class': 'line' }, [
+        h('h4', { 'class': 'finding-question', text: 'No question linked' }),
+        h('ul', { 'class': 'lines' }, unlinked.map(answerCard))]));
+    }
+    if (!s.cards.length) {
+      lines.push(line('Investigation status', 'conclusions', ['No current conclusion or decision.']));
+      if (s.observations.length) {
+        var recent = s.observations.slice(-3).reverse();
+        lines.push(h('li', { 'class': 'line' }, [
+          h('p', { 'class': 'label' }, [link('evidence', s.observations.length === 1 ? '1 observation' : s.observations.length + ' observations'),
+            s.observations.length > recent.length ? ' · latest ' + recent.length : '']),
+          h('ul', { 'class': 'rows compact' }, recent.map(function (id) { return row(id); }))]));
+      } else {
+        lines.push(line('Evidence', 'evidence', ['No observations recorded yet.']));
+      }
+    }
+    var remaining = s.openQuestionIds.filter(function (id) { return !linked.has(id) && id !== s.questionId; });
+    function outstanding(ids, section, title) {
+      if (!ids.length) return;
+      var list = h('ul', { 'class': 'rows compact' }, ids.map(function (id) { return row(id); }));
+      if (ids.length > 3) list = h('details', { 'class': 'more' }, [
+        h('summary', { text: R[ids[0]].short + ' · ' + (ids.length - 1) + ' more' }), list]);
+      lines.push(h('li', { 'class': 'line' }, [
+        h('p', { 'class': 'label' }, [link(section, title + ' (' + ids.length + ')')]), list]));
+    }
+    outstanding(remaining, 'conclusions', 'Open questions without a linked finding');
+    outstanding(s.openComparisons, 'comparisons', 'Unresolved comparisons');
+    var section = group(s.cards.length ? 'Findings so far' : 'Work in progress', lines);
+    // A broad case can span dozens of screens. Navigate by the agent's
+    // questions without choosing a winner or clipping the answers.
+    var questions = section.querySelectorAll('.finding-question');
+    if (questions.length > 3) {
+      var menu = h('details', { 'class': 'question-index' }, [
+        h('summary', { text: 'Jump to a question · ' + s.cards.length + (s.cards.length === 1 ? ' finding' : ' findings') })]);
+      var list = h('ol');
+      questions.forEach(function (heading) {
+        var button = h('button', { type: 'button', text: (heading.querySelector('a') || heading).textContent });
+        button.addEventListener('click', function () {
+          menu.open = false;
+          heading.setAttribute('tabindex', '-1');
+          heading.focus({ preventScroll: true });
+          heading.scrollIntoView({ block: 'start' });
+        });
+        add(list, h('li', null, button));
+      });
+      add(menu, list);
+      section.firstChild.after(menu);
+    }
+    return section;
   }
   function openRow(it) {
     var r = R[it.id];
@@ -428,14 +515,7 @@
   function summaryView() {
     var s = D.summary;
     var v = h('section', { 'class': 'view summary' });
-    add(v, [h('h2', { tabindex: '-1', 'class': 'sr', text: 'Summary' })]);
-
-    // 1. The answer.
-    var answer = [line('The question', s.questionId, [h('span', { 'class': 'big', text: s.question })])];
-    s.cards.forEach(function (card) { answer.push(answerCard(card, s)); });
-    if (s.also && s.also.n) answer.push(alsoLine(s.also));
-    if (!s.conclusion.length) answer.push(line('Current ' + s.answerKind, 'conclusions', ['No current ' + s.answerKind + ' is recorded.']));
-    add(v, group('The answer', answer));
+    add(v, [h('h2', { tabindex: '-1', 'class': 'sr', text: 'Overview' }), findingGroups(s)]);
 
     // 2. How far to trust it: one aligned list, a row per facet, concerns first. Derived rows carry a
     // numbered superscript; the notes sit once, as footnotes, under the list.
@@ -448,22 +528,17 @@
       add(v, sec);
     }
 
-    // 3. What is still open: next's ranked steps, then what next does not rank, then its stop option.
-    var ranked = s.open.filter(function (it) { return it.tier === 'next'; });
-    var rest = s.open.filter(function (it) { return it.tier !== 'next'; });
-    var openList = h('ul', { 'class': 'rows compact open' }, ranked.map(openRow));
-    if (rest.length) {
-      add(openList, h('li', { 'class': 'divider', 'aria-hidden': ranked.length ? null : 'true', text: 'Not ranked by the product' }));
+    // Suggestions from next are work for the investigator, not a request
+    // for the reader to approve a decision.
+    if (s.open.length) {
+      var ranked = s.open.filter(function (it) { return it.tier === 'next'; });
+      var rest = s.open.filter(function (it) { return it.tier !== 'next'; });
+      var openList = h('ul', { 'class': 'rows compact open' }, ranked.map(openRow));
+      if (ranked.length && rest.length) add(openList, h('li', { 'class': 'divider', text: 'Other considerations' }));
       rest.forEach(function (it) { add(openList, openRow(it)); });
+      add(v, group('Next steps for the investigator', [h('li', { 'class': 'line', 'data-line': 'open-items' }, [
+        ranked.length ? h('p', { 'class': 'label' }, [link('next', 'Suggested steps (' + ranked.length + ')')]) : null, openList])]));
     }
-    add(v, group('What is still open', [h('li', { 'class': 'line', 'data-line': 'open-items' }, [
-      h('p', { 'class': 'label' }, ['Open items, ranked (', h('a', { href: '#next', text: String(s.open.length) }), ')']), openList])]));
-
-    // Notes on this record: things the viewer noticed. Nothing shows when there is nothing to note.
-    if (s.remark) add(v, h('section', { 'class': 'notes', 'aria-labelledby': 'g-notes' }, [h('h4', { id: 'g-notes', text: 'Notes on this record' }),
-      h('p', null, [s.remark, dmark(null, s.remarkNote), ' ', h('a', { href: '#conclusions', text: 'Questions' }), ' \u2192'])]));
-
-    add(v, h('p', { 'class': 'secondary', text: (M.recordedAt ? 'As recorded on ' + M.recordedAt + '.' : 'As recorded in the case journal.') + ' This page follows the case and updates when a record is added or changed.' }));
     return v;
   }
 
@@ -488,7 +563,7 @@
       h('ul', null, [h('li', { text: 'Read ' + M.generated + ' by ' + M.version + '.' }),
         h('li', null, ['Case snapshot: step ' + M.sequence + ', head ', h('code', { text: M.head })]), h('li', { text: 'Records read: ' + M.records + '.' }),
         h('li', { text: 'Record IDs are the ones the product prints, such as obs-a7x.' })]),
-      h('p', null, ['Labels marked ', derivedTag(), ' are worked out by this viewer, not stated by the product: test groups, lesson labels, plain wording of gaps and next steps, links from rejected items to what replaced them when the product names nothing, the remark about open questions, the review sentence on the summary (validated, challenged), short gap headings, the Stalled tag, and Chosen or Not chosen on options.']),
+      h('p', null, ['Labels marked ', derivedTag(), ' are worked out by this viewer, not stated by the product: test groups, lesson labels, plain wording of gaps and next steps, links from rejected items to what replaced them when the product names nothing, findings grouped by question, the review sentence on the overview (validated, challenged), short gap headings, the Stalled tag, and Chosen or Not chosen on options.']),
       h('details', { 'class': 'more' }, [h('summary', { text: 'Read commands that print the same records' }), h('ol', { 'class': 'commands' }, M.commands.map(function (c) { return h('li', null, h('code', { text: c })); }))])]);
   }
 
@@ -499,7 +574,7 @@
   function reportView() {
     var P = D.report || {};
     var v = h('section', { 'class': 'view report' });
-    add(v, h('p', { 'class': 'kicker', text: 'Report' }));
+    add(v, h('p', { 'class': 'browse' }, [link('summary', 'View current findings and open questions')]));
     if (!P.present) {
       add(v, [h('h2', { tabindex: '-1', text: 'No report has been submitted yet' }),
         h('p', { 'class': 'intro', text: 'This case has no submitted report for the ' + (P.audience || 'internal') + ' audience. ' +
@@ -515,21 +590,42 @@
       add(v, copyLine(null, 'investigation report draft'));
       return v;
     }
-    var final = P.stance === 'final';
+    var reasons = P.needs_review && P.reasons ? P.reasons : [];
+    var status = P.stance === 'final' ? 'Final report' : 'Draft report';
     add(v, h('div', { 'class': 'banner-box', 'data-needs-review': P.needs_review ? 'yes' : 'no' }, [
-      h('p', null, [h('strong', { text: (final ? 'Final' : 'Draft') + '. ' }), P.check + '. ' + (P.needs_review ? 'Needs review: the case changed after it was checked. ' : '')]),
-      h('p', { 'class': 'secondary' }, [P.summary + '. Record ', h('code', { text: P.id }), ' revision ' + P.revision + ', digest ', h('code', { text: P.digest || '' }), '. ']),
-      P.needs_review && P.reasons && P.reasons.length ? h('ul', null, P.reasons.map(function (r) { return h('li', { text: r }); })) : null,
-      h('p', { 'class': 'actions' }, [
-        h('button', { type: 'button', 'class': 'copy-md', text: 'Copy as Markdown' }), ' ',
-        h('a', { href: 'report.md', text: 'Open the Markdown' }), ' ',
-        (P.warnings && P.warnings.length) ? h('a', { href: '#report-warnings', 'class': 'jump-warnings', text: 'The warnings' }) : null])]));
+      h('p', null, [h('strong', { text: status }),
+        P.needs_review ? ' · Needs review. The case has changed since the last check.' : ' · ' + P.check]),
+      reasons.length ? h('details', { 'class': 'more' }, [
+        h('summary', { text: 'What changed (' + reasons.length + ')' }),
+        h('ul', null, reasons.map(function (r) { return h('li', { text: r }); }))]) : null,
+      (P.warnings && P.warnings.length) ? h('a', { href: '#report-warnings', 'class': 'jump-warnings', text: P.warnings.length + (P.warnings.length === 1 ? ' warning' : ' warnings') }) : null,
+      h('details', { 'class': 'more' }, [h('summary', { text: 'Report details and Markdown' }),
+        h('p', { 'class': 'secondary', text: P.summary }),
+        P.needs_review ? h('p', { 'class': 'secondary', text: P.check }) : null,
+        h('p', { 'class': 'secondary' }, [h('code', { text: P.id }), ' revision ' + P.revision + ', digest ', h('code', { text: P.digest || '' })]),
+        h('p', { 'class': 'actions' }, [h('button', { type: 'button', 'class': 'copy-md', text: 'Copy as Markdown' }),
+          h('a', { href: 'report.md', text: 'Open the Markdown' })])])]));
     var art = h('article', { id: 'report-text' });
     // Parsed inertly (DOMParser runs no script and loads nothing), then moved in.
-    var parsed = new DOMParser().parseFromString(P.html, 'text/html');
-    while (parsed.body.firstChild) art.appendChild(document.importNode(parsed.body.firstChild, true));
+    // Importing clones nodes. Iterate the source once without waiting for it to empty.
+    try {
+      var parsed = new DOMParser().parseFromString(P.html || '', 'text/html');
+      if (!parsed.body.textContent.trim()) throw new Error('Empty report');
+      parsed.body.childNodes.forEach(function (child) {
+        art.appendChild(document.importNode(child, true));
+      });
+    } catch (_) {
+      add(v, [h('h2', { tabindex: '-1', text: 'The report could not be displayed' }),
+        h('a', { href: '#summary', text: 'Read the case summary' })]);
+      return v;
+    }
     var first = art.querySelector('h2');
-    if (first) first.setAttribute('tabindex', '-1');
+    if (first) {
+      first.setAttribute('tabindex', '-1');
+      // The case title already heads the page. Preserve the report's heading
+      // for keyboard navigation and leave the submitted Markdown untouched.
+      if (first.textContent.trim() === M.title.trim()) first.classList.add('sr');
+    }
     add(v, art);
     if (P.warnings && P.warnings.length) {
       add(v, h('section', { id: 'report-warnings', 'class': 'group' }, [h('h3', { text: 'Warnings of the check' }),
@@ -539,7 +635,7 @@
   }
 
   // ---- shell and routing -------------------------------------------------
-  var SIDEBAR = ['summary', 'conclusions', 'explanations', 'tests', 'evidence', 'synopses', 'reviews', 'retrospectives', 'gaps', 'sources'];
+  var SIDEBAR = Object.keys(S);
   var view = h('main', { id: 'view' });
 
   // ---- status tooltips: one floating box for every [data-tip] ------------
@@ -657,26 +753,69 @@
     }
   });
   var side = null;
-  // The live state: a ticking "updated N s ago" (not announced), a polite announcer for changes of
-  // state, and a banner that says plainly when what is shown may be out of date.
-  var liveBox = h('p', { 'class': 'live', id: 'live', 'data-state': 'live' });
+  // Journal time describes the records. The connection has its own state.
+  var liveBox = h('span', { 'class': 'live', id: 'live', 'data-state': 'live' });
+  var recorded = h('span', { text: M.recordedAt ? 'Recorded ' + M.recordedAt : '' });
   var announcer = h('p', { 'class': 'sr', role: 'status', 'aria-live': 'polite' });
   var banner = h('div', { 'class': 'stale-banner', id: 'stale-banner', hidden: '' });
-  var titleLink = h('a', { href: '#summary', text: M.title });
-  add(app, h('header', { 'class': 'top' }, [h('p', { 'class': 'kicker', text: 'Case viewer · read only' }), h('h1', null, titleLink), liveBox, searchBox]));
+  var titleLink = h('a', { href: '#overview', text: M.title });
+  var allCases = app.hasAttribute('data-single-case') ? null : h('a', { href: '/cases/', text: '← All cases' });
+  add(app, h('header', { 'class': 'top case-head' }, [
+    h('p', { 'class': 'context' }, [allCases, h('span', { 'class': 'handle', text: M.case }), 'Read only']),
+    h('h1', null, titleLink), h('div', { 'class': 'journal' }, [liveBox, recorded]), searchBox]));
   add(app, [banner, announcer]);
+
   function sideList() {
-    var reportItem = h('li', null, h('a', { href: '#report', 'data-section': 'report' }, [h('span', { text: 'Report' }), D.report && D.report.present ? h('span', { 'class': 'n', text: D.report.stance === 'final' ? 'final' : 'draft' }) : null]));
-    return h('ul', null, [reportItem].concat(SIDEBAR.map(function (n) {
-      var label = n === 'summary' ? 'Summary' : S[n].name;
-      var count = n !== 'summary' && S[n].count !== undefined ? String(S[n].count) : '';
-      return h('li', null, h('a', { href: '#' + n, 'data-section': n }, [h('span', { text: label }), count ? h('span', { 'class': 'n', text: count }) : null]));
-    })).concat([h('li', { 'class': 'minor' }, h('a', { href: '#key', 'data-section': 'key', text: 'Status key' })),
-      h('li', { 'class': 'minor' }, h('a', { href: '#about', 'data-section': 'about', text: 'About' }))]));
+    var routes = [['overview', 'Overview'], ['conclusions', 'Findings'], ['evidence', 'Evidence'],
+      ['history', 'History'], ['records', 'Records']];
+    return h('ul', null, routes.map(function (route) {
+      var name = route[0];
+      var count = name === 'evidence' && S.evidence.count;
+      return h('li', { 'class': name === 'records' ? 'minor' : null },
+        h('a', { href: '#' + name, 'data-section': name }, [route[1],
+          count ? h('span', { 'class': 'n', text: count }) : null]));
+    }));
   }
-  {
-    side = h('nav', { 'class': 'side', 'aria-label': 'Sections' }, sideList());
-    add(app, h('div', { 'class': 'layout' }, [side, view]));
+  side = h('nav', { 'class': 'side', 'aria-label': 'Sections' }, sideList());
+  add(app, h('div', { 'class': 'layout' }, [side, view]));
+
+  // Keep every original record route accessible, including empty categories.
+  function recordsView() {
+    var v = h('section', { 'class': 'view directory' }, [
+      h('h2', { tabindex: '-1', text: 'Records' })]);
+    var available = [], empty = [];
+    SIDEBAR.forEach(function (name) {
+      var s = S[name];
+      var hasRows = s.groups.some(function (g) { return g.rows.length; });
+      var count = s.count ? h('span', { 'class': 'count', text: ' (' + s.count + ')' }) : null;
+      var item = h('li', null, [h('a', { href: '#' + name }, [s.name, count])]);
+      (hasRows || s.matrix || s.stop || (s.audit && s.audit.length) ? available : empty).push(item);
+    });
+    add(v, [h('ul', { 'class': 'directory-links' }, available),
+      empty.length ? h('details', { 'class': 'more' }, [h('summary', { text: 'Empty sections (' + empty.length + ')' }),
+        h('ul', { 'class': 'directory-links' }, empty)]) : null,
+      h('h3', { text: 'About this case' }),
+      h('ul', { 'class': 'directory-links' }, [
+        h('li', null, link('report', D.report && D.report.present ? 'Written report' : 'Report preparation')),
+        h('li', null, link('key', 'Status key')), h('li', null, link('about', 'Snapshot and commands'))])]);
+    return v;
+  }
+
+  function historyView() {
+    var v = h('section', { 'class': 'view history' }, [
+      h('h2', { tabindex: '-1', text: 'History' }),
+      h('p', { 'class': 'intro', text: 'Latest revision of each record, newest journal step first.' })]);
+    var ids = Object.keys(R).filter(function (id) { return R[id].step; })
+      .sort(function (a, b) { return R[b].step - R[a].step; });
+    var list = h('ol', { 'class': 'rows history-list' });
+    ids.forEach(function (id) {
+      var r = R[id];
+      var when = r.recorded ? String(r.recorded).replace('T', ' ').replace(/\.\d+Z$/, 'Z') : '';
+      add(list, h('li', null, [h('p', { 'class': 'kicker', text: [when, r.kind, r.rev ? 'rev ' + r.rev : ''].filter(Boolean).join(' · ') }),
+        h('a', { href: '#' + id }, r.short), ' ', badges(id, false)]));
+    });
+    add(v, ids.length ? list : h('p', { text: 'No dated records yet.' }));
+    return v;
   }
 
   // initial: the first layout; false: after navigation (focus the heading); 'keep': a live
@@ -684,38 +823,68 @@
   function render(initial) {
     hideTip();
     if (query) { showSearch(); return; }
-    var name = decodeURIComponent(location.hash.replace(/^#/, '')) || (D.report && D.report.present ? 'report' : 'summary');
+    var name = location.hash.slice(1) || 'overview';
+    if (name === 'overview') name = D.report && D.report.present ? 'report' : 'summary';
     var node, title, section;
-    if (name === 'report') { node = reportView(); title = 'Report'; section = 'report'; }
-    else if (R[name]) { node = recordView(name); title = R[name].short; section = R[name].section; }
-    else if (S[name]) { node = sectionView(name); title = S[name].name; section = name; }
+    if (name === 'report' || name === 'report-warnings') { node = reportView(); title = 'Report'; section = 'report'; }
+    else if (name === 'records') { node = recordsView(); title = 'Records'; section = 'records'; }
+    else if (name === 'history') { node = historyView(); title = 'History'; section = 'history'; }
+    else if (Object.hasOwn(R, name)) { node = recordView(name); title = R[name].short; section = R[name].section; }
+    else if (Object.hasOwn(S, name)) { node = sectionView(name); title = S[name].name; section = name; }
     else if (name === 'key') { node = keyView(); title = 'Status key'; section = 'key'; }
     else if (name === 'about') { node = aboutView(); title = 'About'; section = 'about'; }
     else { node = summaryView(); title = 'Summary'; section = 'summary'; }
+    if (section === 'summary' && D.report && D.report.present) {
+      node.prepend(h('p', { 'class': 'browse' }, link('report', 'Read the submitted report')));
+    }
     view.textContent = '';
     view.appendChild(node);
     document.title = title + ' · ' + M.title;
     if (side) {
-      if (section === 'next' || section === 'blocked') section = 'summary';
-      if (section === 'comparisons' || section === 'uncertain-comparisons') section = 'explanations';
+      if (section === 'summary' || section === 'report') section = 'overview';
+      if (!['overview', 'conclusions', 'history', 'evidence'].includes(section)) section = 'records';
       Array.prototype.forEach.call(side.querySelectorAll('a'), function (a) {
         if (a.getAttribute('data-section') === section) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
       });
     }
-    var cur = side && side.querySelector('a[aria-current]');
-    if (cur && cur.parentNode && cur.parentNode.parentNode) { var ul = cur.parentNode.parentNode; ul.scrollLeft = Math.max(0, cur.offsetLeft - 16); }
     if (initial === 'keep') return;
+    var warnings = name === 'report-warnings' && document.getElementById('report-warnings');
+    if (warnings) {
+      warnings.setAttribute('tabindex', '-1');
+      warnings.focus({ preventScroll: true });
+      warnings.scrollIntoView({ block: 'center' });
+      return;
+    }
     window.scrollTo(0, 0);
     if (!initial) { var hd = node.querySelector('h2'); if (hd) hd.focus({ preventScroll: true }); }
   }
-  window.addEventListener('hashchange', function () { navCount++; clearSearch(); render(false); });
+  // Save the reading position on the entry we are leaving. A repeated route
+  // may be visited from different evidence links, each with its own position.
+  document.addEventListener('click', function (ev) {
+    var a = ev.target.closest('a[href^="#"]');
+    if (!a || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+    var opened = [];
+    detailsKeys(function (d, key) { if (d.open) opened.push(key); });
+    history.replaceState({ depth: navCount, y: window.scrollY, opened: opened, query: query }, '');
+  });
+  window.addEventListener('hashchange', function () {
+    var saved = history.state;
+    navCount = saved ? saved.depth : navCount + 1;
+    if (!saved) history.replaceState({ depth: navCount }, '');
+    query = searchInput.value = saved?.query || '';
+    render(false);
+    if (saved && saved.opened) {
+      detailsKeys(function (d, key) { d.open = saved.opened.includes(key); });
+      window.scrollTo(0, saved.y);
+    }
+  });
   render(true);
 
   document.addEventListener('click', function (ev) {
     var hop = query ? ev.target.closest('a[href^="#"]') : null;
     if (hop) { clearSearch(); if (hop.getAttribute('href') === location.hash) render(false); return; }
     var back = ev.target.closest('button.back');
-    if (back) { if (navCount > 0) { navCount -= 2; history.back(); } else { location.hash = 'summary'; } return; }
+    if (back) { if (navCount > 0) history.back(); else location.hash = 'overview'; return; }
     var md = ev.target.closest('button.copy-md');
     if (md) {
       var say = function (word) { md.textContent = word; setTimeout(function () { md.textContent = 'Copy as Markdown'; }, 1500); };
@@ -753,11 +922,11 @@
     liveBox.setAttribute('data-state', state);
     liveBox.textContent = '';
     if (state === 'live') {
-      add(liveBox, [h('span', { 'class': 'glyph', 'aria-hidden': 'true', text: '\u25cf' }), ' Live \u00b7 ', h('span', { 'class': 'when', text: 'updated ' + when })]);
+      add(liveBox, [h('span', { 'class': 'glyph', 'aria-hidden': 'true', text: '\u25cf' }), ' Live · connected']);
       liveBox.title = 'This page updates when the case changes.';
     } else {
       add(liveBox, [h('span', { 'class': 'glyph', 'aria-hidden': 'true', text: '\u25cb' }), state === 'closed' ? ' Disconnected \u00b7 ' : ' Disconnected, retrying \u00b7 ',
-        h('span', { 'class': 'when', text: 'last updated ' + when + ', may be out of date' })]);
+        h('span', { 'class': 'when', text: 'last refresh ' + when + ', may be out of date' })]);
       liveBox.title = 'This page cannot reach the viewer, so what it shows may be out of date.';
     }
   }
@@ -779,7 +948,7 @@
     }
     tick();
   }
-  setInterval(tick, 1000);
+  setInterval(function () { if (state !== 'live') tick(); }, 1000);
   tick();
 
   // Disclosures by their summary's words (counts ignored) and their place among equals.
@@ -814,7 +983,7 @@
         marked++;
       });
     });
-    var here = decodeURIComponent(location.hash.replace(/^#/, ''));
+    var here = location.hash.slice(1);
     if (fresh[here] && !query) { var hd = view.querySelector('h2'); if (hd) { tag(hd, fresh[here] === 'new' ? 'New' : 'Changed'); marked++; } }
     var now = sideCounts();
     Object.keys(now).forEach(function (n) {
@@ -840,6 +1009,8 @@
     version = got.version;
     since = Date.now();
     titleLink.textContent = M.title;
+    recorded.textContent = M.recordedAt ? 'Recorded ' + M.recordedAt : '';
+    SIDEBAR = Object.keys(S);
     side.replaceChild(sideList(), side.firstChild);
     render('keep');
     detailsKeys(function (d, k) { if (opened[k]) d.open = true; });
@@ -852,7 +1023,7 @@
     app.setAttribute('data-version', String(version));
     var newReport = D.report && D.report.present ? D.report.id + '@' + D.report.revision : '';
     if (newReport !== oldReport && newReport) {
-      var rl = side.querySelector('a[data-section="report"]');
+      var rl = side.querySelector('a[data-section="overview"]');
       if (rl) { rl.classList.add('fresh'); rl.setAttribute('data-fresh', 'changed'); }
       announcer.textContent = (oldReport ? 'The report was replaced by a new revision.' : 'A report was submitted.');
     }

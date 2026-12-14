@@ -109,6 +109,11 @@ explanation's falsifiers are added). A live rival of the same question that you
 leave out is named in a warning. --contradiction is for records against the claim
 that it leaves standing. show CONCL_ID prints them all in plain words.
 
+The hypothesis you confirm links this finding to its question. Use hypothesis
+add TEXT --question Q_ID to choose the right question in a larger case. If a
+finding settles a question directly, use question resolve Q_ID --answer TEXT
+--evidence CONCL_ID. Leave inconclusive questions open.
+
 ",
     writes_tail!()
 );
