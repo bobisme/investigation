@@ -399,34 +399,38 @@ impl Model<'_> {
 
     /// Records the answer replaced: decisions it supersedes and conclusions
     /// that name it as their successor.
-    fn predecessors(&self, rid: &str) -> Vec<String> {
+    // Only explicit replacement links, never the relative ages of two findings.
+    // Keep each reason on the earlier record where it was written.
+    fn predecessors(&self, rid: &str) -> Vec<(String, String)> {
         let c = &self.c;
-        let mut out: Vec<String> = Vec::new();
-        let mut todo = vec![rid.to_owned()];
-        while let Some(x) = todo.pop() {
-            let mut prev: Vec<String> = c
-                .body(&x)
-                .at("supersedes")
-                .rid()
-                .map(str::to_owned)
-                .into_iter()
-                .collect();
-            prev.extend(
+        let mut earlier = vec![];
+        let mut seen = std::collections::BTreeSet::from([rid.to_owned()]);
+        let mut pending = vec![rid.to_owned()];
+        while let Some(next) = pending.pop() {
+            let mut previous: Vec<_> = c.body(&next).at("supersedes").rid().into_iter().collect();
+            previous.extend(
                 c.incoming
-                    .get(&x)
+                    .get(&next)
                     .into_iter()
                     .flatten()
-                    .filter(|(_, f)| f == "successor_ref")
-                    .map(|(s, _)| s.clone()),
+                    .filter(|(_, field)| field == "successor_ref")
+                    .map(|(source, _)| source.as_str()),
             );
-            for p in prev {
-                if c.rec(&p).is_some() && p != rid && !out.contains(&p) {
-                    out.push(p.clone());
-                    todo.push(p);
+            previous.sort();
+            for id in previous {
+                if kind_of(id) != kind_of(rid)
+                    || !c
+                        .rec(id)
+                        .is_some_and(|r| r.at("content_state") != "restricted")
+                    || !seen.insert(id.to_owned())
+                {
+                    continue;
                 }
+                earlier.push((id.to_owned(), next.clone()));
+                pending.push(id.to_owned());
             }
         }
-        out
+        earlier
     }
 
     /// The brief's material caveat: a sentence, or a reason with conditions
@@ -626,7 +630,7 @@ impl Model<'_> {
         let mut about: Vec<(String, Option<String>)> =
             answers.iter().map(|a| (a.clone(), None)).collect();
         for a in answers {
-            for p in self.predecessors(a) {
+            for (p, _) in self.predecessors(a) {
                 if !about.iter().any(|(k, _)| *k == p) {
                     about.push((p.clone(), Some(p)));
                 }
@@ -1221,8 +1225,13 @@ impl Model<'_> {
                 };
                 let confidence = (kind_of(rid) == "concl")
                     .then(|| conclusion_confidence(c.rec(rid).unwrap_or(&NULL)));
+                let earlier: Vec<_> = self.predecessors(rid).into_iter().map(|(prev, next)| {
+                    json!({"id":self.hid(&prev), "next":self.hid(&next),
+                        "reason":c.body(&prev).at("change_reason").s(),
+                        "evidence":self.visible_basis(&prev, "disposition_evidence_refs")})
+                }).collect();
                 json!({"id": id, "kind": kind, "questions": questions, "but": but,
-                    "confidence": confidence, "basis": self.visible_basis(rid, field)})
+                    "confidence": confidence, "basis": self.visible_basis(rid, field), "earlier": earlier})
             })
             .collect()
     }

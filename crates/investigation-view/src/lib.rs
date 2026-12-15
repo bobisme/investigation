@@ -31,6 +31,7 @@ mod model;
 mod names;
 mod readings;
 mod summary;
+mod support_comparisons;
 pub mod text;
 pub mod vocab;
 pub mod watch;

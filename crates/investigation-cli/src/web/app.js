@@ -427,6 +427,86 @@
     return s.cards.length === 1 && s.cards[0].kind === 'conclusion' && !currentGuide();
   }
 
+  // Values and row order come directly from a verified passage. All columns
+  // in this source share a zero and scale. Sign alone doesn't imply benefit.
+  function changeTable(group) {
+    var peak = 0;
+    group.rows.forEach(function (r) {
+      r.values.forEach(function (v) { peak = Math.max(peak, Math.abs(v.value)); });
+    });
+    var headings = [h('th', { scope: 'col', text: 'Source row' })].concat(group.columns.map(function (name) {
+      return h('th', { scope: 'col', text: name });
+    }));
+    var rows = group.rows.map(function (r) {
+      var name = link(r.route, r.name);
+      add(name, h('span', { 'class': 'line-number', text: ' · ' + r.line }));
+      name.setAttribute('aria-label', r.name + ', open evidence for line ' + r.line);
+      return h('tr', null, [h('th', { scope: 'row' }, name)].concat(r.values.map(function (v) {
+        var bar = h('i', { 'class': v.value < 0 ? 'negative' : 'positive' });
+        bar.style.width = (peak ? Math.abs(v.value) / peak * 50 : 0) + '%';
+        return h('td', null, [h('div', { 'class': 'delta' }, [
+          h('span', { 'class': 'track', 'aria-hidden': 'true' }, bar),
+          h('span', { text: v.text })])]);
+      })));
+    });
+    return h('figure', { 'class': 'changes' }, [
+      h('figcaption', null, [link(group.source.route, group.source.name), ' · cited rows only']),
+      h('div', { 'class': 'scroll' }, h('table', null, [
+        h('caption', { 'class': 'sr', text: 'Recorded percentage changes in ' + group.source.name }),
+        h('thead', null, h('tr', null, headings)), h('tbody', null, rows)]))]);
+  }
+
+  function storyFields(card) {
+    var fields = {};
+    R[card.id].blocks.forEach(function (b) { if (b.overview) fields[b.overview] = b; });
+    return fields;
+  }
+
+  function answerContext(card, guide) {
+    var record = R[card.id], fields = storyFields(card);
+    var key = (guide ? 'guide-' : '') + card.id;
+    var out = h('div', { 'class': 'answer-context' });
+    function section(title, body, kind) {
+      add(out, h('div', { 'class': 'context-part ' + kind }, [h('h4', { text: title })].concat(body)));
+    }
+    function words(b) {
+      var lines = Array.isArray(b.v) ? b.v : [b.v];
+      return lines.length === 1 ? h('p', { text: lines[0] }) :
+        h('ul', null, lines.map(function (v) { return h('li', { text: v }); }));
+    }
+    if (fields.significance) section(fields.significance.h, words(fields.significance), 'meaning');
+    if (fields.outcome) section(fields.outcome.h, words(fields.outcome), 'outcome');
+    if (fields.tradeoffs) section(fields.tradeoffs.h, words(fields.tradeoffs), 'tradeoffs');
+    if (fields.change) section(card.kind === 'decision' ? 'When to reopen' : 'What would change the answer', words(fields.change), 'reconsider');
+    if (fields.experiment) section('What was tested', [words(fields.experiment), fields.test ? table(fields.test) : null], 'experiment');
+    var comparisons = (record.comparisons || []).slice().sort(function (a, b) { return b.rows.length - a.rows.length; });
+    if (comparisons.length) {
+      var figures = comparisons.map(changeTable);
+      var first = figures.shift();
+      section('Measured changes', [first, figures.length ? h('details', { 'data-key': 'sources-' + key }, [
+        h('summary', { text: 'Other cited comparisons (' + figures.length + ')' })].concat(figures)) : null], 'measured');
+    }
+    if (fields.scope && !record.objectionScope) add(out, h('p', { 'class': 'case-scope' }, [h('strong', { text: 'Scope · ' }), fields.scope.v]));
+    if (card.earlier.length) {
+      var trail = h('details', { 'class': 'history-trail', 'data-key': 'earlier-' + key }, [
+        h('summary', { text: 'How the answer changed (' + card.earlier.length + ')' })]);
+      card.earlier.forEach(function (step) {
+        var old = R[step.id];
+        add(trail, h('div', { 'class': 'earlier' }, [
+          h('p', null, [link(step.id, 'Earlier ' + card.kind), ' ', badges(step.id, true)]),
+          h('p', { text: old.title }),
+          step.reason ? h('p', null, [h('strong', { text: 'Why it changed · ' }), step.reason]) : null,
+          step.evidence.length ? h('p', null, ['Evidence cited for the change · '].concat(links(step.evidence))) : null,
+          link(step.next, step.next === card.id ? 'Current ' + card.kind + ' →' : 'Replacement →')]));
+      });
+      add(out, trail);
+    }
+    if (!out.childElementCount) return null;
+    if (!guide && D.summary.cards.length > 1) return h('details', { 'class': 'context-fold', 'data-key': 'context-' + key }, [
+      h('summary', { text: 'Decision context' }), out]);
+    return out;
+  }
+
   function answerCard(card) {
     var id = card.id;
     var li = h('li', { 'class': 'line answer', 'data-line': 'current-' + card.kind, 'data-answer': id });
@@ -444,11 +524,11 @@
     // still leave its qualification near the top of the screen.
     var limit = qualification(card);
     if (limit) li.insertBefore(limit, text.length > (single ? 550 : 350) ? claim : null);
-    add(li, basisPanel(card));
+    add(li, [answerContext(card, false), basisPanel(card)]);
     return li;
   }
 
-  function qualification(card) {
+  function qualification(card, guide) {
     var b = card.but;
     var record = R[card.id];
     var limit = h('div', { 'class': 'but' });
@@ -467,6 +547,13 @@
         add(limit, h('p', null, [h('strong', { text: 'Limit · ' }), b.text]));
       }
       if (b.contradiction.length) add(limit, h('p', { 'class': 'see' }, ['Conflicting evidence · '].concat(links(b.contradiction))));
+    }
+    var caveats = (storyFields(card).caveats?.v || []).filter(function (text) { return text !== b?.text; });
+    if (caveats.length) {
+      var extra = h('details', { 'class': 'other-limits', 'data-key': (guide ? 'guide-limits-' : 'limits-') + card.id }, [
+        h('summary', { text: (b?.text ? 'Other limits' : 'Limits') + ' (' + caveats.length + ')' }),
+        h('ul', null, caveats.map(function (text) { return h('li', { text: text }); }))]);
+      add(limit, extra);
     }
     (record.objections || []).forEach(function (id) {
       add(limit, h('p', { 'class': 'see' }, ['Objection · ', badges(id, true), ' ', link(id)]));
@@ -491,7 +578,7 @@
     if (context.length) add(credit, h('span', { text: context.join(' · ') }));
     var background = note.querySelector('.guide-background');
     var section = h('div', { 'class': 'guide-focus' }, [
-      note, qualification(card), basisPanel(card, true), background]);
+      note, qualification(card, true), answerContext(card, true), basisPanel(card, true), background]);
     return section;
   }
 

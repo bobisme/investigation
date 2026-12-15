@@ -443,3 +443,41 @@ header.top .live{margin:0;font:inherit}
  .summary .solo .question-ref{margin:0}
  .summary .solo li.line.answer>.label{gap:5px 10px}
 }
+
+/* A margin note for the condition that could reverse the decision, followed
+   by source tables. The signed numbers remain legible without the ink bars. */
+.summary .answer-context{max-width:70ch;margin:1rem 0;font:400 .95rem/1.5 var(--body)}
+.summary .context-part{margin:1.1rem 0}
+.summary .context-part h4{margin:0 0 .3rem;font:600 1.16rem/1.25 var(--display);letter-spacing:-.01em}
+.summary .context-part p,.summary .context-part ul{margin:0}
+.summary .context-part ul{padding-left:1.1rem}
+.summary .reconsider{padding-left:.94rem;border-left:2px solid var(--accent)}
+.summary .reconsider h4{color:var(--accent)}
+.summary .case-scope{color:var(--muted);font-size:.85rem}
+.summary .context-fold summary,.summary .answer-context summary,.summary .other-limits summary{font:550 .9rem/1.5 var(--body);color:var(--accent);padding:.18rem 0}
+.summary .other-limits{font-size:.9rem}
+.summary .other-limits summary{color:var(--warn)}
+.summary .earlier{margin:.5rem 0 1rem;padding-left:1rem;border-left:2px solid var(--line)}
+.summary .earlier p{margin:0 0 .35rem}
+.summary .changes{margin:.5rem 0 .8rem}
+.summary .changes figcaption{font-size:.83rem;color:var(--muted);margin-bottom:.45rem;overflow-wrap:anywhere}
+.summary .changes table{width:100%;background:transparent;font-size:.85rem;font-variant-numeric:tabular-nums}
+.summary .changes :is(th,td){padding:.27rem .38rem;border:0;border-bottom:1px solid var(--line);background:transparent;vertical-align:middle}
+.summary .changes th:first-child{padding-left:0;overflow-wrap:anywhere}
+.summary .changes th[scope=row]{font-weight:450;min-width:5rem}
+.summary .changes th[scope=row] a{color:var(--ink);text-decoration-color:var(--line)}
+.summary .changes th[scope=row] a:hover{color:var(--accent)}
+.summary .changes .line-number{color:var(--muted);font-size:.75rem;white-space:nowrap}
+.summary .changes thead th{color:var(--muted);font-weight:500;background:var(--sunken)}
+.summary .changes tr:hover td,.summary .changes tr:hover th[scope=row]{background:var(--surface)}
+.summary .delta{display:flex;align-items:center;gap:.52rem;justify-content:flex-end;font:400 .78rem/1.5 var(--mono);white-space:nowrap}
+.summary .track{flex:1 1 6rem;min-width:2rem;position:relative;height:.52rem;background:var(--sunken)}
+.summary .track:after{content:"";position:absolute;left:50%;top:-.12rem;bottom:-.12rem;border-left:1px solid var(--muted)}
+.summary .track i{position:absolute;top:0;height:100%}
+.summary .track .negative{right:50%;background:var(--accent)}
+.summary .track .positive{left:50%;background:var(--info)}
+@media(max-width:720px){
+ .summary .delta{flex-direction:column-reverse;align-items:stretch;gap:.15rem;text-align:right;font-size:.75rem}
+ .summary .track{flex:none;height:.3rem}
+ .summary .changes :is(th,td){font-size:.8rem;padding:.3rem .24rem}
+}

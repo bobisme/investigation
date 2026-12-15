@@ -1571,7 +1571,11 @@ fn single_conclusion_keeps_its_exact_words_and_limit_in_the_narrow_overview() {
     let dir = tempfile::tempdir().unwrap();
     let workspace = dir.path().join("ws");
     let log = dir.path().join("timing.txt");
-    fs::write(&log, "The cost rose by 0.35%.\n").unwrap();
+    fs::write(
+        &log,
+        "slow   trial +0.350%  control +0.001%\nfast   trial -1.690%  control +0.000%\n",
+    )
+    .unwrap();
     let question = "Can we remove work in the common path without letting a less common path cost more than 0.3% extra instructions over the baseline?";
     let started = investigation(
         &workspace,
@@ -1594,13 +1598,28 @@ fn single_conclusion_keeps_its_exact_words_and_limit_in_the_narrow_overview() {
             "--source",
             src,
             "--lines",
-            "1",
+            "1-2",
+        ],
+    );
+    let obs = observation["created"][0]["id"].as_str().unwrap();
+    let old = investigation(
+        &workspace,
+        &[
+            "conclusion",
+            "add",
+            "Proceed with the change.",
+            "--scope",
+            "Old run",
+            "--support",
+            obs,
+            "--caveat",
+            "Early reading",
         ],
     );
     let claim = "Wait for another run. This change misses the target. ".to_owned()
         + &"The run took 3.14 seconds. ".repeat(12)
         + "The difference is small.";
-    investigation(
+    let current = investigation(
         &workspace,
         &[
             "conclusion",
@@ -1612,6 +1631,26 @@ fn single_conclusion_keeps_its_exact_words_and_limit_in_the_narrow_overview() {
             observation["created"][0]["id"].as_str().unwrap(),
             "--caveat",
             "A single run",
+            "--caveat",
+            "Only two workloads",
+            "--significance",
+            "Leave the fast path alone.",
+            "--would-change",
+            "A rerun under the limit.",
+        ],
+    );
+    investigation(
+        &workspace,
+        &[
+            "conclusion",
+            "supersede",
+            old["created"][0]["id"].as_str().unwrap(),
+            "--by",
+            current["created"][0]["id"].as_str().unwrap(),
+            "--reason",
+            "The control missed a regression.",
+            "--evidence",
+            obs,
         ],
     );
     let server = Server::start(&workspace, &[]);
@@ -1639,6 +1678,31 @@ fn single_conclusion_keeps_its_exact_words_and_limit_in_the_narrow_overview() {
     assert_eq!(
         browser.eval("document.documentElement.scrollWidth <= innerWidth"),
         true
+    );
+    for (selector, expected) in [
+        (".solo .reconsider", "A rerun under the limit."),
+        (".solo .meaning", "Leave the fast path alone."),
+        (".solo .other-limits", "Only two workloads"),
+        (".solo .history-trail", "Proceed with the change."),
+        (".solo .history-trail", "The control missed a regression."),
+        (".solo .case-scope", "Same machine"),
+        (".solo .changes", "-1.690%"),
+    ] {
+        assert_eq!(
+            browser.eval(&format!(
+                "document.querySelector('{selector}')?.textContent.includes('{expected}')"
+            )),
+            true,
+            "{selector}"
+        );
+    }
+    assert_eq!(
+        browser.eval("document.querySelector('.changes tbody a').hash"),
+        format!("#{obs}")
+    );
+    assert_eq!(
+        browser.eval("document.querySelectorAll('.solo .changes .track').length"),
+        4
     );
     browser.eval("document.querySelector('.solo .basis summary').click()");
     assert_eq!(

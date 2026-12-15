@@ -43,6 +43,12 @@ pub(crate) fn derived(h: Option<&str>, v: impl Into<Value>, note: &str) -> Value
     json!({"t": "derived", "h": h, "v": v.into(), "note": note})
 }
 
+// Let the overview reuse the record's exact wording and visibility rules.
+// Display headings are prose and must not double as field identifiers.
+fn overview(block: Option<Value>, role: &str) -> Option<Value> {
+    with(block, vec![("overview", json!(role))])
+}
+
 fn with(block: Option<Value>, pairs: Vec<(&str, Value)>) -> Option<Value> {
     block.map(|mut block| {
         for (key, value) in pairs {
@@ -672,7 +678,13 @@ impl<'a> Model<'a> {
                 ]);
                 "explanations"
             }
-            "concl" => self.rec_concl(rid, rec, b, &mut blocks, &mut out),
+            "concl" => {
+                let comparisons = crate::support_comparisons::from_support(c, b.at("support_refs"));
+                if !comparisons.is_empty() {
+                    out["comparisons"] = Value::Array(comparisons);
+                }
+                self.rec_concl(rid, rec, b, &mut blocks, &mut out)
+            }
             "hyp" => self.rec_hyp(rid, b, &mut blocks),
             "assess" => self.rec_assess(b, &mut blocks),
             "obs" => self.rec_obs(rid, b, &mut blocks),
@@ -860,8 +872,11 @@ impl<'a> Model<'a> {
             ));
         }
         bl.extend([
-            text("Scope", b.at("scope")),
-            text("What it means in practice", b.at("significance")),
+            overview(text("Scope", b.at("scope")), "scope"),
+            overview(
+                text("What it means in practice", b.at("significance")),
+                "significance",
+            ),
             self.synopsis_block(rid),
         ]);
         let ct = b.at("causal_test");
@@ -872,7 +887,7 @@ impl<'a> Model<'a> {
                 None => String::new(),
                 Some(value) => pystr(value),
             };
-            bl.push(text_s(
+            bl.push(overview(text_s(
                 "The deciding test",
                 Some(format!(
                     "Changed one thing ({}) and read the result before, with the change, and with the change undone. It counts as an effect if the reading is {} {} {}.",
@@ -881,12 +896,12 @@ impl<'a> Model<'a> {
                     pystr(fb.at("value")),
                     pystr(fb.at("unit")),
                 )),
-            ));
+            ), "experiment"));
             causal = ["baseline", "treatment", "reversal"]
                 .iter()
                 .map(|role| ct.at(role).rid().map(str::to_owned))
                 .collect();
-            bl.push(crate::readings::comparison(c, ct));
+            bl.push(overview(crate::readings::comparison(c, ct), "test"));
             bl.push(self.refs(
                 None,
                 causal.clone(),
@@ -966,23 +981,28 @@ impl<'a> Model<'a> {
                     .collect();
                 bl.push(self.refs(Some(h), some(&ids), Some(roles), false, empty));
             }
-            bl.push(items(
-                "What would change it",
-                account
-                    .would_change
-                    .iter()
-                    .map(|change| match &change.source {
-                        crate::account::ChangeSource::Falsifier { hypothesis } => json!(format!(
-                            "{} (what would rule out {})",
-                            change.text,
-                            c.short_title(hypothesis)
-                        )),
-                        _ => json!(change.text),
-                    })
-                    .collect(),
+            bl.push(overview(
+                items(
+                    "What would change it",
+                    account
+                        .would_change
+                        .iter()
+                        .map(|change| match &change.source {
+                            crate::account::ChangeSource::Falsifier { hypothesis } => {
+                                json!(format!(
+                                    "{} (what would rule out {})",
+                                    change.text,
+                                    c.short_title(hypothesis)
+                                ))
+                            }
+                            _ => json!(change.text),
+                        })
+                        .collect(),
+                ),
+                "change",
             ));
         }
-        bl.push(items_of("Caveats", b.at("caveats")));
+        bl.push(overview(items_of("Caveats", b.at("caveats")), "caveats"));
         let conf = rec.at("confidence");
         bl.push(text_s("Confidence", Some(conclusion_confidence(rec))));
         bl.push(items(
@@ -1462,11 +1482,14 @@ impl<'a> Model<'a> {
             chosen,
             not_chosen,
             conditions,
-            items_of("Trade-offs", b.at("tradeoffs")),
+            overview(items_of("Trade-offs", b.at("tradeoffs")), "tradeoffs"),
             items_of("What it commits to", b.at("consequences")),
-            text("Expected outcome", b.at("expected_outcome")),
+            overview(
+                text("Expected outcome", b.at("expected_outcome")),
+                "outcome",
+            ),
             text("Check it", b.at("check_when")),
-            text("Reopen it if", b.at("reopen_trigger")),
+            overview(text("Reopen it if", b.at("reopen_trigger")), "change"),
             items(
                 "Reversed if",
                 b.at("reversal_conditions")
