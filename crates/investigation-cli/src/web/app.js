@@ -385,10 +385,11 @@
   }
   function trustRow(r) {
     // The bar has its own column on the right, aligned across rows; a row without one lets its text use that column.
-    var text = h('span', { 'class': 'ttext' + (r.bar ? '' : ' wide') }, parts(r.parts).concat(r.bar ? tallyText(r.bar) : []).concat(parts(r.after))
+    var compare = r.bar && r.bar.length > 1;
+    var text = h('span', { 'class': 'ttext' + (compare ? '' : ' wide') }, parts(r.parts).concat(r.bar ? tallyText(r.bar) : []).concat(parts(r.after))
       .concat(r.mark ? [dmark(r.mark, D.summary.trust.notes[r.mark - 1])] : []));
     return h('li', { 'class': 'trow', 'data-line': r.label.replace(/[^A-Za-z]+/g, '-').toLowerCase() },
-      [h('span', { 'class': 'tlabel', text: r.label }), text, r.bar ? tallyBar(r.bar) : null]);
+      [h('span', { 'class': 'tlabel', text: r.label }), text, compare ? tallyBar(r.bar) : null]);
   }
   // Only direct references supplied with this answer. Leave other evidence,
   // even on the same question, in its own record.
@@ -411,6 +412,21 @@
     return panel;
   }
 
+  // Emphasize a short opening sentence in place. Keep the complete
+  // statement, including punctuation, together in the reading order.
+  function opening(text) {
+    if (!window.Intl?.Segmenter) return null;
+    var first = new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)[Symbol.iterator]().next().value;
+    if (!first) return null;
+    var lead = first.segment.trimEnd();
+    if (lead.length > 105 || lead.length < 6 || !/[.!?]$/.test(lead) || /(?:\.\.|\b(?:e\.g|i\.e|etc|vs|Fig|Dr))\.$/i.test(lead)) return null;
+    return [h('span', { 'class': 'opening', text: lead }), text.slice(lead.length)];
+  }
+
+  function soloConclusion(s) {
+    return s.cards.length === 1 && s.cards[0].kind === 'conclusion' && !currentGuide();
+  }
+
   function answerCard(card) {
     var id = card.id;
     var li = h('li', { 'class': 'line answer', 'data-line': 'current-' + card.kind, 'data-answer': id });
@@ -420,11 +436,14 @@
       h('a', { 'class': 'inspect', href: '#' + id, text: card.kind + ' →', 'aria-label': 'Read ' + card.kind + ' ' + id }),
       badges(id, true),
       card.confidence ? h('span', { 'class': 'secondary', text: 'Confidence · ' + card.confidence }) : null]));
-    var claim = h('p', { 'class': 'big', text: R[id].title });
+    var single = soloConclusion(D.summary);
+    var text = R[id].title;
+    var claim = h('p', { 'class': 'big' }, (single && opening(text)) || text);
     add(li, claim);
-    // Keep a long statement from pushing its qualification out of sight.
+    // A normal paragraph reads before its limit. A long analysis must
+    // still leave its qualification near the top of the screen.
     var limit = qualification(card);
-    if (limit) li.insertBefore(limit, R[id].title.length > 350 ? claim : null);
+    if (limit) li.insertBefore(limit, text.length > (single ? 550 : 350) ? claim : null);
     add(li, basisPanel(card));
     return li;
   }
@@ -503,7 +522,7 @@
         if (ids.length === 1 && (repeatsTitle(R[id].title) || cards.every(function (card) {
           return currentGuide()?.content.querySelector('[data-finding="' + card.id + '"]');
         }))) {
-          return h('div', { 'class': 'question-ref' }, [link(id, 'View question'), ' ', badges(id, true)]);
+          return h('span', { 'class': 'question-ref' }, [link(id, 'View question'), ' ', badges(id, true)]);
         }
         return h('h4', { 'class': 'finding-question' }, [link(id, R[id].title), ' ', badges(id, true),
           dmark(null, 'Grouped by the question on a decision or a confirmed explanation, or by a question resolution that cites the conclusion.')]);
@@ -563,7 +582,15 @@
     var heading = s.cards.length ? (s.cards.length === 1 ? category.slice(0, -1) : category + ' (' + s.cards.length + ')') :
       s.questionAnswers.length ? 'Recorded answer' + (s.questionAnswers.length > 1 ? 's' : '') :
       M.caseLifecycle === 'Closed' ? 'Case outcome' : M.caseLifecycle === 'Paused' ? 'Investigation paused' : 'Work in progress';
-    return group(heading, lines);
+    var section = group(heading, lines);
+    if (soloConclusion(s)) {
+      section.classList.add('solo');
+      section.querySelector('h3').classList.add('sr');
+      var question = section.querySelector('.question-ref');
+      var label = section.querySelector('.answer .label');
+      if (question && label) label.appendChild(question);
+    }
+    return section;
   }
   function openRow(it) {
     var r = R[it.id];
@@ -593,7 +620,7 @@
     if (t && t.rows.length) {
       var sec = h('section', { 'class': 'sgroup trust', 'aria-labelledby': 'g-how-far-to-trust-it' }, [h('h3', { id: 'g-how-far-to-trust-it', 'class': 'sgroup-h', text: 'How far to trust it' }),
         h('ul', { 'class': 'trust' }, t.rows.map(trustRow))]);
-      if (t.notes.length) add(sec, h('div', { 'class': 'footnotes' }, [h('p', { text: 'Worked out by this viewer, not recorded by the product:' }),
+      if (t.notes.length) add(sec, h('details', { 'class': 'footnotes', 'data-key': 'trust-notes' }, [h('summary', { text: 'How the viewer derived these labels' }),
         h('ol', null, t.notes.map(function (n, k) { return h('li', null, [h('sup', { text: String(k + 1) }), ' ', n]); }))]));
       add(v, sec);
     }
@@ -851,7 +878,7 @@
   var allCases = app.hasAttribute('data-single-case') ? null : h('a', { href: '/cases/', text: '← All cases' });
   add(app, h('header', { 'class': 'top case-head' }, [
     h('p', { 'class': 'context' }, [allCases, h('span', { 'class': 'handle', text: M.case }), 'Read only']),
-    h('h1', null, titleLink), h('div', { 'class': 'journal' }, [liveBox, phase, recorded]), searchBox]));
+    h('h1', { 'class': caseTitle().length > 110 ? 'long-question' : '' }, titleLink), h('div', { 'class': 'journal' }, [liveBox, phase, recorded]), searchBox]));
   add(app, [banner, announcer]);
 
   function sideList() {
@@ -1201,6 +1228,7 @@
     version = got.version;
     since = Date.now();
     titleLink.textContent = caseTitle();
+    titleLink.parentNode.classList.toggle('long-question', titleLink.textContent.length > 110);
     updateCaseStatus();
     SIDEBAR = Object.keys(S);
     side.replaceChild(sideList(), side.firstChild);

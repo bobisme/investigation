@@ -1562,3 +1562,87 @@ fn reader_keeps_record_routes_and_restores_history_position() {
     page.eval("document.querySelector('[data-section=overview]').click()");
     assert!(page.wait("document.querySelector('main .summary')", timeout));
 }
+
+#[test]
+fn single_conclusion_keeps_its_exact_words_and_limit_in_the_narrow_overview() {
+    let Some(chrome) = chromium() else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let workspace = dir.path().join("ws");
+    let log = dir.path().join("timing.txt");
+    fs::write(&log, "The cost rose by 0.35%.\n").unwrap();
+    let question = "Can we remove work in the common path without letting a less common path cost more than 0.3% extra instructions over the baseline?";
+    let started = investigation(
+        &workspace,
+        &["start", question, "--attach", log.to_str().unwrap()],
+    );
+    let src = started["created"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["client_ref"] == "source:0")
+        .unwrap()["id"]
+        .as_str()
+        .unwrap();
+    let observation = investigation(
+        &workspace,
+        &[
+            "observation",
+            "add",
+            "The increase is 0.35%.",
+            "--source",
+            src,
+            "--lines",
+            "1",
+        ],
+    );
+    let claim = "Wait for another run. This change misses the target. ".to_owned()
+        + &"The run took 3.14 seconds. ".repeat(12)
+        + "The difference is small.";
+    investigation(
+        &workspace,
+        &[
+            "conclusion",
+            "add",
+            &claim,
+            "--scope",
+            "Same machine",
+            "--support",
+            observation["created"][0]["id"].as_str().unwrap(),
+            "--caveat",
+            "A single run",
+        ],
+    );
+    let server = Server::start(&workspace, &[]);
+    let mut browser = Browser::launch(&chrome, &dir.path().join("profile"), 390, 844);
+    browser.open(server.start["url"].as_str().unwrap());
+    assert!(browser.wait(LAID_OUT, Duration::from_secs(30)));
+    assert_eq!(
+        browser.eval("document.querySelector('h1').textContent"),
+        question
+    );
+    assert_eq!(
+        browser.eval("document.querySelector('.solo .big').textContent"),
+        claim
+    );
+    assert_eq!(
+        browser.eval("document.querySelector('.opening').textContent"),
+        "Wait for another run."
+    );
+    assert_eq!(
+        browser.eval(
+            "document.querySelector('.solo .big + .but').textContent.includes('A single run')"
+        ),
+        true
+    );
+    assert_eq!(
+        browser.eval("document.documentElement.scrollWidth <= innerWidth"),
+        true
+    );
+    browser.eval("document.querySelector('.solo .basis summary').click()");
+    assert_eq!(
+        browser.eval("!!document.querySelector('.solo .basis[open] .evidence-label a')"),
+        true
+    );
+}
