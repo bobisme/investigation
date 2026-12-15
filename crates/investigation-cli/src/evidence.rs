@@ -317,7 +317,13 @@ pub(crate) fn start(
             crate::first_use::observe_step(store.workspace(), &actor.to_string(), &case, &source);
         // The root help says start prints the case and source IDs; name
         // them (bn-3dri), then the batch form to record with (bn-36nm).
+        let actor_differs = global.actor.is_some()
+            && crate::selection::default_actor_without_notice(store.workspace())
+                .is_ok_and(|default| default != actor);
         let mut batch = crate::workspace_argv(store.workspace());
+        if actor_differs {
+            batch.extend(["--actor".to_owned(), actor.to_string()]);
+        }
         batch.extend(["--case".to_owned(), case.to_string()]);
         let mut brief = batch.clone();
         batch.push("batch".to_owned());
@@ -362,6 +368,11 @@ pub(crate) fn start(
                 "{}{key}\ncase  {case}\nsource  {source}\nuntrusted evidence (numbers are not source text):\n```text\n{lines}\n```\nNext: {} - (label lines as o1: and refer to them as @o1; use observation add --source {source} --lines N --caveat LIMIT)",
                 out.value["transaction_id"].as_str().unwrap_or_default(),
                 crate::display_argv(&batch),
+            );
+        }
+        if actor_differs {
+            out.text.push_str(
+                "\nRepeat --actor on writes to keep this identity. The default differs.\n",
             );
         }
         out.value["next_write"] = step;

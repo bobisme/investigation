@@ -317,7 +317,7 @@ pub(crate) fn select_actor(
     flag: Option<&Actor>,
     envelope: Option<&Actor>,
 ) -> Result<Actor, Failure> {
-    let attribution = attribute(workspace, flag, envelope)?;
+    let attribution = attribute(workspace, flag, envelope, true)?;
     let actor = attribution.actor.clone();
     ATTRIBUTION.with(|used| *used.borrow_mut() = Some(attribution));
     Ok(actor)
@@ -330,13 +330,19 @@ pub(crate) fn read_actor(
     flag: Option<&Actor>,
     envelope: Option<&Actor>,
 ) -> Result<Actor, Failure> {
-    attribute(workspace, flag, envelope).map(|attribution| attribution.actor)
+    attribute(workspace, flag, envelope, true).map(|attribution| attribution.actor)
+}
+
+/// Resolve an ordinary write default without changing the current receipt notice.
+pub(crate) fn default_actor_without_notice(workspace: &Workspace) -> Result<Actor, Failure> {
+    attribute(workspace, None, None, false).map(|attribution| attribution.actor)
 }
 
 fn attribute(
     workspace: &Workspace,
     flag: Option<&Actor>,
     envelope: Option<&Actor>,
+    mark_notice: bool,
 ) -> Result<Attribution, Failure> {
     let config = workspace.config().actor.as_ref();
     let environment = if flag.or(envelope).or(config).is_none() {
@@ -370,7 +376,7 @@ fn attribute(
     } else {
         None
     };
-    if local.is_some() {
+    if mark_notice && local.is_some() {
         LOCAL_ACTOR_NOTICE.with(|notice| {
             *notice.borrow_mut() = Some(workspace.root().join(LOCAL_ACTOR_NOTICE_FILE));
         });

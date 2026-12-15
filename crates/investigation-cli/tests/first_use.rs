@@ -491,3 +491,124 @@ fn start_creates_the_workspace_when_there_is_none() {
     );
     assert_eq!(code, 0, "{receipt}");
 }
+
+#[test]
+fn start_warns_only_when_the_next_default_actor_differs() {
+    fn run(cwd: &Path, agent: Option<&str>, args: &[&str]) -> String {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_investigation"));
+        cmd.current_dir(cwd)
+            .env_remove("AGENT")
+            .env_remove("FORMAT")
+            .args(args);
+        if let Some(agent) = agent {
+            cmd.env("AGENT", agent);
+        }
+        let output = cmd.output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout).unwrap()
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    fs::write(cwd.join("source.txt"), "evidence\n").unwrap();
+    let hint = "Repeat --actor on writes to keep this identity. The default differs.";
+    let start = [
+        "start",
+        "Question?",
+        "--attach",
+        "source.txt",
+        "--actor",
+        "agent:author",
+    ];
+    // A new workspace remembers the explicit actor, unless AGENT overrides it.
+    assert!(!run(cwd, None, &start).contains(hint));
+    assert!(!run(cwd, Some("agent:author"), &start).contains(hint));
+    let differing = run(cwd, Some("agent:other"), &start);
+    assert!(differing.contains(hint), "{differing}");
+    assert!(differing.contains("--actor agent:author"), "{differing}");
+    // A fresh workspace also sees AGENT overriding its newly recorded actor.
+    let fresh = tempfile::tempdir().unwrap();
+    fs::write(fresh.path().join("source.txt"), "evidence\n").unwrap();
+    let fresh_output = run(fresh.path(), Some("agent:other"), &start);
+    assert!(fresh_output.contains(hint), "{fresh_output}");
+    assert!(
+        fresh_output.contains("--actor agent:author"),
+        "{fresh_output}"
+    );
+    // Execute the suggested command with a write under the differing environment.
+    let command = fresh_output
+        .lines()
+        .find(|line| line.contains(" batch - <<"))
+        .unwrap();
+    let argv: Vec<_> = command
+        .split_whitespace()
+        .take_while(|part| !part.starts_with("<<"))
+        .skip(1)
+        .collect();
+    use std::io::Write;
+    let mut child = Command::new(env!("CARGO_BIN_EXE_investigation"))
+        .current_dir(fresh.path())
+        .env("AGENT", "agent:other")
+        .env_remove("FORMAT")
+        .args(argv)
+        .arg("--format")
+        .arg("json")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"note add 'A follow-up'\n")
+        .unwrap();
+    let result = child.wait_with_output().unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stdout)
+    );
+    let receipt: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(receipt["attribution"]["actor"], "agent:author", "{receipt}");
+    // Explicit workspace selection must use that workspace local actor.
+    let explicit = [
+        "--workspace",
+        "casework",
+        "start",
+        "Question?",
+        "--attach",
+        "source.txt",
+        "--actor",
+        "agent:other",
+    ];
+    assert!(run(cwd, None, &explicit).contains(hint));
+    // Existing init actor is the default without AGENT.
+    let other = [
+        "start",
+        "Question?",
+        "--attach",
+        "source.txt",
+        "--actor",
+        "agent:other",
+    ];
+    assert!(run(cwd, None, &other).contains(hint));
+    let implicit = ["start", "Question?", "--attach", "source.txt"];
+    assert!(!run(cwd, Some("agent:other"), &implicit).contains(hint));
+    let json = [
+        "start",
+        "Question?",
+        "--attach",
+        "source.txt",
+        "--actor",
+        "agent:other",
+        "--format",
+        "json",
+    ];
+    let output = run(cwd, None, &json);
+    assert!(!output.contains(hint));
+    assert!(serde_json::from_str::<Value>(&output).is_ok());
+}
