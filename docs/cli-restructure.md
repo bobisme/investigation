@@ -227,7 +227,16 @@ agent reading the catalog finds the shortcut.
 
 ## 4. Root help
 
-Since bn-2138, `--help` is about 6.6 KB instead of 8.7 KB. It keeps the description, the why/when section and its example, the usage line, the quick reference (bn-5giq) and the options. The command groups become a compact index: each group takes a line or two, and each noun shows its verbs (the Workspace group shows command names only). The help ends by naming `investigation docs help`, which prints the full layout below, including each command's description and the exit codes. Every fresh agent session reads the root help, and the full text was 12% of the CLI arm's input tokens in the finishing eval (bn-2tg7). The help lint keeps the short form within its byte budget and checks the full form like any other help.
+The short root help now fits within 4,500 bytes (bn-m2n2). It walks through a first batch,
+then adds a later source and revises the earlier observation. It also shows how to recover
+a lost reply. The command index groups nouns with their verbs and lists workspace commands
+by name. Run `investigation docs tldr` for the task reference or `investigation docs help`
+for full descriptions, the task reference and exit codes. The original layout below records
+the design before the short form changed.
+
+Root help accounted for 12% of CLI input tokens in the finishing evaluation (bn-2tg7).
+The first reduction (bn-2138) brought it from 8.7 KB to about 6.6 KB. The help lint checks
+the short form against its byte budget and applies the usual checks to the full form.
 
 Layout of the full form, top to bottom; the first ~20 lines hold what agents read with `--help | head -40`:
 
