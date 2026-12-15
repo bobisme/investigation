@@ -477,16 +477,20 @@ fn report_help_says_when_to_use_it_and_when_brief() {
             ),
         "{brief}"
     );
-    // The root help's quick reference ends the work with the written report
-    // (ADR 0035): report draft, then report check.
+    // Root help teaches the report sequence. The quick reference gives
+    // copyable commands (ADR 0035).
     let (stdout, _) = ok(dir.path(), &["--help"]);
     let root = String::from_utf8(stdout).unwrap();
     assert!(
-        root.contains(
-            "then run report draft, write its slots, run report check, then report submit"
-        ) && root.contains("investigation --workspace ./casework report draft > report.md\n")
-            && root.contains("investigation --workspace ./casework report check report.md\n"),
+        root.contains("run report draft, write its slots, run report check, then report submit"),
         "{root}"
+    );
+    let (stdout, _) = ok(dir.path(), &["docs", "tldr"]);
+    let quick = String::from_utf8(stdout).unwrap();
+    assert!(
+        quick.contains("investigation --workspace ./casework report draft > report.md\n")
+            && quick.contains("investigation --workspace ./casework report check report.md\n"),
+        "{quick}"
     );
 }
 

@@ -193,8 +193,7 @@ need --reason. An answered case closes with case close --outcome answered.
 );
 
 /// The root help's next command, short and full (bn-2138).
-pub(crate) const ROOT_NEXT: &str =
-    "investigation start 'QUESTION' --attach ./FILE --actor agent:investigator";
+pub(crate) const ROOT_NEXT: &str = "investigation start 'QUESTION' --attach ./FILE";
 
 #[rustfmt::skip]
 const TEACH: &[Teach] = &[

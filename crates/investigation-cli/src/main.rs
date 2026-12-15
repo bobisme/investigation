@@ -111,49 +111,56 @@ use selection::{
 };
 use views::ViewDepth;
 
-/// Why and when to use the program, right under the one-line description
-/// (bn-5giq), the model in two lines, then one worked example. Agents read
-/// `--help | head -40` to `head -60`: with the start commands only in the
-/// quick reference at the end, 13 of 48 haiku investigators opened a case,
-/// against 31 of 48 before (bn-2da7), so the example stays in the first
-/// twenty lines (bn-3dri).
-const WHEN_TO_USE: &str = "\
-Use investigation when a question needs several observations, the explanation of a failure,
-a comparison of sources or options, or a handoff to another agent. It keeps the exact bytes
-of each source beside attributed records of what was observed and concluded, so a successor
-can resume from committed facts; every write returns a durable receipt.
-
-Model: sources -> observations -> hypotheses and options -> assessments -> conclusions and decisions.
-Record what decides the question, with its caveats, not every step: the observations an answer
-rests on, the explanations still in play, how the evidence bears on them, and a bounded conclusion.
+/// Keep the first complete recording example in the first twenty lines
+/// for readers who pipe `--help` through head (bn-3dri, bn-m2n2).
+const WHEN_TO_USE: &str = concat!(
+    "\
+Keep source bytes and attributed findings together to test explanations and hand off a case.
 
 Example: a deploy failed and deploy.log is in the working directory.
-  investigation start 'Why did the deploy fail?' --attach ./deploy.log --actor agent:investigator
-start creates ./casework when there is no workspace, and prints the case ID, the source ID
-(src-...) and the file's numbered lines. Then write and run a batch in one command, one per
-arrival of evidence: labels such as o1: name an item, @o1 refers to it, --lines 12 quotes line 12.
+If AGENT is unset, add --actor agent:NAME to start.
+  investigation start 'Why did the deploy fail?' --attach ./deploy.log
+start creates ./casework when needed. Replace SOURCE_ID with the ID it prints.
+A batch labels items with o1: and refers to them with @o1. Use the numbered source lines.
 investigation --workspace ./casework batch - <<'EOF'
-  o1: observation add 'WHAT LINE 12 SHOWS' \\
-      --source SOURCE_ID --lines 12 --caveat 'LIMIT'
-  h1: hypothesis add 'AN EXPLANATION' \\
-      --falsifier 'WHAT WOULD RULE IT OUT'
+  o1: observation add 'The log reported 12 failed checks' \\
+      --source SOURCE_ID --lines 12 --caveat 'One deploy log'
+  h1: hypothesis add 'The failed checks blocked deployment' \\
+      --falsifier 'The gate passed'
   assessment add @h1 --relation supports \\
-      --evidence @o1 --reason 'WHY'
+      --evidence @o1 --reason 'The failures occurred during deploy'
 EOF
-The receipt ends with the case state; no read-back is needed. Save a review or handoff file:
-  investigation --workspace ./casework brief > review.md";
 
-/// The last line of the why/when section in the short root help, which
-/// prints the quick reference between the commands and the options.
-const SHORT_QUICK_POINTER: &str =
-    "Quick reference: investigation docs tldr, also below the commands in this help.";
+When a corrected export arrives, keep it and revise the earlier observation in one batch.
+The update quotes both the reason for the correction and the new count. Labels carry across batches.
+investigation --workspace ./casework batch - <<'EOF'
+  s2: source add ./update.txt
+  observation add 'The corrected log counts 9 failures after removing duplicates' \\
+      --source @s2 --lines 2-3 --caveat 'One deploy only' \\
+      --revises @o1 --revision-note 'The initial count included duplicate entries'
+EOF
 
-/// The end of the short root help: where the full help is (bn-2138).
+Use AGENT=agent:NAME for session attribution. A new workspace remembers an explicit
+--actor from start. AGENT overrides that default, and a write can pass --actor.
+If a write reply is lost, use its command ID from stderr as KEY with the same actor:
+  investigation --workspace ./casework receipt KEY
+Save the case state for review or handoff:
+  investigation --workspace ./casework brief > review.md
+Plan what remains before closing:
+  investigation --workspace ./casework case finish
+To write up the case, ",
+    help_teach::finish_path!(),
+    ".\nUse next for open gaps and show ID for a record. List operations with investigation schema --list."
+);
+
+/// The end of the short root help (bn-2138, bn-m2n2).
 const SHORT_HELP_POINTER: &str = "\
-What each command does and the exit codes are in the full help:
+Quick reference by task:
+  investigation docs tldr
+Full command descriptions and exit codes:
   investigation docs help";
 
-/// The last line of the why/when section in the full root help.
+/// The last line of the workflow section in the full root help.
 const FULL_HELP_POINTER: &str =
     "Quick reference: investigation docs tldr, also at the end of this help.";
 
@@ -256,9 +263,8 @@ pub(crate) fn index_entry(root: &clap::Command, heading: &str, name: &str) -> St
 
 /// The root help (bn-2138, after bn-5giq): description, [`WHEN_TO_USE`],
 /// usage, the commands, the options. The short form, which `--help` prints,
-/// lists each group on a line or two with each noun's verbs, then the quick
-/// reference (bn-5giq: it stays in `--help`), then the options, and names the
-/// full help at its end; the full form (`docs help`) gives each command its
+/// lists each group with each noun's verbs, followed by options and pointers
+/// to the quick reference and full help. The full form (`docs help`) gives each command its
 /// one-line description and ends with the quick reference and exit codes.
 pub(crate) fn root_template(root: &clap::Command, full: bool) -> String {
     let mut groups = String::new();
@@ -283,9 +289,7 @@ pub(crate) fn root_template(root: &clap::Command, full: bool) -> String {
         }
         groups.push_str("Run investigation COMMAND --help for one command.\n\n");
     } else {
-        groups.push_str(
-            "Commands by job, each noun with its verbs; investigation COMMAND --help for one:\n",
-        );
+        groups.push_str("Commands by job (run investigation COMMAND --help for details):\n");
         for (heading, names) in GROUPS {
             let mut line = format!("  {heading}:");
             let names: Vec<&&str> = names
@@ -311,20 +315,10 @@ pub(crate) fn root_template(root: &clap::Command, full: bool) -> String {
             groups.push('\n');
         }
         groups.push('\n');
-        // The template's own placeholders are in braces; the reference has none.
-        let quick = tldr::text();
-        debug_assert!(!quick.contains(['{', '}']));
-        groups.push_str(&quick);
-        groups.push_str("\n\n");
     }
     format!(
         "{{about-with-newline}}\n{{before-help}}{{usage-heading}} {{usage}}\n\n{groups}Options:\n{{options}}{{after-help}}"
     )
-}
-
-/// The why/when section of the short root help.
-fn root_before_help() -> String {
-    format!("{WHEN_TO_USE}\n{SHORT_QUICK_POINTER}")
 }
 
 /// The full root help, as `docs help` prints it (bn-2138): every command
@@ -382,7 +376,7 @@ a lost response with receipt KEY."
     name = PROGRAM_NAME,
     version,
     about = "Preserve evidence, test explanations, and evaluate options",
-    before_help = root_before_help(),
+    before_help = WHEN_TO_USE,
     after_help = SHORT_HELP_POINTER,
     color = ColorChoice::Never,
     arg_required_else_help = true

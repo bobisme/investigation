@@ -25,7 +25,7 @@
 //! `tests/noun_commands.rs`.
 //!
 //! The root help also lists every visible command in exactly one group of
-//! `GROUPS`. It is a compact index with the quick reference (bn-5giq),
+//! `GROUPS`. It is a compact index with a worked case update,
 //! within a byte budget, and names its full form, `docs help`, which gives
 //! each command its description and the exit codes; the full form passes the
 //! same lint (bn-2138).
@@ -301,8 +301,9 @@ fn every_root_command_is_in_one_group() {
 /// The bytes the short root help may use (bn-2138): every fresh agent
 /// session reads it, so each byte is paid again in every later model call of
 /// that session. It was 8.7 KB before the command descriptions and the exit
-/// codes moved to `docs help`.
-const ROOT_HELP_BUDGET: usize = 6_800;
+/// codes moved to `docs help`. The quick reference also lives there and in
+/// `docs tldr` (bn-m2n2).
+const ROOT_HELP_BUDGET: usize = 4_500;
 
 #[test]
 fn the_root_help_is_a_short_index_that_names_the_full_help() {
@@ -321,7 +322,9 @@ fn the_root_help_is_a_short_index_that_names_the_full_help() {
     );
     let full = crate::full_root_help();
     assert!(full.contains("\nQUICK REFERENCE\n") && full.contains("\nExit codes: "));
-    assert!(short.contains(&format!("\n{}\n", crate::tldr::text())));
+    assert!(short.contains("\n  investigation docs tldr\n"), "{short}");
+    assert!(!short.contains("\nQUICK REFERENCE\n"));
+    assert!(full.contains(&format!("\n{}\n", crate::tldr::text())));
     assert!(!short.contains("\nExit codes: "));
     let root = crate::help_teach::command_tree();
     for (heading, name) in crate::GROUPS
