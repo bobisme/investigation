@@ -50,7 +50,7 @@ SOURCE_FILE = r"[\w.~\\/-]*[\w~-][\w.~\\/-]*\.[a-z][\w-]*"
 RANGE = r"[0-9]+(?:[ \t]*(?:[-–—]|to)[ \t]*L?[0-9]+)?"
 LOCATION = re.compile(
     rf"(?:(?:[ \t]*,[ \t]*|[ \t]+)(?:lines?[ \t]+|L(?=[0-9]))|[ \t]*(?:\#L|:[ \t]*L?|\(lines?[ \t]+))"
-    rf"(?P<range>{RANGE})(?P<extra>(?:(?:,[ \t]+(?:and[ \t]+)?|[ \t]+and[ \t]+){RANGE})*)", re.I)
+    rf"(?P<range>{RANGE})(?P<extra>(?:(?:,[ \t]*(?:and[ \t]+)?|[ \t]+and[ \t]+){RANGE})*)", re.I)
 WHOLE = re.compile(r"[ \t]+(?:the[ \t]+)?whole file\b", re.I)
 END_CLAUSE = re.compile(r";|[.!?](?:[)\]*_]+)?(?=\s|$)")
 DASH_RANGE = re.compile(r"[ \t]*(?:[-–—]|to)[ \t]*L?", re.I)
@@ -154,9 +154,24 @@ def line_citations(line, offset, code, quoted, source_names):
     for start, end, inner, close in sorted(positions):
         name = line[inner:close].strip()
         place, whole = LOCATION.match(line, end), WHOLE.match(line, end)
-        if not name or not (place or whole):
+        if place or whole:
+            selector_end = (place or whole).end()
+        elif line[start] == "`":
+            # Markdown often encloses the entire selector. Require the whole
+            # span to be a selector, never search for one inside a command.
+            filename = source_names.match(line[inner:close])
+            if not filename:
+                continue
+            place = LOCATION.fullmatch(line, inner + filename.end(), close)
+            if not place:
+                continue
+            name = filename.group()
+            close = inner + filename.end()
+            selector_end = end
+        else:
             continue
-        selector_end = (place or whole).end()
+        if not name:
+            continue
         error, first, last = None, None, None
         if not place:
             error = "missing_line_range"
@@ -201,7 +216,7 @@ def split_claims(text, start, end, citations, protected, codes, result):
         nonspace = list(re.finditer(r"[^\s*_;:—–\[\]()#]", piece))
         text_ = " ".join(piece.strip(" \n\r\t*_#;:–—[]()").split())
         label_only = re.fullmatch(r"(?:evidence|source|quote|citation|see|quoted above|quoted|reported|excerpt|"
-                                  r"see also|references?)(?:[.!:])?", text_, re.I)
+                                  r"see also|references?|from|says|states|reads)(?:[.!:])?", text_, re.I)
         previous_claim = preceding_id
         claim_start = None
         raw_clause = raw[cursor:limit].strip(" \t\n*_")
@@ -320,10 +335,14 @@ def parse(text, documents, aliases):
             units.append(unit)
         code = FINISH["_code_spans"](line)
         quote = FINISH["_quoted_spans"](line, code)
-        extra = [m.span() for m in ANSWER["QUOTED"].finditer(line)
-                 if m[0].startswith(("'", "‘")) and not intersects(m.span(), [(a, d) for a, _, _, d in code + quote])]
-        quote_spans = [(a, d) for a, _, _, d in quote] + extra
-        protected = [(start + a, start + d) for a, d in quote_spans]
+        occupied = [(a, d) for a, _, _, d in code + quote]
+        # The answer checker also recognizes straight and curly single quotes.
+        # Keep contractions, nested quotations and code out of this pass.
+        quote += [(m.start(), m.start() + 1, m.end() - 1, m.end())
+                  for m in ANSWER["QUOTED"].finditer(line)
+                  if m[0].startswith(("'", "‘")) and not intersects(m.span(), occupied)]
+        quote.sort()
+        protected = [(start + a, start + d) for a, _, _, d in quote]
         codes = [(start + a, start + d) for a, _, _, d in code]
         citations = list(line_citations(line, start, code, quote, source_names))
         unit["citations"].extend(citations)

@@ -43,6 +43,40 @@ class ClaimsAndCitations(unittest.TestCase):
         self.assertEqual((absent["coverage"], absent["accuracy"]), (0, 0))
         self.assertEqual((len(absent["claims"]), len(absent["citations"])), (2, 0))
 
+    def test_inline_code_may_include_the_entire_source_range(self):
+        for location in ("sample.txt:1", "sample.txt#L1-L1", "sample.txt lines 1–2"):
+            report = f"Δ was observed. (`{location}` says “Valve A was closed.”)"
+            result = grade(report)
+            self.assertEqual(result["accuracy"], 1, location)
+            self.assertEqual(len(result["citations"]), 1)
+            citation = result["citations"][0]
+            self.assertEqual(citation["text"], f"`{location}`")
+            self.assertEqual(report.encode()[citation["start_byte"]:citation["end_byte"]].decode(), citation["text"])
+        self.assertEqual(grade('Read `cat sample.txt:1` or `tag:1`.')["citations"], [])
+        self.assertEqual(grade('Valve closed (`sample.txt:2`: “Valve A was closed.”).')["accuracy"], 0)
+        self.assertEqual(grade('Valve closed (`sample.txt:1`).')["accuracy"], 0)
+
+    def test_compact_disjoint_lines_do_not_leave_a_phantom_claim(self):
+        for selector in ("sample.txt:1,2", "`sample.txt:1,2`"):
+            result = grade(f"The valve closed. [{selector}]")
+            self.assertEqual(len(result["claims"]), 1)
+            self.assertEqual(result["citations"][0]["reason"], "discontiguous_range")
+            self.assertEqual(result["citations"][0]["claim_id"], 1)
+        self.assertFalse(grade("sample.txt:1 says ‘Valve A was closed.’")["claims"])
+
+    def test_single_quotes_and_apostrophes(self):
+        report = "It didn't open (sample.txt line 1: 'Valve A was closed.')."
+        self.assertEqual(grade(report)["accuracy"], 1)
+        self.assertEqual(grade(report.replace("closed", "open"))["accuracy"], 0)
+        self.assertEqual(grade("High pressure (`sample.txt:2` says ‘Pressure remained high.’).")["accuracy"], 1)
+        self.assertEqual(grade("It isn't clear if `sample.txt:2` doesn't apply.")["accuracy"], 0)
+
+    def test_blinding_changes_only_the_alias_in_a_code_selector(self):
+        text = "The valve closed (`obs-abc:1`: ‘Valve A was closed.’).".encode()
+        blinded, log = blind_report(text, DOCUMENTS, {"obs-abc": "sample.txt"})
+        self.assertEqual(blinded, text.replace(b"obs-abc", b"sample.txt"), log)
+        self.assertEqual(grade(blinded)["accuracy"], 1)
+
     def test_missing_and_no_claims(self):
         for report, reason in [(None, "absent"), (b"\n", "empty"), (b"\xff", "invalid_utf8")]:
             with self.subTest(report=report):
