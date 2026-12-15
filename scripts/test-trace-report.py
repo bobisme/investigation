@@ -166,15 +166,28 @@ class Blinding(unittest.TestCase):
     def test_both_arms_have_the_same_retained_content(self):
         cli = PERFECT.replace("# Report", "# Investigation report\n\nNext step: `investigation next` names what can be done now.")
         cli = cli.replace("was closed (`sample.txt`", "was closed (support `obs-123`, `concl-456`) (`src-abc`")
-        cli += "\n## Appendix: records and verification\n\nInternal appendix marker `obs-a12` and `concl-b34`.\n"
-        aliases = {"src-abc": "sample.txt"}
-        blinded, meta = blind_report(cli.encode(), DOCUMENTS, aliases)
-        notes, notes_meta = blind_report(PERFECT.encode(), DOCUMENTS, {})
-        self.assertEqual((meta["status"], notes_meta["status"]), ("ok", "ok"), meta)
-        self.assertEqual(blinded.split(), notes.split())
+        cli += '\nReview.md line 4 says “The rival remains open.” `Obs-123` does not prove the rival.\n'
+        cli += "\nBoth alternatives need further investigation.\n"
+        cli += ("\n## Appendix: records and verification\n\n"
+                f"- Case `case-a12`, snapshot 2, head `sha256:{'1' * 64}`. Rendered as `case-report` "
+                "by `inv.export.case-report.v27` from this snapshot alone, with no model call.\n"
+                "- Observation 1: `obs-a12` revision 2, recorded `active`.\n")
+        notes = PERFECT.replace("# Report", "# Notes report").replace(
+            "was closed (`sample.txt`", "was closed (support `review.md`, `HANDOFF.md`) (`sample.txt`")
+        notes += '\nNOTES.md line 4 says “The rival remains open.” `review.md` does not prove the rival.\n'
+        notes += "\nBoth alternatives need further inquiry.\n"
+        blinded, meta = blind_report(cli.encode(), DOCUMENTS, {"src-abc": "sample.txt"})
+        blinded_notes, notes_meta = blind_report(notes.encode(), DOCUMENTS, {})
+        self.assertEqual((meta["status"], notes_meta["status"]), ("ok", "ok"), (meta, notes_meta))
+        self.assertEqual(blinded.split(), blinded_notes.split())
+        self.assertIn(b"support `reference-1.txt`, `reference-2.txt`", blinded)
+        self.assertIn(b"`reference-1.txt` does not prove the rival", blinded)
+        self.assertIn(b"reference-3.txt line 4", blinded)
+        self.assertEqual([item["reason"] for item in grade(blinded)["citations"]], [None, None, "unknown_source"])
         self.assertEqual(meta["sha256"], hashlib.sha256(blinded).hexdigest())
         self.assertEqual({item["kind"] for item in meta["transformations"]},
-                         {"generated_appendix", "heading", "tool_note", "record_reference", "source_alias"})
+                         {"generated_appendix", "heading", "tool_note", "record_reference", "source_alias",
+                          "working_file", "generic_noun"})
         for transformation in meta["transformations"]:
             before = cli.encode()[transformation["start_byte"]:transformation["end_byte"]].decode()
             self.assertEqual(before, transformation["before"])
@@ -187,14 +200,76 @@ class Blinding(unittest.TestCase):
         self.assertEqual(grade(wrong)["accuracy"], grade(blinded)["accuracy"])
 
     def test_fails_closed_on_quotes_ids_arm_labels_and_leftover_appendix(self):
-        for marker in ['“The investigation continued.”', '`concl-753` failed to explain the pattern.',
+        for marker in ['“The investigation continued.”', '## “The review cites NOTES.md”',
+                       'The exact passage says “the discovery\nrequired an investigation into the alarm.”',
+                       "A direct quotation reads 'the operator's investigation into the alarm.'",
+                       'Rival explanation:\n> The investigator\nlooked up obs-abc in the index.',
+                       'Rival explanation:\n- ```text\nThe evidence says:\n\nobs-abc was recorded.\n  ```',
+                       'The evidence says “the investigation into the alarm',
+                       '`cat NOTES.md` failed.', '[earlier material](review.md)', '[[review.md]]',
+                       '[material]: review.md', '<blockquote>obs-abc was recorded.</blockquote>',
+                       'Notify obs-abc@example.com.', '## Appendix: record inventory\n\nA valve leaked.',
                        '`obs-321-revision-2` was recorded.', 'The CLI arm observed stable pressure.',
-                       'A verifiable copy: exported yesterday.']:
+                       'The investigation of CLI commands failed.', 'I ran inv query.', 'I used Markdown.',
+                       'The investigation workspace was used.', 'Run investigation into the alarm.',
+                       'A verifiable copy: exported yesterday.',
+                       '## Appendix: records and verification\n\nThe second valve was leaking.']:
             with self.subTest(marker=marker):
                 blinded, meta = blind_report((PERFECT + "\n" + marker).encode(), DOCUMENTS, {})
                 self.assertIsNone(blinded)
                 self.assertIsNone(meta["sha256"])
                 self.assertEqual((meta["status"], meta["reason"]), ("blind_failed", "prohibited_marker_survives"))
+                self.assertTrue(meta["remaining_markers"])
+
+    def test_reference_labels_avoid_source_and_report_collisions(self):
+        documents = {**DOCUMENTS, "nested/REFERENCE-1.TXT": b"Related, but separate.\n"}
+        aliases = {"elsewhere/REFERENCE-3.TXT": "sample.txt"}
+        original = (b"reference-2.txt names another item. Delta remained unclear "
+                    b"(`./NOTES.md:01-2`: 'Valve A was closed.'). "
+                    b"./NOTES.md is distinct from elsewhere/NOTES.md and notes.md.\n")
+        blinded, meta = blind_report(original, documents, aliases)
+        self.assertEqual(meta["status"], "ok", meta)
+        self.assertEqual(blinded, original.replace(b"./NOTES.md", b"reference-4.txt")
+                         .replace(b"elsewhere/NOTES.md", b"reference-5.txt").replace(b"notes.md", b"reference-6.txt"))
+        before = grade(original, documents, aliases)["citations"][0]
+        after = grade(blinded, documents, aliases)["citations"][0]
+        for field in ("document", "start_line", "end_line", "quotes", "claim_id", "valid", "reason"):
+            self.assertEqual(before[field], after[field])
+        self.assertEqual(after["reason"], "unknown_source")
+
+    def test_refuses_ambiguous_source_and_record_collapses(self):
+        documents = {**DOCUMENTS, "other.txt": b"Valve A was closed.\n"}
+        examples = [
+            ("The valve closed (`NOTES.md:1`: ‘Valve A was closed.’).", {"NOTES.md": list(documents)},
+             "prohibited_marker_survives"),
+            ("Obs-abc remains tentative (`obs-abc:1`: ‘Valve A was closed.’).", {"obs-abc": "sample.txt"},
+             "ambiguous_reference_rewrite"),
+            ("Two observations exist (`obs-abc:1`: ‘Valve A was closed.’ and `obs-def:1`).",
+             {"obs-abc": "sample.txt", "obs-def": "sample.txt"}, "ambiguous_reference_rewrite"),
+        ]
+        for report, aliases, reason in examples:
+            with self.subTest(report=report):
+                blinded, meta = blind_report(report.encode(), documents, aliases)
+                self.assertIsNone(blinded)
+                self.assertEqual(meta["reason"], reason, meta)
+
+    def test_generic_noun_preserves_the_sentence_and_citation(self):
+        report = 'The investigation into the leak started (`sample.txt:1`: “Valve A was closed.”).'
+        blinded, meta = blind_report(report.encode(), DOCUMENTS, {})
+        self.assertEqual(blinded, report.replace("investigation", "inquiry").encode(), meta)
+        self.assertEqual(grade(blinded)["accuracy"], 1)
+        self.assertEqual(meta["remaining_markers"], [])
+
+    def test_tool_schema_fields_fail_in_either_arm(self):
+        for file in ("review.md", "NOTES.md"):
+            for field in ("source_origins", "source_origins_for"):
+                with self.subTest(file=file, field=field):
+                    report = f"{file} lists `{field}` entries."
+                    blinded, meta = blind_report(report.encode(), DOCUMENTS, {})
+                    self.assertIsNone(blinded)
+                    self.assertEqual(meta["reason"], "prohibited_marker_survives")
+                    self.assertEqual([(item["kind"], item["text"]) for item in meta["remaining_markers"]],
+                                     [("tool_schema_field", field)])
 
     def test_non_tool_appendix_preserved(self):
         notes = (PERFECT + "\n## Appendix\n\nThe temperature remained steady.\n").encode()

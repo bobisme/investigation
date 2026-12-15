@@ -33,11 +33,10 @@ RECORD = re.compile(
     r"(?<![\w-])(?:q|src|art|obs|hyp|asm|opt|crit|cmp|assess|assessment|concl|dec|rev|review|obj|ann|"
     r"retro|inq|run|rpt|case|tx|import|workspace)[-_][a-z0-9]+(?![\w-])", re.I)
 TOOL = re.compile(
-    r"\b(?:investigation|inv\s+(?:brief|show|evidence|source|record|next|report|export)|"
-    r"casebook|case journal|sqlite index|markdown notes|notes\.md)\b", re.I)
+    r"\b(?:investigation|inv|cli|casebook|case journal|sqlite index|markdown notes)\b", re.I)
 ARM_LABEL = re.compile(
     r"\b(?:(?:cli|notes|markdown)\s+(?:arm|participant|condition)|(?:notes|markdown)-only|"
-    r"arm\s*[:=]\s*(?:cli|notes)|(?:using|used)\s+(?:the\s+)?cli)\b", re.I)
+    r"arm\s*[:=]\s*(?:cli|notes)|(?:using|used)\s+(?:the\s+)?(?:cli|markdown))\b", re.I)
 FORBIDDEN_PREFIX = re.compile(r"(?<![\w-])(?:obs|concl)[-_]", re.I)
 PROCEDURAL = re.compile(
     r"^(?:next step:\s*`investigation\b|(?:reasoning|confidence):\s*not (?:recorded|assessed)\.?\s*$|"
@@ -61,11 +60,42 @@ EXPORT_NOTE = re.compile(
     r"^(?:[ \t]*[-*][ \t]+)?(?:next step:\s*`investigation[^`]*` names what can be done now\.|"
     r"(?:generated|exported) (?:with|by|from) `?investigation`?\.?|"
     r"(?:written|drafted) (?:with|in) `?notes\.md`?\.?)\s*$", re.I)
-RECORD_METADATA = re.compile(
-    rf"[ \t]*(?:\(|\[)(?:(?:evidence|support|sources?|records?|references?|ids?)[ \t]*:?[ \t]+)?"
-    rf"`?{RECORD.pattern}`?(?:(?:[ \t]*[,;][ \t]*|[ \t]+and[ \t]+)`?{RECORD.pattern}`?)*[)\]]", re.I)
-TOOL_PROSE = re.compile(
-    r"\b(?:investigation (?:cli|workspace|casebook|command)|casebook|case journal|sqlite index|markdown notes)\b", re.I)
+RECORD_MARKER = re.compile(rf"{RECORD.pattern}|(?<![\w-])(?:handle|checkpoint|ws)[-_][a-z0-9]+(?![\w-])", re.I)
+WORKING_MARKER = re.compile(r"\b(?:notes|review|handoff)\.md\b", re.I)
+WORKING_FILE = re.compile(rf"(?<![\w./\\-])(?:[\w.~\\/-]*[/\\])?{WORKING_MARKER.pattern}(?![\w/\\-]|\.[\w.])", re.I)
+BARE_REFERENCE = re.compile(rf"{WORKING_FILE.pattern}|(?<![./\\])(?:{RECORD_MARKER.pattern})(?![/\\]|\.[\w.])", re.I)
+GENERIC_NOUN = re.compile(r"\binvestigation\b")
+NOUN_PREFIX = re.compile(r"\b(?:either|another|further|additional|discriminating|independent)\s+$", re.I)
+NOUN_SUFFIX = re.compile(r"[ \t]+(?:of|into)\b")
+NOUN_END = re.compile(r"[ \t]*(?:[,.;!?)]|$)")
+MARKUP_TARGET = re.compile(
+    r"\]\([^\r\n)]*\)|^\s*\[[^\r\n\]]+\]:[^\r\n]*|\[\[[^\r\n\]]*\]\]|\b[a-z][a-z0-9+.-]*://\S+|"
+    r"[\w.+-]+@[\w.-]+\.[a-z]{2,}|<(?P<html>blockquote|pre|code)\b[^>]*>.*?(?:</(?P=html)>|\Z)|"
+    r"<!--.*?(?:-->|\Z)", re.I | re.S | re.M)
+APPENDIX_HEADING_MARKER = re.compile(
+    r"^ {0,3}#{1,6}[ \t]+appendix[ \t]*(?:[:–—-][ \t]*)?(?:record inventory|tool records)\b", re.I | re.M)
+TOOL_SCHEMA_MARKER = re.compile(r"\bsource_origins(?:_for)?\b", re.I)
+MARKER_PATTERNS = (
+    ("arm_label", ARM_LABEL), ("appendix", APPENDIX_MARKER), ("appendix", APPENDIX_HEADING_MARKER),
+    ("record_id", RECORD_MARKER), ("record_prefix", FORBIDDEN_PREFIX), ("tool", TOOL),
+    ("working_file", WORKING_MARKER), ("working_path", re.compile(r"\bcasework\b", re.I)),
+    ("tool_schema_field", TOOL_SCHEMA_MARKER), ("digest", SHA256),
+)
+EXPORT_APPENDIX_START = re.compile(
+    r"- Case `case-[a-z0-9]+`, snapshot \d+, head `sha256:[0-9a-f]{64}`\. "
+    r"Rendered as `(?:case-report|analysis-report|decision-record)` by `inv\.export\.[^`]+` [^\r\n]+")
+EXPORT_APPENDIX_ROW = re.compile(
+    r"(?:- (?:Audience|The case|Limits|To check it|A verifiable copy|(?:Answer|Assessment|Assumption|Choice|"
+    r"Comparison|Criterion|Explanation|Finding|Observation|Option|Plan|Question|Retrospective|Review|Run|Source) \d+): "
+    r"|  +-[ \t]+)\S")
+INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.S)
+BLIND_QUOTE = re.compile(r'''"(?:[^"\\]|\\.)*(?:"|\Z)|“[^”]*(?:”|\Z)|‘(?:[^’]|(?<=\w)’(?=\w))*?(?:’|\Z)|'''
+                         r"(?<!\w)'(?=\S)(?:[^']|(?<=\w)'(?=\w))*?(?:'(?!\w)|\Z)")
+BLOCK_LEAD = r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?"
+BLOCK_MARKER = re.compile(rf"{BLOCK_LEAD}>", re.M)
+FENCED_BLOCK = re.compile(rf"{BLOCK_LEAD}(`{{3,}}|~{{3,}})", re.M)
+AMBIGUOUS_RECORD = re.compile(r"(?:art|case|run|review|import|workspace|handle|checkpoint)[-_][a-z]+", re.I)
+COMMAND_LEAD_IN = re.compile(r"\b(?:run|use|using|invoke|execute|launch|install|call)[ \t]+(?:the[ \t]+)?$", re.I)
 
 
 @dataclass
@@ -436,91 +466,212 @@ def grade_report(report_bytes, documents, aliases, key, variant):
             "overclaims": {"count": len({match["id"] for match in matches}), "matches": matches}}
 
 
-def citation_identity(parsed, documents, aliases):
-    """Compare source mapping, ranges, source quotes and claim attachment before and after."""
-    return [(alias_candidates(item.name, documents, aliases) or [item.name], item.first, item.last,
-             item.location_error, item.quotes, item.blocks, item.shortened, item.claim_id, item.unverified)
-            for item in parsed.citations]
+def blinding_spans(text, parsed):
+    """Also protect Markdown and quotes in headings and across physical lines."""
+    quotes = list(parsed.protected)
+    code = []
+    end = 0
+    for fence in FENCED_BLOCK.finditer(text):
+        if fence.start() < end:
+            continue
+        delimiter = fence[1]
+        close = re.compile(rf"^[ \t]*{delimiter[0]}{{{len(delimiter)},}}[ \t]*\r?$", re.M).search(text, fence.end())
+        end = close.end() if close else len(text)
+        quotes.append((fence.start(), end))
+    for paragraph in re.finditer(r"\S.*?(?=\r?\n[ \t]*\r?\n|\Z)", text, re.S):
+        body, start = paragraph[0], paragraph.start()
+        spans = list(INLINE_CODE.finditer(body))
+        code.extend((start + item.start(), start + item.end(), start + item.start(2), start + item.end(2))
+                    for item in spans)
+        readable = mask(body, [item.span() for item in spans])
+        quotes.extend((start + item.start(), start + item.end()) for item in BLIND_QUOTE.finditer(readable))
+        # A displayed block can have lazy continuation lines and can be nested in a list.
+        if block := BLOCK_MARKER.search(body):
+            quotes.append((start + block.start(), paragraph.end()))
+    return quotes, code
 
 
-def claim_identity(claims, documents, aliases):
-    """Ignore only the vocabulary and references that the blind transform may change."""
-    result = []
-    for claim in claims:
-        text = TOOL_PROSE.sub("working record", RECORD_METADATA.sub("", claim["text"]))
-        for _, start, end, _ in reversed(FINISH["_code_spans"](text)):
-            name = text[start:end].strip()
-            if name in aliases and (RECORD.fullmatch(name) or SHA256.fullmatch(name)):
-                choices = alias_candidates(name, documents, aliases)
-                if len(choices) == 1:
-                    text = text[:start] + choices[0] + text[end:]
-        result.append(re.sub(r"\s+([.,;:!?])", r"\1", " ".join(text.split())))
-    return result
+def generated_appendix(text):
+    """Recognize the exporter inventory before discarding the section."""
+    rows = [row for row in text.splitlines()[1:] if row.strip()]
+    return (len(rows) > 1 and EXPORT_APPENDIX_START.fullmatch(rows[0])
+            and all(EXPORT_APPENDIX_ROW.match(row) for row in rows[1:]))
+
+
+def marker_identity(name):
+    if RECORD_MARKER.fullmatch(name):
+        return "record_reference", name.casefold()
+    if WORKING_FILE.fullmatch(name):
+        return "working_file", name
+    return None
+
+
+def remaining_markers(text):
+    offsets = byte_offsets(text)
+    markers = []
+    for kind, pattern in MARKER_PATTERNS:
+        for item in pattern.finditer(text):
+            start, end = offsets[item.start()], offsets[item.end()]
+            if any(marker["start_byte"] <= start and end <= marker["end_byte"] for marker in markers):
+                continue
+            markers.append({"kind": kind, "start_byte": start, "end_byte": end, "text": item[0]})
+    return sorted(markers, key=lambda marker: (marker["start_byte"], marker["end_byte"]))
+
+
+def preserved_structure(original, transformed, text, edits, documents, aliases):
+    """An edit may change a name or noun, but cannot move a claim boundary or repair a citation."""
+    def relocated(position):
+        shift = 0
+        for start, end, _, after in edits:
+            if position <= start:
+                break
+            if position < end:
+                return None
+            shift += len(after) - (end - start)
+        return position + shift
+
+    def claim_spans(parsed, project):
+        return [(project(item["start_byte"]), project(item["end_byte"])) for item in parsed.claims]
+
+    def citations(parsed, project):
+        return [(project(item.start), project(item.end), alias_candidates(item.name, documents, aliases),
+                 item.first, item.last, item.location_error, item.quotes, item.blocks, item.shortened,
+                 item.claim_id, item.unverified) for item in parsed.citations]
+
+    def unchanged(position):
+        return position
+
+    if (transformed.appendices or claim_spans(original, relocated) != claim_spans(transformed, unchanged)
+            or citations(original, relocated) != citations(transformed, unchanged)):
+        return False
+    for before, after in zip(original.citations, transformed.citations):
+        low, high = relocated(before.name_start), relocated(before.name_end)
+        if low is None or high is None or after.name != text[low:high].strip():
+            return False
+    return True
 
 
 def blind_report(report_bytes, documents, aliases):
     """Apply the same auditable edits in both arms. Keep quotes and unresolved citations intact."""
     text, problem = read_report(report_bytes)
-    meta = {"status": "blind_failed", "original_sha256": digest(report_bytes), "sha256": None,
-            "transformations": [], "reason": problem}
+    meta = {"status": "blind_failed", "original_sha256": None if report_bytes is None else digest(report_bytes),
+            "sha256": None, "transformations": [], "remaining_markers": [], "reason": problem}
     if text is None:
         return None, meta
 
     parsed = parse(text, documents, aliases)
     offsets = byte_offsets(text)
-    # Close the file on every protected source quotation, even ones with no citation.
-    protected = parsed.protected + [(item.start, item.end) for item in parsed.citations]
-    edits = [(lo, hi, "generated_appendix", "") for lo, hi in parsed.appendices]
+    quotes, code = blinding_spans(text, parsed)
+    markup = [item.span() for item in MARKUP_TARGET.finditer(text)]
+    selectors = [(item.start, item.end) for item in parsed.citations]
+    # The ordinary report parser skips appendix bodies, so require the exporter shape
+    # independently before removing one. Never discard a quoted passage with it.
+    edits = [(lo, hi, "generated_appendix", "") for lo, hi in parsed.appendices
+             if generated_appendix(text[lo:hi]) and not intersects((lo, hi), quotes)]
+    pending = []
 
-    def edit(lo, hi, kind, after, allow_selector=False):
-        restricted = parsed.protected if allow_selector else protected
-        if intersects((lo, hi), restricted) or intersects((lo, hi), [(a, b) for a, b, _, _ in edits]):
-            return
-        if text[lo:hi] != after:
-            edits.append((lo, hi, kind, after))
+    def queue(lo, hi, kind, after, identity=None, allow_selector=False):
+        restricted = quotes + markup + [(a, b) for a, b, _, _ in edits]
+        if not allow_selector:
+            restricted += selectors
+        if not intersects((lo, hi), restricted):
+            pending.append((lo, hi, kind, after, identity))
 
     for item in parsed.citations:
         choices = alias_candidates(item.name, documents, aliases)
+        identity = marker_identity(item.name)
+        lo = item.name_start + text[item.name_start:item.name_end].index(item.name)
+        hi = lo + len(item.name)
         if len(choices) == 1:
-            edit(item.name_start, item.name_end, "source_alias", choices[0], allow_selector=True)
+            queue(lo, hi, "source_alias", choices[0], identity, allow_selector=True)
+        elif not choices and identity:
+            queue(lo, hi, identity[0], None, identity, allow_selector=True)
     cursor = 0
     for line in text.splitlines(keepends=True):
         content = line.rstrip("\r\n")
         if EXPORT_NOTE.fullmatch(content):
             # This line is itself a reporting-tool note, including any backticked command.
-            edit(cursor, cursor + len(line), "tool_note", "")
+            queue(cursor, cursor + len(line), "tool_note", "")
         elif heading := REPORT_HEADING.fullmatch(content):
-            edit(cursor, cursor + len(content), "heading", heading[1] + "Report")
-        for _, start, end, _ in FINISH["_code_spans"](content):
-            name = content[start:end].strip()
-            if name in aliases and (RECORD.fullmatch(name) or SHA256.fullmatch(name)):
-                choices = alias_candidates(name, documents, aliases)
-                if len(choices) == 1:
-                    edit(cursor + start, cursor + end, "source_alias", choices[0])
+            queue(cursor, cursor + len(content), "heading", heading[1] + "Report")
+        for noun in GENERIC_NOUN.finditer(content):
+            before, after = content[:noun.start()], content[noun.end():]
+            if ((NOUN_SUFFIX.match(after) or NOUN_PREFIX.search(before) and NOUN_END.match(after))
+                    and not COMMAND_LEAD_IN.search(before)):
+                lo, hi = cursor + noun.start(), cursor + noun.end()
+                if not intersects((lo, hi), [(a, b) for a, b, _, _ in code]):
+                    queue(lo, hi, "generic_noun", "inquiry")
         cursor += len(line)
-    for pattern, kind, after in [(RECORD_METADATA, "record_reference", ""),
-                                 (TOOL_PROSE, "tool_name", "working record")]:
-        for match in pattern.finditer(text):
-            edit(*match.span(), kind, after)
+
+    for item in BARE_REFERENCE.finditer(text):
+        lo, hi = item.span()
+        if any(intersects((lo, hi), [(a, b)]) and (left, right) != (lo, hi)
+               for a, b, left, right in code):
+            continue  # Commands, paths and other composite literals are ambiguous.
+        identity = marker_identity(item[0])
+        if identity[0] == "working_file":
+            choices = alias_candidates(item[0], documents, aliases)
+            if len(choices) <= 1:
+                queue(lo, hi, identity[0], next(iter(choices), None), identity)
+        elif not AMBIGUOUS_RECORD.fullmatch(item[0]):
+            queue(lo, hi, identity[0], None, identity)
+
+    # Make identities local to this report. None means the original marker did not
+    # resolve to any seed document, and its neutral label must also stay unresolved.
+    names, owners = {}, {}
+    occupied = text.casefold()
+    reserved = {name.replace("\\", "/").casefold().rsplit("/", 1)[-1].strip() for name in (*documents, *aliases)}
+    number = 0
+    ambiguous = False
+    for lo, hi, kind, after, identity in sorted(pending, key=lambda item: (item[0], -item[1])):
+        if intersects((lo, hi), [(a, b) for a, b, _, _ in edits]):
+            continue
+        if identity:
+            known = names.get(identity)
+            if known and (after is None) != known[1]:
+                ambiguous = True
+                continue
+            if after is None:
+                if known:
+                    after = known[0]
+                else:
+                    while True:
+                        number += 1
+                        after = f"reference-{number}.txt"
+                        if after not in occupied and after not in reserved and not alias_candidates(after, documents, aliases):
+                            break
+                names[identity] = (after, True)
+            elif owners.get(after, identity) != identity or known and after != known[0]:
+                ambiguous = True
+                continue
+            else:
+                names[identity] = (after, False)
+            owners[after] = identity
+        if text[lo:hi] != after:
+            edits.append((lo, hi, kind, after))
 
     output = []
     cursor = 0
-    for start, end, kind, after in sorted(edits):
+    edits.sort()
+    for start, end, kind, after in edits:
         output.extend([text[cursor:start], after])
         meta["transformations"].append({"kind": kind, "start_byte": offsets[start], "end_byte": offsets[end],
                                         "before": text[start:end], "after": after})
         cursor = end
     output.append(text[cursor:])
     transformed = "".join(output)
-    if any(pattern.search(transformed) for pattern in (RECORD, FORBIDDEN_PREFIX, TOOL, SHA256, ARM_LABEL, APPENDIX_MARKER)):
+    meta["remaining_markers"] = remaining_markers(transformed)
+    if ambiguous:
+        meta["reason"] = "ambiguous_reference_rewrite"
+        return None, meta
+    if meta["remaining_markers"]:
         meta["reason"] = "prohibited_marker_survives"
         return None, meta
     if not transformed.strip():
         meta["reason"] = "no_content_after_blinding"
         return None, meta
     reparsed = parse(transformed, documents, aliases)
-    if (reparsed.appendices or citation_identity(parsed, documents, aliases) != citation_identity(reparsed, documents, aliases)
-            or claim_identity(parsed.claims, documents, aliases) != claim_identity(reparsed.claims, documents, aliases)):
+    if not preserved_structure(parsed, reparsed, transformed, edits, documents, aliases):
         meta["reason"] = "substance_or_source_mapping_changed"
         return None, meta
     blinded = transformed.encode("utf-8")
