@@ -1587,10 +1587,18 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
     });
     let max_bytes = args.max_bytes.unwrap_or(brief::DEFAULT_MAX_BYTES);
     let budget = max_bytes.saturating_sub(1 + reserved);
-    let view = match &args.since {
+    let brief::BriefView {
+        value: mut view,
+        omitted_observation_read,
+    } = match &args.since {
         Some(since) => {
             let since = brief_delta::resolve_since(replay, since, &prefix)?;
-            brief_delta::delta(store, replay, today, &since, level, budget, &inputs)
+            brief_delta::delta(store, replay, today, &since, level, budget, &inputs).map(|value| {
+                brief::BriefView {
+                    value,
+                    omitted_observation_read: None,
+                }
+            })
         }
         None => brief::brief(replay, today, level, budget, &inputs),
     }
@@ -1609,8 +1617,7 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
         tail.extend(pin.iter().map(String::as_str));
         failure.with_argv(brief::follow_up(&prefix, &tail))
     })?;
-    let mut view = view;
-    let mut text = view_text::brief(&view);
+    let mut text = view_text::brief(&view, omitted_observation_read.as_deref());
     // Each record a batch label names shows it beside its ID, so a later
     // batch can write `@o1` without a list kept by hand (bn-164c).
     let mut labels = brief::id_labels(&shortcuts::case_labels(replay));

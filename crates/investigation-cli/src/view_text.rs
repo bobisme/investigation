@@ -755,7 +755,7 @@ fn gap_block(block: &Value, out: &mut Vec<String>, limits: bool) {
 const TRUST_LIMITS_SHORT: &str = "The trust level is a label for weighing authored text; it does not detect or prevent prompt injection. --level standard prints the full limits.";
 
 /// The text form of a `brief` or `brief --since` view.
-pub(crate) fn brief(view: &Value) -> String {
+pub(crate) fn brief(view: &Value, omitted_observation_read: Option<&[String]>) -> String {
     let mut out = Vec::new();
     // The compact brief (the default) leaves out the gap rules' standing
     // limit paragraphs and shortens the trust limits to the sentence a
@@ -1056,7 +1056,13 @@ pub(crate) fn brief(view: &Value) -> String {
             parts.push(format!("cause {cause}"));
         }
         out.push(fields(parts));
-        if let Some(argv) = argv_line(&entry["argv"]) {
+        if let Some(argv) = argv_line(&entry["argv"]).or_else(|| {
+            if entry["section"] == "evidence" && entry["cause"] == "budget" {
+                omitted_observation_read.map(display_argv)
+            } else {
+                None
+            }
+        }) {
             out.push(format!("  Read: {argv}"));
         }
     }

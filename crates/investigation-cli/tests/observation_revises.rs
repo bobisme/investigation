@@ -141,8 +141,7 @@ fn linked(cwd: &Path) -> (String, String, String) {
         &format!(
             "\
 o1: observation add 'The stack beats BM25 by +12/+13 percent' --source {source} --lines 1
-o2: observation add 'That baseline used a naive tokenizer; faithful gives +6.8/+5.0' --source {source} --lines 3 --revises @o1 --revision-note '{NOTE}'
-"
+o2: observation add 'That baseline used a naive tokenizer; faithful gives +6.8/+5.0' --source {source} --lines 3 --revises @o1 --revision-note '{NOTE}'\n"
         ),
     );
     let first = id_of(cwd, "observation", "+12/+13");
@@ -336,6 +335,114 @@ fn default_compact_brief_keeps_a_correction_pair_with_both_limits_and_cites() {
     let explicit: Value = serde_json::from_str(&explicit).unwrap();
     assert!(explicit.get("cap").is_none());
     assert_eq!(explicit["evidence"], compact["evidence"]);
+}
+
+#[test]
+fn default_compact_brief_recovers_both_limits_when_the_revision_note_only_fits_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (_, source) = ledger_case(
+        cwd,
+        "How many parcels per hour did Cedar handle in the morning?",
+    );
+    let before =
+        "Cedar dispatched 84 parcels in two hours, for a provisional rate of 42 parcels per hour.";
+    let after = "The audit corrected Cedar’s morning rate to 36 distinct parcels per hour: 72 parcels in two hours.";
+    let before_limit = "Provisional count for one morning shift at Cedar; night work was excluded.";
+    let after_limit =
+        "Only the Cedar morning shift was checked; no other day or depot was compared.";
+    let note = "The audit found 12 of the original 84 scans were duplicate labels, reducing the count to 72 distinct parcels.";
+    batch(
+        cwd,
+        &format!(
+            "before: observation add '{before}' --source {source} --lines 1 --caveat '{before_limit}'\n\
+             after: observation add '{after}' --source {source} --lines 3 --caveat '{after_limit}' --revises @before --revision-note '{note}'\n"
+        ),
+    );
+
+    let compact = json_of(cwd, &["brief", "--level", "compact"]);
+    assert_eq!(compact["cap"]["room_bytes"], 1_024);
+    assert_eq!(compact["omitted_items"]["evidence"], 0, "{compact:#}");
+    assert_eq!(
+        compact["evidence"][0]["recorded_limitations"],
+        json!([before_limit])
+    );
+    assert_eq!(
+        compact["evidence"][0]["revised_by"][0]["observation"],
+        compact["evidence"][1]["id"]
+    );
+    assert!(
+        compact["evidence"][0]["revised_by"][0]
+            .get("note")
+            .is_none()
+    );
+    assert_eq!(compact["evidence"][1]["revises"][0]["note"], note);
+    assert_eq!(
+        compact["evidence"][1]["recorded_limitations"],
+        json!([after_limit])
+    );
+    assert_eq!(compact["citations"].as_array().unwrap().len(), 2);
+    assert!(compact.get("complete_read_argv").is_none());
+
+    let text = cli(cwd, &["brief"]);
+    for part in [before, after, before_limit, after_limit] {
+        assert!(text.contains(part), "{part} missing:\n{text}");
+    }
+    assert_eq!(text.matches(note).count(), 1, "{text}");
+}
+
+#[test]
+fn default_compact_brief_recovers_an_omitted_observation_with_a_long_workspace_path() {
+    let dir = tempfile::tempdir().unwrap();
+    let nested = dir.path().join("long-workspace-path-".repeat(10));
+    std::fs::create_dir(&nested).unwrap();
+    let cwd = nested.as_path();
+    let (_, source) = ledger_case(cwd, "What remains after the benchmark audit?");
+    let before = "The initial runs suggested a gain near twelve percent.";
+    let before_limit = format!(
+        "{}No audit was available.",
+        "The initial baseline was not audited. ".repeat(50)
+    );
+    let after = "The audited comparison isolates the setup difference.";
+    let after_limit = "Only the two original workloads were rerun.";
+    batch(
+        cwd,
+        &format!(
+            "before: observation add '{before}' --source {source} --lines 1 --caveat '{before_limit}'\n\
+             after: observation add '{after}' --source {source} --lines 3 --caveat '{after_limit}' --revises @before --revision-note '{NOTE}'\n"
+        ),
+    );
+    let earlier = id_of(cwd, "observation", before);
+    let compact = json_of(cwd, &["brief", "--level", "compact"]);
+    assert_eq!(compact["omitted_items"]["evidence"], 1);
+    assert_eq!(compact["evidence"][0]["title"], after);
+    assert_eq!(
+        compact["evidence"][0]["recorded_limitations"],
+        json!([after_limit])
+    );
+    assert_eq!(compact["citations"].as_array().unwrap().len(), 2);
+    let omission = compact["omitted"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["section"] == "evidence")
+        .unwrap();
+    assert!(omission.get("argv").is_none(), "{omission:#}");
+
+    let text = cli(cwd, &["brief"]);
+    let command = text
+        .lines()
+        .find_map(|line| line.strip_prefix("  Read: "))
+        .unwrap_or_else(|| panic!("missing recovery command: {text}"));
+    assert!(command.contains(&format!(" show {earlier} --depth summary --snapshot ")));
+    assert!(command.contains(compact["snapshot"]["head_hash"].as_str().unwrap()));
+    let (_, show_args) = command.split_once(" show ").unwrap();
+    let mut args = vec!["show"];
+    args.extend(show_args.split_whitespace());
+    let recovered = json_of(cwd, &args);
+    assert_eq!(recovered["title"], before);
+    assert_eq!(recovered["recorded_limitations"], json!([before_limit]));
+    assert_eq!(recovered["snapshot"], compact["snapshot"]);
 }
 
 #[test]

@@ -96,7 +96,8 @@ The mandatory header, strongest material caveat, contradiction and next actions
 are never cut. Sections that do not fit are counted in omitted, and
 complete_read_argv reads everything from the same snapshot. The evidence
 omission can also give a pinned show command for a missing observation in a
-revision pair. A budget below the minimum returns BUDGET_TOO_SMALL with the
+revision pair. The text brief can show the command when its argv exceeds the
+JSON budget. A budget below the minimum returns BUDGET_TOO_SMALL with the
 minimum size and a repair argv.
 
 --since SNAPSHOT | TRANSACTION_ID reports what changed after that point: every
@@ -239,15 +240,20 @@ pub(crate) fn follow_up(prefix: &[String], tail: &[&str]) -> Vec<String> {
     argv
 }
 
+pub(crate) struct BriefView {
+    pub value: Value,
+    pub omitted_observation_read: Option<Vec<String>>,
+}
+
 /// Produce a deterministic brief bounded by the exact compact JSON byte count.
 /// `today` is the current head when `replay` is pinned to an earlier snapshot.
-pub fn brief(
+pub(crate) fn brief(
     replay: &CaseReplay,
     today: Option<&State>,
     level: BriefLevel,
     max_bytes: usize,
     inputs: &BriefInputs,
-) -> Result<Value, BriefError> {
+) -> Result<BriefView, BriefError> {
     let state = &replay.state;
     let case = brief_select::in_acceptance_order(state)
         .into_iter()
@@ -395,16 +401,16 @@ pub fn brief(
 
     let prefix = &inputs.read_prefix;
     let pin = crate::snapshot::pin_argv(&replay.snapshot);
-    let pinned_show = |id: Id| {
+    let pinned_show = |id: Id, depth: &str| {
         let id = id.to_string();
-        let mut tail = vec!["show", id.as_str(), "--depth", "full"];
+        let mut tail = vec!["show", id.as_str(), "--depth", depth];
         tail.extend(pin.iter().map(String::as_str));
         follow_up(prefix, &tail)
     };
-    let case_read = case.map(|record| pinned_show(record.header.id));
+    let case_read = case.map(|record| pinned_show(record.header.id, "full"));
     let primary_read = inputs
         .primary_outcome
-        .map(pinned_show)
+        .map(|id| pinned_show(id, "full"))
         .or(case_read.clone());
     let mut caps = Caps::default();
     let mut case_view = case.map(|record| {
@@ -517,7 +523,7 @@ pub fn brief(
         None => (sections, max_bytes),
     };
     let level_name = level.as_str();
-    let correction_read = compact_room.map(|_| &pinned_show as &dyn Fn(Id) -> Vec<String>);
+    let correction_read = compact_room.map(|_| &pinned_show as &CorrectionRead<'_>);
     fill_with_corrections(output, sections, max_bytes, correction_read, |bytes| {
         let bytes = bytes
             .saturating_add(crate::inherited_trust::BRIEF_MARGIN)
@@ -532,7 +538,10 @@ pub fn brief(
         tail.extend(pin.iter().map(String::as_str));
         follow_up(prefix, &tail)
     })
-    .map(|output| crate::inherited_trust::brief_limits(output, ceiling))
+    .map(|mut view| {
+        view.value = crate::inherited_trust::brief_limits(view.value, ceiling);
+        view
+    })
 }
 
 /// What `brief` says a reviewer is to review (bn-1s0p): the live answers
@@ -737,16 +746,18 @@ pub(crate) fn fill(
     max_bytes: usize,
     complete_argv: impl Fn(usize) -> Vec<String>,
 ) -> Result<Value, BriefError> {
-    fill_with_corrections(output, sections, max_bytes, None, complete_argv)
+    fill_with_corrections(output, sections, max_bytes, None, complete_argv).map(|view| view.value)
 }
+
+type CorrectionRead<'a> = dyn Fn(Id, &str) -> Vec<String> + 'a;
 
 fn fill_with_corrections(
     mut output: Value,
     mut sections: Vec<Section>,
     max_bytes: usize,
-    correction_read: Option<&dyn Fn(Id) -> Vec<String>>,
+    correction_read: Option<&CorrectionRead<'_>>,
     complete_argv: impl Fn(usize) -> Vec<String>,
-) -> Result<Value, BriefError> {
+) -> Result<BriefView, BriefError> {
     let mut omitted = output["omitted"].as_array().cloned().unwrap_or_default();
     output["omitted_items"] = json!({});
     for section in &sections {
@@ -780,8 +791,14 @@ fn fill_with_corrections(
                 .as_object_mut()
                 .expect("brief is an object")
                 .remove("complete_read_argv");
+            if encoded_len(&complete) > max_bytes {
+                dedup_reverse_notes(&mut complete);
+            }
             if encoded_len(&complete) <= max_bytes {
-                return Ok(complete);
+                return Ok(BriefView {
+                    value: complete,
+                    omitted_observation_read: None,
+                });
             }
         }
         output["complete_read_argv"] = json!(complete_argv(bytes));
@@ -804,13 +821,12 @@ fn fill_with_corrections(
     };
     let (mandatory, optional) = sections.split_at_mut(optional_start);
     fill_sections(&mut output, mandatory, max_bytes);
-    if let Some(read) = correction_read
-        && let Some(evidence) = optional
+    let omitted_observation_read = correction_read.and_then(|read| {
+        let evidence = optional
             .iter_mut()
-            .find(|section| section.name == "evidence")
-    {
-        fill_corrections(&mut output, &mut evidence.items, max_bytes, read);
-    }
+            .find(|section| section.name == "evidence")?;
+        fill_corrections(&mut output, &mut evidence.items, max_bytes, read)
+    });
     fill_sections(&mut output, optional, max_bytes);
     let budget_cut = output["omitted"]
         .as_array()
@@ -818,7 +834,39 @@ fn fill_with_corrections(
     if !budget_cut && let Some(object) = output.as_object_mut() {
         object.remove("complete_read_argv");
     }
-    Ok(output)
+    Ok(BriefView {
+        value: output,
+        omitted_observation_read,
+    })
+}
+
+/// When both sides are shown, the forward link already gives the reason.
+fn dedup_reverse_notes(output: &mut Value) {
+    let Some(items) = output["evidence"].as_array_mut() else {
+        return;
+    };
+    let mut forward = BTreeMap::new();
+    for item in items.iter() {
+        for link in item["revises"].as_array().into_iter().flatten() {
+            if let (Some(target), Some(note)) = (linked_observation(link), link["note"].as_str()) {
+                forward.insert((item_id(item), target), note.to_owned());
+            }
+        }
+    }
+    for item in items {
+        let target = item_id(item);
+        for link in item["revised_by"].as_array_mut().into_iter().flatten() {
+            if let (Some(reviser), Some(note)) = (linked_observation(link), link["note"].as_str())
+                && forward
+                    .get(&(reviser, target))
+                    .is_some_and(|other| other == note)
+            {
+                link.as_object_mut()
+                    .expect("revision link is an object")
+                    .remove("note");
+            }
+        }
+    }
 }
 
 fn fill_sections(output: &mut Value, sections: &mut [Section], max_bytes: usize) {
@@ -836,8 +884,8 @@ fn fill_corrections(
     output: &mut Value,
     evidence: &mut Vec<Value>,
     max_bytes: usize,
-    read: &dyn Fn(Id) -> Vec<String>,
-) {
+    read: &CorrectionRead<'_>,
+) -> Option<Vec<String>> {
     let mut related = BTreeSet::new();
     for item in evidence.iter().filter(|item| {
         item["evidentiary_use"]["state"] == "in_use"
@@ -849,15 +897,11 @@ fn fill_corrections(
     }) {
         if let Some(links) = item["revises"].as_array() {
             related.insert(item_id(item));
-            related.extend(
-                links
-                    .iter()
-                    .filter_map(|link| link["observation"].as_str()?.parse::<Id>().ok()),
-            );
+            related.extend(links.iter().filter_map(linked_observation));
         }
     }
     if related.is_empty() {
-        return;
+        return None;
     }
     let (priority, remaining): (Vec<_>, Vec<_>) =
         std::mem::take(evidence).into_iter().partition(|item| {
@@ -872,21 +916,27 @@ fn fill_corrections(
             first_missing.get_or_insert(id);
         }
     }
-    if let Some(id) = first_missing {
-        let entry_at = output["omitted"]
-            .as_array()
-            .expect("omissions are an array")
-            .iter()
-            .position(|entry| entry["section"] == "evidence" && entry["cause"] == "budget")
-            .expect("the missing evidence has an omission");
-        output["omitted"][entry_at]["argv"] = json!(read(id));
-        if encoded_len(output) > max_bytes {
-            output["omitted"][entry_at]
-                .as_object_mut()
-                .expect("an omission is an object")
-                .remove("argv");
-        }
+    let id = first_missing?;
+    let entry_at = output["omitted"]
+        .as_array()
+        .expect("omissions are an array")
+        .iter()
+        .position(|entry| entry["section"] == "evidence" && entry["cause"] == "budget")
+        .expect("the missing evidence has an omission");
+    output["omitted"][entry_at]["argv"] = json!(read(id, "full"));
+    if encoded_len(output) <= max_bytes {
+        return None;
     }
+    // The summary still includes the recorded limitations and costs less to read.
+    output["omitted"][entry_at]
+        .as_object_mut()
+        .expect("an omission is an object")
+        .remove("argv");
+    Some(read(id, "summary"))
+}
+
+fn linked_observation(link: &Value) -> Option<Id> {
+    link["observation"].as_str()?.parse().ok()
 }
 
 fn item_id(item: &Value) -> Id {
