@@ -1632,9 +1632,8 @@ pub(crate) fn describe_batch_receipt(output: &mut Output, key: &str, items: BTre
         .map(|(name, id)| format!("@{name} {id}"))
         .collect();
     let note = format!(
-        "{}\nA batch's receipt lists what it wrote. The lines it did not write, and why, are not \
-         stored: resend the same batch with --command-id {key} to see which lines it did not write \
-         (the receipt of that resend names them).",
+        "{}\nIf all expected writes are listed, no resend is needed. Refused lines and reasons \
+         are not stored. To check missing lines, resend the same batch with --command-id {key}.",
         wrapped("Items:", &listed)
     );
     let at = output.text.rfind("\nNext: ").unwrap_or(output.text.len());

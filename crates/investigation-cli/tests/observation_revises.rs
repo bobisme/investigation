@@ -651,6 +651,7 @@ fn a_link_that_cannot_stand_is_refused() {
     );
     assert_eq!(code, 2, "{out}");
     assert!(out.contains("cannot revise itself"), "{out}");
+    assert!(out.contains("observation add --revises OBS_ID"), "{out}");
 
     // The same one twice.
     let (code, out) = try_cli(

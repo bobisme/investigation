@@ -251,6 +251,9 @@ fn shortcut_leaf(
                 .conflicts_with("print_envelope")
                 .help(crate::dry_run::HELP),
         );
+    if spec.path == ["observation", "correct"] {
+        leaf = leaf.long_about("Correct an existing observation whose recorded reading is wrong\n\nFor new evidence that revises an earlier claim, add a separate observation. The earlier observation stays unchanged.\n\nExample: investigation observation add \"New finding\" --source SOURCE_ID --lines 3 --revises OBS_ID --revision-note \"The source corrected its earlier claim\"");
+    }
     if spec.target == ShortcutTarget::Ingest {
         leaf = leaf.arg(
             Arg::new("allow_duplicate")

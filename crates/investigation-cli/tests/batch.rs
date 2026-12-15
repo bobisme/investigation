@@ -771,8 +771,10 @@ fn a_partly_refused_batch_ends_with_its_refused_lines_and_a_resend_repeats_them(
     // `receipt KEY` says what the batch wrote and where to see the rest.
     let (_, receipt) = text(cwd, &["receipt", "k-partial"], None);
     assert!(receipt.contains("Items: @o2 obs-"), "{receipt}");
+    assert!(receipt.contains("no resend is needed"), "{receipt}");
+    assert!(receipt.contains("--command-id k-partial"), "{receipt}");
     assert!(
-        receipt.contains("not stored: resend the same batch"),
+        receipt.contains("To check missing lines, resend the same batch"),
         "{receipt}"
     );
 }

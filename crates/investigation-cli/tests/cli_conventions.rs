@@ -1148,3 +1148,21 @@ fn a_command_passed_as_one_argument_is_named_not_treated_as_prose() {
         assert!(!message.contains("as one argument"), "{message}");
     }
 }
+
+#[test]
+fn observation_correct_help_distinguishes_new_evidence() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = invoke(dir.path(), &["observation", "correct", "--help"], &[], b"");
+    assert!(output.status.success());
+    let help = text(&output);
+    let usage = help.find("Usage:").unwrap();
+    let intro = &help[..usage];
+    assert!(intro.contains("existing observation"), "{help}");
+    assert!(intro.contains("add a separate observation"), "{help}");
+    assert!(
+        intro.contains("observation add")
+            && intro.contains("--revises OBS_ID")
+            && intro.contains("--revision-note"),
+        "{help}"
+    );
+}

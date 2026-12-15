@@ -578,7 +578,7 @@ fn resolve_revises(
         if Some(pinned.id) == own {
             return Err(invalid(
                 &path,
-                "An observation cannot revise itself; name the earlier observation whose claim this passage revises.",
+                "An observation cannot revise itself; for new evidence, use observation add --revises OBS_ID to name the earlier observation whose claim this passage revises.",
             ));
         }
         if !seen.insert(pinned.id) {
