@@ -83,72 +83,54 @@ const FLAG_GLOBALS: &[&str] = &[
 ];
 
 pub(crate) const AFTER_HELP: &str = "\
-Use a batch for more than one write. One command per line, as you would type it
-after investigation; the case, workspace and actor come from the batch command.
-Start a line with a label (o1:) and refer to that item as @o1 in later lines,
-or in later batches of the same case; @1 names line 1 of this batch. A line
-ending in \\ continues on the next line. Blank lines and lines starting with #
-are skipped. A line that starts with a flag joins the command above it, with a
-warning. Line numbers, in @N and in refusals, count commands.
+One command per line, as after investigation. Label items (o1:) and refer to
+them as @o1 in later lines or batches. @1 means line 1. Blank and #
+comment lines are skipped. Trailing \\ continues a line. A starting flag
+joins the preceding command with a warning. Line numbers count commands.
+The workspace, case and actor come from the outer batch command.
 
-Name source lines with --lines N or --lines N-M (as source read numbers them):
-the CLI records their exact text as the quote, so you need not copy it. Add each
-caveat with --caveat TEXT.
+--lines N or --lines N-M copies those numbered source lines as the quote.
+Add every caveat with --caveat. Revisions need --revises and --revision-note.
 
-Every line is checked first. The valid lines are written in one transaction
-with one receipt; a refused line, and any line that names its item, is listed
-with its repair. A conclusion, decision, disposition or acceptance waits until
-no line is refused. Resend only the lines listed: written items keep their labels.
-A line that names a record an earlier line revises (dispose, amend) reads it at
-that new revision, and is held back with that line if it is refused. A line that
-revises or reviews a record an earlier line creates, or reviews one it revises,
-needs that line committed: the batch then runs as ordered transactions, each
-whole or not at all, and its receipt lists them. A refused part stops the batch;
-resend it fixed as batch FILE --command-id KEY, with the key the receipt prints
-(a fixed file has other content, so it gets another key unless you name it),
-and the committed parts replay.
-review submit and retrospective record lines take a label (v1:, r1:) that
-conclusion validate --review @v1 and case close --retrospective-ref @r1 cite.
-A batch that wrote some lines and not others exits 8; its JSON lists each line
-not written in refused_lines (line, label, command, reason, resend).
---atomic writes nothing unless every line is valid, in one transaction.
-source add lines retain their files first, each in its own commit; later
-lines and later batches name the new Source as @LABEL. When the other lines
-are refused, the receipt lists the Sources added; resend the batch fixed and
-a source line whose label names a Source with the same file is skipped.
-Without --command-id the key comes from the case, the actor, --atomic, the
-exact bytes of the batch and the files its source add lines name: the same
-content sent again replays the earlier batch and writes nothing new, and the
-receipt says so (Replayed an earlier batch; replayed: true in JSON). Every
-receipt names its key (Command ID; batch_command_id). To write the same
-content again on purpose, pass a new --command-id KEY. Change one byte and it
-is a new batch. A batch with a --command-id replays by that key whatever its
-content.
---dry-run checks source add lines too and adds nothing; the lines that quote
-their Sources are checked when the batch runs. Its IDs are placeholders.
-
-Record what decides the question, with its caveats: the observations an answer
-rests on, the explanations still in play, and how the evidence bears on them.
-To finish, follow next until the case closes, or say what is left, then run
-report; brief is for a handoff or a review.
-
-A batch written and run in one command, one per arrival of evidence:
+Example: add a later source and revise an already recorded @o1:
 investigation --workspace ./casework batch - <<'EOF'
-  o1: observation add 'Migration 0042 failed' \\
-      --source <SOURCE_ID> --lines 12 --caveat 'One run of the log'
-  h1: hypothesis add 'The migration ran twice' \\
-      --falsifier 'Only one run is logged'
-  assessment add @h1 --relation supports \\
-      --evidence @o1 --reason 'The column already existed'
-  conclusion add 'Migration 0042 broke the deploy' \\
-      --support @o1 --scope 'The 14:02 deploy'
+  s2: source add ./update.txt
+  o2: observation add 'Updated finding' --source @s2 --lines 2-3 \\
+      --caveat 'Only this excerpt was checked' --revises @o1 \\
+      --revision-note 'The added log changes the result'
 EOF
-A file that arrives later goes in the batch that records it: s2: source add ./FILE, then
---source @s2 in later lines. The receipt ends with the case state; no read-back is needed.
+
+Every line is checked first. A refused line and lines depending on it are held
+back with repairs. Default writes the remaining valid lines in one transaction.
+--atomic writes nothing if any line is refused. Conclusions, decisions,
+dispositions and acceptances wait until all lines are valid. Revising a record
+from an earlier line reads its new revision. Revising or reviewing an item this
+batch creates, or reviewing an item it revises, splits the batch into ordered,
+all-or-nothing transactions. A refused part stops later parts. Resend the fixed
+file with the receipt's --command-id KEY to replay committed parts. For
+ordinary partial success (exit 8), JSON refused_lines gives line, label,
+command, reason and resend. Resend only those lines. Already written labels
+remain available. Review and retrospective labels (v1:, r1:) can be cited
+by conclusion validate --review @v1 and case close --retrospective-ref @r1.
+
+source add retains each file in its own commit. Later lines/batches refer to it
+as @LABEL. If other lines fail, the receipt lists retained Sources. On resend,
+the same label and file are skipped. --dry-run checks source adds and writes
+nothing. Source quotes are checked when run. IDs are placeholders.
+
+The default key uses case, actor, --atomic, exact batch bytes and source file
+contents. An identical retry replays without writing (replayed: true in JSON).
+Receipts print the key. Use a new key to deliberately write the same content
+again. A supplied key replays regardless of content. --print-envelope shows
+the transaction without submitting it. It cannot combine with --dry-run.
 
 Examples:
   investigation --workspace ./casework batch writes.txt
-  investigation --workspace ./casework batch writes.txt --dry-run";
+  investigation --workspace ./casework batch writes.txt --dry-run
+The receipt ends with the case state. Follow next until closed, then run report
+draft, check and submit. Use brief for a handoff or review.
+
+Next: investigation --workspace ./casework next";
 
 /// One command line of the batch.
 #[derive(Clone)]

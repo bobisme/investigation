@@ -13,6 +13,32 @@ use serde_json::{Value, json};
 const ACTOR: &str = "agent:batch-test";
 
 #[test]
+fn help_example_adds_a_source_and_revises_an_observation() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let source = casework(cwd);
+    let initial = format!(
+        "o1: observation add 'Initial finding' --source {source} --lines 2 --caveat 'One log excerpt'\n"
+    );
+    let (exit, out) = text(cwd, &["batch", "-"], Some(&initial));
+    assert_eq!(exit, 0, "{out}");
+    std::fs::write(
+        cwd.join("update.txt"),
+        "update header\nnew deployment trace\nrevised result: migration completed once\n",
+    )
+    .unwrap();
+
+    let example = "s2: source add ./update.txt\n\
+o2: observation add 'Updated finding' --source @s2 --lines 2-3 \\\n  --caveat 'Only this excerpt was checked' --revises @o1 \\\n  --revision-note 'The added log changes the result'\n";
+    let (exit, out) = text(cwd, &["batch", "-"], Some(example));
+    assert_eq!(exit, 0, "{out}");
+    assert!(out.contains("@s2: src-"), "{out}");
+    assert!(out.contains("@o2 obs-"), "{out}");
+    let observations = json(cwd, &["observation", "list"], None, 0);
+    assert!(observations.to_string().contains("Updated finding"));
+}
+
+#[test]
 fn bare_known_source_label_suggests_a_resend() {
     let dir = tempfile::tempdir().unwrap();
     let cwd = dir.path();
