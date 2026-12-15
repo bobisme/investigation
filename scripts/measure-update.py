@@ -7,6 +7,10 @@
 cargo build --locked --release -p investigation-cli
 uv run scripts/measure-update.py > target/update.json
 uv run scripts/measure-update.py --table target/update.json > target/update.csv
+
+Compare three real paths (bn-2upk): baseline, current, current with --concise.
+Pass the saved baseline binary built before the changes, then use --table as above.
+uv run scripts/measure-update.py --compare target/baseline > target/comparison.json
 """
 import csv
 import hashlib
@@ -17,7 +21,7 @@ from pathlib import Path
 import platform
 import re
 import shlex
-from statistics import median
+from statistics import mean, median
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -30,7 +34,7 @@ BIN = ROOT / "target/release/investigation"
 SET = "spent-038d6b1f"
 ENC = tiktoken.get_encoding("o200k_base")
 ARMS = ("notes", "batch", "dry")
-ORDERS = list(itertools.permutations(ARMS))
+COMPARE = ("baseline", "batch", "concise")
 QUESTION = "What changes after the follow-up, and what limitation remains?"
 GUIDE = ("Record a finding with update LABEL [FILE:]LINE[-END] 'CLAIM' 'LIMIT'. "
          "Omit FILE for the initial attachment. To correct an earlier finding append "
@@ -143,9 +147,9 @@ def compact(receipt):
             f"by {receipt['attribution']['actor']}. Recover with receipt {receipt['command_id']}\n")
 
 
-def check_store(cwd, files, card):
+def check_store(cwd, files, card, binary, handoff):
     """Separate, untimed check of the actual quotes, revision edge and both limits."""
-    data = json.loads(invoke(cwd, BIN, "--workspace", "casework", "--format", "json",
+    data = json.loads(invoke(cwd, binary, "--workspace", "casework", "--format", "json",
                              "brief", "--level", "deep", "--max-bytes", "65536")[0])
     records = {x["source_title"]: x for x in data["evidence"]}
     line, before, first_limit, after, limit, why = card
@@ -157,14 +161,22 @@ def check_store(cwd, files, card):
         assert cite["quote_state"] == "verified"
         assert cite["quote"] == "\n".join(files[name].decode().splitlines()[lo-1:hi])
         assert row["title"] == claim and row["recorded_limitations"] == [caveat]
-    assert records["update.txt"]["revises"] == [{"observation": records["source.txt"]["id"], "note": why}]
+        assert json.dumps(cite["quote"], ensure_ascii=False) in handoff, name
+    old, new = records["source.txt"]["id"], records["update.txt"]["id"]
+    assert records["update.txt"]["revises"] == [{"observation": old, "note": why}]
+    assert f"revises {old} " in handoff and f"revised by {new} " in handoff
 
-def replay(cwd, files, card, arm):
+
+def replay(cwd, files, card, arm, binary=BIN):
     notes, dry = arm == "notes", arm == "dry"
     line, before, first_limit, after, limit, why = card
     events = []
     cli = ["--workspace", "casework"]
     start_args = ["start", QUESTION, "--attach", "source.txt"]
+    batch_args = [*cli, "batch", "-"]
+    if arm == "concise":
+        start_args.append("--concise")
+        batch_args.insert(-1, "--concise")
     receipt_json = []
     initial_id = None
 
@@ -177,7 +189,7 @@ def replay(cwd, files, card, arm):
         return invoke(cwd, "cat", "-n", name)[0]
 
     def write_json(args, data=""):
-        out, err = invoke(cwd, BIN, "--format", "json", *args, data=data)
+        out, err = invoke(cwd, binary, "--format", "json", *args, data=data)
         receipt = json.loads(out)
         assert receipt["ok"] and not receipt.get("warnings"), receipt
         assert err.startswith("command_id: ") and len(err.splitlines()) == 1
@@ -201,7 +213,7 @@ def replay(cwd, files, card, arm):
             text = (f"Saved {initial_id} at snapshot {receipt['snapshot']['sequence']}. "
                     f"Recover with receipt {receipt['command_id']}. {GUIDE}\nUntrusted source data\n" + numbered)
         else:
-            out, err = invoke(cwd, BIN, *start_args)
+            out, err = invoke(cwd, binary, *start_args)
             initial_id = re.search(r"^source +(src-\w+)", out, re.M)[1]
             numbered = out.split("`" * 3 + "text\n")[1].split("`" * 3)[0]
             text = out + err
@@ -233,15 +245,16 @@ def replay(cwd, files, card, arm):
             assert data == batch_line(label, selector, claim, caveat, initial_id, tail)
         else:
             data = batch_line(label, selector, claim, caveat, initial_id, tail)
-            out, err = invoke(cwd, BIN, *cli, "batch", "-", data=data)
-            record(label, start, "investigation --workspace casework batch - <<'EOF'\n" + data + "EOF", out + err)
+            out, err = invoke(cwd, binary, *batch_args, data=data)
+            command = shlex.join(["investigation", *batch_args])
+            record(label, start, command + " <<'EOF'\n" + data + "EOF", out + err)
 
     def read_brief(full):
         start = perf_counter_ns()
         args = [*cli, "brief"]
         if full:
             args.extend(["--level", "compact", "--max-bytes", "65536"])
-        out, err = invoke(cwd, BIN, *args)
+        out, err = invoke(cwd, binary, *args)
         record("full" if full else "brief", start, shlex.join(["investigation", *args]), out + err)
         return out
 
@@ -270,7 +283,7 @@ def replay(cwd, files, card, arm):
         assert f"[source.txt:{line}] {before}" in final and f"[update.txt:2-5] {after}" in final
         assert "Revises before: " + why in final
     else:
-        check_store(cwd, files, card)
+        check_store(cwd, files, card, binary, final)
     return dict(arm=arm, events=events, first=scores, raw_json_bytes=sum(len(x.encode()) for x in receipt_json))
 
 
@@ -287,31 +300,39 @@ def metrics(run):
                 one_read=sum(totals.values()) - (totals["brief"] if full else 0))
 
 
-def main():
+def main(baseline=None):
+    arms = COMPARE if baseline else ARMS
+    reference = "baseline" if baseline else "notes"
     cases = fixtures()
     rows = []
     # Warm each path, then use all six orders for every family.
-    for r, order in enumerate([ARMS] + ORDERS):
+    for r, order in enumerate([arms, *itertools.permutations(arms)]):
         for i, (slug, files) in enumerate(cases.items()):
-            for arm in order[i % 3:] + order[:i % 3]:
+            shift = i % len(arms)
+            for arm in order[shift:] + order[:shift]:
                 with TemporaryDirectory(prefix="cs4f-") as work:
-                    row = replay(Path(work), files, CARDS[slug], arm)
+                    row = replay(Path(work), files, CARDS[slug], arm, baseline if arm == "baseline" else BIN)
                 if r:
                     row.update(case=slug, repeat=r, metrics=metrics(row))
                     rows.append(row)
     summary = {}
-    for arm in ARMS:
+    for arm in arms:
         runs = [row for row in rows if row["arm"] == arm]
-        paired = [next(n for n in rows if n["arm"] == "notes" and
+        paired = [next(n for n in rows if n["arm"] == reference and
                        (n["case"], n["repeat"]) == (row["case"], row["repeat"])) for row in runs]
         summary[arm] = dict(
             medians={k: median(row["metrics"][k] for row in runs) for k in runs[0]["metrics"]},
+            means={k: mean(row["metrics"][k] for row in runs) for k in runs[0]["metrics"]},
+            maxima={k: max(row["metrics"][k] for row in runs) for k in runs[0]["metrics"]},
             ratios={k: median(a["metrics"][k] / b["metrics"][k] for a, b in zip(runs, paired))
                     for k in ("tokens", "ms", "one_read")},
             first={k: sum(row["first"][k] for row in runs) for k in runs[0]["first"]},
             complete=sum(all(row["first"].values()) for row in runs))
-    print(json.dumps(dict(binary_sha256=digest(BIN.read_bytes()), python=platform.python_version(),
-                          tokenizer=tiktoken.__version__, encoding=ENC.name, summary=summary, rows=rows), indent=2))
+    result = dict(binary_sha256=digest(BIN.read_bytes()), python=platform.python_version(),
+                  tokenizer=tiktoken.__version__, encoding=ENC.name, summary=summary, rows=rows)
+    if baseline:
+        result["baseline_sha256"] = digest(baseline.read_bytes())
+    print(json.dumps(result, indent=2))
 
 
 def table(path):
@@ -334,7 +355,19 @@ def table(path):
                          m["update_read"], sent, m["receipt1"], m["receipt2"], m["first_read"],
                          m["recovery"], *(int(row["first"][k]) for k in
                                          ("claim", "correction", "selectors", "caveat", "earlier_limit"))])
-    assert len(paired) == len(CARDS) * len(ORDERS)
+    comparing = "baseline_sha256" in data
+    arms = COMPARE if comparing else ARMS
+    for slug in CARDS:
+        orders = [tuple(pair) for (case, _), pair in paired.items() if case == slug]
+        assert sorted(orders) == sorted(itertools.permutations(arms))
+    if comparing:
+        for arm in ("batch", "concise"):
+            for key in ("tokens", "first_read", "guidance", "receipt1", "receipt2", "calls"):
+                values = [pair[arm][key] for pair in paired.values()]
+                print(arm, key, "mean", round(mean(values), 2), "worst", max(values), file=sys.stderr)
+            savings = [1 - pair[arm]["tokens"] / pair["baseline"]["tokens"] for pair in paired.values()]
+            print(arm, "median paired saving", median(savings), file=sys.stderr)
+        return
     for name, value in {
         "paired saving": lambda b, d: b["tokens"] - d["tokens"],
         "fraction saved": lambda b, d: 1 - d["tokens"] / b["tokens"],
@@ -351,6 +384,8 @@ if __name__ == "__main__":
         raise SystemExit("Run with assertions enabled")
     if len(sys.argv) == 3 and sys.argv[1] == "--table":
         table(sys.argv[2])
+    elif len(sys.argv) == 3 and sys.argv[1] == "--compare":
+        main(Path(sys.argv[2]).resolve(strict=True))
     elif len(sys.argv) == 1:
         main()
     else:

@@ -927,16 +927,22 @@ fn labelled_briefs_keep_the_json_newline_in_budget_and_drop_only_optional_labels
         .join("\n");
     batch(work.root(), &format!("{rows}\n"));
 
-    let (compact, compact_bytes) = work.brief(&["--level", "compact", "--max-bytes", "9000"]);
+    let (_, compact_bytes) = work.brief(&["--level", "compact", "--max-bytes", "9000"]);
     assert!(
         compact_bytes <= 9000,
         "serialized JSON plus newline: {compact_bytes}"
     );
+    // Use a partial view so its recovery command is included in the exact budget.
+    let (mut stripped, _) = work.brief(&["--level", "compact", "--max-bytes", "7000"]);
+    assert!(stripped["complete_read_argv"].is_array());
+    stripped.as_object_mut().unwrap().remove("labels");
+    let limit = serde_json::to_vec(&stripped).unwrap().len() + 1;
+    let (tight, bytes) = work.brief(&["--level", "compact", "--max-bytes", &limit.to_string()]);
     assert!(
-        compact["labels"]
-            .as_object()
-            .is_none_or(|labels| labels.len() <= 10)
+        bytes <= limit,
+        "{bytes} exceeds the requested {limit} bytes"
     );
+    assert_eq!(tight["evidence"], stripped["evidence"]);
 
     let (standard, standard_bytes) = work.brief(&["--level", "standard", "--max-bytes", "20000"]);
     assert!(
@@ -953,11 +959,10 @@ fn labelled_briefs_keep_the_json_newline_in_budget_and_drop_only_optional_labels
     assert_eq!(delta["result"], "brief_delta");
     assert_eq!(delta["labels"].as_object().unwrap().len(), 10);
 
-    let (handoff, _) = work.brief(&["--level", "compact", "--max-bytes", "20000"]);
-    let sequence = handoff["snapshot"]["sequence"].to_string();
-    let hash = handoff["snapshot"]["head_hash"].as_str().unwrap();
     batch(work.root(), "note add 'Added after the pinned handoff.'\n");
-    let (pinned, _) = work.brief(&["--snapshot", &sequence, "--head-hash", hash]);
+    let (pinned, _) = follow(work.root(), &tight["complete_read_argv"]);
+    assert_eq!(pinned["snapshot"], tight["snapshot"]);
+    assert_eq!(pinned["evidence"].as_array().unwrap().len(), 10);
     assert!(
         !pinned
             .to_string()
