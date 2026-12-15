@@ -20,11 +20,22 @@
 .guide-note meter::-webkit-meter-optimum-value{background:var(--accent)}
 .guide-note meter::-moz-meter-bar{background:var(--accent)}
 .guide-note .guide-credit{display:inline-block;margin-right:1.5rem}
-.guide-note .guide-background{display:inline;vertical-align:baseline}
-.guide-note .guide-background[open]{display:block;color:var(--ink);max-width:70ch}
-.guide-note .guide-background summary{color:var(--accent);margin:.4rem 0}
-.guide-note dt{font-weight:600}
-.guide-note dd{margin:0 0 .5rem}
+.guide-background{display:inline;vertical-align:baseline}
+.guide-background[open]{display:block;color:var(--ink);max-width:70ch}
+.guide-background summary{color:var(--accent);margin:.4rem 0}
+.guide-focus{margin-bottom:1.5rem;border-bottom:1px solid var(--line);padding-bottom:.9rem}
+.guide-focus .guide-note{margin:0}
+.guide-focus .guide-credit{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem .65rem;margin:0}
+.guide-focus .guide-credit a{font-weight:550}
+.guide-focus .guide-background{display:block;color:var(--muted);font-size:.85rem}
+.guide-focus .guide-background>summary{padding:.22rem 0;margin:0}
+.summary .guide-focus .basis{margin-top:.55rem}
+.summary .pending-questions{font-size:.92rem;margin-bottom:.5rem}
+.pending-questions summary{color:var(--accent);font-weight:550}
+.pending-questions ul{margin:.6rem 0;padding:0 0 0 1.15rem;list-style:disc}
+.pending-questions li+li{margin-top:.6rem}
+.guide-background dt{font-weight:600}
+.guide-background dd{margin:0 0 .5rem}
 html{font-size:112.5%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.6 var(--body)}
 #app{max-width:65rem;margin:0 auto;padding:0 24px 64px}

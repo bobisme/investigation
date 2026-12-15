@@ -336,6 +336,71 @@ fn before_a_decision_the_reader_can_find_observations_and_outstanding_comparison
 }
 
 #[test]
+fn an_answered_objection_does_not_resolve_another_or_erase_caveats() {
+    let mut reads = scenario("debug").reads;
+    let before = build(&reads);
+    let card = &before.summary["cards"][0];
+    let id = card["id"].as_str().unwrap();
+    let observation = card["basis"][0].as_str().unwrap();
+    let limits = json!(["No count at pier B", "Initial file includes test rides"]);
+    reads.records.get_mut(id).unwrap()["record"]["body"]["scope"] = json!("One morning at pier A");
+    reads.records.get_mut(id).unwrap()["record"]["body"]["caveats"] = limits.clone();
+    let subject = json!({"id":id,"revision":1});
+    reads.records.insert(
+        "obj-first".into(),
+        json!({
+            "effective_status":{"state":"resolved"},
+            "record":{"body":{
+                "subject_ref":subject, "statement":"Could test rides be included?",
+                "resolution_reason":"The auditor excluded all test rides.",
+                "resolution_evidence_refs":[{"id":observation,"revision":1}]
+            }}
+        }),
+    );
+    reads.records.insert(
+        "obj-other".into(),
+        json!({
+            "effective_status":{"state":"open"},
+            "record":{"body":{
+                "subject_ref":subject, "statement":"Was pier B counted?",
+                "would_settle":"An independent count at pier B"
+            }}
+        }),
+    );
+    let view = build(&reads);
+    let blocks = |key: &str| view.records[key]["blocks"].as_array().unwrap();
+    let section = |key: &str, title: &str| {
+        blocks(key)
+            .iter()
+            .find(|b| b["h"] == title)
+            .map(|b| &b["v"])
+    };
+    assert_eq!(view.records[id]["objectionScope"], "One morning at pier A");
+    assert_eq!(
+        view.records[id]["objections"],
+        json!(["obj-first", "obj-other"])
+    );
+    let links = section(id, "Objections to this record").unwrap();
+    assert_eq!(links[0]["id"], "obj-first");
+    assert_eq!(links[1]["id"], "obj-other");
+    assert_eq!(section(id, "Caveats"), Some(&limits));
+    assert_eq!(
+        section("obj-first", "What happened").unwrap(),
+        "The auditor excluded all test rides."
+    );
+    assert_eq!(
+        section("obj-first", "Evidence for the resolution").unwrap()[0]["id"],
+        observation
+    );
+    assert_eq!(
+        section("obj-other", "Check requested").unwrap(),
+        "An independent count at pier B"
+    );
+    assert!(section("obj-other", "What happened").is_none());
+    assert!(section("obj-other", "Evidence for the resolution").is_none());
+}
+
+#[test]
 fn a_finding_can_relate_to_multiple_questions_without_picking_one() {
     let mut reads = scenario("debug").reads;
     let before = build(&reads);

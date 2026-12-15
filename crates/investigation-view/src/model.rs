@@ -400,6 +400,12 @@ impl<'a> Model<'a> {
             "srcTitle": src_title,
             "cite": citation.as_ref().map(|citation| citation.cite(Style::Prose)),
             "verified": citation.as_ref().is_some_and(Citation::verified),
+            // A checked JSON pointer can identify a value without a quote
+            // or a line span. Keep that distinct from a verified quote.
+            "checkedValue": excerpt.get("value").is_some() && citation.as_ref().is_some_and(|cite| {
+                cite.bytes_state.is_none() && cite.quote_state == "not_applicable"
+                    && cite.selector.as_ref().is_some_and(|s| s.kind == "json_pointer" && s.validation == "verified")
+            }),
             "states": citation.as_ref().map_or_else(
                 || "citation check not recorded".into(),
                 Citation::state_words,
@@ -643,6 +649,29 @@ impl<'a> Model<'a> {
                 ]);
                 "conclusions"
             }
+            "obj" => {
+                // Preserve the direction of the two sets of references. A
+                // resolution addresses this objection, never every caveat.
+                blocks.extend([
+                    self.refs_one("About", b.at("subject_ref").rid()),
+                    text("Scope", b.at("scope")),
+                    text("Severity", b.at("severity")),
+                    text("Check requested", b.at("would_settle")),
+                    self.refs_ex(
+                        "Why it was raised",
+                        &ref_ids(b.path(&["evidence_refs", "value"])),
+                    ),
+                    self.refs_one("Review that raised it", b.at("review_ref").rid()),
+                    text("What happened", b.at("resolution_reason")),
+                    self.refs_ex(
+                        "Evidence for the resolution",
+                        &ref_ids(b.at("resolution_evidence_refs")),
+                    ),
+                    self.refs_one("Answering review", b.at("resolution_review_ref").rid()),
+                    self.backlinks(rid, &[]),
+                ]);
+                "explanations"
+            }
             "concl" => self.rec_concl(rid, rec, b, &mut blocks, &mut out),
             "hyp" => self.rec_hyp(rid, b, &mut blocks),
             "assess" => self.rec_assess(b, &mut blocks),
@@ -746,6 +775,28 @@ impl<'a> Model<'a> {
                 ""
             }
         };
+        // A subject can have several objections in different states.
+        // The link is to the record, not to an inferred individual caveat.
+        let objections: Vec<_> = c
+            .incoming
+            .get(rid)
+            .into_iter()
+            .flatten()
+            .filter(|(src, field)| {
+                src.starts_with("obj-")
+                    && field == "subject_ref"
+                    && c.rec(src)
+                        .is_some_and(|r| r.at("content_state") != "restricted")
+            })
+            .map(|(src, _)| src.clone())
+            .collect();
+        if !objections.is_empty() {
+            blocks.push(self.refs_of("Objections to this record", &objections));
+            out["objections"] = json!(objections);
+            if kind_of(rid) == "concl" {
+                out["objectionScope"] = json!(b.at("scope").s());
+            }
+        }
         if !section.is_empty() {
             out["section"] = json!(section);
         }
@@ -866,7 +917,7 @@ impl<'a> Model<'a> {
             some(&contra),
             Some(vec![json!("Contradiction"); contra.len()]),
             true,
-            Some("No contradiction is recorded."),
+            Some("No contradicting evidence is cited."),
         ));
         // What it confirms, rules out and what would change it (ADR 0029),
         // from the one derivation every surface uses.

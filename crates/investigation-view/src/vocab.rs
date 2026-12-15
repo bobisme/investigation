@@ -775,7 +775,20 @@ pub(crate) const SKIP_FIELDS: &[&str] = &[
 /// The blocks a record screen shows first, by record kind.
 pub(crate) fn lead(kind: &str) -> &'static [&'static str] {
     match kind {
-        "concl" => &["The deciding test", "What is against it", "Caveats"],
+        "concl" => &[
+            "The deciding test",
+            "What is against it",
+            "Caveats",
+            "Objections to this record",
+            "Confidence",
+        ],
+        "obj" => &[
+            "About",
+            "What happened",
+            "Evidence for the resolution",
+            "Answering review",
+            "Check requested",
+        ],
         "dec" => &[
             "Chosen",
             "Hard conditions",

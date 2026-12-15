@@ -653,6 +653,13 @@ fn guide_tracks_only_the_verified_head_and_preserves_the_ordinary_picker() {
             ),
             true
         );
+        // The guide follows its own source. The evidence disclosure on
+        // the underlying finding is independent, even on a narrow screen.
+        assert_eq!(
+            browser.eval("document.querySelector('.guide-credit a').hash"),
+            format!("#{record_id}", record_id = record.as_str().unwrap())
+        );
+        assert_eq!(browser.eval("document.querySelector('.guide-focus .basis').dataset.key !== document.querySelector('.answer .basis').dataset.key"), true);
         browser.eval("document.querySelector('.basis summary').click()");
         assert!(browser.wait(
             "!!document.querySelector('.basis[open] .evidence-label a')",
@@ -662,6 +669,15 @@ fn guide_tracks_only_the_verified_head_and_preserves_the_ordinary_picker() {
         assert!(browser.wait("!!document.querySelector('.record')", limit));
         browser.eval("document.querySelector('button.back').click()");
         assert!(browser.wait("!!document.querySelector('.summary .basis[open]')", limit));
+        assert_eq!(browser.eval("document.activeElement === document.querySelector('.guide-focus .basis .evidence-label a')"),true);
+        assert_eq!(
+            browser.eval("document.querySelector('.answer .basis').open"),
+            false
+        );
+        assert_eq!(
+            browser.eval("document.documentElement.scrollWidth <= innerWidth"),
+            true
+        );
         browser.eval("document.querySelector('.answer .inspect').click()");
         assert!(browser.wait("!!document.querySelector('.record .contents')", limit));
         browser.eval("document.querySelector('.contents summary').click(); document.querySelector('.contents li:nth-child(3) button').click()");

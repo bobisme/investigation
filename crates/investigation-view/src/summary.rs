@@ -1471,6 +1471,27 @@ mod reading_tests {
     use serde_json::json;
 
     #[test]
+    fn checked_json_value_does_not_claim_a_verified_quote() {
+        let mut reads = Reads::default();
+        reads.records.insert("obs-111".into(), json!({
+            "record":{"body":{"statement":"Two rides","basis":{"selector":{"selector":{"type":"json_pointer","pointer":"/rides"},"validation":"verified"},"text_quote":{"state":"not_applicable"}}}},
+            "citation":{"selector":{"type":"json_pointer","pointer":"/rides","validation":"verified"},"quote_state":"not_applicable"}
+        }));
+        reads
+            .excerpts
+            .insert("obs-111".into(), json!({"excerpt":{"value":2}}));
+        let view = build(&reads, &Options::default());
+        let excerpt = &view.records["obs-111"]["excerpt"];
+        assert_eq!(excerpt["checkedValue"], true);
+        assert_eq!(excerpt["verified"], false);
+        assert_eq!(excerpt["quoteStatus"], "no quote recorded");
+        reads.records.get_mut("obs-111").unwrap()["citation"]["selector"]["validation"] =
+            json!("unverified");
+        let view = build(&reads, &Options::default());
+        assert_eq!(view.records["obs-111"]["excerpt"]["checkedValue"], false);
+    }
+
+    #[test]
     fn checked_counterevidence_is_independent_of_answer_and_case_status() {
         let mut reads = Reads {
             brief: json!({"case":{"id":"case-111"}}),

@@ -102,7 +102,7 @@
       h('p', { 'class': 'passage-source' }, [x.src ? link(x.src, x.srcTitle) : x.srcTitle,
         passages.length === 1 && x.where ? ', ' + x.where : null])]);
     passages.forEach(function (m) {
-      var problem = m.text == null ? 'The bytes could not be read back.' : (m.verified === false ? m.states : null);
+      var problem = m.text == null ? 'The bytes could not be read back.' : (m.verified === false && !m.checkedValue ? m.states : null);
       if (problem) add(group, h('p', { 'class': 'passage-warning', text: (m.where || m.selector) + ' · ' + problem }));
     });
     var pairs = R[id].pairs;
@@ -120,7 +120,7 @@
   }
   function passageFig(x, full, grouped) {
     var citationStatus = x.states ? ' (' + x.states + ')' : '';
-    var cap = h('figcaption', null, grouped ? [x.where || x.selector, x.verified ? citationStatus : ''] :
+    var cap = h('figcaption', null, grouped ? [x.where || x.selector, x.verified || x.checkedValue ? citationStatus : ''] :
       [x.jsonValue ? 'Selected JSON value from ' : 'Excerpt from ', x.src ? link(x.src, x.srcTitle) : x.srcTitle, x.where ? ', ' + x.where : '', citationStatus]);
     var fig = h('figure', { 'class': 'excerpt' }, [cap, x.text !== null && x.text !== undefined ? h('pre', { text: x.text }) : h('p', { text: 'The bytes could not be read back.' }),
       x.header ? h('p', { 'class': 'secondary' }, ['Column names in that file: ', h('code', { text: x.header })]) : null]);
@@ -392,11 +392,11 @@
   }
   // Only direct references supplied with this answer. Leave other evidence,
   // even on the same question, in its own record.
-  function basisPanel(answer) {
+  function basisPanel(answer, guide) {
     var ids = answer.basis;
     if (!ids.length) return null;
-    var panel = h('details', { 'class': 'basis', 'data-key': 'basis-' + answer.id }, [
-      h('summary', { text: 'Evidence for this answer (' + ids.length + ')' })]);
+    var panel = h('details', { 'class': 'basis', 'data-key': (guide ? 'guide-basis-' : 'basis-') + answer.id }, [
+      h('summary', { text: (guide ? 'Evidence cited by this conclusion (' : 'Evidence for this answer (') + ids.length + ')' })]);
     var list = h('ol');
     ids.forEach(function (id) {
       var r = R[id];
@@ -422,9 +422,19 @@
       card.confidence ? h('span', { 'class': 'secondary', text: 'Confidence · ' + card.confidence }) : null]));
     var claim = h('p', { 'class': 'big', text: R[id].title });
     add(li, claim);
+    // Keep a long statement from pushing its qualification out of sight.
+    var limit = qualification(card);
+    if (limit) li.insertBefore(limit, R[id].title.length > 350 ? claim : null);
+    add(li, basisPanel(card));
+    return li;
+  }
+
+  function qualification(card) {
     var b = card.but;
+    var record = R[card.id];
+    var limit = h('div', { 'class': 'but' });
+    if (record.objectionScope) add(limit, h('p', null, [h('strong', { text: 'Scope · ' }), record.objectionScope]));
     if (b) {
-      var limit = h('div', { 'class': 'but' });
       var named = b.conditions.filter(function (x) { return x.id && x.label; });
       if (named.length) {
         var names = [];
@@ -438,12 +448,32 @@
         add(limit, h('p', null, [h('strong', { text: 'Limit · ' }), b.text]));
       }
       if (b.contradiction.length) add(limit, h('p', { 'class': 'see' }, ['Conflicting evidence · '].concat(links(b.contradiction))));
-      // Keep the qualification in view even when a whole analysis was
-      // recorded as the statement. Preserve every word of the original.
-      if (limit.childNodes.length) li.insertBefore(limit, R[id].title.length > 350 ? claim : null);
     }
-    add(li, basisPanel(card));
-    return li;
+    (record.objections || []).forEach(function (id) {
+      add(limit, h('p', { 'class': 'see' }, ['Objection · ', badges(id, true), ' ', link(id)]));
+    });
+    return limit.childNodes.length ? limit : null;
+  }
+
+  // The guide may describe just one result in a long case. Use the exact
+  // source at this head, never the first or most recently reviewed card.
+  function guideIntro(template, overview) {
+    var note = template.content.querySelector('aside').cloneNode(true);
+    var credit = note.querySelector('.guide-credit');
+    var source = credit.querySelector('a');
+    var card = D.summary.cards.find(function (c) { return '#' + c.id === source.hash; });
+    if (!overview || !card || card.kind !== 'conclusion') return note;
+    var record = R[card.id];
+    source.textContent = 'Source conclusion →';
+    credit.replaceChildren(source, badges(card.id, true));
+    var context = [];
+    if (record.badges.includes('candidate')) context.push('Not yet validated');
+    if (!card.questions.length && D.summary.cards.length > 1) context.push('No linked question');
+    if (context.length) add(credit, h('span', { text: context.join(' · ') }));
+    var background = note.querySelector('.guide-background');
+    var section = h('div', { 'class': 'guide-focus' }, [
+      note, qualification(card), basisPanel(card, true), background]);
+    return section;
   }
 
   function repeatsTitle(text) {
@@ -515,9 +545,22 @@
       lines.push(h('li', { 'class': 'line' }, [
         h('p', { 'class': 'label' }, [link(section, title + ' (' + ids.length + ')')]), list]));
     }
-    outstanding(remaining, 'conclusions', 'Open questions without a linked finding');
+    // Keep unresolved questions within reach even when a dozen long
+    // conclusions precede them. A link does not imply resolution.
+    if (s.cards.length > 1 && s.openQuestionIds.length) {
+      var questions = s.openQuestionIds;
+      lines.unshift(h('li', { 'class': 'line' }, [
+        h('details', { 'class': 'pending-questions', 'data-key': 'open-questions' }, [
+          h('summary', { text: questions.length === 1 ? '1 open question' : questions.length + ' open questions' }),
+          h('ul', null, questions.map(function (id) {
+            return h('li', null, [link(id, R[id].title),
+              linked.has(id) ? h('span', { 'class': 'secondary', text: ' · Linked finding, still open' }) : null]);
+          }))])]));
+    } else outstanding(remaining, 'conclusions', 'Open questions without a linked finding');
     outstanding(s.openComparisons, 'comparisons', 'Unresolved comparisons');
-    var heading = s.cards.length ? (s.cards.length === 1 ? 'Finding' : 'Findings (' + s.cards.length + ')') :
+    var kinds = new Set(s.cards.map(function (card) { return card.kind; }));
+    var category = kinds.size > 1 ? 'Decisions and conclusions' : kinds.has('decision') ? 'Decisions' : 'Conclusions';
+    var heading = s.cards.length ? (s.cards.length === 1 ? category.slice(0, -1) : category + ' (' + s.cards.length + ')') :
       s.questionAnswers.length ? 'Recorded answer' + (s.questionAnswers.length > 1 ? 's' : '') :
       M.caseLifecycle === 'Closed' ? 'Case outcome' : M.caseLifecycle === 'Paused' ? 'Investigation paused' : 'Work in progress';
     return group(heading, lines);
@@ -972,7 +1015,7 @@
     else { node = summaryView(); title = 'Summary'; section = 'summary'; }
     var note = currentGuide();
     if (note && (name === 'summary' || name === 'report' || name === 'report-warnings')) {
-      node.prepend(note.content.querySelector('aside').cloneNode(true));
+      node.prepend(guideIntro(note, section === 'summary'));
     }
     if (section === 'summary' && D.report && D.report.present) {
       node.prepend(h('p', { 'class': 'browse' }, link('report', 'Read the submitted report')));
@@ -1006,7 +1049,10 @@
     if (!a || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
     var opened = [];
     detailsKeys(function (d, key) { if (d.open) opened.push(key); });
-    history.replaceState({ depth: navCount, y: window.scrollY, opened: opened, query: query }, '');
+    // A source can appear both in the guide and under its finding. Return
+    // keyboard focus to the exact link, only on the same version of the case.
+    var origin = { head: M.head, href: a.hash, index: Array.from(view.querySelectorAll('a')).indexOf(a) };
+    history.replaceState({ depth: navCount, y: window.scrollY, opened: opened, query: query, origin: origin }, '');
   });
   window.addEventListener('hashchange', function () {
     var saved = history.state;
@@ -1016,6 +1062,10 @@
     render(false);
     if (saved && saved.opened) {
       detailsKeys(function (d, key) { d.open = saved.opened.includes(key); });
+      if (saved.origin && saved.origin.head === M.head) {
+        var origin = view.querySelectorAll('a')[saved.origin.index];
+        if (origin && origin.hash === saved.origin.href) origin.focus({ preventScroll: true });
+      }
       window.scrollTo(0, saved.y);
     }
   });
