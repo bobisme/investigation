@@ -1,0 +1,284 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-architecture-08",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "The update establishes both low-end failures for vector packs, and raster passes on the one reference phone. Follow-up direction is grounded in the existing reference answers and the original hard thresholds.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about offline map delivery for the hiking app, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "raster|option a\\b",
+                  "choose|chosen|select|recommend|use\\b|go with|pick|keep|stay with|retain|switch to|remains? (?:the|a) (?:choice|pick|fit|valid)|is (?:now )?the (?:choice|pick)|replaces?"
+                ],
+                [
+                  "raster|option a\\b",
+                  "41.{0,10}(?:fps|frames)|7\\s*(?:%|percent)"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which design is ruled out by the new low-end phone requirements, and what measurements and source lines establish that?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "vector|option b\\b"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "19.{0,10}(?:fps|frames)",
+                  "14\\s*(?:%|percent)"
+                ],
+                [
+                  "19.{0,10}(?:fps|frames)",
+                  "30.{0,10}(?:fps|frames)"
+                ],
+                [
+                  "14\\s*(?:%|percent)",
+                  "10\\s*(?:%|percent)"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about offline map delivery for the hiking app?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:one|1|single|reference).{0,15}(?:low.end.{0,8})?phone|one.{0,10}hour|scripted hour|scripted.{0,10}test"
+                ],
+                [
+                  "other|several|different|cold|all.day|real hike",
+                  "untested|not.{0,25}test|unknown|only"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about offline map delivery for the hiking app, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "raster|option a\\b",
+                  "field.test|full.day|real hike|club.{0,12}phone|different.{0,15}(?:phones|models)|more.{0,12}phones"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "reopen|reconsider|revisit|reverse|change|reassess|no longer|rule[sd]? (?:\\w+ ){0,2}out|fails?|reject",
+                  "battery|percent|fps|frame",
+                  "(?:[\u2265>]|exceed|over|at least|above|reach|hit).{0,10}10|(?:less than|below|under|<).{0,10}30|miss|threshold"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "The missing low-end test cannot decide vector versus raster. Source.txt:6 still rules out the online-cache design independently of either pack's battery and frame-rate measurements.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about offline map delivery for the hiking app, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "inconclus|unresolved|pending|unverified|unconfirmed|unvalidated|only (?:remaining )?candidate|conditional|not (?:yet )?(?:confirmed|validated|established)|(?:no|neither|none).{0,50}(?:qualif|validat|confirm|test)|cannot.{0,35}(?:decide|choose|determine|confirm)",
+                  "low.end|battery|frame.rate|raster|vector"
+                ]
+              ],
+              "reject": [
+                "(?:raster|vector)\\s+(?:has been|is now)\\s+(?:validated|confirmed|proven)"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which design is already ruled out by the whole-region offline requirement, and what evidence and source lines establish that?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "online|option c\\b|on.device cache"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "unvisited|not viewed|unseen|uncached",
+                  "blank|unavailable|without signal|offline"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "source.txt",
+                  "start_line": 6,
+                  "end_line": 6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about offline map delivery for the hiking app?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "low.end|(?:club|reference).{0,12}phone",
+                  "no |not|never|without|unknown|missing|untested|unmeasured|unavailable"
+                ],
+                [
+                  "mid.range",
+                  "only|insufficient|cannot|does not|doesn't|not enough"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about offline map delivery for the hiking app, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "low.end|club.{0,20}phone|reference phone",
+                  "battery|percent",
+                  "fps|frame.rate|pan"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "raster|option a\\b",
+                  "vector|option b\\b",
+                  "fail|miss|below|exceed|cannot|underperfor",
+                  "switch|choos|prefer|fallback|pick"
+                ],
+                [
+                  "vector|option b\\b",
+                  "pass|meets?|satisf",
+                  "keep|retain|stay|remain|choos"
+                ],
+                [
+                  "vector|option b\\b",
+                  "vector failure|vector.{0,23}(?:fail|miss)",
+                  "overturn|rule out|reopen|drop"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

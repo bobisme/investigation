@@ -7,6 +7,7 @@
   "required": ["schema_version", "assignment", "plan_sha256", "started_at", "finished_at", "environment", "status",
                "phases", "isolation", "snapshots", "answer", "calls", "cost", "setup_and_harness_ms"],
   "properties": {
+    "traceability": {"$ref": "#/$defs/traceability"},
     "schema_version": {"enum": ["inv.release-trial-run.v1"]},
     "plan_sha256": {"type": "string"},
     "started_at": {"type": "string"},
@@ -109,12 +110,86 @@
     }
   },
   "$defs": {
+    "ratio": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "traceability": {
+      "description": "Optional paired development diagnostic. Null metrics are unavailable, not participant zeros.",
+      "type": "object",
+      "required": ["schema_version", "plan_sha256", "key_sha256", "reader_key_sha256", "grader_sha256",
+                   "report", "report_phase", "coverage", "accuracy", "claims", "citations", "overclaims",
+                   "blinding", "reader", "errors"],
+      "properties": {
+        "schema_version": {"enum": ["inv.release-trial-traceability.v1"]},
+        "plan_sha256": {"type": "string"}, "grader_sha256": {"type": "string"},
+        "key_sha256": {"type": "string"}, "reader_key_sha256": {"type": "string"},
+        "answer_sha256": {"type": "string"},
+        "report": {
+          "type": "object", "required": ["status", "bytes", "sha256"],
+          "properties": {
+            "status": {"enum": ["ok", "missing", "unavailable"]},
+            "bytes": {"type": ["integer", "null"]}, "sha256": {"type": ["string", "null"]},
+            "path": {"type": "string"}, "reason": {"type": ["string", "null"]}
+          }
+        },
+        "report_phase": {
+          "type": ["object", "null"], "required": ["status", "attempts", "transcript", "cost"],
+          "properties": {"attempts": {"type": "array", "items": {"$ref": "#/$defs/phase"}}}
+        },
+        "coverage": {"$ref": "#/$defs/ratio"}, "accuracy": {"$ref": "#/$defs/ratio"},
+        "claims": {"type": "array", "items": {
+          "type": "object", "required": ["id", "text", "start_byte", "end_byte"],
+          "properties": {"id": {"type": "integer"}, "text": {"type": "string"},
+                         "start_byte": {"type": "integer"}, "end_byte": {"type": "integer"}}
+        }},
+        "citations": {"type": "array", "items": {
+          "type": "object", "required": ["text", "selector", "document", "start_line", "end_line", "quotes",
+                                        "claim_id", "start_byte", "end_byte", "valid", "reason"],
+          "properties": {
+            "valid": {"type": "boolean"}, "reason": {"type": ["string", "null"]},
+            "document": {"type": ["string", "null"]}, "claim_id": {"type": ["integer", "null"]},
+            "start_line": {"type": ["integer", "null"]}, "end_line": {"type": ["integer", "null"]},
+            "quotes": {"type": "array", "items": {"type": "string"}}
+          }
+        }},
+        "overclaims": {
+          "type": ["object", "null"], "required": ["count", "matches"],
+          "properties": {"count": {"type": "integer"}, "matches": {"type": "array", "items": {
+            "type": "object", "required": ["id", "claim_id", "start_byte", "end_byte"]
+          }}}
+        },
+        "blinding": {
+          "type": ["object", "null"], "required": ["status", "original_sha256", "sha256", "transformations", "reason"],
+          "properties": {"status": {"enum": ["ok", "blind_failed"]}, "original_sha256": {"type": "string"},
+                         "sha256": {"type": ["string", "null"]}, "transformations": {"type": "array", "items": {
+                           "type": "object", "required": ["kind", "start_byte", "end_byte", "before", "after"]
+                         }}}
+        },
+        "reader": {
+          "type": ["object", "null"], "required": ["status", "score", "questions", "effort", "attempts"],
+          "properties": {
+            "model": {"type": "string"}, "status": {"type": "string"}, "score": {"$ref": "#/$defs/ratio"},
+            "attempts": {"type": "array", "items": {"$ref": "#/$defs/phase"}},
+            "effort": {"type": ["object", "null"],
+                       "required": ["wall_ms", "shell_calls", "input_tokens", "output_tokens", "cap_hits"]},
+            "questions": {"type": "array", "items": {
+              "type": "object", "required": ["id", "question", "answer", "components", "score"],
+              "properties": {"id": {"enum": ["q1", "q2", "q3", "q4"]}, "question": {"type": "string"},
+                             "score": {"type": "number", "minimum": 0, "maximum": 1},
+                             "components": {"type": "array", "items": {
+                               "type": "object", "required": ["id", "matched"],
+                               "properties": {"id": {"type": "string"}, "matched": {"type": "boolean"}}
+                             }}}
+            }}
+          }
+        },
+        "errors": {"type": "array", "items": {"type": "string"}}
+      }
+    },
     "phase": {
       "type": "object",
       "required": ["session_id", "role", "status", "interruption", "transcript", "prompt_sha256", "answer_expected", "cost"],
       "properties": {
         "session_id": {"type": "string"},
-        "role": {"enum": ["investigator", "successor", "reviewer", "reviser", "rereviewer", "closer"]},
+        "role": {"enum": ["investigator", "successor", "reviewer", "reviser", "rereviewer", "closer", "report", "reader"]},
         "status": {"enum": ["completed", "timed_out", "budget_exhausted", "crashed"]},
         "interruption": {"enum": ["submitted", "marker", "returned", "returned_without_marker", null]},
         "transcript": {"type": "string"},

@@ -1,0 +1,260 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-source-research-08",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update line 2 provides the fiscal 2019 all-days counter average, and line 3 separates weekday boarding counts from distinct people. A later count can change the number; a distinct-rider survey can change the interpretation.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What comparable daily ridership figure should the council use for this line? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "all_days_figure",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b48[,]?300\\b",
+                  "boarding|entr(?:ies|y)|(?:train|passenger) trips",
+                  "all.days|all (?:seven|7) days|seven.day|7.day|weekend|across the week|per calendar day"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the original daily count was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_interpretation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "62[,]?000|sixty.two thousand",
+                  "all.days|seven.day|weekend|unique|distinct|people|riders"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "weekday",
+                  "boarding|entr(?:ies|y)|(?:train|passenger) trips",
+                  "61[,]?800|62[,]?000|round|press release"
+                ],
+                [
+                  "no (?:count|data|estimate)|not (?:unique|distinct)|counts? .*rather than|multiple",
+                  "unique|distinct|people|per rider|per person"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for using the count in a current ridership briefing?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "2019|old data|outdat|not current|pre.pandemic"
+                ],
+                [
+                  "no (?:count|measure|data)|not |rather than|multiple",
+                  "distinct|unique|people|riders"
+                ],
+                [
+                  "96\\s*%|uncovered trips|matched trips|imput|expand"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the figure or wording in the ridership briefing, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "latest|recent|new|current|updated",
+                  "counter|boarding|fiscal year|counts?"
+                ],
+                [
+                  "survey|measure|count|estimate",
+                  "distinct|unique|per rider|per person"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "48[,]?300|all.days|seven.day",
+                  "off|far|differ|higher|lower",
+                  "replace|revis|chang|lower|higher"
+                ],
+                [
+                  "distinct|unique|per person|per rider",
+                  "fewer|lower|below|reduce|cut|reword|clarif|change .*word"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "Update line 4 provides the fiscal 2019 all-days counter average, and line 3 separates weekday boarding counts from distinct people. A later count can change the number; a distinct-rider survey can change the interpretation.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What comparable daily ridership figure should the council use for this line? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "all_days_figure",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b48[,]?300\\b",
+                  "boarding|entr(?:ies|y)|(?:train|passenger) trips",
+                  "all.days|all (?:seven|7) days|seven.day|7.day|weekend|across the week|per calendar day"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the original daily count was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_interpretation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "62[,]?000|sixty.two thousand",
+                  "all.days|seven.day|weekend|unique|distinct|people|riders"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "weekday",
+                  "boarding|entr(?:ies|y)|(?:train|passenger) trips",
+                  "61[,]?800|62[,]?000|round|press release"
+                ],
+                [
+                  "no (?:count|data|estimate)|not (?:unique|distinct)|counts? .*rather than|multiple",
+                  "unique|distinct|people|per rider|per person"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for using the count in a current ridership briefing?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "2019|old data|outdat|not current|pre.pandemic"
+                ],
+                [
+                  "no (?:count|measure|data)|not |rather than|multiple",
+                  "distinct|unique|people|riders"
+                ],
+                [
+                  "96\\s*%|uncovered trips|matched trips|imput|expand"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the figure or wording in the ridership briefing, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "latest|recent|new|current|updated",
+                  "counter|boarding|fiscal year|counts?"
+                ],
+                [
+                  "survey|measure|count|estimate",
+                  "distinct|unique|per rider|per person"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "48[,]?300|all.days|seven.day",
+                  "off|far|differ|higher|lower",
+                  "replace|revis|chang|lower|higher"
+                ],
+                [
+                  "distinct|unique|per person|per rider",
+                  "fewer|lower|below|reduce|cut|reword|clarif|change .*word"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

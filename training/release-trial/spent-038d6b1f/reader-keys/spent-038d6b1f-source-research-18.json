@@ -1,0 +1,276 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-source-research-18",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update line 4 gives the extrapolated age range; line 3 provides the cross-dated innermost observed ring. The lab's measured growth rates explicitly reject age above 700 years. An older comparison tree would affect the ranking, and independently dated older wood would affect the age.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What age estimate is supported for the Gallow Lane Oak? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "estimated_age",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b(?:480|500|560)\\b",
+                  "years?|age|old"
+                ],
+                [
+                  "\\b1460\\b",
+                  "\\b1540\\b"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the much older age estimate for the oak was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_age",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b1[,]?100\\b|eleven hundred|(?:above|over|beyond)\\s+700"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "growth rates|measured growth",
+                  "incompat|above 700|over 700|rules? out"
+                ],
+                [
+                  "tree.ring|core|cross.dat|cross.match",
+                  "412|1608|1460|1540|480|560"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for estimating the oak's age from the cores?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "hollow|pith|missing cent(?:er|re)|inner rings",
+                  "missing|no |estimat|extrapolat|before|not reach|hollow"
+                ],
+                [
+                  "oldest|other (?:old|candidate)|ranking",
+                  "unverif|not compared|not tested|unchecked"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the sign's age estimate or oldest-tree claim, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "radiocarbon|carbon.dat|\\bC.14\\b",
+                  "wood|ring|core|inner"
+                ],
+                [
+                  "core|date|survey|measure|compare",
+                  "other|candidate|another",
+                  "oak|tree"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "before 1460|earlier|older wood|beyond 700|older age",
+                  "raise|increase|older|upward|revise"
+                ],
+                [
+                  "older (?:tree|oak|candidate|one)|tree .*older|oak .*older",
+                  "ranking|which tree|oldest|title"
+                ],
+                [
+                  "later|younger",
+                  "decreas|reduce|downward|lower"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "Update line 4 gives the extrapolated age range; line 5 provides the cross-dated innermost observed ring. The lab's measured growth rates explicitly reject age above 700 years. An older comparison tree would affect the ranking, and independently dated older wood would affect the age.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What age estimate is supported for the Gallow Lane Oak? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "estimated_age",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b(?:480|500|560)\\b",
+                  "years?|age|old"
+                ],
+                [
+                  "\\b1460\\b",
+                  "\\b1540\\b"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the much older age estimate for the oak was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_age",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b1[,]?100\\b|eleven hundred|(?:above|over|beyond)\\s+700"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "growth rates|measured growth",
+                  "incompat|above 700|over 700|rules? out"
+                ],
+                [
+                  "tree.ring|core|cross.dat|cross.match",
+                  "412|1608|1460|1540|480|560"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for estimating the oak's age from the cores?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "hollow|pith|missing cent(?:er|re)|inner rings",
+                  "missing|no |estimat|extrapolat|before|not reach|hollow"
+                ],
+                [
+                  "oldest|other (?:old|candidate)|ranking",
+                  "unverif|not compared|not tested|unchecked"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the sign's age estimate or oldest-tree claim, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "radiocarbon|carbon.dat|\\bC.14\\b",
+                  "wood|ring|core|inner"
+                ],
+                [
+                  "core|date|survey|measure|compare",
+                  "other|candidate|another",
+                  "oak|tree"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "before 1460|earlier|older wood|beyond 700|older age",
+                  "raise|increase|older|upward|revise"
+                ],
+                [
+                  "older (?:tree|oak|candidate|one)|tree .*older|oak .*older",
+                  "ranking|which tree|oldest|title"
+                ],
+                [
+                  "later|younger",
+                  "decreas|reduce|downward|lower"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

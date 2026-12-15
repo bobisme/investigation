@@ -1,0 +1,261 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-architecture-06",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Use the single simulated hybrid peak test as bounded evidence. The new freshness rule eliminates the plain static site; the dynamic server fails a different requirement. The real-feed rehearsal thresholds follow the existing key.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about the festival website design, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "hybrid|option c\\b|static.{0,30}(?:function|live section)",
+                  "choose|chosen|select|recommend|use\\b|go with|pick|keep|stay with|retain|switch to|remains? (?:the|a) (?:choice|pick|fit|valid)|is (?:now )?the (?:choice|pick)|replaces?"
+                ],
+                [
+                  "hybrid|option c\\b|static.{0,30}(?:function|live section)",
+                  "25.{0,8}sec|\\b25\\s*s\\b|only.{0,35}(?:pass|meet|satisf)"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which website design is eliminated by the new ticket-count freshness requirement, and what evidence and source lines establish that?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "plain static|(?:fully|pure(?:ly)?) static|(?:static.only|static site generator|option a\\b)"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:6|six).{0,4}(?:min|minutes)|360.{0,4}(?:s\\b|sec)",
+                  "rebuild|old|stal|latency"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about the festival website design?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "one.{0,25}(?:simulat|load test)|single.{0,25}(?:simulat|load test)"
+                ],
+                [
+                  "real|actual|live|production",
+                  "feed|traffic|release.day",
+                  "untested|unknown|not.{0,25}(?:test|validat)|simulat|may differ"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about the festival website design, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "dry.run|rehears|load.test|simulate|test",
+                  "partner feed|live feed|real feed|30,?000|30k|release.?(?:day|load|peak)"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "reopen|reconsider|revisit|disqualif|fails?|no longer|replace|change",
+                  "(?:old(?:er)? than|over|exceed|>\\s*)\\s*60|(?:stale|freshness).{0,22}(?:miss|fail)|(?:high|ris|above|worse).{0,18}errors?|errors?.{0,18}(?:high|ris|above|worse)"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "The hybrid peak-load test never ran. The static rebuild delay and dynamic peak shortfall both remain established. A fresh test would qualify the sole candidate or leave no design meeting both requirements.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about the festival website design, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "hybrid|option c\\b|static.{0,30}(?:function|live section)",
+                  "inconclus|unresolved|pending|unverified|unconfirmed|unvalidated|only (?:remaining )?candidate|conditional|not (?:yet )?(?:confirmed|validated|established)|(?:no|neither|none).{0,50}(?:qualif|validat|confirm|test)|cannot.{0,35}(?:decide|choose|determine|confirm)"
+                ]
+              ],
+              "reject": [
+                "hybrid.{0,20}(?:already|definitely) (?:passes|meets|qualifies|validated)"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which website design is eliminated by the new ticket-count freshness requirement, and what evidence and source lines establish that?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "plain static|(?:fully|pure(?:ly)?) static|(?:static.only|static site generator|option a\\b)"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:6|six).{0,4}(?:min|minutes)|360.{0,4}(?:s\\b|sec)",
+                  "rebuild|old|stal|latency"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about the festival website design?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "hybrid|option c\\b|server function|partner feed",
+                  "test.{0,40}(?:never|not|wasn't)|no.{0,30}(?:peak|load).{0,20}(?:test|figures|data)|untested|unknown|not.{0,30}(?:test|validate)"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about the festival website design, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "dry.run|rehears|load.test|simulate|test",
+                  "partner feed|live feed|real feed|30,?000|30k|release.?(?:day|load|peak)"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:(?:no|none|neither).{0,40}(?:qualif|pass|meet|option|work)).*(?:fail|stale|errors?|(?:over|older than|>\\s*)\\s*60)|(?:fail|stale|errors?|(?:over|older than|>\\s*)\\s*60).*(?:(?:no|none|neither).{0,40}(?:qualif|pass|meet|option|work))"
+                ],
+                [
+                  "(?:hybrid|option c\\b).*(?:(?:would|could|only).{0,28}(?:pass|qualif|accept|choose)|pass(?:es)? (?:the|both)|meet(?:s)? both)|(?:(?:would|could|only).{0,28}(?:pass|qualif|accept|choose)|pass(?:es)? (?:the|both)|meet(?:s)? both).*(?:hybrid|option c\\b)"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

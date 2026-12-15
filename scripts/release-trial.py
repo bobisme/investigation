@@ -4,6 +4,7 @@
   plan      freeze the binary, inputs, budgets, prompts, backend and a seeded, counterbalanced schedule
   run       run planned assignments; every run writes transcripts, an answer, workspace snapshots,
             a call log and a cost record
+  read-trace run the independently randomized readers for report-traceability plans
   grade     blind and grade answers, grade task mechanics, reconcile, then freeze every record
   verify    check that a frozen trial is unchanged
   dry-run   plan, run and grade the development dry-run set with the offline stub participant
@@ -76,6 +77,7 @@ FIXTURE = runpy.run_path(str(ROOT / "scripts/check-fixture-families.py"))
 TT = runpy.run_path(str(ROOT / "scripts/trial-tasks.py"))
 FINISH_GRADER = runpy.run_path(str(ROOT / "scripts/grade-finish-report.py"))
 TT810 = runpy.run_path(str(ROOT / "scripts/trial-tasks-8-10.py"))
+TRACE = runpy.run_path(str(ROOT / "scripts/trace_runner.py"))
 TRIAL_TASK_NUMBERS = ("5", "6", "7", "8", "9", "10")
 TRIAL_TASK_ROOTS = ("source_root", "key_root")
 
@@ -1037,10 +1039,21 @@ class Stub:
         results = [message["content"] for message in messages if message.get("role") == "tool"]
         step = sum(message.get("role") == "assistant" for message in messages)
         listing = json.loads(results[0]).get("output", "") if results else None
-        commands = self.plan(prompt, listing)
+        if "submit_reader_answers" in names:
+            commands = ["ls -la /work", "head -n 12 /work/report.md /work/source.txt"]
+        elif "report.ready" in prompt:
+            commands = ["printf '%s\\n' '# Report' 'The source contains the recorded evidence.' > report.md; "
+                        "touch report.ready"]
+        else:
+            commands = self.plan(prompt, listing)
         if step < len(commands) and "shell" in names:
             reply = {"role": "assistant", "content": "", "tool_calls": [
                 {"function": {"name": "shell", "arguments": {"command": commands[step]}}}]}
+        elif "submit_reader_answers" in names:
+            fields = {key: {"text": "Offline plumbing answer.", "citations": [], "not_applicable": False}
+                      for key in TRACE["READER_FIELDS"]}
+            reply = {"role": "assistant", "content": "", "tool_calls": [
+                {"function": {"name": "submit_reader_answers", "arguments": fields}}]}
         elif "submit_answer" in names:
             reply = {"role": "assistant", "content": "", "tool_calls": [
                 {"function": {"name": "submit_answer", "arguments": self.answer(results)}}]}
@@ -1425,9 +1438,10 @@ class Sandbox:
     and a bridged CLI call's second sandbox mounts the same directory, so the CLI reads what the
     participant wrote there (bn-1us6). Without `tmp` it is a tmpfs that lasts one shell call."""
 
-    def __init__(self, mode, work, tools_dir, tool, binary=None, bridge_dir=None, tmp=None):
+    def __init__(self, mode, work, tools_dir, tool, binary=None, bridge_dir=None, tmp=None, read_only=False):
         self.mode, self.work, self.tools_dir, self.tool = mode, Path(work), Path(tools_dir), tool
         self.binary, self.bridge_dir, self.tmp = binary, bridge_dir, tmp
+        self.read_only = read_only
         # The current phase's declarations to the CLI (bn-30jn, PHASE_IDENTITY): AGENT and
         # INVESTIGATION_SESSION, or nothing.
         self.declared = {}
@@ -1436,7 +1450,7 @@ class Sandbox:
         tmp = ["--bind", str(self.tmp), "/tmp"] if self.tmp is not None else ["--tmpfs", "/tmp"]
         argv = ["--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib",
                 "--symlink", "usr/lib64", "/lib64", "--dev", "/dev", "--proc", "/proc", *tmp,
-                "--dir", "/tools", "--bind", str(self.work), "/work"]
+                "--dir", "/tools", "--ro-bind" if self.read_only else "--bind", str(self.work), "/work"]
         for name in DOCUMENTS:
             path = self.work / name
             if path.is_file() and not path.is_symlink():
@@ -1545,7 +1559,7 @@ def nudge_text(spec, tool_limit):
     if not tool_limit:
         parts.append("Continue with the shell tool.")
     if spec["answer"]:
-        parts.append("When you are done, call submit_answer with the four fields.")
+        parts.append(spec.get("submit_instruction", "When you are done, call submit_answer with the four fields."))
     if spec.get("end_marker"):
         parts.append(f"When your work is finished, create the empty file {spec['end_marker']}.")
     return " ".join(parts)
@@ -1562,7 +1576,10 @@ def session(run, phase, spec):
         return budget["seconds"] - (time.monotonic() - started)
 
     work = run.work
-    messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": spec["prompt"]}]
+    messages = [{"role": "system", "content": spec.get("system", SYSTEM)},
+                {"role": "user", "content": spec["prompt"]}]
+    submit = spec.get("submit", SUBMIT)
+    submit_name = submit["function"]["name"]
     session_id = str(uuid.uuid4())
     declared = run.declare(spec["role"], session_id)
     counters = Counter({key: 0 for key in ("input_tokens", "output_tokens", "cached_input_tokens_reported",
@@ -1596,7 +1613,7 @@ def session(run, phase, spec):
             if tool_limit and not spec["answer"]:
                 status = "budget_exhausted"
                 break
-            tools = ([] if tool_limit else [SHELL_TOOL]) + ([SUBMIT] if spec["answer"] else [])
+            tools = ([] if tool_limit else [SHELL_TOOL]) + ([submit] if spec["answer"] else [])
             turn += 1
             allowance = budget["output_tokens"] - counters["output_tokens"]
             cap = run.trial.plan.get("per_reply_output_cap", PILOT_PER_REPLY_OUTPUT_CAP)
@@ -1633,7 +1650,7 @@ def session(run, phase, spec):
             calls = reply.get("tool_calls") or []
             if not calls:
                 if spec["answer"]:
-                    answer = RUNNER["answer_fields"](reply.get("content", "") or "")
+                    answer = spec.get("returned", RUNNER["answer_fields"])(reply.get("content", "") or "")
                 if (answer is None and counters["nudges"] < NUDGES and response.get("done_reason") != "length"
                         and not (spec.get("end_marker") and RUNNER["checkpoint_marker"](work, spec["end_marker"]))):
                     # A text-only turn ends the session; the participant gets one nudge first (bn-1us6),
@@ -1654,14 +1671,14 @@ def session(run, phase, spec):
                         arguments = json.loads(arguments)
                     except ValueError:
                         arguments = {}
-                if function.get("name") == "submit_answer" and spec["answer"]:
-                    answer = RUNNER["validate_answer"](arguments)
+                if function.get("name") == submit_name and spec["answer"]:
+                    answer = spec.get("submitted", RUNNER["validate_answer"])(arguments)
                     if answer is not None:
                         record("submitted", answer=answer)
                         status, interruption = "completed", "submitted"
                         break
-                    messages.append({"role": "tool", "tool_name": "submit_answer",
-                                     "content": "Supply the four nonempty string fields."})
+                    messages.append({"role": "tool", "tool_name": submit_name,
+                                     "content": spec.get("submit_instruction", "Supply the four nonempty string fields.")})
                     continue
                 if counters["shell_calls"] >= budget["tool_calls"]:
                     messages.append({"role": "tool", "tool_name": "shell",
@@ -1745,10 +1762,10 @@ class Run:
     """One planned assignment: runs/<id>/ with work/ (mounted as /work), evaluator/ (never
     mounted), transcripts, snapshots, the call log and run.json."""
 
-    def __init__(self, trial, assignment, attempts=()):
+    def __init__(self, trial, assignment, attempts=(), directory=None):
         self.trial, self.assignment = trial, assignment
         self.attempts = list(attempts)
-        self.dir = trial.dir / "runs" / assignment["id"]
+        self.dir = directory if directory is not None else trial.dir / "runs" / assignment["id"]
         self.work = self.dir / "work"
         self.evaluator = self.dir / "evaluator"
         self.backend = trial.backend
@@ -2178,6 +2195,22 @@ def make_plan(args):
     output = Path(args.output).resolve()
     refuse_development_environment(args.split)
     budget_name, budget_set = budget_set_of(args.split, getattr(args, "budget_set", None))
+    trace_enabled = getattr(args, "report_traceability", False)
+    reader_model = getattr(args, "reader_model", None)
+    if reader_model and not trace_enabled:
+        raise HarnessError("--reader-model requires --report-traceability")
+    if trace_enabled:
+        if (args.split != "development" or getattr(args, "dev_set", None) != SPENT_DIAGNOSTICS
+                or getattr(args, "include_reserve", False) or args.opened):
+            raise HarnessError("report traceability uses the spent development set with its reserve excluded")
+        if args.backend not in ("command", "stub") or budget_name != DEVELOPMENT_BUDGET_SET:
+            raise HarnessError("report traceability needs ceilings-2026-11-30 and the hosted command backend "
+                               "(or the offline stub for plumbing)")
+        if args.backend == "command" and set(args.model) != set(TRACE["PILOT_MODELS"]):
+            raise HarnessError("hosted report traceability needs haiku and gpt-6-luna")
+        reader_model = reader_model or ("haiku" if "haiku" in args.model else args.model[0])
+        if reader_model not in args.model:
+            raise HarnessError("the traceability reader model must be among the planned models")
     if args.split == "sealed":
         if output.is_relative_to(ROOT):
             raise HarnessError("a sealed trial directory must be outside the repository")
@@ -2228,6 +2261,33 @@ def make_plan(args):
         raise HarnessError("the sealed trial needs the bubblewrap sandbox and the syscall trace")
     if trace == "strace" and mode != "bwrap":
         raise HarnessError("the trace meters the bubblewrap sandbox only")
+    subset = development_subset(args, case_set)
+    finish = tuple(task for task, flag in (("finish", "finish"), ("finish-solo", "finish_solo"))
+                   if getattr(args, flag, False))
+    if finish and args.split != "development":
+        raise HarnessError("--finish and --finish-solo plan the finishing tasks on the development split only")
+    unit_list = units(case_set, args.secondary, finish)
+    if subset is not None:
+        unit_list = apply_subset(unit_list, subset)
+    assignments = schedule(unit_list, args.model, args.seed)
+    trace_policy = None
+    extra_inputs = {}
+    if trace_enabled:
+        if mode != "bwrap":
+            raise HarnessError("report traceability requires bubblewrap for report and reader isolation")
+        if any(a["task_type"] != "family" or not a["primary"] for a in assignments):
+            raise HarnessError("report traceability requires primary family assignments only "
+                               "(use --families-only --subset-task-type family)")
+        if any(count != len(ARMS) for count in Counter(a["block"] for a in assignments).values()):
+            raise HarnessError("report traceability requires paired arms in each block")
+        try:
+            trace_policy = TRACE["plan_policy"](assignments, case_set, args.seed, reader_model, budget_set["budgets"],
+                                                DOCUMENTS)
+        except (OSError, KeyError, TypeError, ValueError) as error:
+            raise HarnessError(f"cannot freeze reader rubrics: {error}") from error
+        extra_inputs = {relative(path): sha_file(path) for path in TRACE["inputs"]()}
+        for entry in trace_policy["keys"].values():
+            extra_inputs[entry["reader_key_path"]] = entry["reader_key_sha256"]
     output.mkdir(mode=0o700)
     frozen = output / "frozen"
     frozen.mkdir()
@@ -2251,6 +2311,10 @@ def make_plan(args):
             inside = [path for path in files if Path(path).is_relative_to(ROOT)]
             if inside:
                 raise HarnessError("the adapter must live outside the repository")
+        if trace_enabled:
+            trace_description = make_backend(backend_config).describe(args.model)
+            if not str(trace_description.get("version", "")).startswith("adapter 4e "):
+                raise HarnessError("hosted report traceability requires adapter 4e")
         conformance = adapter_conformance(backend_config["argv"], args.model)
         if conformance["failed"]:
             raise HarnessError("the adapter fails the conformance checks: "
@@ -2270,15 +2334,6 @@ def make_plan(args):
         page = subprocess.run([str(binary), "docs", "agents"], capture_output=True, text=True, check=True,
                               env={"PATH": "/usr/bin", "LC_ALL": "C.UTF-8"}).stdout
         secondary[name] = {"description": SECONDARY[name], "page": page, "page_sha256": sha_bytes(page.encode())}
-    subset = development_subset(args, case_set)
-    finish = tuple(task for task, flag in (("finish", "finish"), ("finish-solo", "finish_solo"))
-                   if getattr(args, flag, False))
-    if finish and args.split != "development":
-        raise HarnessError("--finish and --finish-solo plan the finishing tasks on the development split only")
-    unit_list = units(case_set, list(secondary), finish)
-    if subset is not None:
-        unit_list = apply_subset(unit_list, subset)
-    assignments = schedule(unit_list, args.model, args.seed)
     counts = Counter((item["task_type"], item["arm"]) for item in assignments)
     family_assignments = sum(item["task_type"] == "family" and item["primary"] for item in assignments)
     if args.split == "sealed":
@@ -2295,7 +2350,7 @@ def make_plan(args):
         "repository_head": git_head(),
         "binary": {"path": "frozen/investigation", "sha256": sha_file(binary), "commit": args.binary_commit,
                    "source": str(Path(args.bin).resolve())},
-        "inputs": harness_inputs(case_set),
+        "inputs": {**harness_inputs(case_set), **extra_inputs},
         "case_set": {"manifest": relative(case_set.manifest_path), "registry": relative(REGISTRY),
                      "opened": str(Path(args.opened).resolve()) if args.opened else None,
                      "keys": {family: entry["key_sha256"] for family, entry in sorted(case_set.entries.items())},
@@ -2333,6 +2388,9 @@ def make_plan(args):
                    "by_task_and_arm": {f"{task}/{arm}": count for (task, arm), count in sorted(counts.items())}},
         "assignments": assignments,
     }
+    if trace_policy is not None:
+        plan["traceability"] = trace_policy
+        plan["purpose"] += "; development report traceability"
     if family_set is not None:
         # Only a later-set plan records these, so a first-set or development plan is unchanged.
         plan["case_set"].update(family_set=family_set, diagnostics=diagnostics)
@@ -2375,6 +2433,12 @@ class Trial:
         self.backend = make_backend(self.plan["backend"], backend_command) if backend else None
         self.key_digests = self.case_set.key_digests()
         self.forbidden = self.case_set.forbidden_paths()
+        if trace := self.plan.get("traceability"):
+            for family, entry in trace["keys"].items():
+                self.key_digests.add(entry["reader_key_sha256"])
+                self.forbidden.append(str(resolve_input(entry["reader_key_path"])))
+                for variant in entry["variants"]:
+                    trace_documents(self, {"family": family, "variant": variant})
 
     def verify_binary(self):
         digest = sha_file(self.binary)
@@ -2402,7 +2466,10 @@ def run_trial(directory, only=(), parallel=1, opened=None, backend_command=None,
         if only and assignment["id"] not in only:
             continue
         run_dir = trial.dir / "runs" / assignment["id"]
-        if (run_dir / "run.json").is_file():
+        run_json = run_dir / "run.json"
+        if run_json.is_file():
+            if trial.plan.get("traceability") and "traceability" not in read_json(run_json):
+                pending.append(assignment)
             continue
         if run_dir.exists():
             aborted = trial.dir / "aborted"
@@ -2431,18 +2498,31 @@ def run_trial(directory, only=(), parallel=1, opened=None, backend_command=None,
 
     def one(assignment, index=None):
         attempts = earlier_attempts(trial, assignment)
+        trace_enabled = bool(trial.plan.get("traceability"))
+        run_json = trial.dir / "runs" / assignment["id"] / "run.json"
         while True:
-            record = Run(trial, assignment, attempts).execute()
-            if not quiet:
-                print(json.dumps({"id": assignment["id"], "task": assignment["task_type"], "status": record["status"],
-                                  **({"rerun": len(attempts)} if attempts else {})}), flush=True)
+            if trace_enabled and run_json.is_file():
+                record = read_json(run_json)
+            else:
+                record = Run(trial, assignment, attempts).execute()
+                if not quiet:
+                    print(json.dumps({"id": assignment["id"], "task": assignment["task_type"],
+                                      "status": record["status"],
+                                      **({"rerun": len(attempts)} if attempts else {})}), flush=True)
             if record["status"] not in INFRASTRUCTURE_STATUSES or len(attempts) >= INFRASTRUCTURE_RERUNS:
-                return record
+                break
             # An infrastructure failure (the backend returned no reply) is rerun once, in a fresh run
             # directory; the failed attempt is kept under reruns/ and reported (bn-1us6).
             attempts.append(keep_failed_attempt(trial, assignment, record))
             if before_each and index is not None:
                 gate(index, assignment)
+        if trace_enabled:
+            before_retry = (lambda: gate(index, assignment)) if before_each and index is not None else None
+            record = capture_trace_report(trial, assignment, record, run_json, before_retry)
+            if not quiet:
+                print(json.dumps({"id": assignment["id"], "trace_report": record["traceability"]["report"]["status"]}),
+                      flush=True)
+        return record
 
     if parallel == 1:
         results = []
@@ -2552,6 +2632,197 @@ def keep_failed_attempt(trial, assignment, record):
     return summary
 
 
+
+def trace_documents(trial, assignment):
+    try:
+        return TRACE["verified_documents"](trial.plan["traceability"], trial.case_set, assignment, DOCUMENTS)
+    except (OSError, ValueError) as error:
+        raise HarnessError(str(error)) from error
+
+
+def trace_phase_record(phase, directory, run_dir, budget):
+    phase["transcript"] = (directory / phase["transcript"]).relative_to(run_dir).as_posix()
+    phase["cap_hits"] = TRACE["cap_hits"](phase, budget)
+    return phase
+
+
+def capture_trace_report(trial, assignment, record, run_json, before_retry=None):
+    """Keep the original task and costs separate, including when a report phase is interrupted."""
+    if record["plan_sha256"] != trial.plan_sha256:
+        raise HarnessError(f"{run_json} belongs to another plan")
+    if "traceability" in record:
+        return record
+    policy = trial.plan["traceability"]
+    outcome = TRACE["skeleton"](policy, assignment, trial.plan_sha256)
+    run_dir = run_json.parent
+    root = run_dir / "traceability"
+    record["traceability"] = outcome
+    if record["status"] in (*INFRASTRUCTURE_STATUSES, "harness_error", "harness_refused"):
+        outcome["report"]["reason"] = record["status"]
+        outcome["reader"] = TRACE["unavailable_reader"]("unavailable")
+        TRACE["update_record"](run_json, record)
+        return record
+    answer_path = run_dir / record["answer"]
+    outcome["answer_sha256"] = sha_file(answer_path)
+    documents = trace_documents(trial, assignment)
+    budget = policy["report_budget"]
+    family, variant = assignment["family"], assignment["variant"]
+    prompt = TRACE["report_prompt"](policy, trial.case_set.objective(family, variant), read_json(answer_path))
+
+    def report_attempt(directory):
+        run = Run(trial, assignment, directory=directory)
+        shutil.copytree(run_dir / "work", run.work, symlinks=True)
+        run.evaluator.mkdir(mode=0o700)
+        for name in ("report.md", "report.ready"):
+            staged = run.work / name
+            if staged.is_symlink() or staged.exists():
+                staged.rename(directory / f"preexisting-{name}")
+        run.install_tool(assignment["arm"])
+        try:
+            isolation = run.isolation()
+            phase, _ = session(run, "report", {"role": "report", "prompt": prompt, "answer": False,
+                                              "end_marker": "report.ready", "budget": budget})
+        finally:
+            if run.bridge is not None:
+                run.bridge.close()
+        return {**trace_phase_record(phase, directory, run_dir, budget), "isolation": isolation,
+                "work": run.work.relative_to(run_dir).as_posix(),
+                "bridge_errors": run.bridge.server.errors if run.bridge is not None else []}
+
+    attempts = TRACE["phase_attempts"](root, "report", INFRASTRUCTURE_RERUNS + 1, report_attempt, before_retry)
+    final = attempts[-1]
+    outcome["report_phase"] = {**final, "attempts": attempts}
+    if final["status"] in INFRASTRUCTURE_STATUSES:
+        outcome["report"]["reason"] = "report phase infrastructure failure"
+        outcome["reader"] = TRACE["unavailable_reader"]("unavailable")
+        outcome["errors"].append("report infrastructure failure after retry")
+    else:
+        work = run_dir / final["work"]
+        data, reason = TRACE["read_report"](work / "report.md")
+        report, _ = TRACE["context"]()
+        aliases = report["source_aliases"](work, documents) if data else {}
+        outcome.update(report["grade_report"](data, documents, aliases, trial.case_set.key(family), variant))
+        if reason:
+            outcome["report"]["reason"] = reason
+        if data is not None:
+            original = root / "report.md"
+            original.write_bytes(data)
+            outcome["report"]["path"] = original.relative_to(run_dir).as_posix()
+        if outcome["report"]["status"] == "ok":
+            blinded, outcome["blinding"] = report["blind_report"](data, documents, aliases)
+            if blinded is None:
+                outcome["reader"] = TRACE["unavailable_reader"]("blind_failed")
+            else:
+                path = root / "blinded-report.md"
+                path.write_bytes(blinded)
+                outcome["blinding"]["path"] = path.relative_to(run_dir).as_posix()
+        else:
+            outcome["reader"] = TRACE["unavailable_reader"]("missing_report", 0)
+    if sha_file(answer_path) != outcome["answer_sha256"]:
+        raise HarnessError(f"the original answer changed during the report phase for {assignment['id']}")
+    TRACE["update_record"](run_json, record)
+    return record
+
+
+def require_trace_reports(trial, records):
+    unfinished = [a["id"] for a in trial.plan["assignments"]
+                  if "traceability" not in records.get(a["id"], {})]
+    if unfinished:
+        raise HarnessError(f"finish run before proceeding ({len(unfinished)} report assignments pending)")
+
+
+def read_trace_trial(directory, backend_command=None, before_each=None, quiet=False):
+    """Run only readers, in the order and with the model selected before participants began."""
+    trial = Trial(directory, backend_command=backend_command)
+    if not (policy := trial.plan.get("traceability")):
+        raise HarnessError("the plan does not include report traceability")
+    order = policy["reader_order"]
+    planned = {a["id"]: a for a in trial.plan["assignments"]}
+    paths = {key: trial.dir / "runs" / key / "run.json" for key in order}
+    records = {key: read_json(path) for key, path in paths.items() if path.is_file()}
+    require_trace_reports(trial, records)
+    _, reader = TRACE["context"]()
+    pending = [key for key in order if records[key]["traceability"]["reader"] is None]
+
+    def gate(key):
+        if not before_each:
+            return
+        try:
+            result = subprocess.run(before_each, env=dict(os.environ, RELEASE_TRIAL_NEXT=key), timeout=600,
+                                    check=False).returncode
+        except (OSError, subprocess.TimeoutExpired) as error:
+            result = f"{type(error).__name__}: {error}"
+        if result != 0:
+            trial.deviation("reader_stopped_before_attempt", assignment=key, before_each=before_each, exit=result)
+            raise StoppedBeforeAssignment(f"--before-each exited {result} before a reader attempt for {key}")
+
+    for key in pending:
+        assignment = planned[key]
+        record = records[key]
+        if record["plan_sha256"] != trial.plan_sha256:
+            raise HarnessError(f"{paths[key]} belongs to another plan")
+        gate(key)
+        run_dir = paths[key].parent
+        outcome = record["traceability"]
+        answer_path = run_dir / record["answer"]
+        if sha_file(answer_path) != outcome["answer_sha256"]:
+            raise HarnessError(f"the original answer changed before the reader phase for {key}")
+        blinded = (run_dir / outcome["blinding"]["path"]).read_bytes()
+        if sha_bytes(blinded) != outcome["blinding"]["sha256"]:
+            raise HarnessError(f"the blinded report changed for {key}")
+        documents = trace_documents(trial, assignment)
+        try:
+            rubric, prompt = TRACE["verified_rubric"](policy, assignment, reader)
+        except (OSError, KeyError, TypeError, ValueError) as error:
+            raise HarnessError(f"cannot read frozen reader rubric for {key}: {error}") from error
+        model = policy["reader_model"]
+        budget = policy["reader_budget"]
+
+        def reader_attempt(directory):
+            run = Run(trial, {"model": model, "block_seed": policy["reader_inference_seeds"][key]},
+                      directory=directory)
+            run.trace = False
+            with tempfile.TemporaryDirectory(prefix="release-trial-reader-") as work:
+                run.work = Path(work)
+                for name, data in {**documents, "report.md": blinded}.items():
+                    (run.work / name).write_bytes(data)
+                    (run.work / name).chmod(0o444)
+                run.sandbox = Sandbox("bwrap", run.work, directory, None, read_only=True)
+                isolation = run.sandbox.probe(trial.forbidden + [str(trial.dir), str(run_dir), "/tools/investigation"])
+                probe = run.sandbox.run(
+                    'test -r /work/report.md && ! command -v investigation && '
+                    '! touch /work/.write-probe 2>/dev/null && readlink /proc/self/ns/net', 10)
+                isolation["read_only_inputs"] = probe["exit"] == 0 and bool(re.fullmatch(
+                    r"net:\[\d+\]\n?", probe["output"]))
+                if not isolation["pass"] or not isolation["read_only_inputs"]:
+                    raise HarnessError(f"reader isolation failed for {key}: {isolation}")
+                phase, answer = session(run, "reader", {
+                    "role": "reader", "prompt": prompt, "system": policy["reader_system"], "budget": budget,
+                    "answer": True, "submit": TRACE["READER_SUBMIT"], "submitted": TRACE["submitted_object"],
+                    "returned": TRACE["returned_object"],
+                    "submit_instruction": "Call submit_reader_answers with the four question objects.",
+                })
+            return {**trace_phase_record(phase, directory, run_dir, budget), "answer": answer, "isolation": isolation}
+
+        attempts = TRACE["phase_attempts"](run_dir / "traceability", "reader", INFRASTRUCTURE_RERUNS + 1,
+                                          reader_attempt, lambda: gate(key))
+        final = attempts[-1]
+        grade = reader["grade_reader"](rubric, final["answer"])
+        outcome["reader"] = {**grade, "status": final["status"], "model": model,
+                             "identifier": trial.plan["backend"]["description"]["models"][model],
+                             "effort": TRACE["effort"](final), "attempts": attempts,
+                             "isolation": final["isolation"], "transcript": final["transcript"],
+                             "session_id": final["session_id"], "prompt_sha256": final["prompt_sha256"]}
+        if final["status"] in INFRASTRUCTURE_STATUSES:
+            outcome["reader"]["score"] = None
+            outcome["errors"].append("reader infrastructure failure after retry")
+        TRACE["update_record"](paths[key], record)
+        if not quiet:
+            print(json.dumps({"id": key, "trace_reader": final["status"], "score": outcome["reader"]["score"]}),
+                  flush=True)
+    return [records[key]["traceability"]["reader"] for key in order]
+
+
 # --- Grading -------------------------------------------------------------------------------------
 
 
@@ -2648,7 +2919,6 @@ def read_calls(path):
 def grade_trial(directory, opened=None, seed=8103):
     trial = Trial(directory, opened, None, backend=False)
     grades = trial.dir / "grades"
-    grades.mkdir()
     planned = {assignment["id"]: assignment for assignment in trial.plan["assignments"]}
     records = {}
     for run_dir in counted_runs(trial.dir).values():
@@ -2657,7 +2927,17 @@ def grade_trial(directory, opened=None, seed=8103):
         if record["plan_sha256"] != trial.plan_sha256:
             raise HarnessError(f"{run_json} belongs to another plan")
         records[record["assignment"]["id"]] = record
+    if trial.plan.get("traceability"):
+        require_trace_reports(trial, records)
+        waiting = [key for key, record in records.items() if record["traceability"]["reader"] is None]
+        if waiting:
+            raise HarnessError(f"run read-trace before grading ({len(waiting)} readers pending)")
+    grades.mkdir()
     sessions = Counter(phase["session_id"] for record in records.values() for phase in record["phases"].values())
+    for record in records.values():
+        if trace := record.get("traceability"):
+            for phase in ("report_phase", "reader"):
+                sessions.update(item["session_id"] for item in (trace.get(phase) or {}).get("attempts", []))
     reused = sorted(session_id for session_id, count in sessions.items() if count > 1)
     rows, mapping, keys = [], {}, {}
     scratch = Path(tempfile.mkdtemp(prefix="release-trial-grading-"))
@@ -2712,6 +2992,7 @@ def grade_trial(directory, opened=None, seed=8103):
             "cost_total": record["cost"]["total"] if record else None,
             "rerun": bool(record and record.get("rerun")),
             "infrastructure_failure": bool(record and record.get("infrastructure_failure")),
+            **({"traceability": record["traceability"]} if record and "traceability" in record else {}),
         })
     write_new(grades / "graded-runs.json", graded)
     label = {**exploratory_label(trial.plan), **family_set_label(trial.plan)}
@@ -4010,6 +4291,9 @@ def main():
     plan.add_argument("--exploratory", metavar="REASON",
                       help="mark the plan exploratory, with this reason: it may use one model on the sealed split, "
                            "and it is never gate evidence")
+    plan.add_argument("--report-traceability", action="store_true",
+                      help="add separate report and blinded reader phases to paired spent family assignments")
+    plan.add_argument("--reader-model", help="fixed hosted reader model (default: haiku)")
     run = commands.add_parser("run", help="run planned assignments that have no record yet")
     run.add_argument("trial")
     run.add_argument("--only", action="append", default=[])
@@ -4019,6 +4303,10 @@ def main():
     run.add_argument("--before-each", metavar="COMMAND",
                      help="run before each assignment (RELEASE_TRIAL_NEXT names it); a non-zero exit stops the run "
                           "before that assignment starts, e.g. the adapter's --check-login 30")
+    reader = commands.add_parser("read-trace", help="run the frozen independent reader schedule")
+    reader.add_argument("trial")
+    reader.add_argument("--backend-command", help="the same adapter at another path; its digest must match")
+    reader.add_argument("--before-each", metavar="COMMAND", help="gate each reader attempt before its hosted session")
     grade = commands.add_parser("grade", help="blind, grade, reconcile and freeze")
     grade.add_argument("trial")
     grade.add_argument("--opened")
@@ -4051,6 +4339,13 @@ def main():
             try:
                 run_trial(args.trial, set(args.only), args.parallel, args.opened, args.backend_command,
                           before_each=shlex.split(args.before_each) if args.before_each else None)
+            except StoppedBeforeAssignment as stop:
+                print(f"release-trial: {stop}", file=sys.stderr)
+                sys.exit(3)
+        elif args.command == "read-trace":
+            try:
+                read_trace_trial(args.trial, args.backend_command,
+                                 shlex.split(args.before_each) if args.before_each else None)
             except StoppedBeforeAssignment as stop:
                 print(f"release-trial: {stop}", file=sys.stderr)
                 sys.exit(3)

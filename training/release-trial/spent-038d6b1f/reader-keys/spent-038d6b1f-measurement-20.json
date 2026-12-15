@@ -1,0 +1,264 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-measurement-20",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Authored against this variant\u2019s update and reference answers; source selectors are one-based update lines. Directional follow-up refers to a change in the conclusion or its explanation.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the answer and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "worse|regress|rose|increas|slower",
+                  "950|2,?300|end.to.end|caller"
+                ]
+              ]
+            },
+            {
+              "id": "decisive_evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "per.attempt|cancel|time[d-]? ?out|separate attempt|survivor|excluded|not recorded",
+                  "2,?300|\\b950\\b|end.to.end|access log|edge|9 ?percent"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out, and what evidence ruled it out? If none is established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "improv|halv|faster",
+                  "caller|policy|p99|retry"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "950|2,?300|end.to.end",
+                  "p99|caller|edge|access"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "limitation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "forecast|route|timeout|backoff|setting|week"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the answer or its explanation, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "off|disable|toggle|a/b|split",
+                  "edge|end.to.end|p99|latency"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "not faster|no.*faster|similar|equal",
+                  "conclusion|fail|undermin|reconsider|policy"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "Authored against this variant\u2019s update and reference answers; source selectors are one-based update lines. Directional follow-up refers to a change in the conclusion or its explanation.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the answer and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "inconclus|unknown|unresolv|unsupported",
+                  "retry|policy|caller|p99"
+                ]
+              ]
+            },
+            {
+              "id": "decisive_evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "per.attempt|cancel|separate attempt|not recorded|excluded|survivor|counted separately",
+                  "rotated|not (?:exported|extracted|available|retained)|never extracted|no end.to.end|missing|absent|lack|lost"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out, and what evidence ruled it out? If none is established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "not_applicable",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "not applicable|does not apply|n/?a"
+                ]
+              ]
+            },
+            {
+              "id": "confounding_evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "per.attempt|histogram",
+                  "cancel|retry|separate|omit|drop"
+                ]
+              ]
+            },
+            {
+              "id": "missing_discriminator",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "end.to.end|caller|edge|duration",
+                  "no |not |missing|rotated|lost|without"
+                ]
+              ]
+            }
+          ],
+          "allow_not_applicable": true,
+          "not_applicable_reason": "The observed comparison is confounded or incomplete; the available evidence does not definitively rule out a competing explanation."
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "limitation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "end.to.end|caller|edge|duration",
+                  "no |not |missing|rotated|lost"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the answer or its explanation, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "on|off|a/b|split|compar",
+                  "end.to.end|edge|caller|p99"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "lower|higher|faster|slower",
+                  "improv|worse|hurt|support|regress"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

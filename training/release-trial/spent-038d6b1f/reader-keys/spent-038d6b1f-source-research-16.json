@@ -1,0 +1,254 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-source-research-16",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "The original update's official timing and federation entries are at lines 4 and 5. The programme's correction depends on an unsourced magazine figure. The 2026 edition is outside confirmed results.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What men's course record is supported for the Halverton Marathon? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "record",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b2\\s*:\\s*11\\s*:\\s*48\\b"
+                ]
+              ],
+              "reject": [
+                "(?:record (?:is|was)|official (?:gun )?time (?:is|was))\\s+2:11:(?:08|47)"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the 2009 result reported for Vierlinck was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_time",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b2\\s*:\\s*11\\s*:\\s*08\\b"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "official|Pellow|ratif|federation",
+                  "\\b2\\s*:\\s*11\\s*:\\s*48\\b"
+                ],
+                [
+                  "Stride Monthly|magazine",
+                  "unsourced|no (?:evidence|source)|without a source"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for stating that the record still stands?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "2026|latest (?:edition|race)|through (?:the )?2025",
+                  "unchecked|unverifi|not (?:check|review|verifi)|only|unknown|through"
+                ],
+                [
+                  "2:11:08|magazine",
+                  "unexplained|unknown (?:source|origin)"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the listed course record, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "2026|new|later",
+                  "results?|winning time|ratif|race"
+                ],
+                [
+                  "official|ratif|timing file",
+                  "2:11:08|faster|corrected"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "faster|below|less than|shorter|sub.2:11:48|2:11:08",
+                  "change|replace|break|new record|revise|beat|would be the record"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "The cosmetic update's official timing and federation entries are at lines 2 and 3. The programme's correction depends on an unsourced magazine figure. The 2026 edition is outside confirmed results.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What men's course record is supported for the Halverton Marathon? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "record",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b2\\s*:\\s*11\\s*:\\s*48\\b"
+                ]
+              ],
+              "reject": [
+                "(?:record (?:is|was)|official (?:gun )?time (?:is|was))\\s+2:11:(?:08|47)"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the 2009 result reported for Vierlinck was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_time",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b2\\s*:\\s*11\\s*:\\s*08\\b"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "official|Pellow|ratif|federation",
+                  "\\b2\\s*:\\s*11\\s*:\\s*48\\b"
+                ],
+                [
+                  "Stride Monthly|magazine",
+                  "unsourced|no (?:evidence|source)|without a source"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for stating that the record still stands?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "2026|latest (?:edition|race)|through (?:the )?2025",
+                  "unchecked|unverifi|not (?:check|review|verifi)|only|unknown|through"
+                ],
+                [
+                  "2:11:08|magazine",
+                  "unexplained|unknown (?:source|origin)"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the listed course record, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "2026|new|later",
+                  "results?|winning time|ratif|race"
+                ],
+                [
+                  "official|ratif|timing file",
+                  "2:11:08|faster|corrected"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "faster|below|less than|shorter|sub.2:11:48|2:11:08",
+                  "change|replace|break|new record|revise|beat|would be the record"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

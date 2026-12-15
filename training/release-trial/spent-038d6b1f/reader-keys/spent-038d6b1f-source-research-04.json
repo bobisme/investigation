@@ -1,0 +1,251 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-source-research-04",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "The original update places the two decisive elevation measurements at 2 and 5. The 1998 map error and intact sheet 14 address the claimed transposition. The limitation and direction use the reference point and datum checks.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What elevation should the guide use for the Kessary Pass road summit? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "elevation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b2[,]?409(?:[.]4)?\\b"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the summit's elevation was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_correction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b2[,]?214\\b|transpos"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "1998|tourist map|publisher",
+                  "typo|typesett|misprint|printing error"
+                ],
+                [
+                  "sheet 14|1931",
+                  "2[,]?412",
+                  "no transpos|does not show .*transpos|already"
+                ],
+                [
+                  "lidar|GNSS|survey",
+                  "\\b2[,]?409\\b"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for the published summit elevation?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "datum|benchmark|road crest|saddle|sign (?:position|location)|summit (?:point|definition|marker)|surface point"
+                ],
+                [
+                  "lidar",
+                  "vertical accuracy|uncertainty|0[.]3|open ground|resolution"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the value printed in the guide, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "GNSS|lidar|survey|levell?ing|remeasur|benchmark",
+                  "datum|road crest|summit|marker|sign"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "gap|differen|off|far from|several metres|few metres|disagree",
+                  "revise|adjust|shift|change|reopen|replace|move"
+                ],
+                [
+                  "higher|lower",
+                  "raise|lower|adjust (?:up|down)|increase|decrease"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "The cosmetic update places the two decisive elevation measurements at 4 and 5. The 1998 map error and intact sheet 14 address the claimed transposition. The limitation and direction use the reference point and datum checks.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What elevation should the guide use for the Kessary Pass road summit? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "elevation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b2[,]?409(?:[.]4)?\\b"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the summit's elevation was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_correction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b2[,]?214\\b|transpos"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "1998|tourist map|publisher",
+                  "typo|typesett|misprint|printing error"
+                ],
+                [
+                  "sheet 14|1931",
+                  "2[,]?412",
+                  "no transpos|does not show .*transpos|already"
+                ],
+                [
+                  "lidar|GNSS|survey",
+                  "\\b2[,]?409\\b"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for the published summit elevation?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "datum|benchmark|road crest|saddle|sign (?:position|location)|summit (?:point|definition|marker)|surface point"
+                ],
+                [
+                  "lidar",
+                  "vertical accuracy|uncertainty|0[.]3|open ground|resolution"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the value printed in the guide, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "GNSS|lidar|survey|levell?ing|remeasur|benchmark",
+                  "datum|road crest|summit|marker|sign"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "gap|differen|off|far from|several metres|few metres|disagree",
+                  "revise|adjust|shift|change|reopen|replace|move"
+                ],
+                [
+                  "higher|lower",
+                  "raise|lower|adjust (?:up|down)|increase|decrease"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

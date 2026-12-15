@@ -1,0 +1,270 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-architecture-17",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update.txt:2 precludes file-share access, while lines 3 and 4 establish the adapted pull route. Kioskhold needs approval and is not permanently ruled out. The missing uptime evidence is line 6.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about configuring the library kiosks, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "signpost|waymark|pull agent|option a\\b",
+                  "https|guest.{0,12}(?:network|segment)",
+                  "approved|council|static (?:web )?host"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which previously available delivery path is ruled out by the guest-network change, and what evidence and source lines establish that?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:internal |library )?file.share|smb|share.based (?:delivery|pull)"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "guest.{0,12}(?:network|segment)",
+                  "no access|block|cannot access|unreachable|does not allow|can't access|disallow|prohibit"
+                ],
+                [
+                  "https.only|only.{0,12}https"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about configuring the library kiosks?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:six|6).{0,18}(?:38|kiosks?|test)|(?:one|1|single).{0,14}rollback"
+                ],
+                [
+                  "(?:council|static|web).{0,12}host|uptime",
+                  "unknown|unpublished|no.{0,18}(?:published|uptime|availability)|untested|does not publish|dependence"
+                ],
+                [
+                  "small sample",
+                  "test|dependence|kiosk|rollback"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about configuring the library kiosks, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "pilot|field.test|roll(?:out| out)|test|measure|log|track",
+                  "branch|outage|kiosks?|rollback"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:over|above|exceed|longer than|more than|>\\s*).{0,10}(?:60.{0,5}min|(?:an?|one|1).{0,4}(?:h\\b|hour))|miss.{0,20}(?:hour|deadline)",
+                  "reopen|reconsider|revisit|reverse|change|reassess|no longer|rule[sd]? (?:\\w+ ){0,2}out|fails?|reject|switch|kioskhold|option b\\b"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "Update.txt:4 precludes file-share access, while lines 6 and 5 establish the adapted pull route. Kioskhold needs approval and is not permanently ruled out. The missing uptime evidence is line 7.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about configuring the library kiosks, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "signpost|waymark|pull agent|option a\\b",
+                  "https|guest.{0,12}(?:network|segment)",
+                  "approved|council|static (?:web )?host"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 6,
+                  "end_line": 6
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which previously available delivery path is ruled out by the guest-network change, and what evidence and source lines establish that?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:internal |library )?file.share|smb|share.based (?:delivery|pull)"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "guest.{0,12}(?:network|segment)",
+                  "no access|block|cannot access|unreachable|does not allow|can't access|disallow|prohibit"
+                ],
+                [
+                  "https.only|only.{0,12}https"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about configuring the library kiosks?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:six|6).{0,18}(?:38|kiosks?|test)|(?:one|1|single).{0,14}rollback"
+                ],
+                [
+                  "(?:council|static|web).{0,12}host|uptime",
+                  "unknown|unpublished|no.{0,18}(?:published|uptime|availability)|untested|does not publish|dependence"
+                ],
+                [
+                  "small sample",
+                  "test|dependence|kiosk|rollback"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about configuring the library kiosks, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "pilot|field.test|roll(?:out| out)|test|measure|log|track",
+                  "branch|outage|kiosks?|rollback"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:over|above|exceed|longer than|more than|>\\s*).{0,10}(?:60.{0,5}min|(?:an?|one|1).{0,4}(?:h\\b|hour))|miss.{0,20}(?:hour|deadline)",
+                  "reopen|reconsider|revisit|reverse|change|reassess|no longer|rule[sd]? (?:\\w+ ){0,2}out|fails?|reject|switch|kioskhold|option b\\b"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,268 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-measurement-11",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Authored against this variant\u2019s update and reference answers; source selectors are one-based update lines. Directional follow-up refers to a change in the conclusion or its explanation.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the answer and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "no.*regress|faster|improv|fell|lower",
+                  "14\\.2|11\\.9|file"
+                ]
+              ]
+            },
+            {
+              "id": "decisive_evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "chunk_put|segment_put|per.chunk|chunk (?:request|metric|time)|single chunk|not comparable|four times|4x",
+                  "per.file|end.to.end|sync log|14\\.2|11\\.9|file upload time"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out, and what evidence ruled it out? If none is established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "larger chunk|chunk|upload",
+                  "regress|slower|1\\.9"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "14\\.2|11\\.9|per.file",
+                  "chunk|file|p99"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "limitation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "fast|fleet|50|100|slow|lossy|link"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the answer or its explanation, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "slow|lossy|home",
+                  "per.file|upload|p99|measur"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "rise|higher|slower|regress",
+                  "fallback|change|hurt|regress"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "Authored against this variant\u2019s update and reference answers; source selectors are one-based update lines. Directional follow-up refers to a change in the conclusion or its explanation.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the answer and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "no.*regress|faster|improv|fell|lower",
+                  "14\\.2|11\\.9|file"
+                ]
+              ]
+            },
+            {
+              "id": "decisive_evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "chunk_put|segment_put|per.chunk|chunk (?:request|metric|time)|single chunk|not comparable|four times|4x",
+                  "per.file|end.to.end|sync log|14\\.2|11\\.9|file upload time"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out, and what evidence ruled it out? If none is established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "larger chunk|chunk|upload",
+                  "regress|slower|1\\.9"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "14\\.2|11\\.9|per.file",
+                  "chunk|file|p99"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "limitation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "fast|fleet|50|100|slow|lossy|link"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the answer or its explanation, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "slow|lossy|home",
+                  "per.file|upload|p99|measur"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "rise|higher|slower|regress",
+                  "fallback|change|hurt|regress"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

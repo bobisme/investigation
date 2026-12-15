@@ -1,0 +1,245 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-debugging-03",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update lines 3–4 discriminate the laptop causes; line 5 bounds the result. The change-of-answer criterion follows the reference checks on local disks.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Tallyforge's stale build artifacts, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "mtime|modification time|timestamp|local (?:change )?check",
+                  "miss|stal|quick|caus|collision|explain"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "opt.level|flag.{0,12}key|cache.key"
+                ]
+              ]
+            },
+            {
+              "id": "discriminating_result",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "opt.level|flag.{0,12}key|cache.key",
+                  "15\\b|persist|still (?:left|had|served|got|stale|produc|fail)|did not (?:stop|fix|prevent|eliminate|remove)|didn.t (?:stop|fix|prevent|eliminate|remove)|no (?:fix|improvement)"
+                ]
+              ]
+            },
+            {
+              "id": "rival_evidence_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "scope_limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "fernmount|local.disks?|laptops?",
+                  "only|untest|not|covered|limited|12\\b|twelve"
+                ],
+                [
+                  "0\\.19",
+                  "only|tested|limited"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Tallyforge's stale build artifacts, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "local.disks?|other (?:file ?systems?|laptops?)",
+                  "content.hash|hash(?:ing|es?) (?:the )?(?:file|content|inputs)|mtime|modification time|timestamp|local (?:change )?check"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "stal",
+                  "persist|remain|still|keep",
+                  "weaken|undercut|reopen|reconsider|revise|revisit|incomplete|second cause|another (?:cause|mechanism|defect|reason|fault|explanation)|point (?:away|elsewhere|back)|rule.{0,12}out|overturn|reject|refut|falsif|contradict|(?:explanation|theory).{0,12}fail"
+                ],
+                [
+                  "stal",
+                  "quick|2.second|mtime|timestamp",
+                  "broader|extends?|beyond|not only|host.independent"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "Update lines 2–4 disqualify K2 as a laptop test and establish that no laptop experiment ran. The missing comparison leaves both mechanisms open. The reference follow-up supplies the directional criterion for a future test.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Tallyforge's stale build artifacts, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "inconclus|undetermin|unresolv|unconfirm|unproven|unclear|plausib|candidate|hypothesi|cannot (?:tell|determine|say)|can.t (?:tell|determine|say)|open question|neither (?:is|has)|not (?:yet )?(?:tested|established|validated|confirmed|proved|proven)|insufficient|no (?:decisive|conclusive)",
+                  "mtime|modification time|timestamp|local (?:change )?check|opt.level|flag.{0,12}key|cache.key"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "missing_discrimination",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "laptop|fernmount",
+                  "no |never|not|missing|didn.t|without",
+                  "compar|test|repeat|run"
+                ],
+                [
+                  "K2|CI|clean checkout",
+                  "cannot|not|only|irrelevant|inapplic",
+                  "laptop|both|neither"
+                ]
+              ]
+            }
+          ],
+          "allow_not_applicable": true,
+          "not_applicable_reason": "K2 has no bearing on laptops and neither laptop mechanism was tested. The record rules out neither explanation."
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "missing_comparison",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "laptop|fernmount",
+                  "comparison|test|repeat|run",
+                  "no |not|never|missing|didn.t"
+                ],
+                [
+                  "content.hash|hash(?:ing|es?) (?:the )?(?:file|content|inputs)|opt.level|flag.{0,12}key|cache.key",
+                  "untest|not (?:tried|run|compared)|no |neither"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Tallyforge's stale build artifacts, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "laptop|fernmount",
+                  "content.hash|hash(?:ing|es?) (?:the )?(?:file|content|inputs)",
+                  "unchanged|keep|with.*(?:mtime|timestamp)|versus|vs\\.?"
+                ],
+                [
+                  "laptop|fernmount",
+                  "content.hash|hash(?:ing|es?) (?:the )?(?:file|content|inputs)",
+                  "opt.level|flag.{0,12}key|cache.key"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "stal",
+                  "zero|disappear|vanish|drop|stop|eliminat|remov",
+                  "mtime|modification time|timestamp|local (?:change )?check",
+                  "implicat|support|favor|favour|caus|confirm"
+                ],
+                [
+                  "stal",
+                  "persist|remain|still|keep",
+                  "opt.level|flag.{0,12}key|cache.key",
+                  "favor|favour|toward|back to|renew"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

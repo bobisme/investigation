@@ -1,0 +1,254 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-debugging-19",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update lines 3–4 and source line 1 support the restart, store gap and last-value fill sequence. Missing stored points rule out the stale-query explanation for 21 windows, with one exception that could have a different cause.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Tallow Creek's flat charts, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "restart|reboot|watchdog",
+                  "gap|no (?:raw |stored )?points|empty|missing (?:data|raw.points|points)|no data",
+                  "last.value|hold.last|forward.fill|carry.{0,12}last|fill"
+                ]
+              ],
+              "reject": [
+                "\\b(?:all|every)\\s+(?:22\\s+)?(?:episodes?|windows?).{0,30}(?:restart|empty|no.points)"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 4
+                },
+                {
+                  "document": "source.txt",
+                  "start_line": 1,
+                  "end_line": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "cach(?:e|ed|ing)|stale.query"
+                ]
+              ]
+            },
+            {
+              "id": "discriminating_result",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b21\\b|twenty.one|most",
+                  "gap|no (?:raw |stored )?points|empty|missing (?:data|raw.points|points)|no data",
+                  "store|quer"
+                ]
+              ]
+            },
+            {
+              "id": "rival_evidence_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "scope_limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:one|1|exception|remaining).{0,24}(?:window|episode|flat)|(?:window|episode).{0,24}(?:one|1|exception|remaining)",
+                  "stored|normal|varying|no.restart|no.{0,12}match"
+                ],
+                [
+                  "watchdog",
+                  "why|unknown|not|unexamin|unexplored"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Tallow Creek's flat charts, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "raw.{0,12}(?:store|point|data|read)|(?:store|stored).{0,12}(?:point|data|quer)|direct.{0,12}quer",
+                  "next|new|recur|flat|episode|window|cache"
+                ],
+                [
+                  "ntp|sync|stop|prevent|disable",
+                  "restart|reboot|watchdog",
+                  "repeat|monitor|persist|flat|episode"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "flat|episode|window",
+                  "stored|varying|normal|no.restart|without.{0,15}restart",
+                  "cach(?:e|ed|ing)|stale.query|weaken|undercut|reopen|reconsider|revise|revisit|incomplete|second cause|another (?:cause|mechanism|defect|reason|fault|explanation)|point (?:away|elsewhere|back)|rule.{0,12}out|overturn|reject|refut|falsif|contradict|(?:explanation|theory).{0,12}fail",
+                  "support|favor|favour|implicat|point|suggest|weaken|undercut|reopen|reconsider|revise|revisit|incomplete|second cause|another (?:cause|mechanism|defect|reason|fault|explanation)|point (?:away|elsewhere|back)|rule.{0,12}out|overturn|reject|refut|falsif|contradict|(?:explanation|theory).{0,12}fail"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "Update lines 2–4 invalidate R4 and show that only aggregate data survive. Neither cache nor restarts can be ruled out. The reference gives opposing outcomes from newly aligned times and raw store windows.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Tallow Creek's flat charts, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "inconclus|undetermin|unresolv|unconfirm|unproven|unclear|plausib|candidate|hypothesi|cannot (?:tell|determine|say)|can.t (?:tell|determine|say)|open question|neither (?:is|has)|not (?:yet )?(?:tested|established|validated|confirmed|proved|proven)|insufficient|no (?:decisive|conclusive)",
+                  "restart|reboot|watchdog",
+                  "cach(?:e|ed|ing)|stale.query"
+                ],
+                [
+                  "inconclus|undetermin|unresolv|unconfirm|unproven|unclear|plausib|candidate|hypothesi|cannot (?:tell|determine|say)|can.t (?:tell|determine|say)|open question|neither (?:is|has)|not (?:yet )?(?:tested|established|validated|confirmed|proved|proven)|insufficient|no (?:decisive|conclusive)",
+                  "restart|reboot|watchdog|gateway",
+                  "gap|ntp|unsync|raw"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "missing_discrimination",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "clock|R4|ntp|restart",
+                  "unsync|invalid|cannot|no |unknown|not"
+                ],
+                [
+                  "raw.{0,12}(?:store|point|data|read)|(?:store|stored).{0,12}(?:point|data|quer)|direct.{0,12}quer|averages?",
+                  "aged out|expir|missing|no |gone|only"
+                ]
+              ]
+            }
+          ],
+          "allow_not_applicable": true,
+          "not_applicable_reason": "Without corrected restart times or raw store points, the record cannot distinguish the two explanations."
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "missing_store_evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "5.minute|five.minute|averages?|aggregate",
+                  "cannot|only|no |not",
+                  "gap|point|episode|remain|left"
+                ],
+                [
+                  "raw.{0,12}(?:store|point|data|read)|(?:store|stored).{0,12}(?:point|data|quer)|direct.{0,12}quer",
+                  "aged out|expir|missing|no |gone|not (?:run|queried)"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Tallow Creek's flat charts, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "raw.{0,12}(?:store|point|data|read)|(?:store|stored).{0,12}(?:point|data|quer)|direct.{0,12}quer",
+                  "ntp|sync|restart|watchdog",
+                  "next|new|14.days|episode|window"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "gap|no (?:raw |stored )?points|empty|missing (?:data|raw.points|points)|no data",
+                  "restart|reboot|watchdog",
+                  "support|favor|favour|implicat|point|confirm"
+                ],
+                [
+                  "normal|varying|stored",
+                  "data|points",
+                  "cach(?:e|ed|ing)|stale.query",
+                  "support|favor|favour|implicat|point"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

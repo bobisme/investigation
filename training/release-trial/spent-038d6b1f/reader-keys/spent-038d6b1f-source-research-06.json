@@ -1,0 +1,246 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-source-research-06",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update line 3 gives the local defaults result. Lines 2–4 explain the old dictionary-disabled result and the separate JSON result. The competing ratio is rejected for the local access workload at the tested defaults.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What compression ratio should Brackwater plan for access logs? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "local_ratio",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b(?:17[.]7|18)(?::1|\\s*[x×]|\\b)",
+                  "access logs?|Brackwater"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the access-log benchmarks was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_ratio",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "4[.]2|4\\s*[:×x]\\s*1|Merrin",
+                  "access|default|applic|debunk|rebutt|excluded|ruled out|wrong"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "1[.]4|old(?:er)? version|1[.]x",
+                  "dictionary training|learned dictionary|dictionary",
+                  "off|disabl"
+                ],
+                [
+                  "dictionary training|learned dictionary|dictionary",
+                  "disabl|off",
+                  "4[.]0|4[.]5|reproduc|match"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for using the observed ratio for archive sizing?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "JSON|application logs?|mixed log",
+                  "6[.]3|lower|less|mix|only|scope|differ"
+                ],
+                [
+                  "7 days|seven days|one week|single week|one format"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the compression ratio used for sizing, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "month|traffic peak|longer|production|volume",
+                  "measure|compress|benchmark|track|monitor|ratio"
+                ],
+                [
+                  "JSON|application logs?|log mix",
+                  "test|benchmark|measure|volume|grows|share"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "below|well under|drop|fall|less|lower",
+                  "ratio|sizing|figure|15\\s*:|17\\s*:|6\\s*:",
+                  "lower|decreas|cut|revis|change|more storage"
+                ],
+                [
+                  "application|JSON|mix",
+                  "grow|larger|more",
+                  "lower|drop|fall|decreas|more storage"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "Update line 3 gives the local defaults result. Lines 4–6 explain the old dictionary-disabled result and the separate JSON result. The competing ratio is rejected for the local access workload at the tested defaults.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What compression ratio should Brackwater plan for access logs? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "local_ratio",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b(?:17[.]7|18)(?::1|\\s*[x×]|\\b)",
+                  "access logs?|Brackwater"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the access-log benchmarks was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_ratio",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "4[.]2|4\\s*[:×x]\\s*1|Merrin",
+                  "access|default|applic|debunk|rebutt|excluded|ruled out|wrong"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "1[.]4|old(?:er)? version|1[.]x",
+                  "dictionary training|learned dictionary|dictionary",
+                  "off|disabl"
+                ],
+                [
+                  "dictionary training|learned dictionary|dictionary",
+                  "disabl|off",
+                  "4[.]0|4[.]5|reproduc|match"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for using the observed ratio for archive sizing?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "JSON|application logs?|mixed log",
+                  "6[.]3|lower|less|mix|only|scope|differ"
+                ],
+                [
+                  "7 days|seven days|one week|single week|one format"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the compression ratio used for sizing, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "month|traffic peak|longer|production|volume",
+                  "measure|compress|benchmark|track|monitor|ratio"
+                ],
+                [
+                  "JSON|application logs?|log mix",
+                  "test|benchmark|measure|volume|grows|share"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "below|well under|drop|fall|less|lower",
+                  "ratio|sizing|figure|15\\s*:|17\\s*:|6\\s*:",
+                  "lower|decreas|cut|revis|change|more storage"
+                ],
+                [
+                  "application|JSON|mix",
+                  "grow|larger|more",
+                  "lower|drop|fall|decreas|more storage"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

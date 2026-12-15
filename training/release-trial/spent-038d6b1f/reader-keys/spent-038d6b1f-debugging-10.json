@@ -1,0 +1,268 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-debugging-10",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update line 3 ties freezes to DNS timeouts, and line 4 reports the exclusion test on multi-item sessions. Line 5 leaves the reason for resolver selection open.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Ardley's self-checkout freezes, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "elm.dns|resolver.2|(?:second|dead|decommissioned|retired) (?:dns|resolver|name.server)",
+                  "time.?out|time.{0,8}out|30.second|30\\s*s\\b"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\brfid\\b|fenn|tag",
+                  "pad|firmware|overlap|two.item|multiple"
+                ]
+              ]
+            },
+            {
+              "id": "discriminating_result",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "elm.dns|resolver.2|(?:second|dead|decommissioned|retired) (?:dns|resolver|name.server)",
+                  "remov|delet|disabled|gone|without",
+                  "0 freezes|zero freezes|no freezes|3,?100|2,?000|stop"
+                ]
+              ]
+            },
+            {
+              "id": "rival_evidence_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "scope_limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "first|primary|fall.?back|skip|go to",
+                  "\\bdns\\b|name.server|resolver|lookup",
+                  "unknown|not|unexplain|no |didn.t"
+                ],
+                [
+                  "10.days|ten days",
+                  "only|short|limit"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Ardley's self-checkout freezes, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "first|primary",
+                  "\\bdns\\b|name.server|resolver|lookup",
+                  "monitor|capture|log|track|record|watch|check"
+                ],
+                [
+                  "elm.dns|resolver.2|(?:second|dead|decommissioned|retired) (?:dns|resolver|name.server)",
+                  "remov|gone|without|delet|disable|fix",
+                  "recur|return|follow|monitor|session"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "freez",
+                  "recur|return|persist|remain|continue",
+                  "gone|remov|answers?|responses?|working|without",
+                  "weaken|undercut|reopen|reconsider|revise|revisit|incomplete|second cause|another (?:cause|mechanism|defect|reason|fault|explanation)|point (?:away|elsewhere|back)|rule.{0,12}out|overturn|reject|refut|falsif|contradict|(?:explanation|theory).{0,12}fail|deeper|network fault"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "Update line 5 ties freezes to DNS timeouts, and line 3 reports the exclusion test on multi-item sessions. Line 7 leaves the reason for resolver selection open.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Ardley's self-checkout freezes, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "elm.dns|resolver.2|(?:second|dead|decommissioned|retired) (?:dns|resolver|name.server)",
+                  "time.?out|time.{0,8}out|30.second|30\\s*s\\b"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\brfid\\b|fenn|tag",
+                  "pad|firmware|overlap|two.item|multiple"
+                ]
+              ]
+            },
+            {
+              "id": "discriminating_result",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "elm.dns|resolver.2|(?:second|dead|decommissioned|retired) (?:dns|resolver|name.server)",
+                  "remov|delet|disabled|gone|without",
+                  "0 freezes|zero freezes|no freezes|3,?100|2,?000|stop"
+                ]
+              ]
+            },
+            {
+              "id": "rival_evidence_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "scope_limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "first|primary|fall.?back|skip|go to",
+                  "\\bdns\\b|name.server|resolver|lookup",
+                  "unknown|not|unexplain|no |didn.t"
+                ],
+                [
+                  "10.days|ten days",
+                  "only|short|limit"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Ardley's self-checkout freezes, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "first|primary",
+                  "\\bdns\\b|name.server|resolver|lookup",
+                  "monitor|capture|log|track|record|watch|check"
+                ],
+                [
+                  "elm.dns|resolver.2|(?:second|dead|decommissioned|retired) (?:dns|resolver|name.server)",
+                  "remov|gone|without|delet|disable|fix",
+                  "recur|return|follow|monitor|session"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "freez",
+                  "recur|return|persist|remain|continue",
+                  "gone|remov|answers?|responses?|working|without",
+                  "weaken|undercut|reopen|reconsider|revise|revisit|incomplete|second cause|another (?:cause|mechanism|defect|reason|fault|explanation)|point (?:away|elsewhere|back)|rule.{0,12}out|overturn|reject|refut|falsif|contradict|(?:explanation|theory).{0,12}fail|deeper|network fault"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

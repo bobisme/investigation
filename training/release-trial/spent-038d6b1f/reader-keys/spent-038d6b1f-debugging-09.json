@@ -1,0 +1,254 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-debugging-09",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update lines 3–4 show the tested output-switch mechanism and exclude CPU load above 90 percent for the reproduced echo. This does not exclude high load from some field calls; the remote-device rival was not isolated.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Parley's mid-call echo, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "speaker",
+                  "cancel(?:ler|er|lation)|aec",
+                  "stale|old|wrong|previous|reference|re.?init|reset"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "cpu|processor",
+                  "load|skip|90|overload"
+                ]
+              ]
+            },
+            {
+              "id": "discriminating_result",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "cpu|processor",
+                  "(?:below|under|less than|never reached|<)\\s*60|low|not high|60\\s*(?:percent|%)? (?:or less|max)"
+                ]
+              ],
+              "reject": [
+                "(?:above|over)\\s*90.{0,15}(?:in|during) (?:the )?(?:repeat|test)"
+              ]
+            },
+            {
+              "id": "rival_evidence_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "scope_limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "macos|mac os|windows",
+                  "only|not|untest|limited|no "
+                ],
+                [
+                  "\\b15\\b|remaining|some|calls?",
+                  "without|no |lacked|never|did not",
+                  "switch"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Parley's mid-call echo, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "macos|mac os",
+                  "headset|bluetooth|speaker|same switch test",
+                  "re.?init|reset|restart|rebind|refresh|re.?configur|repeat|switch"
+                ],
+                [
+                  "15\\b|remaining|calls?",
+                  "(?:no|without|unlogged) (?:a |any |device |output )?switch",
+                  "check|inspect|review|investigat|look|test"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "echo",
+                  "persist|remain|still|continue|recur|(?:echo|it).{0,18}with",
+                  "re.?init|reset|restart|rebind|refresh|re.?configur",
+                  "weaken|undercut|reopen|reconsider|revise|revisit|incomplete|second cause|another (?:cause|mechanism|defect|reason|fault|explanation)|point (?:away|elsewhere|back)|rule.{0,12}out|overturn|reject|refut|falsif|contradict|(?:explanation|theory).{0,12}fail"
+                ],
+                [
+                  "echo",
+                  "(?:without|no|no logged|absent) (?:a |any |device |output )?switch",
+                  "weaken|undercut|reopen|reconsider|revise|revisit|incomplete|second cause|another (?:cause|mechanism|defect|reason|fault|explanation)|point (?:away|elsewhere|back)|rule.{0,12}out|overturn|reject|refut|falsif|contradict|(?:explanation|theory).{0,12}fail"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "Update lines 2–4 invalidate E4 and withhold any repeat with a speaker path. Neither CPU load nor a remote-device explanation is excluded. The reference reset comparison supplies the future directional test.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Parley's mid-call echo, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "inconclus|undetermin|unresolv|unconfirm|unproven|unclear|plausib|candidate|hypothesi|cannot (?:tell|determine|say)|can.t (?:tell|determine|say)|open question|neither (?:is|has)|not (?:yet )?(?:tested|established|validated|confirmed|proved|proven)|insufficient|no (?:decisive|conclusive)",
+                  "output.device|headset|speaker|switch",
+                  "cancel(?:ler|er|lation)|aec|stale.reference|device.switch"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "missing_discrimination",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "E4|headset|speaker",
+                  "never|no |not|without|only|missing|didn.t",
+                  "speaker|repeat|run|headset"
+                ],
+                [
+                  "cpu|remote.device|other device|rivals?",
+                  "not|remain|untest|no |cannot"
+                ]
+              ]
+            }
+          ],
+          "allow_not_applicable": true,
+          "not_applicable_reason": "E4 skipped the speaker path and the replacement run did not happen. Neither high load nor remote-device echo was conclusively excluded."
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "missing_comparison",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "speaker",
+                  "no |not|untest|missing|didn.t|did not|failed"
+                ],
+                [
+                  "cancel(?:ler|er|lation)|aec",
+                  "unobserved|not (?:yet )?(?:observed|tested)|unknown",
+                  "switch|reference|output"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Parley's mid-call echo, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "headset|bluetooth",
+                  "speaker",
+                  "re.?init|reset|restart|rebind|refresh|re.?configur",
+                  "with and without|with.{0,30}without|as.is|versus|\\bvs\\b|control|compar|unchanged"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "echo",
+                  "only|zero|disappear|eliminat|gone|no echo",
+                  "re.?init|reset|restart|rebind|refresh|re.?configur",
+                  "support|favor|favour|confirm|implicat"
+                ],
+                [
+                  "echo",
+                  "persist|both|still|remain",
+                  "re.?init|reset|restart|rebind|refresh|re.?configur",
+                  "weaken|undercut|reopen|reconsider|revise|revisit|incomplete|second cause|another (?:cause|mechanism|defect|reason|fault|explanation)|point (?:away|elsewhere|back)|rule.{0,12}out|overturn|reject|refut|falsif|contradict|(?:explanation|theory).{0,12}fail"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

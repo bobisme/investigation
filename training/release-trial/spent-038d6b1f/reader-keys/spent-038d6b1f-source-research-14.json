@@ -1,0 +1,252 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-source-research-14",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update line 2 gives the official airfield normal, and line 3 places the historic 1,240 mm figure in the wettest decade. The location and completeness limits are grounded in source line 7 and the update.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What average annual rainfall should the atlas list for Port Elsing? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "climate_normal",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b1[,]?06[02]\\b",
+                  "mm|millimet|airfield|normal",
+                  "1991|2020|annual|per year|normal"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the historical rainfall figure was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_average",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b1[,]?24[0]\\b|\\b1[,]?238\\b",
+                  "climate|average|annual|normal|represent|city"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "195[01](?:s|[–—-]|\\b)|1950s|1960|ten years|ten.year|wettest.decade",
+                  "harbour|yearbook|wettest|ten.year"
+                ],
+                [
+                  "1[,]?06[02]|1[,]?085",
+                  "1991|2020|30.year|spliced"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for representing Port Elsing with the station normal?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "airfield|inland|harbou?r|city.cent(?:er|re)|coastal",
+                  "single|one station|6 km|unmeasur|microclimate|represent|differ|station sit|limited"
+                ],
+                [
+                  "29 of|29/30|one .*missing year|one .*year missing|29 years|1968|1974"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the rainfall figure in the atlas, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "gauge|measure|compar|run|install",
+                  "harbou?r|city.cent(?:er|re)|city station",
+                  "airfield|normal|alongside|concurrent|parallel"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "wetter|more rain|higher",
+                  "upward|raise|increase|revis"
+                ],
+                [
+                  "drier|less rain|lower",
+                  "downward|lower|decreas|revis"
+                ],
+                [
+                  "gap|differen|diverg",
+                  "change|adjust|revise|reconsider"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "Update line 3 gives the official airfield normal, and line 4 places the historic 1,240 mm figure in the wettest decade. The location and completeness limits are grounded in source line 7 and the update.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What average annual rainfall should the atlas list for Port Elsing? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "climate_normal",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b1[,]?06[02]\\b",
+                  "mm|millimet|airfield|normal",
+                  "1991|2020|annual|per year|normal"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the historical rainfall figure was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_average",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b1[,]?24[0]\\b|\\b1[,]?238\\b",
+                  "climate|average|annual|normal|represent|city"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "195[01](?:s|[–—-]|\\b)|1950s|1960|ten years|ten.year|wettest.decade",
+                  "harbour|yearbook|wettest|ten.year"
+                ],
+                [
+                  "1[,]?06[02]|1[,]?085",
+                  "1991|2020|30.year|spliced"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for representing Port Elsing with the station normal?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "airfield|inland|harbou?r|city.cent(?:er|re)|coastal",
+                  "single|one station|6 km|unmeasur|microclimate|represent|differ|station sit|limited"
+                ],
+                [
+                  "29 of|29/30|one .*missing year|one .*year missing|29 years|1968|1974"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the rainfall figure in the atlas, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "gauge|measure|compar|run|install",
+                  "harbou?r|city.cent(?:er|re)|city station",
+                  "airfield|normal|alongside|concurrent|parallel"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "wetter|more rain|higher",
+                  "upward|raise|increase|revis"
+                ],
+                [
+                  "drier|less rain|lower",
+                  "downward|lower|decreas|revis"
+                ],
+                [
+                  "gap|differen|diverg",
+                  "change|adjust|revise|reconsider"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,244 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-source-research-10",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update line 2 supports the measured capacity and line 3 attributes its difference from design mainly to sediment. Both 41.3 million cubic metres and 41.3 cubic hectometres describe the same volume.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "How much can Greyholm Reservoir currently store at top water level? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "present_capacity",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b41(?:[.]3)?\\s*(?:million|hm[³3]|cubic hectomet(?:er|re)s?)"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the estimate of current storage was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_capacity",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b48(?:[.]0)?\\b",
+                  "current|present|today|design|capacity"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "1966|design",
+                  "41(?:[.]3)?|sediment|silt|pre.construction"
+                ],
+                [
+                  "2022|Tessmor|bathymetr",
+                  "41[.]3|sediment|silt"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for using the latest measured storage for drought planning?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b0[.]6\\b|uncertainty|margin"
+                ],
+                [
+                  "ongoing|continue|since 2022|future|further",
+                  "sediment|silt|inflow|shrink"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the storage figure in the drought plan, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "repeat|resurvey|new|another|monitor|measure",
+                  "bathymetr|sediment|survey|silt|storage"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "rapid|high|fast|more|increase|further|loss",
+                  "sediment|silt|inflow|shrink|storage",
+                  "lower|shorter|downward|decreas|reduc|cut|earlier"
+                ],
+                [
+                  "capacity|storage|volume",
+                  "41[.]3|measure|survey",
+                  "higher|lower|raise|reduce",
+                  "revise|adjust|shift|change|reopen|replace|move"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "Update line 4 supports the measured capacity and line 5 attributes its difference from design mainly to sediment. Both 41.3 million cubic metres and 41.3 cubic hectometres describe the same volume.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "How much can Greyholm Reservoir currently store at top water level? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "present_capacity",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b41(?:[.]3)?\\s*(?:million|hm[³3]|cubic hectomet(?:er|re)s?)"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the estimate of current storage was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_capacity",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b48(?:[.]0)?\\b",
+                  "current|present|today|design|capacity"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "1966|design",
+                  "41(?:[.]3)?|sediment|silt|pre.construction"
+                ],
+                [
+                  "2022|Tessmor|bathymetr",
+                  "41[.]3|sediment|silt"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for using the latest measured storage for drought planning?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b0[.]6\\b|uncertainty|margin"
+                ],
+                [
+                  "ongoing|continue|since 2022|future|further",
+                  "sediment|silt|inflow|shrink"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the storage figure in the drought plan, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "repeat|resurvey|new|another|monitor|measure",
+                  "bathymetr|sediment|survey|silt|storage"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "rapid|high|fast|more|increase|further|loss",
+                  "sediment|silt|inflow|shrink|storage",
+                  "lower|shorter|downward|decreas|reduc|cut|earlier"
+                ],
+                [
+                  "capacity|storage|volume",
+                  "41[.]3|measure|survey",
+                  "higher|lower|raise|reduce",
+                  "revise|adjust|shift|change|reopen|replace|move"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

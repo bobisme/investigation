@@ -1,0 +1,275 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-source-research-05",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update lines 2–5 establish the Upper Fenwick provenance before Hollins propagated it at Thistlecombe. This rules out treating Thistlecombe as the earliest supported origin; the records do not establish where Pask got his seedling.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What origin is supported for the Marrowby Russet? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "origin",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "Upper Fenwick|Marrowby Farm|J[.]?\\s+Pask",
+                  "origin|earliest|pre.dat|sourc|from|shown|exhibit"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the variety's origin was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_origin",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "Thistlecombe|Hollins",
+                  "origin|raised|came from|nursery|introduct|propagat"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "1911|stock ledger|scion",
+                  "bought|purchas|Pask|Upper Fenwick"
+                ],
+                [
+                  "1902|prize list|fruit show",
+                  "Pask|Upper Fenwick|32 years"
+                ],
+                [
+                  "DNA|genetic|fingerprint|12 (?:marker|loc)",
+                  "match"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for identifying where the variety originated?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "1902|Pask|seedling",
+                  "earliest|before|acquir|elsewhere|previous|no (?:earlier|pre.1902)"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the recommended origin on the orchard label, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "pre.1902|before 1902|1890s|earlier",
+                  "record|show list|archive|document|source"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "elsewhere|another|different|other place",
+                  "origin|location|provenance",
+                  "revise|adjust|shift|change|reopen|replace|move|move"
+                ],
+                [
+                  "pre.dat|earlier",
+                  "reopen|change|move|revise"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "Update lines 2–5 leave Pask's seedling identity unresolved. No rival origin is demonstrably ruled out. The follow-up links the historical and modern varieties or weakens the proposed link.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What origin is supported for the Marrowby Russet? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "origin",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "undetermin|unresolved|inconclus|unknown|unestablished|cannot (?:yet )?(?:(?:be )?(?:determin|establish)|say)|not (?:known|establish|determin|settle|support)|no (?:supported|reliable|validated|known|defensible)"
+                ]
+              ]
+            },
+            {
+              "id": "competing_provenances",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "Upper Fenwick|Marrowby Farm|J[.]?\\s+Pask",
+                  "Thistlecombe|Hollins"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the variety's origin was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_origin",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "neither|both remain|none|no (?:origin|rival|alternative)",
+                  "ruled out|excluded|open|unresolved"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "same variety|identity|identif|connect|match|link|stock",
+                  "unestablished|missing|not established|no (?:DNA|ledger|link|record|evidence)|unprov|untest"
+                ]
+              ]
+            }
+          ],
+          "allow_not_applicable": true,
+          "not_applicable_reason": "The 1902 prize list adds a rival, but no stock record or genetic result identifies Pask's seedling as Marrowby Russet. Neither proposed origin is excluded."
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for identifying where the variety originated?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "same variety|identity|identif|connect|match|link|stock",
+                  "unestablished|missing|not established|no (?:DNA|ledger|link|record|evidence)|unprov|untest"
+                ],
+                [
+                  "tree|sample",
+                  "felled|no .*surviv|unavailab"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the recommended origin on the orchard label, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "Hollins|Pask|stock",
+                  "ledger|invoice|purchase record|scion|document"
+                ],
+                [
+                  "DNA|genetic|fingerprint",
+                  "graft|descendant|Marrowby Farm|Pask|sample"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "match|link|trac|document",
+                  "Upper Fenwick|Marrowby Farm|J[.]?\\s+Pask",
+                  "support|establish|favor|favour|point|origin"
+                ],
+                [
+                  "mismatch|distinct variety|different variety",
+                  "weaken|against|reopen|Thistlecombe|rule out"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

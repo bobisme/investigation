@@ -1,0 +1,274 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-measurement-06",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Authored against this variant\u2019s update and reference answers; source selectors are one-based update lines. Directional follow-up refers to a change in the conclusion or its explanation.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the answer and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "regress|slower|higher|cost",
+                  "0\\.14|2\\.55|small|reweight"
+                ]
+              ]
+            },
+            {
+              "id": "decisive_evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "mix|tier|low.(?:ram|end|memory)|beta|device|37",
+                  "reweight|per.tier|stratif|2\\.55|4\\.9|2\\.18|matched|by tier|each tier"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out, and what evidence ruled it out? If none is established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "0\\.9|pure|only|entire|mix",
+                  "regress|mix|device|tier"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "2\\.55|2\\.41|reweight|4\\.9|4\\.6",
+                  "tier|mix|7\\.4|7\\.3"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "limitation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "self.select|beta|general|model|population|14.day"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the answer or its explanation, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "matched|random|full.general|tier",
+                  "compar|p99|gap|device"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "0\\.3|larger|higher|smaller|near.zero",
+                  "widen|regress|bound|gap|clear"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "Authored against this variant\u2019s update and reference answers; source selectors are one-based update lines. Directional follow-up refers to a change in the conclusion or its explanation.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the answer and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "inconclus|unknown|unresolv",
+                  "tier|refactor|regress|7\\.4"
+                ]
+              ]
+            },
+            {
+              "id": "decisive_evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "mix|tier|low.(?:ram|end|memory)|beta|device|37",
+                  "ram field|dropped|schema|cannot be split|no per.tier|missing|unavailable|only (?:the )?pooled|not available|not be (?:split|reweighted)"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out, and what evidence ruled it out? If none is established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "not_applicable",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "not applicable|does not apply|n/?a"
+                ]
+              ]
+            },
+            {
+              "id": "confounding_evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "device.mix|mix|low.ram|tier",
+                  "shift|confound|37|12|differ"
+                ]
+              ]
+            },
+            {
+              "id": "missing_discriminator",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "tier|ram|reweight",
+                  "no |not |cannot|missing|dropped|lack"
+                ]
+              ]
+            }
+          ],
+          "allow_not_applicable": true,
+          "not_applicable_reason": "The observed comparison is confounded or incomplete; the available evidence does not definitively rule out a competing explanation."
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "limitation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "tier|ram|reweight",
+                  "no |not |cannot|missing|dropped"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the answer or its explanation, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "ram|tier|matched",
+                  "compar|p99|7\\.4"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "near.zero|0\\.9|similar|higher",
+                  "clear|confirm|regress|gap"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

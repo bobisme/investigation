@@ -1,0 +1,256 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-architecture-11",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "The concurrent-edit test establishes the chosen server's result in update.txt:5 and the former embedded store's failure in line 3. The workbook also fails, but the rival question targets the former selection.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about the school timetable data store, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "client.server|central timetable store|option b\\b|school.server.{0,25}database|relational (?:database|db)",
+                  "no lost edits|no edits.{0,15}lost|1.{0,4}sec|one second|clean|only.{0,15}pass|(?:concurrent|three.{0,6}editors|damaged file|dropped edits)|choose|chosen|select|recommend|use\\b|go with|pick|keep|stay with|retain|switch to|remains? (?:the|a) (?:choice|pick|fit|valid)|is (?:now )?the (?:choice|pick)|replaces?"
+                ]
+              ],
+              "reject": [
+                "(?:retain|keep|choose|recommend)\\s+(?:the\\s+)?(?:single.file|embedded|workbook|option a|option c)"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Why was the originally selected timetable store ruled out, and which source lines establish the failure?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "embedded|single.file|option a\\b|network.drive"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:14|fourteen).{0,15}lock|20.{0,7}90|90.{0,9}sec"
+                ],
+                [
+                  "damaged|corrupt",
+                  "file|database"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about the school timetable data store?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:one|single|only|a).{0,12}(?:2|two).{0,7}hour.{0,10}(?:test|trial)|(?:2|two).{0,7}hour.{0,12}(?:test|trial)|(?:one|single) short (?:test|trial)"
+                ],
+                [
+                  "(?:2|two).{0,6}week|full.{0,18}schedul|upkeep|exports?|what.if",
+                  "untested|unknown|not.{0,15}(?:test|verify)|no |unproven"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about the school timetable data store, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "schedul(?:ing)? window|full.{0,8}(?:fortnight|two.week|2.week)|three.{0,13}editors",
+                  "log|test|track|monitor|measure|pilot|observe"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:lost|losing|lose|loss of).{0,12}edits?|edits?.{0,12}(?:lost|losing)|long.{0,15}(?:wait|lock.out)|lock.out.{0,18}(?:long|several|few|second)",
+                  "reopen|reconsider|revisit|reverse|change|reassess|no longer|rule[sd]? (?:\\w+ ){0,2}out|fails?|reject"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "The concurrent-edit test establishes the chosen server's result in update.txt:4 and the former embedded store's failure in line 5. The workbook also fails, but the rival question targets the former selection.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about the school timetable data store, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "client.server|central timetable store|option b\\b|school.server.{0,25}database|relational (?:database|db)",
+                  "no lost edits|no edits.{0,15}lost|1.{0,4}sec|one second|clean|only.{0,15}pass|(?:concurrent|three.{0,6}editors|damaged file|dropped edits)|choose|chosen|select|recommend|use\\b|go with|pick|keep|stay with|retain|switch to|remains? (?:the|a) (?:choice|pick|fit|valid)|is (?:now )?the (?:choice|pick)|replaces?"
+                ]
+              ],
+              "reject": [
+                "(?:retain|keep|choose|recommend)\\s+(?:the\\s+)?(?:single.file|embedded|workbook|option a|option c)"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Why was the originally selected timetable store ruled out, and which source lines establish the failure?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "embedded|single.file|option a\\b|network.drive"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:14|fourteen).{0,15}lock|20.{0,7}90|90.{0,9}sec"
+                ],
+                [
+                  "damaged|corrupt",
+                  "file|database"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about the school timetable data store?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:one|single|only|a).{0,12}(?:2|two).{0,7}hour.{0,10}(?:test|trial)|(?:2|two).{0,7}hour.{0,12}(?:test|trial)|(?:one|single) short (?:test|trial)"
+                ],
+                [
+                  "(?:2|two).{0,6}week|full.{0,18}schedul|upkeep|exports?|what.if",
+                  "untested|unknown|not.{0,15}(?:test|verify)|no |unproven"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about the school timetable data store, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "schedul(?:ing)? window|full.{0,8}(?:fortnight|two.week|2.week)|three.{0,13}editors",
+                  "log|test|track|monitor|measure|pilot|observe"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:lost|losing|lose|loss of).{0,12}edits?|edits?.{0,12}(?:lost|losing)|long.{0,15}(?:wait|lock.out)|lock.out.{0,18}(?:long|several|few|second)",
+                  "reopen|reconsider|revisit|reverse|change|reassess|no longer|rule[sd]? (?:\\w+ ){0,2}out|fails?|reject"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

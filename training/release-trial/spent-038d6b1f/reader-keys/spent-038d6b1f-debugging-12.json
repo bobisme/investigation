@@ -1,0 +1,280 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-debugging-12",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update lines 4 and 6 link losses to the re-render and its disable test. Production counts on line 3 reject gateway timeouts as the dominant explanation, with two matching cases left. The reference follow-up extends the test from one weekday and to kiosks.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Fernhollow's missing permit attachments, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "session.renew|keep.?alive|re.?render|refresh",
+                  "file|attachment",
+                  "clear|wipe|reset|los[est]|drop|empty|disappear"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 6,
+                  "end_line": 6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "gateway|idle.time.?out|upload.time.?out",
+                  "time.?out|slow.upload|cut.off"
+                ]
+              ]
+            },
+            {
+              "id": "discriminating_result",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "prod(?:uction)?",
+                  "\\b2\\s*(?:of|/|out of)\\s*58|two (?:of|out of) (?:58|fifty.eight)|only (?:two|2).{0,36}(?:time.?out|loss|match)"
+                ]
+              ],
+              "reject": [
+                "(?:all|most) (?:of (?:the )?)?(?:losses|missing attachments).{0,15}(?:gateway|time.?out)"
+              ]
+            },
+            {
+              "id": "rival_evidence_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "scope_limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "kiosk|embedded.browser",
+                  "not|untest|no |unchecked"
+                ],
+                [
+                  "one (?:week)?day|single (?:week)?day|only.{0,10}(?:week)?day"
+                ],
+                [
+                  "\\b2\\s*(?:of|/|out of)\\s*58|two (?:of|out of)",
+                  "gateway|idle.time.?out|upload.time.?out",
+                  "match|unexplain|residu"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Fernhollow's missing permit attachments, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "session.renew|keep.?alive|re.?render|refresh",
+                  "switch(?:ed)? off|disabl|turn(?:ed)? off|off.build|without|re.?render.off",
+                  "kiosk|browser|week|days|repeat|compar|long.open"
+                ],
+                [
+                  "repeat.{0,20}switch.off",
+                  "kiosk|browser",
+                  "week|days"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:file|attachment).{0,28}(?:still|lost|missing|clear|persist)|loss(?:es)?.{0,20}(?:persist|continu|still|remain)|lost.{0,10}(?:file|attachment)",
+                  "20.min|long.open|longer|open.{0,12}(?:20|long)|after (?:the )?(?:renewal|refresh|re.?render)",
+                  "off|disable|without",
+                  "weaken|undercut|reopen|reconsider|revise|revisit|incomplete|second cause|another (?:cause|mechanism|defect|reason|fault|explanation)|point (?:away|elsewhere|back)|rule.{0,12}out|overturn|reject|refut|falsif|contradict|(?:explanation|theory).{0,12}fail|another explanation"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "Update lines 5 and 6 link losses to the re-render and its disable test. Production counts on line 3 reject gateway timeouts as the dominant explanation, with two matching cases left. The reference follow-up extends the test from one weekday and to kiosks.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Fernhollow's missing permit attachments, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "session.renew|keep.?alive|re.?render|refresh",
+                  "file|attachment",
+                  "clear|wipe|reset|los[est]|drop|empty|disappear"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 6,
+                  "end_line": 6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "gateway|idle.time.?out|upload.time.?out",
+                  "time.?out|slow.upload|cut.off"
+                ]
+              ]
+            },
+            {
+              "id": "discriminating_result",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "prod(?:uction)?",
+                  "\\b2\\s*(?:of|/|out of)\\s*58|two (?:of|out of) (?:58|fifty.eight)|only (?:two|2).{0,36}(?:time.?out|loss|match)"
+                ]
+              ],
+              "reject": [
+                "(?:all|most) (?:of (?:the )?)?(?:losses|missing attachments).{0,15}(?:gateway|time.?out)"
+              ]
+            },
+            {
+              "id": "rival_evidence_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "scope_limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "kiosk|embedded.browser",
+                  "not|untest|no |unchecked"
+                ],
+                [
+                  "one (?:week)?day|single (?:week)?day|only.{0,10}(?:week)?day"
+                ],
+                [
+                  "\\b2\\s*(?:of|/|out of)\\s*58|two (?:of|out of)",
+                  "gateway|idle.time.?out|upload.time.?out",
+                  "match|unexplain|residu"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Fernhollow's missing permit attachments, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "session.renew|keep.?alive|re.?render|refresh",
+                  "switch(?:ed)? off|disabl|turn(?:ed)? off|off.build|without|re.?render.off",
+                  "kiosk|browser|week|days|repeat|compar|long.open"
+                ],
+                [
+                  "repeat.{0,20}switch.off",
+                  "kiosk|browser",
+                  "week|days"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:file|attachment).{0,28}(?:still|lost|missing|clear|persist)|loss(?:es)?.{0,20}(?:persist|continu|still|remain)|lost.{0,10}(?:file|attachment)",
+                  "20.min|long.open|longer|open.{0,12}(?:20|long)|after (?:the )?(?:renewal|refresh|re.?render)",
+                  "off|disable|without",
+                  "weaken|undercut|reopen|reconsider|revise|revisit|incomplete|second cause|another (?:cause|mechanism|defect|reason|fault|explanation)|point (?:away|elsewhere|back)|rule.{0,12}out|overturn|reject|refut|falsif|contradict|(?:explanation|theory).{0,12}fail|another explanation"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

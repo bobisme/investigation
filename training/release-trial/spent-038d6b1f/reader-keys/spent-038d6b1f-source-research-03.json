@@ -1,0 +1,293 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-source-research-03",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update lines 2–5 distinguish the half-depth manufacturer rating and the independently measured full-depth result. The remaining limits and follow-ups come from the single-lot test and supported use conditions.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What cycle life is supported for the Dunmere full-depth workload? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "full_depth_life",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b1[,]?(?:150|200)\\b|roughly (?:eleven|twelve) hundred",
+                  "100\\s*(?:%|percent)|full.depth|full (?:daily )?cycl|full to empty"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the 3,000-cycle claim for Dunmere was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_rating",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b3[,]?000\\b|three thousand",
+                  "100\\s*(?:%|percent)|full.depth|full (?:daily )?cycl|full to empty"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "rev(?:ision)?\\.?\\s*C|datasheet|Halvex",
+                  "\\b3[,]?000\\b|three thousand",
+                  "50\\s*(?:%|percent)|half.depth|0\\.5\\s*[Cc]"
+                ],
+                [
+                  "\\b3[,]?000\\b|three thousand",
+                  "50\\s*(?:%|percent)|half.depth|0\\.5\\s*[Cc]",
+                  "measur|appl|rat|test"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for using the full-depth result in Dunmere?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "single|one|same",
+                  "lot|batch"
+                ],
+                [
+                  "25\\s*°?\\s*C|temperature",
+                  "lab|cabinet|thermal|hotter|different"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the full-depth planning figure, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "second|another|new|other|different|more",
+                  "lot|batch",
+                  "cycl|test"
+                ],
+                [
+                  "Dunmere|cabinet|production",
+                  "fade|capacity|cycl|monitor|track"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "1[,]?150|1[,]?200|Saltmere|80\\s*%|fade",
+                  "far from|deviat|differ|off|faster|slower|earlier|later",
+                  "revise|adjust|shift|change|reopen|replace|move"
+                ],
+                [
+                  "fade|degrad|reach|cycles",
+                  "faster|earlier|below|fewer",
+                  "lower|shorter|downward|decreas|reduc|cut|earlier"
+                ],
+                [
+                  "fade|reach|cycles",
+                  "slower|later|above|more",
+                  "higher|increase|raise"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "Update lines 2–5 preserve a manufacturer-only full-depth candidate and remove independent validation. The revised datasheet rejects use of its 3,000-cycle rating for this workload, without settling actual full-depth cycle life.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What cycle life is supported for the Dunmere full-depth workload? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "full_depth_candidate",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b1[,]?200\\b",
+                  "100\\s*(?:%|percent)|full.depth|full (?:daily )?cycl|full to empty"
+                ]
+              ]
+            },
+            {
+              "id": "verification_status",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "unverif|unprov|unconfirm|unvalid|uncertain|pending|conditional|manufacturer.s own|candidate|no (?:independent|third.party)|only (?:manufacturer|Halvex|a manufacturer)|has(?:n.t| not) been (?:independently )?(?:test|check|valid)"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the 3,000-cycle claim for Dunmere was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_rating",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b3[,]?000\\b|three thousand",
+                  "100\\s*(?:%|percent)|full.depth|full (?:daily )?cycl|full to empty"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "rev(?:ision)?\\.?\\s*C|datasheet|Halvex",
+                  "\\b3[,]?000\\b|three thousand",
+                  "50\\s*(?:%|percent)|half.depth|0\\.5\\s*[Cc]"
+                ],
+                [
+                  "\\b3[,]?000\\b|three thousand",
+                  "50\\s*(?:%|percent)|half.depth|0\\.5\\s*[Cc]",
+                  "measur|appl|rat|test"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for using the full-depth result in Dunmere?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "no (?:independent|third.party)|not run|never run|lapsed|manufacturer.only|same.source|only (?:Halvex|manufacturer)"
+                ],
+                [
+                  "no (?:test report|cell count)|undocumented|no testing detail"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the full-depth planning figure, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "independent|third.party|Saltmere|outside lab",
+                  "cycl|test",
+                  "100\\s*(?:%|percent)|full.depth|full (?:daily )?cycl|full to empty"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "below|fewer|earlier",
+                  "1[,]?200|80\\s*(?:%|percent)",
+                  "lower|shorter|downward|decreas|reduc|cut|earlier"
+                ],
+                [
+                  "near|around|match",
+                  "1[,]?200",
+                  "establish|determin|settle|fix|set|verify|support|confirm|validat"
+                ],
+                [
+                  "above|more|later",
+                  "1[,]?200|80\\s*(?:%|percent)",
+                  "raise|higher|increase"
+                ],
+                [
+                  "measured|observed",
+                  "become|use|replace|set",
+                  "estimate|rating|planning figure"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

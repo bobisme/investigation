@@ -1,0 +1,279 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-architecture-20",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Both isolated designs passed the tested hang; the stated preferences leave them tied. Update.txt:5 establishes the in-process failure. Other hang modes are prospective and come from the reference answers.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about hosting effect plugins in the audio editor, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "helper.process|option b\\b|shared memory",
+                  "bytecode|option c\\b|(?:embedded|portable) runtime",
+                  "both|either|tie|equal|each (?:pass|meet|qualif)|other.{0,20}acceptable"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which plugin-hosting approach is ruled out by the hung-plugin requirement, and what evidence and source lines establish that?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "in.process|option a\\b|shared librar"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "freez|froz|force.quit",
+                  "lost|losing|loses|loss|unsaved|edits"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about hosting effect plugins in the audio editor?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:one|single).{0,14}(?:test )?plugin|endless loop|one.{0,18}(?:kind|type).{0,10}hang"
+                ],
+                [
+                  "deadlock|other .{0,10}(?:hang|stall)|wait|real.{0,15}plugins",
+                  "untested|not test|unknown"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about hosting effect plugins in the audio editor, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "different|other|varied|more.{0,10}(?:hang|plugins)|deadlock|blocked.{0,10}wait|third.party",
+                  "(?:hang|stall|deadlock|wait)",
+                  "test|force|try|simulate|run"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "freez|froz|lost|lose|loss|(?:over|exceed).{0,10}2.{0,5}s",
+                  "other|alternative|remain|surviv|switch|choose|prefer|favo[u]r|disqualif"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "The forced-hang tests were not run for B or C. The designed watchdog and documented runtime budget are insufficient substitutes. The in-process freeze and loss are still established by update.txt:6.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about hosting effect plugins in the audio editor, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "helper.process|option b\\b|shared memory",
+                  "bytecode|option c\\b|(?:embedded|portable) runtime",
+                  "inconclus|unresolved|pending|unverified|unconfirmed|unvalidated|only (?:remaining )?candidate|conditional|not (?:yet )?(?:confirmed|validated|established)|(?:no|neither|none).{0,50}(?:qualif|validat|confirm|test)|cannot.{0,35}(?:decide|choose|determine|confirm)"
+                ],
+                [
+                  "between (?:option )?b and (?:option )?c|\\bb and c\\b",
+                  "inconclus|unresolved|pending|unverified|unconfirmed|unvalidated|only (?:remaining )?candidate|conditional|not (?:yet )?(?:confirmed|validated|established)|(?:no|neither|none).{0,50}(?:qualif|validat|confirm|test)|cannot.{0,35}(?:decide|choose|determine|confirm)"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which plugin-hosting approach is ruled out by the hung-plugin requirement, and what evidence and source lines establish that?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "in.process|option a\\b|shared librar"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "freez|froz|force.quit",
+                  "lost|losing|loses|loss|unsaved|edits"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 6,
+                  "end_line": 6
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about hosting effect plugins in the audio editor?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:no|missing).{0,12}(?:forced.hang|hang).{0,10}test|not run|untested|not (?:yet )?built|only.{0,15}document",
+                  "watchdog|hang|instruction budget|runtime recovery"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about hosting effect plugins in the audio editor, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "forced?.{0,10}hang|hang.{0,10}test|watchdog.{0,35}instruction budget|instruction budget.{0,35}watchdog",
+                  "test|force|build|run|repeat|verify|check"
+                ],
+                [
+                  "instruction budget",
+                  "watchdog",
+                  "test|check|run|verify"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:2|two).{0,7}seconds|\\b2\\s*s\\b",
+                  "unsaved|edits",
+                  "qualif|pass|only|choose"
+                ],
+                [
+                  "either|one|other|option [bc]\\b|helper|bytecode",
+                  "fail|freez|froz|lost|lose",
+                  "prefer|choose|favo[u]r|leaves|qualif"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

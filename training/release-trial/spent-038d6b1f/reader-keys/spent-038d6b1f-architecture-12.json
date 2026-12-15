@@ -1,0 +1,275 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-architecture-12",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "The full-deletion criterion and test results are in update.txt:2\u20135. The exception for the object-storage option is a hypothetical follow-up from the existing key and requires a compliant all-copy deletion result.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about hosting the training videos, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "option b\\b|self.host|streaming server|(?:two|2) vms?|virtual machines",
+                  "(?:15|fifteen).{0,5}days|\\b30.{0,5}days|deletion|verified|choose|chosen|select|recommend|use\\b|go with|pick|keep|stay with|retain|switch to|remains? (?:the|a) (?:choice|pick|fit|valid)|is (?:now )?the (?:choice|pick)|replaces?"
+                ]
+              ],
+              "reject": [
+                "(?:choose|recommend|switch to)\\s+(?:the\\s+)?(?:larkspur|option a|object.storage|option c)",
+                "decision.{0,12}(?:pending|unresolved)|choice.{0,12}unconfirmed"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Why was the hosted video service ruled out, and which source lines establish the failure?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "larkspur|option a\\b|hosted video"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b90.{0,5}days|ninety.{0,5}days",
+                  "backups?|retention"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about hosting the training videos?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:six|6).{0,5}(?:h\\b|hours?)",
+                  "upkeep|staff|operat|month"
+                ],
+                [
+                  "\\b750\\b",
+                  "\\b600\\b|headroom|margin"
+                ],
+                [
+                  "one.{0,20}deletion|single.{0,20}deletion"
+                ],
+                [
+                  "(?:no|lack|missing).{0,10}captions"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about hosting the training videos, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "object.storage|option c\\b|bucket",
+                  "retention|version.history|deletion",
+                  "exception|change|shorten|test|verif"
+                ],
+                [
+                  "option b\\b|self.host|streaming server|(?:two|2) vms?|virtual machines|\\bB deletion",
+                  "deletion|caches|transcod|cop",
+                  "test|repeat|verif"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "object.storage|option c\\b|bucket",
+                  "choos|prefer|switch|become.{0,15}(?:choice|pick)|favo[u]r",
+                  "within.{0,18}30|(?:30|thirty).{0,10}days|exception|complian|shorter"
+                ],
+                [
+                  "past|over|exceed|beyond",
+                  "(?:30|thirty).{0,8}days",
+                  "no.{0,25}(?:complian|qualif|option)|rule.{0,9}out"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "Update.txt:3\u20135 shows two unknowns and a positive VM deletion test. The legacy answer key does not establish that either unverified option failed. Use its written-retention follow-up to distinguish the preferred service from the verified fallback.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about hosting the training videos, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "option b\\b|self.host|streaming server|(?:two|2) vms?|virtual machines",
+                  "only.{0,45}(?:verified|confirmed|demonstrated|tested)|15.{0,5}days|fallback",
+                  "larkspur|option a\\b|hosted video",
+                  "inconclus|unresolved|pending|unverified|unconfirmed|unvalidated|only (?:remaining )?candidate|conditional|not (?:yet )?(?:confirmed|validated|established)|(?:no|neither|none).{0,50}(?:qualif|validat|confirm|test)|cannot.{0,35}(?:decide|choose|determine|confirm)"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which hosting option is established to fail the new full-deletion rule, and what evidence and source lines establish that? If none was ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "no_failure_established",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "no (?:option|rival|alternative)|neither|none",
+                  "ruled out|eliminat|fail",
+                  "unknown|not.{0,10}test|unverified|no evidence"
+                ],
+                [
+                  "larkspur|option a\\b|hosted video",
+                  "object.storage|option c\\b",
+                  "unknown|unverified|not.{0,15}(?:known|test)|unconfirmed|no evidence"
+                ]
+              ],
+              "reject": [
+                "(?:larkspur|option a|object.storage|option c)\\s+(?:definitely |clearly )?(?:fails|is (?:out|ruled out|disqualified))"
+              ]
+            }
+          ],
+          "allow_not_applicable": true,
+          "not_applicable_reason": "Larkspur's backup retention and object-storage version history are unverified. No rival was established to fail the deletion deadline. The VM test passed."
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about hosting the training videos?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "larkspur|option a\\b|hosted video",
+                  "backup|retention",
+                  "unknown|unanswered|unspecified|no answer|not (?:stated|known|published|verified|answered)|hasn't|has not"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about hosting the training videos, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "larkspur|option a\\b|hosted video",
+                  "backup|retention|all.cop|delet",
+                  "confirm|ask|writ|obtain|measure|test|learn|get"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "larkspur|option a\\b|hosted video",
+                  "(?:30|thirty).{0,5}days|<=\\s*30|\u2264\\s*30",
+                  "keep|remain|prefer|choose|stay|switch"
+                ],
+                [
+                  "option b\\b|self.host|streaming server|(?:two|2) vms?|virtual machines",
+                  "longer|over|above|exceed|fail|more than|>\\s*30",
+                  "choose|use|switch|keep|fallback"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

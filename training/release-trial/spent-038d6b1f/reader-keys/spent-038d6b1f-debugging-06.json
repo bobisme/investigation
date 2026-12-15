@@ -1,0 +1,276 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-debugging-06",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update line 3 isolates default-time-zone restoration with host TZ unchanged; line 4 connects failures to test order and line 5 bounds transfer to Alder.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Quillstone's intermittent ISO-week failures, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "time.?zone|utc\\s*\\+\\s*9",
+                  "(?:test.)?(?:report.schedule|schedule.digest)|earlier test|preceding test",
+                  "leak|chang|restor|set|pollut|contamin"
+                ],
+                [
+                  "time.?zone|utc\\s*\\+\\s*9",
+                  "order.depend|same.worker|shuffl|global.state",
+                  "leak|pollut|contamin"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "host.{0,18}(?:time.?zone|tz)|birch.{0,18}(?:tz|utc\\s*[-−]\\s*5)|\\bTZ\\b.{0,12}utc\\s*[-−]\\s*5"
+                ]
+              ]
+            },
+            {
+              "id": "discriminating_result",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "restor|reset|clean.?up",
+                  "unchanged|still|left at|kept|utc\\s*[-−]\\s*5",
+                  "0.{0,8}600|zero|no failures|eliminat|disappear|stop"
+                ]
+              ]
+            },
+            {
+              "id": "rival_evidence_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "scope_limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "alder",
+                  "8|eight|worker",
+                  "not|never|untest|no "
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Quillstone's intermittent ISO-week failures, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "alder",
+                  "8|eight",
+                  "shuffl|unfix|unrestor|leak|order"
+                ],
+                [
+                  "other tests|suite|birch",
+                  "time.?zone|utc\\s*\\+\\s*9|shuffl|process.wide",
+                  "audit|rerun|restor|fix|test"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "fail|flak",
+                  "host.independent|independent of.{0,8}host|not.{0,15}(?:limited|specific)|extends?|also (?:affect|happen)|(?:leak|reproduc).{0,16}alder|broader"
+                ],
+                [
+                  "fail|flak",
+                  "persist|remain|still|surviv",
+                  "second leak|another.{0,12}(?:leak|cause)|elsewhere|additional"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "Update line 5 isolates default-time-zone restoration with host TZ unchanged; line 3 connects failures to test order and line 7 bounds transfer to Alder.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Quillstone's intermittent ISO-week failures, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "time.?zone|utc\\s*\\+\\s*9",
+                  "(?:test.)?(?:report.schedule|schedule.digest)|earlier test|preceding test",
+                  "leak|chang|restor|set|pollut|contamin"
+                ],
+                [
+                  "time.?zone|utc\\s*\\+\\s*9",
+                  "order.depend|same.worker|shuffl|global.state",
+                  "leak|pollut|contamin"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "host.{0,18}(?:time.?zone|tz)|birch.{0,18}(?:tz|utc\\s*[-−]\\s*5)|\\bTZ\\b.{0,12}utc\\s*[-−]\\s*5"
+                ]
+              ]
+            },
+            {
+              "id": "discriminating_result",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "restor|reset|clean.?up",
+                  "unchanged|still|left at|kept|utc\\s*[-−]\\s*5",
+                  "0.{0,8}600|zero|no failures|eliminat|disappear|stop"
+                ]
+              ]
+            },
+            {
+              "id": "rival_evidence_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "scope_limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "alder",
+                  "8|eight|worker",
+                  "not|never|untest|no "
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Quillstone's intermittent ISO-week failures, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "alder",
+                  "8|eight",
+                  "shuffl|unfix|unrestor|leak|order"
+                ],
+                [
+                  "other tests|suite|birch",
+                  "time.?zone|utc\\s*\\+\\s*9|shuffl|process.wide",
+                  "audit|rerun|restor|fix|test"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "fail|flak",
+                  "host.independent|independent of.{0,8}host|not.{0,15}(?:limited|specific)|extends?|also (?:affect|happen)|(?:leak|reproduc).{0,16}alder|broader"
+                ],
+                [
+                  "fail|flak",
+                  "persist|remain|still|surviv",
+                  "second leak|another.{0,12}(?:leak|cause)|elsewhere|additional"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

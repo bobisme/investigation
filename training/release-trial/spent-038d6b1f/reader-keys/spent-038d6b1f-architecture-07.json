@@ -1,0 +1,281 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-architecture-07",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "The insurer's term is update.txt:2 and tier capabilities are in line 3. The limited restore measurement and monthly cost support separate caveats. The key's local-copy direction is a supplement to the immutable offsite backup.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about the accounting office backup strategy, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "stratum|larkspur|option c\\b|cloud backup",
+                  "retention.lock|(?:seven|7).{0,9}year.{0,14}(?:lock|immutab)"
+                ]
+              ],
+              "reject": [
+                "(?:choose|recommend|use|keep|stay with)\\s+(?:the\\s+)?standard tier",
+                "choice.{0,12}unconfirmed|decision.{0,12}(?:pending|unresolved)"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which originally proposed cloud backup tier is eliminated by the insurer's new retention rule, and what evidence and source lines establish that?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "standard tier|standard plan|unlocked tier"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "delet|alter|overwrite|mutable|no (?:immutab|lock)"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about the accounting office backup strategy?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b14\\s*gb\\b|2\\s*h.{0,8}55|2:55|single restore|one restore|heavy.{0,12}day|larger.{0,12}(?:day|restore)",
+                  "restore|4.hour|margin"
+                ],
+                [
+                  "\\b79\\b",
+                  "\\b90\\b|budget|cost",
+                  "margin|little|thin|tight|slack|headroom"
+                ],
+                [
+                  "restore",
+                  "close|tight|thin|margin",
+                  "4.hour|four.hour"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about the accounting office backup strategy, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "restor",
+                  "month.end|larg(?:er|est)|heav(?:y|ier|iest)|peak|big(?:ger|gest)"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "exceed|over|longer than|>\\s*|takes? more than",
+                  "(?:four|4).{0,4}(?:h\\b|hour)",
+                  "local|supplement|reopen|reconsider|change|reassess|violat|miss|fail"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "The insurer's term is update.txt:2 and tier capabilities are in line 5. The limited restore measurement and monthly cost support separate caveats. The key's local-copy direction is a supplement to the immutable offsite backup.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about the accounting office backup strategy, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "stratum|larkspur|option c\\b|cloud backup",
+                  "retention.lock|(?:seven|7).{0,9}year.{0,14}(?:lock|immutab)"
+                ]
+              ],
+              "reject": [
+                "(?:choose|recommend|use|keep|stay with)\\s+(?:the\\s+)?standard tier",
+                "choice.{0,12}unconfirmed|decision.{0,12}(?:pending|unresolved)"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which originally proposed cloud backup tier is eliminated by the insurer's new retention rule, and what evidence and source lines establish that?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "standard tier|standard plan|unlocked tier"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "delet|alter|overwrite|mutable|no (?:immutab|lock)"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about the accounting office backup strategy?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b14\\s*gb\\b|2\\s*h.{0,8}55|2:55|single restore|one restore|heavy.{0,12}day|larger.{0,12}(?:day|restore)",
+                  "restore|4.hour|margin"
+                ],
+                [
+                  "\\b79\\b",
+                  "\\b90\\b|budget|cost",
+                  "margin|little|thin|tight|slack|headroom"
+                ],
+                [
+                  "restore",
+                  "close|tight|thin|margin",
+                  "4.hour|four.hour"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about the accounting office backup strategy, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "restor",
+                  "month.end|larg(?:er|est)|heav(?:y|ier|iest)|peak|big(?:ger|gest)"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "exceed|over|longer than|>\\s*|takes? more than",
+                  "(?:four|4).{0,4}(?:h\\b|hour)",
+                  "local|supplement|reopen|reconsider|change|reassess|violat|miss|fail"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

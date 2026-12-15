@@ -1,0 +1,268 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-measurement-03",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Authored against this variant\u2019s update and reference answers; source selectors are one-based update lines. Directional follow-up refers to a change in the conclusion or its explanation.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the answer and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "real|user|server|handler",
+                  "regress|slow|rose|increas|148|93"
+                ]
+              ]
+            },
+            {
+              "id": "decisive_evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "beacon|real.user|\\brum\\b|users|client",
+                  "handler|server.side|\\b31\\b|\\b93\\b|\\b89\\b|148|inside the service"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out, and what evidence ruled it out? If none is established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "probe|placement|cross.region",
+                  "artifact|alone|only|rule|not"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "89|148|real.user|rum",
+                  "31|93|handler|server"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "limitation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "volume|storage|mechanism|caus|correlat|week|sampling"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the answer or its explanation, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "local|disk|memory|volume|storage",
+                  "index|handler|p99|latency"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "31|drop|fall|near|unchanged",
+                  "confirm|support|cause|volume|elsewhere"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "Authored against this variant\u2019s update and reference answers; source selectors are one-based update lines. Directional follow-up refers to a change in the conclusion or its explanation.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the answer and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "real|user|server|handler",
+                  "regress|slow|rose|increas|148|93"
+                ]
+              ]
+            },
+            {
+              "id": "decisive_evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "beacon|real.user|\\brum\\b|collector|users|client",
+                  "handler|server.side|\\b31\\b|\\b93\\b|\\b89\\b|148|inside the service"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out, and what evidence ruled it out? If none is established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "probe|placement|cross.region",
+                  "artifact|alone|only|rule|not"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "89|148|real.user|rum",
+                  "31|93|handler|server"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "limitation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "volume|storage|mechanism|caus|correlat|week|sampling"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the answer or its explanation, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "local|disk|memory|volume|storage",
+                  "index|handler|p99|latency"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "31|drop|fall|near|unchanged",
+                  "confirm|support|cause|volume|elsewhere"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

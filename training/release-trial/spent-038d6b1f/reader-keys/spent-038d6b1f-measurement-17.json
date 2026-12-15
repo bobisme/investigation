@@ -1,0 +1,238 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-measurement-17",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Authored from the variant update and reference answers. The merged histograms and excluding canaries refute the proposed averaging explanation; the join test changes the proposed mechanism, not necessarily the observed regression.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the answer and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "regress|increas|worse|rose|risen",
+                  "real|genuine|confirm|121|184|merged|request.weighted"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out, and what evidence ruled it out? If none is established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "averag|artifact|canar",
+                  "not|ruled out|reject|exclude|less than|under"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "merg|request.weighted|121|184|2 ms|two ms"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "eager|join|mechanism|cause|quer",
+                  "untest|not|no |unknown|unconfirm"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the answer or its explanation, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "join|eager|quer",
+                  "test|revert|restor|load"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "p99|latency",
+                  "fall|drop|near|121|confirm|otherwise|elsewhere|not"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "Authored from the variant update and reference answers. The merged histograms and excluding canaries refute the proposed averaging explanation; the join test changes the proposed mechanism, not necessarily the observed regression.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the answer and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "regress|increas|worse|rose|risen",
+                  "real|genuine|confirm|121|184|merged|request.weighted"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out, and what evidence ruled it out? If none is established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "averag|artifact|canar",
+                  "not|ruled out|reject|exclude|less than|under"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "merg|request.weighted|121|184|2 ms|two ms"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "eager|join|mechanism|cause|quer",
+                  "untest|not|no |unknown|unconfirm"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the answer or its explanation, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "join|eager|quer",
+                  "test|revert|restor|load"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "p99|latency",
+                  "fall|drop|near|121|confirm|otherwise|elsewhere|not"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

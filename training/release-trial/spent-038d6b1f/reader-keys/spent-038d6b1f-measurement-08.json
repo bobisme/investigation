@@ -1,0 +1,264 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-measurement-08",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Authored against this variant\u2019s update and reference answers; source selectors are one-based update lines. Directional follow-up refers to a change in the conclusion or its explanation.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the answer and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "no meaningful|unchanged|small|0\\.[7-9]|29\\.6|30\\.4",
+                  "p99|page|regress"
+                ]
+              ]
+            },
+            {
+              "id": "decisive_evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "tick|quantiz|15\\.6|resolution|granular|coarse",
+                  "high.res|microsecond|rebuil|29\\.|30\\.|three builds"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out, and what evidence ruled it out? If none is established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "16|one.tick|31|47",
+                  "regress|slower|upgrade"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "high.resolution|29\\.6|30\\.4|microsecond",
+                  "tick|p99|rebuild|29\\.9"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "limitation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "one host|bh.?1|one commit|template|site"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the answer or its explanation, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "more template|other host|rebuild|time",
+                  "compil|p99|page"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "1 percent|one percent|more than 1|above 1",
+                  "p99|tail|increase|move"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "Authored against this variant\u2019s update and reference answers; source selectors are one-based update lines. Directional follow-up refers to a change in the conclusion or its explanation.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the answer and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "inconclus|unknown|unresolv",
+                  "p99|page|regress"
+                ]
+              ]
+            },
+            {
+              "id": "decisive_evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "tick|quantiz|15\\.6|resolution|coarse|timer",
+                  "not possible|reimag|no (?:high.res|rebuild|re-?run|fine)|missing|unavailable|only (?:the )?(?:tick|quantiz|original)|not (?:run|done|preserved)|never"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out, and what evidence ruled it out? If none is established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "not_applicable",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "not applicable|does not apply|n/?a"
+                ]
+              ]
+            },
+            {
+              "id": "confounding_evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "tick|quantiz|15\\.6",
+                  "timer|31|47|boundary|measurement"
+                ]
+              ]
+            },
+            {
+              "id": "missing_discriminator",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "high.resolution|microsecond|fine",
+                  "no |not |missing|unavailable|without"
+                ]
+              ]
+            }
+          ],
+          "allow_not_applicable": true,
+          "not_applicable_reason": "The observed comparison is confounded or incomplete; the available evidence does not definitively rule out a competing explanation."
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "limitation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "high.resolution|tick|quantiz",
+                  "no |not |only|missing|unavailable"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the answer or its explanation, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "high.resolution|microsecond|fine",
+                  "rebuild|timer|3\\.4|4\\.0"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "near|under|below|16|1 ms|similar",
+                  "clear|confirm|regress|gap"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

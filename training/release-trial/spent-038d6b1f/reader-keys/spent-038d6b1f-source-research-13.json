@@ -1,0 +1,263 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-source-research-13",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "The lens's serial is in source line 7, its dated maker entry in update line 4, and the 1878 report's installation language in update line 3. The historical identity question rests on the plate-to-ledger link.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What manufacture year is supported for the Skerrin Head lens? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "manufacture_year",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b1871\\b",
+                  "manufactur|made|completed|dispatch|March|lens"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the lens date was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_use_of_board_report",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b1878\\b",
+                  "manufactur|made|correction|origin"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "board report|1878 report|1878 records",
+                  "install|set in place|moved|relocat|transferr|removed from|came from Carrow",
+                  "Carrow|no manufacture|no date|only"
+                ],
+                [
+                  "Carrow Point",
+                  "install|set in place|moved|relocat|transferr|removed from|came from Carrow",
+                  "no manufacture|only|earlier|install|already"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for matching a dated record to the installed lens?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "plate|\\b412\\b|serial|maker.s mark",
+                  "match|replac|identif|ties|trust|link|single|depend|relies|rests"
+                ],
+                [
+                  "one|single|only",
+                  "primary record|ledger"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the date on the plaque, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "Carrow Point|maker.s mark|optics|plate|serial",
+                  "inspect|check|record|stamp|different|still|stayed|another"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "different|other|stayed|remained|still there|mismatch",
+                  "undermin|invalid|fails?|conflict|reopen|revise|break",
+                  "412|date|identif|match|attribution"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "Update lines 2–3 show why the 1878 board report fails to establish manufacturing date. Lines 4–5 leave 1871 unverified; the board report supplies provenance but no dated manufacture record.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What manufacture year is supported for the Skerrin Head lens? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "manufacture_year",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "undetermin|unresolved|inconclus|unknown|unestablished|cannot (?:yet )?(?:(?:be )?(?:determin|establish)|say)|not (?:known|establish|determin|settle|support)|no (?:supported|reliable|validated|known|defensible)",
+                  "date|year|manufactur|1871"
+                ]
+              ]
+            },
+            {
+              "id": "status_of_1878",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b1878\\b",
+                  "install|set in place|moved|relocat|transferr|removed from|came from Carrow"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the lens date was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_use_of_board_report",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b1878\\b",
+                  "manufactur|made|correction|origin"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "board report|1878 report|1878 records",
+                  "install|set in place|moved|relocat|transferr|removed from|came from Carrow",
+                  "Carrow|no manufacture|no date|only"
+                ],
+                [
+                  "Carrow Point",
+                  "install|set in place|moved|relocat|transferr|removed from|came from Carrow",
+                  "no manufacture|only|earlier|install|already"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for matching a dated record to the installed lens?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "ledger|maker.s record|dated primary record",
+                  "conservation|unavailab|inaccessib|not consult|no |missing|out for"
+                ],
+                [
+                  "\\b412\\b",
+                  "no .*dated|without .*dated|unconfirm|unverified"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the date on the plaque, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "ledger|Carrow Point (?:record|archive)|maker.s record",
+                  "\\b412\\b|dated entry|manufactur|complet|dispatch"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "dated|date|year|entry",
+                  "establish|determin|settle|fix|set|verify|support|confirm|validat"
+                ],
+                [
+                  "\\b1871\\b",
+                  "confirm|support|validate"
+                ],
+                [
+                  "different|another",
+                  "year|date",
+                  "revise|adjust|shift|change|reopen|replace|move"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

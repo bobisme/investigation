@@ -2,9 +2,9 @@
 # this to pick its version; anywhere else the variable has no effect.
 export MISE_CARGO_DENY_VERSION := "0.20.2"
 
-check: format lint test boundaries neutrality finish-path hygiene devsets audit
+check: format lint test boundaries neutrality finish-path hygiene devsets traceability audit
 
-check-offline: format lint test boundaries neutrality finish-path hygiene devsets (audit "--offline")
+check-offline: format lint test boundaries neutrality finish-path hygiene devsets traceability (audit "--offline")
 
 format:
     cargo fmt --all --check
@@ -56,6 +56,13 @@ hygiene:
 # reserve is left out by default, and the task 5-10 instances load and rehearse. Under a second.
 devsets:
     python3 scripts/check-spent-families.py
+
+# Offline report and blinded reader controls. No hosted calls or sealed data.
+traceability:
+    python3 -B scripts/test-trace-reader.py
+    python3 -B scripts/test-trace-report.py
+    python3 -B scripts/test-trace-analysis.py
+    python3 -B scripts/test-trace-runner.py
 
 audit *options:
     cargo-deny --locked --all-features {{options}} check advisories licenses sources

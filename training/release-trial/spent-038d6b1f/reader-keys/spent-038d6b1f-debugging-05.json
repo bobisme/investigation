@@ -1,0 +1,216 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-debugging-05",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update lines 3–4 supply alignment and live intervention evidence. The autosave intervention does not isolate anti-cheat or packet loss; the original trace's clock error is disqualification of evidence rather than a ruled-out mechanism.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Pinecrest's in-match snap-backs, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "auto.?sav|world.save",
+                  "block|stall|skip|delay|tick|snap.back|rubber.band"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "remaining_rivals",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "anti.cheat|packet.loss|network|rivals?|alternative",
+                  "untest|unisolat|not|no |remain|unexamin|cannot"
+                ]
+              ]
+            }
+          ],
+          "allow_not_applicable": true,
+          "not_applicable_reason": "Autosave stalls are supported on Pinecrest, but anti-cheat corrections and player packet loss were not independently tested or ruled out."
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "scope_limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "spinning.disk|solid.state|ssd|one host|pinecrest|1\\.14\\.2",
+                  "only|one|untest|not|limited|never"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Pinecrest's in-match snap-backs, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "auto.?sav|world.save|\\bsaves?\\b|off.on.off",
+                  "ssd|solid.state|background|asynchron|off.on.off|switch.{0,15}off"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "snap.back|rubber.band|position correct",
+                  "persist|remain|still|continue|recur",
+                  "weaken|undercut|reopen|reconsider|revise|revisit|incomplete|second cause|another (?:cause|mechanism|defect|reason|fault|explanation)|point (?:away|elsewhere|back)|rule.{0,12}out|overturn|reject|refut|falsif|contradict|(?:explanation|theory).{0,12}fail|not (?:only|just|all|the whole story)|beyond (?:disk|save)|disk.speed"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "Update lines 2–4 invalidate C7 and explicitly withhold a replacement trace and live intervention. Bot runs in source line 6 do not settle the live snap-backs. The reference test supplies the directional result.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Pinecrest's in-match snap-backs, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "inconclus|undetermin|unresolv|unconfirm|unproven|unclear|plausib|candidate|hypothesi|cannot (?:tell|determine|say)|can.t (?:tell|determine|say)|open question|neither (?:is|has)|not (?:yet )?(?:tested|established|validated|confirmed|proved|proven)|insufficient|no (?:decisive|conclusive)",
+                  "auto.?sav|world.save"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "missing_discrimination",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "C7|trace|clock",
+                  "invalid|not|misalign|unreliab|unsync"
+                ],
+                [
+                  "live|players?",
+                  "no |not|missing|never|untest",
+                  "compar|control|autosav|run"
+                ],
+                [
+                  "anti.cheat|packet.loss|network",
+                  "no |not|remain|untest|unexamin"
+                ]
+              ]
+            }
+          ],
+          "allow_not_applicable": true,
+          "not_applicable_reason": "There is no aligned trace or live intervention establishing any rival as excluded. C7's invalid alignment removes counter-evidence only."
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "missing_comparison",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "live.(?:match|player)|players?",
+                  "auto.?sav|world.save",
+                  "no |not|missing|never|untest"
+                ],
+                [
+                  "C7|chat.log|align",
+                  "cannot|missing|not|gone|no "
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Pinecrest's in-match snap-backs, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "auto.?sav|world.save",
+                  "live|players?|matches",
+                  "off|disabl|toggle"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "snap.back|rubber.band|position correct",
+                  "off|disabl",
+                  "disappear|vanish|zero|stop|drop|decreas",
+                  "support|implicat|confirm|favor|favour"
+                ],
+                [
+                  "snap.back|rubber.band|position correct",
+                  "off|disabl",
+                  "persist|remain|still|continue",
+                  "weaken|undercut|reopen|reconsider|revise|revisit|incomplete|second cause|another (?:cause|mechanism|defect|reason|fault|explanation)|point (?:away|elsewhere|back)|rule.{0,12}out|overturn|reject|refut|falsif|contradict|(?:explanation|theory).{0,12}fail"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

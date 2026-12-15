@@ -1,0 +1,303 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-architecture-14",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update.txt:3 eliminates the spreadsheet, and lines 4\u20135 demonstrate both alternatives logging access. The rubric accepts a prospective staffing or pricing observation as a tie-breaker in line with the existing key.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about the community garden's plot allocation system, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "plotwise|option a\\b",
+                  "(?:allocation|hall.server|open.source) app|(?:hall|parish) server|option b\\b",
+                  "either|both|tie|equally|each.{0,10}(?:qualif|pass)|interchangeable"
+                ]
+              ],
+              "reject": [
+                "(?:choose|recommend|keep)\\s+(?:the\\s+)?(?:spreadsheet|option c)"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which approach is ruled out by the access-log requirement and the annual budget together, and what evidence and source lines establish that?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "spreadsheet|option c\\b"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b144\\b",
+                  "\\b120\\b|over.{0,12}(?:budget|cap)|too expensive"
+                ],
+                [
+                  "free tier|free plan",
+                  "no.{0,12}(?:access log|logging)",
+                  "\\b144\\b|paid tier"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about the community garden's plot allocation system?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "reliance|rely|depend|one volunteer|single volunteer|only volunteer|second volunteer",
+                  "volunteer|hall|(?:app|server)"
+                ],
+                [
+                  "plotwise|hosted",
+                  "pric|cost",
+                  "future|risk|chang|unknown|rise"
+                ],
+                [
+                  "tie|equally|equal|same",
+                  "unstated|criterion|criteria|preference|staff|maintain|support"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about the community garden's plot allocation system, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "second volunteer|another volunteer|backup volunteer|alternate maintainer",
+                  "run|maintain|support|server|app"
+                ],
+                [
+                  "plotwise|hosted",
+                  "future|rise|change|increas|(?:over|above).{0,10}120",
+                  "pric|cost|fee"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "plotwise|option a\\b",
+                  "choose|prefer|favo[u]r|switch",
+                  "no(?:body| one| second)|cannot|can't|unavailable|lack|only (?:a |one )?volunteer"
+                ],
+                [
+                  "(?:allocation|hall.server|open.source) app|(?:hall|parish) server|option b\\b",
+                  "choose|prefer|favo[u]r|switch",
+                  "(?:over|above|exceed|>\\s*).{0,10}120|price.{0,12}rise|cost.{0,12}increas"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "The spreadsheet remains disqualified, but Plotwise's plan and the app's read logging remain unverified in update.txt:4\u20135. Evidence of a readable access log would qualify the corresponding system.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about the community garden's plot allocation system, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "inconclus|unresolved|pending|unverified|unconfirmed|unvalidated|only (?:remaining )?candidate|conditional|not (?:yet )?(?:confirmed|validated|established)|(?:no|neither|none).{0,50}(?:qualif|validat|confirm|test)|cannot.{0,35}(?:decide|choose|determine|confirm)",
+                  "access log|log(?:s|ging)? (?:reads|access)|read (?:and write )?log",
+                  "plotwise|option a\\b|(?:allocation|hall.server|open.source) app|(?:hall|parish) server|option b\\b|\\bA versus B\\b|replacement"
+                ]
+              ],
+              "reject": [
+                "(?:choose|recommend|keep)\\s+(?:the\\s+)?(?:spreadsheet|option c)"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which approach is ruled out by the access-log requirement and the annual budget together, and what evidence and source lines establish that?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "spreadsheet|option c\\b"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b144\\b",
+                  "\\b120\\b|over.{0,12}(?:budget|cap)|too expensive"
+                ],
+                [
+                  "free tier|free plan",
+                  "no.{0,12}(?:access log|logging)",
+                  "\\b144\\b|paid tier"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about the community garden's plot allocation system?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "access.log|log(?:s|ging)? (?:reads|access)|read (?:and write )?log",
+                  "unknown|unverified|unconfirmed|no evidence|not.{0,25}(?:shown|verified|confirmed)|unanswered"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about the community garden's plot allocation system, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "plotwise|plan|hall.server|volunteer|app",
+                  "access log|log(?:s|ging)? (?:reads|access)|read(?:s|ers)?.{0,12}log",
+                  "confirm|export|sample|demonstrat|test|check|verify"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "access log|log(?:s|ging)? (?:reads|access)|read(?:s|ers)?.{0,12}log",
+                  "qualif|choose|select|approve|would pass|would comply"
+                ],
+                [
+                  "writ",
+                  "not.{0,8}read|only.{0,16}writ",
+                  "app|hall.server|\\bB falls",
+                  "fall|eliminat|rule.{0,8}out|disqualif"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

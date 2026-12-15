@@ -1,0 +1,274 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-measurement-14",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Authored against this variant\u2019s update and reference answers; source selectors are one-based update lines. Directional follow-up refers to a change in the conclusion or its explanation.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the answer and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "regress|worse|rose|increas",
+                  "310|780|uncapped"
+                ]
+              ]
+            },
+            {
+              "id": "decisive_evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "cap|ceiling|top bucket|open bucket|overflow|clamp|\\b250\\b",
+                  "raw|per-event|5 ?percent|sample|\\b780\\b|\\b310\\b|3\\.9|1\\.6"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out, and what evidence ruled it out? If none is established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "unchanged|neutral|faster",
+                  "tail|p99|gimbal"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "310|780|uncapped|raw",
+                  "250|bucket|cap|p99"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "limitation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "sample|opt.in|5 percent|mechanism|graph|caus"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the answer or its explanation, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "benchmark|compare|test",
+                  "structural|row|column|large.workbook"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "not slower|no gap|similar|unchanged",
+                  "elsewhere|mechanism|explanation|cause"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "Authored against this variant\u2019s update and reference answers; source selectors are one-based update lines. Directional follow-up refers to a change in the conclusion or its explanation.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the answer and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "inconclus|unknown|unresolv",
+                  "tail|p99|regress"
+                ]
+              ]
+            },
+            {
+              "id": "decisive_evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "cap|ceiling|top bucket|open bucket|overflow|clamp|\\b250\\b",
+                  "raw|per-event|bucket counts|never collected|not (?:collected|retained|kept)|missing|absent|no (?:raw|per-event)|lack|only (?:the )?(?:computed )?percentiles"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out, and what evidence ruled it out? If none is established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "not_applicable",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "not applicable|does not apply|n/?a"
+                ]
+              ]
+            },
+            {
+              "id": "confounding_evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "250|top.bucket|cap",
+                  "p99|percentile|tail"
+                ]
+              ]
+            },
+            {
+              "id": "missing_discriminator",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "raw|uncapped|bucket.count|per.event",
+                  "no |not |missing|never|unavailable|without"
+                ]
+              ]
+            }
+          ],
+          "allow_not_applicable": true,
+          "not_applicable_reason": "The observed comparison is confounded or incomplete; the available evidence does not definitively rule out a competing explanation."
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "limitation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "raw|uncapped|bucket.count|per.event",
+                  "no |not |missing|never|unavailable"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the answer or its explanation, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "uncapped|per.event|histogram",
+                  "11\\.8|12\\.0|both|compar"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "higher|similar|equal|same",
+                  "regress|support|unchanged|tail"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

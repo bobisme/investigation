@@ -953,6 +953,8 @@ def plan_command(args, meta, trial, binary, backend):
     command = [sys.executable, "-B", str(HARNESS_PATH), "plan", "--split", "development", "--dev-set", meta["dev_set"],
                "--bin", str(binary), "--binary-commit", meta["binary"]["commit_label"], "--output", str(trial),
                "--seed", str(meta["seed"]), "--sandbox", args.sandbox]
+    if meta.get("reader_model"):
+        command += ["--report-traceability", "--reader-model", meta["reader_model"]]
     if meta.get("budget_set"):
         command += ["--budget-set", meta["budget_set"]]
     for model in meta["models"]:
@@ -1003,6 +1005,12 @@ def command_run(args):
         raise IterateError(f"--arms takes {', '.join(ARMS)}")
     if not variants or set(variants) - {"original", "twin"}:
         raise IterateError("--variants takes original, twin")
+    reader_model = args.reader_model or "haiku" if args.report_traceability else None
+    if args.reader_model and not args.report_traceability:
+        raise IterateError("--reader-model requires --report-traceability")
+    if reader_model and (reader_model not in models or tasks or args.include_reserve
+                         or args.dev_set != DEFAULT_DEV_SET or sorted(arms) != sorted(ARMS)):
+        raise IterateError("traceability requires spent development families only, both arms and a participant reader model")
     hosts = host_map(args, models)
     if args.bin:
         binary = Path(args.bin).expanduser().resolve(strict=True)
@@ -1046,6 +1054,8 @@ def command_run(args):
             "lane_settings": {"lanes": args.lanes, "login_minutes": args.login_minutes, "login_wait": args.login_wait,
                               "login_max_wait": args.login_max_wait, "nudge": not args.no_login_nudge,
                               "login_check_command": args.login_check_command}}
+    if reader_model:
+        meta["reader_model"] = reader_model
     write_json(home / "iterate.json", meta)
     if binary is None:
         with timed(meta, "build", home):
@@ -1108,6 +1118,17 @@ def finish(args, store, home, meta):
         if failed:
             raise IterateError(f"lanes did not finish: {json.dumps(failed)}; see {home / 'lanes'}; "
                                f"`iterate.py resume {meta['name']}` continues them")
+        if meta.get("reader_model"):
+            with timed(meta, "reader", home):
+                command = [sys.executable, "-B", str(HARNESS_PATH), "read-trace", str(trial)]
+                gate = before_each_factory(meta)(meta["hosts"][meta["reader_model"]])
+                if gate:
+                    command += ["--before-each", shlex.join(gate)]
+                with (home / "lanes" / "reader.log").open("a") as log:
+                    done = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=False)
+                if done.returncode:
+                    raise IterateError(f"reader schedule stopped (exit {done.returncode}), see {log.name}. "
+                                       f"Resume with iterate.py resume {meta['name']}")
         with timed(meta, "grade", home):
             done = subprocess.run([sys.executable, "-B", str(HARNESS_PATH), "grade", str(trial)],
                                   stdout=subprocess.DEVNULL, check=False)
@@ -1134,8 +1155,12 @@ def report(args, store, home, meta):
         write_json(home / "analysis.json", {"skipped": f"{type(error).__name__}: {error}"})
     features, budgets = module(INVESTIGATE_PATH)["load"](trial)
     write_json(home / "diagnostics.json", module(INVESTIGATE_PATH)["investigate"](features, budgets))
-    write_json(home / "report.json", result)
     text = markdown(result)
+    if meta.get("reader_model"):
+        trace = module(ROOT / "scripts/trace_analysis.py")
+        result["traceability"] = trace["analyze"](trial, meta=meta)
+        text += "\n" + trace["markdown"](result["traceability"])
+    write_json(home / "report.json", result)
     (home / "report.md").write_text(text, encoding="utf-8")
     if getattr(args, "save_baseline", None):
         path = store.save_baseline(args.save_baseline, result, rows, getattr(args, "replace_baseline", False))
@@ -1193,6 +1218,9 @@ def main(argv=None):
     run.add_argument("--subset-seed", type=int, default=SUBSET_SEED, help=f"--families seed (default {SUBSET_SEED})")
     run.add_argument("--models", default="haiku,gpt-6-luna")
     run.add_argument("--arms", default="inv,notes", help="inv,notes (paired, the default), inv or notes")
+    run.add_argument("--report-traceability", action="store_true",
+                     help="add a separate report and a blinded reader to paired spent development families")
+    run.add_argument("--reader-model", help="fixed reader for both arms (default: haiku)")
     run.add_argument("--variants", default="original,twin")
     run.add_argument("--tasks", default="", help=f"also plan: all, tasks (5-10) or any of {', '.join(TASK_CHOICES)}")
     run.add_argument("--seed", type=int, default=1, help="the plan's schedule seed")

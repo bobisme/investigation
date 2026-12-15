@@ -1,0 +1,238 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-debugging-04",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update lines 4 and 3 distinguish an end-of-page case from the timer theory; line 5 leaves XLSX untested. The follow-up tests scope or a residual defect in that format.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Ledgerleaf's missing final CSV rows, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "pag(?:e|ing|ination)|off.by.one",
+                  "off.by.one|end condition|500|501|single row|one (?:last )?row|one.row"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "timer|time.?out|30.second|flush"
+                ]
+              ]
+            },
+            {
+              "id": "discriminating_result",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "timer|time.?out|30.second|flush",
+                  "disabled|switched off|turned off|without|off",
+                  "73 of 73|73/73|still.{0,24}(?:lost|missing|drop)|continued|all.{0,12}(?:lost|missing|drop)"
+                ]
+              ]
+            },
+            {
+              "id": "rival_evidence_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "scope_limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "xlsx|excel",
+                  "not|untest|unchecked|no "
+                ],
+                [
+                  "\\bcsv\\b",
+                  "only|limited"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Ledgerleaf's missing final CSV rows, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "xlsx|excel",
+                  "501|1,?001|500|affected sheets?|(?:last|final) page|paging|loop|fix|same sheets?"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "last row|final row|loss|missing|drop|los[et].{0,12}rows?",
+                  "same (?:loop|bug|defect)|also (?:affect|hit)|extends?|both (?:formats|writers)|broader|second defect|another (?:bug|cause)|confirm"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "Update lines 3 and 4 distinguish an end-of-page case from the timer theory; line 6 leaves XLSX untested. The follow-up tests scope or a residual defect in that format.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Ledgerleaf's missing final CSV rows, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "pag(?:e|ing|ination)|off.by.one",
+                  "off.by.one|end condition|500|501|single row|one (?:last )?row|one.row"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "timer|time.?out|30.second|flush"
+                ]
+              ]
+            },
+            {
+              "id": "discriminating_result",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "timer|time.?out|30.second|flush",
+                  "disabled|switched off|turned off|without|off",
+                  "73 of 73|73/73|still.{0,24}(?:lost|missing|drop)|continued|all.{0,12}(?:lost|missing|drop)"
+                ]
+              ]
+            },
+            {
+              "id": "rival_evidence_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "scope_limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "xlsx|excel",
+                  "not|untest|unchecked|no "
+                ],
+                [
+                  "\\bcsv\\b",
+                  "only|limited"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Ledgerleaf's missing final CSV rows, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "xlsx|excel",
+                  "501|1,?001|500|affected sheets?|(?:last|final) page|paging|loop|fix|same sheets?"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "last row|final row|loss|missing|drop|los[et].{0,12}rows?",
+                  "same (?:loop|bug|defect)|also (?:affect|hit)|extends?|both (?:formats|writers)|broader|second defect|another (?:bug|cause)|confirm"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

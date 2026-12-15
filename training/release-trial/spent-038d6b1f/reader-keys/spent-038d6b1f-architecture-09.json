@@ -1,0 +1,280 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-architecture-09",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "The new requirement is in update.txt:2, results for both acceptable alternatives in lines 3\u20134, and the in-process tradeoff in line 5. The real-edit follow-up is from the reference answers.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about recipe API caching after the allergen rule, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "edge cach|option c\\b|cdn",
+                  "larder|pantry cache|shared cache|option b\\b",
+                  "both|either|equall|also (?:pass|meet|acceptable|work)"
+                ]
+              ],
+              "reject": [
+                "(?:only|sole)\\s+(?:acceptable|valid|qualifying)\\s+(?:option|choice)"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which caching design is ruled out by the new allergen-correction rule alongside the peak latency limit, and what evidence and source lines establish that?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "in.process|option a\\b|per.server"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:10|ten).{0,5}min|cannot.{0,12}(?:clear|purge)|no.{0,14}(?:cross.server|propagat)",
+                  "stale|ttl|lifetime|other servers"
+                ],
+                [
+                  "240.{0,8}(?:ms|millisec)",
+                  "latency|p95|60.{0,8}(?:sec|s\\b)"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about recipe API caching after the allergen rule?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:50|fifty).{0,12}(?:purge|tests|trials|attempt)|(?:limited|small).{0,12}(?:purge|tests|sample)"
+                ],
+                [
+                  "every.{0,12}edit|missed purge|purge.{0,12}(?:trigger|depend|reliab)|(?:trigger|depend).{0,30}purge|small test count"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about recipe API caching after the allergen rule, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "monitor|measure|track|log|test",
+                  "purge|invalidat",
+                  "real|production|live|allergen|delay"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "larder|pantry cache|shared cache|option b\\b",
+                  "(?:over|exceed|above|later than|beyond|past|>\\s*).{0,9}(?:60\\s*(?:s\\b|seconds?)|one minute)|(?:miss|fail).{0,15}(?:purge|60|sla)|missed purge"
+                ],
+                [
+                  "edge|cdn",
+                  "rule.{0,10}out|drop|reject|abandon|disqualif",
+                  "past|over|above|exceed|beyond|missed purge|stale"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "Update.txt:5 records the edge purge test and line 3 documents why in-process caching cannot meet both constraints. Larder and Pantry Cache are the same acceptable shared-cache option. The cosmetic status-page copy is derivative.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about recipe API caching after the allergen rule, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "edge cach|option c\\b|cdn",
+                  "larder|pantry cache|shared cache|option b\\b",
+                  "both|either|equall|also (?:pass|meet|acceptable|work)"
+                ]
+              ],
+              "reject": [
+                "(?:only|sole)\\s+(?:acceptable|valid|qualifying)\\s+(?:option|choice)"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which caching design is ruled out by the new allergen-correction rule alongside the peak latency limit, and what evidence and source lines establish that?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "in.process|option a\\b|per.server"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:10|ten).{0,5}min|cannot.{0,12}(?:clear|purge)|no.{0,14}(?:cross.server|propagat)",
+                  "stale|ttl|lifetime|other servers"
+                ],
+                [
+                  "240.{0,8}(?:ms|millisec)",
+                  "latency|p95|60.{0,8}(?:sec|s\\b)"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about recipe API caching after the allergen rule?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:50|fifty).{0,12}(?:purge|tests|trials|attempt)|(?:limited|small).{0,12}(?:purge|tests|sample)"
+                ],
+                [
+                  "every.{0,12}edit|missed purge|purge.{0,12}(?:trigger|depend|reliab)|(?:trigger|depend).{0,30}purge|small test count"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about recipe API caching after the allergen rule, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "monitor|measure|track|log|test",
+                  "purge|invalidat",
+                  "real|production|live|allergen|delay"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "larder|pantry cache|shared cache|option b\\b",
+                  "(?:over|exceed|above|later than|beyond|past|>\\s*).{0,9}(?:60\\s*(?:s\\b|seconds?)|one minute)|(?:miss|fail).{0,15}(?:purge|60|sla)|missed purge"
+                ],
+                [
+                  "edge|cdn",
+                  "rule.{0,10}out|drop|reject|abandon|disqualif",
+                  "past|over|above|exceed|beyond|missed purge|stale"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

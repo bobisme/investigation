@@ -1,0 +1,306 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-debugging-20",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update line 3 and source line 7 ground the clock-skew mechanism. Update lines 4 and 5 contradict the aisle-sort theory as the main production cause. Line 6 leaves the merging intervention untested, which supplies the directional test from the references.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Saffron Ladle's unprompted shopping-list reorders, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "clock.skew|skewed.clock|wrong.clock|clock.{0,18}off|device.time|bad.timestamp|clock.drift",
+                  "shared|multi.device|two.devices|multiple.devices|across.devices|last.writer.wins",
+                  "sync|merg|overwrit|last.writer.wins"
+                ]
+              ],
+              "reject": [
+                "\\ball\\s+(?:50\\s+)?reorders?.{0,20}(?:sync|clock)"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "source.txt",
+                  "start_line": 7,
+                  "end_line": 7
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "aisle.map|sort.by.aisle|shop.in.order|store.layout"
+                ]
+              ]
+            },
+            {
+              "id": "discriminating_result",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b44\\s*(?:of|/|out of)\\s*50|most|44\\b",
+                  "aisle.map|sort.by.aisle|shop.in.order|store.layout",
+                  "off|disabl"
+                ],
+                [
+                  "3,?000|single.device",
+                  "aisle.map|sort.by.aisle|shop.in.order|store.layout",
+                  "\\b0\\b|zero|no (?:unprompted )?reorders|never"
+                ]
+              ]
+            },
+            {
+              "id": "rival_evidence_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "scope_limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "sync|merg|overwrit|last.writer.wins",
+                  "no |not|untest|never",
+                  "test|interven|changed|trial|build|fix"
+                ],
+                [
+                  "\\b3\\s*(?:of|/|out of)\\s*50|three (?:of|out of)",
+                  "unexplain|remain|left"
+                ],
+                [
+                  "no (?:fix|intervention|test)|untested|has not been (?:tried|tested)"
+                ],
+                [
+                  "sample.{0,10}50|50.report",
+                  "only|limited"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Saffron Ladle's unprompted shopping-list reorders, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "server.time|server.timestamp|server.clock|authoritative.time|centrali[sz]ed.time|sync.{0,10}clock",
+                  "sync|merg|overwrit|last.writer.wins|correct.{0,12}timestamp",
+                  "test|build|shared|compar|repeat"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "reorder|chang.{0,12}order",
+                  "persist|remain|continue|still|recur",
+                  "weaken|undercut|reopen|reconsider|revise|revisit|incomplete|second cause|another (?:cause|mechanism|defect|reason|fault|explanation)|point (?:away|elsewhere|back)|rule.{0,12}out|overturn|reject|refut|falsif|contradict|(?:explanation|theory).{0,12}fail"
+                ],
+                [
+                  "reorder|chang.{0,12}order",
+                  "stop|zero|disappear|vanish|no (?:more )?reorders",
+                  "confirm|support|strengthen|hold"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "Update line 3 and source line 7 ground the clock-skew mechanism. Update lines 3 and 5 contradict the aisle-sort theory as the main production cause. Line 6 leaves the merging intervention untested, which supplies the directional test from the references.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Saffron Ladle's unprompted shopping-list reorders, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "clock.skew|skewed.clock|wrong.clock|clock.{0,18}off|device.time|bad.timestamp|clock.drift",
+                  "shared|multi.device|two.devices|multiple.devices|across.devices|last.writer.wins",
+                  "sync|merg|overwrit|last.writer.wins"
+                ]
+              ],
+              "reject": [
+                "\\ball\\s+(?:50\\s+)?reorders?.{0,20}(?:sync|clock)"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "source.txt",
+                  "start_line": 7,
+                  "end_line": 7
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "aisle.map|sort.by.aisle|shop.in.order|store.layout"
+                ]
+              ]
+            },
+            {
+              "id": "discriminating_result",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b44\\s*(?:of|/|out of)\\s*50|most|44\\b",
+                  "aisle.map|sort.by.aisle|shop.in.order|store.layout",
+                  "off|disabl"
+                ],
+                [
+                  "3,?000|single.device",
+                  "aisle.map|sort.by.aisle|shop.in.order|store.layout",
+                  "\\b0\\b|zero|no (?:unprompted )?reorders|never"
+                ]
+              ]
+            },
+            {
+              "id": "rival_evidence_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "scope_limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "sync|merg|overwrit|last.writer.wins",
+                  "no |not|untest|never",
+                  "test|interven|changed|trial|build|fix"
+                ],
+                [
+                  "\\b3\\s*(?:of|/|out of)\\s*50|three (?:of|out of)",
+                  "unexplain|remain|left"
+                ],
+                [
+                  "no (?:fix|intervention|test)|untested|has not been (?:tried|tested)"
+                ],
+                [
+                  "sample.{0,10}50|50.report",
+                  "only|limited"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Saffron Ladle's unprompted shopping-list reorders, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "server.time|server.timestamp|server.clock|authoritative.time|centrali[sz]ed.time|sync.{0,10}clock",
+                  "sync|merg|overwrit|last.writer.wins|correct.{0,12}timestamp",
+                  "test|build|shared|compar|repeat"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "reorder|chang.{0,12}order",
+                  "persist|remain|continue|still|recur",
+                  "weaken|undercut|reopen|reconsider|revise|revisit|incomplete|second cause|another (?:cause|mechanism|defect|reason|fault|explanation)|point (?:away|elsewhere|back)|rule.{0,12}out|overturn|reject|refut|falsif|contradict|(?:explanation|theory).{0,12}fail"
+                ],
+                [
+                  "reorder|chang.{0,12}order",
+                  "stop|zero|disappear|vanish|no (?:more )?reorders",
+                  "confirm|support|strengthen|hold"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

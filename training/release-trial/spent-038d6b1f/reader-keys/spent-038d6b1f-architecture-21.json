@@ -1,0 +1,279 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-architecture-21",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update.txt:3 establishes all winter runtimes, line 4 distinguishes the survivors on volunteer time, and line 5 records image availability. Steadysend is a prospective fallback only while it still meets the battery requirement.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about the wildlife cameras' image handling pipeline, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "peekfetch|glanceback|thumbnail.first|option c\\b",
+                  "volunteer|review.{0,10}time|101.{0,5}112|choose|chosen|select|recommend|use\\b|go with|pick|keep|stay with|retain|switch to|remains? (?:the|a) (?:choice|pick|fit|valid)|is (?:now )?the (?:choice|pick)|replaces?"
+                ]
+              ],
+              "reject": [
+                "(?:choose|retain|keep|recommend)\\s+(?:the\\s+)?(?:sifter|option b)"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which image pipeline is ruled out by the winter battery requirement, and what measurements and source lines establish that?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "sifter|classifier|option b\\b"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b64\\b|\\b71\\b",
+                  "battery|days|winter",
+                  "\\b90\\b|fell short|fail|flat|ran out|below|under"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about the wildlife cameras' image handling pipeline?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:six|6).{0,14}cameras|(?:one|single|mild).{0,10}winter|\u22123.{0,8}8|[-]3.{0,8}8"
+                ],
+                [
+                  "\\b101\\b|(?:11|eleven).{0,8}day",
+                  "headroom|margin|minimum|shortest"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about the wildlife cameras' image handling pipeline, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "winter|cold",
+                  "test|repeat|trial|measure",
+                  "more cameras|battery|cold|larger|longer"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:below|under|less than|<|short of).{0,8}(?:90|ninety)|(?:miss|fail).{0,12}(?:battery|threshold|(?:90|ninety))",
+                  "steadysend|option a\\b|reopen|reconsider|reverse|change|rule.{0,10}out|switch"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "Update.txt:6 establishes all winter runtimes, line 3 distinguishes the survivors on volunteer time, and line 5 records image availability. Steadysend is a prospective fallback only while it still meets the battery requirement.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about the wildlife cameras' image handling pipeline, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "peekfetch|glanceback|thumbnail.first|option c\\b",
+                  "volunteer|review.{0,10}time|101.{0,5}112|choose|chosen|select|recommend|use\\b|go with|pick|keep|stay with|retain|switch to|remains? (?:the|a) (?:choice|pick|fit|valid)|is (?:now )?the (?:choice|pick)|replaces?"
+                ]
+              ],
+              "reject": [
+                "(?:choose|retain|keep|recommend)\\s+(?:the\\s+)?(?:sifter|option b)"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 6,
+                  "end_line": 6
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which image pipeline is ruled out by the winter battery requirement, and what measurements and source lines establish that?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "sifter|classifier|option b\\b"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b64\\b|\\b71\\b",
+                  "battery|days|winter",
+                  "\\b90\\b|fell short|fail|flat|ran out|below|under"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 6,
+                  "end_line": 6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about the wildlife cameras' image handling pipeline?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:six|6).{0,14}cameras|(?:one|single|mild).{0,10}winter|\u22123.{0,8}8|[-]3.{0,8}8"
+                ],
+                [
+                  "\\b101\\b|(?:11|eleven).{0,8}day",
+                  "headroom|margin|minimum|shortest"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about the wildlife cameras' image handling pipeline, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "winter|cold",
+                  "test|repeat|trial|measure",
+                  "more cameras|battery|cold|larger|longer"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:below|under|less than|<|short of).{0,8}(?:90|ninety)|(?:miss|fail).{0,12}(?:battery|threshold|(?:90|ninety))",
+                  "steadysend|option a\\b|reopen|reconsider|reverse|change|rule.{0,10}out|switch"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

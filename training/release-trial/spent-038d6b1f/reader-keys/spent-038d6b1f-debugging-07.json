@@ -1,0 +1,226 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-debugging-07",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Authored from original update lines 2\u20135 and key reference answers. No rival is conclusively excluded; sync explicitly remains uninspected. Direction is taken from the reference follow-ups.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the answer and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "option|conversion|upc",
+                  "strip|short|zero|cause|explain"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out, and what evidence ruled it out? If none is established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "unruled",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "sync|worn|rival|alternative"
+                ]
+              ]
+            },
+            {
+              "id": "reason",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "sync",
+                  "not|uninspect|unknown|unexamined"
+                ]
+              ]
+            }
+          ],
+          "allow_not_applicable": true,
+          "not_applicable_reason": "The sync path was not inspected; the supplied evidence does not definitively rule out either rival."
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "sync|firmware|4\\.3|one site|five shifts|5 shifts"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the answer or its explanation, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "option|setting|sync",
+                  "off|short|zero"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "second cause|reopen|reconsider|undermine|against|fail|weaken"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "Authored from missing update lines 2\u20134 and key references. No rival is definitively eliminated; changed-answer direction follows option settings or toggle results.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the answer and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "inconclus|unconfirm|unknown|unverified|plausib|unresolved",
+                  "option|conversion|upc"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out, and what evidence ruled it out? If none is established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "unruled",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "sync|worn|rival|alternative"
+                ]
+              ]
+            },
+            {
+              "id": "reason",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "option|setting",
+                  "not|never|unknown|unread|no comparison"
+                ],
+                [
+                  "sync",
+                  "not|uninspect|unknown|unexamined"
+                ]
+              ]
+            }
+          ],
+          "allow_not_applicable": true,
+          "not_applicable_reason": "The sync path was not inspected; the supplied evidence does not definitively rule out either rival."
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "option|setting",
+                  "unknown|not read|not.*read|not.*switch|not.*toggl|no.*comparison|never"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the answer or its explanation, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "option|setting",
+                  "off|toggl|switch|read"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "reopen|reconsider|against|fail|rule.*out|weaken|support|confirm|no drop|shorten"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

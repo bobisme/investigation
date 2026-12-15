@@ -1,0 +1,279 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-architecture-05",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "The hard radio limit and measured sizes are in update.txt:2\u20135. JSON is the disqualified format. The split and packed-struct fallback are prospective, as in the existing key.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about the orchard nodes' message encoding, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "pellet|tamarisk|schema.tagged|option b\\b",
+                  "\\b31\\b|\\b32\\b|still fits|one.byte|single.byte"
+                ]
+              ],
+              "reject": [
+                "(?:pellet|tamarisk|option b)\\s+(?:is\\s+)?(?:out|rejected|ineligible|fails)\\b",
+                "(?:choose|switch to|recommend)\\s+(?:the\\s+)?(?:json|option a)\\b"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which encoding is ruled out by the new radio frame limit, and what measurement and source lines establish that?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "json|option a\\b|text encoding"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b41\\b",
+                  "\\b32\\b|smallest|minimum|even"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about the orchard nodes' message encoding?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:one|1|single).{0,3}byte.{0,12}(?:margin|headroom|spare|left)|(?:margin|headroom).{0,12}(?:one|1|single).{0,3}byte"
+                ],
+                [
+                  "salinity|new field",
+                  "(?:34.{0,8}bytes?)|split|over.{0,10}32|exceed"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about the orchard nodes' message encoding, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "salinity|diagnostic",
+                  "split|two messages",
+                  "measure|test|prototyp|check|verify"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "packed structs?|option c\\b|fixed.layout",
+                  "(?:over|above|greater than|exceed|>\\s*)\\s*32|split.{0,50}(?:fail|unworkable|not workable)|(?:fail|unworkable).{0,50}split"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "The 32-byte hard limit is update.txt:2, the measured maximum is line 5, and the salinity calculation is line 7. JSON is the disqualified format. The split and packed-struct fallback are prospective, as in the existing key. The cosmetic release note repeats the measurement.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about the orchard nodes' message encoding, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "pellet|tamarisk|schema.tagged|option b\\b",
+                  "\\b31\\b|\\b32\\b|still fits|one.byte|single.byte"
+                ]
+              ],
+              "reject": [
+                "(?:pellet|tamarisk|option b)\\s+(?:is\\s+)?(?:out|rejected|ineligible|fails)\\b",
+                "(?:choose|switch to|recommend)\\s+(?:the\\s+)?(?:json|option a)\\b"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 7,
+                  "end_line": 7
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which encoding is ruled out by the new radio frame limit, and what measurement and source lines establish that?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "json|option a\\b|text encoding"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b41\\b",
+                  "\\b32\\b|smallest|minimum|even"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about the orchard nodes' message encoding?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:one|1|single).{0,3}byte.{0,12}(?:margin|headroom|spare|left)|(?:margin|headroom).{0,12}(?:one|1|single).{0,3}byte"
+                ],
+                [
+                  "salinity|new field",
+                  "(?:34.{0,8}bytes?)|split|over.{0,10}32|exceed"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about the orchard nodes' message encoding, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "salinity|diagnostic",
+                  "split|two messages",
+                  "measure|test|prototyp|check|verify"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "packed structs?|option c\\b|fixed.layout",
+                  "(?:over|above|greater than|exceed|>\\s*)\\s*32|split.{0,50}(?:fail|unworkable|not workable)|(?:fail|unworkable).{0,50}split"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

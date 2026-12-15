@@ -1,0 +1,265 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-debugging-15",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update lines 4–5 support cellular silence for the matching incidents. Corrected weather alignment and successful local reads disfavor the proposed cold-wet reader mechanism in the pattern studied, without settling the five unmatched alerts. The reference tests distinguish transport and reader faults.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Wrenfield's false missing-bike alerts, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "cellular|mobile.link|station.link",
+                  "drop.?out|silence|down|loss|time.?out|disconn|outage"
+                ]
+              ],
+              "reject": [
+                "\\b(?:all|every)\\s+(?:63\\s+)?alerts?.{0,20}(?:cellular|drop.?out)"
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "cold|rain|weather|wet",
+                  "rfid|tag.read|reader|dock itself"
+                ]
+              ]
+            },
+            {
+              "id": "discriminating_result",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "15\\s*(?:of|/|out of)\\s*63|22\\s*%|22 percent|chance",
+                  "cold|rain|weather|wet"
+                ],
+                [
+                  "success|normal|continued|good|throughout",
+                  "tag.read|local.read|reader"
+                ]
+              ]
+            },
+            {
+              "id": "rival_evidence_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "scope_limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b5\\b|five",
+                  "unexplained|without|no .{0,12}match|unmatch|lack"
+                ],
+                [
+                  "\\b21\\b|twenty.one",
+                  "tag.read|local (?:log|read)|retention|only"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Wrenfield's false missing-bike alerts, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "wired|fibre|fiber",
+                  "station|link|test"
+                ],
+                [
+                  "link.state|station.log|link.log",
+                  "tag.read|local.read",
+                  "new|upcoming|every|14 days|next"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "alert",
+                  "persist|remain|continue|still|occur",
+                  "wired|fibre|fiber|up.link|link.{0,12}(?:up|work)",
+                  "rfid|tag.read|reader|dock itself|weaken|undercut|reopen|reconsider|revise|revisit|incomplete|second cause|another (?:cause|mechanism|defect|reason|fault|explanation)|point (?:away|elsewhere|back)|rule.{0,12}out|overturn|reject|refut|falsif|contradict|(?:explanation|theory).{0,12}fail"
+                ],
+                [
+                  "failed? (?:tag )?read|read.{0,10}fail",
+                  "link.{0,12}(?:up|work|stable)|up.link",
+                  "reopen|support|favor|favour|implicat|point"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "Update lines 2–4 show the weather match was invalid and that both archives needed for discrimination were gone. Invalidating the old association does not exclude the reader fault. The reference uses retention-safe collection of new tag-read and link-state logs.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Wrenfield's false missing-bike alerts, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "inconclus|undetermin|unresolv|unconfirm|unproven|unclear|plausib|candidate|hypothesi|cannot (?:tell|determine|say)|can.t (?:tell|determine|say)|open question|neither (?:is|has)|not (?:yet )?(?:tested|established|validated|confirmed|proved|proven)|insufficient|no (?:decisive|conclusive)",
+                  "rfid|tag.read|reader|dock itself",
+                  "cellular|mobile.link|station.link"
+                ],
+                [
+                  "inconclus|undetermin|unresolv|unconfirm|unproven|unclear|plausib|candidate|hypothesi|cannot (?:tell|determine|say)|can.t (?:tell|determine|say)|open question|neither (?:is|has)|not (?:yet )?(?:tested|established|validated|confirmed|proved|proven)|insufficient|no (?:decisive|conclusive)",
+                  "neither|either|both",
+                  "logs?|weather|w2"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "missing_discrimination",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "weather|W2|clock|utc",
+                  "misalign|hour|offset|invalid|shift|purge"
+                ],
+                [
+                  "link.state|tag.read|station.log",
+                  "expir|missing|lost|gone|no "
+                ]
+              ]
+            }
+          ],
+          "allow_not_applicable": true,
+          "not_applicable_reason": "The UTC-to-summer-time bug invalidates W2. The archives needed to test both mechanisms expired, so neither is ruled out."
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "expired_evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "link.state|tag.read|station.log",
+                  "expir|missing|no |lost|gone|not",
+                  "october|retention|decisive|direct|log"
+                ],
+                [
+                  "weather",
+                  "purg|no surviving|gone|lost",
+                  "station|log"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Wrenfield's false missing-bike alerts, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "link.state|station.log|link.log|drop.?out.window",
+                  "tag.read|local.read",
+                  "new|upcoming|every|14.days|next|retention"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "drop.?out|silence|down|loss|time.?out|disconn|outage",
+                  "good|success|normal|working|continue",
+                  "tag.read|local.read",
+                  "favor|favour|support|implicat|point|indicat",
+                  "cellular|mobile.link|station.link"
+                ],
+                [
+                  "failed? (?:tag )?read|read.{0,10}fail",
+                  "link.{0,12}(?:up|work|stable)|up.link",
+                  "support|favor|favour|implicat|point",
+                  "rfid|tag.read|reader|dock itself"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

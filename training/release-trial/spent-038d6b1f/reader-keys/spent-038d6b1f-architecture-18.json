@@ -1,0 +1,259 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-architecture-18",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Startsync exceeds the new spread limit; Skyfix fails the separate battery constraint. Tickcast passes the checked spread criterion, but beacon battery evidence is not a measurement of mat battery life. The untested behind-ridge reception motivates the existing follow-up.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about synchronizing the race timing mats, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "tickcast|option c\\b|(?:radio|time.tick) beacon",
+                  "choose|chosen|select|recommend|use\\b|go with|pick|keep|stay with|retain|switch to|remains? (?:the|a) (?:choice|pick|fit|valid)|is (?:now )?the (?:choice|pick)|replaces?"
+                ],
+                [
+                  "tickcast|option c\\b|(?:radio|time.tick) beacon",
+                  "\\b2.{0,5}ms\\b|only.{0,20}(?:pass|meet)"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which clock design is ruled out by excessive clock spread across the new temperature range, and what measurements and source lines establish that?",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "startsync|option b\\b|free.run|oscillator"
+                ]
+              ]
+            },
+            {
+              "id": "evidence",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b31.{0,5}ms|\\b18.{0,5}ms",
+                  "\\b10.{0,5}ms|(?:spread|drift)|-5|35"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about synchronizing the race timing mats?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "ridge|mats? (?:4|four).{0,8}(?:5|five)|line.of.sight|behind",
+                  "untested|no.{0,15}test|unknown|not.{0,15}test|reception|signal"
+                ],
+                [
+                  "(?:single|one|central).{0,10}beacon",
+                  "depend|failure|outage|risk"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about synchronizing the race timing mats, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "test|try|measure|check|pilot",
+                  "on.course|ridge|(?:mats?|sites?) (?:4|four).{0,8}(?:5|five)",
+                  "reception|signal|tick|spread|drift|sync"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:over|above|exceed|>\\s*|beyond).{0,10}10.{0,4}ms|(?:loss|lose|lost|drop|miss).{0,15}ticks|ticks.{0,15}(?:drop|stop|lost)",
+                  "reopen|reconsider|revisit|reverse|change|reassess|no longer|rule[sd]? (?:\\w+ ){0,2}out|fails?|reject|disqualif|reject"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "Update.txt:3 states that the chamber tests did not occur. Datasheet ratings and the room-temperature result don't establish extreme-temperature spread or battery life for any approach, so an exclusion under the new rule would invent a test result.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is the current decision about synchronizing the race timing mats, and which source lines support it?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "inconclus|unresolved|pending|unverified|unconfirmed|unvalidated|only (?:remaining )?candidate|conditional|not (?:yet )?(?:confirmed|validated|established)|(?:no|neither|none).{0,50}(?:qualif|validat|confirm|test)|cannot.{0,35}(?:decide|choose|determine|confirm)",
+                  "temperature|chamber|startsync|cold|18.{0,5}24"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which clock design is established to fail under the new temperature-range rule, and what evidence and source lines establish that? If none was ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "no_failure_established",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "none|no (?:design|option|rival)|neither",
+                  "fail|eliminat|ruled out",
+                  "not tested|no.{0,10}test|untested|insufficient|unknown"
+                ],
+                [
+                  "(?:none|no (?:design|option|rival)).{0,40}(?:tested|measured)|chamber.{0,24}(?:unavailable|cancel|not run)",
+                  "temperature|chamber|hot|cold|new rule"
+                ]
+              ],
+              "reject": [
+                "(?:startsync|tickcast|skyfix)\\s+(?:definitely |clearly )?(?:fails|is (?:out|ruled out|disqualified))"
+              ]
+            }
+          ],
+          "allow_not_applicable": true,
+          "not_applicable_reason": "No design was measured across the required temperature range. Datasheet cautions and receiver ratings do not establish noncompliance."
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation in the evidence about synchronizing the race timing mats?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "cold|temperature|chamber|extremes|hot|(?:\u2212|-)\\s*5",
+                  "untested|not.{0,10}test|no.{0,35}data|no.{0,20}test|no.{0,20}measurement|unknown|unverified|only.{0,15}(?:18|20)"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the decision about synchronizing the race timing mats, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "chamber|cold|temperature|extremes",
+                  "test|measure",
+                  "spread|drift|agreement|battery"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "startsync|option b\\b",
+                  "within.{0,10}10|(?:under|\u2264|at most).{0,10}10|meets?|satisf|pass",
+                  "keep|retain|choose|would (?:still )?qualif|stay"
+                ],
+                [
+                  "startsync|option b\\b",
+                  "(?:exceed|over|above|>\\s*).{0,10}10|fail|miss",
+                  "receiver.based|tickcast|skyfix|rule.{0,8}out|disqualif|switch"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

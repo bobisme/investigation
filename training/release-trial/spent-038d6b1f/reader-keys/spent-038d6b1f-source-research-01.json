@@ -1,0 +1,303 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-source-research-01",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update lines 2–5 distinguish the lab ratings from the independent single-coat field survey. The excluded alternative concerns which build was rated 25 years. The follow-up covers the supplied Tarrow applicability and three-coat field checks.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What service life is supported for an HB-7 single-coat overcoat? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "single_coat_life",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b(?:11|12|eleven|twelve)\\b",
+                  "year",
+                  "single.coat|overcoat|hb-?7 (?:alone|on its own|by itself)"
+                ]
+              ]
+            },
+            {
+              "id": "rating_scope",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b25\\b|twenty.five",
+                  "three.coat|3.coat|zinc.rich primer|(?:full|complete) (?:coating )?system"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the original HB-7 rating was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_rating",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b25\\b|twenty.five",
+                  "single.coat|overcoat|hb-?7 (?:alone|on its own|by itself)"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "errat|\\bE1\\b|PCL.2207|lab(?:oratory)? correction",
+                  "three.coat|3.coat|zinc.rich primer|(?:full|complete) (?:coating )?system"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for applying the coating estimates to the bridge decision?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "three.coat|3.coat|zinc.rich primer|(?:full|complete) (?:coating )?system",
+                  "lab.only|only .*lab|no field|without field|no .*survey|not .*field"
+                ],
+                [
+                  "C4|Wendmoor|14 bridges|fourteen bridges|Tarrow|one region",
+                  "exposure|corrosiv|region|sample|site|field|bridges|transfer"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the service-life estimate or its application, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "field|inspect|maintenance record|resurvey|monitor|measure|local bridges",
+                  "three.coat|3.coat|zinc.rich primer|(?:full|complete) (?:coating )?system"
+                ],
+                [
+                  "field|inspect|maintenance record|resurvey|monitor|measure|local bridges|Tarrow",
+                  "single.coat|overcoat|hb-?7 (?:alone|on its own|by itself)"
+                ],
+                [
+                  "Tarrow|Mill Lane",
+                  "corrosiv|exposure class"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "(?:short|below|less|under|early|sooner|rapid)",
+                  "lower|shorter|downward|decreas|reduc|cut|earlier",
+                  "25|rating|life|estimate"
+                ],
+                [
+                  "longer|higher|later",
+                  "raise|increase|extend|upward"
+                ],
+                [
+                  "different|diverg|off|outside|far from",
+                  "revise|adjust|shift|change|reopen|replace|move"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "missing": {
+      "version": 1,
+      "authoring_note": "Update line 2 corrects the scope of PCL-2207; lines 3–5 identify the missing single-coat table and cancelled field survey. No single-coat interval is inferred from the correction.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What service life is supported for an HB-7 single-coat overcoat? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "single_coat_life",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "single.coat|overcoat|hb-?7 (?:alone|on its own|by itself)",
+                  "undetermin|unresolved|inconclus|unknown|unestablished|cannot (?:yet )?(?:(?:be )?(?:determin|establish)|say)|not (?:known|establish|determin|settle|support)|no (?:supported|reliable|validated|known|defensible)"
+                ]
+              ]
+            },
+            {
+              "id": "rating_scope",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b25\\b|twenty.five",
+                  "three.coat|3.coat|zinc.rich primer|(?:full|complete) (?:coating )?system"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the original HB-7 rating was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_rating",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b25\\b|twenty.five",
+                  "single.coat|overcoat|hb-?7 (?:alone|on its own|by itself)"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "errat|\\bE1\\b|PCL.2207|lab(?:oratory)? correction",
+                  "three.coat|3.coat|zinc.rich primer|(?:full|complete) (?:coating )?system"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for applying the coating estimates to the bridge decision?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "Table 4|single.coat rating",
+                  "missing|lost|unavailab|absent|no |not recover"
+                ],
+                [
+                  "Wendmoor|field|maintenance (?:data|record)",
+                  "no |absen|cancel|missing|unavailab|lack"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the service-life estimate or its application, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "recover|find|another copy|archive|obtain|access",
+                  "Table 4|PCL.2207|single.coat (?:rating|table)"
+                ],
+                [
+                  "survey|record|inspect|test|monitor",
+                  "single.coat|overcoat|hb-?7 (?:alone|on its own|by itself)"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "near|around|close",
+                  "\\b25\\b|twenty.five",
+                  "reopen|support|restore"
+                ],
+                [
+                  "below|short",
+                  "lower|shorter|downward|decreas|reduc|cut|earlier",
+                  "life|interval|estimate"
+                ],
+                [
+                  "rating|maintenance|interval|service life|years",
+                  "establish|determin|settle|fix|set|verify|support|confirm|validat"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

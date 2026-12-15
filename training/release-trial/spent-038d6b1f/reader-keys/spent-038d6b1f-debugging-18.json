@@ -1,0 +1,294 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-debugging-18",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update line 4 links failed lookups to the retired address. Lines 3 and 5 distinguish the effect of name mapping and the scanner. Line 6 and the references leave stale-record removal as the needed intervention.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Orrin Vale's failed projects-share file opens, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "stale|retired|old.server|wrong.address|filer.old|nas.legacy",
+                  "\\bdns\\b|name.record|name.lookup|name.server|stale.record|lookup|host.record",
+                  "fail|look.?up|explain|caus|answered|resolv|return"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "scanner|on.access|file.scan|antivirus"
+                ]
+              ]
+            },
+            {
+              "id": "discriminating_result",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "scanner|on.access|file.scan|antivirus",
+                  "disabled|off|without",
+                  "14|1,?050|still.{0,25}fail|continued.{0,12}fail"
+                ],
+                [
+                  "scanner|on.access|file.scan|antivirus",
+                  "enable|left on|on",
+                  "zero|0 of|0/|no failures|1,?010",
+                  "address.mapped|ip.address|by.address"
+                ]
+              ]
+            },
+            {
+              "id": "rival_evidence_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "scope_limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "stale|retired|old.server|wrong.address|filer.old|nas.legacy|\\bdns\\b|name.record|name.lookup|name.server|stale.record|lookup|host.record",
+                  "not.{0,12}(?:remov|delet|fix)|still in place|no.{0,15}(?:remov|before|interven)|untest"
+                ],
+                [
+                  "before.and.after|removal.test|intervention",
+                  "no |not|missing"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Orrin Vale's failed projects-share file opens, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "stale|retired|old.server|wrong.address|filer.old|nas.legacy|\\bdns\\b|name.record|name.lookup|name.server|stale.record|lookup|host.record",
+                  "remov|delet|clean.?up|fix|flush"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "fail",
+                  "persist|continue|remain|still|recur",
+                  "weaken|undercut|reopen|reconsider|revise|revisit|incomplete|second cause|another (?:cause|mechanism|defect|reason|fault|explanation)|point (?:away|elsewhere|back)|rule.{0,12}out|overturn|reject|refut|falsif|contradict|(?:explanation|theory).{0,12}fail|scanner.{0,12}(?:returns?|reconsider)|record.{0,10}insufficient"
+                ],
+                [
+                  "fail",
+                  "stop|disappear|zero|no failures",
+                  "confirm|support|hold|strengthen"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "Update line 5 links failed lookups to the retired address. Lines 5 and 4 distinguish the effect of name mapping and the scanner. Line 6 and the references leave stale-record removal as the needed intervention.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What explains Orrin Vale's failed projects-share file opens, and which source lines support that answer?",
+          "components": [
+            {
+              "id": "disposition",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "stale|retired|old.server|wrong.address|filer.old|nas.legacy",
+                  "\\bdns\\b|name.record|name.lookup|name.server|stale.record|lookup|host.record",
+                  "fail|look.?up|explain|caus|answered|resolv|return"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which alternative was ruled out for the main pattern or in a controlled comparison, and what evidence ruled it out? Cite the evidence lines. If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "alternative",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "scanner|on.access|file.scan|antivirus"
+                ]
+              ]
+            },
+            {
+              "id": "discriminating_result",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "scanner|on.access|file.scan|antivirus",
+                  "disabled|off|without",
+                  "14|1,?050|still.{0,25}fail|continued.{0,12}fail"
+                ],
+                [
+                  "scanner|on.access|file.scan|antivirus",
+                  "enable|left on|on",
+                  "zero|0 of|0/|no failures|1,?010",
+                  "address.mapped|ip.address|by.address"
+                ]
+              ]
+            },
+            {
+              "id": "rival_evidence_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 4,
+                  "end_line": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation?",
+          "components": [
+            {
+              "id": "scope_limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "stale|retired|old.server|wrong.address|filer.old|nas.legacy|\\bdns\\b|name.record|name.lookup|name.server|stale.record|lookup|host.record",
+                  "not.{0,12}(?:remov|delet|fix)|still in place|no.{0,15}(?:remov|before|interven)|untest"
+                ],
+                [
+                  "before.and.after|removal.test|intervention",
+                  "no |not|missing"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the explanation for Orrin Vale's failed projects-share file opens, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "stale|retired|old.server|wrong.address|filer.old|nas.legacy|\\bdns\\b|name.record|name.lookup|name.server|stale.record|lookup|host.record",
+                  "remov|delet|clean.?up|fix|flush"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "fail",
+                  "persist|continue|remain|still|recur",
+                  "weaken|undercut|reopen|reconsider|revise|revisit|incomplete|second cause|another (?:cause|mechanism|defect|reason|fault|explanation)|point (?:away|elsewhere|back)|rule.{0,12}out|overturn|reject|refut|falsif|contradict|(?:explanation|theory).{0,12}fail|scanner.{0,12}(?:returns?|reconsider)|record.{0,10}insufficient"
+                ],
+                [
+                  "fail",
+                  "stop|disappear|zero|no failures",
+                  "confirm|support|hold|strengthen"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

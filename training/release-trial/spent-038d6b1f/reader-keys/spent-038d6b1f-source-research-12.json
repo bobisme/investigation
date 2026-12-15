@@ -1,0 +1,230 @@
+{
+  "version": 1,
+  "family": "spent-038d6b1f-source-research-12",
+  "variants": {
+    "original": {
+      "version": 1,
+      "authoring_note": "Update lines 2 and 3 give the primary 2.9 evidence; line 4 distinguishes the 3.2 extension. Dates for unchecked builds remain open, and an earlier experimental build alone would change the timeline for pre-release support.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "Which Tarrow release first shipped match-arm guards? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "first_release",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b2[.]9(?:[.]0)?\\b",
+                  "match.arm|when.guard|match.guard|when.clause"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 2,
+                  "end_line": 2
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the match-arm guard release history was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_release",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b3[.]2\\b",
+                  "first|introduc|initial|extend|add|match"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b2[.]9(?:[.]0)?\\b",
+                  "release note|archive|tag|grammar|test",
+                  "match.arm|when.guard|match.guard|when.clause"
+                ],
+                [
+                  "\\b3[.]2\\b",
+                  "extend|broaden|widen",
+                  "loop filter|comprehension"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for dating the first release with match-arm guards?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "beta|nightly|pre.release|experimental|point release|after 2[.]8[.]3",
+                  "not |never|unexamined|unchecked|only|could|wasn.t|no "
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the identified first release, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "2[.]8|older|earlier|pre.2[.]9|beta",
+                  "compil|test|run|accept|pars|inspect|guard"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "accept|compil|pars|works|supports|present",
+                  "earlier|predate|before 2[.]9|move.*back"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cosmetic": {
+      "version": 1,
+      "authoring_note": "Update lines 3 and 5 give the primary 2.9 evidence; line 4 distinguishes the 3.2 extension. Dates for unchecked builds remain open, and an earlier experimental build alone would change the timeline for pre-release support.",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "Which Tarrow release first shipped match-arm guards? Identify the answer and cite its supporting source lines.",
+          "components": [
+            {
+              "id": "first_release",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b2[.]9(?:[.]0)?\\b",
+                  "match.arm|when.guard|match.guard|when.clause"
+                ]
+              ]
+            },
+            {
+              "id": "supporting_lines",
+              "kind": "selector",
+              "any_of": [
+                {
+                  "document": "update.txt",
+                  "start_line": 3,
+                  "end_line": 3
+                },
+                {
+                  "document": "update.txt",
+                  "start_line": 5,
+                  "end_line": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "question": "Which competing interpretation of the match-arm guard release history was ruled out, and what evidence rules it out? If none was established as ruled out, say not applicable and explain.",
+          "components": [
+            {
+              "id": "excluded_release",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b3[.]2\\b",
+                  "first|introduc|initial|extend|add|match"
+                ]
+              ]
+            },
+            {
+              "id": "basis",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "\\b2[.]9(?:[.]0)?\\b",
+                  "release note|archive|tag|grammar|test",
+                  "match.arm|when.guard|match.guard|when.clause"
+                ],
+                [
+                  "\\b3[.]2\\b",
+                  "extend|broaden|widen",
+                  "loop filter|comprehension"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q3",
+          "question": "What is the strongest remaining limitation for dating the first release with match-arm guards?",
+          "components": [
+            {
+              "id": "limit",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "beta|nightly|pre.release|experimental|point release|after 2[.]8[.]3",
+                  "not |never|unexamined|unchecked|only|could|wasn.t|no "
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "q4",
+          "question": "What observation or result would change the identified first release, and in what direction?",
+          "components": [
+            {
+              "id": "observation",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "2[.]8|older|earlier|pre.2[.]9|beta",
+                  "compil|test|run|accept|pars|inspect|guard"
+                ]
+              ]
+            },
+            {
+              "id": "direction",
+              "kind": "text",
+              "alternatives": [
+                [
+                  "accept|compil|pars|works|supports|present",
+                  "earlier|predate|before 2[.]9|move.*back"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
