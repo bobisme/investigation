@@ -1,4 +1,4 @@
-<!-- inv.agent-instructions.v27 -->
+<!-- inv.agent-instructions.v28 -->
 # Investigation workflow: use it when uncertainty accumulates
 
 Use `investigation` when a question needs several observations, the
@@ -86,12 +86,13 @@ Main loop (not a mandatory sequence):
     batch, copy just the batch lines to finish.txt and supply your own
     judgments. Check `investigation batch --atomic --dry-run finish.txt`
     before running `investigation batch --atomic finish.txt`.
-    At handoff, give the case ID and outcome. If work must wait, use
-    `investigation case pause --reason TEXT` with the blocker and what
-    would let work resume. For continuing work name the owner and next
-    action, or say that ownership is still needed. Leave shared cases
-    open while other questions are being investigated.
-    Write a Draft or a Final for the reader even when work remains.
+    Hand off the case ID, current answer, strongest rival and next check.
+    Name the next owner or flag missing ownership. If blocked, use
+    `investigation case pause --reason TEXT` with the blocker and restart condition.
+    As successor, check the current `investigation brief` against the update.
+    Close only if you own the final answer and the evidence settles
+    all questions. Leave ongoing shared work open. For a requested report,
+    submit a checked Final after closure or a Draft naming what remains.
     `investigation report draft > report.md` prints the material from the
     case, with a `<!-- write: ... -->` slot wherever you must write. Write
     each slot in short, plain sentences (ASD-STE100 style: one idea per
@@ -106,7 +107,7 @@ Main loop (not a mandatory sequence):
     `investigation report submit report.md`, then write the full case
     beside it with `investigation export --kind web --audience internal --out case`
     and hand over report.md and case/ together. `investigation brief` is
-    only for handing the case to another agent or a reviewer.
+    for handing off, resuming or reviewing a case.
 
 The report's shape: a title that asks the question; the status line
 ("**Final.**" or "**Draft.**", the case ID, each answer's conclusion ID and

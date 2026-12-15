@@ -28,7 +28,10 @@ report written into its slots, `report check` and `report submit` (ADR
 - each finishing batch resent with its command ID returns its first receipt
   and writes nothing.
 
-A negative run on a second directory: `case close` on the unfinished case
+A second run hands just the case ID to a successor after the evidence batch.
+The successor reads the live case and completes the same checks and report.
+
+A negative run in a third directory: `case close` on the unfinished case
 returns one refusal that lists every missing step, and the store is
 unchanged. Every command, exit code, stdout and stderr goes to the log
 (default: a file in the temporary directory, printed whole on failure).
@@ -257,9 +260,34 @@ Terms: a connection pool is a fixed set of connections that jobs borrow and retu
 """
 
 
-def taught_path(binary, cwd, log):
+def resume(inv, case):
+    """Recover the evidence and rivals from the case, without the first actor's receipt."""
+    args = ("--workspace", "./casework", "--case", case)
+    stored = inv.store_hash()
+    brief = inv(*args, "brief", "--level", "deep")
+    assert brief.startswith(f"{case}  active / current "), brief
+    assert "No recorded answer" in inv(*args, "case", "finish")
+    rivals = inv(*args, "hypothesis", "list")
+    assert inv.store_hash() == stored, "resuming an unfinished case wrote to the store"
+    ids = {"case": case}
+    for label, quote in (("o1", "awaiting callback"), ("o2", "0 free connections"),
+                         ("o3", "callback received, conn-7 released")):
+        ids[label] = one(rf"^cite (obs-\w+) .*{quote}", brief, label)
+    for label, title in (("h1", "The callback wait held the only connection"),
+                         ("h2", "A leak elsewhere exhausted the pool")):
+        ids[label] = one(rf'^(hyp-\w+) .*"{title}"$', rivals, label)
+    return ids
+
+
+def taught_path(binary, cwd, log, *, handoff=False):
     inv = Run(binary, cwd, log)
     ids = evidence(inv)
+    first_writes = 0
+    if handoff:
+        first_writes = len(inv.writes)
+        inv = Run(binary, cwd, log)
+        inv.env["AGENT"] = "agent:successor"
+        ids = resume(inv, ids["case"])
 
     # Root --help, QUICK REFERENCE "Resume: read the case, then its next gaps".
     before = inv("--workspace", "./casework", "next")
@@ -296,8 +324,8 @@ def taught_path(binary, cwd, log):
                 stdin=close_batch(ids), write=True)
     closed_hash = inv.store_hash()
     # Every write after start: the evidence batch, the conclusion and two finishing batches.
-    assert len(inv.writes) <= 4, f"{len(inv.writes)} writes after start to the close: {inv.writes}"
-    writes_to_close = len(inv.writes)
+    writes_to_close = first_writes + len(inv.writes)
+    assert writes_to_close <= 4, f"{writes_to_close} writes after start to the close: {inv.writes}"
 
     closed = inv("--workspace", "./casework", "next")
     assert not finishing(closed) and not re.search(r"^\d+\. ", closed, re.MULTILINE), closed
@@ -339,10 +367,14 @@ def taught_path(binary, cwd, log):
     assert checked.startswith(f"report check: pass. {ids['case']} at snapshot "), checked
     assert not re.search(r"^  warnings ", checked, re.MULTILINE), checked
     submitted = inv("--workspace", "./casework", "report", "submit", "report.md", write=True)
+    if handoff:
+        for receipt in (review, close, submitted):
+            assert "Actor: agent:successor (from AGENT)" in receipt, receipt
     ids["report"] = one(r"^report submit: recorded (rpt-\w+) revision 1\. .*, pass$", submitted,
                         "report submit receipt")
     # bn-2vo3: after the evidence batch, at most 4 writes finish the case, its report included.
-    assert len(inv.writes) - 1 <= 4, f"{len(inv.writes) - 1} writes after the evidence batch: {inv.writes}"
+    after_evidence = first_writes + len(inv.writes) - 1
+    assert after_evidence <= 4, f"{after_evidence} writes after the evidence batch: {inv.writes}"
     done = inv("--workspace", "./casework", "next")
     assert not finishing(done) and "Report:" not in done and not re.search(r"^\d+\. ", done, re.MULTILINE), done
 
@@ -399,6 +431,10 @@ def main():
             try:
                 log.write("## The taught path\n")
                 writes, ids = taught_path(binary, taught, log)
+                log.write("## Handoff to the successor after the evidence batch\n")
+                successor = parent / "handoff"
+                successor.mkdir()
+                taught_path(binary, successor, log, handoff=True)
                 log.write("## The refused close\n")
                 refused_close(binary, negative, log)
             except AssertionError as error:
@@ -410,7 +446,8 @@ def main():
             sys.stdout.write(Path(log_path).read_text(encoding="utf-8"))
     print(f"Finish path passed: the pool case closed in {writes} writes after start, with no JSON and "
           f"no refusal; next led each step; report {ids['report']} checked with no warning and recorded; "
-          "both finishing batches replayed with nothing written; a close on the unfinished case gave one "
+          "a successor repeated the finish from the case ID alone; both batches replayed without writes; "
+          "a close on the unfinished case gave one "
           "refusal listing 4 steps and wrote nothing.")
     return 0
 

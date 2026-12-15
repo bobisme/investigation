@@ -2,7 +2,7 @@
 name: investigation
 description: Record evidence, rival explanations, options and decisions with the local investigation CLI. Use when a question needs several observations, the explanation of a failure, controlled measurements, a comparison of sources or options, or a handoff to another agent. Skip it for one-shot lookups and ordinary coding tasks.
 ---
-<!-- inv.agent-instructions.v27 -->
+<!-- inv.agent-instructions.v28 -->
 # Investigation
 
 The full instructions are in the binary and work offline:
@@ -54,10 +54,13 @@ The full instructions are in the binary and work offline:
    `investigation case finish` to see what remains. If it offers a batch,
    fill it in and check it with `investigation batch --atomic --dry-run finish.txt`
    before applying it with `investigation batch --atomic finish.txt`.
-   Hand over the case ID and outcome. If blocked, use
-   `investigation case pause --reason TEXT` with the blocker and restart
-   condition. For ongoing work name the owner and next action, or flag
-   missing ownership. Write a Draft or a Final even if work remains.
+   Hand off the case ID, current answer, strongest rival and next check.
+   Name the next owner or flag missing ownership. If blocked, use
+   `investigation case pause --reason TEXT` with the blocker and restart condition.
+   As successor, check the current `investigation brief` against the update.
+   Close only if you own the final answer and the evidence settles
+   all questions. Leave ongoing shared work open. For a requested report,
+   submit a checked Final after closure or a Draft naming what remains.
    `investigation report draft > report.md` gives the material
    and a `<!-- write: ... -->` slot for each part you write in short, plain
    sentences (ASD-STE100 style). Check for missing question links. Lead with
@@ -73,7 +76,7 @@ The full instructions are in the binary and work offline:
    passes. Record it with `investigation report submit report.md`, write
    the full case beside it with
    `investigation export --kind web --audience internal --out case`, and
-   hand over report.md and case/ together. Run `investigation brief` only to hand the case to another
+   hand over report.md and case/ together. Run `investigation brief` to resume or hand off to another
    agent or a reviewer (`investigation brief > FILE` saves it as a handoff or
    review file), or to read its cite lines. To hand off what your session added, use the
    Handoff command of your session's FIRST write receipt (any write prints it),
