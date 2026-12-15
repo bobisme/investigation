@@ -561,6 +561,7 @@
        "statement": "V-4 still failed on three mornings while a booster held the line at 3.0 bar, so low mains pressure cannot explain the failures.",
        "scope": "The explanation of the morning failures.",
        "severity": "material",
+       "would_settle": "Compare the 06:00 V-4 opening log with pressure readings at the valve on the three mornings the booster ran.",
        "evidence_refs": {
         "state": "unknown"
        }

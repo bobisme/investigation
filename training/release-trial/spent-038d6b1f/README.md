@@ -16,6 +16,8 @@ This set holds the material that the sealed release trial for RC 0.1.0-038d6b1f 
 
 Before it copied anything, the import checked every objective, source, update and key against its sealed digest. It also regenerated every key from its authored specification, and it checked the task 5–10 tree against the digest committed in the sealed manifest. The sealed registrations, `training/release/families/manifest.json` and both ciphertexts are unchanged. The 84 families stay registered in the sealed split under their `release-*` IDs.
 
+After import, the three development task 5 setups gained a required `would_settle` check on each material objection (bn-32i3). This changes the seeded case for future runs. The prompts, sources, grading keys and archived results are unchanged.
+
 ## Layout
 
 The set follows the dry-run convention in `training/release-trial/dry-run`, which `release-trial.py` already reads for the development split:

@@ -561,6 +561,7 @@
        "statement": "K-2 still froze on four days on a wired port with Wi-Fi off, so Wi-Fi congestion cannot explain the freezes.",
        "scope": "The explanation of the lunchtime freezes.",
        "severity": "material",
+       "would_settle": "Match the 12:30 K-2 freeze times to the wired port and wireless connection logs on those four days.",
        "evidence_refs": {
         "state": "unknown"
        }

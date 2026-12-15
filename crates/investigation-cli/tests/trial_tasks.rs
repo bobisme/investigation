@@ -89,3 +89,33 @@ fn trial_task_check_reads_sources_and_keys_from_the_given_roots() {
         "{report:#}"
     );
 }
+
+/// The demo can pass while a development setup still sends an obsolete
+/// objection payload. Exercise the actual indexed cases before hosted runs.
+#[test]
+fn spent_stale_resume_cases_set_up_and_grade_on_this_binary() {
+    let root = repository().join("training/release-trial/spent-038d6b1f/trial-tasks");
+    let index: Value =
+        serde_json::from_slice(&std::fs::read(root.join("trial-tasks.json")).unwrap()).unwrap();
+    let tasks = index["5"].as_array().unwrap();
+    assert_eq!(tasks.len(), 3);
+    let output = Command::new("python3")
+        .arg(repository().join("scripts/trial-tasks.py"))
+        .arg("check")
+        .args(tasks.iter().map(|path| root.join(path.as_str().unwrap())))
+        .arg("--source-root")
+        .arg(root.join("sources"))
+        .arg("--key-root")
+        .arg(&root)
+        .arg("--bin")
+        .arg(env!("CARGO_BIN_EXE_investigation"))
+        .current_dir(repository())
+        .output()
+        .expect("python3 runs the development trial-task check");
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}

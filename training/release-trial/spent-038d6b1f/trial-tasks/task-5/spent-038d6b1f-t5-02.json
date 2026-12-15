@@ -561,6 +561,7 @@
        "statement": "The belt still slipped on four days after a new belt was fitted and its hot tension checked, so belt stretch cannot explain the slips.",
        "scope": "The explanation of the afternoon slips.",
        "severity": "material",
+       "would_settle": "Compare the 14:00 slip log with hot tension measurements on the four days after the belt replacement.",
        "evidence_refs": {
         "state": "unknown"
        }
