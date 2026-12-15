@@ -454,7 +454,7 @@ header.top .live{margin:0;font:inherit}
 .summary .reconsider{padding-left:.94rem;border-left:2px solid var(--accent)}
 .summary .reconsider h4{color:var(--accent)}
 .summary .case-scope{color:var(--muted);font-size:.85rem}
-.summary .context-fold summary,.summary .answer-context summary,.summary .other-limits summary{font:550 .9rem/1.5 var(--body);color:var(--accent);padding:.18rem 0}
+.summary .answer-context summary,.summary .other-limits summary{font:550 .9rem/1.5 var(--body);color:var(--accent);padding:.18rem 0}
 .summary .other-limits{font-size:.9rem}
 .summary .other-limits summary{color:var(--warn)}
 .summary .earlier{margin:.5rem 0 1rem;padding-left:1rem;border-left:2px solid var(--line)}
@@ -481,3 +481,35 @@ header.top .live{margin:0;font:inherit}
  .summary .track{flex:none;height:.3rem}
  .summary .changes :is(th,td){font-size:.8rem;padding:.3rem .24rem}
 }
+
+/* A short index of the case, then the findings in reading order. */
+.finding-index{display:flex;gap:.25rem 1.25rem;flex-wrap:wrap}
+.finding-index button{border:0;background:none;padding:.35rem 0;cursor:pointer;color:var(--accent);font:550 .89rem/1.4 var(--body)}
+.finding-index button:hover,.finding>summary:hover .preview{text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:.18em}
+.digest .outstanding{margin-bottom:1.35rem}
+.digest>.sgroup{margin-top:1.4rem}
+.summary .digest .sgroup+.sgroup{padding:0;margin-top:2rem;border:none}
+.digest .total{font:450 .93rem var(--body);color:var(--muted);margin-left:.3rem}
+.digest #g-needs-attention{color:var(--warn)}
+.digest #g-what-we-know{color:var(--good)}
+.summary .digest li.line{padding:0;margin:0}
+.summary .digest li.line.answer{margin:0;padding:0}
+.digest .finding-question,.summary .no-question{margin:1rem 0 .55rem;font:500 .9rem/1.45 var(--body);color:var(--muted)}
+.finding{margin:0;overflow-wrap:anywhere}
+.finding>summary{display:grid;grid-template-columns:1rem minmax(0,1fr);gap:.18rem .5rem;padding:.85rem 0;list-style:none}
+.finding>summary::-webkit-details-marker{display:none}
+.finding>summary:before{content:"";width:.48rem;height:.48rem;margin:.32rem 0 0 .12rem;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.finding[open]>summary:before{transform:rotate(45deg);margin-top:.19rem}
+.finding-meta{color:var(--muted);font:500 .81rem/1.5 var(--body);font-variant-numeric:tabular-nums}
+.finding-meta .caution{color:var(--warn)}
+.finding .preview{grid-column:2;max-width:68ch;font:450 1rem/1.45 var(--body);text-wrap:pretty}
+.finding[open]{padding-bottom:.85rem}
+.finding[open]>summary .preview{display:none}
+.finding[open]>summary .finding-meta{color:var(--accent)}
+.source-question{font-size:.9rem;color:var(--muted)}
+.since-visit{margin:0 0 1.25rem;padding:.7rem 1rem;border-left:3px solid var(--accent);background:var(--surface);font:400 .9rem/1.5 var(--body);overflow-wrap:anywhere}
+.since-visit summary{color:var(--accent);font-weight:600}
+.since-visit summary span,.since-visit p{color:var(--muted);font-weight:400}
+.since-visit ul{list-style:none;margin:.75rem 0;padding:0}
+.since-visit li+li{margin-top:.55rem}
+.since-visit p{margin:0;font-size:.82rem}

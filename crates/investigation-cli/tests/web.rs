@@ -1710,3 +1710,181 @@ fn single_conclusion_keeps_its_exact_words_and_limit_in_the_narrow_overview() {
         true
     );
 }
+
+#[test]
+fn multi_finding_overview_follows_review_and_compares_visible_visits() {
+    let Some(chrome) = chromium() else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let workspace = dir.path().join("ws");
+    let log = dir.path().join("sample.txt");
+    fs::write(&log, "The cache skipped two reads.\n").unwrap();
+    let started = investigation(
+        &workspace,
+        &[
+            "start",
+            "Which reads can we skip?",
+            "--attach",
+            log.to_str().unwrap(),
+        ],
+    );
+    let src = started["created"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["client_ref"] == "source:0")
+        .unwrap()["id"]
+        .as_str()
+        .unwrap();
+    let observation = investigation(
+        &workspace,
+        &[
+            "observation",
+            "add",
+            "Two reads skipped.",
+            "--source",
+            src,
+            "--lines",
+            "1",
+        ],
+    );
+    let obs = observation["created"][0]["id"].as_str().unwrap();
+    let finding = |text: &str| {
+        investigation(
+            &workspace,
+            &[
+                "conclusion",
+                "add",
+                text,
+                "--scope",
+                "Measured sample",
+                "--support",
+                obs,
+                "--caveat",
+                "Only one run.",
+            ],
+        )["created"][0]["id"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let lead = "A cache hit saved two reads when the same file was opened again on the same machine during the measured run.";
+    let claim = format!("{lead} {}", "Measured on this build. ".repeat(10));
+    let first = finding(&claim);
+    finding("The cache may help on other builds.");
+    investigation(&workspace, &["question", "add", "Can it work offline?"]);
+    let server = Server::start(&workspace, &[]);
+    let mut browser = Browser::launch(&chrome, &dir.path().join("profile"), 390, 720);
+    let limit = Duration::from_secs(15);
+    browser.open(server.start["url"].as_str().unwrap());
+    assert!(browser.wait(
+        "document.querySelectorAll('.digest .finding').length === 2 && localStorage.length",
+        limit
+    ));
+    assert_eq!(
+        browser.eval("!!document.querySelector('.since-visit, .finding[open], #g-what-we-know')"),
+        false
+    );
+    assert_eq!(
+        browser.eval("document.querySelector('.pending-questions summary').textContent"),
+        "1 open question"
+    );
+    assert_eq!(
+        browser.eval("JSON.stringify(localStorage).includes('cache')"),
+        false
+    );
+    assert_eq!(
+        browser.eval("document.querySelector('.finding .preview').textContent"),
+        format!("{lead} …")
+    );
+    browser.eval("document.querySelector('.finding summary').click()");
+    assert_eq!(
+        browser.eval("document.querySelector('.finding[open] .big').textContent"),
+        claim
+    );
+    assert_eq!(
+        browser.eval("!!document.querySelector('.finding[open] .basis[open] .evidence-label a')"),
+        true
+    );
+    browser.eval("location.hash='history'");
+    assert!(browser.wait("!document.querySelector('.digest')", limit));
+    investigation(&workspace, &["conclusion", "request-review", &first]);
+    let review = investigation(
+        &workspace,
+        &[
+            "review",
+            "submit",
+            &first,
+            "--verdict",
+            "supports",
+            "--method",
+            "Read both counts",
+            "--isolation",
+            "same_session_self_review",
+        ],
+    );
+    investigation(
+        &workspace,
+        &[
+            "conclusion",
+            "validate",
+            &first,
+            "--review",
+            review["created"][0]["id"].as_str().unwrap(),
+        ],
+    );
+    browser.eval("history.replaceState({}, '', location.pathname);location.reload()");
+    assert!(browser.wait(
+        "document.querySelector('#g-what-we-know') && document.querySelector('.since-visit a')",
+        limit
+    ));
+    assert_eq!(
+        browser.eval("document.querySelector('.since-visit a').hash"),
+        format!("#{first}")
+    );
+    assert_eq!(
+        browser.eval("document.querySelector('.since-visit strong').textContent.trim()"),
+        "Finding validated ·"
+    );
+    assert_eq!(
+        browser.eval("document.querySelectorAll('#g-what-we-know + ul .finding').length"),
+        1
+    );
+    assert_eq!(browser.eval("document.querySelector('.finding-index button:last-child').click();document.activeElement.id"),"g-still-being-tested");
+    browser.eval("document.querySelector('.finding summary').click()");
+    // Simulate the tab being in the background while a new result arrives.
+    browser.eval("Object.defineProperty(document,'visibilityState',{configurable:true, value:'hidden'}); true");
+    browser.eval("window.priorVisit = JSON.stringify(localStorage); true");
+    finding("Cold starts remain unmeasured.");
+    assert!(browser.wait(
+        "document.querySelectorAll('.digest .finding').length === 3",
+        limit
+    ));
+    assert_eq!(
+        browser.eval("JSON.stringify(localStorage) === priorVisit"),
+        true
+    );
+    browser.eval("delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')); true");
+    assert!(browser.wait("JSON.stringify(localStorage) !== priorVisit", limit));
+    assert_eq!(
+        browser.eval("document.querySelectorAll('.since-visit').length"),
+        1
+    );
+    assert_eq!(
+        browser.eval("document.querySelectorAll('.contents li button').length >= 4"),
+        true
+    );
+    assert_eq!(
+        browser.eval("document.querySelectorAll('.since-visit a').length"),
+        2
+    );
+    assert_eq!(
+        browser.eval("document.querySelector('.finding[open] .big').textContent"),
+        claim
+    );
+    assert_eq!(
+        browser.eval("document.documentElement.scrollWidth <= innerWidth"),
+        true
+    );
+}

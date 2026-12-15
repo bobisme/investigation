@@ -1,6 +1,6 @@
 // investigation web: lays out one case's view (ported from
 // prototypes/case-viewer/app.js, variant A). It fetches view.json, which the
-// server builds in Rust, and derives nothing itself. Record text is always set
+// server builds in Rust. Status groups use the recorded badges. Record text is always set
 // with textContent; nothing from the data is parsed as HTML.
 //
 // The page follows the case: the server's event stream (events) sends
@@ -34,6 +34,7 @@
   function start(D, version) {
   app.textContent = '';
   var R = D.records, S = D.sections, M = D.meta;
+  var visits = window.caseVisits?.();
   var ST = {};
   D.status.forEach(function (s) { ST[s[0]] = s.slice(1); });
   var navCount = history.state?.depth || 0;
@@ -414,12 +415,12 @@
 
   // Emphasize a short opening sentence in place. Keep the complete
   // statement, including punctuation, together in the reading order.
-  function opening(text) {
+  function opening(text, maxLength = 105) {
     if (!window.Intl?.Segmenter) return null;
     var first = new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)[Symbol.iterator]().next().value;
     if (!first) return null;
     var lead = first.segment.trimEnd();
-    if (lead.length > 105 || lead.length < 6 || !/[.!?]$/.test(lead) || /(?:\.\.|\b(?:e\.g|i\.e|etc|vs|Fig|Dr))\.$/i.test(lead)) return null;
+    if (lead.length > maxLength || lead.length < 6 || !/[.!?]$/.test(lead) || /(?:\.\.|\b(?:e\.g|i\.e|etc|vs|Fig|Dr))\.$/i.test(lead)) return null;
     return [h('span', { 'class': 'opening', text: lead }), text.slice(lead.length)];
   }
 
@@ -502,9 +503,18 @@
       add(out, trail);
     }
     if (!out.childElementCount) return null;
-    if (!guide && D.summary.cards.length > 1) return h('details', { 'class': 'context-fold', 'data-key': 'context-' + key }, [
-      h('summary', { text: 'Decision context' }), out]);
     return out;
+  }
+
+  // The short title is cut at a character count. Allow a little more
+  // space here for a complete thought, and mark every omitted ending.
+  function findingPreview(text) {
+    var prefix = Array.from(text).slice(0, 165).join('');
+    if (prefix === text) return text;
+    var first = opening(text, 165)?.[0].textContent;
+    if (first && first.length >= 45) return first + ' …';
+    var boundary = prefix.replace(/\s+\S*$/, '');
+    return (boundary.length >= 80 ? boundary : prefix) + '…';
   }
 
   function answerCard(card) {
@@ -524,7 +534,32 @@
     // still leave its qualification near the top of the screen.
     var limit = qualification(card);
     if (limit) li.insertBefore(limit, text.length > (single ? 550 : 350) ? claim : null);
-    add(li, [answerContext(card, false), basisPanel(card)]);
+    var basis = basisPanel(card);
+    add(li, [answerContext(card, false), basis]);
+    if (D.summary.cards.length > 1) {
+      // One disclosure per finding, with the full text, limits and direct
+      // evidence together. Never paraphrase or discard a caution in the index.
+      var record = R[id], flags = [];
+      if (record.objections?.length) flags.push('Objection');
+      if (card.but?.contradiction.length) flags.push('Conflicting evidence');
+      if (card.but?.conditions.length) flags.push('Unresolved conditions');
+      if (limit && !flags.length) flags.push('Limits');
+      var meta = [st(record.badges[0])[0]];
+      if (record.badges[1] && record.badges[1] !== 'current') meta.push(st(record.badges[1])[0]);
+      if (card.basis.length) meta.push(card.basis.length + (card.basis.length === 1 ? ' citation' : ' citations'));
+      var preview = h('summary', null, [
+        h('span', { 'class': 'finding-meta' }, [meta.join(' · '),
+          flags.length ? h('span', { 'class': 'caution', text: ' · ' + flags.join(' · ') }) : null]),
+        h('span', { 'class': 'preview', text: heading?.textContent || findingPreview(text) })]);
+      var fold = h('details', { 'class': 'finding', 'data-key': 'finding-' + id }, preview);
+      if (basis) preview.addEventListener('click', function () { if (!fold.open) basis.open = true; });
+      while (li.firstChild) fold.appendChild(li.firstChild);
+      if (card.questions.length === 1) {
+        var q = card.questions[0];
+        add(fold, h('p', { 'class': 'source-question' }, ['Question · ', link(q, R[q].title), ' ', badges(q, true)]));
+      }
+      add(li, fold);
+    }
     return li;
   }
 
@@ -586,6 +621,19 @@
     return text === M.title || (M.title.endsWith('…') && text.startsWith(M.title.slice(0, -1).trimEnd()));
   }
 
+  function findingSection(card) {
+    var record = R[card.id], state = record.badges[0];
+    if (record.objections?.length || card.but?.contradiction.length || card.but?.conditions.length) return 'Needs attention';
+    if (card.kind === 'decision') {
+      if (state === 'accepted') return 'Decisions made';
+      if (state === 'proposed') return 'Still being tested';
+    } else if (record.badges[1] === 'current') {
+      if (state === 'validated') return 'What we know';
+      if (state === 'candidate' || state === 'review_ready') return 'Still being tested';
+    }
+    return 'Needs attention';
+  }
+
   // Use the whole set of linked questions as the group key. A result covering
   // two questions appears once and names both. Journal order conveys no vote.
   function findingGroups(s) {
@@ -598,14 +646,15 @@
       card.questions.forEach(function (id) { linked.add(id); });
     });
     var lines = [];
-    if (!linked.has(s.questionId) && s.question && !s.questionAnswers.some(function (q) { return q.id === s.questionId; })) {
+    if (!(s.cards.length > 1 && s.openQuestionIds.includes(s.questionId)) &&
+        !linked.has(s.questionId) && s.question && !s.questionAnswers.some(function (q) { return q.id === s.questionId; })) {
       if (s.questionId !== s.case) {
         lines.push(line('Question', s.questionId, [repeatsTitle(s.question) ? 'Case question' : s.question, ' ', badges(s.questionId, false)]));
       } else if (!repeatsTitle(s.question)) lines.push(line('Objective', s.case, [s.question]));
     }
-    groups.forEach(function (cards) {
+    function questionGroup(cards) {
       var ids = cards[0].questions;
-      var headings = ids.map(function (id) {
+      var headings = s.cards.length > 1 && cards.length === 1 && ids.length === 1 ? [] : ids.map(function (id) {
         if (ids.length === 1 && (repeatsTitle(R[id].title) || cards.every(function (card) {
           return currentGuide()?.content.querySelector('[data-finding="' + card.id + '"]');
         }))) {
@@ -616,9 +665,11 @@
       });
       // Surface the recorded decision state before its supporting analysis.
       cards.sort(function (a, b) { return Number(b.kind === 'decision') - Number(a.kind === 'decision'); });
-      lines.push(h('li', { 'class': 'line' }, headings.concat(h('ul', { 'class': 'lines' }, cards.map(answerCard)))));
-    });
-    if (unlinked.length) {
+      return h('li', { 'class': 'line' }, headings.concat(h('ul', { 'class': 'lines' }, cards.map(answerCard))));
+    }
+    var many = s.cards.length > 1;
+    if (!many) groups.forEach(function (cards) { lines.push(questionGroup(cards)); });
+    if (!many && unlinked.length) {
       lines.push(h('li', { 'class': 'line' }, [
         groups.size ? h('h4', { 'class': 'finding-question', text: 'Other findings without a linked question' }) : null,
         h('ul', { 'class': 'lines' }, unlinked.map(answerCard))]));
@@ -655,15 +706,48 @@
     // conclusions precede them. A link does not imply resolution.
     if (s.cards.length > 1 && s.openQuestionIds.length) {
       var questions = s.openQuestionIds;
-      lines.unshift(h('li', { 'class': 'line' }, [
+      lines.push(h('li', { 'class': 'line' }, [
         h('details', { 'class': 'pending-questions', 'data-key': 'open-questions' }, [
           h('summary', { text: questions.length === 1 ? '1 open question' : questions.length + ' open questions' }),
           h('ul', null, questions.map(function (id) {
             return h('li', null, [link(id, R[id].title),
               linked.has(id) ? h('span', { 'class': 'secondary', text: ' · Linked finding, still open' }) : null]);
           }))])]));
-    } else outstanding(remaining, 'conclusions', 'Open questions without a linked finding');
+    } else if (!many) outstanding(remaining, 'conclusions', 'Open questions without a linked finding');
     outstanding(s.openComparisons, 'comparisons', 'Unresolved comparisons');
+    if (many) {
+      var overview = h('div', { 'class': 'digest' });
+      var index = h('nav', { 'class': 'finding-index', 'aria-label': 'Jump to findings' });
+      add(overview, index);
+      if (lines.length) add(overview, h('ul', { 'class': 'lines outstanding' }, lines));
+      ['Needs attention', 'Decisions made', 'What we know', 'Still being tested'].forEach(function (title) {
+        var belongs = function (c) { return findingSection(c) === title; };
+        var count = s.cards.filter(belongs).length;
+        if (!count) return;
+        var rows = [];
+        groups.forEach(function (cards) {
+          var matches = cards.filter(belongs);
+          if (matches.length) rows.push(questionGroup(matches));
+        });
+        var other = unlinked.filter(belongs);
+        if (other.length) rows.push(h('li', { 'class': 'line' }, [
+          h('h4', { 'class': 'no-question', text: 'No linked question' }),
+          h('ul', { 'class': 'lines' }, other.map(answerCard))]));
+        var lane = group(title, rows);
+        var header = lane.querySelector('h3');
+        add(header, h('span', { 'class': 'total', text: ' ' + count }));
+        var jump = h('button', { type: 'button', text: title + ' · ' + count });
+        jump.addEventListener('click', function () {
+          header.tabIndex = -1;
+          header.focus({ preventScroll: true });
+          header.scrollIntoView({ block: 'start' });
+        });
+        add(index, jump);
+        add(overview, lane);
+      });
+      if (index.children.length < 2) index.remove();
+      return overview;
+    }
     var kinds = new Set(s.cards.map(function (card) { return card.kind; }));
     var category = kinds.size > 1 ? 'Decisions and conclusions' : kinds.has('decision') ? 'Decisions' : 'Conclusions';
     var heading = s.cards.length ? (s.cards.length === 1 ? category.slice(0, -1) : category + ' (' + s.cards.length + ')') :
@@ -1111,6 +1195,28 @@
   window.addEventListener('resize', trackSection);
   view.addEventListener('toggle', trackSection, true);
 
+  function sinceVisit(node) {
+    var delta = visits?.compare(D);
+    if (!delta?.changes.length || node.querySelector('.since-visit')) return;
+    var changes = delta.changes;
+    var panel = h('details', { 'class': 'since-visit', 'data-key': 'since-visit' }, [
+      h('summary', null, ['Since your last visit (' + changes.length + ')',
+        h('span', { text: ' · ' + changes[0].label })]),
+      h('ul', null, changes.map(function (change) {
+        return h('li', null, [h('strong', { text: change.label + ' · ' }), link(change.id)]);
+      })),
+      h('p', { text: 'Compared with step ' + delta.sequence + ' last seen in this browser.' })]);
+    var menu = node.querySelector('nav.contents');
+    if (menu) menu.after(panel); else node.prepend(panel);
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    // A live update may have repainted an existing panel in a hidden tab.
+    // Remember that snapshot only once the reader comes back to the page.
+    var node = view.querySelector('.view.summary, .view.report');
+    if (node && !document.hidden && !query && location.hash !== '#report-warnings') sinceVisit(node);
+  });
+
   // initial: the first layout; false: after navigation (focus the heading); 'keep': a live
   // update, which keeps the scroll position and the focus.
   function render(initial) {
@@ -1134,6 +1240,7 @@
     if (section === 'summary' && D.report && D.report.present) {
       node.prepend(h('p', { 'class': 'browse' }, link('report', 'Read the submitted report')));
     }
+    if (section === 'summary' || name === 'report') sinceVisit(node);
     contents(node);
     view.textContent = '';
     view.appendChild(node);

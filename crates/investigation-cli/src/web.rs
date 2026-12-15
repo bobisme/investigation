@@ -31,7 +31,7 @@ use std::{
     env,
     io::{self, Read, Write},
     net::{Ipv4Addr, SocketAddrV4, TcpListener, TcpStream},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{
         Arc, Mutex, PoisonError,
@@ -52,6 +52,7 @@ use investigation_view::{
     watch::{Built, Config, HeadFiles, Next, Watch},
 };
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 use crate::{
     Cli, Format, Global, PROGRAM_NAME, dispatch, evidence, selection, snapshot, views::ViewDepth,
@@ -108,6 +109,7 @@ pub(crate) struct Args {
 
 struct Server {
     root: PathBuf,
+    workspace_id: Id,
     port: u16,
     /// The one-time token in the printed URL. Its first use sets the
     /// session cookie; after that it is refused, because the URL is in the
@@ -145,6 +147,7 @@ pub(crate) fn run(global: &Global, args: Args) -> Result<crate::Output, Failure>
     }
     let workspace = selection::open_workspace(global.workspace.as_deref())?;
     let root = workspace.root().to_path_buf();
+    let workspace_id = workspace.id();
     let mut store = Store::open(workspace);
     let case = match global.case.as_deref() {
         Some(selector) => Some(selection::select_case(&mut store, Some(selector))?),
@@ -170,6 +173,7 @@ pub(crate) fn run(global: &Global, args: Args) -> Result<crate::Output, Failure>
     }
     let server = Arc::new(Server {
         root,
+        workspace_id,
         port,
         cookie: format!("investigation_web_{port}"),
         token,
@@ -650,6 +654,11 @@ fn route(server: &Server, request: &Request) -> Response {
         ),
         // The page names no icon; this keeps the browser from logging a 404.
         "/favicon.ico" => Response::new(204, "text/plain; charset=utf-8", ""),
+        "/visits.js" => Response::new(
+            200,
+            "text/javascript; charset=utf-8",
+            include_str!("web/visits.js"),
+        ),
         "/app.js" => Response::new(
             200,
             "text/javascript; charset=utf-8",
@@ -698,6 +707,19 @@ fn escape_html(text: &str) -> String {
     out
 }
 
+/// Scope browser visit history to this location and identity, including when
+/// another workspace later uses the same address or is copied from this one.
+fn visit_key(root: &Path, workspace: Id, case: Id) -> String {
+    let mut hash = Sha256::new();
+    hash.update(b"investigation web visits\0");
+    hash.update(root.as_os_str().as_encoded_bytes());
+    hash.update(b"\0");
+    hash.update(workspace.to_string());
+    hash.update(b"\0");
+    hash.update(case.to_string());
+    format!("{:x}", hash.finalize())
+}
+
 fn case_page(server: &Server, case: &str) -> Response {
     match known_case(server, case) {
         Ok(Some(id)) => Response::new(
@@ -707,12 +729,13 @@ fn case_page(server: &Server, case: &str) -> Response {
                 "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
                  <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
                  <title>Case viewer</title><link rel=\"stylesheet\" href=\"/app.css\"></head>\
-                 <body>{}<div id=\"app\"{}><noscript>This page needs JavaScript to show the case.</noscript>\
-                 <p class=\"secondary\">Reading the case…</p></div><script src=\"/time.js\"></script><script src=\"/app.js\"></script></body></html>\n",
+                 <body>{}<div id=\"app\" data-visit-key=\"{}\"{}><noscript>This page needs JavaScript to show the case.</noscript>\
+                 <p class=\"secondary\">Reading the case…</p></div><script src=\"/time.js\"></script><script src=\"/visits.js\"></script><script src=\"/app.js\"></script></body></html>\n",
                 server
                     .reading_guide()
                     .and_then(|guide| guide.case_intro(server, id))
                     .unwrap_or_default(),
+                visit_key(&server.root, server.workspace_id, id),
                 if server.case.is_some() {
                     " data-single-case"
                 } else {
