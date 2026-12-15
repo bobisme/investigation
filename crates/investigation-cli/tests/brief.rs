@@ -45,6 +45,33 @@ fn call(cwd: &Path, args: &[&str], stdin: Option<&Value>, exit: i32) -> (Value, 
     (serde_json::from_str(&stdout).expect(&stdout), stdout.len())
 }
 
+fn batch(cwd: &Path, input: &str) -> Value {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_investigation"))
+        .current_dir(cwd)
+        .env("AGENT", ACTOR)
+        .env_remove("FORMAT")
+        .args(["batch", "-", "--json"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
 fn run(cwd: &Path, args: &[&str], exit: i32) -> Value {
     call(cwd, args, None, exit).0
 }
@@ -880,4 +907,60 @@ fn a_budget_cuts_current_outcomes_before_an_older_stale_one() {
         }
     }
     assert_eq!(at(high), [newest, oldest]);
+}
+
+#[test]
+fn labelled_briefs_keep_the_json_newline_in_budget_and_drop_only_optional_labels() {
+    let work = Casework::start();
+    let rows = (0..10)
+        .map(|index| {
+            let mut row = format!(
+                "v{index}: observation add 'Reading {index} in milliseconds.' --source {} --lines 1 --caveat 'Scope {index} first cluster only'",
+                work.source
+            );
+            if index > 0 {
+                row.push_str(&format!(" --revises @v{} --revision-note 'Replace sample {} after calibration.'", index - 1, index - 1));
+            }
+            row
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    batch(work.root(), &format!("{rows}\n"));
+
+    let (compact, compact_bytes) = work.brief(&["--level", "compact", "--max-bytes", "9000"]);
+    assert!(
+        compact_bytes <= 9000,
+        "serialized JSON plus newline: {compact_bytes}"
+    );
+    assert!(
+        compact["labels"]
+            .as_object()
+            .is_none_or(|labels| labels.len() <= 10)
+    );
+
+    let (standard, standard_bytes) = work.brief(&["--level", "standard", "--max-bytes", "20000"]);
+    assert!(
+        standard_bytes <= 20000,
+        "serialized JSON plus newline: {standard_bytes}"
+    );
+    assert_eq!(standard["labels"].as_object().unwrap().len(), 10);
+
+    let (delta, delta_bytes) = work.brief(&["--since", "0", "--max-bytes", "20000"]);
+    assert!(
+        delta_bytes <= 20000,
+        "serialized JSON plus newline: {delta_bytes}"
+    );
+    assert_eq!(delta["result"], "brief_delta");
+    assert_eq!(delta["labels"].as_object().unwrap().len(), 10);
+
+    let (handoff, _) = work.brief(&["--level", "compact", "--max-bytes", "20000"]);
+    let sequence = handoff["snapshot"]["sequence"].to_string();
+    let hash = handoff["snapshot"]["head_hash"].as_str().unwrap();
+    batch(work.root(), "note add 'Added after the pinned handoff.'\n");
+    let (pinned, _) = work.brief(&["--snapshot", &sequence, "--head-hash", hash]);
+    assert!(
+        !pinned
+            .to_string()
+            .contains("Added after the pinned handoff.")
+    );
 }

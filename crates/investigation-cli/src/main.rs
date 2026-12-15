@@ -1613,10 +1613,49 @@ fn brief(store: &mut Store, global: &Global, args: brief::Args) -> Result<Output
     let mut text = view_text::brief(&view);
     // Each record a batch label names shows it beside its ID, so a later
     // batch can write `@o1` without a list kept by hand (bn-164c).
-    let labels = brief::id_labels(&shortcuts::case_labels(replay));
+    let mut labels = brief::id_labels(&shortcuts::case_labels(replay));
     if !labels.is_empty() {
-        text = brief::annotate_labels(&text, &labels);
+        // Keep every label when possible. If the optional map would exceed
+        // the response budget, retry with only IDs present in the structured
+        // brief, then omit labels if even that subset does not fit.
+        fn collect_ids(value: &Value, ids: &mut std::collections::BTreeSet<String>) {
+            match value {
+                Value::Object(object) => {
+                    if let Some(id) = object.get("id").and_then(Value::as_str) {
+                        ids.insert(id.to_owned());
+                    }
+                    for value in object.values() {
+                        collect_ids(value, ids);
+                    }
+                }
+                Value::Array(values) => {
+                    for value in values {
+                        collect_ids(value, ids);
+                    }
+                }
+                _ => {}
+            }
+        }
         view["labels"] = json!(labels);
+        if brief::encoded_len(&view) > budget {
+            let mut shown_ids = std::collections::BTreeSet::new();
+            collect_ids(&view, &mut shown_ids);
+            labels.retain(|id, _| shown_ids.contains(id));
+            if labels.is_empty() {
+                if let Some(object) = view.as_object_mut() {
+                    let _ = object.remove("labels");
+                }
+            } else {
+                view["labels"] = json!(labels);
+                if brief::encoded_len(&view) > budget {
+                    labels.clear();
+                    if let Some(object) = view.as_object_mut() {
+                        let _ = object.remove("labels");
+                    }
+                }
+            }
+        }
+        text = brief::annotate_labels(&text, &labels);
     }
     if let Some(line) = views::cut_titles_line(&view, &prefix, |cut| {
         Some(views::whole_title_read(&replay.state, cut))
