@@ -70,7 +70,7 @@ const CREATES: &[(&str, Kind)] = &[
 
 /// Root options a line may repeat from a single command; the batch's own
 /// values apply. Valued ones take the next word.
-const VALUED_GLOBALS: &[&str] = &["--workspace", "--case", "--actor", "--format", "--session"];
+const VALUED_GLOBALS: &[&str] = &["--workspace", "--case", "--format", "--session"];
 const FLAG_GLOBALS: &[&str] = &[
     "--read-only",
     "--no-color",
@@ -1391,6 +1391,18 @@ fn lines(text: &str) -> Result<(Vec<Line>, Vec<String>), Failure> {
         let words = split_words(rest).map_err(|message| {
             Failure::new(ErrorCode::InvalidInput, format!("Line {number}: {message}"))
         })?;
+        // Validate every line before the batch can commit a source or a record.
+        if words.iter().any(|word| is_actor_word(word)) && !actor_words_are_payload(&words) {
+            return Err(Failure::new(
+                ErrorCode::InvalidInput,
+                format!(
+                    "Line {number}: --actor is a global option for the whole batch. Remove it \
+                     from the line and put it before batch, for example: \
+                     investigation --actor agent:NAME batch FILE."
+                ),
+            )
+            .at("--actor"));
+        }
         out.push(Line {
             number,
             text: line.to_owned(),
@@ -1421,6 +1433,17 @@ fn lines(text: &str) -> Result<(Vec<Line>, Vec<String>), Failure> {
         ));
     }
     Ok((out, warnings))
+}
+
+/// A named TEXT argument may consume a word that looks like an option.
+fn actor_words_are_payload(words: &[String]) -> bool {
+    let (args, _) = shortcut_args(words);
+    let root = crate::help_teach::command_tree();
+    shortcut_matches(&root, &args).is_ok_and(|matches| !matches.contains_id("actor"))
+}
+
+fn is_actor_word(word: &str) -> bool {
+    word == "--actor" || word.starts_with("--actor=")
 }
 
 /// `o1: observation add ...` → (`o1`, `observation add ...`). A label is a
@@ -2219,6 +2242,52 @@ fn parse_line(
     Ok((parsed, operation))
 }
 
+fn shortcut_args(words: &[String]) -> (Vec<String>, Option<String>) {
+    let words = without_program_name(words);
+    let mut args = vec![PROGRAM_NAME.to_owned()];
+    let mut line_case = None;
+    let mut index = 0;
+    while index < words.len() {
+        let word = &words[index];
+        let (name, inline) = match word.split_once('=') {
+            Some((name, value)) if name.starts_with("--") => (name, Some(value.to_owned())),
+            _ => (word.as_str(), None),
+        };
+        if VALUED_GLOBALS.contains(&name) {
+            let value = match inline {
+                Some(value) => value,
+                None if words
+                    .get(index + 1)
+                    .is_some_and(|word| !is_actor_word(word)) =>
+                {
+                    index += 1;
+                    words[index].clone()
+                }
+                None => String::new(),
+            };
+            if name == "--case" {
+                line_case = Some(value);
+            }
+        } else if FLAG_GLOBALS.contains(&word.as_str()) {
+        } else {
+            args.push(word.clone());
+        }
+        index += 1;
+    }
+    (args, line_case)
+}
+
+fn shortcut_matches(
+    root: &clap::Command,
+    args: &[String],
+) -> Result<clap::ArgMatches, clap::Error> {
+    root.clone().try_get_matches_from(args).or_else(|error| {
+        shortcuts::spread_record_values(&error, args)
+            .and_then(|spread| root.clone().try_get_matches_from(spread).ok())
+            .ok_or(error)
+    })
+}
+
 /// A line parsed with the live command tree, and its shortcut descriptor.
 fn parse_shortcut(
     store: &mut Store,
@@ -2231,40 +2300,7 @@ fn parse_shortcut(
     ),
     Failure,
 > {
-    let mut words: &[String] = &line.words;
-    // A line copied from a single command may keep the program name.
-    if words
-        .first()
-        .is_some_and(|word| word == PROGRAM_NAME || word.ends_with("/investigation"))
-    {
-        words = &words[1..];
-    }
-    let mut kept = Vec::new();
-    let mut line_case = None;
-    let mut index = 0;
-    while index < words.len() {
-        let word = &words[index];
-        let (name, inline) = match word.split_once('=') {
-            Some((name, value)) if name.starts_with("--") => (name, Some(value.to_owned())),
-            _ => (word.as_str(), None),
-        };
-        if VALUED_GLOBALS.contains(&name) {
-            let value = match inline {
-                Some(value) => value,
-                None => {
-                    index += 1;
-                    words.get(index).cloned().unwrap_or_default()
-                }
-            };
-            if name == "--case" {
-                line_case = Some(value);
-            }
-        } else if FLAG_GLOBALS.contains(&word.as_str()) {
-        } else {
-            kept.push(word.clone());
-        }
-        index += 1;
-    }
+    let (args, line_case) = shortcut_args(&line.words);
     if let Some(selector) = line_case
         && select_case(store, Some(&selector))? != case
     {
@@ -2277,16 +2313,8 @@ fn parse_shortcut(
         )
         .at("--case"));
     }
-    let args: Vec<String> = std::iter::once(PROGRAM_NAME.to_owned())
-        .chain(kept)
-        .collect();
     let root = crate::help_teach::command_tree();
-    let parsed = root.clone().try_get_matches_from(&args).or_else(|error| {
-        shortcuts::spread_record_values(&error, &args)
-            .and_then(|spread| root.clone().try_get_matches_from(spread).ok())
-            .ok_or(error)
-    });
-    let mut matches = match parsed {
+    let mut matches = match shortcut_matches(&root, &args) {
         Ok(matches) => matches,
         Err(error) => {
             let os: Vec<std::ffi::OsString> = args.iter().map(Into::into).collect();
@@ -2483,14 +2511,12 @@ fn refused_entry(line: &Line, reason: &str, resend: Option<String>) -> Value {
 /// A repair argv without the program name and the root options a batch
 /// supplies itself.
 fn command_words(argv: &[String]) -> Vec<String> {
+    let argv = without_program_name(argv);
     let mut words = Vec::new();
-    let mut index = usize::from(
-        argv.first()
-            .is_some_and(|word| word == PROGRAM_NAME || word.ends_with("/investigation")),
-    );
+    let mut index = 0;
     while index < argv.len() {
         let word = &argv[index];
-        if VALUED_GLOBALS.contains(&word.as_str()) {
+        if word == "--actor" || VALUED_GLOBALS.contains(&word.as_str()) {
             index += 2;
             continue;
         }
@@ -2502,6 +2528,16 @@ fn command_words(argv: &[String]) -> Vec<String> {
         index += 1;
     }
     words
+}
+
+/// A line copied from a single command may keep the program name.
+fn without_program_name(words: &[String]) -> &[String] {
+    let skip = usize::from(
+        words
+            .first()
+            .is_some_and(|word| word == PROGRAM_NAME || word.ends_with("/investigation")),
+    );
+    &words[skip..]
 }
 
 /// The line's words without a program name or root options.

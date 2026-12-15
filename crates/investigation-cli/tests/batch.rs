@@ -283,6 +283,101 @@ fn a_batch_writes_every_line_in_one_transaction() {
 }
 
 #[test]
+fn batch_refuses_per_line_actor_before_any_write() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    casework(cwd);
+    std::fs::write(cwd.join("new.log"), "another log\n").unwrap();
+
+    let lines = "source add new.log\nhypothesis add 'Would otherwise write'\n\
+                 note add 'Check later' --actor agent:wrong\n";
+    let (exit, out) = text(cwd, &["batch", "-"], Some(lines));
+    assert_eq!(exit, 2, "{out}");
+    assert!(out.contains("Line 3: --actor is a global option"), "{out}");
+    assert!(
+        out.contains("investigation --actor agent:NAME batch FILE"),
+        "{out}"
+    );
+    assert_eq!(
+        json(cwd, &["source", "list"], None, 0)["sources"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(ids(&json(cwd, &["hypothesis", "list"], None, 0)).is_empty());
+
+    for line in [
+        "n: investigation --actor=agent:wrong note add 'Check later'",
+        "note add 'Check later' --actor",
+    ] {
+        let refused = json(cwd, &["batch", "--dry-run", "-"], Some(line), 2);
+        assert_eq!(refused["error"]["path"], "--actor", "{refused:#}");
+        assert!(
+            refused["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("Line 1: --actor is a global option"),
+            "{refused:#}"
+        );
+    }
+}
+
+#[test]
+fn batch_attributes_writes_to_the_global_actor_and_preserves_actor_mentions() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    casework(cwd);
+    let written = json(
+        cwd,
+        &["batch", "-"],
+        Some(
+            "n: note add 'Document --actor agent:example'\n\
+             literal: note add '--actor is documented'\n\
+             h: hypothesis add 'The casing matters' --falsifier '--actor' --falsifier '--actor=agent:example'\n",
+        ),
+        0,
+    );
+    for (label, expected) in [
+        ("n", "Document --actor agent:example"),
+        ("literal", "--actor is documented"),
+    ] {
+        let note = json(
+            cwd,
+            &[
+                "show",
+                written["items"][label].as_str().unwrap(),
+                "--depth",
+                "full",
+            ],
+            None,
+            0,
+        );
+        assert_eq!(
+            note["record"]["body"]["content"]["text"], expected,
+            "{note:#}"
+        );
+        assert_eq!(note["record"]["header"]["created_by"], ACTOR, "{note:#}");
+    }
+    let hypothesis = json(
+        cwd,
+        &[
+            "show",
+            written["items"]["h"].as_str().unwrap(),
+            "--depth",
+            "full",
+        ],
+        None,
+        0,
+    );
+    assert_eq!(
+        hypothesis["record"]["body"]["possible_falsifiers"],
+        json!(["--actor", "--actor=agent:example"]),
+        "{hypothesis:#}"
+    );
+}
+
+#[test]
 fn a_refused_line_writes_nothing_and_every_refusal_names_its_line() {
     let dir = tempfile::tempdir().unwrap();
     let cwd = dir.path();
