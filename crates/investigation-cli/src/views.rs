@@ -492,17 +492,23 @@ pub(crate) fn project_record(
     // without the later passage that revises it. `show` adds the sources.
     if record.header.id.kind() == Kind::Observation {
         use investigation_core::observation_revision as links;
+        let link = |id, note: &str| {
+            if replay.state.current(id).is_some_and(hidden) {
+                return json!({"observation": id, "content_state": "restricted"});
+            }
+            json!({"observation": id, "note": note})
+        };
         let revised_by: Vec<Value> =
             links::revisers(&replay.state, record.header.case_id, record.header.id)
                 .iter()
-                .map(|reviser| json!({"observation": reviser.reference.id, "note": reviser.note}))
+                .map(|reviser| link(reviser.reference.id, &reviser.note))
                 .collect();
         if !revised_by.is_empty() {
             out.insert("revised_by".into(), json!(revised_by));
         }
         let revises: Vec<Value> = links::revises_of(record)
             .iter()
-            .map(|revision| json!({"observation": revision.observation_ref.id, "note": revision.note}))
+            .map(|revision| link(revision.observation_ref.id, &revision.note))
             .collect();
         if !revises.is_empty() {
             out.insert("revises".into(), json!(revises));
@@ -1772,8 +1778,13 @@ pub fn revision_projection(
         return Vec::new();
     }
     let state = &replay.state;
+    let classifier = Classifier::new(today.unwrap_or(state));
+    let policy = AudiencePolicy::default();
     let entry = |reference: RevisionRef, note: &str| -> Value {
         let target = state.current(reference.id);
+        if target.is_some_and(|target| !classifier.may_show(target, Field::Content, &policy)) {
+            return json!({"observation": reference.id, "content_state": "restricted"});
+        }
         let mut item = json!({
             "observation": reference.id,
             "revision": target.map_or(reference.revision, |t| t.reference().revision),

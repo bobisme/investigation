@@ -272,6 +272,220 @@ fn a_link_is_stored_pinned_and_shown_from_both_sides() {
     }
 }
 
+#[test]
+fn default_compact_brief_keeps_a_correction_pair_with_both_limits_and_cites() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (_, source) = ledger_case(cwd, "How much does the stack beat BM25?");
+    let before = "The initial runs suggested a gain near twelve percent.";
+    let after = "The gain is closer to six percent against the faithful baseline.";
+    let before_limit = "The first baseline was not audited.";
+    let after_limit = "Only two workloads were rerun.";
+    batch(
+        cwd,
+        &format!(
+            "before: observation add '{before}' --source {source} --lines 1 --caveat '{before_limit}'\n\
+             after: observation add '{after}' --source {source} --lines 3 --caveat '{after_limit}' --revises @before --revision-note '{NOTE}'\n"
+        ),
+    );
+
+    let text = cli(cwd, &["brief"]);
+    for part in [
+        before,
+        after,
+        before_limit,
+        after_limit,
+        NOTE,
+        "\"ledger.txt\" line 1 ",
+        "\"ledger.txt\" line 3 ",
+    ] {
+        assert!(text.contains(part), "{part} missing:\n{text}");
+    }
+    assert!(!text.contains("Complete read:"), "{text}");
+
+    let compact = json_of(cwd, &["brief", "--level", "compact"]);
+    let evidence = compact["evidence"].as_array().unwrap();
+    assert_eq!(compact["cap"]["room_bytes"], 1_024);
+    assert_eq!(compact["omitted_items"]["evidence"], 0);
+    assert_eq!(evidence.len(), 2);
+    assert_eq!(evidence[0]["title"], before);
+    assert_eq!(evidence[1]["title"], after);
+    assert_eq!(evidence[0]["recorded_limitations"], json!([before_limit]));
+    assert_eq!(evidence[1]["recorded_limitations"], json!([after_limit]));
+    assert_eq!(
+        evidence[0]["revised_by"][0]["observation"],
+        evidence[1]["id"]
+    );
+    assert_eq!(evidence[1]["revises"][0]["observation"], evidence[0]["id"]);
+    assert_eq!(evidence[1]["revises"][0]["note"], NOTE);
+    assert_eq!(compact["citations"].as_array().unwrap().len(), 2);
+    assert!(compact.get("complete_read_argv").is_none());
+
+    let explicit = cli(
+        cwd,
+        &[
+            "brief",
+            "--level",
+            "compact",
+            "--max-bytes",
+            "8192",
+            "--json",
+        ],
+    );
+    assert!(explicit.len() <= 8_192);
+    let explicit: Value = serde_json::from_str(&explicit).unwrap();
+    assert!(explicit.get("cap").is_none());
+    assert_eq!(explicit["evidence"], compact["evidence"]);
+}
+
+#[test]
+fn default_compact_brief_prioritizes_the_latest_correction_and_recovers_a_long_limit() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (_, source) = ledger_case(cwd, "What remains after the benchmark audit?");
+    let middle_limit = format!(
+        "{}Scope ends at the two measured workloads.",
+        "On the two measured workloads only. ".repeat(50)
+    );
+    let latest_statement = "The audit isolates the setup difference.";
+    let latest_limit = "No third workload was sampled.";
+    let latest_reason = "The audit repeated the revised comparison with a fixed setup.";
+    batch(
+        cwd,
+        &format!(
+            "old: observation add 'First comparison' --source {source} --lines 1\n\
+             middle: observation add 'Intermediate comparison' --source {source} --lines 3 --caveat '{middle_limit}' --revises @old --revision-note 'The initial baseline had a tokenizer mismatch.'\n\
+             latest: observation add '{latest_statement}' --source {source} --lines 4 --caveat '{latest_limit}' --revises @middle --revision-note '{latest_reason}'\n"
+        ),
+    );
+    let middle = id_of(cwd, "observation", "Intermediate comparison");
+    let latest = id_of(cwd, "observation", latest_statement);
+
+    let brief = json_of(cwd, &["brief", "--level", "compact"]);
+    let items = brief["evidence"].as_array().unwrap();
+    assert_eq!(items[0]["id"], latest.as_str(), "{brief:#}");
+    assert_eq!(items[0]["title"], latest_statement);
+    assert_eq!(items[0]["recorded_limitations"], json!([latest_limit]));
+    assert_eq!(items[0]["revises"][0]["observation"], middle.as_str());
+    assert_eq!(items[0]["revises"][0]["note"], latest_reason);
+    assert!(items.iter().all(|item| item["id"] != middle.as_str()));
+    assert_eq!(brief["citations"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        items.len() as u64 + brief["omitted_items"]["evidence"].as_u64().unwrap(),
+        3
+    );
+
+    let omission = brief["omitted"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["section"] == "evidence")
+        .unwrap();
+    let argv: Vec<&str> = omission["argv"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|arg| arg.as_str().unwrap())
+        .collect();
+    assert!(argv.windows(2).any(|parts| parts == ["show", &middle]));
+    assert!(argv.contains(&"--head-hash"));
+    assert!(brief["complete_read_argv"].is_array());
+
+    let text = cli(cwd, &["brief"]);
+    assert!(text.contains(latest_statement), "{text}");
+    assert!(text.contains(latest_limit), "{text}");
+    assert!(
+        text.contains(&format!(" show {middle} --depth full --snapshot ")),
+        "{text}"
+    );
+
+    cli(
+        cwd,
+        &[
+            "observation",
+            "retract",
+            &latest,
+            "--reason",
+            "The audit was rescinded.",
+        ],
+    );
+    let (code, output) = run(cwd, &argv[1..], None);
+    assert_eq!(code, 0, "{output}");
+    let recovered: Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(recovered["id"], middle.as_str());
+    assert_eq!(recovered["snapshot"], brief["snapshot"]);
+    assert_eq!(recovered["historical"], true);
+    assert_eq!(recovered["recorded_limitations"], json!([middle_limit]));
+}
+
+#[test]
+fn a_withheld_correction_keeps_its_note_and_claim_out_of_pinned_reads() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (_, first, second) = linked(cwd);
+    let brief = json_of(cwd, &["brief", "--level", "compact"]);
+    let snapshot = brief["snapshot"]["sequence"].as_u64().unwrap().to_string();
+    let case = brief["case"]["id"].as_str().unwrap();
+    let raise = json!({
+        "schema_version": "inv.command.v1", "command_id": "withhold-correction",
+        "case_id": case, "actor": ACTOR, "preconditions": [],
+        "operations": [{"op": "classification.raise", "payload": {
+            "subject_ref": {"id": second, "revision": 1},
+            "level": "restricted", "reason": "Internal benchmark methodology."
+        }}],
+    });
+    let (code, output) = run(
+        cwd,
+        &[
+            "--workspace",
+            "casework",
+            "--actor",
+            ACTOR,
+            "record",
+            "--input",
+            "-",
+        ],
+        Some(&raise.to_string()),
+    );
+    assert_eq!(code, 0, "{output}");
+
+    for command in [
+        vec![
+            "brief",
+            "--level",
+            "compact",
+            "--snapshot",
+            snapshot.as_str(),
+        ],
+        vec![
+            "show",
+            first.as_str(),
+            "--snapshot",
+            snapshot.as_str(),
+            "--depth",
+            "full",
+        ],
+    ] {
+        let view = json_of(cwd, &command);
+        let output = view.to_string();
+        assert!(!output.contains(NOTE), "{output}");
+        assert!(!output.contains("faithful gives"), "{output}");
+        assert!(!output.contains("against a faithful one"), "{output}");
+        let earlier = if command[0] == "brief" {
+            view["evidence"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|item| item["id"] == first)
+                .unwrap()
+        } else {
+            &view
+        };
+        assert_eq!(earlier["revised_by"][0]["observation"], second.as_str());
+        assert_eq!(earlier["revised_by"][0]["content_state"], "restricted");
+    }
+}
+
 /// The snapshot just before `observation` was recorded: its `--since`.
 fn first_snapshot_before(cwd: &Path, observation: &str) -> String {
     let shown = json_of(cwd, &["show", observation]);

@@ -459,6 +459,9 @@ fn details(item: &Value, out: &mut Vec<String>, skip: &[&str]) {
             if link["retracted"] == true {
                 body.push_str("  (retracted)");
             }
+            if link["content_state"] == "restricted" {
+                body.push_str("  (restricted)");
+            }
             if let Some(note) = link["note"].as_str() {
                 body.push_str(&format!("  {}", quoted("note", AUTHORED_DATA, note)));
             }

@@ -11,7 +11,7 @@
 //! counted in `omitted`, and `complete_read_argv` reads everything from the
 //! same snapshot. A caveat is never cut from an item that is kept.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use investigation_core::{
     brief_select,
@@ -37,8 +37,8 @@ const BRIEF_SOURCES: usize = 4;
 /// envelope (header, status, freshness, caveat, contradiction, gaps with the
 /// finishing step, next actions), every cite line and every outcome with its
 /// state, caveats and contradiction, then fills this many more bytes of JSON
-/// in priority order: open questions, evidence (bn-2i3f). It was a 16 KB budget, about 9 KB of text, read again by
-/// every later model call of a session (bn-2tg7).
+/// in priority order. When not all items fit, corrections and their earlier
+/// observations come first, followed by open questions and other evidence.
 pub(crate) const COMPACT_ROOM: usize = 1_024;
 
 /// Room left in a complete-read budget for the label a historical re-read adds
@@ -87,13 +87,17 @@ nothing about whether that content is accurate.
 These names differ from show --depth (title, summary, full), which reads one
 record: --level full is refused, and the repair retries with --level deep.
 Without --max-bytes, a compact brief keeps the header, status, gaps, every
-cite line and every outcome, then fills 1024 more bytes in order: open
-questions, evidence. The other levels, and compact with --max-bytes, fill that
-budget (default 16384). A section keeps only whole items.
+cite line and every outcome, then fills 1024 more bytes. When only some items
+fit, it gives priority to the newest usable corrections and the observations
+they revise, then open questions and other evidence. The other levels, and
+compact with --max-bytes, fill that budget (default 16384). A section keeps
+only whole items.
 The mandatory header, strongest material caveat, contradiction and next actions
 are never cut. Sections that do not fit are counted in omitted, and
-complete_read_argv reads everything from the same snapshot. A budget below the
-minimum returns BUDGET_TOO_SMALL with the minimum size and a repair argv.
+complete_read_argv reads everything from the same snapshot. The evidence
+omission can also give a pinned show command for a missing observation in a
+revision pair. A budget below the minimum returns BUDGET_TOO_SMALL with the
+minimum size and a repair argv.
 
 --since SNAPSHOT | TRANSACTION_ID reports what changed after that point: every
 record added since, by ID (an `added` count by type, then each in its list),
@@ -507,14 +511,14 @@ pub fn brief(
     // The trust levels' statement is added after filling, within the whole
     // budget: a cap on the items never costs the kept items their level.
     let ceiling = max_bytes;
-    let (sections, max_bytes) = match inputs.compact_room {
-        Some(room) if level == BriefLevel::Compact => {
-            capped_compact(&mut output, sections, max_bytes, room)
-        }
-        _ => (sections, max_bytes),
+    let compact_room = inputs.compact_room.filter(|_| level == BriefLevel::Compact);
+    let (sections, max_bytes) = match compact_room {
+        Some(room) => capped_compact(&mut output, sections, max_bytes, room),
+        None => (sections, max_bytes),
     };
     let level_name = level.as_str();
-    fill(output, sections, max_bytes, |bytes| {
+    let correction_read = compact_room.map(|_| &pinned_show as &dyn Fn(Id) -> Vec<String>);
+    fill_with_corrections(output, sections, max_bytes, correction_read, |bytes| {
         let bytes = bytes
             .saturating_add(crate::inherited_trust::BRIEF_MARGIN)
             .to_string();
@@ -728,9 +732,19 @@ fn cap_lists(value: &mut Value) -> usize {
 /// that the minimum envelope fits. `complete_argv(n)` is the argv that reads
 /// every item with an `n`-byte budget from the same snapshot.
 pub(crate) fn fill(
-    mut output: Value,
+    output: Value,
     sections: Vec<Section>,
     max_bytes: usize,
+    complete_argv: impl Fn(usize) -> Vec<String>,
+) -> Result<Value, BriefError> {
+    fill_with_corrections(output, sections, max_bytes, None, complete_argv)
+}
+
+fn fill_with_corrections(
+    mut output: Value,
+    mut sections: Vec<Section>,
+    max_bytes: usize,
+    correction_read: Option<&dyn Fn(Id) -> Vec<String>>,
     complete_argv: impl Fn(usize) -> Vec<String>,
 ) -> Result<Value, BriefError> {
     let mut omitted = output["omitted"].as_array().cloned().unwrap_or_default();
@@ -759,6 +773,17 @@ pub(crate) fn fill(
             }
         }
         let bytes = encoded_len(&complete) + 1 + HISTORICAL_MARGIN;
+        if correction_read.is_some() {
+            // If everything fits, do not charge a recovery command against
+            // the room it would take to show the last item.
+            complete
+                .as_object_mut()
+                .expect("brief is an object")
+                .remove("complete_read_argv");
+            if encoded_len(&complete) <= max_bytes {
+                return Ok(complete);
+            }
+        }
         output["complete_read_argv"] = json!(complete_argv(bytes));
     }
     let minimum_bytes = encoded_len(&output);
@@ -768,15 +793,25 @@ pub(crate) fn fill(
             minimum_bytes,
         });
     }
-    for section in sections {
-        for item in section.items {
-            let undo = append(&mut output, section.name, item);
-            if encoded_len(&output) > max_bytes {
-                undo.revert(&mut output);
-                break;
-            }
-        }
+    let optional_start = if correction_read.is_some() {
+        // The capped compact layout puts the cite lines and outcomes first.
+        sections
+            .iter()
+            .position(|section| section.name == "unresolved_questions")
+            .expect("compact brief has a questions section")
+    } else {
+        sections.len()
+    };
+    let (mandatory, optional) = sections.split_at_mut(optional_start);
+    fill_sections(&mut output, mandatory, max_bytes);
+    if let Some(read) = correction_read
+        && let Some(evidence) = optional
+            .iter_mut()
+            .find(|section| section.name == "evidence")
+    {
+        fill_corrections(&mut output, &mut evidence.items, max_bytes, read);
     }
+    fill_sections(&mut output, optional, max_bytes);
     let budget_cut = output["omitted"]
         .as_array()
         .is_some_and(|entries| entries.iter().any(|entry| entry["cause"] == "budget"));
@@ -784,6 +819,91 @@ pub(crate) fn fill(
         object.remove("complete_read_argv");
     }
     Ok(output)
+}
+
+fn fill_sections(output: &mut Value, sections: &mut [Section], max_bytes: usize) {
+    for section in sections {
+        for item in std::mem::take(&mut section.items) {
+            if !append_if_fits(output, section.name, item, max_bytes) {
+                break;
+            }
+        }
+    }
+}
+
+/// Give priority to usable corrections and the observations they revise.
+fn fill_corrections(
+    output: &mut Value,
+    evidence: &mut Vec<Value>,
+    max_bytes: usize,
+    read: &dyn Fn(Id) -> Vec<String>,
+) {
+    let mut related = BTreeSet::new();
+    for item in evidence.iter().filter(|item| {
+        item["evidentiary_use"]["state"] == "in_use"
+            && item["current_evidentiary_use"]["state"]
+                .as_str()
+                .is_none_or(|state| state == "in_use")
+            && item["effective_status"]["state"] != "retracted"
+            && item["freshness"]["state"] == "current"
+    }) {
+        if let Some(links) = item["revises"].as_array() {
+            related.insert(item_id(item));
+            related.extend(
+                links
+                    .iter()
+                    .filter_map(|link| link["observation"].as_str()?.parse::<Id>().ok()),
+            );
+        }
+    }
+    if related.is_empty() {
+        return;
+    }
+    let (priority, remaining): (Vec<_>, Vec<_>) =
+        std::mem::take(evidence).into_iter().partition(|item| {
+            item["content_state"] != "restricted" && related.contains(&item_id(item))
+        });
+    *evidence = remaining;
+
+    let mut first_missing = None;
+    for item in priority.into_iter().rev() {
+        let id = item_id(&item);
+        if !append_if_fits(output, "evidence", item, max_bytes) {
+            first_missing.get_or_insert(id);
+        }
+    }
+    if let Some(id) = first_missing {
+        let entry_at = output["omitted"]
+            .as_array()
+            .expect("omissions are an array")
+            .iter()
+            .position(|entry| entry["section"] == "evidence" && entry["cause"] == "budget")
+            .expect("the missing evidence has an omission");
+        output["omitted"][entry_at]["argv"] = json!(read(id));
+        if encoded_len(output) > max_bytes {
+            output["omitted"][entry_at]
+                .as_object_mut()
+                .expect("an omission is an object")
+                .remove("argv");
+        }
+    }
+}
+
+fn item_id(item: &Value) -> Id {
+    item["id"]
+        .as_str()
+        .expect("evidence has an ID")
+        .parse()
+        .expect("evidence has a valid ID")
+}
+
+fn append_if_fits(output: &mut Value, section: &str, item: Value, max_bytes: usize) -> bool {
+    let undo = append(output, section, item);
+    if encoded_len(output) > max_bytes {
+        undo.revert(output);
+        return false;
+    }
+    true
 }
 
 /// Enough to take back one appended item exactly.
