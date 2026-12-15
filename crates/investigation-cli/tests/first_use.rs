@@ -529,51 +529,46 @@ fn start_warns_only_when_the_next_default_actor_differs() {
     let differing = run(cwd, Some("agent:other"), &start);
     assert!(differing.contains(hint), "{differing}");
     assert!(differing.contains("--actor agent:author"), "{differing}");
-    // A fresh workspace also sees AGENT overriding its newly recorded actor.
-    let fresh = tempfile::tempdir().unwrap();
-    fs::write(fresh.path().join("source.txt"), "evidence\n").unwrap();
-    let fresh_output = run(fresh.path(), Some("agent:other"), &start);
-    assert!(fresh_output.contains(hint), "{fresh_output}");
-    assert!(
-        fresh_output.contains("--actor agent:author"),
-        "{fresh_output}"
-    );
-    // Execute the suggested command with a write under the differing environment.
-    let command = fresh_output
-        .lines()
-        .find(|line| line.contains(" batch - <<"))
-        .unwrap();
-    let argv: Vec<_> = command
-        .split_whitespace()
-        .take_while(|part| !part.starts_with("<<"))
-        .skip(1)
-        .collect();
-    use std::io::Write;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_investigation"))
-        .current_dir(fresh.path())
-        .env("AGENT", "agent:other")
-        .env_remove("FORMAT")
-        .args(argv)
-        .arg("--format")
-        .arg("json")
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(b"note add 'A follow-up'\n")
-        .unwrap();
-    let result = child.wait_with_output().unwrap();
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stdout)
-    );
-    let receipt: Value = serde_json::from_slice(&result.stdout).unwrap();
-    assert_eq!(receipt["attribution"]["actor"], "agent:author", "{receipt}");
+    // Run both printed commands as written, including workspace quoting.
+    for concise in [false, true] {
+        let fresh = tempfile::Builder::new()
+            .prefix("agent's case ")
+            .tempdir()
+            .unwrap();
+        fs::write(fresh.path().join("source.txt"), "evidence\n").unwrap();
+        let mut args = start.to_vec();
+        if concise {
+            args.push("--concise");
+        }
+        let output = run(fresh.path(), Some("agent:other"), &args);
+        assert!(output.contains(hint), "{output}");
+        let command = output
+            .lines()
+            .map(|line| line.strip_prefix("Next: ").unwrap_or(line))
+            .find(|line| line.starts_with("investigation ") && line.contains(" batch - "))
+            .expect("the suggested batch command")
+            .split_once(" batch - ")
+            .unwrap()
+            .0;
+        // The program path is a positional parameter, as in help_examples.rs.
+        let result = Command::new("sh")
+            .current_dir(fresh.path())
+            .env("AGENT", "agent:other")
+            .env("FORMAT", "json")
+            .arg("-c")
+            .arg(format!(
+                "binary=$1\ninvestigation() {{ \"$binary\" \"$@\"; }}\n{command} batch - <<'EOF'\nnote add 'A follow-up'\nEOF\n"
+            ))
+            .args(["start-example", env!("CARGO_BIN_EXE_investigation")])
+            .output().unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let receipt: Value = serde_json::from_slice(&result.stdout).unwrap();
+        assert_eq!(receipt["attribution"]["actor"], "agent:author", "{receipt}");
+    }
     // Explicit workspace selection must use that workspace local actor.
     let explicit = [
         "--workspace",
