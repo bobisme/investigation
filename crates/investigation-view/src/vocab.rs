@@ -207,6 +207,13 @@ pub(crate) const STATUS: &[(&str, &str, &str, &str, &str)] = &[
         "The decision was accepted.",
     ),
     (
+        "previously_accepted",
+        "Previously accepted",
+        "↷",
+        "muted",
+        "The recorded decision lifecycle is accepted. Its effective status calls for renewed review.",
+    ),
+    (
         "conditional",
         "Accepted on conditions",
         "◑",

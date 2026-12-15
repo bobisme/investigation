@@ -119,8 +119,9 @@
     return group;
   }
   function passageFig(x, full, grouped) {
-    var cap = h('figcaption', null, grouped ? [x.where || x.selector] :
-      [x.jsonValue ? 'Selected JSON value from ' : 'Exact text from ', x.src ? link(x.src, x.srcTitle) : x.srcTitle, x.where ? ', ' + x.where : '', x.verified === false && x.states ? ' (' + x.states + ')' : '']);
+    var citationStatus = x.states ? ' (' + x.states + ')' : '';
+    var cap = h('figcaption', null, grouped ? [x.where || x.selector, x.verified ? citationStatus : ''] :
+      [x.jsonValue ? 'Selected JSON value from ' : 'Excerpt from ', x.src ? link(x.src, x.srcTitle) : x.srcTitle, x.where ? ', ' + x.where : '', citationStatus]);
     var fig = h('figure', { 'class': 'excerpt' }, [cap, x.text !== null && x.text !== undefined ? h('pre', { text: x.text }) : h('p', { text: 'The bytes could not be read back.' }),
       x.header ? h('p', { 'class': 'secondary' }, ['Column names in that file: ', h('code', { text: x.header })]) : null]);
     // Preserve aligned columns on narrow screens. Prose wraps by default.
@@ -130,8 +131,8 @@
     if (full) {
       fig.appendChild(h('details', { 'class': 'more' }, [h('summary', { text: 'Selector and file' }), h('ul', null, [
         x.cite ? h('li', null, ['Cited as: ' + x.cite]) : null,
-        h('li', null, ['Selector: ' + x.selector + ', check ', badge(x.check, true)]),
-        h('li', null, ['Quote: ', badge(x.quote, true)]),
+        h('li', null, [x.selector + ' · ' + x.selectorStatus]),
+        h('li', null, [x.quoteStatus]),
         h('li', null, ['File: ', x.art ? link(x.art) : 'unknown'])]), copyLine('Read the bytes yourself:', x.cmd)]));
     }
     return fig;
@@ -417,7 +418,8 @@
     if (heading) add(li, h('h4', { 'class': 'answer-heading', text: heading.textContent }));
     add(li, h('p', { 'class': 'label' }, [
       h('a', { 'class': 'inspect', href: '#' + id, text: card.kind + ' →', 'aria-label': 'Read ' + card.kind + ' ' + id }),
-      badges(id, true)]));
+      badges(id, true),
+      card.confidence ? h('span', { 'class': 'secondary', text: 'Confidence · ' + card.confidence }) : null]));
     var claim = h('p', { 'class': 'big', text: R[id].title });
     add(li, claim);
     var b = card.but;

@@ -52,6 +52,14 @@ fn with(block: Option<Value>, pairs: Vec<(&str, Value)>) -> Option<Value> {
     })
 }
 
+/// The recorded level from show, which defaults to not assessed.
+pub(crate) fn conclusion_confidence(rec: &Value) -> String {
+    rec.path(&["confidence", "level"])
+        .s()
+        .unwrap_or("not_assessed")
+        .replace('_', " ")
+}
+
 /// The `id`s of an array of references.
 pub(crate) fn ref_ids(refs: &Value) -> Vec<String> {
     refs.arr()
@@ -223,7 +231,11 @@ impl<'a> Model<'a> {
                 if let Some(stage) = b.at("lifecycle").s()
                     && stage != states[0]
                 {
-                    states.push(stage.to_owned());
+                    let label = match (states[0].as_str(), stage) {
+                        ("needs_review" | "disputed", "accepted") => "previously_accepted",
+                        _ => stage,
+                    };
+                    states.push(label.to_owned());
                 }
                 states
             }
@@ -387,8 +399,11 @@ impl<'a> Model<'a> {
             "src": src.map(|src| self.hid(src)),
             "srcTitle": src_title,
             "cite": citation.as_ref().map(|citation| citation.cite(Style::Prose)),
-            "verified": citation.as_ref().is_none_or(Citation::verified),
-            "states": citation.as_ref().map(Citation::state_words),
+            "verified": citation.as_ref().is_some_and(Citation::verified),
+            "states": citation.as_ref().map_or_else(
+                || "citation check not recorded".into(),
+                Citation::state_words,
+            ),
             "where": where_,
             "text": text.as_str().map(str::to_owned).or_else(|| excerpt.get("value").map(Value::to_string)),
             "jsonValue": excerpt.get("value").is_some(),
@@ -399,6 +414,8 @@ impl<'a> Model<'a> {
             },
             "check": sel.at("validation").s().unwrap_or("unknown"),
             "quote": passage.path(&["text_quote", "state"]).s().unwrap_or("unknown"),
+            "selectorStatus": crate::citation::selector_words(sel.at("validation").s().unwrap_or_default()),
+            "quoteStatus": crate::citation::quote_words(passage.path(&["text_quote", "state"]).s().unwrap_or_default()),
             "art": art.map(|art| self.hid(art)),
             "cmd": cmd,
         })
@@ -916,18 +933,15 @@ impl<'a> Model<'a> {
         }
         bl.push(items_of("Caveats", b.at("caveats")));
         let conf = rec.at("confidence");
-        let level = match conf.get("level") {
-            None => "unknown".to_owned(),
-            Some(level) => pystr(level),
-        };
-        let mut concerns = vec![json!(format!("Confidence: {}.", level.replace('_', " ")))];
-        concerns.extend(
+        bl.push(text_s("Confidence", Some(conclusion_confidence(rec))));
+        bl.push(items(
+            "Computed concerns",
             conf.at("computed_concerns")
                 .arr()
                 .iter()
-                .map(|x| x.at("detail").clone()),
-        );
-        bl.push(items("Computed concerns", concerns));
+                .map(|x| x.at("detail").clone())
+                .collect(),
+        ));
         let mut reviews: Vec<String> = b
             .at("review_ref")
             .rid()

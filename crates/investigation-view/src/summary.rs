@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::{
     case::kind_of,
     json::{J, NULL, dedupe},
-    model::{Model, ref_ids, review_kind},
+    model::{Model, conclusion_confidence, ref_ids, review_kind},
     names::{grid_label, stall_info, subjects, without_ids},
     text::{brief_name, ordinal, upper_first, when},
     vocab::{
@@ -159,7 +159,7 @@ impl Model<'_> {
             4
         };
         let uses = [
-            "Supports the current answer",
+            "Cited by the current answer",
             "Recorded against the current answer",
             "Used in comparisons or earlier decisions",
             "Weighed for or against an explanation, or a set-aside answer",
@@ -1219,8 +1219,10 @@ impl Model<'_> {
                 } else {
                     "support_refs"
                 };
+                let confidence = (kind_of(rid) == "concl")
+                    .then(|| conclusion_confidence(c.rec(rid).unwrap_or(&NULL)));
                 json!({"id": id, "kind": kind, "questions": questions, "but": but,
-                    "basis": self.visible_basis(rid, field)})
+                    "confidence": confidence, "basis": self.visible_basis(rid, field)})
             })
             .collect()
     }
@@ -1467,6 +1469,124 @@ impl Model<'_> {
 mod reading_tests {
     use crate::{Options, Reads, build};
     use serde_json::json;
+
+    #[test]
+    fn checked_counterevidence_is_independent_of_answer_and_case_status() {
+        let mut reads = Reads {
+            brief: json!({"case":{"id":"case-111"}}),
+            meta: json!({"case_lifecycle":"Active"}),
+            ..Reads::default()
+        };
+        let contradicting_quote = "The pool remained full after the timeout.";
+        reads.records.insert(
+            "obs-111".into(),
+            json!({
+                "record":{"body":{
+                    "statement":contradicting_quote,
+                    "basis":{
+                        "selector":{"selector":{"type":"text_lines","start":2,"end":2},"validation":"verified"},
+                        "text_quote":{"state":"verified","quote":contradicting_quote}
+                    }
+                }},
+                "citation":{"lines":{"start":2,"end":2},"quote":contradicting_quote,"quote_state":"verified"}
+            }),
+        );
+        reads.excerpts.insert(
+            "obs-111".into(),
+            json!({"excerpt":{"text":contradicting_quote}}),
+        );
+        reads.records.insert(
+            "concl-111".into(),
+            json!({
+                "record":{"body":{
+                    "statement":"The timeout left the pool empty.",
+                    "contradiction_refs":[{"id":"obs-111"}]
+                }},
+                "effective_status":{"state":"candidate"},
+                "freshness":{"effective":"current"},
+                "confidence":{"level":"not_assessed","recorded":false}
+            }),
+        );
+        reads.records.insert(
+            "ann-111".into(),
+            json!({
+                "record":{"body":{"role":"synopsis","subject_ref":{"id":"concl-111"}}},
+                "synopsis_binding":{"state":"stale"}
+            }),
+        );
+
+        let options = Options::default();
+        let view = build(&reads, &options);
+        let excerpt = &view.records["obs-111"]["excerpt"];
+        assert_eq!(excerpt["text"], contradicting_quote);
+        assert_eq!(excerpt["states"], "quote verified");
+        assert_eq!(excerpt["quoteStatus"], "quote verified");
+        assert_eq!(excerpt["selectorStatus"], "selector verified");
+        assert_eq!(excerpt["verified"], true);
+        assert_eq!(view.records["obs-111"]["badges"], json!(["unknown"]));
+        assert_eq!(view.records["ann-111"]["badges"], json!(["stale"]));
+        assert_eq!(
+            view.records["concl-111"]["badges"],
+            json!(["candidate", "current"])
+        );
+        let card = &view.summary["cards"][0];
+        assert_eq!(card["confidence"], "not assessed");
+        assert_eq!(card["basis"], json!([]));
+        assert_eq!(card["but"]["contradiction"], json!(["obs-111"]));
+        let groups = &view.sections["evidence"]["groups"];
+        assert_eq!(groups[0]["rows"], json!([]));
+        assert_eq!(groups[1]["h"], "Recorded against the current answer");
+        assert_eq!(groups[1]["rows"], json!(["obs-111"]));
+        assert_eq!(view.meta["caseLifecycle"], "Active");
+        assert!(view.summary["closure"].is_null());
+
+        for freshness in ["current", "disputed", "needs_review"] {
+            let conclusion = reads.records.get_mut("concl-111").unwrap();
+            conclusion["effective_status"]["state"] = json!("validated");
+            conclusion["freshness"]["effective"] = json!(freshness);
+            conclusion["confidence"] = json!({"level":"low","recorded":true});
+            let view = build(&reads, &options);
+            assert_eq!(
+                view.records["concl-111"]["badges"],
+                json!(["validated", freshness])
+            );
+            assert_eq!(view.summary["cards"][0]["confidence"], "low");
+            assert!(view.summary["closure"].is_null());
+        }
+        reads.records.get_mut("concl-111").unwrap()["effective_status"]["state"] =
+            json!("superseded");
+        let view = build(&reads, &options);
+        assert_eq!(view.records["concl-111"]["badges"][0], "superseded");
+        assert_eq!(view.summary["cards"], json!([]));
+        assert_eq!(
+            view.sections["conclusions"]["groups"][2]["rows"],
+            json!(["concl-111"])
+        );
+    }
+
+    #[test]
+    fn closed_case_and_prior_decision_acceptance_do_not_override_review_need() {
+        let mut reads = Reads {
+            brief: json!({"case":{"id":"case-111","closure_outcome":"answered"}}),
+            meta: json!({"case_lifecycle":"Closed"}),
+            ..Reads::default()
+        };
+        reads.records.insert(
+            "dec-111".into(),
+            json!({
+                "record":{"body":{"lifecycle":"accepted","statement":"Use the shared pool."}},
+                "effective_status":{"state":"needs_review"}
+            }),
+        );
+        let view = build(&reads, &Options::default());
+        assert_eq!(
+            view.records["dec-111"]["badges"],
+            json!(["needs_review", "previously_accepted"])
+        );
+        assert!(view.summary["cards"][0]["confidence"].is_null());
+        assert_eq!(view.meta["caseLifecycle"], "Closed");
+        assert_eq!(view.summary["closure"], "answered");
+    }
 
     #[test]
     fn question_only_answer_is_distinct_from_a_conclusion_and_omits_unavailable_citations() {
