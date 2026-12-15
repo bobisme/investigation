@@ -491,6 +491,107 @@ fn prose_in_the_command_position_is_answered_with_the_first_steps() {
     );
 }
 
+#[test]
+fn record_reads_point_to_top_level_show_and_keep_selectors() {
+    let temporary = tempfile::tempdir().unwrap();
+    let cwd = temporary.path();
+    let cases = [
+        (
+            vec![
+                "--workspace",
+                "casework",
+                "--case",
+                "case-5x3",
+                "conclusion",
+                "show",
+                "concl-t7n",
+            ],
+            vec![
+                "investigation",
+                "--format",
+                "json",
+                "--workspace",
+                "casework",
+                "--case",
+                "case-5x3",
+                "show",
+                "concl-t7n",
+            ],
+        ),
+        (
+            vec!["inspect", "concl-t7n"],
+            vec!["investigation", "--format", "json", "show", "concl-t7n"],
+        ),
+        (
+            vec!["conclusion", "view", "concl-t7n"],
+            vec!["investigation", "--format", "json", "show", "concl-t7n"],
+        ),
+        (
+            vec!["--workspace", "inspect", "inspect", "concl-t7n"],
+            vec![
+                "investigation",
+                "--format",
+                "json",
+                "--workspace",
+                "inspect",
+                "show",
+                "concl-t7n",
+            ],
+        ),
+        (
+            vec!["source", "show", "src-a"],
+            vec!["investigation", "--format", "json", "show", "src-a"],
+        ),
+        (
+            vec!["question", "show", "q-a"],
+            vec!["investigation", "--format", "json", "show", "q-a"],
+        ),
+    ];
+    for (args, expected) in cases {
+        let refused = json(cwd, &args, 2);
+        let message = refused["error"]["message"].as_str().unwrap();
+        let id = expected.last().unwrap();
+        let hint = format!("To read one record: investigation show {id}");
+        assert!(message.contains(&hint), "{message}");
+        assert_eq!(refused["error"]["repair"]["argv"], json!(expected));
+    }
+    let output = invoke(cwd, &["conclusion", "get", "concl-t7n"], &[], b"");
+    assert_eq!(output.status.code(), Some(2));
+    let message = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        message.contains("To read one record: investigation show concl-t7n"),
+        "{message}"
+    );
+    assert!(
+        message.contains("investigation show concl-t7n"),
+        "{message}"
+    );
+
+    let output = invoke(cwd, &["inspect", "concl-t7n"], &[], b"");
+    let message = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        message.contains("To read one record: investigation show concl-t7n"),
+        "{message}"
+    );
+
+    let selector_value = json(cwd, &["--workspace", "inspect"], 2);
+    assert!(
+        !selector_value["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("To read one record")
+    );
+    for args in [vec!["conclusion", "show"], vec!["case", "show", "case-5x3"]] {
+        let refused = json(cwd, &args, 2);
+        assert!(
+            !refused["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("To read one record")
+        );
+    }
+}
+
 /// W17.03: an init repaired from a non-empty directory names an example actor
 /// when the call named none, so the next start is not refused.
 #[test]

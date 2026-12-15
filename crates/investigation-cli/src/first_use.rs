@@ -707,9 +707,9 @@ pub(crate) fn parse_repair(
             .or_else(|| command_as_flag(error, root, &words))
             .or_else(|| ingest_with_path(error, &words))
             .or_else(|| workspace_as_argument(root, &words)),
-        clap::error::ErrorKind::InvalidSubcommand => {
-            source_without_subcommand(error, &words).or_else(|| renamed_command(error, &words))
-        }
+        clap::error::ErrorKind::InvalidSubcommand => source_without_subcommand(error, &words)
+            .or_else(|| record_read_at_top_level(error, &words))
+            .or_else(|| renamed_command(error, &words)),
         clap::error::ErrorKind::InvalidValue => {
             depth_name(error, &words).or_else(|| relation_value(error, &words))
         }
@@ -717,6 +717,63 @@ pub(crate) fn parse_repair(
         _ => None,
     }
 }
+
+/// Record kinds are read with the top-level `show ID` command. Repair the
+/// common mistake of asking the kind group to `show`, `get`, `view`, or
+/// `inspect` one record, retaining selectors such as `--workspace`/`--case`.
+fn record_read_at_top_level(error: &clap::Error, words: &[String]) -> Option<Failure> {
+    let invalid = match error.get(clap::error::ContextKind::InvalidSubcommand)? {
+        clap::error::ContextValue::String(word) => word,
+        _ => return None,
+    };
+    let command_at =
+        (0..words.len()).find(|&at| is_command_word(words, at) && !words[at].starts_with('-'))?;
+    let (kind_at, id_at) = if words[command_at] == *invalid
+        && matches!(invalid.as_str(), "get" | "view" | "inspect")
+    {
+        (command_at, command_at + 1)
+    } else if matches!(invalid.as_str(), "show" | "get" | "view" | "inspect")
+        && words
+            .get(command_at + 1)
+            .is_some_and(|word| word == invalid)
+        && READABLE_RECORD_GROUPS.contains(&words[command_at].as_str())
+    {
+        (command_at, command_at + 2)
+    } else {
+        return None;
+    };
+    let id = words.get(id_at).filter(|id| !id.starts_with('-'))?;
+    let mut repair = words.to_vec();
+    repair.splice(kind_at..=id_at, ["show".to_owned(), id.clone()]);
+    let repair = std::iter::once(PROGRAM_NAME.to_owned())
+        .chain(repair)
+        .collect::<Vec<_>>();
+    Some(
+        Failure::new(
+            ErrorCode::InvalidInput,
+            format!(
+                "{0} records are read at the top level. To read one record: {0} show {1}",
+                PROGRAM_NAME, id
+            ),
+        )
+        .with_argv(repair),
+    )
+}
+
+/// Root groups that name records and provide a list operation. `case` and
+/// workflow groups also have lists, but their records are read differently.
+const READABLE_RECORD_GROUPS: &[&str] = &[
+    "observation",
+    "hypothesis",
+    "assessment",
+    "conclusion",
+    "option",
+    "decision",
+    "question",
+    "objection",
+    "source",
+    "report",
+];
 
 /// The `brief --level` names and the `show --depth` names, in matching
 /// order: a brief level and a record depth that read about as much.
