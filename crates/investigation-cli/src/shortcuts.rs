@@ -1275,6 +1275,9 @@ fn run_operation(
     if matches!(operation, "case.close" | "case.pause")
         && let Some(case) = request.case_id
     {
+        if operation == "case.close" {
+            crate::handoff::after_close(store, case, &mut output);
+        }
         crate::handoff::reading_guide(store, case, &mut output);
     }
     Ok(output)

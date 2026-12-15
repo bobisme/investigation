@@ -317,9 +317,9 @@ pub(crate) fn report_step(
         "reason": reason,
         "reports": stale,
         "steps": [
-            {"step": "draft", "purpose": "Print the outline: save it as report.md and write each slot in your own words.", "argv": with(&["report", "draft"])},
-            {"step": "check", "purpose": "Check the report against the case.", "argv": with(&["report", "check", "report.md"])},
-            {"step": "submit", "purpose": "Record it as the case's report.", "argv": with(&["report", "submit", "report.md"])},
+            {"step": "draft", "purpose": "Save as report.md and write the findings. Add --starter to keep exact excerpts and limits in place.", "argv": with(&["report", "draft"])},
+            {"step": "check", "purpose": "Optional preview. Submit runs the same check.", "argv": with(&["report", "check", "report.md"])},
+            {"step": "submit", "purpose": "Check and record the report for the viewer.", "argv": with(&["report", "submit", "report.md"])},
             {"step": "export", "purpose": "Hand over the case with the report first: inert HTML with every record and source.", "argv": with(&["export", "--kind", "web", "--audience", "internal"])},
         ],
     }))

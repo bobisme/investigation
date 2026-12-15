@@ -264,6 +264,13 @@ pub(crate) fn run(
             );
         }
     }
+    if output.value["updated"].as_array().is_some_and(|changes| {
+        changes
+            .iter()
+            .any(|change| change["id"] == case.to_string())
+    }) {
+        crate::handoff::after_close(store, case, &mut output);
+    }
     Ok(output)
 }
 

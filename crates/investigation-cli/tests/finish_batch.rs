@@ -1027,3 +1027,52 @@ fn case_finish_guides_review_then_prints_an_editable_atomic_batch() {
     assert_eq!(closed["report_step"]["steps"][0]["step"], "draft");
     assert_eq!(events(cwd), expected_snapshot + 1);
 }
+
+#[test]
+fn a_committed_close_points_to_an_editable_report_once() {
+    for mode in ["single", "batch", "concise"] {
+        let dir = tempfile::tempdir().unwrap();
+        let cwd = dir.path();
+        let (case, _) = pool(cwd);
+        let single = mode == "single";
+        let (code, setup) = inv(
+            cwd,
+            &["batch", "-"],
+            Some(&commands(0, if single { 6 } else { 5 })),
+        );
+        assert_eq!(code, 0, "{setup}");
+        assert!(!setup.contains("report draft --starter"));
+        let mut args = if single {
+            vec![
+                "case",
+                "close",
+                "--answer",
+                "The callback wait held conn-7",
+                "--outcome",
+                "answered",
+                "--reason",
+                "The log settles it",
+                "--retrospective-ref",
+                "@r1",
+            ]
+        } else {
+            vec!["batch", "-"]
+        };
+        if mode == "concise" {
+            args.push("--concise");
+        }
+        args.extend(["--command-id", "last-close"]);
+        let lines = commands(5, 7);
+        let input = (!single).then_some(lines.as_str());
+        let (code, closed) = inv(cwd, &args, input);
+        assert_eq!(code, 0, "{closed}");
+        assert!(
+            closed.contains(&format!("--case {case} report draft --starter")),
+            "{closed}"
+        );
+        assert!(closed.contains("report submit FILE"), "{closed}");
+        let (code, replay) = inv(cwd, &args, input);
+        assert_eq!(code, 0, "{replay}");
+        assert!(!replay.contains("report draft --starter"), "{replay}");
+    }
+}

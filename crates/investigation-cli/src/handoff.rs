@@ -13,6 +13,52 @@ use serde_json::{Value, json};
 
 use crate::Output;
 
+/// A close may be the last command an agent runs. Put the reader handoff
+/// here, including on concise batches. Leave partial writes, previews,
+/// replays and any more urgent finishing step alone.
+pub(crate) fn after_close(store: &mut Store, case: Id, output: &mut Output) {
+    if store.is_dry_run()
+        || output.exit != 0
+        || output.value["result"] != "committed"
+        || !output.value["next_finishing_step"].is_null()
+    {
+        return;
+    }
+    let Some(at) = output.text.rfind("\nNext: ") else {
+        return;
+    };
+    let mut argv = crate::selection::workspace_argv(store.workspace());
+    argv.extend(["--case".into(), case.to_string()]);
+    let Ok(replay) = store.case(case) else {
+        return;
+    };
+    // A closed record can still need to be reopened. Match the priority
+    // used by next, including after a concurrent change to the case.
+    use investigation_core::finishing::{FinishingStatus, case_finishing_steps};
+    if !case_finishing_steps(&replay.state, case)
+        .is_ok_and(|steps| steps.status == FinishingStatus::Final)
+    {
+        return;
+    }
+    let Some(step) = crate::next::report_step(&replay.state, case, &argv) else {
+        return;
+    };
+    output.text.truncate(at);
+    if step["reports"].as_array().is_some_and(|r| !r.is_empty()) {
+        output.text.push_str(&format!(
+            "\nNext: review the existing report before revising it. Run: {} next",
+            crate::display_argv(&argv)
+        ));
+    } else {
+        let command = crate::display_argv(&argv);
+        output.text.push_str(&format!(
+            "\nNext: for a reader, save `{command} report draft --starter` to a new file. \
+             Fill the slots, review the evidence and remove the material blocks. \
+             Check and record with `{command} report submit FILE`."
+        ));
+    }
+}
+
 /// A final write invalidates the guide's previous snapshot. Keep the
 /// reminder out of the journal, receipt replay, and ordinary workspaces.
 /// The opt-in marker supplies neither text nor a path to follow.

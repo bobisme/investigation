@@ -1623,7 +1623,7 @@ fn the_draft_shows_which_question_each_finding_addresses_without_guessing() {
         cwd,
         &format!(
             "q2: question add 'Did the pool time out?'\n\
-             c2: conclusion add 'The pool timed out' --support {} --scope 'This log'\n",
+             c2: conclusion add 'The pool timed out' --support {} --scope 'This log' --caveat 'Timeout seen on one node' --would-change 'An independent trace'\n",
             pool["o2"]
         ),
     );
@@ -1660,6 +1660,18 @@ fn the_draft_shows_which_question_each_finding_addresses_without_guessing() {
             ids["q2"]
         )),
         "{resolved}"
+    );
+    let (starter, _, _) = draft(cwd, &["--starter"]);
+    assert!(starter.contains("Timeout seen on one node"), "{starter}");
+    assert!(starter.contains("An independent trace"), "{starter}");
+    let editable = material_blocks(&starter, false);
+    assert!(editable.contains("### 2. "), "{editable}");
+    assert!(!editable.contains("Timeout seen on one node"), "{editable}");
+    assert!(!editable.contains("An independent trace"), "{editable}");
+    let (public_starter, _, _) = draft(cwd, &["--starter", "--audience", "public"]);
+    assert!(
+        !public_starter.contains("An independent trace"),
+        "{public_starter}"
     );
     let (public, _, _) = draft(cwd, &["--audience", "public"]);
     assert!(!public.contains(&ids["q2"]), "{public}");
@@ -1760,6 +1772,83 @@ fn the_pkg_cost_draft_filled_with_the_sample_prose_passes() {
     let (code, stdout, stderr) = check(cwd, "report.md", &[]);
     assert_eq!(code, 0, "{stdout}\n{stderr}\n{filled}");
     assert!(stdout.starts_with("report check: pass"), "{stdout}");
+}
+
+#[test]
+fn the_starter_reuses_quotes_and_limits_through_check_and_submit() {
+    let (temp, ids) = pkg_cost_case_without_clashes();
+    let cwd = temp.path();
+    write_sample(cwd, "pkg-cost.md", &ids);
+    let sample = std::fs::read_to_string(cwd.join("pkg-cost.md")).unwrap();
+    let lines: Vec<&str> = sample.lines().collect();
+    let take = |from: usize, to: usize| lines[from - 1..to].join("\n");
+    let after = |line: usize, label: &str| lines[line - 1].split_once(label).unwrap().1;
+    let (original, _, status) = draft(cwd, &[]);
+    let (text, slots, starter_status) = draft(cwd, &["--starter"]);
+    assert_eq!(status, starter_status);
+    assert!(
+        text.contains("backticked hypothesis ID and its state"),
+        "{text}"
+    );
+    assert_eq!(original.lines().nth(2), text.lines().nth(2));
+    assert!(text.len() < original.len(), "{original}\n{text}");
+    assert_eq!(text.matches("<!-- write:").count() as u64, slots);
+    std::fs::write(cwd.join("starter.md"), &text).unwrap();
+    let (code, result) = check_json(cwd, "starter.md", &[]);
+    assert_eq!(code, 5, "{result}");
+    assert!(
+        result["error"]["actual"]["problems"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|problem| problem["problem"] == "a slot from report draft is still here."),
+        "{result}"
+    );
+
+    let mut filled = material_blocks(&text, false);
+    let (findings, rest) = filled.split_once("## What else we considered").unwrap();
+    assert_eq!(quoted_in_order(findings), quoted_in_order(&original)[..4]);
+    assert!(findings.contains(&take(24, 32)), "{findings}");
+    assert!(
+        rest.contains("- From the review: depth-full-lines.txt is pooled"),
+        "{rest}"
+    );
+    assert!(
+        rest.contains("- A repeat with several runs per family"),
+        "{rest}"
+    );
+
+    let fills = [
+        take(7, 14),
+        after(16, "**What to do:** ").to_owned(),
+        after(20, "### 1. ").to_owned(),
+        take(22, 22),
+        format!(
+            "{}\n- More model calls cancelled the saving (`{}`). Open.",
+            take(56, 56),
+            ids["hyp-3f4"]
+        ),
+        String::new(),
+        String::new(),
+        after(70, "Terms: ").to_owned(),
+    ];
+    assert_eq!(slots as usize, fills.len(), "{text}");
+    for fill in fills {
+        let start = filled.find("<!-- write:").unwrap();
+        let end = start + filled[start..].find("-->").unwrap() + 3;
+        filled.replace_range(start..end, &fill);
+    }
+    std::fs::write(cwd.join("edited.md"), &filled).unwrap();
+    let (code, result) = check_json(cwd, "edited.md", &[]);
+    assert_eq!(code, 0, "{result}\n{filled}");
+    assert!(
+        !result["warnings"]
+            .to_string()
+            .contains("a caveat of the validating review"),
+        "{result}"
+    );
+    let (code, stdout, stderr) = submit(cwd, "edited.md", &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}\n{filled}");
 }
 
 /// query-scope.md written from its draft: each slot filled with the

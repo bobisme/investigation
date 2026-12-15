@@ -2,7 +2,7 @@
 //! written report, in the shape of ADR 0035 item 2, filled from the case.
 //!
 //! The draft gives the title and the status line with the true state, ready
-//! to keep. Everything else from the case is material to choose from, in
+//! to keep. By default the remaining case material comes in
 //! `~~~material` blocks: each conclusion statement, the explanations it
 //! names and the assessments behind them, line quotes already in citation
 //! form, the ones that decide first (two per named explanation: what the
@@ -19,8 +19,10 @@
 //!
 //! It reads the case with the rules `report check` uses (the same rivals,
 //! the same blockers of "Final.", the same source bytes and audience), so an
-//! unedited draft is refused only for its slots and material blocks, and
+//! unedited default draft is refused only for its slots and material blocks, and
 //! with the material blocks' fences taken away, only for its slots.
+//! The opt-in starter puts some quotes and recorded limits in place
+//! while keeping the writing slots and the notes needed to finish.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -66,6 +68,9 @@ pub(crate) struct Args {
     /// Who the report is for: records withheld from this audience are left out.
     #[arg(long, value_enum, value_name = "AUDIENCE", default_value = "internal")]
     audience: AudienceArg,
+    /// Put reusable evidence and recorded limits in place for editing.
+    #[arg(long)]
+    starter: bool,
     #[command(flatten)]
     snapshot: SnapshotArgs,
 }
@@ -85,6 +90,11 @@ Move the decisive quote out unchanged. You can also move a suggested chart
 after checking its labels and scope. Write the rest in your own words.
 Delete every material block and slot, then run report check on the file.
 It refuses any left in. Nothing is written into the workspace.
+
+With --starter, directly relevant quotes may already be under their finding.
+Check that they support what you write. For a single answer, plain recorded
+limits and what would change the answer may already be in place. Review them,
+fill the slots, and delete the remaining material blocks before checking.
 
 Optional figures in web reports. Add a chart fence after the supporting
 paragraph. Replace the example IDs with valid measured observations:
@@ -153,6 +163,32 @@ fn material(body: &str) -> String {
     format!("{fence}material\n{body}\n{fence}\n")
 }
 
+/// Only reuse normalized, ordinary prose as a list item. Leave markup,
+/// links and display-control characters in the material for the author.
+fn starter_prose(text: &str, source_names: &BTreeSet<&str>) -> bool {
+    !text.is_empty()
+        && !text.contains(['<', '>', '[', ']', '*', '_', '~', '&', '\\'])
+        && !text.contains("://")
+        && !unsafe_display(text)
+        // Bare or quoted names can make a line citation in report check.
+        && !source_names.iter().any(|name| {
+            text.match_indices(*name).any(|(index, _)| {
+                let rest = text[index + name.len()..]
+                    .trim_start_matches(['"', '”', '\'', '’', ','])
+                    .trim_start()
+                    .to_ascii_lowercase();
+                rest.starts_with("line ") || rest.starts_with("lines ")
+            })
+        })
+}
+
+fn unsafe_display(text: &str) -> bool {
+    text.chars().any(|c| {
+        (c.is_control() && c != '\t')
+            || matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}')
+    })
+}
+
 /// The words for how a review was isolated, safe beside its ID: a
 /// same-session review is never called independent or separate.
 fn isolation_words(review: &Record) -> &'static str {
@@ -177,6 +213,24 @@ struct QuoteText {
     label: Option<String>,
     chars: usize,
     text: String,
+    starter_safe: bool,
+}
+
+/// Move safe exact blocks out of the notes without recomputing or duplicating
+/// them. Keep any fallback quotes in their original order.
+fn reuse_quotes(quotes: &mut Vec<QuoteText>, out: &mut String, label: &str) {
+    let mut wrote_label = false;
+    quotes.retain(|quote| {
+        if !quote.starter_safe {
+            return true;
+        }
+        if !wrote_label {
+            let _ = writeln!(out, "{label}");
+            wrote_label = true;
+        }
+        let _ = writeln!(out, "\n{}", quote.text);
+        false
+    });
 }
 
 /// Up to `limit` quotes of `evidence`, in its order, skipping each
@@ -429,6 +483,21 @@ pub(crate) fn run(
         slot(what)
     };
 
+    let starter = args.starter;
+    // A flat list cannot say which answer each condition qualifies. For a
+    // public report the writer also needs to vet the authored prose itself.
+    let single_answer_starter = starter && conclusions.len() == 1 && audience != Audience::Public;
+    let source_names: BTreeSet<&str> = if single_answer_starter {
+        snapshot
+            .citations()
+            .values()
+            .flatten()
+            .filter_map(|citation| citation.source.as_ref().map(|source| source.name.as_str()))
+            .collect()
+    } else {
+        BTreeSet::new()
+    };
+    let reusable_prose = |text: &str| starter_prose(text, &source_names);
     let mut out = String::new();
     let title = case_record
         .filter(|record| visible(record, Field::Title))
@@ -607,9 +676,11 @@ pub(crate) fn run(
         let _ = writeln!(
             out,
             "{}\n",
-            slot(
+            slot(if starter {
+                "write the finding and its scope. Check any quote already in place against your claim. Move any other decisive quote unchanged, with its fence directly under the citation. Delete the material block"
+            } else {
                 "this finding in short, plain sentences, from the material below; add a numbered finding for each further point. Move the decisive quote out unchanged, directly under its citation with no blank line. Delete the material block"
-            )
+            })
         );
         let scope = text_of(record, "scope")
             .map(|scope| format!(" Scope: {scope}."))
@@ -630,6 +701,8 @@ pub(crate) fn run(
         let mut quoted: BTreeSet<String> = BTreeSet::new();
         // Quotes in groups, each with what it is evidence of.
         let mut quotes: Vec<(String, Vec<QuoteText>)> = Vec::new();
+        let mut reused_quotes = String::new();
+        let may_reuse_quotes = starter && visible(record, Field::Content);
         if let Some(account) = &account {
             let questions = account_records.linked_questions(account);
             if questions.is_empty() {
@@ -675,17 +748,28 @@ pub(crate) fn run(
                     .support
                     .iter()
                     .flat_map(|reasoning| reasoning.evidence.iter());
-                let picked = pick(
+                let mut picked = pick(
                     evidence,
                     QUOTES_PER_EXPLANATION,
                     &mut quoted,
                     &mut quote_for,
                 );
+                let label = format!("For `{}`:", explanation.id);
+                if may_reuse_quotes
+                    && visible(hypothesis, Field::Content)
+                    && explanation.support.iter().all(|reasoning| {
+                        cite(&reasoning.assessment).is_some_and(|r| visible(r, Field::Content))
+                    })
+                {
+                    reuse_quotes(&mut picked, &mut reused_quotes, &label);
+                }
                 if !picked.is_empty() {
-                    quotes.push((format!("For `{}`:", explanation.id), picked));
+                    quotes.push((label, picked));
                 }
             }
-            would_change.extend(account.would_change.iter().map(|item| plain(&item.text)));
+            if !starter || visible(record, Field::Content) {
+                would_change.extend(account.would_change.iter().map(|item| plain(&item.text)));
+            }
             for rival in rivals(account, &shown_records) {
                 if !all_rivals
                     .iter()
@@ -717,7 +801,7 @@ pub(crate) fn run(
             .as_ref()
             .map_or(0, |account| account.confirmed.len());
         let budget = QUOTES_PER_EXPLANATION * named.max(1);
-        let mut left = budget.saturating_sub(quotes.iter().map(|(_, group)| group.len()).sum());
+        let mut left = budget.saturating_sub(quoted.len());
         if let Some(account) = &account {
             for rival in &account.ruled_out {
                 if left == 0 {
@@ -749,6 +833,9 @@ pub(crate) fn run(
             // Stable: equal lengths keep the answer's order.
             rest.sort_by_key(|quote| quote.chars);
             rest.truncate(left);
+            if may_reuse_quotes && named == 0 && quoted.is_empty() {
+                reuse_quotes(&mut rest, &mut reused_quotes, "Evidence the answer cites:");
+            }
             if !rest.is_empty() {
                 let label = if named == 0 && quotes.is_empty() {
                     "Evidence the answer cites, shortest first:"
@@ -790,6 +877,7 @@ pub(crate) fn run(
         {
             notes.push_str(&figure);
         }
+        out.push_str(&reused_quotes);
         blocks += 1;
         let _ = writeln!(out, "{}", material(&notes));
         if visible(record, Field::Content) {
@@ -812,6 +900,7 @@ pub(crate) fn run(
             if review.header.id.kind() != Kind::Review
                 || review.body["subject_ref"]["id"].as_str() != Some(id.as_str())
                 || !visible(review, Field::Content)
+                || (starter && !visible(review, Field::Identity))
             {
                 continue;
             }
@@ -841,7 +930,9 @@ pub(crate) fn run(
         let _ = writeln!(
             out,
             "{}\n",
-            slot(if option_notes.is_empty() {
+            slot(if starter && option_notes.is_empty() {
+                "keep each rival's backticked hypothesis ID and its state (ruled out, open, set aside) together. Explain the alternative and cite the deciding evidence. Delete the material block"
+            } else if option_notes.is_empty() {
                 "each rival in plain words where you first name it, with the case's word for its state (ruled out, open, set aside) and the evidence that decided it; then delete the material block"
             } else {
                 "each rival in plain words where you first name it, with the case's word for its state (ruled out, open, set aside) and the evidence that decided it. Name each option by its own label as the case words it (for example \"Option C\"), not only by what a hypothesis says of it; for an option with no disposition, record one first with a command from the material. Then delete the material block"
@@ -935,10 +1026,21 @@ pub(crate) fn run(
             format!("- From review `{review}`, an objection withdrawn as not obtainable: {caveat}")
         }))
         .collect();
+    let reuse_limits = single_answer_starter
+        && !limits.is_empty()
+        && caveats
+            .iter()
+            .chain(&review_caveats)
+            .chain(withdrawn_caveats.iter().map(|(_, text)| text))
+            .all(|text| reusable_prose(text));
     let _ = writeln!(
         out,
         "{}\n",
         slot(match (limits.is_empty(), withdrawn_caveats.is_empty()) {
+            (false, true) if reuse_limits =>
+                "verify the recorded limits below and add any missing limit",
+            (false, false) if reuse_limits =>
+                "verify the recorded limits below, including any objection withdrawn as not obtainable. Add any missing limit. The answer's statement need not weaken for that objection unless evidence contradicts the answer",
             (true, _) => "the limits in plain words",
             (false, true) => {
                 "the limits in plain words: say or deal with each caveat of the material below once, in your own words; then delete the material block"
@@ -948,28 +1050,37 @@ pub(crate) fn run(
             }
         })
     );
-    if !limits.is_empty() {
+    if reuse_limits {
+        let _ = writeln!(out, "{}\n", limits.join("\n"));
+    } else if !limits.is_empty() {
         blocks += 1;
         let _ = writeln!(out, "{}", material(&limits.join("\n")));
     }
 
     let _ = writeln!(out, "## What would change this\n");
     let mut seen = BTreeSet::new();
-    let changes: Vec<String> = would_change
+    let changes: Vec<&String> = would_change
         .iter()
-        .filter(|item| seen.insert((*item).clone()))
-        .map(|item| format!("- {item}"))
+        .filter(|item| seen.insert(item.as_str()))
         .collect();
+    let reuse_changes = single_answer_starter
+        && !changes.is_empty()
+        && changes.iter().all(|text| reusable_prose(text));
+    let changes: Vec<String> = changes.iter().map(|item| format!("- {item}")).collect();
     let _ = writeln!(
         out,
         "{}\n",
         slot(if changes.is_empty() {
             "what evidence would change the answer, in plain words"
+        } else if reuse_changes {
+            "check that the conditions below say what evidence would change this answer"
         } else {
             "what evidence would change the answer, in plain words, from the material below; then delete the material block"
         })
     );
-    if !changes.is_empty() {
+    if reuse_changes {
+        let _ = writeln!(out, "{}\n", changes.join("\n"));
+    } else if !changes.is_empty() {
         blocks += 1;
         let _ = writeln!(out, "{}", material(&changes.join("\n")));
     }
@@ -1493,12 +1604,37 @@ fn quote<'a>(
         label,
         chars,
         text: out,
+        // An ordinary recorded filename in a code span and the exact quote
+        // in a dynamically sized code fence. Reserve report syntax for
+        // the report itself, even when it appears in the source bytes.
+        starter_safe: !name.is_empty()
+            && name.parse::<Id>().is_err()
+            && name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b" ._/-".contains(&b))
+            && lines
+                .iter()
+                .all(|line| !line.trim_start().starts_with("Terms:") && !unsafe_display(line)),
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn starter_prose_keeps_markup_and_potential_citations_in_material() {
+        let source_names = BTreeSet::from(["evidence/trace.log"]);
+        assert!(starter_prose("A second trace would help.", &source_names));
+        for text in [
+            "Only <a href=x>a trace</a> remains.",
+            "See [trace](link).",
+            "See evidence/trace.log, line 3.",
+            "See \"evidence/trace.log\" lines 2–3.",
+        ] {
+            assert!(!starter_prose(text, &source_names), "{text}");
+        }
+    }
 
     #[test]
     fn labels_only_come_from_unambiguous_source_rows() {
