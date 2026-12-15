@@ -217,6 +217,59 @@ fn top_level_choices(schema: &Value, path: &str) -> Option<Vec<String>> {
     enum_values(schema, dereference(schema, property))
 }
 
+// Keep the common evidence workflow legible; the catalog and schema retain
+// the complete payload reference. These descriptions change presentation only.
+fn observation_help(path: &[&str], id: &str) -> Option<&'static str> {
+    match (path, id) {
+        (["observation", "add"], "text") => Some("Statement. Also the default exact quote"),
+        (["observation", "add"], "source") => {
+            Some("One source or artifact. Add another observation for another source")
+        }
+        (["observation", "add"], "lines") => {
+            Some("Exact source lines. Repeat for ordered, non-overlapping ranges")
+        }
+        (["observation", "add"], "quote") => {
+            Some("Exact span within lines. Once, or once per range in order")
+        }
+        (["observation", "add"], "value") => {
+            Some("Measurement number. Requires --unit and one --lines, with no quote")
+        }
+        (["observation", "add"], "unit") => {
+            Some("Measurement unit. Requires --value. Match the criterion unit")
+        }
+        (["observation", "add"], "caveat") => Some("Limitation of the reading. Repeatable"),
+        (["observation", "add"], "validity") => Some(
+            "Judgement of the reading. Defaults to valid for an exact quote, otherwise unknown. Unknown or invalid cannot support or contradict",
+        ),
+        (["observation", "correct"], "observation") => {
+            Some("Observation to correct. Its history is kept")
+        }
+        (["observation", "correct"], "text") => {
+            Some("Corrected statement. Defaults to the current statement")
+        }
+        (["observation", "correct"], "reason") => Some("Why the observation is corrected"),
+        (["observation", "correct"], "source") => {
+            Some("Different source to quote. Defaults to the current source")
+        }
+        (["observation", "correct"], "lines") => {
+            Some("Exact source lines. Repeat for ordered ranges. Defaults to current passages")
+        }
+        (["observation", "correct"], "quote") => Some(
+            "Exact quote. Defaults to statement with --source, otherwise current quote. With lines, use one span or one per range",
+        ),
+        (["observation", "correct"], "validity") => Some(
+            "Judgement of the reading. Defaults to current validity. Unknown or invalid cannot support or contradict",
+        ),
+        (["observation", "add" | "correct"], "revises") => {
+            Some("Earlier claim this quoted passage revises. Repeatable. Requires --revision-note")
+        }
+        (["observation", "add" | "correct"], "revision_note") => {
+            Some("What the passage changes. One note covers all --revises")
+        }
+        _ => None,
+    }
+}
+
 fn shortcut_leaf(
     spec: &ShortcutDescriptor,
     catalog: &investigation_core::catalog::Catalog,
@@ -252,7 +305,10 @@ fn shortcut_leaf(
                 .help(crate::dry_run::HELP),
         );
     if spec.path == ["observation", "correct"] {
-        leaf = leaf.long_about("Correct an existing observation whose recorded reading is wrong\n\nFor new evidence that revises an earlier claim, add a separate observation. The earlier observation stays unchanged.\n\nExample: investigation observation add \"New finding\" --source SOURCE_ID --lines 3 --revises OBS_ID --revision-note \"The source corrected its earlier claim\"");
+        leaf = leaf.before_help("Correct an existing observation whose recorded reading is wrong. Its history remains\n\nFor new evidence revising an earlier claim, add a separate observation. Select the lines that support the reason and new reading. The earlier observation stays unchanged:\n  investigation observation add 'New finding' --source SOURCE_ID --lines 2-3 --revises OBS_ID --revision-note 'The source corrected its earlier claim'\n\nPayload reference: investigation schema observation.correct");
+    }
+    if spec.path == ["observation", "add"] {
+        leaf = leaf.before_help("Payload reference: investigation schema observation.add");
     }
     if spec.target == ShortcutTarget::Ingest {
         leaf = leaf.arg(
@@ -279,7 +335,11 @@ fn shortcut_leaf(
         // begin with a hyphen. W17.03 runs looped on clap refusing them.
         let mut arg = Arg::new(argument.id)
             .value_name(argument.value_name)
-            .help(bare(argument.help))
+            .help(
+                observation_help(spec.path, argument.id)
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| bare(argument.help)),
+            )
             .required(argument.required)
             .allow_hyphen_values(argument.value_name == "TEXT");
         if !argument.multiple && !argument.positional && repeat_is_refused(spec, argument.id) {
@@ -323,7 +383,16 @@ fn shortcut_leaf(
             && let Some(mut values) = top_level_choices(&schema, path)
         {
             values.retain(|value| !REFUSED_CHOICES.contains(&(operation, path, value.as_str())));
-            let help = format!("{} Choices: {}", argument.help, values.join(", "));
+            let description = observation_help(spec.path, argument.id).unwrap_or(argument.help);
+            let help = if matches!(spec.path, ["observation", "add" | "correct"]) {
+                format!(
+                    "{}. Choices: {}",
+                    description.trim_end_matches('.'),
+                    values.join(", ")
+                )
+            } else {
+                format!("{} Choices: {}", description, values.join(", "))
+            };
             arg = arg.help(help);
             arg = arg.value_parser(ValueParser::new(move |input: &str| {
                 if values.iter().any(|candidate| candidate == input) {
@@ -339,7 +408,20 @@ fn shortcut_leaf(
         let field_id: &'static str = Box::leak(generated_id(&field.path).into_boxed_str());
         let long: &'static str = Box::leak(field.flag.clone().into_boxed_str());
         let enum_choices = enum_values(&schema, dereference(&schema, &field.schema));
-        let description = if let Some(choices) = &enum_choices {
+        let description = if matches!(spec.path, ["observation", "add" | "correct"]) {
+            if let Some(choices) = &enum_choices {
+                format!("Choices: {}", choices.join(", "))
+            } else if is_string_schema(&schema, &field.schema) {
+                "Catalog field".to_owned()
+            } else if is_string_array_schema(&schema, &field.schema) {
+                format!(
+                    "{}: a JSON array of strings, for example {STRING_ARRAY_EXAMPLE}",
+                    field.path
+                )
+            } else {
+                "Catalog field (structured values use JSON)".to_owned()
+            }
+        } else if let Some(choices) = &enum_choices {
             format!(
                 "Catalog payload field {}. Choices: {}.",
                 field.path,

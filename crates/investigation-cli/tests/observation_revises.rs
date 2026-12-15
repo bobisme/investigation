@@ -1243,3 +1243,42 @@ fn a_conclusion_resting_on_the_revised_claim_has_a_finishing_step_until_it_meets
     assert!(finishing_step(cwd).is_none());
     assert!(json_of(cwd, &["show", &first]).get("revised_by").is_none());
 }
+
+#[test]
+fn observation_help_explains_new_evidence_and_keeps_evidence_flags() {
+    let cwd = std::env::current_dir().unwrap();
+    let (code, correct) = run(&cwd, &["observation", "correct", "--help"], None);
+    assert_eq!(code, 0, "{correct}");
+    assert!(correct.contains("Select the lines that support the reason"));
+    assert!(
+        correct
+            .contains("--revises OBS_ID --revision-note 'The source corrected its earlier claim'")
+    );
+    assert!(correct.find("For new evidence").unwrap() < correct.find("Usage:").unwrap());
+    for flag in [
+        "--reason",
+        "--source",
+        "--lines",
+        "--quote",
+        "--validity",
+        "--revises",
+        "--revision-note",
+    ] {
+        assert!(correct.contains(flag), "missing {flag}: {correct}");
+    }
+    let (code, add) = run(&cwd, &["observation", "add", "--help"], None);
+    assert_eq!(code, 0, "{add}");
+    for flag in [
+        "--source",
+        "--lines",
+        "--quote",
+        "--value",
+        "--unit",
+        "--caveat",
+        "--validity",
+        "--revises",
+        "--revision-note",
+    ] {
+        assert!(add.contains(flag), "missing {flag}: {add}");
+    }
+}
