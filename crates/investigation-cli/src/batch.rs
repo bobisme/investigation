@@ -29,7 +29,7 @@ use investigation_core::{
     catalog::{ShortcutTarget, shortcuts as shortcut_specs, standard_catalog},
     command::{Command as RecordCommand, Operation, RevisionRef},
     identity::Kind,
-    wire::{ErrorCode, ErrorDetail, Failure},
+    wire::{ErrorCode, ErrorDetail, Failure, Repair},
 };
 use investigation_store::Store;
 use serde_json::{Value, json};
@@ -771,7 +771,8 @@ fn write_part(
             }
             Ok(())
         })();
-        if let Err(failure) = result {
+        if let Err(mut failure) = result {
+            suggest_batch_label(&mut failure.error, line, &batch);
             refused.push(refused_entry(
                 line,
                 &failure.error.message,
@@ -2150,7 +2151,7 @@ fn sources_partial(
         held,
         lines,
         "Only the source add lines above are written, each in a commit of its own; their \
-         labels work in later batches of this case. Fix the lines below and resend only them, \
+         labels name them as @LABEL in later lines and later batches of this case. Fix the lines below and resend only them, \
          or resend the whole batch fixed: a source add line whose label already names a Source \
          with the same file is skipped:",
     );
@@ -2349,6 +2350,71 @@ fn command_path(matches: &clap::ArgMatches) -> String {
         current = sub;
     }
     words.join(" ")
+}
+
+/// Suggest the @ form only for a failed ID option whose value is a known label.
+fn suggest_batch_label(detail: &mut ErrorDetail, line: &Line, batch: &BatchRefs) {
+    let verified_label = detail
+        .actual
+        .as_ref()
+        .and_then(|actual| actual.get("batch_label"))
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+    if verified_label.is_some() {
+        detail.actual = None;
+    }
+    if !matches!(
+        detail.code,
+        ErrorCode::InvalidInput | ErrorCode::UnknownReference
+    ) {
+        return;
+    }
+    let Some(flag) = detail.path.as_deref() else {
+        return;
+    };
+    let mut words = line.words.clone();
+    let mut candidates = Vec::new();
+    for (index, word) in words.iter().enumerate() {
+        if !flag.starts_with("--") && verified_label.as_deref() == Some(word.as_str()) {
+            candidates.push((index, word.as_str(), false));
+        } else if word == flag {
+            if let Some(value) = words.get(index + 1) {
+                candidates.push((index + 1, value.as_str(), false));
+            }
+        } else if let Some(value) = word.strip_prefix(flag).and_then(|s| s.strip_prefix('=')) {
+            candidates.push((index, value, true));
+        }
+    }
+    let [(index, label, equals)] = candidates.as_slice() else {
+        return;
+    };
+    let labels = batch.labels.borrow();
+    let kind = labels
+        .get(*label)
+        .map(|(_, kind)| *kind)
+        .or_else(|| batch.committed.get(*label).map(|id| id.kind()));
+    if !(if flag == "--source" {
+        matches!(kind, Some(Kind::Source | Kind::Artifact))
+    } else {
+        verified_label.as_deref() == Some(*label)
+    }) {
+        return;
+    }
+    let index = *index;
+    let equals = *equals;
+    let label = (*label).to_owned();
+    words[index] = if equals {
+        format!("{flag}=@{label}")
+    } else {
+        format!("@{label}")
+    };
+    detail.message.push_str(&format!(
+        " Did you mean @{label}? Batch labels take an @ prefix."
+    ));
+    detail.repair = Some(Repair {
+        argv: Some(words),
+        schema: None,
+    });
 }
 
 /// A refusal of one line, with the line named in its message.
@@ -2704,8 +2770,8 @@ fn with_committed_sources(mut failure: Failure, sources: &[AddedSource]) -> Fail
         .collect();
     if !written.is_empty() {
         failure.error.message.push_str(&format!(
-            " The batch's source add lines were committed before it: {}; their labels work in \
-             later batches of this case.",
+            " The batch's source add lines were committed before it: {}; later lines and later \
+             batches name them as @LABEL.",
             written.join("; ")
         ));
     }
@@ -2736,7 +2802,7 @@ fn refusal(
     with_workspace_repair(store.workspace(), failure)
 }
 
-const WRITTEN: &str = "The other lines are written; their labels work in later batches. Fix \
+const WRITTEN: &str = "The other lines are written; later lines and later batches name them as @LABEL. Fix \
                        these and resend only them:";
 
 /// The receipt warning of a batch that wrote some lines and not others.

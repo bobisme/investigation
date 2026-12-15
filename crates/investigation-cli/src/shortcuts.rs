@@ -5096,12 +5096,28 @@ impl Refs<'_> {
             return self.batch_item(label, kind, flag);
         }
         let id = match kind {
-            Some(kind) => resolve_kind_prefix(selector, self.state, kind, flag)?,
-            None => resolve_any_subject(selector, self.state).map_err(|mut failure| {
-                failure.error.path = Some(flag.to_owned());
-                failure
-            })?,
-        };
+            Some(kind) => resolve_kind_prefix(selector, self.state, kind, flag),
+            None => resolve_any_subject(selector, self.state),
+        }
+        .map_err(|mut failure| {
+            failure.error.path = Some(flag.to_owned());
+            if matches!(
+                failure.error.code,
+                ErrorCode::InvalidInput | ErrorCode::UnknownReference
+            ) && failure.error.actual.is_none()
+                && let Some(batch) = self.batch
+            {
+                let labels = batch.labels.borrow();
+                let actual_kind = labels
+                    .get(selector)
+                    .map(|(_, kind)| *kind)
+                    .or_else(|| batch.committed.get(selector).map(|id| id.kind()));
+                if actual_kind.is_some() && (kind.is_none() || actual_kind == kind) {
+                    failure.error.actual = Some(json!({"batch_label": selector}));
+                }
+            }
+            failure
+        })?;
         Ok(self.current(id))
     }
 

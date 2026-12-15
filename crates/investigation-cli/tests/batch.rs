@@ -12,6 +12,93 @@ use serde_json::{Value, json};
 
 const ACTOR: &str = "agent:batch-test";
 
+#[test]
+fn bare_known_source_label_suggests_a_resend() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    casework(cwd);
+    std::fs::write(cwd.join("extra.txt"), "first line\nsecond line\n").unwrap();
+    let result = json(
+        cwd,
+        &["batch", "-"],
+        Some("s1: source add extra.txt\no1: observation add 'Found it' --source s1 --lines 1\n"),
+        8,
+    );
+    let refused = &result["refused_lines"][0];
+    assert!(
+        refused["reason"]
+            .as_str()
+            .unwrap()
+            .contains("Did you mean @s1? Batch labels take an @ prefix."),
+        "{result:#}"
+    );
+    assert!(
+        refused["resend"]
+            .as_str()
+            .unwrap()
+            .contains("--source '@s1'"),
+        "{result:#}"
+    );
+    let (exit, out) = text(
+        cwd,
+        &["batch", "-"],
+        Some("o2: observation add 'Found it' --source s1 --lines 1\n"),
+    );
+    assert_eq!(exit, 2, "{out}");
+    assert!(
+        out.contains("Did you mean @s1? Batch labels take an @ prefix."),
+        "{out}"
+    );
+    assert!(out.contains("Resend as:"), "{out}");
+    let (exit, out) = text(
+        cwd,
+        &["batch", "-"],
+        Some("o2: observation add 'Found it' --source @s1 --lines 1\n"),
+    );
+    assert_eq!(exit, 0, "{out}");
+    let (_, out) = text(
+        cwd,
+        &["batch", "-"],
+        Some("observation add 'Found it' --source unknown --lines 1\n"),
+    );
+    assert!(!out.contains("Did you mean @"), "{out}");
+    let (_, out) = text(
+        cwd,
+        &["batch", "-"],
+        Some(
+            "h1: hypothesis add 'A hypothesis'\nobservation add 'Found it' --source h1 --lines 1\n",
+        ),
+    );
+    assert!(!out.contains("Did you mean @h1"), "{out}");
+}
+
+#[test]
+fn bare_typed_label_suggestion_checks_kind_and_resends() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let source = casework(cwd);
+    let setup = format!(
+        "h1: hypothesis add 'Hypothesis'\no1: observation add 'Evidence' --source {source} --lines 1\n"
+    );
+    let (exit, out) = text(cwd, &["batch", "-"], Some(&setup));
+    assert_eq!(exit, 0, "{out}");
+    let line = "a1: assessment add h1 --relation supports --evidence @o1 --reason 'Supports it'\n";
+    let (_, out) = text(cwd, &["batch", "-"], Some(line));
+    assert!(out.contains("Did you mean @h1?"), "{out}");
+    let (exit, out) = text(
+        cwd,
+        &["batch", "-"],
+        Some(&line.replace("add h1", "add @h1")),
+    );
+    assert_eq!(exit, 0, "{out}");
+    let (_, out) = text(
+        cwd,
+        &["batch", "-"],
+        Some("hypothesis add 'Another' --rival o1\n"),
+    );
+    assert!(!out.contains("Did you mean @o1"), "{out}");
+}
+
 fn invoke(cwd: &Path, args: &[&str], stdin: Option<&str>) -> Output {
     let mut child = Command::new(env!("CARGO_BIN_EXE_investigation"))
         .current_dir(cwd)
