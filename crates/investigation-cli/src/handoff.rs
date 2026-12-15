@@ -63,6 +63,7 @@ pub(crate) fn add_to_receipt(
     store: &mut Store,
     case_selector: Option<&str>,
     output: &mut Output,
+    concise: bool,
 ) -> Result<(), investigation_core::wire::Failure> {
     if store.is_dry_run()
         || output.value["result"] != "committed"
@@ -110,9 +111,13 @@ pub(crate) fn add_to_receipt(
         if let Some(first) = first {
             let before = first.event.sequence.saturating_sub(1);
             add(output, store.workspace(), case, before, |command| {
-                format!(
-                    "\nHandoff: `{command}` lists what this session added after this write; save it with > FILE. Use the number your session's first write printed."
-                )
+                if concise {
+                    format!("\nHandoff: `{command}` (use your first write snapshot)")
+                } else {
+                    format!(
+                        "\nHandoff: `{command}` lists what this session added after this write; save it with > FILE. Use the number your session's first write printed."
+                    )
+                }
             });
             return Ok(());
         }

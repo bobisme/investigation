@@ -902,6 +902,13 @@ pub(crate) fn generated_command_id() -> String {
 /// The `command_id:` line printed before a write whose ID was generated, with
 /// the command that reconciles the write if its result is lost (bn-fvt3).
 pub(crate) fn announce_generated_id(command_id: &str) -> Result<(), Failure> {
+    announce_generated_id_with_style(command_id, false)
+}
+
+pub(crate) fn announce_generated_id_with_style(
+    command_id: &str,
+    concise: bool,
+) -> Result<(), Failure> {
     let args: Vec<String> = std::env::args().collect();
     let workspace = args.iter().enumerate().find_map(|(index, arg)| {
         arg.strip_prefix("--workspace=")
@@ -918,11 +925,14 @@ pub(crate) fn announce_generated_id(command_id: &str) -> Result<(), Failure> {
     }
     reconcile.extend(["receipt".to_owned(), command_id.to_owned()]);
     let reconcile = crate::display_argv(&reconcile);
-    writeln!(
-        std::io::stderr().lock(),
-        "command_id: {command_id} (if the result is lost: {reconcile})"
-    )
-    .map_err(|error| {
+    let os_args: Vec<_> = std::env::args_os().collect();
+    let concise = concise && crate::requested_format(&os_args) != crate::Format::Json;
+    let notice = if concise {
+        format!("command_id recovery (if result lost): {reconcile}")
+    } else {
+        format!("command_id: {command_id} (if the result is lost: {reconcile})")
+    };
+    writeln!(std::io::stderr().lock(), "{notice}").map_err(|error| {
         Failure::new(
             ErrorCode::IoFailure,
             format!("Could not announce command ID before write: {error}"),

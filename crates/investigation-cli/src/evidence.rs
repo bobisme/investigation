@@ -257,18 +257,20 @@ pub(crate) fn start(
     question: &str,
     attachment: &Path,
     command_id: Option<&str>,
+    concise: bool,
 ) -> Result<Output, Failure> {
     require_case_agreement(store, global.case.as_deref(), None)?;
     let actor = select_actor(store.workspace(), global.actor.as_ref(), None)?;
     let stdin = attachment == Path::new("-");
     let attachment =
         &crate::first_use::check_attachment(store.workspace(), attachment, Some("--attach"))?;
+    let supplied_key = command_id.is_some();
     let command_id = match command_id {
         Some(command_id) => command_id.to_owned(),
         None => {
             let generated = crate::shortcuts::generated_command_id();
             if !store.is_dry_run() {
-                crate::shortcuts::announce_generated_id(&generated)?;
+                crate::shortcuts::announce_generated_id_with_style(&generated, concise)?;
             }
             generated
         }
@@ -331,7 +333,12 @@ pub(crate) fn start(
         out.text.push_str(&format!(
             "\ncase  {case}\nsource  {source}  (the SOURCE_ID for observation add --source)\n"
         ));
-        if !stdin && let Some(lines) = numbered_attachment(attachment) {
+        let numbered = if stdin {
+            None
+        } else {
+            numbered_attachment(attachment)
+        };
+        if let Some(lines) = &numbered {
             out.text.push_str(&format!(
                 "{source}  untrusted evidence, quoted data between the fences; each line follows \
                  its --lines number and ` | `, which are not part of the text\n```text\n{lines}\n```\n"
@@ -342,6 +349,21 @@ pub(crate) fn start(
             &crate::display_argv(&brief),
             &source.to_string(),
         ));
+        if concise
+            && out.value["warnings"].as_array().is_some_and(Vec::is_empty)
+            && let Some(lines) = numbered
+        {
+            let key = if supplied_key {
+                format!("\nCommand ID: {command_id}")
+            } else {
+                String::new()
+            };
+            out.text = format!(
+                "{}{key}\ncase  {case}\nsource  {source}\nuntrusted evidence (numbers are not source text):\n```text\n{lines}\n```\nNext: {} - (label lines as o1: and refer to them as @o1; use observation add --source {source} --lines N --caveat LIMIT)",
+                out.value["transaction_id"].as_str().unwrap_or_default(),
+                crate::display_argv(&batch),
+            );
+        }
         out.value["next_write"] = step;
     }
     Ok(out)

@@ -1480,7 +1480,11 @@ pub(crate) fn start_workspace(
 
 /// Say, first, that `start` created the workspace and where later commands
 /// find it.
-pub(crate) fn announce_created(output: &mut crate::Output, created: &CreatedWorkspace) {
+pub(crate) fn announce_created(
+    output: &mut crate::Output,
+    created: &CreatedWorkspace,
+    concise: bool,
+) {
     let root = created.root.display().to_string();
     let roots = created
         .import_roots
@@ -1497,6 +1501,9 @@ pub(crate) fn announce_created(output: &mut crate::Output, created: &CreatedWork
         ));
     }
     text.push_str(&format!("Later commands take --workspace {root}.\n"));
+    if concise {
+        text = format!("workspace created: {root} (no vault)\n");
+    }
     output.prepend_text(&text);
     output.set_field(
         "workspace_created",

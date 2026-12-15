@@ -495,6 +495,9 @@ enum Commands {
         /// Stable idempotency key for the whole batch; derived from the case, actor and exact content if omitted, so the same content replays.
         #[arg(long, value_name = "KEY")]
         command_id: Option<String>,
+        /// Use shorter text receipts (JSON is unchanged).
+        #[arg(long)]
+        concise: bool,
         /// Print the one transaction the batch makes without submitting it.
         #[arg(long, conflicts_with = "dry_run")]
         print_envelope: bool,
@@ -528,6 +531,9 @@ enum Commands {
         /// Stable idempotency key; generated if omitted.
         #[arg(long, value_name = "KEY")]
         command_id: Option<String>,
+        /// Use shorter text receipts (JSON is unchanged).
+        #[arg(long)]
+        concise: bool,
         #[arg(long, help = dry_run::HELP)]
         dry_run: bool,
     },
@@ -1015,13 +1021,19 @@ fn dispatch(cli: Cli) -> Result<Output, Failure> {
                 None => open_workspace(global.workspace.as_deref())?,
             };
             let mut store = Store::open(workspace);
+            let concise_start = matches!(&command, Commands::Start { concise: true, .. });
             let is_lookup = matches!(command, Commands::Receipt { .. });
             let mut output = dispatch_open(&mut store, &global, command)?;
             if !is_lookup {
-                handoff::add_to_receipt(&mut store, global.case.as_deref(), &mut output)?;
+                handoff::add_to_receipt(
+                    &mut store,
+                    global.case.as_deref(),
+                    &mut output,
+                    concise_start,
+                )?;
             }
             if let Some(created) = created {
-                first_use::announce_created(&mut output, &created);
+                first_use::announce_created(&mut output, &created, concise_start);
             }
             Ok(output)
         }
@@ -1037,6 +1049,7 @@ fn dispatch_open(store: &mut Store, global: &Global, command: Commands) -> Resul
                     command_id,
                     print_envelope,
                     atomic,
+                    concise,
                     dry_run,
                 } => dry_run::run(store, dry_run, |store| {
                     batch::run(
@@ -1047,6 +1060,7 @@ fn dispatch_open(store: &mut Store, global: &Global, command: Commands) -> Resul
                         print_envelope,
                         !dry_run,
                         atomic,
+                        concise,
                     )
                 }),
                 Commands::Record { input, dry_run } => {
@@ -1067,9 +1081,17 @@ fn dispatch_open(store: &mut Store, global: &Global, command: Commands) -> Resul
                     question,
                     attach,
                     command_id,
+                    concise,
                     dry_run,
                 } => dry_run::run(store, dry_run, |store| {
-                    evidence::start(store, global, &question, &attach, command_id.as_deref())
+                    evidence::start(
+                        store,
+                        global,
+                        &question,
+                        &attach,
+                        command_id.as_deref(),
+                        concise,
+                    )
                 }),
                 Commands::Capture(command) => capture::run(store, global, command),
                 Commands::Receipt { key } => lookup_receipt(store, global, &key),
@@ -2546,7 +2568,7 @@ fn dispatch_shortcut(shortcut: shortcuts::ParsedShortcut) -> Result<Output, Fail
     let mut store = Store::open(workspace);
     let case = shortcut.global.case.clone();
     let mut output = shortcuts::run(&mut store, shortcut)?;
-    handoff::add_to_receipt(&mut store, case.as_deref(), &mut output)?;
+    handoff::add_to_receipt(&mut store, case.as_deref(), &mut output, false)?;
     Ok(output)
 }
 

@@ -161,6 +161,7 @@ struct Line {
     words: Vec<String>,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn run(
     store: &mut Store,
     global: &Global,
@@ -169,6 +170,7 @@ pub(crate) fn run(
     print_envelope: bool,
     announce: bool,
     atomic: bool,
+    concise: bool,
 ) -> Result<Output, Failure> {
     let bytes = read_input(input)?;
     let text = String::from_utf8(bytes).map_err(|_| {
@@ -202,6 +204,7 @@ pub(crate) fn run(
         print_envelope,
         announce,
         atomic,
+        concise,
         lines,
         layout_warnings,
         actor,
@@ -212,7 +215,82 @@ pub(crate) fn run(
         crate::handoff::add_long(&mut output, store.workspace(), case, before);
     }
     not_written_last(&mut output.text);
+    // Keep detailed text for warnings, partial results, replays and multi-part writes.
+    if concise
+        && !preview
+        && output.exit == 0
+        && output.value["result"] == "committed"
+        && output.value["warnings"]
+            .as_array()
+            .is_some_and(Vec::is_empty)
+        && output.value["parts"].is_null()
+        && output.value["skipped_sources"].is_null()
+        && output.value["batch_sources"]
+            .as_array()
+            .is_none_or(|sources| sources.iter().all(|source| source["skipped"].is_null()))
+        && output.value["reading_guide"].is_null()
+        && output.value["next_finishing_step"].is_null()
+    {
+        let items = output.value["items"]
+            .as_object()
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|(label, id)| {
+                        id.as_str()
+                            .map(|id| format!("{} {id}", compact_label(label)))
+                    })
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            })
+            .unwrap_or_default();
+        let sources = output.value["batch_sources"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|source| {
+                source["sources"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(move |id| {
+                        id.as_str().map(|id| {
+                            let label = source["label"]
+                                .as_str()
+                                .map(str::to_owned)
+                                .unwrap_or_else(|| source["line"].to_string());
+                            format!("{} {id}", compact_label(&label))
+                        })
+                    })
+            })
+            .collect::<Vec<_>>()
+            .join("; ");
+        if let Some(since) = output.value["handoff"]["since"].as_u64() {
+            let key = if generated {
+                String::new()
+            } else {
+                format!("\nCommand ID: {command_id}")
+            };
+            let sources = if sources.is_empty() {
+                String::new()
+            } else {
+                format!("\nSources: {sources}")
+            };
+            output.text = format!(
+                "{}{key}{sources}\nItems: {items}\nNext: batch or brief --since {since} for handoff (snapshot before this write).",
+                output.value["transaction_id"].as_str().unwrap_or_default()
+            );
+        }
+    }
     Ok(output)
+}
+
+fn compact_label(label: &str) -> String {
+    if label.chars().all(|c| c.is_ascii_digit()) {
+        format!("line {label}")
+    } else {
+        format!("@{label}")
+    }
 }
 
 /// Move the "Not written" warning, with its lines, to the end of the text,
@@ -309,6 +387,7 @@ fn run_lines(
     print_envelope: bool,
     announce: bool,
     atomic: bool,
+    concise: bool,
     lines: Vec<Line>,
     layout_warnings: Vec<String>,
     actor: investigation_core::header::Actor,
@@ -332,6 +411,7 @@ fn run_lines(
         lines,
         print_envelope || atomic,
         announce && generated,
+        concise,
     )?;
     if let Some((detail, entry)) = source_refused {
         return sources_partial(
@@ -373,6 +453,7 @@ fn run_lines(
         print_envelope,
         announce,
         atomic,
+        concise,
         preview,
         sources_written,
         planned,
@@ -399,6 +480,7 @@ pub(crate) struct PartContext<'a> {
     print_envelope: bool,
     announce: bool,
     atomic: bool,
+    concise: bool,
     preview: bool,
     /// Whether the batch's `source add` lines committed before this.
     sources_written: bool,
@@ -426,6 +508,7 @@ fn write_part(
         print_envelope,
         announce,
         atomic,
+        concise,
         preview,
         sources_written,
         planned,
@@ -839,7 +922,7 @@ fn write_part(
         return Err(refusal(store, refusals, &held, &lines));
     }
     if announce && generated && !print_envelope && !sources_written {
-        shortcuts::announce_generated_id(&command_id)?;
+        shortcuts::announce_generated_id_with_style(&command_id, concise)?;
     }
     // A refusal at commit names its operations; without --atomic their lines
     // and the lines that name their items are set aside and the rest is
@@ -1704,6 +1787,7 @@ fn add_sources(
     lines: Vec<Line>,
     envelope_only: bool,
     announce: bool,
+    concise: bool,
 ) -> Result<SourceLines, Failure> {
     let mut rest = Vec::new();
     let mut added: Vec<AddedSource> = Vec::new();
@@ -1797,7 +1881,7 @@ fn add_sources(
             parsed.source_ref = line.label.as_ref().map(|label| format!("batch-{label}"));
             parsed.command_id = Some(line_command);
             if announce && !announced {
-                shortcuts::announce_generated_id(command_id)?;
+                shortcuts::announce_generated_id_with_style(command_id, concise)?;
                 announced = true;
             }
             let output = shortcuts::run(store, parsed)?;
