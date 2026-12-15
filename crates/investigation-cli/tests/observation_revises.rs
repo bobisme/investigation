@@ -526,6 +526,104 @@ fn default_compact_brief_prioritizes_the_latest_correction_and_recovers_a_long_l
 }
 
 #[test]
+fn compact_brief_keeps_a_multi_range_correction_when_its_note_does_not_fit() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path().join("handoff-workspace-".repeat(6));
+    std::fs::create_dir(&cwd).unwrap();
+    let (_, source) = ledger_case(&cwd, "How many parcels per hour did Cedar handle?");
+    let before =
+        "Cedar provisionally counted 84 scans over two hours, averaging 42 parcels per hour.";
+    let after = "The corrected Cedar rate is 36 distinct parcels per hour: 72 parcels over the same two hours after the morning audit removed 12 duplicate labels.";
+    let before_limit = "The initial count includes scans on one morning only and cannot be applied to other shifts, which were not included in the manifest.";
+    let after_limit =
+        "Only one morning shift at Cedar was checked; no other day or depot was compared.";
+    let second_limit = "The corrected count excludes 12 duplicate labels.";
+    let note = "The audit found 12 of the original 84 scans were duplicate labels. It reduced the count to 72 distinct parcels and checked the morning shift at Cedar only; the data cannot establish a daily average.";
+    batch(
+        &cwd,
+        &format!(
+            "before: observation add '{before}' --source {source} --lines 1 --caveat '{before_limit}'\n\
+             after: observation add '{after}' --source {source} --lines 2,3,4 --caveat '{after_limit}' --caveat '{second_limit}' --revises @before --revision-note '{note}'\n"
+        ),
+    );
+    let earlier = id_of(&cwd, "observation", before);
+    let latest = id_of(&cwd, "observation", after);
+    let compact = json_of(&cwd, &["brief", "--level", "compact"]);
+    assert_eq!(compact["omitted_items"]["evidence"], 1, "{compact:#}");
+    let correction = &compact["evidence"][0];
+    assert_eq!(correction["id"], latest);
+    assert_eq!(correction["title"], after);
+    assert_eq!(
+        correction["recorded_limitations"],
+        json!([after_limit, second_limit])
+    );
+    assert_eq!(
+        correction["revises"],
+        json!([{"observation":earlier, "note_omitted":true}])
+    );
+    let text = cli(&cwd, &["brief"]);
+    for part in [
+        after,
+        after_limit,
+        second_limit,
+        "citations  shown 4",
+        "note omitted",
+    ] {
+        assert!(text.contains(part), "{part} missing:\n{text}");
+    }
+    for (position, citation) in compact["citations"].as_array().unwrap().iter().enumerate() {
+        let line = position + 1;
+        assert_eq!(citation["lines"], json!({"start":line, "end":line}));
+        assert!(text.contains(citation["cite"].as_str().unwrap()), "{text}");
+    }
+
+    let argv: Vec<&str> = compact["complete_read_argv"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .skip(1)
+        .map(|part| part.as_str().unwrap())
+        .collect();
+    let (code, output) = run(&cwd, &argv, None);
+    assert_eq!(code, 0, "{output}");
+    let recovered: Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(recovered["snapshot"], compact["snapshot"]);
+    assert_eq!(
+        recovered["evidence"][0]["recorded_limitations"],
+        json!([before_limit])
+    );
+    assert_eq!(recovered["evidence"][1]["revises"][0]["note"], note);
+
+    // Explicit caps still account for every byte, even below the minimum
+    // envelope. The repair returns honest omissions at the advertised size.
+    let (code, refused) = try_cli(
+        &cwd,
+        &["--json", "brief", "--level", "compact", "--max-bytes", "1"],
+    );
+    assert_ne!(code, 0);
+    let refused: Value = serde_json::from_str(&refused).unwrap();
+    assert_eq!(refused["error"]["code"], "BUDGET_TOO_SMALL");
+    let minimum = refused["error"]["expected"]["minimum_bytes"]
+        .as_u64()
+        .unwrap();
+    let bounded = cli(
+        &cwd,
+        &[
+            "--json",
+            "brief",
+            "--level",
+            "compact",
+            "--max-bytes",
+            &minimum.to_string(),
+        ],
+    );
+    assert!(bounded.len() as u64 <= minimum, "{bounded}");
+    let bounded: Value = serde_json::from_str(&bounded).unwrap();
+    assert_eq!(bounded["omitted_items"]["evidence"], 2);
+    assert!(bounded["complete_read_argv"].is_array());
+}
+
+#[test]
 fn a_withheld_correction_keeps_its_note_and_claim_out_of_pinned_reads() {
     let dir = tempfile::tempdir().unwrap();
     let cwd = dir.path();

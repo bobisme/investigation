@@ -96,7 +96,8 @@ The mandatory header, strongest material caveat, contradiction and next actions
 are never cut. Sections that do not fit are counted in omitted, and
 complete_read_argv reads everything from the same snapshot. The evidence
 omission can also give a pinned show command for a missing observation in a
-revision pair. The text brief can show the command when its argv exceeds the
+revision pair. A correction can keep its limitation and revision link when
+its note needs the complete read. The text brief can show the command when its argv exceeds the
 JSON budget. A budget below the minimum returns BUDGET_TOO_SMALL with the
 minimum size and a repair argv.
 
@@ -828,9 +829,17 @@ fn fill_with_corrections(
         fill_corrections(&mut output, &mut evidence.items, max_bytes, read)
     });
     fill_sections(&mut output, optional, max_bytes);
-    let budget_cut = output["omitted"]
+    let notes_omitted = output["evidence"]
         .as_array()
-        .is_some_and(|entries| entries.iter().any(|entry| entry["cause"] == "budget"));
+        .into_iter()
+        .flatten()
+        .flat_map(|item| ["revises", "revised_by"].map(|key| &item[key]))
+        .flat_map(|links| links.as_array().into_iter().flatten())
+        .any(|link| link["note_omitted"] == true);
+    let budget_cut = notes_omitted
+        || output["omitted"]
+            .as_array()
+            .is_some_and(|entries| entries.iter().any(|entry| entry["cause"] == "budget"));
     if !budget_cut && let Some(object) = output.as_object_mut() {
         object.remove("complete_read_argv");
     }
@@ -912,9 +921,15 @@ fn fill_corrections(
     let mut first_missing = None;
     for item in priority.into_iter().rev() {
         let id = item_id(&item);
-        if !append_if_fits(output, "evidence", item, max_bytes) {
-            first_missing.get_or_insert(id);
+        if append_if_fits(output, "evidence", item.clone(), max_bytes)
+            || (item["revises"]
+                .as_array()
+                .is_some_and(|links| !links.is_empty())
+                && append_without_revision_notes(output, item, max_bytes))
+        {
+            continue;
         }
+        first_missing.get_or_insert(id);
     }
     let id = first_missing?;
     let entry_at = output["omitted"]
@@ -933,6 +948,28 @@ fn fill_corrections(
         .expect("an omission is an object")
         .remove("argv");
     Some(read(id, "summary"))
+}
+
+/// Keep the claim, its limits, and the revision identity together when
+/// the authored revision notes would crowd the whole row out of the brief.
+fn append_without_revision_notes(output: &mut Value, mut item: Value, max_bytes: usize) -> bool {
+    let mut omitted = false;
+    for key in ["revises", "revised_by"] {
+        for link in item
+            .get_mut(key)
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            if let Some(link) = link.as_object_mut()
+                && link.remove("note").is_some()
+            {
+                link.insert("note_omitted".into(), Value::Bool(true));
+                omitted = true;
+            }
+        }
+    }
+    omitted && append_if_fits(output, "evidence", item, max_bytes)
 }
 
 fn linked_observation(link: &Value) -> Option<Id> {

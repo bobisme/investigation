@@ -464,6 +464,8 @@ fn details(item: &Value, out: &mut Vec<String>, skip: &[&str]) {
             }
             if let Some(note) = link["note"].as_str() {
                 body.push_str(&format!("  {}", quoted("note", AUTHORED_DATA, note)));
+            } else if link["note_omitted"] == true {
+                body.push_str("  (note omitted)");
             }
             line(out, body);
         }
