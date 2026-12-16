@@ -253,6 +253,27 @@ fn a_draft_is_refused_while_the_submitter_can_take_a_step_and_passes_with_a_reas
     let gap = format!("gap:conclusion.review_ready_not_validated:{c1}");
     assert_eq!(takeable[0]["gap_id"], gap.as_str());
 
+    // With other repairs on the list, the reason key is visible before
+    // the line diagnostics and the commands for taking the step.
+    draft(
+        cwd,
+        "mixed.md",
+        &case,
+        &ids,
+        " Missing quote: `pool.log` line 2.",
+    );
+    let (code, _, stderr) = as_actor(cwd, AUTHOR, &["report", "check", "mixed.md"]);
+    assert_eq!(code, 5, "{stderr}");
+    assert!(
+        stderr
+            .lines()
+            .nth(1)
+            .unwrap()
+            .ends_with("--draft-reason: answer_not_reviewed"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("cited with no quote"), "{stderr}");
+
     // Submit refuses the same way and records nothing.
     let (code, _, stderr) = as_actor(cwd, AUTHOR, &["report", "submit", "draft.md"]);
     assert_eq!(code, 5, "{stderr}");
@@ -320,17 +341,39 @@ fn a_draft_is_refused_while_the_submitter_can_take_a_step_and_passes_with_a_reas
         !passed.contains("a Draft is right only for steps you cannot take."),
         "{passed}"
     );
-    let submitted = json_ok(
+    assert!(
+        passed.contains(&format!(
+            "--draft-reason '{gap}=The owner validates after reading the review'"
+        )),
+        "{passed}"
+    );
+    // Follow the suggested command verbatim, with no actor from the environment.
+    let checked = json_ok(
         cwd,
         AUTHOR,
         &[
+            "--session",
+            "investigator:1",
             "report",
-            "submit",
+            "check",
             "draft.md",
             "--draft-reason",
             "answer_not_reviewed=The owner validates after reading the review",
         ],
     );
+    let next = checked["next"][0]["argv"].as_array().unwrap();
+    let mut words: Vec<_> = next.iter().map(|v| v.as_str().unwrap()).collect();
+    assert_eq!(words.remove(0), "investigation");
+    assert!(words.windows(2).any(|w| w == ["--actor", AUTHOR]));
+    assert!(
+        words
+            .windows(2)
+            .any(|w| w == ["--session", "investigator:1"])
+    );
+    words.extend(["--format", "json"]);
+    let (code, stdout, stderr) = run(cwd, &words, None);
+    assert_eq!(code, 0, "{stdout} {stderr}");
+    let submitted: Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(submitted["stance"], "draft");
     let reasons = &submitted["draft_reasons"];
     assert_eq!(reasons[0]["step"], "answer_not_reviewed");

@@ -124,7 +124,8 @@ A Draft of an unfinished case is refused while next gives a finishing step
 you can take now: one problem per step, with the commands that take it.
 Take the step, or keep the Draft and say why with --draft-reason STEP=TEXT
 (STEP as the problem names it, once per step); the reason is shown in the
-status and recorded with the report. A step only someone else can take, such
+status and recorded with the report. The suggested submit command carries
+the reasons you checked. A step only someone else can take, such
 as another reviewer's review or their answer to an objection, does not count,
 and the pass says how many finishing steps next still gives.
 
@@ -1486,6 +1487,26 @@ the block as it is, and delete the block."
             .filter(|passage| passage.file == file && passage.start <= start && end <= passage.end)
             .collect()
     };
+    // Suggest a source only when its display name is unique among
+    // the sources this audience can see.
+    let record_passage = |cite: &LineCite| {
+        let (start, end) = cite.span();
+        let mut sources = records.iter().filter(|(_, record)| {
+            record.header.id.kind() == Kind::Source
+                && visible(record, Field::Identity)
+                && visible(record, Field::Title)
+                && visible(record, Field::Content)
+                && investigation_render::citation::display_name(record).as_deref()
+                    == Some(cite.file.as_str())
+        });
+        let source = match (sources.next(), sources.next()) {
+            (Some((id, _)), None) => id.as_str(),
+            _ => "SOURCE_ID",
+        };
+        format!(
+            "No visible observation covers this span. Verify the source first, then record it: observation add CLAIM --source {source} --lines {start}-{end}"
+        )
+    };
     // Each quote that matched its bytes: the file and its lines.
     let mut verified: Vec<(String, u64, u64)> = Vec::new();
     let mut verified_blocks: Vec<&Vec<String>> = Vec::new();
@@ -1512,8 +1533,7 @@ the block as it is, and delete the block."
                 message: format!(
                     "{place} is quoted, but no observation of the case recorded these lines."
                 ),
-                fix: "Quote lines an observation recorded, or cite the observation by ID only."
-                    .to_owned(),
+                fix: record_passage(cite),
                 argv: None,
             });
             continue;
@@ -1529,7 +1549,13 @@ the block as it is, and delete the block."
                 message: format!(
                     "{observation_id} is not an observation, so it records no passage to quote."
                 ),
-                fix: "Name the observation that recorded these lines.".to_owned(),
+                fix: match by.first() {
+                    Some(passage) => format!(
+                        "For {place}, replace `{observation_id}` with `{}` if it supports the claim.",
+                        passage.observation
+                    ),
+                    None => record_passage(cite),
+                },
                 argv: None,
             });
             continue;
@@ -1768,19 +1794,23 @@ the block as it is, and delete the block."
         }
         let (start, end) = cite.span();
         let by = recorded_by(&cite.file, start, end);
-        let id_only = match by.first() {
-            Some(passage) => format!(" (`{}`)", passage.observation),
-            None => String::new(),
-        };
-        let read = by.first().map(|passage| {
-            argv(&[
+        let (fix, read) = if let Some(passage) = by.first() {
+            let read = argv(&[
                 "source",
                 "read",
                 &passage.read_id,
                 "--lines",
                 &format!("{start}-{end}"),
-            ])
-        });
+            ]);
+            let fix = format!(
+                "Use double quotes in the same sentence or a ```text block directly below (no blank line). Otherwise cite `{}` alone. Read: {}",
+                passage.observation,
+                shown(&read)
+            );
+            (fix, Some(read))
+        } else {
+            (record_passage(cite), None)
+        };
         problems.push(Problem {
             line: Some(cite.line),
             message: format!(
@@ -1788,12 +1818,7 @@ the block as it is, and delete the block."
                 cite.file,
                 lines_label(start, end)
             ),
-            fix: format!(
-                "A line citation needs its quote: a ```text block right under its line (report draft's material has it ready), or the quoted words in its sentence. Or cite the observation by ID only{id_only}.{}",
-                read.as_ref()
-                    .map(|read| format!(" The lines: {}", shown(read)))
-                    .unwrap_or_default()
-            ),
+            fix,
             argv: read,
         });
     }
@@ -1902,6 +1927,7 @@ the block as it is, and delete the block."
     // On a Draft, the steps the acting actor could take and left, each with
     // its reason (bn-3nbw).
     let mut draft_reasons: Vec<investigation_core::report_ops::DraftReason> = Vec::new();
+    let mut missing_reasons = Vec::new();
     // Those steps for JSON: each with its key, its commands and its reason.
     let mut takeable_values: Vec<Value> = Vec::new();
     match report.status() {
@@ -2065,14 +2091,13 @@ the block as it is, and delete the block."
                         });
                         continue;
                     }
-                    let mut fix = "Take it, then check the report again:".to_owned();
+                    missing_reasons.push(key.clone());
+                    let mut fix = format!(
+                        "On check and submit use --draft-reason {key}=WHY (replace WHY with a quoted reason), or finish:"
+                    );
                     for command in &commands {
                         let _ = write!(fix, "\nRun: {}", shown(command));
                     }
-                    let _ = write!(
-                        fix,
-                        "\nOr keep the Draft and say why, on report check and report submit: --draft-reason {key}=WHY"
-                    );
                     problems.push(Problem {
                         line: None,
                         message: format!(
@@ -2462,7 +2487,7 @@ To say something else, change the case first (settle the objection, or amend or 
                 problems.push(Problem {
                     line: Some(unit.line),
                     message: format!(
-                        "{} is a self-review in the same session, but the text calls it {}.",
+                        "{} is a self-review in the same session. The same passage mentions {}.",
                         cite.id,
                         if lower.contains("independent") {
                             "\"independent\""
@@ -2470,7 +2495,7 @@ To say something else, change the case first (settle the objection, or amend or 
                             "\"in a separate session\""
                         }
                     ),
-                    fix: "Call it a self-review in the same session.".to_owned(),
+                    fix: "Write “self-review in the same session”. Omit “independent” and “separate session” here, even in a denial.".to_owned(),
                     argv: None,
                 });
             }
@@ -2784,13 +2809,25 @@ To say something else, change the case first (settle the objection, or amend or 
         let _ = writeln!(text, "  not checked: {NOT_CHECKED}");
         // Record the report (bn-2gmb), then hand it over in the bundle that
         // shows it first, with every record beside it (bn-3jki).
-        let submit = argv(&[
-            "report",
-            "submit",
-            &file_name,
-            "--audience",
-            audience.as_str(),
+        // The actor determines which Draft steps need reasons. Preserve
+        // explicit attribution and the exact keys the check accepted.
+        let mut submit = prefix.clone();
+        if let Some(actor) = &global.actor {
+            submit.extend(["--actor".into(), actor.to_string()]);
+        }
+        if let Some(session) = &global.session {
+            submit.extend(["--session".into(), session.to_string()]);
+        }
+        submit.extend([
+            "report".into(),
+            "submit".into(),
+            file_name.clone(),
+            "--audience".into(),
+            audience.as_str().into(),
         ]);
+        for reason in draft_reason {
+            submit.extend(["--draft-reason".into(), reason.clone()]);
+        }
         let export = argv(&["export", "--kind", "web", "--audience", audience.as_str()]);
         let _ = write!(
             text,
@@ -2833,6 +2870,14 @@ To say something else, change the case first (settle the objection, or amend or 
         "report check: refused, {}. {where_}",
         count(problems.len(), "problem")
     );
+    if !missing_reasons.is_empty() && problems.len() > 1 {
+        // Keep the missing keys together, ahead of long citation diagnostics.
+        let _ = writeln!(
+            text,
+            "  Draft steps to finish or explain with --draft-reason: {}",
+            missing_reasons.join(", ")
+        );
+    }
     for problem in &problems {
         let at = problem
             .line

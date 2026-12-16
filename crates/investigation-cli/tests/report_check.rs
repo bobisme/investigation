@@ -1003,7 +1003,7 @@ fn each_refusal_names_its_line_and_fix() {
         (
             json!(17),
             format!(
-                "{v1} is a self-review in the same session, but the text calls it \"independent\"."
+                "{v1} is a self-review in the same session. The same passage mentions \"independent\"."
             ),
         ),
     ];
@@ -1251,12 +1251,7 @@ fn every_line_citation_has_a_quote_the_check_verified() {
         "pool.log line 2 is cited with no quote, so the check cannot verify it."
     );
     assert!(
-        said[1]
-            .2
-            .starts_with("A line citation needs its quote: a ```text block right under its line")
-            && said[1]
-                .2
-                .contains(&format!("cite the observation by ID only (`{o2}`)")),
+        said[1].2.contains("no blank line") && said[1].2.contains(&format!("cite `{o2}` alone")),
         "{}",
         said[1].2
     );
@@ -1273,6 +1268,28 @@ fn every_line_citation_has_a_quote_the_check_verified() {
     assert_eq!(
         said[3].1,
         "pool.log line 3 is cited with no quote, so the check cannot verify it."
+    );
+    // The third line has no recorded passage. Merely adding a quote
+    // or reusing the cited line-one observation would fail again.
+    assert!(
+        said[3].2.contains("observation add CLAIM --source src-"),
+        "{value}"
+    );
+    assert!(said[3].2.ends_with("--lines 3-3"), "{value}");
+    assert!(problems[3]["argv"].is_null());
+
+    let wrong_kind = report(&format!(
+        "`pool.log` line 2 (`{c1}`):\n```text\n12:00:31 pool: wait timeout, 0 free connections\n```"
+    ));
+    std::fs::write(cwd.join("wrong-kind.md"), wrong_kind).unwrap();
+    let (code, value) = check_json(cwd, "wrong-kind.md", &[]);
+    assert_eq!(code, 5, "{value}");
+    assert!(
+        value["error"]["actual"]["problems"][0]["fix"]
+            .as_str()
+            .unwrap()
+            .contains(&format!("replace `{c1}` with `{o2}`")),
+        "{value}"
     );
 }
 
