@@ -209,6 +209,7 @@ struct Fence {
 /// One passage an observation recorded, by lines of a named source.
 struct Passage {
     observation: String,
+    source_id: String,
     /// The source's name, as a citation gives it.
     file: String,
     /// The ID `source read` takes for these lines.
@@ -216,6 +217,22 @@ struct Passage {
     artifact: Option<String>,
     start: u64,
     end: u64,
+}
+
+/// A short name can suggest a repair, never verify a citation. Ingest
+/// keeps an author's title in the display name as "TITLE / PATH". Prefer
+/// an exact name and don't guess between sources with the same name.
+fn repair_source<'a>(sources: &'a [(&str, String)], file: &str) -> Option<(&'a str, &'a str)> {
+    let exact = sources.iter().any(|(_, name)| name == file);
+    let mut candidates = sources.iter().filter(|(_, name)| {
+        if exact {
+            name == file
+        } else {
+            name.split_once(" / ").is_some_and(|(_, path)| path == file)
+        }
+    });
+    let (id, name) = candidates.next()?;
+    candidates.next().is_none().then_some((id, name))
 }
 
 /// Info strings of a fence that holds plain text, as a quote does.
@@ -1451,8 +1468,7 @@ the block as it is, and delete the block."
     let mut quote_lines: Vec<String> = Vec::new();
     let mut quotes_checked = 0;
     let mut quotes_ok = 0;
-    // The lines of each passage an observation recorded, with its source:
-    // (observation, source name, read ID, artifact, start, end).
+    // The lines of each passage an observation recorded, with its source.
     let recorded: Vec<Passage> = snapshot
         .citations()
         .iter()
@@ -1467,6 +1483,7 @@ the block as it is, and delete the block."
                 let source = citation.source.as_ref()?;
                 Some(Passage {
                     observation: id.to_string(),
+                    source_id: source.id.clone(),
                     file: source.name.clone(),
                     read_id: citation
                         .read_id
@@ -1487,24 +1504,81 @@ the block as it is, and delete the block."
             .filter(|passage| passage.file == file && passage.start <= start && end <= passage.end)
             .collect()
     };
-    // Suggest a source only when its display name is unique among
-    // the sources this audience can see.
-    let record_passage = |cite: &LineCite| {
-        let (start, end) = cite.span();
-        let mut sources = records.iter().filter(|(_, record)| {
+    // Limit repair suggestions to the audience, independently of what
+    // the report author may have seen.
+    let sources: Vec<_> = records
+        .iter()
+        .filter(|(_, record)| {
             record.header.id.kind() == Kind::Source
                 && visible(record, Field::Identity)
                 && visible(record, Field::Title)
                 && visible(record, Field::Content)
-                && investigation_render::citation::display_name(record).as_deref()
-                    == Some(cite.file.as_str())
-        });
-        let source = match (sources.next(), sources.next()) {
-            (Some((id, _)), None) => id.as_str(),
-            _ => "SOURCE_ID",
+        })
+        .filter_map(|(id, record)| {
+            investigation_render::citation::display_name(record).map(|name| (id.as_str(), name))
+        })
+        .collect();
+    let citation_fix = |cite: &LineCite, wrong_id: Option<&str>| {
+        let (start, end) = cite.span();
+        let Some((source, name)) = repair_source(&sources, &cite.file) else {
+            let list = argv(&["source", "list"]);
+            return (
+                format!(
+                    "Check the full source name and ID before changing the quote: {}",
+                    shown(&list)
+                ),
+                Some(list),
+            );
         };
-        format!(
-            "No visible observation covers this span. Verify the source first, then record it: observation add CLAIM --source {source} --lines {start}-{end}"
+        let prefix = if name == cite.file {
+            String::new()
+        } else {
+            format!("If you meant `{name}`, use that full name. ")
+        };
+        let passage = recorded_by(name, start, end)
+            .into_iter()
+            .filter(|p| {
+                p.source_id == source
+                    && of_case(&p.observation).is_some_and(|obs| {
+                        visible(obs, Field::Content)
+                            && obs.body["validity"] == "valid"
+                            && !inactive(&obs.body)
+                    })
+                    && p.artifact.as_deref().and_then(of_case).is_some_and(|art| {
+                        visible(art, Field::Identity) && visible(art, Field::Content)
+                    })
+            })
+            .min_by_key(|p| !cite.observations.contains(&p.observation));
+        let Some(passage) = passage else {
+            return (
+                format!(
+                    "{prefix}Verify the passage and quote it exactly. If unrecorded, cite the observation ID returned by: observation add CLAIM --source {source} --lines {start}-{end}"
+                ),
+                None,
+            );
+        };
+        let read = argv(&[
+            "source",
+            "read",
+            &passage.read_id,
+            "--lines",
+            &format!("{start}-{end}"),
+        ]);
+        let action = match wrong_id {
+            Some(id) => format!("replace `{id}` with `{}`", passage.observation),
+            None => format!("cite `{}`", passage.observation),
+        };
+        let how = if cite.quoted() {
+            "Copy the exact words, keeping the comparison and limits"
+        } else {
+            "Keep the comparison and limits. Use exact words in double quotes in the same sentence or a ```text block directly below (no blank line)"
+        };
+        (
+            format!(
+                "{prefix}If it supports the claim, {action}. {how}: {}",
+                shown(&read)
+            ),
+            Some(read),
         )
     };
     // Each quote that matched its bytes: the file and its lines.
@@ -1528,13 +1602,14 @@ the block as it is, and delete the block."
             .or_else(|| cite.observations.first());
         let Some(observation_id) = named.or_else(|| by.first().map(|passage| &passage.observation))
         else {
+            let (fix, argv) = citation_fix(cite, None);
             problems.push(Problem {
                 line: Some(cite.line),
                 message: format!(
-                    "{place} is quoted, but no observation of the case recorded these lines."
+                    "{place} is quoted, but no observation records these lines under this name."
                 ),
-                fix: record_passage(cite),
-                argv: None,
+                fix,
+                argv,
             });
             continue;
         };
@@ -1544,23 +1619,17 @@ the block as it is, and delete the block."
             continue;
         };
         if observation.header.id.kind() != Kind::Observation {
+            let (fix, argv) = citation_fix(cite, Some(observation_id));
             problems.push(Problem {
                 line: Some(cite.line),
                 message: format!(
                     "{observation_id} is not an observation, so it records no passage to quote."
                 ),
-                fix: match by.first() {
-                    Some(passage) => format!(
-                        "For {place}, replace `{observation_id}` with `{}` if it supports the claim.",
-                        passage.observation
-                    ),
-                    None => record_passage(cite),
-                },
-                argv: None,
+                fix,
+                argv,
             });
             continue;
         }
-        let read = argv(&["show", observation_id]);
         let passages: Vec<_> = snapshot
             .citations()
             .get(&observation.header.id)
@@ -1571,16 +1640,14 @@ the block as it is, and delete the block."
             .filter_map(|citation| citation.lines.map(|span| (citation, span)))
             .collect();
         if located.is_empty() {
+            let (fix, argv) = citation_fix(cite, Some(observation_id));
             problems.push(Problem {
                 line: Some(cite.line),
                 message: format!(
                     "{observation_id} records no line passage, so it cannot be quoted by line."
                 ),
-                fix: format!(
-                    "Cite it by ID only; the bundle shows its basis: {}",
-                    shown(&read)
-                ),
-                argv: Some(read),
+                fix,
+                argv,
             });
             continue;
         }
@@ -1599,14 +1666,23 @@ the block as it is, and delete the block."
             .map(|source| source.name.clone())
             .unwrap_or_default();
         if source_name != cite.file {
+            let (fix, argv) = if by.is_empty() {
+                let read = argv(&["show", observation_id]);
+                (
+                    format!("Name the source as the case recorded it: {}", shown(&read)),
+                    Some(read),
+                )
+            } else {
+                citation_fix(cite, Some(observation_id))
+            };
             problems.push(Problem {
                 line: Some(cite.line),
                 message: format!(
                     "`{}` is not the source {observation_id} quotes: it recorded `{source_name}`.",
                     cite.file
                 ),
-                fix: format!("Name the source as the case recorded it: {}", shown(&read)),
-                argv: Some(read),
+                fix,
+                argv,
             });
             continue;
         }
@@ -1618,6 +1694,7 @@ the block as it is, and delete the block."
                 && span.start <= start
                 && end <= span.end
         }) else {
+            let (fix, argv) = citation_fix(cite, Some(observation_id));
             let spans: Vec<String> = located
                 .iter()
                 .map(|(_, span)| lines_label(span.start, span.end))
@@ -1628,11 +1705,8 @@ the block as it is, and delete the block."
                     "{place} lies outside the passage {observation_id} recorded ({}).",
                     spans.join(", ")
                 ),
-                fix: format!(
-                    "Quote lines inside it, or cite the observation that recorded these lines: {}",
-                    shown(&read)
-                ),
-                argv: Some(read),
+                fix,
+                argv,
             });
             continue;
         };
@@ -1793,24 +1867,7 @@ the block as it is, and delete the block."
             continue;
         }
         let (start, end) = cite.span();
-        let by = recorded_by(&cite.file, start, end);
-        let (fix, read) = if let Some(passage) = by.first() {
-            let read = argv(&[
-                "source",
-                "read",
-                &passage.read_id,
-                "--lines",
-                &format!("{start}-{end}"),
-            ]);
-            let fix = format!(
-                "Use double quotes in the same sentence or a ```text block directly below (no blank line). Otherwise cite `{}` alone. Read: {}",
-                passage.observation,
-                shown(&read)
-            );
-            (fix, Some(read))
-        } else {
-            (record_passage(cite), None)
-        };
+        let (fix, read) = citation_fix(cite, None);
         problems.push(Problem {
             line: Some(cite.line),
             message: format!(
@@ -1884,7 +1941,7 @@ the block as it is, and delete the block."
             message: "a ```text block with no citation line right above it, so the check cannot tell what it quotes.".to_owned(),
             fix: match place {
                 Some(place) => format!("Put its citation line right above it: {place}"),
-                None => "Put its citation line right above it, `FILE` lines A-B (`OBS`):, or cite the observation by ID only. If it is not source text, such as a command, give the fence its language, such as ```sh.".to_owned(),
+                None => "Copy the source lines exactly, keeping the comparison and limits. Put `FILE` lines A-B (`OBS`): right above the block. For code, give the fence its language, such as ```sh.".to_owned(),
             },
             argv: None,
         });

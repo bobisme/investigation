@@ -1251,7 +1251,9 @@ fn every_line_citation_has_a_quote_the_check_verified() {
         "pool.log line 2 is cited with no quote, so the check cannot verify it."
     );
     assert!(
-        said[1].2.contains("no blank line") && said[1].2.contains(&format!("cite `{o2}` alone")),
+        said[1].2.contains("no blank line")
+            && said[1].2.contains(&format!("cite `{o2}`"))
+            && !said[1].2.contains("alone"),
         "{}",
         said[1].2
     );
@@ -1290,6 +1292,111 @@ fn every_line_citation_has_a_quote_the_check_verified() {
             .unwrap()
             .contains(&format!("replace `{c1}` with `{o2}`")),
         "{value}"
+    );
+}
+
+/// A failed line citation is repairable without dropping the comparison.
+/// A short filename is a hint only; even a unique match must be verified.
+#[test]
+fn repair_points_to_the_recorded_passage_without_accepting_the_wrong_citation() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pool_case(cwd);
+    let [case, o1, o2, h1, h2, c1, v1] =
+        ["case", "o1", "o2", "h1", "h2", "c1", "v1"].map(|label| ids[label].clone());
+    let add = |title: &str, text: &str, classification: &str| {
+        std::fs::write(cwd.join("follow.log"), text).unwrap();
+        created(&json_as(
+            cwd,
+            ACTOR,
+            &[
+                "source",
+                "add",
+                "follow.log",
+                "--title",
+                title,
+                "--classification",
+                classification,
+            ],
+        ))
+    };
+    let quote = "After the fix: 0 of 30; before: 5 of 30.";
+    let report = |obs: &str, file: &str| {
+        std::fs::write(cwd.join("report.md"), format!(
+            "# Connection\n\n**Draft.** Case `{case}`. Answer `{c1}`. One log of one night.\n\n\
+             `{h1}` confirmed. `{h2}` ruled out. Self-review `{v1}`.\n\n\
+             `pool.log` line 2 (`{obs}`):\n```text\n12:00:31 pool: wait timeout, 0 free connections\n```\n\n\
+             `{file}` line 1:\n```text\n{quote}\n```\n"
+        )).unwrap();
+        check_json(cwd, "report.md", &[])
+    };
+    let hidden = add("Private run", "Unpublished.", "restricted");
+    let (code, value) = report(&o2, "follow.log");
+    assert_eq!(code, 5, "{value}");
+    let problem = &value["error"]["actual"]["problems"][0];
+    assert!(!problem.to_string().contains("Private run"));
+    assert!(!problem.to_string().contains(&hidden));
+
+    let follow = add("Repeat run", quote, "internal");
+    let obs = created(&json_as(
+        cwd,
+        ACTOR,
+        &[
+            "observation",
+            "add",
+            "Follow-up count",
+            "--source",
+            &follow,
+            "--lines",
+            "1",
+        ],
+    ));
+    let (code, value) = report(&o1, "follow.log");
+    assert_eq!(code, 5, "{value}");
+    let problems = value["error"]["actual"]["problems"].as_array().unwrap();
+    assert_eq!(problems.len(), 2, "{value}");
+    for (problem, id, lines, expected) in [
+        (&problems[0], &o2, "2-2", "0 free connections"),
+        (&problems[1], &obs, "1-1", quote),
+    ] {
+        assert!(problem["fix"].as_str().unwrap().contains(id), "{problem}");
+        let argv = problem["argv"].as_array().unwrap();
+        assert_eq!(argv.last().unwrap(), lines);
+        let args: Vec<_> = argv
+            .iter()
+            .skip(1)
+            .map(|arg| arg.as_str().unwrap())
+            .collect();
+        let (code, text, err) = run(cwd, &args, None);
+        assert_eq!(code, 0, "{err}");
+        assert!(text.contains(expected), "{text}");
+    }
+    let name = "Repeat run / follow.log";
+    assert!(problems[1]["fix"].as_str().unwrap().contains(name));
+    let (code, value) = report(&o2, name);
+    assert_eq!(code, 0, "{value}");
+    assert_eq!(value["quotes"]["match"], 2);
+
+    // Two titles for the same path: do not choose one from its filename.
+    add("Another run", "After the fix: 1 of 30.", "internal");
+    let (code, value) = report(&o2, "follow.log");
+    assert_eq!(code, 5, "{value}");
+    let problem = &value["error"]["actual"]["problems"][0];
+    assert!(
+        problem["fix"].as_str().unwrap().contains("source list"),
+        "{problem}"
+    );
+    assert!(!problem["fix"].as_str().unwrap().contains(name));
+
+    // An exact name takes precedence even when only a titled source has
+    // a recorded passage.
+    let exact = add("follow.log", "After the fix: 2 of 30.", "internal");
+    let (code, value) = report(&o2, "follow.log");
+    assert_eq!(code, 5, "{value}");
+    let problem = &value["error"]["actual"]["problems"][0];
+    assert!(
+        problem["fix"].as_str().unwrap().contains(&exact),
+        "{problem}"
     );
 }
 
