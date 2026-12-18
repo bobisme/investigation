@@ -18,6 +18,7 @@ case that relies on it must no longer get its outcome: the tests fail without th
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
+import marshal
 import os
 from pathlib import Path
 import shutil
@@ -40,16 +41,26 @@ class Case:
         self.extra, self.edit, self.timings = list(extra), edit, timings
 
 
-def install_fake(folder):
+def compile_fake(scratch):
+    """The fake compiled once, so its hundreds of runs per case do not each compile it."""
+    code = scratch / "fake-obsidian-cli.code"
+    source = FAKE.read_text(encoding="utf-8")
+    code.write_bytes(marshal.dumps(compile(source, str(FAKE), "exec")))
+    return code
+
+
+def install_fake(folder, code):
+    """An `obsidian` that runs the fake's compiled code under this Python, isolated."""
     folder.mkdir(parents=True)
     target = folder / "obsidian"
-    target.write_text(f"#!{sys.executable} -I\n" + FAKE.read_text(encoding="utf-8"),
+    target.write_text(f"#!{sys.executable} -I\nimport marshal\n"
+                      f"exec(marshal.loads(open({str(code)!r}, 'rb').read()))\n",
                       encoding="utf-8")
     target.chmod(0o755)
     return target
 
 
-def execute(case, prepared, scratch, binary, adapter=ADAPTER):
+def execute(case, prepared, scratch, binary, fake_code, adapter=ADAPTER):
     """Run the adapter for one case in its own copy of the prepared folder."""
     work = scratch / case.name
     directory = work / "prepared"
@@ -59,7 +70,7 @@ def execute(case, prepared, scratch, binary, adapter=ADAPTER):
         case.edit(vault)
     path_folder = work / "bin"
     if case.fake:
-        cli = install_fake(path_folder)
+        cli = install_fake(path_folder, fake_code)
     else:
         path_folder.mkdir(parents=True)
         cli = None
@@ -370,6 +381,7 @@ def main():
     config.mkdir()
     (config / "app.json").write_text('{\n  "alwaysUpdateLinks": true\n}\n', encoding="utf-8")
     (config / "appearance.json").write_text("{}\n", encoding="utf-8")
+    fake_code = compile_fake(scratch)
     cases, mutants = expectations(prepared)
     by_name = {case.name: (case, verifiers) for case, verifiers in cases}
     mutant_dir = scratch / "mutants"
@@ -387,11 +399,15 @@ def main():
 
     def work(job):
         kind, label, case, verifiers, adapter, folder = job
-        outcome = execute(case, prepared, folder, binary, adapter)
+        outcome = execute(case, prepared, folder, binary, fake_code, adapter)
         return kind, label, case.name, verdict(verifiers, outcome)
 
+    # The full runs (every check, hundreds of CLI calls) take far longer than the rest:
+    # start them first so they are not the last jobs left running. Results keep job order.
     with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 2)) as pool:
-        results = list(pool.map(work, jobs))
+        order = sorted(range(len(jobs)), key=lambda i: jobs[i][2].checks is not None)
+        futures = {i: pool.submit(work, jobs[i]) for i in order}
+        results = [futures[i].result() for i in range(len(jobs))]
     problems = []
     for kind, label, case_name, problem in results:
         if kind == "case":

@@ -30,8 +30,6 @@ Faults, each a way the real viewer could disagree with the static files:
   FAKE_RESOLVE_IGNORED=1  that eval changes nothing
 """
 
-import hashlib
-
 import json
 import os
 from pathlib import Path
@@ -50,13 +48,26 @@ def fail(message):
 
 
 def files():
+    """Every file of the vault outside dot folders, as relative POSIX paths in path order.
+
+    Most commands call this, so it walks with os.scandir rather than Path.rglob: the same
+    list (no dot part, no symlinked folder followed, sorted part by part as Paths sort) at
+    a fraction of the cost per call."""
     found = []
-    for path in sorted(VAULT.rglob("*")):
-        relative = path.relative_to(VAULT)
-        if path.is_file() and not any(part.startswith(".") for part in relative.parts):
-            if relative.as_posix() not in HIDDEN:
-                found.append(relative.as_posix())
-    return found
+
+    def walk(folder, prefix):
+        with os.scandir(folder) as entries:
+            for entry in entries:
+                if entry.name.startswith("."):
+                    continue
+                relative = prefix + entry.name
+                if entry.is_dir(follow_symlinks=False):
+                    walk(entry.path, relative + "/")
+                elif entry.is_file() and relative not in HIDDEN:
+                    found.append(relative)
+
+    walk(VAULT, "")
+    return sorted(found, key=lambda path: path.split("/"))
 
 
 def known(path):
@@ -186,8 +197,14 @@ def links_of(source):
     return list(wikilinks(path.read_text(encoding="utf-8")))
 
 
+def resolved_marker(source):
+    import hashlib  # only the resolve-links cases need it; every call would pay for it
+
+    return STATE / f"resolved-{hashlib.sha1(source.encode()).hexdigest()}"
+
+
 def resolved(source):
-    return (STATE / f"resolved-{hashlib.sha1(source.encode()).hexdigest()}").exists()
+    return resolved_marker(source).exists()
 
 
 def counter(name):
@@ -223,7 +240,7 @@ def evaluate(code):
 
         before = counts()
         if not os.environ.get("FAKE_RESOLVE_IGNORED"):
-            (STATE / f"resolved-{hashlib.sha1(path.encode()).hexdigest()}").write_text("")
+            resolved_marker(path).write_text("")
         return json.dumps({"before": before, "after": counts()})
     if code.startswith("/*inv-ui:link*/"):
         path = json.loads(re.search(r'getAbstractFileByPath\(("(?:[^"\\]|\\.)*")\)', code)[1])

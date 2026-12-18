@@ -547,11 +547,31 @@ def sha_file_stable(path):
     file's identity, size, mtime and ctime are all unchanged. Every write, truncate, chmod or replace
     sets ctime, which cannot be set back from user space, so a changed file is always rehashed. The
     stat is taken before hashing, so a write during the hash is caught by the next check."""
-    found = os.stat(path)
-    key = (str(Path(path).resolve()), found.st_dev, found.st_ino, found.st_size, found.st_mtime_ns, found.st_ctime_ns)
+    key = stable_key(path, os.stat(path))
     if key not in STABLE_DIGESTS:
         STABLE_DIGESTS[key] = sha_file(path)
     return STABLE_DIGESTS[key]
+
+
+def stable_key(path, found):
+    return (str(Path(path).resolve()), found.st_dev, found.st_ino, found.st_size, found.st_mtime_ns, found.st_ctime_ns)
+
+
+def freeze_copy(source, destination, mode):
+    """Copy a large file (the binary under test) to a new destination with `mode`, and return its
+    digest, without hashing the copy: the source's digest is taken with sha_file_stable (once per
+    build in a process; a self-test freezes the same binary into a dozen plans) and passed to the
+    copy only when the source's identity, size, mtime and ctime are the same after the copy as before
+    the hash, so the bytes copied are the bytes hashed. Otherwise the copy is hashed itself."""
+    before = os.stat(source)
+    digest = sha_file_stable(source)
+    shutil.copyfile(source, destination)
+    after = os.stat(source)
+    Path(destination).chmod(mode)
+    if stable_key(source, before) != stable_key(source, after):
+        return sha_file_stable(destination)
+    STABLE_DIGESTS[stable_key(destination, os.stat(destination))] = digest
+    return digest
 
 
 def stable_digest_self_test(directory, check):
@@ -570,6 +590,16 @@ def stable_digest_self_test(directory, check):
           after.st_size == before.st_size and after.st_mtime_ns == before.st_mtime_ns
           and sha_file_stable(target) == sha_file(target) != first,
           {"size": [before.st_size, after.st_size], "mtime_ns": [before.st_mtime_ns, after.st_mtime_ns]})
+    # A frozen copy takes the source's digest unhashed; a later change to the copy is still seen.
+    copy = directory / "frozen-copy"
+    digest = freeze_copy(target, copy, 0o555)
+    mode = stat.S_IMODE(os.stat(copy).st_mode)
+    unchanged = digest == sha_file(target) == sha_file(copy) == sha_file_stable(copy)
+    copy.chmod(0o644)
+    with copy.open("r+b") as handle:
+        handle.write(b"c")
+    check("freeze_copy_digest", unchanged and mode == 0o555 and sha_file_stable(copy) == sha_file(copy) != digest,
+          {"mode": oct(mode), "unchanged": unchanged})
 
 
 def read_json(path):
@@ -610,6 +640,21 @@ def git_head():
 # --- Case set: what the trial runs and where its sources and keys are ---------------------------
 
 
+_VALIDATED_DEVELOPMENT = set()
+
+
+def validate_development_fixtures(registry):
+    """Validate the registry against the checkout's fixtures, once per registry per process.
+
+    A self-test builds dozens of development case sets from one registry, and each validation hashes
+    every registered source; the fixtures are files of the checkout, and staging a source still
+    checks its digest (stage_source). A different registry (a test's copy) is validated afresh."""
+    key = json.dumps(registry, sort_keys=True)
+    if key not in _VALIDATED_DEVELOPMENT:
+        FIXTURE["validate"](registry, FIXTURES)
+        _VALIDATED_DEVELOPMENT.add(key)
+
+
 class CaseSet:
     """The registered families, lookups and trial tasks of one split.
 
@@ -646,7 +691,7 @@ class CaseSet:
             self.manifest_path = DEV_SETS[dev_set] / "manifest.json"
             self.source_root = FIXTURES
             self.key_root = DEV_SETS[dev_set] / "keys"
-            FIXTURE["validate"](registry, FIXTURES)
+            validate_development_fixtures(registry)
         else:
             if dev_set != "dry-run" or include_reserve:
                 raise HarnessError("--dev-set and --include-reserve apply to the development split only")
@@ -1438,6 +1483,26 @@ def bwrap_works():
     return bool(shutil.which("bwrap")) and succeeds(BWRAP_PROBE)
 
 
+def run_to_exit(argv, timeout, **options):
+    """subprocess.run(argv, timeout=timeout, **options).returncode, for a child whose output goes
+    to files rather than pipes: then CPython's wait with a timeout polls the child, sleeping up to
+    50 ms between checks, which roughly doubles a short sandboxed command. Here a thread blocks in
+    waitpid and the caller joins it, so the exit is seen as it happens. On a timeout (or any error)
+    the child is killed, and TimeoutExpired raised, as subprocess.run does."""
+    with subprocess.Popen(argv, **options) as child:
+        try:
+            reaper = threading.Thread(target=child.wait, daemon=True)
+            reaper.start()
+            reaper.join(timeout)
+            if reaper.is_alive():
+                raise subprocess.TimeoutExpired(argv, timeout)
+            return child.returncode
+        except BaseException:
+            child.kill()
+            child.wait()
+            raise
+
+
 def strace_works():
     """The trace must work around the sandbox itself (a setuid bubblewrap cannot be traced)."""
     return bool(shutil.which("strace")) and succeeds(["strace", "-f", "-qq", "-o", "/dev/null", *BWRAP_PROBE])
@@ -1519,9 +1584,8 @@ class Sandbox:
                     "--kill-on-exit", "-e", "trace=" + COST["SYSCALLS"], "-o", str(trace), *argv]
         with tempfile.TemporaryFile() as output:
             try:
-                child = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=output, stderr=output,
-                                       timeout=timeout, cwd=self.work, env=self.env(), check=False)
-                exit_code = child.returncode
+                exit_code = run_to_exit(argv, timeout, stdin=subprocess.DEVNULL, stdout=output, stderr=output,
+                                        cwd=self.work, env=self.env())
             except subprocess.TimeoutExpired:
                 exit_code = 124
             size = output.tell()
@@ -1568,7 +1632,10 @@ class Bridge:
         self.server = _Server(str(self.path), _Handler)
         self.server.callback = callback
         self.server.errors = []
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        # close() waits for the serving loop to notice its shutdown, at most one poll interval: the
+        # default 0.5 s is paid at the end of every run.
+        self.thread = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.02},
+                                       daemon=True)
         self.thread.start()
 
     def close(self):
@@ -2326,8 +2393,7 @@ def make_plan(args):
     frozen = output / "frozen"
     frozen.mkdir()
     binary = frozen / "investigation"
-    shutil.copyfile(Path(args.bin).resolve(strict=True), binary)
-    binary.chmod(0o555)
+    binary_sha256 = freeze_copy(Path(args.bin).resolve(strict=True), binary, 0o555)
     backend_config = {"kind": args.backend}
     if args.backend == "command":
         if not args.backend_command:
@@ -2382,7 +2448,7 @@ def make_plan(args):
                     + ("; includes the reserve" if case_set.include_reserve else "; reserve excluded")),
         "preregistration": {"path": relative(PREREGISTRATION), "sha256": sha_file(PREREGISTRATION)},
         "repository_head": git_head(),
-        "binary": {"path": "frozen/investigation", "sha256": sha_file_stable(binary), "commit": args.binary_commit,
+        "binary": {"path": "frozen/investigation", "sha256": binary_sha256, "commit": args.binary_commit,
                    "source": str(Path(args.bin).resolve())},
         "inputs": {**harness_inputs(case_set), **extra_inputs},
         "case_set": {"manifest": relative(case_set.manifest_path), "registry": relative(REGISTRY),

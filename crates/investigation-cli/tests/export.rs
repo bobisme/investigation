@@ -935,8 +935,12 @@ fn clear_for_public(workspace: &Path, case: Id) -> usize {
     loop {
         let before = cleared;
         let mut left = Vec::new();
+        // One replay per pass, not per record: a downgrade changes only its
+        // own subject, and each record is sent once per pass, so its current
+        // revision and body digest here are those a fresh replay would give.
+        // The store still checks each command against the journal as it is.
+        let state = store.case(case).unwrap().state;
         for id in pending {
-            let state = store.case(case).unwrap().state;
             let record = state.current(id).unwrap();
             let subject = json!({"id":id, "revision":record.header.revision.0});
             let digest = investigation_core::derivation::artifact_body(&state, record.reference())

@@ -77,7 +77,16 @@ pub fn parse_json(bytes: &[u8], max_bytes: usize, max_depth: usize) -> Result<Va
 
 /// Decode an already checked value into a serde type. The raw serde error may
 /// contain input text, so expose its path and a fixed message only.
+///
+/// Replay decodes every stored event through here, and tracking the path
+/// costs an allocation per key visited, so a value is first decoded
+/// directly; only one that fails is decoded again, with its path tracked,
+/// to report where. Deserializing from a `&Value` is deterministic, so the
+/// second pass fails exactly as the first did.
 pub fn decode<T: DeserializeOwned>(value: &Value) -> Result<T, InputError> {
+    if let Ok(decoded) = T::deserialize(value) {
+        return Ok(decoded);
+    }
     serde_path_to_error::deserialize(value).map_err(|err| InputError {
         kind: InputErrorKind::InvalidField,
         path: pointer(err.path().iter().filter_map(|segment| match segment {
