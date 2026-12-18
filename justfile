@@ -29,6 +29,37 @@ test:
         cargo test --locked --workspace --all-features
     fi
 
+# The tests an edit can affect, for the edit-test loop (bn-jl2v): every crate
+# with a changed file since this workspace left main (committed, staged,
+# unstaged or untracked), plus every crate that depends on one. A change
+# outside crates/ (scripts, fixtures, docs, schemas, Cargo files) runs the
+# whole suite, since the CLI tests read those. Extra arguments go to nextest;
+# a name filter narrows the run, but a second -E would be unioned and widen it.
+# Not a substitute for `just check` before a commit.
+test-affected *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    base="$(git merge-base HEAD main)"
+    changed="$( { git diff --name-only "$base"; git ls-files --others --exclude-standard; } | sort -u)"
+    if [ -z "$changed" ]; then
+        echo "test-affected: nothing changed since main"
+        exit 0
+    fi
+    filter=""
+    while IFS= read -r path; do
+        case "$path" in
+            crates/*/*) crate="${path#crates/}"; crate="${crate%%/*}" ;;
+            *) echo "test-affected: $path is outside crates/; running everything"; filter=""; break ;;
+        esac
+        case " $filter " in *"rdeps($crate)"*) ;; *) filter="${filter:+$filter | }rdeps($crate)" ;; esac
+    done <<< "$changed"
+    if [ -n "$filter" ]; then
+        echo "test-affected: $filter"
+        cargo nextest run --locked --workspace --all-features -E "$filter" {{args}}
+    else
+        cargo nextest run --locked --workspace --all-features {{args}}
+    fi
+
 boundaries:
     python3 scripts/check-boundaries.py
 
