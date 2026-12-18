@@ -599,7 +599,7 @@ impl Ops {
         let accepted = validate_and_apply(
             &self.state,
             &command,
-            &standard_catalog(),
+            standard_catalog(),
             Acceptance {
                 sequence,
                 clock: &mut SystemClock,

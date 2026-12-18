@@ -2545,8 +2545,8 @@ pub fn shortcuts() -> &'static [ShortcutDescriptor] {
     SHORTCUTS
 }
 
-type PayloadValidator = Box<dyn Fn(&Value) -> Result<(), Failure>>;
-type Handler = Box<dyn Fn(&Value, &mut OperationContext<'_>) -> Result<(), Failure>>;
+type PayloadValidator = Box<dyn Fn(&Value) -> Result<(), Failure> + Send + Sync>;
+type Handler = Box<dyn Fn(&Value, &mut OperationContext<'_>) -> Result<(), Failure> + Send + Sync>;
 
 #[derive(Serialize)]
 pub struct OperationDescriptor {
@@ -2786,8 +2786,17 @@ pub fn wire_schema(name: &str) -> Option<Schema> {
     }
 }
 
-/// Public record operations and reserved names.
-pub fn standard_catalog() -> Catalog {
+/// Public record operations and reserved names, built once per process.
+///
+/// Building the catalog generates and clones every operation's JSON schemas;
+/// rebuilt per call it was most of a `batch` line's cost (~90 ms each in a
+/// debug build, bn-iug5). The catalog is immutable once built.
+pub fn standard_catalog() -> &'static Catalog {
+    static CATALOG: std::sync::LazyLock<Catalog> = std::sync::LazyLock::new(build_standard_catalog);
+    &CATALOG
+}
+
+fn build_standard_catalog() -> Catalog {
     Catalog::new(
         [
             OperationDescriptor::active(

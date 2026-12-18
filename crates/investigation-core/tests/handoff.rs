@@ -75,7 +75,7 @@ fn handoff_replays_active_commands_and_checks_deferred_drafts() {
         let accepted = validate_and_apply(
             &state,
             command,
-            &catalog,
+            catalog,
             Acceptance {
                 sequence: state.sequence() + 1,
                 clock: &mut clock,

@@ -447,7 +447,7 @@ fn simulate(
     let accepted = validate_and_apply_guarded(
         state,
         &command,
-        &standard_catalog(),
+        standard_catalog(),
         Acceptance {
             sequence,
             clock: &mut SystemClock,

@@ -135,7 +135,7 @@ fn decorate(prefix: &[String], response: &mut AuditResponse) {
         finding.schema_argv = finding
             .suggested_schema
             .as_deref()
-            .and_then(|operation| schema_argv(&catalog, prefix, operation));
+            .and_then(|operation| schema_argv(catalog, prefix, operation));
         finding.guide_argv = finding
             .guide
             .as_deref()
@@ -144,7 +144,7 @@ fn decorate(prefix: &[String], response: &mut AuditResponse) {
     response.follow_up_argvs = vec![json_argv(prefix, &["method", "show", "blindspot"])];
     response
         .follow_up_argvs
-        .extend(schema_argv(&catalog, prefix, "review.submit"));
+        .extend(schema_argv(catalog, prefix, "review.submit"));
 }
 
 fn render(response: &AuditResponse, historical: &str) -> String {

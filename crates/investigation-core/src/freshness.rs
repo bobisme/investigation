@@ -2450,7 +2450,7 @@ mod tests {
         let accepted = validate_and_apply(
             state,
             &command,
-            &standard_catalog(),
+            standard_catalog(),
             Acceptance {
                 sequence,
                 clock: &mut SystemClock,

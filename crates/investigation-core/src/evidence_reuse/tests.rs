@@ -52,7 +52,7 @@ impl Case {
         let accepted = validate_and_apply(
             &self.state,
             &command,
-            &standard_catalog(),
+            standard_catalog(),
             Acceptance {
                 sequence,
                 clock: &mut SystemClock,
@@ -647,7 +647,7 @@ fn a_conclusion_citing_a_frozen_basis_assessment_can_request_review() {
     let ready = validate_and_apply(
         &study.case.state,
         &command,
-        &standard_catalog(),
+        standard_catalog(),
         Acceptance {
             sequence,
             clock: &mut SystemClock,

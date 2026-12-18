@@ -1308,7 +1308,7 @@ mod tests {
         let catalog = standard_catalog();
         let mut ids = Ids::default();
         let mut state = State::default();
-        let case_id = create_case(&mut state, &catalog, &mut ids);
+        let case_id = create_case(&mut state, catalog, &mut ids);
         let command = command(
             Some(case_id),
             json!([
@@ -1316,7 +1316,7 @@ mod tests {
                 question("child", Some(json!({"client_ref": "parent"}))),
             ]),
         );
-        let accepted = validate(&state, &command, &catalog, &mut ids).unwrap();
+        let accepted = validate(&state, &command, catalog, &mut ids).unwrap();
         assert_eq!(ids.0, 3);
         assert_eq!(state.records().count(), 1);
         assert_eq!(
@@ -1346,7 +1346,7 @@ mod tests {
         let catalog = standard_catalog();
         let mut ids = Ids::default();
         let mut state = State::default();
-        let case_id = create_case(&mut state, &catalog, &mut ids);
+        let case_id = create_case(&mut state, catalog, &mut ids);
         let original = state.clone();
         for (operations, path) in [
             (
@@ -1371,18 +1371,18 @@ mod tests {
             let error = validate(
                 &state,
                 &command(Some(case_id), operations),
-                &catalog,
+                catalog,
                 &mut ids,
             )
             .unwrap_err();
             assert_eq!(error.error.path.as_deref(), Some(path));
             assert_eq!(state, original);
         }
-        let other = create_case(&mut state, &catalog, &mut ids);
+        let other = create_case(&mut state, catalog, &mut ids);
         let accepted = validate(
             &state,
             &command(Some(other), json!([question("other", None)])),
-            &catalog,
+            catalog,
             &mut ids,
         )
         .unwrap();
@@ -1391,7 +1391,7 @@ mod tests {
         let error = validate(
             &state,
             &command(Some(case_id), json!([question("first", Some(parent))])),
-            &catalog,
+            catalog,
             &mut ids,
         )
         .unwrap_err();
@@ -1415,7 +1415,7 @@ mod tests {
         let standard = standard_catalog();
         let mut ids = Ids::default();
         let mut state = State::default();
-        let case_id = create_case(&mut state, &standard, &mut ids);
+        let case_id = create_case(&mut state, standard, &mut ids);
         let original = state.current(case_id).unwrap().clone();
         let mut info = *standard.get("case.create").unwrap().info();
         info.name = "test.edit";

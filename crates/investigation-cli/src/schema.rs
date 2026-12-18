@@ -69,7 +69,7 @@ pub(crate) fn describe(args: Args, global: &Global) -> Result<Output, Failure> {
     // `schema` alone lists the operations (bn-3dri: agents ran it bare,
     // usually piped to head, and got a usage error).
     let Some(name) = args.operation.as_deref().filter(|_| !args.list) else {
-        return Ok(list(&catalog, args.include_deferred));
+        return Ok(list(catalog, args.include_deferred));
     };
     // `schema NOUN VERB` (bn-1a7q: `schema assessment add` was refused seven
     // times in one run): the operation that command writes.
@@ -164,7 +164,7 @@ pub(crate) fn describe(args: Args, global: &Global) -> Result<Output, Failure> {
     }
 
     let Some(descriptor) = catalog.get(name) else {
-        return noun(name, &catalog).ok_or_else(|| unknown(name, &catalog));
+        return noun(name, catalog).ok_or_else(|| unknown(name, catalog));
     };
     if args.schema_only {
         let schema = descriptor.payload_schema().ok_or_else(|| {

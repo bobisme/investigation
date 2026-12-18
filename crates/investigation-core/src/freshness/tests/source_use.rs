@@ -23,7 +23,7 @@ pub(super) fn apply_as(
     let accepted = validate_and_apply(
         &case.state,
         &command,
-        &standard_catalog(),
+        standard_catalog(),
         Acceptance {
             sequence,
             clock: &mut SystemClock,

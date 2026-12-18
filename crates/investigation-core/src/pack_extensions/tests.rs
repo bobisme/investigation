@@ -65,7 +65,7 @@ fn digest(bytes: &[u8]) -> Digest {
 }
 
 struct Fixture {
-    catalog: Catalog,
+    catalog: &'static Catalog,
     ids: Ids,
     state: State,
     case_id: Id,
@@ -137,7 +137,7 @@ impl Fixture {
         let accepted = validate_and_apply_with_packs(
             &self.state,
             &command,
-            &self.catalog,
+            self.catalog,
             Acceptance {
                 sequence: self.state.sequence() + 1,
                 clock: &mut FixedTime,

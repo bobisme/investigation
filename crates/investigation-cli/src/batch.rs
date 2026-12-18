@@ -1510,8 +1510,7 @@ fn lines(text: &str) -> Result<(Vec<Line>, Vec<String>), Failure> {
 /// A named TEXT argument may consume a word that looks like an option.
 fn actor_words_are_payload(words: &[String]) -> bool {
     let (args, _) = shortcut_args(words);
-    let root = crate::help_teach::command_tree();
-    shortcut_matches(&root, &args).is_ok_and(|matches| !matches.contains_id("actor"))
+    shortcut_matches(&args).is_ok_and(|matches| !matches.contains_id("actor"))
 }
 
 fn is_actor_word(word: &str) -> bool {
@@ -2349,14 +2348,21 @@ fn shortcut_args(words: &[String]) -> (Vec<String>, Option<String>) {
     (args, line_case)
 }
 
-fn shortcut_matches(
-    root: &clap::Command,
-    args: &[String],
-) -> Result<clap::ArgMatches, clap::Error> {
-    root.clone().try_get_matches_from(args).or_else(|error| {
-        shortcuts::spread_record_values(&error, args)
-            .and_then(|spread| root.clone().try_get_matches_from(spread).ok())
-            .ok_or(error)
+thread_local! {
+    /// The command tree every line parses against, built once: building it
+    /// (and cloning it to parse) per line was most of a long batch's time
+    /// (bn-iug5). `try_get_matches_from_mut` parses without consuming it.
+    static COMMAND_TREE: std::cell::RefCell<clap::Command> =
+        std::cell::RefCell::new(crate::help_teach::command_tree());
+}
+
+fn shortcut_matches(args: &[String]) -> Result<clap::ArgMatches, clap::Error> {
+    COMMAND_TREE.with_borrow_mut(|root| {
+        root.try_get_matches_from_mut(args).or_else(|error| {
+            shortcuts::spread_record_values(&error, args)
+                .and_then(|spread| root.try_get_matches_from_mut(spread).ok())
+                .ok_or(error)
+        })
     })
 }
 
@@ -2385,11 +2391,13 @@ fn parse_shortcut(
         )
         .at("--case"));
     }
-    let root = crate::help_teach::command_tree();
-    let mut matches = match shortcut_matches(&root, &args) {
+    let mut matches = match shortcut_matches(&args) {
         Ok(matches) => matches,
         Err(error) => {
             let os: Vec<std::ffi::OsString> = args.iter().map(Into::into).collect();
+            // An unbuilt tree, as the top-level CLI passes: the parse above
+            // built COMMAND_TREE, adding clap's own `help` subcommand.
+            let root = crate::help_teach::command_tree();
             if let Some(failure) = crate::first_use::parse_repair(&error, &root, &os) {
                 return Err(failure);
             }

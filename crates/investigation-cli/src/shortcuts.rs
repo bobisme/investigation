@@ -124,7 +124,7 @@ pub(crate) fn augment(command: Command) -> Command {
         let leaves: Vec<Command> = shortcut_specs()
             .iter()
             .filter(|spec| spec.path[0] == *parent_name)
-            .map(|spec| shortcut_leaf(spec, &catalog))
+            .map(|spec| shortcut_leaf(spec, catalog))
             .chain(crate::noun_list::leaf(parent_name))
             .collect();
         if root.find_subcommand(parent_name).is_some() {
@@ -811,7 +811,7 @@ pub(crate) fn from_matches(matches: &mut ArgMatches) -> Option<ParsedShortcut> {
                 .as_slice()
     })?;
     let catalog = standard_catalog();
-    let schema = shortcut_schema(spec, &catalog);
+    let schema = shortcut_schema(spec, catalog);
     let example = match spec.target {
         ShortcutTarget::Operation(name) => catalog
             .get(name)

@@ -54,7 +54,7 @@ fn v2() -> String {
 }
 
 struct Fixture {
-    catalog: Catalog,
+    catalog: &'static Catalog,
     ids: Ids,
     state: State,
     case_id: Id,
@@ -105,7 +105,7 @@ impl Fixture {
         let accepted = validate_and_apply(
             &self.state,
             &command,
-            &self.catalog,
+            self.catalog,
             Acceptance {
                 sequence: self.state.sequence() + 1,
                 clock: &mut FixedTime,

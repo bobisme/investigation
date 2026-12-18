@@ -152,7 +152,7 @@ pub struct Store<F = LocalFs> {
     workspace: Workspace,
     fs: F,
     gate: WriteGate,
-    catalog: Catalog,
+    catalog: &'static Catalog,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -555,7 +555,7 @@ impl<F: DurableFs> Store<F> {
         trace.enter(Stage::Validate);
         let prepared = prepare(
             original,
-            &self.catalog,
+            self.catalog,
             Acceptance {
                 sequence,
                 clock,

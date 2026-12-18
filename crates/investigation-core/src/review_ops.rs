@@ -3151,7 +3151,7 @@ mod tests {
             let receipt = validate_and_apply(
                 &self.state,
                 &command,
-                &standard_catalog(),
+                standard_catalog(),
                 Acceptance {
                     sequence,
                     clock: &mut SystemClock,
