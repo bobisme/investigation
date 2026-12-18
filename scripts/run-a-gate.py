@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
-"""Run isolated paired A-gate assignments with an installed local Ollama backend."""
+"""The A-gate pilot's model-session library: the local Ollama request, the shell tool, answer
+validation, isolation checks and the workspace measures. The pilot itself is finished
+(training/a-gate/); its driver was removed in bn-312l. release-trial.py and the first-use
+runners load this file for these pieces."""
 
-import argparse
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import hashlib
 import json
 import os
 from pathlib import Path
-import platform
-import random
-import re
 import runpy
 import shlex
 import shutil
@@ -89,26 +87,6 @@ def write_json(path, value):
     with path.open("x", encoding="utf-8") as output:
         json.dump(value, output, ensure_ascii=False, indent=2)
         output.write("\n")
-
-
-def schedule(families, models, seed):
-    generator = random.Random(seed)
-    blocks = []
-    for domain in ("debugging", "architecture", "lookup"):
-        variants = [(family, variant) for family in families if family["domain"] == domain
-                    for variant in family["variants"]]
-        generator.shuffle(variants)
-        first_offset = generator.randrange(2)
-        for index, (family, variant) in enumerate(variants):
-            for model_index, model in enumerate(models):
-                first = "inv" if (index + model_index + first_offset) % 2 else "notes"
-                second = "notes" if first == "inv" else "inv"
-                blocks.append({
-                    "family": family["id"], "variant": variant["id"], "domain": domain, "model": model,
-                    "block_seed": generator.randrange(1, 2**31), "order": [first, second],
-                })
-    generator.shuffle(blocks)
-    return blocks
 
 
 def shell(command, work, binary, timeout, trace=None):
@@ -346,42 +324,6 @@ def operation_counts(work):
     return {name: count for name, count in operations.items() if count}
 
 
-def assignment(block, arm, variant, output, binary, environment, budgets=BUDGETS, backend=request):
-    run_id = str(uuid.uuid4())
-    run = output / run_id
-    work = run / "workspace"
-    work.mkdir(parents=True, mode=0o700)
-    FIXTURE["stage_source"](FIXTURES, variant, work, "initial")
-    (work / "NOTES.md").touch()
-    tool = binary if arm == "inv" else None
-    boundary = {"review_status": "missing", "review_digest": None, "update_sha256": None,
-                "interruption": None, "pre_update_operations": {}}
-    phases = {}
-    model = block["model"]
-    seed = block["block_seed"]
-    phases["investigator"], _ = session(model, "investigator", variant, work, tool,
-                                        run / "investigator.jsonl", budgets["investigator"], seed, boundary, backend)
-    boundary["interruption"] = boundary["interruption"] or phases["investigator"]["status"]
-    if boundary["review_status"] == "missing":
-        boundary["pre_update_operations"] = operation_counts(work)
-        boundary["update_sha256"] = materialize_update(variant, work)
-    for name in ("review.ready", "handoff.ready"):
-        if checkpoint_marker(work, name):
-            (work / name).unlink()
-    boundary["work_digest"] = tree_digest(work)
-    boundary["handoff_operations"] = operation_counts(work)
-    shutil.copytree(work, run / "handoff", symlinks=True)
-    phases["successor"], final_answer = session(model, "successor", variant, work, tool,
-                                                 run / "successor.jsonl", budgets["successor"], seed, boundary, backend)
-    write_json(run / "answer.json", final_answer)
-    data = {key: block[key] for key in ("family", "variant", "domain", "block_seed")}
-    data.update(id=run_id, arm=arm, order=block["order"].index(arm) + 1)
-    write_json(run / "run.json", {"assignment": data, "environment": dict(environment, model=model),
-                                  "budgets": budgets, "boundary": boundary, "phases": phases})
-    print(json.dumps(dict(data, review=boundary["review_status"],
-                          successor=phases["successor"]["status"], answer=final_answer is not None)), flush=True)
-
-
 def check_isolation(binary):
     with tempfile.TemporaryDirectory(prefix="investigation-a-gate-isolation-") as path:
         work = Path(path).resolve()
@@ -393,96 +335,3 @@ def check_isolation(binary):
             result = shell(command, work, tool, 3)
             if result["exit"] or result["output"].strip() != expected:
                 raise RuntimeError(f"Participant isolation failed: {result}")
-
-
-def repo_commit(revision):
-    if not re.fullmatch(r"[a-f0-9]{7,40}", revision):
-        raise ValueError(f"Expected a pinned Git commit, got {revision!r}.")
-    return subprocess.check_output(
-        ["git", "-C", ROOT, "rev-parse", "--verify", f"{revision}^{{commit}}"],
-        text=True,
-    ).strip()
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--binary", type=Path, required=True)
-    parser.add_argument("--binary-commit", required=True)
-    parser.add_argument("--fixture-commit", required=True)
-    parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--model", action="append", required=True)
-    parser.add_argument("--seed", type=int, default=320301)
-    parser.add_argument("--split", choices=("development", "pilot"), default="pilot")
-    parser.add_argument("--family", action="append", default=[])
-    parser.add_argument("--parallel", type=int, default=1)
-    args = parser.parse_args()
-    if len(args.model) != len(set(args.model)) or args.parallel < 1:
-        parser.error("Use unique model IDs and positive concurrency.")
-    if args.split == "pilot" and (args.family or len(args.model) < 2 or args.parallel != 1):
-        parser.error("The pilot requires the full split, two model families, and serial assignments.")
-    binary = args.binary.resolve(strict=True)
-    check_isolation(binary)
-    binary_commit = repo_commit(args.binary_commit)
-    fixture_commit = repo_commit(args.fixture_commit)
-    if fixture_commit != repo_commit(subprocess.check_output(
-            ["git", "-C", ROOT, "rev-parse", "HEAD"], text=True).strip()):
-        parser.error("The fixture commit must be the runner checkout's HEAD.")
-    dirty = subprocess.check_output(
-        ["git", "-C", ROOT, "status", "--porcelain", "--untracked-files=all", "--",
-         "fixtures", "scripts", "training/a-gate"], text=True,
-    )
-    if dirty:
-        parser.error("Commit the fixture, rubric, and runner inputs before launching.")
-    registry = json.loads((FIXTURES / "family-registry.json").read_text())
-    FIXTURE["validate"](registry, FIXTURES)
-    families = [family for family in registry["families"] if family["split"] == args.split
-                and (not args.family or family["id"] in args.family)]
-    families = [dict(family, variants=[v for v in family["variants"] if "initial" in v]) for family in families]
-    families = [family for family in families if family["variants"]]
-    if not families:
-        parser.error("No assignments found.")
-    installed = {model["name"]: model["digest"] for model in request("/api/tags")["models"]}
-    models = {name: installed[name] for name in args.model}
-    if len(set(models.values())) != len(models):
-        parser.error("Use distinct installed model weights.")
-    environment = {
-        "decision_adr_commit": "4a17b0f582214e845bf5f883f37b2daca5db564d",
-        "fixture_commit": fixture_commit, "binary_commit": binary_commit,
-        "binary_sha256": sha(binary), "runner_sha256": sha(Path(__file__)),
-        "provider": "local-ollama", "models": models, "inference": dict(INFERENCE, think=True),
-        "input_metering": "reported prompt evaluation plus cached tokens when the server reports them",
-        "host": {"kernel": platform.release(), "machine": platform.machine()},
-        "tools": {"ollama": request("/api/version")["version"], "python": platform.python_version(),
-                  "bubblewrap": subprocess.check_output(["bwrap", "--version"], text=True).strip(),
-                  "strace": subprocess.check_output(["strace", "--version"], text=True).splitlines()[0],
-                  "bash": subprocess.check_output(["bash", "--version"], text=True).splitlines()[0]},
-    }
-    blocks = schedule(families, args.model, args.seed)
-    blocks.sort(key=lambda block: args.model.index(block["model"]))
-    output = args.output.resolve()
-    output.mkdir(mode=0o700)
-    write_json(output / "manifest.json", {"created_at": datetime.now(timezone.utc).isoformat(),
-                                         "split": args.split, "seed": args.seed, "environment": environment,
-                                         "budgets": BUDGETS, "blocks": blocks})
-    variants = {(family["id"], variant["id"]): variant for family in families for variant in family["variants"]}
-
-    def pair(block):
-        variant = variants[(block["family"], block["variant"])]
-        for arm in block["order"]:
-            assignment(block, arm, variant, output, binary, environment)
-
-    for model in args.model:
-        # Model loading is infrastructure rather than participant work. Use a
-        # blank request before starting either arm with this model.
-        warm = request("/api/generate", {"model": model, "prompt": "", "stream": False,
-                                        "options": INFERENCE, "keep_alive": "10m"}, timeout=180)
-        write_json(output / f"warm-{args.model.index(model)}.json", warm)
-        with ThreadPoolExecutor(max_workers=args.parallel) as pool:
-            for _ in pool.map(pair, (block for block in blocks if block["model"] == model)):
-                pass
-    if sha(binary) != environment["binary_sha256"]:
-        raise RuntimeError("Trial binary changed during the run.")
-
-
-if __name__ == "__main__":
-    main()

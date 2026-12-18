@@ -72,8 +72,8 @@ neutrality:
 
 # The pool case from start to a closed case and a checked, recorded report, with only
 # commands that help, receipts and next teach (bn-11k5): next names each finishing step,
-# gaps audit clears, both finishing batches replay, and a close on the unfinished case is
-# one refusal that lists every step and writes nothing. About 5 s once the binary is built.
+# gaps audit clears, and both finishing batches replay. (The refused close of an unfinished
+# case is finish_batch.rs's golden test.) About 5 s once the binary is built.
 finish-path:
     python3 scripts/check-finish-path.py
 
@@ -88,12 +88,14 @@ hygiene:
 devsets:
     python3 scripts/check-spent-families.py
 
-# Offline report and blinded reader controls. No hosted calls or sealed data.
+# Offline report and blinded reader controls, and the trial's syscall cost meter checked
+# against hand-counted bytes and calls (bn-312l). No hosted calls or sealed data.
 traceability:
     python3 -B scripts/test-trace-reader.py
     python3 -B scripts/test-trace-report.py
     python3 -B scripts/test-trace-analysis.py
     python3 -B scripts/test-trace-runner.py
+    python3 -B scripts/test-a-gate-cost.py
 
 audit *options:
     cargo-deny --locked --all-features {{options}} check advisories licenses sources

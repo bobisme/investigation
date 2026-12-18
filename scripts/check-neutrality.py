@@ -22,6 +22,7 @@ import argparse
 import json
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -189,19 +190,6 @@ def self_test():
         assert blocked == blocks, (surface, line, found)
 
 
-def built_binary():
-    child = subprocess.run(["cargo", "build", "--locked", "--quiet", "-p", "investigation-cli",
-                            "--message-format=json"], cwd=ROOT, capture_output=True, text=True)
-    if child.returncode:
-        raise SystemExit(child.stderr)
-    for line in child.stdout.splitlines():
-        message = json.loads(line)
-        if message.get("reason") == "compiler-artifact" and message["target"]["name"] == "investigation" \
-                and message.get("executable"):
-            return Path(message["executable"])
-    raise SystemExit("cargo built no investigation executable")
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                      formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
@@ -209,7 +197,7 @@ def main():
     parser.add_argument("--json", action="store_true", help="Print the whole report as JSON.")
     args = parser.parse_args()
     self_test()
-    binary = (args.binary or built_binary()).resolve(strict=True)
+    binary = (args.binary or runpy.run_path(str(ROOT / "scripts/built_binary.py"))["built_binary"]()).resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="neutrality-") as directory:
         work = Path(directory)
         (work / "home").mkdir()

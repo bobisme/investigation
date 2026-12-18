@@ -31,9 +31,8 @@ report written into its slots, `report check` and `report submit` (ADR
 A second run hands just the case ID to a successor after the evidence batch.
 The successor reads the live case and completes the same checks and report.
 
-A negative run in a third directory: `case close` on the unfinished case
-returns one refusal that lists every missing step, and the store is
-unchanged. Every command, exit code, stdout and stderr goes to the log
+The refused close of the unfinished case (one refusal listing every step
+left, nothing written) is checked by finish_batch.rs's golden test. Every command, exit code, stdout and stderr goes to the log
 (default: a file in the temporary directory, printed whole on failure).
 """
 
@@ -43,6 +42,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shlex
 import subprocess
 import sys
@@ -66,17 +66,6 @@ ANSWER_FINDINGS = (
     "conclusion.statement_only_support",
     "question.answer_recorded_but_open",
 )
-# What a refused close or a finishing `next` must name, step by step.
-REFUSAL_STEPS = (
-    "hypothesis dispose",
-    "conclusion request-review",
-    "review submit",
-    "conclusion validate",
-    "question resolve",
-    "retrospective record",
-)
-
-
 class Run:
     """One directory, one binary, every command logged."""
 
@@ -383,50 +372,18 @@ def taught_path(binary, cwd, log, *, handoff=False):
     return writes_to_close, ids
 
 
-def refused_close(binary, cwd, log):
-    """`case close` on the unfinished case: one refusal, every missing step, nothing written."""
-    inv = Run(binary, cwd, log)
-    ids = evidence(inv)
-    ids["c1"] = conclude(inv, ids)
-    stored = inv.store_hash()
-    refusal = inv("--workspace", "./casework", "case", "close", "--outcome", "answered",
-                  "--reason", "The log settles it", expect=5)
-    assert inv.store_hash() == stored, "a refused case close changed the store"
-    assert len(re.findall(r"steps are left before the close", refusal)) == 1, refusal
-    listed = re.findall(r"^(\d+)\. ", refusal, re.MULTILINE)
-    assert listed == ["1", "2", "3", "4"], f"steps listed: {listed}\n{refusal}"
-    for command in REFUSAL_STEPS:
-        assert command in refusal, f"the refusal does not name {command}:\n{refusal}"
-    assert "Or take every step and the close in one batch" in refusal, refusal
-    assert re.search(r"^  case close --outcome answered .*--retrospective-ref @r1$", refusal, re.MULTILINE), refusal
-
-
-def built_binary():
-    child = subprocess.run(["cargo", "build", "--locked", "--quiet", "-p", "investigation-cli",
-                            "--message-format=json"], cwd=ROOT, capture_output=True, text=True)
-    if child.returncode:
-        raise SystemExit(child.stderr)
-    for line in child.stdout.splitlines():
-        message = json.loads(line)
-        if message.get("reason") == "compiler-artifact" and message["target"]["name"] == "investigation" \
-                and message.get("executable"):
-            return Path(message["executable"])
-    raise SystemExit("cargo built no investigation executable")
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("binary", type=Path, nargs="?", help="Default: build target/debug/investigation.")
     parser.add_argument("--log", type=Path, help="Write the command log here and keep it.")
     parser.add_argument("--verbose", action="store_true", help="Print the command log on success too.")
     arguments = parser.parse_args()
-    binary = (arguments.binary or built_binary()).resolve(strict=True)
+    binary = (arguments.binary or runpy.run_path(str(ROOT / "scripts/built_binary.py"))["built_binary"]()).resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="investigation-finish-") as parent:
         parent = Path(parent)
         log_path = arguments.log or parent / "finish-path.log"
-        taught, negative = parent / "taught", parent / "refused"
+        taught = parent / "taught"
         taught.mkdir()
-        negative.mkdir()
         with open(log_path, "w", encoding="utf-8") as log:
             try:
                 log.write("## The taught path\n")
@@ -435,8 +392,6 @@ def main():
                 successor = parent / "handoff"
                 successor.mkdir()
                 taught_path(binary, successor, log, handoff=True)
-                log.write("## The refused close\n")
-                refused_close(binary, negative, log)
             except AssertionError as error:
                 log.flush()
                 sys.stderr.write(Path(log_path).read_text(encoding="utf-8"))
@@ -446,9 +401,7 @@ def main():
             sys.stdout.write(Path(log_path).read_text(encoding="utf-8"))
     print(f"Finish path passed: the pool case closed in {writes} writes after start, with no JSON and "
           f"no refusal; next led each step; report {ids['report']} checked with no warning and recorded; "
-          "a successor repeated the finish from the case ID alone; both batches replayed without writes; "
-          "a close on the unfinished case gave one "
-          "refusal listing 4 steps and wrote nothing.")
+          "a successor repeated the finish from the case ID alone; both batches replayed without writes.")
     return 0
 
 

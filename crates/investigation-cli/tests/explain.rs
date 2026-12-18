@@ -140,7 +140,9 @@ fn outcomes(workspace: &Path, kinds: &[Kind], statuses: &[&str]) -> Vec<(String,
 
 /// The walk from `id` reaches an Observation with an exact, verified
 /// selector, and its evidence read argv reads bounded untrusted bytes.
-fn assert_reaches_selector(workspace: &Path, case: &str, id: &str) {
+/// Walks `id` to an exactly verified selector and reads it; returns every
+/// excerpt the walk reaches through a verified selector (`text` or `value`).
+fn assert_reaches_selector(workspace: &Path, case: &str, id: &str) -> Vec<Value> {
     let root = workspace.to_str().unwrap();
     let view = run(
         workspace,
@@ -184,6 +186,24 @@ fn assert_reaches_selector(workspace: &Path, case: &str, id: &str) {
             .iter()
             .all(|node| node.get("excerpt").is_none())
     );
+    nodes(&view)
+        .into_iter()
+        .filter(|node| {
+            node["evidence"]["selector"]["validation"] == "verified"
+                && node["evidence"]["bytes_available"] == true
+        })
+        .map(|node| {
+            let read = &node["evidence"]["evidence_read"];
+            let found = follow(workspace, &read["argv"], Some(&read["stdin"]), 0);
+            assert_eq!(found["content_trust"], "untrusted_evidence");
+            let excerpt = &found["excerpt"];
+            excerpt
+                .get("text")
+                .filter(|text| !text.is_null())
+                .unwrap_or(&excerpt["value"])
+                .clone()
+        })
+        .collect()
 }
 
 #[test]
@@ -202,9 +222,16 @@ fn every_validated_fixture_conclusion_and_decision_reaches_an_exact_selector() {
     );
     let validated = outcomes(&a, &[Kind::Conclusion], &["validated"]);
     assert!(!validated.is_empty(), "scenario A validates a conclusion");
+    let mut reached = Vec::new();
     for (case, id) in &validated {
-        assert_reaches_selector(&a, case, id);
+        reached.extend(assert_reaches_selector(&a, case, id));
     }
+    // The timeout conclusion rests on the callback line itself (the Milestone A
+    // proof's review walk, moved here from scripts/prove_milestone_a.py).
+    assert!(
+        reached.contains(&json!("callback returned after 28 seconds")),
+        "{reached:?}"
+    );
 
     let c = directory.path().join("c");
     prove(
@@ -218,9 +245,55 @@ fn every_validated_fixture_conclusion_and_decision_reaches_an_exact_selector() {
     );
     let decisions = outcomes(&c, &[Kind::Decision], &["proposed", "accepted"]);
     assert!(!decisions.is_empty(), "scenario C proposes a decision");
+    let mut reached = Vec::new();
     for (case, id) in &decisions {
-        assert_reaches_selector(&c, case, id);
+        reached.extend(assert_reaches_selector(&c, case, id));
+        let decision = run(
+            &c,
+            &[
+                "--workspace",
+                c.to_str().unwrap(),
+                "--case",
+                case,
+                "show",
+                id,
+                "--depth",
+                "full",
+                "--json",
+            ],
+            0,
+        );
+        let assumptions: Vec<Value> = decision["record"]["body"]["assumption_refs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|reference| {
+                let shown = run(
+                    &c,
+                    &[
+                        "--workspace",
+                        c.to_str().unwrap(),
+                        "--case",
+                        case,
+                        "show",
+                        reference["id"].as_str().unwrap(),
+                        "--depth",
+                        "full",
+                        "--json",
+                    ],
+                    0,
+                );
+                shown["record"]["body"]["claim"].clone()
+            })
+            .collect();
+        assert_eq!(
+            assumptions,
+            [json!("Traffic stays below 2500000 jobs per day")],
+            "{decision:#}"
+        );
     }
+    // The queue decision rests on the measured 110 (moved from prove_milestone_a.py).
+    assert!(reached.contains(&json!(110)), "{reached:?}");
 }
 
 struct Casework {

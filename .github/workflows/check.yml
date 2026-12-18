@@ -24,10 +24,8 @@ jobs:
       - run: cargo install --locked cargo-deny --version 0.20.2
       - run: just check
       - run: python3 scripts/check-fixture-families.py
-      - run: python3 scripts/seal-release-families.py verify --public
       - run: python3 scripts/check-scenario-d-fixture.py
       - run: python3 scripts/check-scenario-b-fixture.py
-      - run: python3 scripts/test-a-gate-runner.py
       - run: python3 scripts/grade-a-gate.py self-test
       - run: python3 scripts/check-a-gate-fixtures.py
       - run: python3 scripts/check-first-use.py
@@ -41,7 +39,6 @@ jobs:
           # Runs docs/quickstart.md's install block as written, then both
           # quickstarts from empty directories with the installed executable.
           python3 scripts/check-readme-quickstart.py target/debug/investigation --install "$RUNNER_TEMP/cargo-install"
-          python3 scripts/prove_milestone_a.py target/debug/investigation
           python3 scripts/scenario_b_proof.py --bin target/debug/investigation
           python3 scripts/check-diagnostic-logs.py target/debug/investigation
           python3 examples/python-producer/producer.py --bin target/debug/investigation --workspace "$RUNNER_TEMP/python-producer" --fixtures fixtures

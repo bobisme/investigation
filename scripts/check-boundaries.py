@@ -2,9 +2,9 @@
 
 import json
 import re
+import runpy
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 ALLOWED = {
@@ -81,8 +81,8 @@ def frontend_errors():
 
 
 def neutral_surfaces():
-    command = ("run", "--locked", "--quiet", "--package", "investigation-cli", "--")
-    help_text = cargo(*command, "--help")
+    binary = runpy.run_path(str(ROOT / "scripts/built_binary.py"))["built_binary"]()
+    help_text = subprocess.run([binary, "--help"], check=True, capture_output=True, text=True).stdout
     yield "investigation --help", help_text
     paths = [
         *(ROOT / "schemas").rglob("*"),
@@ -96,17 +96,7 @@ def neutral_surfaces():
     for path in sorted((ROOT / "docs/agent").glob("*.md")):
         yield str(path.relative_to(ROOT)), path.read_text(encoding="utf-8")
 
-    # Exercise the normal entry point once init is part of the public command.
-    if re.search(r"(?m)^\s+init(?:\s|$)", help_text):
-        with tempfile.TemporaryDirectory() as scratch:
-            workspace = Path(scratch) / "workspace"
-            cargo(*command, "init", str(workspace), "--no-vault")
-            paths = sorted(path for path in workspace.rglob("*") if path.is_file())
-            if not paths:
-                raise RuntimeError("investigation init created no workspace files")
-            for path in paths:
-                content = path.read_bytes().decode("utf-8", errors="replace")
-                yield f"default workspace/{path.relative_to(workspace)}", content
+    # A fresh workspace is scanned by check-neutrality.py (just neutrality).
 
 
 def neutrality_errors():

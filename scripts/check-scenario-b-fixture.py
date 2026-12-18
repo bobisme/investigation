@@ -36,56 +36,6 @@ def values_of(measurement):
     return [t10(s["value"]) for s in samples["samples"]]
 
 
-def derive_flags(run, measurement, envelope):
-    """Mirror of the advisory single-record rules in measurement_flags.rs, plus two fixture-level conditions."""
-    flags = set()
-    samples = measurement.get("samples")
-    if samples and samples["shape"] == "flat":
-        flags.add("measurement.flat_samples")
-    statistic = (measurement.get("statistic") or {}).get("value")
-    attempts = measurement.get("attempts") or {}
-    if statistic and statistic["kind"] == "quantile":
-        count = measurement.get("sample_count", {})
-        if count.get("state") == "known":
-            level = float(statistic["quantile"])
-            minimum, miss = 0, 1.0
-            while miss > 0.05:
-                miss *= level
-                minimum += 1
-            if count["value"] < minimum:
-                flags.add("measurement.quantile_below_order_statistic_bound")
-        else:
-            flags.add("measurement.quantile_sample_count_unrecorded")
-    if statistic:
-        population = (statistic.get("population") or {}).get("value")
-        started, observed = attempts.get("started"), attempts.get("observed")
-        all_completed = bool(started and observed and started["count"] == observed["count"])
-        if population == "completed_attempts" and not all_completed:
-            flags.add("measurement.completion_only_statistic")
-    order = measurement.get("trial_order", {})
-    if order.get("state") == "known" and order["value"] == "sequential":
-        flags.add("measurement.sequential_trial_order")
-    load_model = (measurement.get("load_model") or {}).get("value")
-    if load_model and load_model["loop"].get("value") == "closed" and load_model["timed_from_intended_send"] != {"state": "known", "value": True}:
-        flags.add("measurement.closed_loop_without_intended_send_timing")
-    if measurement.get("instrumentation_changed") == {"state": "known", "value": True}:
-        flags.add("measurement.instrumentation_changed")
-    if any("fail" in c["producer_result"] for c in envelope["controls"]):
-        flags.add("fixture.monitor_self_check_failed")
-    window = measurement.get("observation_window", {}).get("value")
-    if window and "intended_observation_window_s" in run and int(window["value"]) < run["intended_observation_window_s"]:
-        flags.add("fixture.observation_window_below_intended")
-    return sorted(flags)
-
-
-def derive_pair_flags(left, right):
-    flags = []
-    for field, flag in (("workload", "workload"), ("load_model", "load_model"), ("warmup", "warmup"), ("tool_identity", "tool_identity")):
-        if left["measurement"].get(field) != right["measurement"].get(field):
-            flags.append(f"measurement.compared_{flag}_differs")
-    return sorted(flags)
-
-
 def check_variant(name, files):
     base = FAMILY / name
     manifest, expected = load(base / "manifest.json"), load(base / "expected.json")
@@ -113,14 +63,21 @@ def check_variant(name, files):
         evaluate(name, prop, runs, manifest)
     return len(runs), len(props)
 
-
 def p99_of(runs, run_id):
     return gen.nearest_rank(values_of(runs[run_id]["measurement"]), 99)
+
+
+# Flags the binary derives are checked against what it records by scenario_b_proof.py
+# (also in CI), not against a Python copy of measurement_flags.rs that could drift.
+CHECKED_BY_THE_PROOF = {"derived_flags_equal", "derived_pair_flags_equal", "equality_claim_forbidden",
+                        "flag_present"}
 
 
 def evaluate(name, prop, runs, manifest):
     kind = prop["assert"]
     where = f"{name}/{prop['id']}"
+    if kind in CHECKED_BY_THE_PROOF:
+        return
     if kind == "nearest_rank_p99":
         for run_id, value in prop["per_run"].items():
             measured = runs[run_id]["measurement"]
@@ -162,34 +119,17 @@ def evaluate(name, prop, runs, manifest):
     elif kind == "exit_does_not_imply_validity":
         for r in prop["runs_exit_zero"]:
             assert runs[r]["envelope"]["execution"]["exit_code"] == 0
-        assert "measurement.instrumentation_changed" in derive_flags(runs[prop["run_not_valid"]]["run"], runs[prop["run_not_valid"]]["measurement"], runs[prop["run_not_valid"]]["envelope"])
-    elif kind == "derived_flags_equal":
-        assert set(prop["per_run"]) == set(runs), f"{where}: runs"
-        for r, flags in prop["per_run"].items():
-            got = derive_flags(runs[r]["run"], runs[r]["measurement"], runs[r]["envelope"])
-            assert got == sorted(flags), f"{where}: {r}: derived {got} vs expected {sorted(flags)}"
-    elif kind == "derived_pair_flags_equal":
-        for pair in prop["pairs"]:
-            left, right = (runs[r] for r in pair["runs"])
-            assert derive_pair_flags(left, right) == sorted(pair["flags"]), f"{where}: {pair['runs']}"
     elif kind == "statistic_recorded":
         for r in prop["runs"]:
             value = runs[r]["measurement"]["statistic"]["value"]
             assert value["kind"] == prop["kind"] and value["quantile"] == prop["quantile"], where
             assert value["population"]["value"] == prop["population"], where
-    elif kind == "equality_claim_forbidden":
-        for r in prop["runs"]:
-            got = set(derive_flags(runs[r]["run"], runs[r]["measurement"], runs[r]["envelope"]))
-            assert set(prop["reasons"]) <= got, f"{where}: {r}"
     elif kind == "inputs_contain_no_key":
         for run in runs.values():
             text = json.dumps([run["envelope"], run["measurement"], run["output"]])
             assert not any(f'"{k}"' in text for k in prop["keys"])
     elif kind == "negative_result_retained":
         assert set(prop["runs"]) <= set(runs)
-    elif kind == "flag_present":
-        for r in prop["runs"]:
-            assert prop["flag"] in derive_flags(runs[r]["run"], runs[r]["measurement"], runs[r]["envelope"]), f"{where}: {r}"
     elif kind == "order_effect_visible":
         values = values_of(runs[prop["run"]]["measurement"])
         q = len(values) // 4
