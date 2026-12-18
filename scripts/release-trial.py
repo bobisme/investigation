@@ -538,6 +538,40 @@ def sha_file(path):
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
+STABLE_DIGESTS = {}
+
+
+def sha_file_stable(path):
+    """sha_file for a large file checked many times in one process (the frozen binary: a debug
+    build is ~200 MB, and the self-test verified it 120 times). The digest is reused only while the
+    file's identity, size, mtime and ctime are all unchanged. Every write, truncate, chmod or replace
+    sets ctime, which cannot be set back from user space, so a changed file is always rehashed. The
+    stat is taken before hashing, so a write during the hash is caught by the next check."""
+    found = os.stat(path)
+    key = (str(Path(path).resolve()), found.st_dev, found.st_ino, found.st_size, found.st_mtime_ns, found.st_ctime_ns)
+    if key not in STABLE_DIGESTS:
+        STABLE_DIGESTS[key] = sha_file(path)
+    return STABLE_DIGESTS[key]
+
+
+def stable_digest_self_test(directory, check):
+    """A file rewritten in place with its size and mtime put back still gets a fresh digest."""
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / "frozen-binary"
+    target.write_bytes(b"a" * 4096)
+    first = sha_file_stable(target)
+    check("stable_digest_reused", sha_file_stable(target) == first == sha_file(target))
+    before = os.stat(target)
+    with target.open("r+b") as handle:
+        handle.write(b"b")
+    os.utime(target, ns=(before.st_atime_ns, before.st_mtime_ns))
+    after = os.stat(target)
+    check("stable_digest_sees_same_size_same_mtime_rewrite",
+          after.st_size == before.st_size and after.st_mtime_ns == before.st_mtime_ns
+          and sha_file_stable(target) == sha_file(target) != first,
+          {"size": [before.st_size, after.st_size], "mtime_ns": [before.st_mtime_ns, after.st_mtime_ns]})
+
+
 def read_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
@@ -2348,7 +2382,7 @@ def make_plan(args):
                     + ("; includes the reserve" if case_set.include_reserve else "; reserve excluded")),
         "preregistration": {"path": relative(PREREGISTRATION), "sha256": sha_file(PREREGISTRATION)},
         "repository_head": git_head(),
-        "binary": {"path": "frozen/investigation", "sha256": sha_file(binary), "commit": args.binary_commit,
+        "binary": {"path": "frozen/investigation", "sha256": sha_file_stable(binary), "commit": args.binary_commit,
                    "source": str(Path(args.bin).resolve())},
         "inputs": {**harness_inputs(case_set), **extra_inputs},
         "case_set": {"manifest": relative(case_set.manifest_path), "registry": relative(REGISTRY),
@@ -2441,7 +2475,7 @@ class Trial:
                     trace_documents(self, {"family": family, "variant": variant})
 
     def verify_binary(self):
-        digest = sha_file(self.binary)
+        digest = sha_file_stable(self.binary)
         if digest != self.plan["binary"]["sha256"]:
             raise HarnessError("the frozen binary changed")
         return digest
@@ -4137,6 +4171,7 @@ def self_test(binary, keep=None, sandbox="auto"):
         check("adapter_protocol", described["models"] == {"m1": "example:m1"} and described["adapter"]["sha256"]
               and RUNNER["validate_answer"](reply["message"]["tool_calls"][0]["function"]["arguments"]), reply)
         adapter_self_test(scratch, adapter, check)
+        stable_digest_self_test(scratch / "stable-digest", check)
         gated = budget_meter_self_test(binary, scratch / "budget-meter", sandbox, check)
         fairness_self_test(binary, scratch / "fairness", sandbox, check)
         budget_set_self_test(binary, scratch / "budget-sets", sandbox, check)

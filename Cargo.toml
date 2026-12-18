@@ -29,6 +29,11 @@ tracing-subscriber = { version = "=0.3.23", default-features = false, features =
 # Line tables keep file:line in panics and backtraces; full debug info made
 # each workspace's target directory 24-71 GB and slowed every test link.
 debug = "line-tables-only"
+# The CLI-heavy integration tests spend their time in our own code: opt-level 1
+# halved the five slowest (145 s -> 87 s run one at a time) and the full nextest
+# run (106 s -> 86 s), with no slower incremental rebuild (bn-2vuu). Optimizing
+# only dependencies gained 13%.
+opt-level = 1
 
 [profile.dev.package."*"]
 debug = false
