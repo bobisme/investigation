@@ -2342,12 +2342,14 @@ fn main() -> ExitCode {
     let args: Vec<_> = env::args_os().collect();
     logging::init(&args);
     let format = requested_format(&args);
-    let parser = help_teach::command_tree();
+    let mut parser = help_teach::command_tree();
     let help = help_argv(&parser, &args);
+    // Parse in place: cloning the whole tree first cost several ms on every
+    // process start (bn-2dba). The error paths below build a fresh, unbuilt
+    // tree, as they had before the parse built this one.
     let parsed = parser
-        .clone()
-        .try_get_matches_from(&args)
-        .or_else(|error| spread_and_parse(&parser, &args, error));
+        .try_get_matches_from_mut(&args)
+        .or_else(|error| spread_and_parse(&args, error));
     let mut output = match parsed {
         Ok(mut matches) => {
             // `open_workspace` refuses a write this program must not make
@@ -2369,7 +2371,7 @@ fn main() -> ExitCode {
                 }
             }
         }
-        Err(error) => first_use::parse_repair(&error, &parser, &args)
+        Err(error) => first_use::parse_repair(&error, &help_teach::command_tree(), &args)
             .map_or_else(|| parse_error(error, help), Output::failure),
     };
     // Every write's receipt names its actor and where it came from (bn-2wct).
@@ -2440,7 +2442,6 @@ fn main() -> ExitCode {
 /// `--evidence A B`: parse again with the flag repeated (bn-h5r7). The
 /// first refusal stands when that parse fails too.
 fn spread_and_parse(
-    parser: &clap::Command,
     args: &[std::ffi::OsString],
     error: clap::Error,
 ) -> Result<clap::ArgMatches, clap::Error> {
@@ -2450,7 +2451,7 @@ fn spread_and_parse(
         .collect();
     words
         .and_then(|words| shortcuts::spread_record_values(&error, &words))
-        .and_then(|spread| parser.clone().try_get_matches_from(spread).ok())
+        .and_then(|spread| help_teach::command_tree().try_get_matches_from(spread).ok())
         .ok_or(error)
 }
 

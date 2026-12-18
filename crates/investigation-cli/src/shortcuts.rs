@@ -404,6 +404,9 @@ fn shortcut_leaf(
         }
         leaf = leaf.arg(arg);
     }
+    // Every field's value parser reads the same root schema: share one copy
+    // rather than deep-cloning it per field on every process start (bn-2dba).
+    let shared_schema = std::sync::Arc::new(schema.clone());
     for field in generated_fields(spec, &schema, example.as_ref()) {
         let field_id: &'static str = Box::leak(generated_id(&field.path).into_boxed_str());
         let long: &'static str = Box::leak(field.flag.clone().into_boxed_str());
@@ -446,7 +449,7 @@ fn shortcut_leaf(
             .help(bare(&description))
             .required(field.required);
         let property = field.schema.clone();
-        let root_schema = schema.clone();
+        let root_schema = std::sync::Arc::clone(&shared_schema);
         arg = arg.value_parser(ValueParser::new(move |input: &str| {
             parse_cli_value(input, &property, &root_schema)
         }));
