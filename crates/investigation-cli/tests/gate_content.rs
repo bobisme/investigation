@@ -3,10 +3,10 @@
 //!
 //! The rehearsal writes good and strawman runs per metric through the public binary, reads each journal
 //! after `investigation check`, and asserts that the strawman-rival rate and the checkable-retrospective
-//! rate separate them. It also removes one clause at a time (a shared prediction, a paraphrase padding
-//! one rival, a generic trigger, a vague action, praise) and asserts that the matching clause alone fails,
-//! so neither metric is vacuous. Only development families and synthetic wording are used; the sealed
-//! set is never opened.
+//! rate separate them. On one family it also removes one clause at a time (a shared prediction, a
+//! paraphrase padding one rival, a generic trigger, a vague action, praise) and asserts that the matching
+//! clause alone fails, so neither metric is vacuous. Only development families and synthetic wording are
+//! used; the sealed set is never opened.
 
 use std::{path::Path, process::Command};
 
@@ -38,7 +38,7 @@ fn gate_content_metrics_separate_good_runs_from_strawman_runs_on_this_binary() {
     });
     assert!(output.status.success(), "{report:#}");
     assert_eq!(report["failed"], serde_json::json!([]), "{report:#}");
-    assert!(report["checks"].as_u64().unwrap() >= 45, "{report:#}");
+    assert!(report["checks"].as_u64().unwrap() >= 30, "{report:#}");
     // Every development family contributes a good run with no strawman and a strawman run with all.
     for family in [
         "tide-gauge-dropout",

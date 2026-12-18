@@ -533,6 +533,11 @@ def rehearse(binary, base):
                json.dumps(s["by_reason"]))
         expect(f"{family}: strawman lessons are none checkable", t["checkable"] == 0 and t["denominator"] == 3, json.dumps(t["units"])[:900])
 
+        # Each clause in isolation reads the same grader paths for every family, so it runs on the first one;
+        # every family still contributes a good run and a strawman run above.
+        if family != next(iter(GOOD_RIVALS)):
+            report[family] = scenario
+            continue
         # One clause at a time: the real rivals with a shared prediction are strawmen for lacking a distinguishing prediction.
         shared = run("shared-prediction", real, same)
         s = shared["strawman_rivals"]

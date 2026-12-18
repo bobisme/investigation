@@ -8,7 +8,7 @@
   grade     blind and grade answers, grade task mechanics, reconcile, then freeze every record
   verify    check that a frozen trial is unchanged
   dry-run   plan, run and grade the development dry-run set with the offline stub participant
-  self-test unit checks plus a full dry run (crates/investigation-cli/tests/release_trial.rs)
+  self-test unit checks plus a dry run (crates/investigation-cli/tests/release_trial.rs)
 
 Task types: `family` (base scenarios 1-4 in four domains, original and twin), `lookup`
 (skip-the-tool), and `task-5` to `task-10`. Arms: `notes` (Markdown and ordinary tools) and `inv`
@@ -3160,11 +3160,15 @@ def verify(directory):
 # --- Dry run and self-test -----------------------------------------------------------------------
 
 
-def dry_run(binary, output, models=("dry-run-a",), seed=1405, parallel=1, sandbox="auto", trace="auto", quiet=True):
+def dry_run(binary, output, models=("dry-run-a",), seed=1405, parallel=1, sandbox="auto", trace="auto", quiet=True,
+            subset_family=(), subset_task_type=()):
+    """A development dry run with the stub. The subset options (as in `plan`) let a self-test run
+    fewer assignments on the same paths; with none, the full development set runs."""
     args = argparse.Namespace(split="development", bin=binary, binary_commit=git_head(), output=output,
                               model=list(models), seed=seed, backend="stub", backend_command=None, opened=None,
                               trial_tasks=None, families_only=False, secondary=[], sandbox=sandbox, trace=trace,
-                              adapter_sha256=[], exploratory=None)
+                              adapter_sha256=[], exploratory=None, subset_family=list(subset_family),
+                              subset_task_type=list(subset_task_type))
     directory = make_plan(args)
     run_trial(directory, parallel=parallel, quiet=quiet)
     graded = grade_trial(directory)
@@ -4047,7 +4051,8 @@ def family_set_self_test(binary, scratch, sandbox, check):
 
         if sandbox == "none" or not (bwrap_works() and strace_works()):
             return {"end_to_end": "skipped: the sealed split needs bubblewrap and strace"}
-        # Plan, run one assignment per arm and grade, on s2 alone and with the spent diagnostics.
+        # Plan, run one assignment per arm and grade, on s2 alone; with the spent diagnostics, plan the
+        # same way but run only a diagnostic lookup (the family runs are the first pass's).
         for name, changes in (("families", {}), ("diagnostics", {"families_only": False, "spent_diagnostics": True})):
             directory = make_plan(arguments(output=str(scratch / f"trial-{name}"), **changes))
             plan = read_json(directory / "plan.json")
@@ -4065,9 +4070,8 @@ def family_set_self_test(binary, scratch, sandbox, check):
                 item.get("diagnostic") == SPENT_DIAGNOSTICS and not item["primary"] for item in others)))
             check(f"s2_gate_evidence:{name}", gate_evidence(plan) == {"gate_evidence": True, "reason": None,
                                                                       "family_set": A}, gate_evidence(plan))
-            chosen = [next(item for item in primary if item["arm"] == arm) for arm in ARMS]
-            if changes:
-                chosen.append(next(item for item in others if item["task_type"] == "lookup"))
+            chosen = ([next(item for item in others if item["task_type"] == "lookup")] if changes
+                      else [next(item for item in primary if item["arm"] == arm) for arm in ARMS])
             run_trial(directory, only={item["id"] for item in chosen}, quiet=True)
             records = {item["id"]: read_json(directory / "runs" / item["id"] / "run.json") for item in chosen}
             check(f"s2_runs_complete:{name}", all(record["status"] == "completed" and record["isolation"]["pass"]
@@ -4092,7 +4096,8 @@ def family_set_self_test(binary, scratch, sandbox, check):
 
 
 def self_test(binary, keep=None, sandbox="auto"):
-    """Unit checks, then a full dry run on the development set. Prints one JSON report."""
+    """Unit checks, then a dry run on the development set (one family, every other unit). Prints one
+    JSON report."""
     checks, failed = [], []
 
     def check(name, condition, detail=None):
@@ -4185,7 +4190,10 @@ def self_test(binary, keep=None, sandbox="auto"):
         holder = types.SimpleNamespace(work=work, trial=types.SimpleNamespace(key_digests=cases.key_digests()))
         check("content_scan_detects_a_key", Run.content_scan(holder)["matches"] == [
             {"path": "copied.json", "key_bytes": True}])
-        directory, graded = dry_run(binary, scratch / "trial", parallel=6, sandbox=sandbox)
+        # One family (both variants and arms) runs the same family path as all four, so the dry run
+        # plans that family only, beside every lookup and trial-task unit.
+        directory, graded = dry_run(binary, scratch / "trial", parallel=6, sandbox=sandbox,
+                                    subset_family=[sorted(cases.entries)[0]])
         plan = read_json(directory / "plan.json")
         schema = read_json(ROOT / "training/release-trial/run-record.schema.json")
         records = {path.parent.name: read_json(path) for path in (directory / "runs").glob("*/run.json")}

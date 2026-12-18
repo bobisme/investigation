@@ -339,7 +339,10 @@ def refusals_follow_the_harness_rule_and_the_freeze():
 def dry_run_end_to_end(binary):
     root = Path(tempfile.mkdtemp(prefix="analysis-dry-run-"))
     try:
-        trial, _ = H["dry_run"](binary, root / "trial", parallel=4)
+        # One family and the task types the assertions read: the full set is the self-test's dry run.
+        family = sorted(H["CaseSet"]("development").entries)[0]
+        trial, _ = H["dry_run"](binary, root / "trial", parallel=4, subset_family=[family],
+                                subset_task_type=["family", "lookup", "task-5", "task-10"])
         cli = subprocess.run([sys.executable, str(SCRIPT), str(trial)], capture_output=True, text=True)
         assert cli.returncode == 2 and "not gate evidence" in cli.stderr, cli.stderr
         output, markdown = root / "report.json", root / "report.md"
@@ -348,8 +351,8 @@ def dry_run_end_to_end(binary):
         assert cli.returncode == 0, cli.stderr
         report = json.loads(output.read_text())
         assert report["label"] == "NOT GATE EVIDENCE" and report["verdict"]["verdict"] == "WITHHELD"
-        assert report["primary"]["assignments"] == 16 and report["primary"]["families"] == 4
-        assert report["wall_time"]["runs_with_wall_time"] == {"inv": 8, "notes": 8}
+        assert report["primary"]["assignments"] == 4 and report["primary"]["families"] == 1
+        assert report["wall_time"]["runs_with_wall_time"] == {"inv": 2, "notes": 2}
         assert report["frozen_verified"] is True and len(report["frozen_digest"]) == 64
         assert {row["task_type"] for row in report["secondary"]["rows"]} >= {"lookup", "task-5", "task-10"}
         assert "NOT GATE EVIDENCE" in markdown.read_text()

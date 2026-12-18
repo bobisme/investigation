@@ -9,9 +9,10 @@
 //! against a stub adapter written to a temporary directory (and a broken
 //! one, which must fail), and seals copies of development task instances
 //! with a throwaway passphrase to exercise the sealed trial-task
-//! commitments, source and key roots, and refusals. It then runs a full dry run of the development set offline
-//! with the scripted stub participant: both arms of every task type that has
-//! both, transcripts, answers, workspace snapshots, complete cost records,
+//! commitments, source and key roots, and refusals. It then runs a dry run of
+//! the development set offline with the scripted stub participant (one family,
+//! both variants, beside every other unit): both arms of every task type that
+//! has both, transcripts, answers, workspace snapshots, complete cost records,
 //! blinded grading, mechanics grading, reconciliation, and a frozen,
 //! read-only, tamper-evident record. Where bubblewrap or strace is
 //! unavailable (some CI hosts) the dry run falls back to an unsandboxed,

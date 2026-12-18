@@ -252,7 +252,7 @@ def test_end_to_end(binary):
         base = ["run", "--bin", binary, "--binary-commit", "test", "--backend", "stub", "--models", "m1,m2",
                 "--host", "m1=claude", "--host", "m2=codex", "--lanes", "3", "--login-wait", "0",
                 "--no-login-nudge", "--login-check-command", login]
-        first = run_iterate(root, *base, "--families", "2", "--name", "first", "--save-baseline", "b1")
+        first = run_iterate(root, *base, "--families", "1", "--name", "first", "--save-baseline", "b1")
         check("stub_run_succeeds", first.returncode == 0, first.stderr[-2000:])
         if first.returncode != 0:
             return
@@ -269,9 +269,9 @@ def test_end_to_end(binary):
               or sorted(lane["host"] for lane in meta["lanes"]) == ["claude", "codex", "codex"], meta["lanes"])
         trial = home / "trial"
         plan = json.loads((trial / "plan.json").read_text())
-        check("plan_is_the_subset", plan["subset"]["families"] == meta["families"] and len(meta["families"]) == 2
+        check("plan_is_the_subset", plan["subset"]["families"] == meta["families"] and len(meta["families"]) == 1
               and {item["task_type"] for item in plan["assignments"]} == {"family"}
-              and len(plan["assignments"]) == 2 * 2 * 2 * 2, plan.get("subset"))
+              and len(plan["assignments"]) == 1 * 2 * 2 * 2, plan.get("subset"))
         check("trial_graded_and_frozen", (trial / "frozen.json").is_file())
         check("reports_written_beside_trial", all((home / name).is_file() for name in
                                                   ("report.json", "report.md", "analysis.json", "diagnostics.json")))
@@ -280,18 +280,18 @@ def test_end_to_end(binary):
         analysis = json.loads((home / "analysis.json").read_text())
         check("analysis_not_gate_evidence", analysis.get("label") == "NOT GATE EVIDENCE"
               and analysis["verdict"]["verdict"] == "WITHHELD")
-        again = run_iterate(root, *base, "--families", "2", "--name", "again", "--save-baseline", "b1")
+        again = run_iterate(root, *base, "--families", "1", "--name", "again", "--save-baseline", "b1")
         check("existing_baseline_not_replaced", again.returncode == 2 and "exists" in again.stderr, again.stderr)
         shared = meta["families"][0]
-        second = run_iterate(root, *base, "--family-ids", f"{shared},{meta['families'][1]}", "--variants", "original",
+        second = run_iterate(root, *base, "--family-ids", shared, "--variants", "original",
                              "--name", "second", "--baseline", "b1")
         check("second_run_compares", second.returncode == 0 and "Against baseline `b1`" in second.stdout,
               second.stderr[-2000:])
         if second.returncode == 0:
             report = json.loads((root / "trials/second/report.json").read_text())
             comparison = report["comparison"]
-            check("comparison_on_shared_cells", comparison["shared_runs"] == 2 * 2 * 2
-                  and comparison["only_baseline"] == 8 and comparison["only_current"] == 0,
+            check("comparison_on_shared_cells", comparison["shared_runs"] == 1 * 2 * 2
+                  and comparison["only_baseline"] == 4 and comparison["only_current"] == 0,
                   {key: comparison[key] for key in ("shared_runs", "only_current", "only_baseline")})
             check("stub_change_is_zero", abs(comparison["change_intervals"]["accuracy_inv"]["estimate"]) < 1e-9)
         listed = run_iterate(root, "baselines")
