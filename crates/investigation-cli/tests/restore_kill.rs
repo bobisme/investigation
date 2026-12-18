@@ -23,10 +23,8 @@ use std::{
 use investigation_render::export::restore::{PAUSE_AT, PAUSE_READY, STAGING};
 use serde_json::Value;
 
-#[path = "support/pause.rs"]
-mod pause;
-#[path = "support/restore.rs"]
-mod restore;
+use crate::support::pause;
+use crate::support::restore;
 
 use restore::{archive, check, files, run};
 

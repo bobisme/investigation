@@ -13,8 +13,7 @@
 //! - A repair schema the operation set for another operation is kept.
 //! - A warning several operations repeat is given once.
 
-#[path = "support/choice.rs"]
-mod choice;
+use crate::support::choice;
 
 use choice::{ACTOR, Choice, reference, run};
 use serde_json::{Value, json};

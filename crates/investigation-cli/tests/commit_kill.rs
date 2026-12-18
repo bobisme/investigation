@@ -45,10 +45,8 @@ use investigation_store::{
 };
 use serde_json::{Value, json};
 
-#[path = "support/pause.rs"]
-mod pause;
-#[path = "support/restore.rs"]
-mod restore;
+use crate::support::pause;
+use crate::support::restore;
 
 use restore::{run, run_with};
 

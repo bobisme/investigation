@@ -18,8 +18,7 @@
 
 use std::fs;
 
-#[path = "support/tutorial.rs"]
-mod tutorial;
+use crate::support::tutorial;
 
 // The documents as this test binary was built with them (see build.rs), so a
 // worktree synced while the suite runs cannot pair a walkthrough re-quoted

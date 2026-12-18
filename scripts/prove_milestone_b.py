@@ -52,6 +52,33 @@ DRILL_TARGETS = {
 FIRST_USE_FAMILY = "kiln-thermocouple-offset"
 
 
+def by_module(key, result):
+    """The CLI's integration tests are modules of one executable, `cli` (bn-3icp). Report its
+    results as one entry per module, as when each file was its own executable, so a target is
+    still named by its file. A module with a failed test exits 101 with the run's output; a run
+    that exited nonzero with no failed test (a crash) is charged to the first module, which also
+    keeps the run's time. Other executables pass through."""
+    package, target, kind = key
+    if (package, target, kind) != ("investigation-cli", "cli", "test"):
+        return {key: result}
+    modules = {}
+    for name, outcome in result["tests"].items():
+        module, _, test = name.partition("::")
+        if not test:
+            module, test = "main", name
+        modules.setdefault(module, {})[test] = outcome
+    crashed = result["exit"] and "FAILED" not in result["tests"].values()
+    split = {}
+    for index, (module, tests) in enumerate(sorted(modules.items()) or [("main", {})]):
+        failed = "FAILED" in tests.values()
+        charged = failed or (index == 0 and crashed)
+        split[(package, module, kind)] = {
+            "exit": (101 if failed else result["exit"]) if charged else 0,
+            "seconds": result["seconds"] if index == 0 else 0, "tests": tests,
+            "output": result["output"] if charged else None}
+    return split
+
+
 def sha256(path):
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
@@ -217,7 +244,7 @@ class Proof:
 
         with ThreadPoolExecutor(self.jobs) as pool:
             for key, result in pool.map(one, sorted(self.executables.items())):
-                self.tests[key] = result
+                self.tests.update(by_module(key, result))
         counts = {"ok": 0, "FAILED": 0, "ignored": 0}
         failures = []
         for (package, target, kind), result in self.tests.items():
@@ -368,7 +395,7 @@ class Proof:
     # ---- drills ---------------------------------------------------------------------
     def drills(self):
         detail = {}
-        landed = [name for name in DRILLS_1_2 if any(test == name for (_, test, _) in self.executables)]
+        landed = [name for name in DRILLS_1_2 if any(test == name for (_, test, _) in self.tests)]
         if landed:
             detail["1-2"] = self.target_results("investigation-cli", landed[0])
         else:

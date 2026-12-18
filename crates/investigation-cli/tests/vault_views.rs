@@ -15,11 +15,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use investigation_core::identity::{Id, Kind};
 use investigation_render::layout;
 
-#[path = "../../investigation-render/tests/support/vault.rs"]
-mod vault;
+use crate::support::vault;
 
-#[path = "support/fixtures.rs"]
-mod fixtures;
+use crate::support::fixtures;
 
 use fixtures::SCENARIOS;
 

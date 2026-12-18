@@ -24,8 +24,7 @@ use investigation_core::{
 use investigation_store::{Store, Workspace};
 use serde_json::{Value, json};
 
-#[path = "support/fixtures.rs"]
-mod fixtures;
+use crate::support::fixtures;
 
 use fixtures::SCENARIOS;
 

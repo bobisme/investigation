@@ -463,7 +463,7 @@ Rules out: <H2> "A leak elsewhere exhausted the pool" (the hypothesis itself is 
 Would change it: "A free connection during the wait" (falsifier of <H1>)
 ```
 
-Without `--rules-out @h2`, the receipt warns: `1 other explanation of the same question is not addressed: <H2> "A leak elsewhere exhausted the pool". If the evidence rules it out, add --rules-out <H2>; if it stays open, add --keeps-open <H2> --open-reason TEXT to say why.` `cargo test -p investigation-cli --test conclusion_relations -- --nocapture` runs the case and logs each command, its exit code and its output; the test fails when this output differs.
+Without `--rules-out @h2`, the receipt warns: `1 other explanation of the same question is not addressed: <H2> "A leak elsewhere exhausted the pool". If the evidence rules it out, add --rules-out <H2>; if it stays open, add --keeps-open <H2> --open-reason TEXT to say why.` `cargo test -p investigation-cli --test cli conclusion_relations:: -- --nocapture` runs the case and logs each command, its exit code and its output; the test fails when this output differs.
 
 ### Replacing or withdrawing an answer
 

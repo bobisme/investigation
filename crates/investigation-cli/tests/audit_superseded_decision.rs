@@ -3,8 +3,7 @@
 //! accepted revision, so a review built from the finding is not refused with
 //! a revision conflict (bn-8nao).
 
-#[path = "support/choice.rs"]
-mod choice;
+use crate::support::choice;
 
 use choice::{ACTOR, Choice, envelope, reference, run};
 use serde_json::{Value, json};

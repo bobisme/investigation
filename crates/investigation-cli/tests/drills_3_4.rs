@@ -62,10 +62,8 @@ use std::{
 use investigation_render::VerifiedSnapshot;
 use serde_json::{Value, json};
 
-#[path = "support/acceptance.rs"]
-mod acceptance;
-#[path = "support/fixtures.rs"]
-mod fixtures;
+use crate::support::acceptance;
+use crate::support::fixtures;
 
 const FORBIDDEN: &[&str] = &[
     "all blindspots resolved",

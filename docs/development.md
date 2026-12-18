@@ -60,7 +60,7 @@ When the change to the output is intended, bless the quotes instead of
 editing them by hand, then review the result as a diff:
 
 ```sh
-INVESTIGATION_BLESS_WALKTHROUGHS=1 cargo test -p investigation-cli --test walkthroughs
+INVESTIGATION_BLESS_WALKTHROUGHS=1 cargo test -p investigation-cli --test cli walkthroughs::
 git diff docs/walkthroughs/
 ```
 
@@ -165,7 +165,7 @@ itself as deterministic checks; agent-trial results come from
 job runs the script itself without a network. It takes about 40 seconds after a
 build (`--quick` skips the slow trial-task rehearsals and takes under 10).
 
-`just load-test DIR` runs the plan §12.5 vault load test (about 50,000 notes, with and without the viewer features, hours long, not part of `just check`). An ignored test, `cargo test -p investigation-cli --test vault_load_smoke -- --ignored`, checks the harness on a tiny workspace. See [vault-load.md](vault-load.md) for the method, observations and limits.
+`just load-test DIR` runs the plan §12.5 vault load test (about 50,000 notes, with and without the viewer features, hours long, not part of `just check`). An ignored test, `cargo test -p investigation-cli --test cli vault_load_smoke:: -- --ignored`, checks the harness on a tiny workspace. See [vault-load.md](vault-load.md) for the method, observations and limits.
 
 The neutrality check reads the actual CLI help, published schemas, the
 `docs/agent/` pages, and `methods/general.toml` or files under

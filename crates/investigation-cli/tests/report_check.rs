@@ -3424,8 +3424,7 @@ fn a_report_with_script_and_markup_renders_inert_in_the_viewer() {
     assert_eq!(raw, text.as_bytes());
 }
 
-#[path = "support/browser.rs"]
-mod browser;
+use crate::support::browser;
 
 /// Exercise the actual DOM. A correct view.json alone missed the non-advancing
 /// clone loop that left every submitted report blank.

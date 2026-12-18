@@ -5,6 +5,11 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish = false
+# Every file in tests/ is a module of one test binary, tests/main.rs, instead of
+# a binary of its own: 174 binaries each linked the whole dependency graph, which
+# was most of a cold build and of target/ (bn-3icp). A new tests/*.rs file must
+# be added to tests/main.rs.
+autotests = false
 
 [lints]
 workspace = true
@@ -12,6 +17,10 @@ workspace = true
 [[bin]]
 name = "investigation"
 path = "src/main.rs"
+
+[[test]]
+name = "cli"
+path = "tests/main.rs"
 
 [dependencies]
 clap = { version = "4.6", features = ["derive"] }

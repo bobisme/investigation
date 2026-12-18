@@ -14,8 +14,7 @@ use investigation_core::{identity::Id, wire::CommitResult};
 use investigation_store::{Store, Workspace};
 use serde_json::{Value, json};
 
-#[path = "support/fixtures.rs"]
-mod fixtures;
+use crate::support::fixtures;
 
 use fixtures::SCENARIOS;
 
@@ -365,7 +364,7 @@ fn each_audience_gets_its_policy_over_scenarios_a_c_and_d() {
                         assert!(!text.contains("Caveat"), "{label}");
                         // Scenario records are internal or restricted: the
                         // public record shows no decision, option or cell.
-                        assert!(!text.contains("## Decision 1: "), "{label}\n{text}");
+                        assert!(!text.contains("\n## Choice 1\n"), "{label}\n{text}");
                         assert!(!text.contains("| Option |"), "{label}");
                     }
                 }

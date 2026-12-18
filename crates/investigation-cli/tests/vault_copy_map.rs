@@ -21,8 +21,7 @@ use std::{
 
 use serde_json::Value;
 
-#[path = "support/fixtures.rs"]
-mod fixtures;
+use crate::support::fixtures;
 
 struct Vault {
     _directory: tempfile::TempDir,

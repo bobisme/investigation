@@ -19,8 +19,7 @@ use investigation_render::{RenderPlan, VerifiedSnapshot, ViewPolicy, layout, ren
 use investigation_store::{Store, Workspace};
 use serde_json::Value;
 
-#[path = "../../investigation-render/tests/support/vault.rs"]
-mod vault;
+use crate::support::vault;
 
 fn repository() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))

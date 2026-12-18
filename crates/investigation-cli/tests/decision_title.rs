@@ -4,8 +4,7 @@
 
 use std::path::Path;
 
-#[path = "support/choice.rs"]
-mod choice;
+use crate::support::choice;
 
 use choice::Choice;
 

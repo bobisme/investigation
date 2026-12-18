@@ -15,8 +15,7 @@ use std::{
 use investigation_render::VerifiedSnapshot;
 use serde_json::{Value, json};
 
-#[path = "support/fixtures.rs"]
-mod fixtures;
+use crate::support::fixtures;
 
 fn run(root: &Path, args: &[&str], stdin: Option<&Value>) -> Value {
     let mut command = Command::new(env!("CARGO_BIN_EXE_investigation"));

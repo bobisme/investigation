@@ -8,8 +8,7 @@
 //! with the order that makes it choosable. Accepting over uncertain
 //! comparisons gives one warning that explains them, not one per comparison.
 
-#[path = "support/choice.rs"]
-mod choice;
+use crate::support::choice;
 
 use choice::{ACTOR, Choice, REVIEWER, envelope, reference, run};
 use serde_json::{Value, json};

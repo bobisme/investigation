@@ -16,8 +16,7 @@ use std::{
 
 use serde_json::{Value, json};
 
-#[path = "support/fixtures.rs"]
-mod fixtures;
+use crate::support::fixtures;
 
 const WORDS: [&str; 7] = [
     "probab",

@@ -56,6 +56,28 @@ def test(package, target, name, why, slow=False):
             "origin": "new" if target == NEW else "existing", "slow": slow}
 
 
+# The CLI's integration tests are modules of one test executable (bn-3icp), so a CLI
+# selector's target names a module: its tests are `<target>::<name>` in that executable.
+CLI_TESTS = (CLI, "cli", "test")
+
+
+def executable_key(selector):
+    if selector["package"] == CLI and selector["kind"] == "test":
+        return CLI_TESTS
+    return (selector["package"], selector["target"], selector["kind"])
+
+
+def module_prefix(selector):
+    return f"{selector['target']}::" if executable_key(selector) == CLI_TESTS else ""
+
+
+def selected(selector, outcomes):
+    """The selector's tests among an executable's outcomes, named as before the merge."""
+    prefix = module_prefix(selector)
+    return {name[len(prefix):]: outcome for name, outcome in outcomes.items()
+            if name.startswith(prefix) and selector["filter"] in name[len(prefix):]}
+
+
 def summed(observations, prefix, fields):
     return {field: sum(value.get(field, 0) for key, value in observations.items() if key.startswith(prefix))
             for field in fields}
@@ -359,8 +381,9 @@ def main():
         for selector in measure["tests"]:
             if args.quick and selector["slow"]:
                 continue
-            key = (selector["package"], selector["target"], selector["kind"])
-            wanted.setdefault(key, set()).add(selector["filter"])
+            # libtest filters are substrings, so a module's prefix may also run tests of a
+            # module whose name ends with it; selected() keeps only this module's.
+            wanted.setdefault(executable_key(selector), set()).add(module_prefix(selector) + selector["filter"])
 
     with tempfile.TemporaryDirectory(prefix="acceptance-observations-") as scratch:
         env = dict(os.environ, INV_ACCEPTANCE_OBSERVATIONS=scratch)
@@ -403,7 +426,7 @@ def main():
         results = []
         problems = []
         for selector in measure["tests"]:
-            key = (selector["package"], selector["target"], selector["kind"])
+            key = executable_key(selector)
             label = f"{selector['package']}/{selector['target']}"
             if args.quick and selector["slow"]:
                 results.append({"test": label, "filter": selector["filter"], "outcome": "skipped",
@@ -415,7 +438,7 @@ def main():
                 results.append({"test": label, "filter": selector["filter"], "outcome": "missing",
                                 "origin": selector["origin"], "why": selector["why"]})
                 continue
-            matched = {name: outcome for name, outcome in run["outcomes"].items() if selector["filter"] in name}
+            matched = selected(selector, run["outcomes"])
             if not matched:
                 problems.append(f"{label}: no test matches {selector['filter']!r}")
                 results.append({"test": label, "filter": selector["filter"], "outcome": "missing",

@@ -34,8 +34,7 @@ use std::{
 
 use serde_json::{Value, json};
 
-#[path = "support/acceptance.rs"]
-mod acceptance;
+use crate::support::acceptance;
 
 const ACTOR: &str = "agent:drill";
 

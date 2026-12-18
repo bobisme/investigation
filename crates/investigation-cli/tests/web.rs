@@ -1288,8 +1288,7 @@ fn sigterm_stops_the_server() {
 // network to settle) never finishes. The tests drive the browser through
 // the DevTools protocol instead, over a minimal WebSocket client.
 
-#[path = "support/browser.rs"]
-mod browser;
+use crate::support::browser;
 use browser::{Browser, chromium};
 
 /// The page has laid out a screen, or said it could not.

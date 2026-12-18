@@ -13,8 +13,7 @@
 //! `repair index` rebuilds the disposable index from the journal, so the
 //! incrementally maintained index and a full rebuild agree.
 
-#[path = "support/choice.rs"]
-mod choice;
+use crate::support::choice;
 
 use choice::{Choice, hard_criterion, reference, run};
 use serde_json::{Value, json};

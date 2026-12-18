@@ -71,8 +71,7 @@ use investigation_render::{
 use investigation_store::{Store, Workspace, journal::hash_bytes};
 use serde_json::{Value, json};
 
-#[path = "support/fixtures.rs"]
-mod fixtures;
+use crate::support::fixtures;
 
 const ACTOR: &str = "agent:leak-suite";
 const REVIEWER: &str = "human:leak-reviewer";

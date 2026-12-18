@@ -21,10 +21,8 @@ use investigation_render::export::{
 use investigation_store::{Store, Workspace, journal::hash_bytes};
 use serde_json::{Value, json};
 
-#[path = "support/fixtures.rs"]
-mod fixtures;
-#[path = "support/restore.rs"]
-mod restore;
+use crate::support::fixtures;
+use crate::support::restore;
 
 use fixtures::SCENARIOS;
 use restore::{archive, check, files, marker, replayed, run};

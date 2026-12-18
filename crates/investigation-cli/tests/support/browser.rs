@@ -11,7 +11,7 @@ use std::{
 
 /// A Chromium to drive: `INVESTIGATION_TEST_CHROME`, or Playwright's
 /// download under the home folder. `None` skips the browser tests.
-pub(super) fn chromium() -> Option<PathBuf> {
+pub(crate) fn chromium() -> Option<PathBuf> {
     if let Some(path) = std::env::var_os("INVESTIGATION_TEST_CHROME") {
         return Some(PathBuf::from(path));
     }
@@ -30,14 +30,14 @@ pub(super) fn chromium() -> Option<PathBuf> {
 }
 
 /// One headless Chromium and a DevTools connection to its page.
-pub(super) struct Browser {
+pub(crate) struct Browser {
     child: Child,
     socket: TcpStream,
     next_id: u64,
 }
 
 impl Browser {
-    pub(super) fn launch(chrome: &Path, profile: &Path, width: u32, height: u32) -> Self {
+    pub(crate) fn launch(chrome: &Path, profile: &Path, width: u32, height: u32) -> Self {
         fs::create_dir_all(profile).unwrap();
         let child = Command::new(chrome)
             .args([
@@ -178,7 +178,7 @@ impl Browser {
     }
 
     /// The value of a page expression; promises are awaited.
-    pub(super) fn eval(&mut self, expression: &str) -> Value {
+    pub(crate) fn eval(&mut self, expression: &str) -> Value {
         let result = self.call(
             "Runtime.evaluate",
             serde_json::json!({"expression": expression, "returnByValue": true, "awaitPromise": true}),
@@ -191,7 +191,7 @@ impl Browser {
     }
 
     /// Wait until a page expression is true.
-    pub(super) fn wait(&mut self, expression: &str, timeout: Duration) -> bool {
+    pub(crate) fn wait(&mut self, expression: &str, timeout: Duration) -> bool {
         let deadline = Instant::now() + timeout;
         while Instant::now() < deadline {
             if self.eval(&format!("!!({expression})")) == Value::Bool(true) {
@@ -202,7 +202,7 @@ impl Browser {
         false
     }
 
-    pub(super) fn open(&mut self, url: &str) {
+    pub(crate) fn open(&mut self, url: &str) {
         self.call("Page.navigate", serde_json::json!({"url": url}));
     }
 }

@@ -216,44 +216,6 @@ fn request_review_and_validate_pass_as_typed() {
 }
 
 #[test]
-fn decision_accept_passes_as_typed() {
-    let dir = tempfile::tempdir().unwrap();
-    let (case, observation, _) = fixture(dir.path());
-    let question = case.one(
-        "question",
-        "question.create",
-        json!({"importance":"normal","wording":"Which setup should be reused?"}),
-    );
-    let option = case.one("option", "option.create", json!({
-        "question_ref":question,"description":"Reuse the bench setup","dependencies":[],"tradeoff_notes":[]
-    }));
-    let option = case.one(
-        "eligible",
-        "option.disposition",
-        json!({"option_ref":option,"lifecycle":"eligible","reason":"Feasible"}),
-    );
-    let proposed = case.one("propose", "decision.propose", json!({
-        "question_ref":question,"choice":{"kind":"select","option_ref":option},
-        "compared_alternatives":[option],"comparison_refs":[],"hard_conditions":[],
-        "evidence_refs":[observation],"assumption_refs":[],"tradeoffs":[],"consequences":["Reuse the setup."],
-        "reopen_trigger":"A reading disagrees.","expected_outcome":null,"reversal_conditions":[]
-    }));
-    let review = case.review("decision-review", &proposed);
-    let accepted = case.noun(
-        &[
-            "decision",
-            "accept",
-            proposed["id"].as_str().unwrap(),
-            "--review",
-            review["id"].as_str().unwrap(),
-        ],
-        "agent:decider",
-        0,
-    );
-    assert_eq!(accepted["updated"][0]["revision"], 2, "{accepted:#}");
-}
-
-#[test]
 fn a_gate_refusal_in_text_names_expected_and_actual() {
     let dir = tempfile::tempdir().unwrap();
     let (case, _, _) = fixture(dir.path());

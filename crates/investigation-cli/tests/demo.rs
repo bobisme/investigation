@@ -16,8 +16,7 @@ use std::{collections::BTreeMap, fs, path::Path};
 
 use serde_json::Value;
 
-#[path = "support/tutorial.rs"]
-mod tutorial;
+use crate::support::tutorial;
 
 use tutorial::{files, repository, run};
 

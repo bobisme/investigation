@@ -41,13 +41,11 @@ use investigation_core::{
 use investigation_store::journal::hash_bytes;
 use serde_json::{Value, json};
 
-#[path = "support/fixtures.rs"]
-mod fixtures;
+use crate::support::fixtures;
 #[allow(dead_code)]
 #[path = "../src/demo/replay.rs"]
 mod replay;
-#[path = "support/restore.rs"]
-mod restore;
+use crate::support::restore;
 
 use fixtures::SCENARIOS;
 use restore::{archive, json_output, replayed, run, run_with};

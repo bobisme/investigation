@@ -22,10 +22,8 @@ use std::{
 use investigation_store::test_pause::{PAUSE_COMMIT, PAUSE_READY};
 use serde_json::{Value, json};
 
-#[path = "support/choice.rs"]
-mod choice;
-#[path = "support/pause.rs"]
-mod pause;
+use crate::support::choice;
+use crate::support::pause;
 
 use choice::{ACTOR, Choice, REVIEWER, command, envelope, hard_criterion, reference, run};
 

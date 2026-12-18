@@ -17,8 +17,7 @@ use std::{
 use investigation_core::authored_text::quote;
 use serde_json::{Value, json};
 
-#[path = "support/fixtures.rs"]
-mod fixtures;
+use crate::support::fixtures;
 
 const ACTOR: &str = "agent:brief-text-test";
 const GOLDEN: &str = "fixtures/development/brief-show-json.json";

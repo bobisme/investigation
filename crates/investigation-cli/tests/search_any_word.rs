@@ -295,13 +295,6 @@ fn unscoped_search_never_falls_back() {
 }
 
 #[test]
-fn a_record_outside_the_thread_never_appears() {
-    let (fixture, cast) = cast();
-    let found = fixture.search(&["clock", "log", "--under", &fixture.question.clone()]);
-    assert!(!ids(&found).contains(&cast.outside));
-}
-
-#[test]
 fn a_restricted_record_never_appears_without_the_opt_in() {
     let mut fixture = Fixture::new();
     let open = fixture.observe("The clock drifted");

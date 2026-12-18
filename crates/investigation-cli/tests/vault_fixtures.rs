@@ -46,14 +46,12 @@ use investigation_store::Store;
 use pulldown_cmark::{CodeBlockKind, Event, LinkType, Parser, Tag};
 use serde_json::{Value, json};
 
-#[path = "../../investigation-render/tests/support/vault.rs"]
-mod vault;
+use crate::support::vault;
 
 #[path = "../../investigation-render/tests/support/human.rs"]
 mod human;
 
-#[path = "support/fixtures.rs"]
-mod fixtures;
+use crate::support::fixtures;
 
 use fixtures::SCENARIOS;
 

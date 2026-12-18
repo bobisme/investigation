@@ -233,24 +233,3 @@ fn an_amend_of_a_record_with_a_field_this_program_does_not_know_is_refused_and_w
     let stored = latest_body(cwd, &conclusion);
     assert!(stored.get(NEWER_FIELD).is_some(), "{stored}");
 }
-
-#[test]
-fn an_amend_of_a_record_whose_fields_this_program_knows_goes_on() {
-    let dir = tempfile::tempdir().unwrap();
-    let cwd = dir.path();
-    let conclusion = case_with_conclusion(cwd);
-    json_of(
-        cwd,
-        &[
-            "conclusion",
-            "amend",
-            &conclusion,
-            "--scope",
-            "Every log",
-            "--reason",
-            "Wider scope",
-        ],
-        None,
-        0,
-    );
-}

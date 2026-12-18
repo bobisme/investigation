@@ -6,8 +6,7 @@
 //! measured threshold and cites the observation. The accept gate then finds
 //! the criterion measured, with no `--hard-condition`.
 
-#[path = "support/choice.rs"]
-mod choice;
+use crate::support::choice;
 
 use std::fs;
 

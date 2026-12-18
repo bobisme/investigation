@@ -22,8 +22,7 @@ use investigation_render::export::{
 use investigation_store::{Store, Workspace, journal::hash_bytes};
 use serde_json::{Value, json};
 
-#[path = "support/fixtures.rs"]
-mod fixtures;
+use crate::support::fixtures;
 
 use fixtures::SCENARIOS;
 

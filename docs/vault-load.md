@@ -7,7 +7,7 @@ A long-lived workspace has one Markdown note per record, so it can reach tens of
 ```bash
 TMPDIR=/var/tmp just load-test /var/tmp/vault-load --samples 5   # about 50,000 notes; hours; several GiB
 TMPDIR=/var/tmp just load-test /var/tmp/vault-load-10k --cases 130 --samples 1   # about 10,000 notes
-TMPDIR=/var/tmp cargo test -p investigation-cli --test vault_load_smoke -- --ignored   # 2 cases, 30 s, checks the harness
+TMPDIR=/var/tmp cargo test -p investigation-cli --test cli vault_load_smoke:: -- --ignored   # 2 cases, 30 s, checks the harness
 ```
 
 The directory must be absent or empty and is left in place for you to inspect and remove. `just check` does not run any of this. The report is `target/bench/load-report.json` (`--out` changes it). Peak memory needs GNU `time` at `/usr/bin/time`.

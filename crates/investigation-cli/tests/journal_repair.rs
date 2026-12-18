@@ -18,8 +18,7 @@ use std::{
 use investigation_render::export::archive::ArchiveIndex;
 use serde_json::Value;
 
-#[path = "support/fixtures.rs"]
-mod fixtures;
+use crate::support::fixtures;
 
 const ACTOR: &str = "agent:journal-repair";
 

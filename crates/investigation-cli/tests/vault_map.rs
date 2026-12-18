@@ -29,11 +29,9 @@ use investigation_render::{
 };
 use serde_json::Value;
 
-#[path = "../../investigation-render/tests/support/vault.rs"]
-mod vault;
+use crate::support::vault;
 
-#[path = "support/fixtures.rs"]
-mod fixtures;
+use crate::support::fixtures;
 
 /// Scenarios whose workspaces record a supported viewer release.
 const WITH_VIEWER: [&str; 2] = ["scenario-a", "scenario-c"];

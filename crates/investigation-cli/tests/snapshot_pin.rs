@@ -23,8 +23,7 @@ use std::{
 
 use serde_json::{Value, json};
 
-#[path = "support/fixtures.rs"]
-mod fixtures;
+use crate::support::fixtures;
 
 /// A Conclusion of the Scenario A case, cited by Observations of an
 /// Artifact.

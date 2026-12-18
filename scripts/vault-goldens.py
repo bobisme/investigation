@@ -124,8 +124,8 @@ def rebuild_workspaces(binary, scratch, scenarios):
             cwd=ROOT, check=True, stdout=subprocess.DEVNULL,
         ),
         "scenario-d": lambda: subprocess.run(
-            ["cargo", "test", "--locked", "--quiet", "-p", "investigation-cli", "--test", "scenario_d",
-             "scenario_d_baseline_conditional_conclusion_from_sources_alone", "--", "--exact"],
+            ["cargo", "test", "--locked", "--quiet", "-p", "investigation-cli", "--test", "cli",
+             "scenario_d::scenario_d_baseline_conditional_conclusion_from_sources_alone", "--", "--exact"],
             cwd=ROOT, check=True, stdout=subprocess.DEVNULL,
             env={**os.environ, "INVESTIGATION_KEEP_SCENARIO_D": str(proofs / "scenario-d")},
         ),

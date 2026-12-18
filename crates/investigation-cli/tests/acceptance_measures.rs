@@ -28,10 +28,8 @@ use std::{
 
 use serde_json::{Value, json};
 
-#[path = "support/acceptance.rs"]
-mod acceptance;
-#[path = "support/fixtures.rs"]
-mod fixtures;
+use crate::support::acceptance;
+use crate::support::fixtures;
 
 const ACTOR: &str = "agent:acceptance";
 const DEFAULT_SEED: u64 = 0x2026_1124_5eed;
