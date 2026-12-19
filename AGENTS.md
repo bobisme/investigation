@@ -14,7 +14,8 @@ Eval diagnoses and other real investigations in this repository are run in `inve
 - **Set `TMPDIR=/dev/shm` for test runs** if `/tmp` is short of space: the release-trial tests copy a ~200 MB binary per trial and fail on a full `/tmp`.
 - A new workspace starts with an empty `target/`: the first build takes 1-2 minutes. Later edits rebuild in 1-20 s (an edit to `investigation-core` is the slowest, since every crate depends on it).
 
-<!-- edict:managed-start -->## Edict Workflow
+<!-- edict:managed-start -->
+## Edict Workflow
 
 Tools teach their own commands: bones `bn tldr` · maw `maw tldr` (`maw --help`) · edict `edict protocol --help`. Some tool docs are out of date: where a tool's quick start differs from the Rules below, the Rules win. Identity: `$AGENT`, set by the launcher; manual sessions use `<project>-dev`.
 
