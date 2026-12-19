@@ -89,6 +89,9 @@ struct Derived {
     pareto_inputs: Memo<Id, Arc<Result<ParetoInputs, Failure>>>,
     /// The Pareto table of each (case, question) asked for.
     pareto: Memo<(Id, Id), Result<Vec<ParetoOption>, Failure>>,
+    /// The revisers of each revised Observation, per case: a read that
+    /// projects every Observation asks for each one's revisers (bn-73j5).
+    revisers: Memo<Id, Arc<BTreeMap<Id, Vec<crate::observation_revision::Reviser>>>>,
 }
 
 /// Values computed on first request, one per key. The lock is held only to
@@ -324,6 +327,16 @@ impl State {
                 Arc::new(crate::classification::ClassificationChanges::index(self))
             }),
         )
+    }
+
+    /// The revisers of each revised Observation of `case`, built on first use.
+    pub(crate) fn case_revisers(
+        &self,
+        case: Id,
+    ) -> Arc<BTreeMap<Id, Vec<crate::observation_revision::Reviser>>> {
+        self.derived.revisers.get_or_insert_with(case, || {
+            Arc::new(crate::observation_revision::reviser_map(self, case))
+        })
     }
 
     /// The acquisition sharing index of this snapshot, built on first use.

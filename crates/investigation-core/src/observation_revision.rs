@@ -106,8 +106,10 @@ pub fn reviser_map(state: &State, case: Id) -> BTreeMap<Id, Vec<Reviser>> {
 
 /// The revisers of one Observation, in the order they were accepted.
 pub fn revisers(state: &State, case: Id, observation: Id) -> Vec<Reviser> {
-    reviser_map(state, case)
-        .remove(&observation)
+    state
+        .case_revisers(case)
+        .get(&observation)
+        .cloned()
         .unwrap_or_default()
 }
 
@@ -130,7 +132,7 @@ fn unrevised(
     cited: &BTreeSet<Id>,
     named: &dyn Fn(&Reviser) -> bool,
 ) -> Vec<(Id, Vec<Reviser>)> {
-    let map = reviser_map(state, case);
+    let map = state.case_revisers(case);
     cited
         .iter()
         .filter(|id| id.kind() == Kind::Observation)
