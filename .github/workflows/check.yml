@@ -49,6 +49,29 @@ jobs:
           rustup toolchain install 1.100.0 --profile minimal
           cargo +1.100.0 check --locked --workspace --all-targets --all-features
 
+  milestone-b:
+    # The proof runs every test executable and scenario from a clean export
+    # with only python3 and openssl on PATH; nothing ran it for weeks and it
+    # failed unnoticed (bn-2m65). Without bubblewrap it reports "not isolated".
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: cargo build --locked -p investigation-cli
+      - name: Prove Milestone B
+        run: python3 scripts/prove_milestone_b.py target/debug/investigation --output "$RUNNER_TEMP/milestone-b.json"
+      - name: Show the failed steps
+        if: failure()
+        run: |
+          python3 - "$RUNNER_TEMP/milestone-b.json" <<'PY'
+          import json, sys
+          report = json.load(open(sys.argv[1]))
+          for step in report.get("steps", []):
+              if not step["ok"]:
+                  print("::error::" + step["name"])
+                  print(step.get("error", ""))
+          print("failures:", report.get("test_suite", {}).get("failures"))
+          PY
+
   offline:
     runs-on: ubuntu-24.04
     steps:
