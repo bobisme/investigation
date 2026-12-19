@@ -1,5 +1,7 @@
 # ADR 0035 – The agent writes the final report, the tool checks it against the case, and the full case ships beside it
 
+[ADR 0042](0042-report-evidence-at-the-cited-revision.md) extends this decision with revision-aware reading and a compatibility matrix. Its proposed additional syntax is gated on the Flint comparison.
+
 Accepted with bn-1coz, 2026-12-03, by the lead under the owner's delegation. Changes plan §15.4 for the report a person reads first, and changes the role of ADR 0028's `case-report`. Keeps §16.1 and §16.3. [Samples](0035-samples/) · [Account](../../crates/investigation-view/src/account.rs) · [Thread index](../../crates/investigation-core/src/thread.rs) · [Citation rules today](../../scripts/grade-finish-report.py)
 
 **Problem.** The owner asked for help so that an agent can prepare a final report in which "the evidence pointing to that conclusion must be clear". We read plan §15.4 ("reports render deterministically, no model call") as applying to that report. The report track (bn-2ebe) therefore built a renderer. ADR 0028 gave it an answer-first layout. At `case-report.v22`, the pkg-cost dogfood report (`case-2tz`, bn-3udq) is 245 lines, and its answer starts at line 9. The owner read it:
