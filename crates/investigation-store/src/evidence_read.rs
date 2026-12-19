@@ -89,7 +89,7 @@ pub fn recorded_text_derivative<'a>(state: &'a State, original: &Record) -> Opti
 }
 
 /// Whether a selector reads decoded text rather than bytes.
-fn reads_text(selector: &SelectorKind) -> bool {
+pub(super) fn reads_text(selector: &SelectorKind) -> bool {
     matches!(
         selector,
         SelectorKind::TextLines { .. } | SelectorKind::TextQuote { .. }

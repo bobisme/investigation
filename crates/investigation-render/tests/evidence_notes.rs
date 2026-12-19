@@ -11,12 +11,17 @@
 use std::{fs, path::Path};
 
 use investigation_core::{
+    command::RevisionRef,
+    evidence::MeasurementValidity,
     identity::{Id, Kind},
     wire::Receipt,
 };
 use investigation_render::{
     Action, Audience, CaseRenderer, PlanBuilder, Refusal, RenderError, RenderPlan, RenderReport,
-    VaultRenderer, VerifiedSnapshot, ViewPolicy, layout, render, render_vault,
+    VaultRenderer, VerifiedSnapshot, ViewPolicy,
+    citation::{BytesState, EvidenceError, EvidenceResolver, Style, unique_source},
+    export::{ExportSnapshot, Pin, kind, plan_export},
+    layout, render, render_vault,
 };
 use investigation_store::{Store, Workspace, store::ingest::IngestReceipt};
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag};
@@ -263,6 +268,242 @@ fn fixture() -> Fixture {
 fn plan(fixture: &mut Fixture, audience: Audience) -> RenderPlan {
     let snapshot = VerifiedSnapshot::read(&mut fixture.store).unwrap();
     render(&snapshot, &ViewPolicy::for_audience(audience)).unwrap()
+}
+
+fn case_report(snapshot: &ExportSnapshot, audience: Audience) -> String {
+    let plan = plan_export(kind("case-report").unwrap(), snapshot, audience).unwrap();
+    String::from_utf8(
+        plan.files()
+            .entry("case-report.md")
+            .unwrap()
+            .content()
+            .to_vec(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn report_evidence_is_bound_to_the_requested_revision() {
+    let mut f = fixture();
+    let root = f._directory.path().join("workspace");
+    let file = ingest(
+        &mut f.store,
+        &manifest(
+            &root,
+            "metrics",
+            f.case,
+            "μs: 134\r\nμs: 127\r\n",
+            "internal",
+        ),
+    );
+    let item = &file.items[0];
+    // On the original, only the corrected selector needs the text
+    // derivative. The earlier Whole selector must not choose its mode.
+    let artifact = item.artifact_id;
+    let id = submit(
+        &mut f.store,
+        "baseline",
+        Some(f.case),
+        "observation.add",
+        json!({
+            "value":{"kind":"text", "statement":"Before"},
+            "basis":{"kind":"source", "artifact_ref":{"id":artifact,"revision":1},
+                "selector":{"schema_version":"inv.selector.v1","artifact_digest":item.digest,
+                    "selector":{"type":"whole"}},"text_quote":{"exact":"μs: 134"}},
+            "validity":"valid","quality":[],"limitations":["One host"],
+            "evidence_kind":"observational","variables_changed":[]
+        }),
+    )
+    .created[0]
+        .id;
+    let old = RevisionRef { id, revision: 1 };
+    let new = RevisionRef { id, revision: 2 };
+    let sequence = f.store.case(f.case).unwrap().snapshot.sequence;
+    submit(
+        &mut f.store,
+        "correct",
+        Some(f.case),
+        "observation.correct",
+        json!({
+            "observation_ref":old, "revision_reason":"The second line measures the candidate.",
+            "value":{"kind":"text","statement":"An invalid comparison"},
+            "basis":{"kind":"source","artifact_ref":{"id":artifact,"revision":1},
+                "selector":lines(&json!(item.digest),2,2),"text_quote":{"exact":"μs: 127"}},
+            "quality":[],"limitations":["One host"],"validity":"invalid",
+            "evidence_kind":"observational","variables_changed":[]
+        }),
+    );
+    let snapshot = ExportSnapshot::read(&mut f.store, f.case, &Pin::default()).unwrap();
+    let resolver = EvidenceResolver::new(&snapshot, Audience::Internal);
+    let first = resolver.resolve(old).unwrap();
+    let second = resolver.resolve(new).unwrap();
+    assert_eq!(first.passages[0].quote.as_deref(), Some("μs: 134"));
+    assert!(first.newer_revision);
+    assert_eq!(second.validity, MeasurementValidity::Invalid);
+    assert_eq!(second.limits, ["One host"]);
+    assert_eq!(second.passages[0].quote.as_deref(), Some("μs: 127"));
+    assert_eq!(
+        second.read_args(0).unwrap(),
+        ["source", "read", &artifact.to_string(), "--lines", "2"]
+    );
+    let wire = json!(second);
+    assert_eq!(wire["observation"], json!(new));
+    assert_eq!(wire["digest"], json!(item.digest));
+    assert_eq!(wire["passages"][0]["lines"]["start"], 2);
+    assert!(
+        second.passages[0]
+            .cite(Style::Text)
+            .contains("line 2 (quote verified)")
+    );
+    assert_eq!(resolver.resolve(old).unwrap(), first);
+    let pinned = ExportSnapshot::read(
+        &mut f.store,
+        f.case,
+        &Pin {
+            sequence: Some(sequence),
+            head_hash: None,
+        },
+    )
+    .unwrap();
+    let resolver = EvidenceResolver::new(&pinned, Audience::Internal);
+    assert_eq!(resolver.resolve(new), Err(EvidenceError::Unknown));
+    assert_eq!(resolver.resolve(old).unwrap().passages, first.passages);
+
+    // Today's classification applies even to the earlier pinned head.
+    submit(
+        &mut f.store,
+        "raise",
+        Some(f.case),
+        "classification.raise",
+        json!({
+            "subject_ref":new,"level":"restricted","reason":"Confidential run"
+        }),
+    );
+    let pinned = ExportSnapshot::read(
+        &mut f.store,
+        f.case,
+        &Pin {
+            sequence: Some(sequence),
+            head_hash: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        EvidenceResolver::new(&pinned, Audience::Internal).resolve(old),
+        Err(EvidenceError::Withheld)
+    );
+}
+
+#[test]
+fn report_evidence_never_guesses_a_source_or_releases_unreadable_quotes() {
+    let sources = [
+        ("src-a", "run.txt".to_owned()),
+        ("src-b", "run.txt".to_owned()),
+    ];
+    assert_eq!(
+        unique_source(&sources, "run.txt"),
+        Err(EvidenceError::Ambiguous)
+    );
+    assert_eq!(
+        unique_source(&sources, "other"),
+        Err(EvidenceError::Unknown)
+    );
+    let mut f = fixture();
+    let secret = RevisionRef {
+        id: f.secret_quote,
+        revision: 1,
+    };
+    let snapshot = ExportSnapshot::read(&mut f.store, f.case, &Pin::default()).unwrap();
+    let internal = EvidenceResolver::new(&snapshot, Audience::Internal);
+    assert_eq!(internal.resolve(secret), Err(EvidenceError::Withheld));
+    assert!(!case_report(&snapshot, Audience::Internal).contains(SECRET));
+    let full = ExportSnapshot::read_for_audience(
+        &mut f.store,
+        f.case,
+        &Pin::default(),
+        Audience::Restricted,
+    )
+    .unwrap();
+    let restricted = EvidenceResolver::new(&full, Audience::Restricted)
+        .resolve(secret)
+        .unwrap();
+    assert_eq!(restricted.source.id, f.secret_source);
+    assert_eq!(restricted.passages[0].quote.as_deref(), Some(SECRET));
+    assert_eq!(restricted.read_args(0), None);
+    let report = case_report(&full, Audience::Restricted);
+    assert!(
+        report.contains(SECRET) && report.contains("plan.txt` line 1"),
+        "{report}"
+    );
+    assert!(!case_report(&full, Audience::Internal).contains(SECRET));
+    let root = f._directory.path().join("workspace");
+    let file = ingest(
+        &mut f.store,
+        &manifest(&root, "internal", f.case, "retained text\n", "internal"),
+    );
+    let item = &file.items[0];
+    let artifact = item.derivative_id.unwrap();
+    let id = observe(
+        &mut f.store,
+        "text",
+        f.case,
+        artifact,
+        &json!(item.digest),
+        (1, 1),
+        "retained text",
+    );
+    let pin = RevisionRef { id, revision: 1 };
+    let present = ExportSnapshot::read(&mut f.store, f.case, &Pin::default()).unwrap();
+    assert!(case_report(&present, Audience::Internal).contains("retained text"));
+    let digest = item.digest.to_string();
+    let hex = digest.strip_prefix("sha256:").unwrap();
+    let blob = f
+        ._directory
+        .path()
+        .join("workspace/state/blobs/sha256")
+        .join(&hex[..2])
+        .join(hex);
+    fs::rename(&blob, blob.with_extension("missing")).unwrap();
+    let snapshot = ExportSnapshot::read(&mut f.store, f.case, &Pin::default()).unwrap();
+    let result = EvidenceResolver::new(&snapshot, Audience::Internal)
+        .resolve(pin)
+        .unwrap();
+    assert_eq!(
+        result.passages[0].bytes_state,
+        Some(BytesState::Unavailable)
+    );
+    assert!(result.passages[0].read_args().is_none());
+    assert!(!json!(result).to_string().contains("retained text"));
+    assert!(!case_report(&snapshot, Audience::Internal).contains("retained text"));
+    fs::rename(blob.with_extension("missing"), &blob).unwrap();
+    submit(
+        &mut f.store,
+        "withdraw-text",
+        Some(f.case),
+        "artifact.withdraw",
+        json!({
+            "artifact_ref":{"id":artifact, "revision":1}, "reason":"collection_error",
+            "scope":{"extent":"entire"}, "rationale":"Wrong cohort.", "evidence_refs":[]
+        }),
+    );
+    let earlier = ExportSnapshot::read(
+        &mut f.store,
+        f.case,
+        &Pin {
+            sequence: Some(snapshot.case().head().sequence),
+            head_hash: None,
+        },
+    )
+    .unwrap();
+    let result = EvidenceResolver::new(&earlier, Audience::Internal)
+        .resolve(pin)
+        .unwrap();
+    assert_eq!(result.passages[0].bytes_state, Some(BytesState::Withdrawn));
+    assert!(result.passages[0].read_args().is_none());
+    assert!(!json!(result).to_string().contains("retained text"));
+    assert!(!case_report(&earlier, Audience::Internal).contains("retained text"));
+    let current = ExportSnapshot::read(&mut f.store, f.case, &Pin::default()).unwrap();
+    assert!(!case_report(&current, Audience::Internal).contains("retained text"));
 }
 
 fn path(case: Id, id: Id) -> String {

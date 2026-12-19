@@ -378,6 +378,8 @@ pub struct ExportInput<'a> {
     /// working-vault policy; ask [`Self::includes`] before showing content.
     pub notes: &'a NoteContext<'a>,
     pub inclusion: &'a Inclusion<'a>,
+    /// Revision-bound report facts under the same disclosure policy.
+    pub evidence: &'a crate::citation::EvidenceResolver<'a>,
     /// Retained bytes the caller read and checked against their digests
     /// before planning; empty unless given to [`plan_export_with`]. Copy
     /// bytes only of records [`Self::includes`] admits.
@@ -418,30 +420,11 @@ impl ExportInput<'_> {
     /// the cited Artifact is. A remapped export rewrites the IDs it holds
     /// with every other ID.
     pub fn citations(&self, observation: &Record) -> Vec<crate::citation::Citation> {
-        if !self.includes(observation) {
+        let Ok(evidence) = self.evidence.resolve(observation.reference()) else {
             return Vec::new();
-        }
-        let state = self.case.state();
-        let shown = |id: Option<&str>| {
-            id.and_then(|id| id.parse::<Id>().ok())
-                .and_then(|id| state.current(id))
-                .is_some_and(|record| self.includes(record))
         };
-        let mut citations = self
-            .citations
-            .get(&observation.header.id)
-            .cloned()
-            .unwrap_or_default();
+        let mut citations = evidence.passages;
         for citation in &mut citations {
-            if !shown(citation.source.as_ref().map(|source| source.id.as_str())) {
-                citation.source = None;
-            }
-            if !shown(citation.artifact.as_deref()) {
-                citation.artifact = None;
-                citation.lines = None;
-                citation.bytes = None;
-                citation.lines_unavailable = None;
-            }
             // Reports print no command; `source read` is not an export's to offer.
             citation.read_id = None;
         }
@@ -866,7 +849,8 @@ pub fn plan_export_remap(
     let case = snapshot.case();
     let generation = Generation::new(renderer.version(), pinned, &policy);
     let notes = NoteContext::new(case, &policy, &generation);
-    let inclusion = Inclusion::new(case.state(), snapshot.today(), audience);
+    let evidence = crate::citation::EvidenceResolver::new(snapshot, audience);
+    let inclusion = &evidence.inclusion;
     let mode = IdentifierMode::for_audience(audience, remap_ids);
     let mut remapper = identifiers::Remapper::new(kind, case, audience, mode)?;
     let identity = remapper.identity();
@@ -880,7 +864,8 @@ pub fn plan_export_remap(
         audience,
         case,
         notes: &notes,
-        inclusion: &inclusion,
+        inclusion,
+        evidence: &evidence,
         retained,
         identity: &identity,
         long_citations: snapshot.long_citations(),

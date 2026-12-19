@@ -50,7 +50,10 @@ use investigation_core::{
     unequal_discount,
     wire::{Digest, ErrorCode, Failure},
 };
-use investigation_render::export::{ExportSnapshot, Pin};
+use investigation_render::{
+    citation::{EvidenceResolver, unique_source},
+    export::{ExportSnapshot, Pin},
+};
 use investigation_store::{Store, journal::hash_bytes};
 use investigation_view::account::{self, ConclusionAccount, Explanation};
 use serde_json::{Value, json};
@@ -217,22 +220,6 @@ struct Passage {
     artifact: Option<String>,
     start: u64,
     end: u64,
-}
-
-/// A short name can suggest a repair, never verify a citation. Ingest
-/// keeps an author's title in the display name as "TITLE / PATH". Prefer
-/// an exact name and don't guess between sources with the same name.
-fn repair_source<'a>(sources: &'a [(&str, String)], file: &str) -> Option<(&'a str, &'a str)> {
-    let exact = sources.iter().any(|(_, name)| name == file);
-    let mut candidates = sources.iter().filter(|(_, name)| {
-        if exact {
-            name == file
-        } else {
-            name.split_once(" / ").is_some_and(|(_, path)| path == file)
-        }
-    });
-    let (id, name) = candidates.next()?;
-    candidates.next().is_none().then_some((id, name))
 }
 
 /// Info strings of a fence that holds plain text, as a quote does.
@@ -1304,6 +1291,14 @@ pub(crate) fn evaluate(
     let head = snapshot.case().head().clone();
     let classifier = Classifier::new(snapshot.today().unwrap_or(state));
     let policy = strict_policy(audience);
+    let resolver = EvidenceResolver::new(&snapshot, audience);
+    let passages_by_id: BTreeMap<_, _> = state
+        .records_of_kind(Kind::Observation)
+        .filter_map(|record| {
+            let evidence = resolver.resolve(record.reference()).ok()?;
+            Some((record.header.id, evidence.passages))
+        })
+        .collect();
     // The names a line citation may give without backticks: the sources
     // the case's observations quote.
     let source_names: Vec<String> = snapshot
@@ -1469,8 +1464,7 @@ the block as it is, and delete the block."
     let mut quotes_checked = 0;
     let mut quotes_ok = 0;
     // The lines of each passage an observation recorded, with its source.
-    let recorded: Vec<Passage> = snapshot
-        .citations()
+    let recorded: Vec<Passage> = passages_by_id
         .iter()
         .filter(|(id, _)| {
             state
@@ -1479,6 +1473,9 @@ the block as it is, and delete the block."
         })
         .flat_map(|(id, citations)| {
             citations.iter().filter_map(move |citation| {
+                if citation.bytes_state.is_some() {
+                    return None;
+                }
                 let span = citation.lines.as_ref()?;
                 let source = citation.source.as_ref()?;
                 Some(Passage {
@@ -1520,7 +1517,7 @@ the block as it is, and delete the block."
         .collect();
     let citation_fix = |cite: &LineCite, wrong_id: Option<&str>| {
         let (start, end) = cite.span();
-        let Some((source, name)) = repair_source(&sources, &cite.file) else {
+        let Ok((source, name)) = unique_source(&sources, &cite.file) else {
             let list = argv(&["source", "list"]);
             return (
                 format!(
@@ -1630,13 +1627,13 @@ the block as it is, and delete the block."
             });
             continue;
         }
-        let passages: Vec<_> = snapshot
-            .citations()
+        let passages: Vec<_> = passages_by_id
             .get(&observation.header.id)
             .map(|citations| citations.iter().collect())
             .unwrap_or_default();
         let located: Vec<_> = passages
             .iter()
+            .filter(|citation| citation.bytes_state.is_none())
             .filter_map(|citation| citation.lines.map(|span| (citation, span)))
             .collect();
         if located.is_empty() {

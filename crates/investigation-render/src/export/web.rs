@@ -584,6 +584,9 @@ fn read_in_bundle(
         Kind::Observation => {
             let mut links = Vec::new();
             for citation in input.citations(record) {
+                if citation.bytes_state.is_some() {
+                    continue;
+                }
                 let Some(artifact) = citation
                     .artifact
                     .as_deref()

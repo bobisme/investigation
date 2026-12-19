@@ -23,6 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use investigation_core::{
     authored_text::display_title,
     classification::{AudiencePolicy, Classifier, Field},
+    command::RevisionRef,
     evidence::{
         ArtifactBody, ObservationBasis, ObservationBody, SelectorKind, SourceBody, TextQuoteState,
     },
@@ -40,6 +41,9 @@ pub use investigation_view::citation::{
     BytesState, Citation, Selector, SourceName, Span, Style, source_name,
 };
 
+mod resolver;
+pub use resolver::{EvidenceError, EvidenceResolver, ResolvedEvidence, unique_source};
+
 /// Longest source name shown, in characters.
 const NAME_CHARS: usize = 160;
 
@@ -54,28 +58,71 @@ pub fn citations<F: DurableFs>(
     today: Option<&State>,
     observations: Option<&[Id]>,
 ) -> BTreeMap<Id, Vec<Citation>> {
-    let current = today.unwrap_or(state);
-    let classifier = Classifier::new(current);
-    let policy = AudiencePolicy::default();
     let wanted: Option<BTreeSet<Id>> = observations.map(|ids| ids.iter().copied().collect());
-    let bodies: Vec<(Id, ObservationBody)> = state
-        .records()
-        .filter(|record| record.header.id.kind() == Kind::Observation)
-        .filter(|record| {
-            wanted
-                .as_ref()
-                .is_none_or(|wanted| wanted.contains(&record.header.id))
-        })
+    let records = state.records_of_kind(Kind::Observation).filter(|record| {
+        wanted
+            .as_ref()
+            .is_none_or(|wanted| wanted.contains(&record.header.id))
+    });
+    gather(
+        store,
+        state,
+        today.unwrap_or(state),
+        AudiencePolicy::default(),
+        records,
+    )
+    .into_iter()
+    .map(|(reference, facts)| (reference.id, facts))
+    .collect()
+}
+
+/// Keep historical facts separate so ID-only consumers cannot accidentally
+/// replace a current observation with an older one (or vice versa).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub(crate) struct SnapshotCitations {
+    pub current: BTreeMap<Id, Vec<Citation>>,
+    pub earlier: BTreeMap<RevisionRef, Vec<Citation>>,
+}
+
+pub(crate) fn snapshot_citations<F: DurableFs>(
+    store: &Store<F>,
+    state: &State,
+    today: Option<&State>,
+    policy: AudiencePolicy,
+) -> SnapshotCitations {
+    let records = state
+        .records_of_kind(Kind::Observation)
+        .flat_map(|record| state.history(record.header.id));
+    let mut facts = SnapshotCitations::default();
+    for (pin, passages) in gather(store, state, today.unwrap_or(state), policy, records) {
+        if state.current(pin.id).is_some_and(|r| r.reference() == pin) {
+            facts.current.insert(pin.id, passages);
+        } else {
+            facts.earlier.insert(pin, passages);
+        }
+    }
+    facts
+}
+
+fn gather<'a, F: DurableFs>(
+    store: &Store<F>,
+    state: &State,
+    current: &State,
+    policy: AudiencePolicy,
+    records: impl Iterator<Item = &'a Record>,
+) -> BTreeMap<RevisionRef, Vec<Citation>> {
+    let classifier = Classifier::new(current);
+    let bodies: Vec<_> = records
         .filter(|record| record.body["basis"]["kind"] == "source")
         .filter_map(|record| {
             ObservationBody::from_stored(&record.body)
                 .ok()
-                .map(|body| (record.header.id, body))
+                .map(|body| (record.reference(), body))
         })
         .collect();
     // One span per quoted passage, keyed by the Observation and the
     // passage's place in `ObservationBasis::quotes` (ADR 0034).
-    let spans: Vec<((Id, usize), CitedSpan<'_>)> = bodies
+    let spans: Vec<((RevisionRef, usize), CitedSpan<'_>)> = bodies
         .iter()
         .filter_map(|(id, body)| match &body.basis {
             ObservationBasis::Source { artifact_ref, .. } => {
@@ -99,9 +146,9 @@ pub fn citations<F: DurableFs>(
     if spans.is_empty() {
         return BTreeMap::new();
     }
-    let mut located = store.cited_lines(state, current, &spans);
+    let mut located = store.cited_lines_for(state, current, &spans, policy);
     let shared = shared_names(state);
-    let mut out: BTreeMap<Id, Vec<Citation>> = BTreeMap::new();
+    let mut out: BTreeMap<RevisionRef, Vec<Citation>> = BTreeMap::new();
     for (key, span) in spans {
         let (id, _) = key;
         let quote = span

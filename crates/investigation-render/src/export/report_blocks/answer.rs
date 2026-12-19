@@ -866,16 +866,10 @@ impl<'a> Report<'_, 'a> {
         if !state.is_empty() {
             let _ = write!(line, " {state}");
         }
-        // Every passage's quote, the first then each further one (ADR 0034).
-        let quotes: Vec<String> = body
-            .basis
-            .quotes()
-            .into_iter()
-            .filter_map(|(_, text_quote)| text_quote.exact.clone())
-            .filter(|exact| !exact.is_empty())
-            .collect();
-        let quote = quotes.first().cloned();
-        match (&body.basis, quote) {
+        // Only resolved quotes can be emitted. Keep the original passage
+        // index even if an earlier passage has no disclosable excerpt.
+        let citations = self.input.citations(record);
+        match (&body.basis, citations.iter().any(|c| c.quote.is_some())) {
             (ObservationBasis::Assertion { assertion, .. }, _) => {
                 let _ = writeln!(
                     self.out,
@@ -883,24 +877,19 @@ impl<'a> Report<'_, 'a> {
                     sentence(&prose(assertion))
                 );
             }
-            (_, Some(_)) => {
+            (_, true) => {
                 if self.quoted.insert(record.header.id) {
                     // Each passage by its own cite, then its own quote: a
                     // second range is never folded into the first.
                     let cites = self.cites_at(record);
-                    let citations = self.input.citations(record);
-                    for (at, exact) in quotes.iter().enumerate() {
-                        let cite = cites.get(at).or(cites.first()).cloned().unwrap_or_default();
-                        if at == 0 {
-                            let _ = writeln!(self.out, "{line} {cite}:");
+                    for (at, (citation, cite)) in citations.iter().zip(&cites).enumerate() {
+                        let prefix = if at == 0 { &line } else { "And" };
+                        if let Some(exact) = &citation.quote {
+                            let _ = writeln!(self.out, "{prefix} {cite}:");
+                            self.quote(exact, citation.lines.map(|lines| lines.start), fit);
                         } else {
-                            let _ = writeln!(self.out, "And {cite}:");
+                            let _ = writeln!(self.out, "{prefix} {cite}.");
                         }
-                        let start = citations
-                            .get(at)
-                            .and_then(|citation| citation.lines)
-                            .map(|lines| lines.start);
-                        self.quote(exact, start, fit);
                     }
                 } else {
                     let _ = writeln!(
@@ -910,8 +899,13 @@ impl<'a> Report<'_, 'a> {
                     );
                 }
             }
-            (_, None) => {
-                let mut how = format!("{line} {}.", self.cited_at(record));
+            (_, false) => {
+                let mut how = format!("{line} {}", self.cited_at(record));
+                if citations.iter().any(|c| c.bytes_state.is_some()) {
+                    how.push_str(": excerpt withheld.");
+                } else {
+                    how.push('.');
+                }
                 if let Some(method) = body
                     .extraction_method
                     .as_deref()

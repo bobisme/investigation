@@ -19,7 +19,7 @@ use investigation_core::{
 
 use crate::selectors::{self, QuoteResult, Selection};
 
-use super::evidence_read::{MAX_SELECTOR_ARTIFACT_BYTES, text_reading};
+use super::evidence_read::{MAX_SELECTOR_ARTIFACT_BYTES, reads_text, text_reading};
 
 /// The longest line a citation names by line number. A quote on a longer
 /// line (one huge line of minified text, say) is cited by its byte range,
@@ -57,7 +57,7 @@ pub enum CitedLines {
 
 impl<F: DurableFs> Store<F> {
     /// Locate every citation in `spans`, keyed by the caller's key. Each
-    /// cited artifact is read and digest-checked once. `classification` is
+    /// cited artifact is read and digest-checked once per reading mode. `classification` is
     /// the state whose effective classification governs disclosure: bytes
     /// whose content it hides from the default audience are never opened.
     pub fn cited_lines<K: Ord + Copy>(
@@ -66,22 +66,39 @@ impl<F: DurableFs> Store<F> {
         classification: &State,
         spans: &[(K, CitedSpan<'_>)],
     ) -> BTreeMap<K, CitedLines> {
+        self.cited_lines_for(state, classification, spans, AudiencePolicy::default())
+    }
+
+    /// Use the requested export audience for location, independently of
+    /// whether the default CLI audience may later run a source read.
+    pub fn cited_lines_for<K: Ord + Copy>(
+        &self,
+        state: &State,
+        classification: &State,
+        spans: &[(K, CitedSpan<'_>)],
+        policy: AudiencePolicy,
+    ) -> BTreeMap<K, CitedLines> {
         let classifier = Classifier::new(classification);
-        let policy = AudiencePolicy::default();
-        let mut by_artifact: BTreeMap<RevisionRef, Vec<(K, CitedSpan<'_>)>> = BTreeMap::new();
+        // An original needs its decoded derivative only for a text selector.
+        // Never let a Whole/ByteRange sibling decide that for a text span,
+        // or a restricted derivative prevent an independent byte selection.
+        let mut by_artifact = BTreeMap::<_, Vec<_>>::new();
         let mut out = BTreeMap::new();
         for (key, span) in spans {
+            // A recorded but unverified quotation is still authored data.
+            // Check retention and integrity for it too, without promoting
+            // its recorded state or giving it a verified location.
             match needs_bytes(span) {
-                Ok(()) => by_artifact
-                    .entry(span.artifact)
-                    .or_default()
-                    .push((*key, *span)),
-                Err(lines) => {
+                Err(lines) if span.quote.exact.is_none() => {
                     out.insert(*key, lines);
                 }
+                _ => by_artifact
+                    .entry((span.artifact, reads_text(&span.selector.selector)))
+                    .or_default()
+                    .push((*key, *span)),
             }
         }
-        for (artifact, spans) in by_artifact {
+        for ((artifact, _), spans) in by_artifact {
             match self.cited_bytes(state, &classifier, &policy, artifact, spans[0].1.selector) {
                 Ok((bytes, derivative)) => {
                     let cited = Cited {
@@ -95,12 +112,24 @@ impl<F: DurableFs> Store<F> {
                         derivative: derivative.as_ref(),
                     };
                     for (key, span) in spans {
-                        out.insert(key, cited.locate(span));
+                        let lines = match needs_bytes(&span) {
+                            Ok(()) => cited.locate(span),
+                            Err(reason) => reason,
+                        };
+                        out.insert(key, lines);
                     }
                 }
                 Err(lines) => {
-                    for (key, _) in spans {
-                        out.insert(key, lines);
+                    for (key, span) in spans {
+                        out.insert(
+                            key,
+                            match lines {
+                                CitedLines::NotLocated(reason) if span.quote.exact.is_some() => {
+                                    CitedLines::BytesUnavailable(reason)
+                                }
+                                other => other,
+                            },
+                        );
                     }
                 }
             }

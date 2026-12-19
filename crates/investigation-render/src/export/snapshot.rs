@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use investigation_core::{
+    classification::AudiencePolicy,
     evidence::ArtifactBody,
     identity::Id,
     state::State,
@@ -12,8 +13,8 @@ use investigation_store::{Store, durable::DurableFs, store::evidence_read::MAX_E
 use serde_json::json;
 
 use crate::{
-    CaseSnapshot, VerifiedSnapshot,
-    citation::{Citation, citations},
+    Audience, CaseSnapshot, VerifiedSnapshot, ViewPolicy,
+    citation::{Citation, SnapshotCitations, snapshot_citations},
 };
 
 /// Which head to export: the current one, or an earlier verified one.
@@ -34,7 +35,7 @@ pub struct ExportSnapshot {
     latest: Snapshot,
     today: Option<State>,
     long_citations: BTreeMap<Id, Vec<(u64, u64)>>,
-    citations: BTreeMap<Id, Vec<Citation>>,
+    pub(crate) citations: SnapshotCitations,
 }
 
 impl ExportSnapshot {
@@ -45,14 +46,30 @@ impl ExportSnapshot {
         case_id: Id,
         pin: &Pin,
     ) -> Result<Self, Failure> {
+        Self::read_for_audience(store, case_id, pin, Audience::Internal)
+    }
+
+    /// Capture locations under the export's clearance. The audience must
+    /// still pass inclusion at rendering time; CLI read access is separate.
+    pub fn read_for_audience<F: DurableFs>(
+        store: &mut Store<F>,
+        case_id: Id,
+        pin: &Pin,
+        audience: Audience,
+    ) -> Result<Self, Failure> {
+        let policy = AudiencePolicy::strict(
+            ViewPolicy::for_audience(audience)
+                .audience_policy()
+                .audience,
+        );
         let workspace_id = store.workspace().id();
         let head = store.case(case_id)?;
         let latest = head.snapshot.clone();
         let Some(sequence) = pin.sequence else {
-            let citations = citations(store, &head.state, None, None);
+            let citations = snapshot_citations(store, &head.state, None, policy);
             return Ok(Self {
                 case_id,
-                long_citations: long_citations(&head.state, &citations),
+                long_citations: long_citations(&head.state, &citations.current),
                 pinned: VerifiedSnapshot::single_case(workspace_id, case_id, head),
                 latest,
                 today: None,
@@ -80,10 +97,10 @@ impl ExportSnapshot {
             head_hash,
         };
         if snapshot == latest {
-            let citations = citations(store, &head.state, None, None);
+            let citations = snapshot_citations(store, &head.state, None, policy);
             return Ok(Self {
                 case_id,
-                long_citations: long_citations(&head.state, &citations),
+                long_citations: long_citations(&head.state, &citations.current),
                 pinned: VerifiedSnapshot::single_case(workspace_id, case_id, head),
                 latest,
                 today: None,
@@ -91,10 +108,10 @@ impl ExportSnapshot {
             });
         }
         let pinned = head.at_snapshot(&snapshot)?;
-        let citations = citations(store, &pinned.state, Some(&head.state), None);
+        let citations = snapshot_citations(store, &pinned.state, Some(&head.state), policy);
         Ok(Self {
             case_id,
-            long_citations: long_citations(&pinned.state, &citations),
+            long_citations: long_citations(&pinned.state, &citations.current),
             pinned: VerifiedSnapshot::single_case(workspace_id, case_id, pinned),
             latest,
             today: Some(head.state),
@@ -145,7 +162,7 @@ impl ExportSnapshot {
     /// keyed by Observation ID, one per quoted passage
     /// ([`crate::citation::citations`]).
     pub const fn citations(&self) -> &BTreeMap<Id, Vec<Citation>> {
-        &self.citations
+        &self.citations.current
     }
 }
 

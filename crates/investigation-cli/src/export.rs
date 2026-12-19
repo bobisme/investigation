@@ -237,7 +237,8 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         return Err(id_map_canonical().with_argv(repair));
     }
     let read = |store: &mut Store| {
-        ExportSnapshot::read(store, case, &pin).map_err(|failure| failure.with_argv(retry.clone()))
+        ExportSnapshot::read_for_audience(store, case, &pin, audience)
+            .map_err(|failure| failure.with_argv(retry.clone()))
     };
     let mut snapshot = read(store)?;
     // The retained bytes the export reads are pinned against reclamation

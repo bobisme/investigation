@@ -370,6 +370,31 @@ impl Citation {
         Some(argv)
     }
 
+    /// The first bounded read of a resolved report passage. A byte offset
+    /// belongs to the exact artifact, never a source's preferred derivative.
+    /// The report resolver explicitly grants a read target after disclosure.
+    pub fn report_read_args(&self, max_bytes: u64) -> Option<Vec<String>> {
+        let id = self.read_id.as_ref()?;
+        if self.bytes_state.is_some() || self.lines_unavailable.is_some() {
+            return None;
+        }
+        if let Some(span) = self.bytes {
+            let end = span.end.min(span.start.saturating_add(max_bytes));
+            if self.artifact.as_ref() != Some(id) || end <= span.start {
+                return None;
+            }
+            return Some(vec![
+                "source".into(),
+                "read".into(),
+                id.clone(),
+                "--bytes".into(),
+                format!("{}:{end}", span.start),
+            ]);
+        }
+        self.lines?;
+        self.read_args()
+    }
+
     /// Whether this citation is current proof: a verified quote, or a
     /// verified line selector without one, located in readable bytes.
     pub fn verified(&self) -> bool {
@@ -530,6 +555,16 @@ mod tests {
         );
         // A byte range is read with a selector file, not `--lines`.
         assert_eq!(citation.read_args(), None);
+        citation.artifact = Some("art-a".into());
+        citation.read_id = Some("src-b".into());
+        assert_eq!(citation.report_read_args(4), None);
+        citation.read_id = citation.artifact.clone();
+        assert_eq!(
+            citation.report_read_args(4).unwrap(),
+            ["source", "read", "art-a", "--bytes", "120:124"]
+        );
+        citation.bytes_state = Some(BytesState::Withdrawn);
+        assert_eq!(citation.report_read_args(4), None);
     }
 
     #[test]

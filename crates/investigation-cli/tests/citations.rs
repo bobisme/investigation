@@ -505,8 +505,8 @@ fn every_surface_cites_the_file_and_lines_of_each_quote() {
     // A withdrawn source says so, keeps its line, and offers no read.
     assert!(
         report.contains(
-            " `withdrawn.log` line 1, quote verified; source withdrawn from evidentiary use:"
-        ),
+            " `withdrawn.log` line 1, quote verified; source withdrawn from evidentiary use: excerpt withheld."
+        ) && !report.contains("withdrawn says X"),
         "{report}"
     );
     let show = shown(&case, &ids["o10"]);
