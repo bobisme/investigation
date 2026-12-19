@@ -91,6 +91,7 @@ devsets:
 # Offline report and blinded reader controls, and the trial's syscall cost meter checked
 # against hand-counted bytes and calls (bn-312l). No hosted calls or sealed data.
 traceability:
+    python3 -B scripts/flint-selection.py
     python3 -B scripts/test-trace-reader.py
     python3 -B scripts/test-trace-report.py
     python3 -B scripts/test-trace-analysis.py
