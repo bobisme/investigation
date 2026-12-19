@@ -1,5 +1,12 @@
 //! Local command-line frontend.
 
+/// Replay and reads build and drop many small JSON values; mimalloc made the
+/// release binary 19-38% faster per command than the system allocator
+/// (bn-73j5: --version 11.2 -> 6.9 ms, brief 34.7 -> 25.7 ms, a 56-line
+/// batch 261 -> 211 ms), for ~12 MB more peak memory on a large case.
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 mod archive;
 mod batch;
 mod blindspots;
