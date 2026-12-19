@@ -326,7 +326,7 @@ pub(crate) fn observe_step(workspace: &Workspace, actor: &str, case: &str, sourc
         "kind":"record_observation",
         "argv":argv,
         "unresolved_fields":["STATEMENT", "N", "LIMITATION"],
-        "effect":"Records what the source shows. EXACT TEXT must be copied from the source; LIMITATION says what the source cannot show."
+        "effect":"Records what the source shows. N is the source line that shows it, quoted whole; LIMITATION says what the source cannot show."
     })
 }
 

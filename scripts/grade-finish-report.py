@@ -81,9 +81,11 @@ every rival it does not hold is expected ruled out; the grade says which (`rival
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import runpy
+import stat
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -1379,6 +1381,15 @@ def grade_run(run_dir, arm, key, variant, documents, binary, work=None, task="fi
 # --- Re-scoring a finished trial with the repository's keys (bn-omd9) ---------------------------
 
 
+def owner_writable(root):
+    """`chmod -R u+w ROOT` without the chmod program: the Milestone B proof runs the grader's tests
+    with only python3 and openssl on PATH (bn-2m65). Symlinks are left alone, as chmod -R does."""
+    for directory, names, files in os.walk(root):
+        for path in [Path(directory), *(Path(directory) / name for name in [*names, *files])]:
+            if not path.is_symlink():
+                path.chmod(path.stat().st_mode | stat.S_IWUSR)
+
+
 def rescore(trial_dir, out, scratch):
     """Grade every finishing run of a trial again with this grader and the keys of this repository,
     writing nothing to the trial. A trial's plan pins its keys' digests, and `release-trial.py grade`
@@ -1417,7 +1428,7 @@ def rescore(trial_dir, out, scratch):
         family, variant = assignment["family"], assignment["variant"]
         copy = root / assignment["id"] / "work"
         shutil.copytree(run_json.parent / "work", copy, symlinks=True)
-        subprocess.run(["chmod", "-R", "u+w", str(copy)], check=True)
+        owner_writable(copy)
         documents = {name: data for name in DOCUMENTS if (data := cases.document(family, variant, name)) is not None}
         result = grade_run(run_json.parent, assignment["arm"], cases.key(family), variant, documents, str(binary),
                            work=copy, task=assignment["task_type"],

@@ -551,7 +551,7 @@ fn start_warns_only_when_the_next_default_actor_differs() {
             .unwrap()
             .0;
         // The program path is a positional parameter, as in help_examples.rs.
-        let result = Command::new("sh")
+        let result = Command::new("/bin/sh")
             .current_dir(fresh.path())
             .env("AGENT", "agent:other")
             .env("FORMAT", "json")

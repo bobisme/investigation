@@ -461,14 +461,14 @@ class Proof:
                                 "--format", "json").stdout)
         assert [entry["id"] for entry in again["created"]] == [entry["id"] for entry in start["created"]], again
         template = start["next_write"]
-        assert set(template["unresolved_fields"]) == {"STATEMENT", "EXACT TEXT", "LIMITATION"}, template
+        # The template cites source lines (bn-36nm): N is the line that holds the quote.
+        assert set(template["unresolved_fields"]) == {"STATEMENT", "N", "LIMITATION"}, template
+        (line,) = [number for number, text in enumerate(source.decode("utf-8").splitlines(), start=1) if quote in text]
         fill = {"STATEMENT": "The cones show the controller read about 18 C low or more in firing 112.",
-                "EXACT TEXT": quote, "LIMITATION": limitation}
+                "N": str(line), "LIMITATION": limitation}
         argv = []
         for argument in template["argv"][1:]:
-            for name, value in fill.items():
-                argument = argument.replace(name, value)
-            argv.append(argument)
+            argv.append(fill.get(argument, argument))
         observed = json.loads(call(*argv).stdout)
         assert observed["observation_checks"][0]["quote_state"] == "verified", observed
         investigator_seconds = round(time.monotonic() - started, 2)
@@ -485,9 +485,12 @@ class Proof:
                                "--selector-file", "-", "--format", "json", stdin=json.dumps(selector)).stdout)
         excerpt = read["excerpt"].get("text") or ""
         recorded_quote = basis["text_quote"]
-        assert recorded_quote["state"] == "verified" and recorded_quote["exact"] == quote, recorded_quote
+        # A cited line is quoted whole and verified against the retained bytes.
+        assert recorded_quote["state"] == "verified" and quote in recorded_quote["exact"], recorded_quote
         # The successor finds the verified quote in the retained bytes, not in the original file.
-        cited = sorted(number for number, line in enumerate(excerpt.splitlines(), start=1)
+        # A line selector reads back only its lines: number them as the source does.
+        first = selector["selector"].get("start_line", 1) if selector["selector"].get("type") == "text_lines" else 1
+        cited = sorted(number for number, line in enumerate(excerpt.splitlines(), start=first)
                        if recorded_quote["exact"] in line)
         assert excerpt.encode("utf-8") == source or quote in excerpt, "retained bytes differ from the source"
         recovered = {

@@ -3664,6 +3664,8 @@ def phase_identity_self_test(binary, scratch, sandbox, check):
     # first opens the case with `start`, whose writes the CLI does not stamp with the declared session,
     # and records an observation and a conclusion. bn-fur5: the re-reviewer also records a review of
     # it and the reviewer does not, as in close5 s20261204 r0011, so the reviewer's phase is empty.
+    # Every phase runs in the run's work directory, sandboxed or not, so the commands name the
+    # workspace relatively: /work exists only inside bwrap (bn-2m65).
     markers = (("rereviewed.ready", "rereviewer"), ("reviewed.ready", "reviewer"), ("revised.ready", "reviser"),
                ("done.ready", "closer"), ("handoff.ready", "investigator"))
 
@@ -3672,7 +3674,7 @@ def phase_identity_self_test(binary, scratch, sandbox, check):
         role = next(role for marker, role in markers if marker in prompt)
         marker = next(marker for marker, name in markers if name == role)
         step = sum(message.get("role") == "assistant" for message in messages)
-        commands = [f"investigation --workspace /work/casework question add 'Asked by the {role}' 2>&1 | tail -n 2",
+        commands = [f"investigation --workspace ./casework question add 'Asked by the {role}' 2>&1 | tail -n 2",
                      f"touch {marker}"]
         if role == "investigator":
             commands.insert(0, "investigation init ./casework --no-vault --import-root . --actor agent:investigator "
@@ -3683,8 +3685,8 @@ def phase_identity_self_test(binary, scratch, sandbox, check):
                                "--lines 1\\nc1: conclusion add 'The source was read' --support @o1 --scope 'This "
                                "source'\\n\" \"$src\" | investigation --workspace ./casework batch - 2>&1 | tail -n 2")
         if role == "rereviewer":
-            commands.insert(1, "c=$(investigation --workspace /work/casework conclusion list 2>&1 | grep -o "
-                               "'concl-[a-z0-9]*' | head -n 1); investigation --workspace /work/casework review submit "
+            commands.insert(1, "c=$(investigation --workspace ./casework conclusion list 2>&1 | grep -o "
+                               "'concl-[a-z0-9]*' | head -n 1); investigation --workspace ./casework review submit "
                                "\"$c\" --verdict supports --method 'Re-read the source' --isolation "
                                "fresh_context_unblinded 2>&1 | tail -n 2")
         return shell_reply(commands[step]) if step < len(commands) else {"role": "assistant", "content": "Done."}

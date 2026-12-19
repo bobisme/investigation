@@ -1240,13 +1240,7 @@ fn sigterm_ends_an_open_stream_cleanly() {
     let mut events = Events::open(&server, &case);
     events.changed(Duration::from_secs(60)).unwrap();
     let pid = server.child.id().to_string();
-    assert!(
-        Command::new("kill")
-            .args(["-TERM", &pid])
-            .status()
-            .unwrap()
-            .success()
-    );
+    assert!(sigterm(&pid).status().unwrap().success());
     server.child.wait().unwrap();
     // An orderly end of stream (FIN), not a reset: the page sees it end and retries.
     events
@@ -1267,13 +1261,7 @@ fn sigterm_ends_an_open_stream_cleanly() {
 fn sigterm_stops_the_server() {
     let (_dir, _workspace, _case, mut server) = scenario_server("research");
     let pid = server.child.id().to_string();
-    assert!(
-        Command::new("kill")
-            .args(["-TERM", &pid])
-            .status()
-            .unwrap()
-            .success()
-    );
+    assert!(sigterm(&pid).status().unwrap().success());
     let status = server.child.wait().unwrap();
     assert_eq!(status.signal(), Some(15), "{status:?}");
     assert!(
@@ -1886,4 +1874,12 @@ fn multi_finding_overview_follows_review_and_compares_visible_visits() {
         browser.eval("document.documentElement.scrollWidth <= innerWidth"),
         true
     );
+}
+
+/// `kill -TERM PID` with the shell's builtin, so the test needs no `kill` on
+/// PATH (the Milestone B proof runs tests with python3 and openssl only).
+fn sigterm(pid: &str) -> Command {
+    let mut command = Command::new("/bin/sh");
+    command.args(["-c", "kill -TERM \"$1\"", "sigterm", pid]);
+    command
 }
