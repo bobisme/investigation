@@ -62,6 +62,9 @@ pub(crate) enum Command {
     /// Print the material of a report you write: status, answers, quotes, rivals, caveats and slots.
     #[command(after_help = crate::report_draft::AFTER_HELP)]
     Draft(crate::report_draft::Args),
+    /// Trace one conclusion's recorded support, contrary assessments and open rivals.
+    #[command(after_help = crate::report_evidence::AFTER_HELP)]
+    Evidence(crate::report_evidence::Args),
     /// Check a report you wrote against the case: citations, quotes, status, answers and rivals.
     #[command(after_help = crate::report_check::AFTER_HELP)]
     Check(crate::report_check::Args),
@@ -100,6 +103,7 @@ pub(crate) struct Args {
 pub(crate) const AFTER_HELP: &str = "\
 For the short report a human reads in the viewer, use report draft, write
 the Summary and findings, then run report check and report submit.
+Use report evidence CONCLUSION to read the records behind a finding.
 
 Prints the report of the current case for the person the agent answers to:
 what was found, how far it holds and what is still open, in Markdown on
@@ -209,6 +213,9 @@ pub(crate) fn run(
         Some(Command::Check(check)) => return crate::report_check::run(store, global, check),
         Some(Command::Draft(draft)) => {
             return crate::report_draft::run(store, global, draft, format);
+        }
+        Some(Command::Evidence(evidence)) => {
+            return crate::report_evidence::run(store, global, evidence);
         }
         Some(Command::Submit(submit)) => {
             return crate::report_submit::submit(store, global, submit);

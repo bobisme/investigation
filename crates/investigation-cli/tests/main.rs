@@ -155,6 +155,7 @@ mod release_trial_investigation;
 mod release_trial_iterate;
 mod report;
 mod report_check;
+mod report_evidence;
 mod research_packs;
 mod restore_kill;
 mod retention;

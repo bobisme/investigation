@@ -227,6 +227,7 @@ const TEACH: &[Teach] = &[
     t!(&["brief"], [], "investigation --workspace ./casework next"),
     t!(&["explain"], [], "investigation --workspace ./casework next"),
     t!(&["report", "draft"], ["investigation --workspace ./casework report draft > report.md", "investigation --workspace ./casework report draft --audience public > report.md"], "investigation --workspace ./casework report check report.md"),
+    t!(&["report", "evidence"], ["investigation --workspace ./casework report evidence concl-000000000001"], "investigation --workspace ./casework report check report.md"),
     t!(&["report", "check"], ["investigation --workspace ./casework report check report.md", "investigation --workspace ./casework report check report.md --audience public"], "investigation --workspace ./casework report submit report.md"),
     t!(&["report", "submit"], [], "investigation --workspace ./casework report request-review <RPT_ID>"),
     t!(&["report", "request-review"], [], "investigation --workspace ./casework review submit <RPT_ID> --verdict supports --method 'Read each sentence against the records it cites' --isolation fresh_context_unblinded"),

@@ -90,6 +90,7 @@ Move the decisive quote out unchanged. You can also move a suggested chart
 after checking its labels and scope. Write the rest in your own words.
 Delete every material block and slot, then run report check on the file.
 It refuses any left in. Nothing is written into the workspace.
+Use report evidence CONCLUSION to trace one finding's sources and limits.
 
 With --starter, directly relevant quotes may already be under their finding.
 Check that they support what you write. For a single answer, plain recorded

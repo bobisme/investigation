@@ -56,6 +56,7 @@ mod read_only;
 mod report;
 mod report_check;
 mod report_draft;
+mod report_evidence;
 mod report_submit;
 mod retention;
 mod retrospective;
@@ -605,7 +606,7 @@ enum Commands {
     #[command(
         after_help = report::AFTER_HELP,
         args_conflicts_with_subcommands = true,
-        override_usage = "investigation report [OPTIONS] | investigation report draft [OPTIONS] | investigation report check <FILE> [OPTIONS] | investigation report submit <FILE> [OPTIONS] | investigation report request-review <REPORT_ID> | investigation report list [OPTIONS]"
+        override_usage = "investigation report [OPTIONS] | investigation report draft [OPTIONS] | investigation report evidence <CONCLUSION> [OPTIONS] | investigation report check <FILE> [OPTIONS] | investigation report submit <FILE> [OPTIONS] | investigation report request-review <REPORT_ID> | investigation report list [OPTIONS]"
     )]
     Report(report::Args),
     /// Open a read-only case viewer in the browser.

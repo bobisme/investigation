@@ -124,7 +124,8 @@ impl<'a> EvidenceResolver<'a> {
         }
     }
 
-    fn visible(&self, record: &Record) -> bool {
+    /// Whether this exact record may be shown at the pinned and current heads.
+    pub fn visible(&self, record: &Record) -> bool {
         self.inclusion.includes(record) && self.today.may_show(record, Field::Content, &self.policy)
     }
 

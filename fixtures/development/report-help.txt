@@ -1,9 +1,10 @@
 Print the case's report for the person the agent answers to
 
-Usage: investigation report [OPTIONS] | investigation report draft [OPTIONS] | investigation report check <FILE> [OPTIONS] | investigation report submit <FILE> [OPTIONS] | investigation report request-review <REPORT_ID> | investigation report list [OPTIONS]
+Usage: investigation report [OPTIONS] | investigation report draft [OPTIONS] | investigation report evidence <CONCLUSION> [OPTIONS] | investigation report check <FILE> [OPTIONS] | investigation report submit <FILE> [OPTIONS] | investigation report request-review <REPORT_ID> | investigation report list [OPTIONS]
 
 Commands:
   draft           Print the material of a report you write: status, answers, quotes, rivals, caveats and slots
+  evidence        Trace one conclusion's recorded support, contrary assessments and open rivals
   check           Check a report you wrote against the case: citations, quotes, status, answers and rivals
   submit          Record a report the check passes as the case's report for the audience; a new submit is a new revision
   request-review  Ask for a review of a submitted report
@@ -59,6 +60,7 @@ Global options:
 
 For the short report a human reads in the viewer, use report draft, write
 the Summary and findings, then run report check and report submit.
+Use report evidence CONCLUSION to read the records behind a finding.
 
 Prints the report of the current case for the person the agent answers to:
 what was found, how far it holds and what is still open, in Markdown on
