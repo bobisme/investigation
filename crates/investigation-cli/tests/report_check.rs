@@ -3470,10 +3470,20 @@ fn a_browser_reads_a_report_once_follows_citations_and_receives_revisions() {
     assert_eq!(page.eval(check), true);
     page.eval("document.querySelector('.jump-warnings').click()");
     assert!(page.wait("document.activeElement.id === 'report-warnings'", timeout));
-    page.eval("document.querySelector('#report-text a[href^=\"#\"]').click()");
+    let direct = "document.querySelector('#report-text a[href^=\"#\"]')";
+    let direct_position = page.eval(&format!(
+        "(() => {{ const link = {direct}; link.scrollIntoView({{block:'center'}}); return scrollY; }})()"
+    ));
+    page.eval(&format!("{direct}.click()"));
     assert!(page.wait("document.querySelector('main .record')", timeout));
     page.eval("history.back()");
     assert!(page.wait("document.querySelector('#report-text')", timeout));
+    assert_eq!(
+        page.eval(&format!(
+            "document.activeElement === {direct} && scrollY === {direct_position}"
+        )),
+        true
+    );
     let (code, stdout, stderr) = submit(cwd, "pkg-cost.md", &["--reason", "Check live refresh"]);
     assert_eq!(code, 0, "{stdout}\n{stderr}");
     assert!(page.wait(
@@ -3484,7 +3494,16 @@ fn a_browser_reads_a_report_once_follows_citations_and_receives_revisions() {
 }
 
 #[test]
-fn report_citation_browser_opens_the_pinned_passage_and_restores_the_exact_occurrence() {
+fn report_citation_browser_restores_the_exact_occurrence_at_390px() {
+    report_citation_browser_return(390, 844);
+}
+
+#[test]
+fn report_citation_browser_restores_the_exact_occurrence_on_desktop() {
+    report_citation_browser_return(1024, 640);
+}
+
+fn report_citation_browser_return(width: u32, height: u32) {
     use std::time::Duration;
     let Some(chrome) = browser::chromium() else {
         eprintln!("skipped: set INVESTIGATION_TEST_CHROME to run the browser tests");
@@ -3548,10 +3567,10 @@ fn report_citation_browser_opens_the_pinned_passage_and_restores_the_exact_occur
     assert_eq!(code, 0, "{stdout}\n{stderr}");
 
     let (viewer, token) = Viewer::spawn(cwd);
-    let mut page = browser::Browser::launch(&chrome, &cwd.join("profile"), 390, 844);
+    let mut page = browser::Browser::launch(&chrome, &cwd.join("profile"), width, height);
     page.call(
         "Emulation.setDeviceMetricsOverride",
-        json!({"width": 390, "height": 844, "deviceScaleFactor": 1, "mobile": true}),
+        json!({"width": width, "height": height, "deviceScaleFactor": 1, "mobile": width == 390}),
     );
     page.open(&format!("http://127.0.0.1:{}/?token={token}", viewer.port));
     let timeout = Duration::from_secs(30);
@@ -3596,8 +3615,9 @@ fn report_citation_browser_opens_the_pinned_passage_and_restores_the_exact_occur
         }
     };
     key(&mut page, " ", "Space", 32);
-    let panel = format!("document.getElementById(({candidates}[1]).getAttribute('aria-controls'))");
-    assert!(page.wait(&format!("{panel}.querySelector('pre')"), timeout));
+    let panel_id = page.eval(&format!("{candidates}[1].getAttribute('aria-controls')"));
+    let panel = format!("document.getElementById({panel_id})");
+    assert!(page.wait(&format!("{panel}?.querySelector('pre')"), timeout));
     assert_eq!(
         page.eval(&format!("{panel}.querySelector('pre').textContent")),
         excerpt
@@ -3619,7 +3639,9 @@ fn report_citation_browser_opens_the_pinned_passage_and_restores_the_exact_occur
         assert!(words.as_str().unwrap().contains(text), "{text}: {words}");
     }
     assert_eq!(
-        page.eval("innerWidth === 390 && document.documentElement.scrollWidth <= innerWidth"),
+        page.eval(&format!(
+            "innerWidth === {width} && document.documentElement.scrollWidth <= innerWidth"
+        )),
         true
     );
     let expanded = format!("{candidates}.map(b => b.getAttribute('aria-expanded'))");
@@ -3629,12 +3651,20 @@ fn report_citation_browser_opens_the_pinned_passage_and_restores_the_exact_occur
     assert_eq!(page.eval(&format!("{cite}.id")), second);
     assert_eq!(page.eval(&expanded), json!(["false", "false"]));
 
-    key(&mut page, " ", "Space", 32);
-    let full = format!("{panel}.querySelector('.evidence-links a')");
-    assert!(page.wait(&full, timeout));
-    let position = page.eval(&format!(
-        "(() => {{ const full = {full}; full.focus(); full.scrollIntoView({{block:'center'}}); return [full.id, scrollY]; }})()"
+    let second_button = format!("{candidates}[1]");
+    let top = format!("{second_button}.getBoundingClientRect().top");
+    page.eval(&format!(
+        "{second_button}.scrollIntoView({{block:'center'}})"
     ));
+    let position = page.eval(&format!("[scrollY, {top}]"));
+    key(&mut page, " ", "Space", 32);
+    let full = format!("{panel}?.querySelector('.evidence-links a')");
+    assert!(page.wait(&full, timeout));
+    key(&mut page, "Tab", "Tab", 9);
+    key(&mut page, "Tab", "Tab", 9);
+    assert_eq!(page.eval(&format!("{cite} === {full}")), true);
+    page.eval(&format!("{full}.scrollIntoView({{block:'center'}})"));
+    assert!(page.eval(&top).as_f64().unwrap() < 0.0);
     let route = page.eval(&format!("{full}.hash"));
     key(&mut page, "Enter", "Enter", 13);
     assert!(page.wait("document.querySelector('.record pre')", timeout));
@@ -3642,15 +3672,55 @@ fn report_citation_browser_opens_the_pinned_passage_and_restores_the_exact_occur
         page.eval("document.querySelector('.record pre').textContent"),
         excerpt
     );
-    page.eval("history.back()");
-    assert!(page.wait(
-        &format!(
-            "{cite}.id === {} && scrollY === {}",
-            position[0], position[1]
-        ),
-        timeout
+    // Keep the returned panel loading so focus and placement cannot depend on
+    // the record link appearing or the fetched evidence making the page taller.
+    page.eval(&format!(
+        r#"(() => {{
+            const original = window.fetch;
+            const pending = new Promise(resolve => {{
+                window.releaseEvidence = () => {{ window.fetch = original; resolve(); }};
+            }});
+            window.fetch = (url, options) => url === ({}).slice(1)
+                ? pending.then(() => original(url, options)) : original(url, options);
+        }})()"#,
+        route
     ));
+    page.eval("history.back()");
+    assert!(page.wait(&format!("{panel} && !{panel}.hidden"), timeout));
+    let restored = format!(
+        "{cite}.id === {second} && scrollY === {} && Math.abs({top} - {}) <= 1",
+        position[0], position[1]
+    );
+    assert_eq!(
+        page.eval(&format!("!({full}) && ({restored})")),
+        true,
+        "expected focus on {second} and position {position}; got {}",
+        page.eval(&format!("[{cite}.id, scrollY, {top}]"))
+    );
     assert_eq!(page.eval(&expanded), json!(["false", "true"]));
+    key(&mut page, "Tab", "Tab", 9);
+    assert_eq!(
+        page.eval(&format!("{cite} === {panel}.querySelector('button')")),
+        true
+    );
+    let reading_position = page.eval("scrollBy(0, 80); scrollY");
+    page.eval("window.releaseEvidence()");
+    assert!(page.wait(&full, timeout));
+    page.eval(
+        "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))",
+    );
+    assert_eq!(page.eval("scrollY"), reading_position);
+    assert_eq!(
+        page.eval(&format!("{cite} === {panel}.querySelector('button')")),
+        true
+    );
+
+    page.eval("history.forward()");
+    assert!(page.wait("document.querySelector('.record pre')", timeout));
+    assert_eq!(page.eval("location.hash"), route);
+    page.eval("history.back()");
+    assert!(page.wait(&full, timeout));
+    assert_eq!(page.eval(&restored), true);
 
     json_as(
         cwd,

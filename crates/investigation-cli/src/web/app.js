@@ -948,19 +948,22 @@
       after.after(panel);
       positions.set(block, panel);
       var request = null;
-      button.setCitationOpen = function (open) {
+      button.setCitationOpen = function (open, height) {
         if (open === !panel.hidden) return request;
         button.setAttribute('aria-expanded', String(open));
         panel.hidden = !open;
+        // Reserve the previous layout on history return while evidence is read again.
+        panel.style.minHeight = open && height ? height + 'px' : '';
         detail.replaceChildren();
         status.textContent = open ? 'Reading evidence…' : '';
         if (!open) { request = null; return null; }
         var pending = readReportEvidence(route).then(function (entry) {
           if (request !== pending || !panel.isConnected) return;
+          panel.style.minHeight = '';
           status.textContent = entry ? '' : 'Evidence unavailable.';
           if (entry) {
             add(detail, [evidenceText(entry), h('p', { 'class': 'evidence-links' }, h('a', {
-              id: 'report-record-' + key, href: '#' + route,
+              id: 'report-record-' + key, href: '#' + route, 'data-return-citation': button.id,
               text: (entry.kind === 'conclusion' ? 'Open linked evidence' : 'Open full record') + ' · revision ' + revision
             })), currentEvidence(id, entry)]);
           }
@@ -974,6 +977,7 @@
       }
       button.addEventListener('click', function () {
         if (!panel.hidden) { closePanel(); return; }
+        button.citationTop = button.getBoundingClientRect().top;
         button.setCitationOpen(true);
         panel.focus();
       });
@@ -1445,13 +1449,23 @@
   document.addEventListener('click', function (ev) {
     var a = ev.target.closest('a[href^="#"]');
     if (!a || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
-    var opened = [];
-    disclosures(function (key, open) { if (open) opened.push(key); });
+    var opened = [], passages = {};
+    disclosures(function (key, open, _, button) {
+      if (!open) return;
+      opened.push(key);
+      if (button) {
+        var panel = document.getElementById(button.getAttribute('aria-controls'));
+        passages[key] = { top: button.citationTop, height: panel.getBoundingClientRect().height };
+      }
+    });
     // A source can appear both in the guide and under its finding. Return
     // keyboard focus to the exact link, only on the same version of the case.
+    // A pinned record's link can sit far below the point where reading stopped.
+    // Keep the position from before opening the inline passage.
     var origin = { head: M.head, href: a.hash, index: Array.from(view.querySelectorAll('a')).indexOf(a),
-      citation: a.id.startsWith('report-record-') ? a.id : null };
-    history.replaceState({ depth: navCount, y: window.scrollY, opened: opened, query: query, origin: origin }, '');
+      citation: a.dataset.returnCitation };
+    history.replaceState({ depth: navCount, y: window.scrollY, opened: opened, passages: passages,
+      query: query, origin: origin }, '');
   });
   window.addEventListener('hashchange', function () {
     var saved = history.state;
@@ -1460,21 +1474,27 @@
     query = searchInput.value = saved?.query || '';
     render(false);
     if (saved && saved.opened) {
-      var pending = [];
-      var restored = view.firstChild;
-      disclosures(function (key, _, set) { pending.push(set(saved.opened.includes(key))); });
-      if (!saved.origin?.citation && saved.origin && saved.origin.head === M.head) {
+      disclosures(function (key, _, set, button) {
+        var passage = saved.passages?.[key];
+        if (passage) button.citationTop = passage.top;
+        set(saved.opened.includes(key), passage?.height);
+      });
+      var citation = saved.origin?.citation;
+      var button = citation && document.getElementById(citation);
+      if (button) {
+        button.focus({ preventScroll: true });
+        var rect = button.getBoundingClientRect();
+        var top = button.citationTop;
+        // If the viewport changed while away, keep the full button in view.
+        if (!(top >= 0 && top + rect.height <= window.innerHeight)) top = window.innerHeight / 2;
+        window.scrollTo(0, window.scrollY + rect.top - top);
+        return;
+      }
+      if (saved.origin && saved.origin.head === M.head) {
         var origin = view.querySelectorAll('a')[saved.origin.index];
         if (origin && origin.hash === saved.origin.href) origin.focus({ preventScroll: true });
       }
       window.scrollTo(0, saved.y);
-      if (saved.origin?.citation) Promise.all(pending).then(function () {
-        if (!restored.isConnected) return;
-        var origin = document.getElementById(saved.origin.citation)
-          || document.getElementById(saved.origin.citation.replace('report-record-', 'report-cite-'));
-        origin?.focus({ preventScroll: true });
-        window.scrollTo(0, saved.y);
-      });
     }
   });
   render(true);
@@ -1561,7 +1581,7 @@
       each(k + '\u0000' + seen[k], d.open, function (open) { d.open = open; });
     });
     view.querySelectorAll('button.report-cite').forEach(function (button) {
-      each(button.id, button.getAttribute('aria-expanded') === 'true', button.setCitationOpen);
+      each(button.id, button.getAttribute('aria-expanded') === 'true', button.setCitationOpen, button);
     });
   }
   function sig(r) { return [r.rev, (r.badges || []).join(','), r.title, r.subtitle].join('|'); }
@@ -1602,10 +1622,14 @@
   }
   // Lay out a new version in place.
   function apply(got) {
-    var oldR = R, counts = sideCounts(), y = window.scrollY, opened = {};
+    var oldR = R, counts = sideCounts(), y = window.scrollY, opened = {}, citationTops = {};
     var focused = document.activeElement.closest('.report-cite, .report-passage')
       && (document.activeElement.id || document.activeElement.closest('.report-passage')?.id);
-    disclosures(function (key, open) { if (open) opened[key] = true; });
+    disclosures(function (key, open, _, button) {
+      if (!open) return;
+      opened[key] = true;
+      if (button) citationTops[key] = button.citationTop;
+    });
     var oldReport = D.report && D.report.present ? D.report.id + '@' + D.report.revision : '';
     D = got.view; R = D.records; S = D.sections; M = D.meta;
     ST = {};
@@ -1620,7 +1644,11 @@
     side.replaceChild(sideList(), side.firstChild);
     render('keep');
     var pending = [];
-    disclosures(function (key, _, set) { if (opened[key]) pending.push(set(true)); });
+    disclosures(function (key, _, set, button) {
+      if (!opened[key]) return;
+      if (button) button.citationTop = citationTops[key];
+      pending.push(set(true));
+    });
     if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
     window.scrollTo(window.scrollX, y);
     if (pending.some(Boolean)) {
