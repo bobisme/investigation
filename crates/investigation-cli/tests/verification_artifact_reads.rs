@@ -202,6 +202,27 @@ fn the_review_packet_lists_a_binary_verification_artifact_with_a_working_read() 
         read["selector"]["artifact_digest"],
         item["fields"]["digest"]
     );
+    assert_eq!(read["artifact"], item["ref"]);
+    assert_eq!(read["excerpt"]["start"], 0);
+    assert_eq!(read["excerpt"]["end"], 32768);
+    let mut wrong = item["read"]["argv"].clone();
+    let argv = wrong.as_array_mut().unwrap();
+    let digest_arg = argv
+        .iter()
+        .position(|arg| arg == "--expect-digest")
+        .unwrap()
+        + 1;
+    argv[digest_arg] = json!(format!("sha256:{}", "0".repeat(64)));
+    assert_ne!(run_printed(dir.path(), &wrong).0, 0);
+    let mut wrong = item["read"]["argv"].clone();
+    let argv = wrong.as_array_mut().unwrap();
+    let revision_arg = argv
+        .iter()
+        .position(|arg| arg == "--expect-revision")
+        .unwrap()
+        + 1;
+    argv[revision_arg] = json!("2");
+    assert_ne!(run_printed(dir.path(), &wrong).0, 0);
 
     // The text form names the artifact and the command.
     let text = run_raw(
@@ -221,6 +242,73 @@ fn the_review_packet_lists_a_binary_verification_artifact_with_a_working_read() 
     assert!(text.contains("Verification artifacts: 1"), "{text}");
     assert!(text.contains(&f.binary), "{text}");
     assert!(text.contains("--bytes 0:32768"), "{text}");
+}
+
+#[test]
+fn verification_artifact_reads_fail_closed_when_missing_corrupt_or_restricted() {
+    let dir = tempfile::tempdir().unwrap();
+    let f = fixture(dir.path(), 700);
+    let conclusion = f.conclusion();
+    let get = |kind| {
+        run(
+            dir.path(),
+            &[
+                "--case",
+                &f.case,
+                kind,
+                if kind == "review" {
+                    "packet"
+                } else {
+                    "evidence"
+                },
+                &conclusion,
+                "--json",
+            ],
+            None,
+        )
+    };
+    let review = get("review");
+    let item = &review["verification_artifacts"][0];
+    let digest = item["fields"]["digest"].as_str().unwrap();
+    let hex = digest.strip_prefix("sha256:").unwrap();
+    let blob = dir
+        .path()
+        .join(format!("state/blobs/sha256/{}/{hex}", &hex[..2]));
+    let bytes = fs::read(&blob).unwrap();
+    let mut corrupted = bytes.clone();
+    corrupted[699] ^= 1;
+    fs::remove_file(&blob).unwrap();
+    fs::write(&blob, corrupted).unwrap();
+    for _ in 0..2 {
+        let review = get("review");
+        assert_eq!(
+            review["verification_artifacts"][0]["archive"]["bytes_state"],
+            "unavailable"
+        );
+        assert!(review["verification_artifacts"][0]["read"].is_null());
+        let report = get("report");
+        let archive = &report["records"][&f.binary][0];
+        assert_eq!(archive["source"]["digest"], digest);
+        assert_eq!(archive["linked_artifact"]["bytes_state"], "unavailable");
+        assert!(archive["source"]["read_argv"].is_null());
+        if blob.exists() {
+            fs::remove_file(&blob).unwrap();
+        }
+    }
+    fs::write(&blob, bytes).unwrap();
+    let source = &item["fields"]["source"];
+    f.submit(
+        "raise-source",
+        "classification.raise",
+        json!({
+            "subject_ref": source, "level": "restricted", "reason": "Private raw trace."
+        }),
+    );
+    for kind in ["review", "report"] {
+        let shown = get(kind).to_string();
+        assert!(!shown.contains(&f.binary), "{shown}");
+        assert!(!shown.contains(digest), "{shown}");
+    }
 }
 
 #[test]

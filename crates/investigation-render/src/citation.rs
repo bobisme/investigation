@@ -43,6 +43,26 @@ pub use investigation_view::citation::{
 
 mod resolver;
 pub use resolver::{EvidenceError, EvidenceResolver, ResolvedEvidence, unique_source};
+pub mod verification;
+
+/// Explain a structured or raw selection when it carries no text passage.
+pub fn non_text_selection(selector: &SelectorKind) -> Option<&'static str> {
+    match selector {
+        SelectorKind::JsonPointer { .. } => {
+            Some("A JSON pointer selects structured data, with no text passage.")
+        }
+        SelectorKind::ByteRange { .. } => {
+            Some("A byte range selects raw bytes, with no verified text passage.")
+        }
+        SelectorKind::TableCell { .. }
+        | SelectorKind::TimeWindow { .. }
+        | SelectorKind::CodeSpan { .. }
+        | SelectorKind::ExternalSelector { .. } => {
+            Some("This selector has no supported text read here.")
+        }
+        _ => None,
+    }
+}
 
 /// Longest source name shown, in characters.
 const NAME_CHARS: usize = 160;

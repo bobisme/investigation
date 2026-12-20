@@ -21,9 +21,13 @@ use investigation_core::{
 };
 use investigation_render::{
     Audience,
-    citation::{BytesState, Citation, EvidenceError, EvidenceResolver, Style, display_name},
+    citation::{
+        BytesState, Citation, EvidenceError, EvidenceResolver, Style, display_name,
+        non_text_selection,
+        verification::{VERIFICATION_LIMIT, VerificationContext},
+    },
     export::{
-        ExportSnapshot, Pin,
+        ExportSnapshot, Inclusion, Pin,
         web::{chart, check_line, viewer_checked_report_html, viewer_has_citation},
     },
 };
@@ -103,8 +107,8 @@ impl<'a> Checked<'a> {
         })
     }
 
-    /// The viewer retains its ordinary record links and charts. Only direct
-    /// observation pins are eligible for the in-context evidence disclosure.
+    /// Direct observation pins and conclusions with a disclosed archive path
+    /// can open evidence in place. Other citations keep their ordinary links.
     pub(super) fn view(
         &self,
         store: &Store,
@@ -139,15 +143,25 @@ impl<'a> Checked<'a> {
             .iter()
             .filter(|warning| !names_hidden_id(&warning.warning, &classifier, &policy))
             .collect();
-        let observations = self
+        let inclusion = Inclusion::new(&self.pinned.state, Some(&today.state), Audience::Internal);
+        let context = VerificationContext {
+            pinned: &self.pinned.state,
+            today: &today.state,
+            case,
+            visible: &|r| shown.contains(&r.header.id) && inclusion.may_show(r, Field::Content),
+        };
+        let evidence_ids = self
             .body
             .cited_refs
             .iter()
+            .filter(|pin| {
+                pin.id.kind() == Kind::Observation
+                    || (pin.id.kind() == Kind::Conclusion && !context.archives(**pin).is_empty())
+            })
             .map(|pin| pin.id)
-            .filter(|id| id.kind() == Kind::Observation)
             .collect();
         let (html, cited) =
-            viewer_checked_report_html(&self.body.text, &shown, &charts, &observations);
+            viewer_checked_report_html(&self.body.text, &shown, &charts, &evidence_ids);
         let citations: BTreeMap<_, _> = self
             .body
             .cited_refs
@@ -211,81 +225,128 @@ impl<'a> Checked<'a> {
         case: Id,
         pin: RevisionRef,
     ) -> Option<Value> {
-        if pin.id.kind() != Kind::Observation
+        if !matches!(pin.id.kind(), Kind::Observation | Kind::Conclusion)
             || !self.body.cited_refs.contains(&pin)
             || !viewer_has_citation(&self.body.text, pin.id)
         {
             return None;
         }
-        let snapshot = ExportSnapshot::read_observation(
-            store,
+        let record = self.pinned.state.revision(pin)?;
+        let observation = pin.id.kind() == Kind::Observation;
+        let inclusion = Inclusion::new(&self.pinned.state, Some(&today.state), Audience::Internal);
+        let context = VerificationContext {
+            pinned: &self.pinned.state,
+            today: &today.state,
             case,
-            &Pin {
-                sequence: Some(self.snapshot.sequence),
-                head_hash: Some(self.snapshot.head_hash.clone()),
-            },
-            Audience::Internal,
-            pin.id,
-        )
-        .ok()?;
-        // A concurrent commit may revoke disclosure. Let the watch rebuild
-        // instead of mixing an earlier report view and a newer policy state.
-        if *snapshot.latest() != today.snapshot {
+            visible: &|r| inclusion.may_show(r, Field::Content),
+        };
+        let mut scope = crate::selection::workspace_argv(store.workspace());
+        scope.extend(["--read-only".into(), "--case".into(), case.to_string()]);
+        let archives: Vec<Value> = context
+            .archives(pin)
+            .into_iter()
+            .map(|mut link| {
+                crate::source_text::check_linked_artifact(
+                    store,
+                    context.pinned,
+                    context.today,
+                    &mut link.archive,
+                );
+                let command = link
+                    .archive
+                    .read_args()
+                    .map(|args| crate::display_argv(&[&scope[..], &args].concat()));
+                let mut item = json!(link);
+                item["command"] = json!(command);
+                item
+            })
+            .collect();
+        if !observation && archives.is_empty() {
             return None;
         }
-        let resolver = EvidenceResolver::new(&snapshot, Audience::Internal);
-        let record = self.pinned.state.revision(pin)?;
-        let body = ObservationBody::from_stored(&record.body).ok()?;
-        let passages = match resolver.resolve(pin) {
-            Ok(resolved) => {
-                let artifact = self.pinned.state.revision(resolved.artifact)?;
-                let source = resolved.passages.first()?.source.as_ref()?;
-                let passages = resolved
-                    .passages
-                    .iter()
-                    .zip(body.basis.quotes())
-                    .map(|(citation, (selector, _))| {
-                        passage(store, &self.pinned, artifact, citation, selector)
-                    })
-                    .collect::<Vec<_>>();
-                json!({
-                    "source": if source.standard_input { "standard input" } else { &source.name },
-                    "source_ref": resolved.source,
-                    "artifact_ref": resolved.artifact,
-                    "digest": resolved.digest,
-                    "use": resolved.evidentiary_use,
-                    "freshness": resolved.freshness,
-                    "corrections": resolved.corrections,
-                    "passages": passages,
-                })
+        // A concurrent commit may revoke disclosure. Do not combine a stale
+        // policy state with a freshly read passage or archive check.
+        let (passages, statement, method, validity, limits) = if observation {
+            let snapshot = ExportSnapshot::read_observation(
+                store,
+                case,
+                &Pin {
+                    sequence: Some(self.snapshot.sequence),
+                    head_hash: Some(self.snapshot.head_hash.clone()),
+                },
+                Audience::Internal,
+                pin.id,
+            )
+            .ok()?;
+            if *snapshot.latest() != today.snapshot {
+                return None;
             }
-            Err(EvidenceError::NoSource) => json!({"note": "No source passage was recorded."}),
-            Err(_) => return None,
-        };
-        let statement = match &body.value {
-            ObservationValue::Text { statement } => statement.clone(),
-            ObservationValue::Measurement { value, unit } => format!("{} {unit}", value.as_str()),
-            ObservationValue::Binary { description, .. } => description
-                .clone()
-                .unwrap_or_else(|| "Binary evidence".into()),
-        };
-        let mut limits = body.limitations;
-        if let Some(measurement) = body.measurement {
-            for limit in measurement.limitations {
-                if !limits.contains(&limit) {
-                    limits.push(limit);
+            let resolver = EvidenceResolver::new(&snapshot, Audience::Internal);
+            let body = ObservationBody::from_stored(&record.body).ok()?;
+            let passages = match resolver.resolve(pin) {
+                Ok(resolved) => {
+                    let artifact = self.pinned.state.revision(resolved.artifact)?;
+                    let source = resolved.passages.first()?.source.as_ref()?;
+                    let passages = resolved
+                        .passages
+                        .iter()
+                        .zip(body.basis.quotes())
+                        .map(|(citation, (selector, _))| {
+                            passage(store, &self.pinned, artifact, citation, selector)
+                        })
+                        .collect::<Vec<_>>();
+                    json!({
+                        "source": if source.standard_input { "standard input" } else { &source.name },
+                        "source_ref": resolved.source,
+                        "artifact_ref": resolved.artifact,
+                        "digest": resolved.digest,
+                        "use": resolved.evidentiary_use,
+                        "freshness": resolved.freshness,
+                        "corrections": resolved.corrections,
+                        "passages": passages,
+                    })
+                }
+                Err(EvidenceError::NoSource) => json!({"note": "No source passage was recorded."}),
+                Err(_) => return None,
+            };
+            let statement = match &body.value {
+                ObservationValue::Text { statement } => statement.clone(),
+                ObservationValue::Measurement { value, unit } => {
+                    format!("{} {unit}", value.as_str())
+                }
+                ObservationValue::Binary { description, .. } => description
+                    .clone()
+                    .unwrap_or_else(|| "Binary evidence".into()),
+            };
+            let mut limits = body.limitations;
+            if let Some(measurement) = body.measurement {
+                for limit in measurement.limitations {
+                    if !limits.contains(&limit) {
+                        limits.push(limit);
+                    }
                 }
             }
-        }
+            (
+                passages,
+                Some(statement),
+                body.extraction_method,
+                json!(body.validity),
+                limits,
+            )
+        } else {
+            if store.case(case).ok()?.snapshot != today.snapshot {
+                return None;
+            }
+            // The report already supplies the prose. Only show the pinned
+            // support path here, and leave ordinary record views available.
+            (json!({}), None, None, Value::Null, Vec::new())
+        };
         let current = today.state.current(pin.id).filter(|r| {
             r.reference() != pin
                 && Classifier::new(&today.state).may_show(r, Field::Content, &policy())
         });
-        let mut argv = crate::selection::workspace_argv(store.workspace());
+        let mut argv = scope;
         argv.extend([
-            "--read-only".into(),
-            "--case".into(),
-            case.to_string(),
             "show".into(),
             pin.id.to_string(),
             "--at".into(),
@@ -297,14 +358,17 @@ impl<'a> Checked<'a> {
         Some(json!({
             "revision": pin.revision,
             "snapshot": self.snapshot.sequence,
+            "kind": if observation { "observation" } else { "conclusion" },
             "lifecycle": record.body["status"],
             "statement": statement,
-            "method": body.extraction_method,
-            "validity": body.validity,
+            "method": method,
+            "validity": validity,
             "limits": limits,
             "source": passages,
             "current": current.map(|r| r.header.revision.0),
             "command": crate::display_argv(&argv),
+            "verification_artifacts": archives,
+            "verification_limit": (!archives.is_empty()).then_some(VERIFICATION_LIMIT),
         }))
     }
 }
@@ -440,10 +504,9 @@ fn excerpt(
         }
         return (None, Some("No retained text excerpt is available."));
     }
-    (
-        None,
-        Some("No verified text excerpt is available for this selection."),
-    )
+    let note = non_text_selection(&selector.selector)
+        .unwrap_or("No verified text excerpt is available for this selection.");
+    (None, Some(note))
 }
 
 pub(super) fn absent(next: &Value) -> Value {

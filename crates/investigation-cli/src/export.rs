@@ -237,8 +237,12 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         return Err(id_map_canonical().with_argv(repair));
     }
     let read = |store: &mut Store| {
-        ExportSnapshot::read_for_audience(store, case, &pin, audience)
-            .map_err(|failure| failure.with_argv(retry.clone()))
+        let result = if spec.name == export::web::KIND {
+            ExportSnapshot::read_web(store, case, &pin, audience)
+        } else {
+            ExportSnapshot::read_for_audience(store, case, &pin, audience)
+        };
+        result.map_err(|failure| failure.with_argv(retry.clone()))
     };
     let mut snapshot = read(store)?;
     // The retained bytes the export reads are pinned against reclamation
@@ -279,8 +283,25 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         snapshot = read(store)?;
         digests = required_digests(spec, &snapshot, audience);
     }
-    let retained =
-        read_retained(store, &digests).map_err(|failure| failure.with_argv(retry.clone()))?;
+    let mut retained = if spec.name == export::web::KIND {
+        // Source pages and archive discovery can say bytes are unavailable.
+        // Captured human files and review attachments keep their existing gate.
+        let required = bundle_digests(spec, &snapshot, audience);
+        read_retained(store, &required)
+    } else {
+        read_retained(store, &digests)
+    }
+    .map_err(|failure| failure.with_argv(retry.clone()))?;
+    if spec.name == export::web::KIND {
+        for digest in export::web::source_digests(&snapshot, audience) {
+            if retained.get(&digest).is_none()
+                && let Ok(bytes) = store.retained_bytes(&digest)
+            {
+                // Retained verifies the digest before it admits the bytes.
+                let _ = retained.insert(digest, bytes);
+            }
+        }
+    }
     // The bytes are in memory now; a failed release leaves a record no
     // process holds, which the next pin or reclamation expires.
     for pin in pins {
@@ -945,10 +966,7 @@ pub(crate) fn required_digests(
     snapshot: &ExportSnapshot,
     audience: Audience,
 ) -> Vec<Digest> {
-    let mut digests = snapshot_digests(snapshot);
-    if spec.product == Product::Review {
-        digests.extend(review_vault::attachment_digests(snapshot, audience));
-    }
+    let mut digests = bundle_digests(spec, snapshot, audience);
     if spec.name == export::web::KIND {
         digests.extend(export::web::source_digests(snapshot, audience));
     }
@@ -960,6 +978,14 @@ pub(crate) fn required_digests(
     }
     digests.sort();
     digests.dedup();
+    digests
+}
+
+fn bundle_digests(spec: &KindSpec, snapshot: &ExportSnapshot, audience: Audience) -> Vec<Digest> {
+    let mut digests = snapshot_digests(snapshot);
+    if spec.product == Product::Review {
+        digests.extend(review_vault::attachment_digests(snapshot, audience));
+    }
     digests
 }
 

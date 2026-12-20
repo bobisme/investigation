@@ -380,6 +380,7 @@ pub struct ExportInput<'a> {
     pub inclusion: &'a Inclusion<'a>,
     /// Revision-bound report facts under the same disclosure policy.
     pub evidence: &'a crate::citation::EvidenceResolver<'a>,
+    pub(crate) report_basis: Option<&'a investigation_core::state::State>,
     /// Retained bytes the caller read and checked against their digests
     /// before planning; empty unless given to [`plan_export_with`]. Copy
     /// bytes only of records [`Self::includes`] admits.
@@ -866,6 +867,7 @@ pub fn plan_export_remap(
         notes: &notes,
         inclusion,
         evidence: &evidence,
+        report_basis: snapshot.report_basis.as_ref(),
         retained,
         identity: &identity,
         long_citations: snapshot.long_citations(),

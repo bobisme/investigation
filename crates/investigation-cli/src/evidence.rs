@@ -5,11 +5,12 @@ use std::{
 
 use clap::{ArgGroup, Subcommand};
 use investigation_core::{
+    classification::{AudiencePolicy, Classifier, Field},
     evidence::{SelectorKind, SelectorRequest},
     identity::{Id, Kind, resolve_prefix},
     input,
     state::Record,
-    wire::{ErrorCode, Failure},
+    wire::{Digest, ErrorCode, Failure},
 };
 use investigation_store::opaque::{EnvelopeProbe, probe_envelope};
 use investigation_store::{
@@ -51,7 +52,8 @@ CASE_REQUIRED, which names the cases and gives the retry with --case.
 
 A binary Artifact has no text derivative and no lines: --whole reads it when
 it fits one read, else --bytes START:END reads a byte range (END not included),
-bound to the Artifact's recorded digest; --format json returns the bytes as base64.
+bound to the Artifact's recorded digest; --format json may return bytes as base64.
+Use --expect-revision and --expect-digest to refuse a changed byte-range target.
 
 Examples:
   investigation --workspace ./casework source read <ARTIFACT_ID> --whole
@@ -88,6 +90,12 @@ pub(crate) enum EvidenceCommand {
         /// The bytes come back base64 in --format json.
         #[arg(long, value_name = "START:END", value_parser = parse_bytes)]
         bytes: Option<ByteRange>,
+        /// Require this current Artifact revision for a byte range.
+        #[arg(long, requires = "bytes")]
+        expect_revision: Option<u64>,
+        /// Require this Artifact digest for a byte range.
+        #[arg(long, requires = "bytes")]
+        expect_digest: Option<Digest>,
     },
 }
 
@@ -503,6 +511,8 @@ pub(crate) fn read(
         whole,
         lines,
         bytes,
+        expect_revision,
+        expect_digest,
     } = command;
     let case = crate::selection::select_case_for(store, global.case.as_deref(), &artifact)?;
     let replay = store.case(case)?;
@@ -536,6 +546,31 @@ pub(crate) fn read(
         Failure::new(code, "Supply a unique Artifact ID from this case.").at("/artifact")
     })?;
     let record = replay.state.current(id).expect("resolved current artifact");
+    if expect_revision.is_some() || expect_digest.is_some() {
+        let policy = AudiencePolicy::default();
+        let classifier = Classifier::new(&replay.state);
+        let matches = |body: &investigation_core::evidence::ArtifactBody| {
+            expect_revision.is_none_or(|revision| record.reference().revision == revision)
+                && expect_digest
+                    .as_ref()
+                    .is_none_or(|digest| body.digest.as_ref() == Some(digest))
+                && replay
+                    .state
+                    .revision(body.source)
+                    .is_some_and(|source| classifier.may_show(source, Field::Content, &policy))
+        };
+        if !classifier.may_show(record, Field::Content, &policy)
+            || !source_text::artifact_body(record).is_some_and(|body| matches(&body))
+            || investigation_core::source_ops::evidentiary_use(&replay.state, record).state
+                != investigation_core::source_ops::UseState::InUse
+        {
+            return Err(Failure::new(
+                ErrorCode::UnknownReference,
+                "No available Artifact matches the expected revision and digest.",
+            )
+            .at("/artifact"));
+        }
+    }
     // `--lines` past the last line reads to the last line; the plan says so.
     let plan = match lines {
         Some(range) if selector_file.is_none() => Some(

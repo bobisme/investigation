@@ -12,9 +12,10 @@ use investigation_core::{
     PROGRAM_NAME,
     evidence::{ArtifactBody, SelectorKind, SelectorRequest, SelectorVersion},
     identity::Id,
-    state::Record,
+    state::{Record, State},
     wire::Digest,
 };
+use investigation_render::citation::verification::LinkedArtifact;
 use investigation_store::{
     Store,
     journal::CaseReplay,
@@ -69,6 +70,23 @@ pub(crate) fn artifact_body(record: &Record) -> Option<ArtifactBody> {
 /// The recorded size of an Artifact's bytes.
 pub(crate) fn size_bytes(record: &Record) -> Option<u64> {
     artifact_body(record)?.size_bytes
+}
+
+/// Check a disclosed link against the blob store before offering an action.
+/// Do not read bytes the ordinary source command cannot disclose.
+pub(crate) fn check_linked_artifact(
+    store: &Store,
+    pinned: &State,
+    today: &State,
+    linked: &mut LinkedArtifact,
+) {
+    if linked.first_range.is_some()
+        && !store
+            .unavailable_artifacts(pinned, today, &[linked.artifact])
+            .is_empty()
+    {
+        linked.unavailable();
+    }
 }
 
 /// A selector over the Artifact's recorded digest.

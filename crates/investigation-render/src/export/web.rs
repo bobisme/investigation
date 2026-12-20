@@ -62,11 +62,12 @@ use std::{
 
 use investigation_core::{
     classification::Field,
+    command::RevisionRef,
     derivation,
-    evidence::{ArtifactAvailability, ArtifactRole},
+    evidence::{ArtifactAvailability, ArtifactRole, ObservationBody},
     header::ClassificationLevel,
     identity::{Id, Kind},
-    report_ops,
+    report_ops::{self, ReportBody},
     state::{Record, State},
     wire::Digest,
 };
@@ -78,7 +79,10 @@ use super::{
     review_vault::{self, ReviewVault},
 };
 use crate::{
-    Audience, Phase, PlanBuilder, PlanPath, RenderError, layout, note::REVIEW_BANNER,
+    Audience, Phase, PlanBuilder, PlanPath, RenderError,
+    citation::verification::{VERIFICATION_LIMIT, VerificationArtifact, VerificationContext},
+    layout,
+    note::REVIEW_BANNER,
     records::reviews,
 };
 
@@ -254,6 +258,10 @@ fn source_pages(input: &ExportInput<'_>, withheld: &BTreeSet<Id>) -> BTreeMap<Id
             omit(OmissionReason::NotText);
             continue;
         };
+        if text.contains('\0') {
+            omit(OmissionReason::NotText);
+            continue;
+        }
         if review_vault::ids_in(bytes).any(|named| withheld.contains(&named)) {
             omit(OmissionReason::BytesHoldIdentifiers);
             continue;
@@ -444,6 +452,7 @@ struct PageLinks<'s> {
     records: &'static str,
     section: String,
     external: bool,
+    archive_refs: Option<&'s BTreeMap<Id, Vec<VerificationArtifact>>>,
 }
 
 impl Links for PageLinks<'_> {
@@ -490,6 +499,9 @@ impl Links for PageLinks<'_> {
             return Some(format!("{}{code}", self.root));
         }
         let id: Id = code.trim().parse().ok()?;
+        if self.archive_refs.is_some_and(|refs| refs.contains_key(&id)) {
+            return Some(format!("#verification-{id}"));
+        }
         self.site
             .ids
             .contains(&id)
@@ -534,6 +546,12 @@ fn case_page(
     }
     body.push_str("</ul>\n</nav>\n");
     let state = input.case.state();
+    let context = VerificationContext {
+        pinned: state,
+        today: input.evidence.current_state(),
+        case: input.case.case_id(),
+        visible: &|r| input.inclusion.may_show(r, Field::Content),
+    };
     for section in sections {
         let links = PageLinks {
             site,
@@ -541,6 +559,7 @@ fn case_page(
             records: "",
             section: section.anchor.clone(),
             external: false,
+            archive_refs: None,
         };
         let _ = writeln!(body, "<section id=\"{}\">", escape(&section.anchor));
         body.push_str(&render(&section.markdown, &links, 1));
@@ -548,6 +567,10 @@ fn case_page(
             && let Some(record) = state.current(id)
         {
             body.push_str(&read_in_bundle(input, record, sources));
+            if record.header.id.kind() == Kind::Observation {
+                let archives = context.archives(record.reference());
+                body.push_str(&archive_notes(input, record.reference(), &archives, ""));
+            }
         }
         body.push_str("</section>\n");
     }
@@ -582,57 +605,66 @@ fn read_in_bundle(
             source_path(id)
         ),
         Kind::Observation => {
+            let Ok(evidence) = input.evidence.resolve(record.reference()) else {
+                return String::new();
+            };
+            let artifact = evidence.artifact.id;
+            let has_page = sources.contains_key(&artifact)
+                && input
+                    .case
+                    .state()
+                    .current(artifact)
+                    .is_some_and(|r| r.reference() == evidence.artifact);
+            let Ok(body) = ObservationBody::from_stored(&record.body) else {
+                return String::new();
+            };
+            let mut html = String::new();
             let mut links = Vec::new();
-            for citation in input.citations(record) {
-                if citation.bytes_state.is_some() {
-                    continue;
+            for (citation, (selector, _)) in evidence.passages.into_iter().zip(body.basis.quotes())
+            {
+                if citation.quote.is_none()
+                    && let Some(note) = crate::citation::non_text_selection(&selector.selector)
+                {
+                    let _ = writeln!(html, "<p>{}</p>", escape(note));
                 }
-                let Some(artifact) = citation
-                    .artifact
-                    .as_deref()
-                    .and_then(|a| a.parse::<Id>().ok())
+                let Some(span) = citation
+                    .lines
+                    .filter(|_| has_page && citation.bytes_state.is_none())
                 else {
                     continue;
                 };
-                if !sources.contains_key(&artifact) {
-                    continue;
-                }
                 let name = citation
                     .source
                     .as_ref()
                     .map_or_else(|| artifact.to_string(), |source| source.name.clone());
-                let link = match citation.lines {
-                    Some(span) if span.start == span.end => format!(
+                let link = if span.start == span.end {
+                    format!(
                         "<a href=\"../{}#L{}\">{} line {}</a>",
                         source_path(artifact),
                         span.start,
                         escape(&name),
                         span.start
-                    ),
-                    Some(span) => format!(
+                    )
+                } else {
+                    format!(
                         "<a href=\"../{}#L{}\">{} lines {}\u{2013}{}</a>",
                         source_path(artifact),
                         span.start,
                         escape(&name),
                         span.start,
                         span.end
-                    ),
-                    None => format!(
-                        "<a href=\"../{}\">{}</a>",
-                        source_path(artifact),
-                        escape(&name)
-                    ),
+                    )
                 };
                 links.push(link);
             }
-            if links.is_empty() {
-                String::new()
-            } else {
-                format!(
-                    "<p class=\"read\">Read the quoted lines in the source: {}</p>\n",
+            if !links.is_empty() {
+                let _ = writeln!(
+                    html,
+                    "<p class=\"read\">Read the quoted lines in the source: {}</p>",
                     links.join(", ")
-                )
+                );
             }
+            html
         }
         _ => String::new(),
     }
@@ -681,6 +713,7 @@ fn index_page(
                     records: CASE_FILE,
                     section: String::new(),
                     external: false,
+                    archive_refs: None,
                 };
                 let _ = writeln!(body, "<article id=\"overview\">");
                 body.push_str(&render(&overview.markdown, &links, 1));
@@ -717,12 +750,14 @@ fn report_block(input: &ExportInput<'_>, site: &Site<'_>, record: &Record) -> St
         let _ = writeln!(html, "<p class=\"caveat\">{}</p>", escape(caveat.text()));
     }
     html.push_str("</section>\n<article id=\"report\">\n");
+    let archives = checked_archives(input, body);
     let links = PageLinks {
         site,
         root: "",
         records: CASE_FILE,
         section: "report".to_owned(),
         external: true,
+        archive_refs: Some(&archives),
     };
     let state = input.case.state();
     let charts = chart::Evidence {
@@ -750,6 +785,14 @@ fn report_block(input: &ExportInput<'_>, site: &Site<'_>, record: &Record) -> St
         Some(&charts),
     ));
     html.push_str("</article>\n");
+    for artifacts in archives.values() {
+        html.push_str(&archive_notes(
+            input,
+            artifacts[0].path[0],
+            artifacts,
+            CASE_FILE,
+        ));
+    }
     if !warnings.is_empty() {
         html.push_str("<section id=\"warnings\">\n<h2>Warnings of the check</h2>\n<ul>\n");
         for warning in warnings {
@@ -765,6 +808,145 @@ fn report_block(input: &ExportInput<'_>, site: &Site<'_>, record: &Record) -> St
         }
         html.push_str("</ul>\n</section>\n");
     }
+    html
+}
+
+fn checked_archives(
+    input: &ExportInput<'_>,
+    body: &serde_json::Value,
+) -> BTreeMap<Id, Vec<VerificationArtifact>> {
+    let (Some(checked), Ok(report)) = (
+        input.report_basis,
+        investigation_core::input::decode::<ReportBody>(body),
+    ) else {
+        return BTreeMap::new();
+    };
+    let today = input.evidence.current_state();
+    let inclusion = Inclusion::new(checked, Some(today), input.audience);
+    let context = VerificationContext {
+        pinned: checked,
+        today,
+        case: input.case.case_id(),
+        visible: &|r| input.includes(r) && inclusion.may_show(r, Field::Content),
+    };
+    report
+        .cited_refs
+        .into_iter()
+        .filter_map(|pin| {
+            if !matches!(pin.id.kind(), Kind::Observation | Kind::Conclusion)
+                || !checked
+                    .current(pin.id)
+                    .is_some_and(|r| r.reference() == pin)
+                || !viewer_has_citation(&report.text, pin.id)
+            {
+                return None;
+            }
+            let archives = context.archives(pin);
+            (!archives.is_empty()).then_some((pin.id, archives))
+        })
+        .collect()
+}
+
+fn archive_notes(
+    input: &ExportInput<'_>,
+    pin: RevisionRef,
+    archives: &[VerificationArtifact],
+    records: &str,
+) -> String {
+    if archives.is_empty() {
+        return String::new();
+    }
+    let mut html = format!(
+        "<section id=\"verification-{}\"><h2>Linked measurement artifacts</h2><p>{VERIFICATION_LIMIT}</p>\n",
+        pin.id
+    );
+    if !records.is_empty() {
+        let _ = writeln!(
+            html,
+            "<p><a href=\"{records}#{}\">Open the cited record in the case copy</a>.</p>",
+            pin.id
+        );
+    }
+    html.push_str("<ul>\n");
+    for link in archives {
+        let archive = &link.archive;
+        let path = link
+            .path
+            .iter()
+            .map(|pin| format!("<code>{}@{}</code>", pin.id, pin.revision))
+            .collect::<Vec<_>>()
+            .join(" → ");
+        let kind = link.kind.replace('_', " ");
+        let qualification = crate::note::wire_word(&link.qualification).replace('_', " ");
+        let availability = crate::note::wire_word(&archive.recorded_availability).replace('_', " ");
+        let integrity = crate::note::wire_word(&archive.recorded_integrity).replace('_', " ");
+        let usage = crate::note::wire_word(&archive.use_state).replace('_', " ");
+        let size = archive.size_bytes.map_or_else(
+            || "size not recorded".into(),
+            |size| format!("{size} bytes"),
+        );
+        let digest = archive
+            .digest
+            .as_ref()
+            .map_or("not recorded", |digest| digest.as_str());
+        let _ = writeln!(
+            html,
+            "<li><p>{path}: {kind} ({qualification}), judged observation revision {}. Artifact <code>{}@{}</code>, source <code>{}@{}</code>. Recorded: {size}, {availability}, integrity {integrity}, digest <code>{}</code>. Current evidentiary use: {usage}.</p>",
+            link.judged_revision,
+            archive.artifact.id,
+            archive.artifact.revision,
+            archive.source.id,
+            archive.source.revision,
+            escape(digest)
+        );
+        if !archive.has_text_basis {
+            html.push_str("<p>No disclosable text derivative.</p>\n");
+        }
+        for limit in &link.limits {
+            let _ = writeln!(html, "<p>Judgment limit: {}</p>", escape(limit));
+        }
+        let available = archive.bytes_state.is_none()
+            && archive
+                .digest
+                .as_ref()
+                .and_then(|digest| input.retained.get(digest))
+                .is_some_and(|bytes| Some(bytes.len() as u64) == archive.size_bytes);
+        if available {
+            html.push_str("<p>The retained bytes matched the digest at export. The archive is not embedded here.</p>\n");
+        } else {
+            html.push_str(
+                "<p>No digest-checked bytes for this archive are available in this copy.</p>\n",
+            );
+        }
+        if available
+            && !input.remapped()
+            && let Some(argv) = archive.read_args()
+        {
+            let _ = writeln!(
+                html,
+                "<p>From the original workspace: <code>investigation --read-only --case {} {}</code>. Continue by byte ranges (end excluded).</p>",
+                input.case.case_id(),
+                escape(&argv.join(" "))
+            );
+        }
+        if let Some(limit) = archive.read_limit {
+            let _ = writeln!(html, "<p>{}</p>", escape(limit));
+        }
+        if input
+            .case
+            .state()
+            .current(archive.artifact.id)
+            .is_some_and(|r| r.reference() == archive.artifact && input.includes(r))
+        {
+            let _ = writeln!(
+                html,
+                "<p><a href=\"{records}#{}\">View the artifact record</a>.</p>",
+                archive.artifact.id
+            );
+        }
+        html.push_str("</li>\n");
+    }
+    html.push_str("</ul></section>\n");
     html
 }
 

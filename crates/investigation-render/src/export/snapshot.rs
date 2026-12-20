@@ -6,6 +6,7 @@ use investigation_core::{
     classification::AudiencePolicy,
     evidence::ArtifactBody,
     identity::Id,
+    report_ops::{ReportBody, current_report, text_digest},
     state::State,
     wire::{Digest, ErrorCode, Failure, Snapshot},
 };
@@ -36,6 +37,7 @@ pub struct ExportSnapshot {
     today: Option<State>,
     long_citations: BTreeMap<Id, Vec<(u64, u64)>>,
     pub(crate) citations: SnapshotCitations,
+    pub(crate) report_basis: Option<State>,
 }
 
 impl ExportSnapshot {
@@ -57,7 +59,17 @@ impl ExportSnapshot {
         pin: &Pin,
         audience: Audience,
     ) -> Result<Self, Failure> {
-        Self::read_selected(store, case_id, pin, audience, None)
+        Self::read_selected(store, case_id, pin, audience, None, false)
+    }
+
+    /// A web export also needs the submitted report's original checked state.
+    pub fn read_web<F: DurableFs>(
+        store: &mut Store<F>,
+        case_id: Id,
+        pin: &Pin,
+        audience: Audience,
+    ) -> Result<Self, Failure> {
+        Self::read_selected(store, case_id, pin, audience, None, true)
     }
 
     /// Verify a snapshot for one observation without reading the retained
@@ -69,7 +81,7 @@ impl ExportSnapshot {
         audience: Audience,
         observation: Id,
     ) -> Result<Self, Failure> {
-        Self::read_selected(store, case_id, pin, audience, Some(observation))
+        Self::read_selected(store, case_id, pin, audience, Some(observation), false)
     }
 
     fn read_selected<F: DurableFs>(
@@ -78,6 +90,7 @@ impl ExportSnapshot {
         pin: &Pin,
         audience: Audience,
         observation: Option<Id>,
+        web: bool,
     ) -> Result<Self, Failure> {
         let policy = AudiencePolicy::strict(
             ViewPolicy::for_audience(audience)
@@ -87,11 +100,16 @@ impl ExportSnapshot {
         let workspace_id = store.workspace().id();
         let head = store.case(case_id)?;
         let latest = head.snapshot.clone();
+        let report_basis = |replay| {
+            web.then(|| checked_report_basis(replay, case_id, audience))
+                .flatten()
+        };
         let Some(sequence) = pin.sequence else {
             let citations = snapshot_citations(store, &head.state, None, policy, observation);
             return Ok(Self {
                 case_id,
                 long_citations: long_citations(&head.state, &citations.current),
+                report_basis: report_basis(&head),
                 pinned: VerifiedSnapshot::single_case(workspace_id, case_id, head),
                 latest,
                 today: None,
@@ -123,6 +141,7 @@ impl ExportSnapshot {
             return Ok(Self {
                 case_id,
                 long_citations: long_citations(&head.state, &citations.current),
+                report_basis: report_basis(&head),
                 pinned: VerifiedSnapshot::single_case(workspace_id, case_id, head),
                 latest,
                 today: None,
@@ -135,6 +154,7 @@ impl ExportSnapshot {
         Ok(Self {
             case_id,
             long_citations: long_citations(&pinned.state, &citations.current),
+            report_basis: report_basis(&pinned),
             pinned: VerifiedSnapshot::single_case(workspace_id, case_id, pinned),
             latest,
             today: Some(head.state),
@@ -187,6 +207,31 @@ impl ExportSnapshot {
     pub const fn citations(&self) -> &BTreeMap<Id, Vec<Citation>> {
         &self.citations.current
     }
+}
+
+fn checked_report_basis(
+    replay: &investigation_store::journal::CaseReplay,
+    case: Id,
+    audience: Audience,
+) -> Option<State> {
+    let level = ViewPolicy::for_audience(audience)
+        .audience_policy()
+        .audience
+        .clearance();
+    let record = current_report(&replay.state, case, level)?;
+    let body: ReportBody = investigation_core::input::decode(&record.body).ok()?;
+    if body.audience != level
+        || body.snapshot >= record.header.acceptance_sequence
+        || body.bytes != body.text.len() as u64
+        || body.digest.as_str() != text_digest(&body.text)
+    {
+        return None;
+    }
+    let snapshot = Snapshot {
+        sequence: body.snapshot,
+        head_hash: replay.state.verified_snapshot(body.snapshot)?.clone(),
+    };
+    Some(replay.at_snapshot(&snapshot).ok()?.state)
 }
 
 /// The lines each Observation cites in an Artifact that holds more bytes

@@ -3744,6 +3744,141 @@ fn report_citation_browser_opens_the_pinned_passage_and_restores_the_exact_occur
 }
 
 #[test]
+fn verification_artifacts_in_live_and_offline_report_evidence_use_the_checked_revision() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let mut archive = Value::Null;
+    let mut observation = String::new();
+    let ids = pkg_cost_with(cwd, || {
+        std::fs::write(cwd.join("raw-run.bin"), [0xff; 1024]).unwrap();
+        archive = json_as(cwd, ACTOR, &["source", "add", "raw-run.bin"])["items"][0].clone();
+        std::fs::write(cwd.join("run-summary.txt"), "50 rounds completed.\n").unwrap();
+        let summary = json_as(cwd, ACTOR, &["source", "add", "run-summary.txt"]);
+        observation = created(&json_as(
+            cwd,
+            ACTOR,
+            &[
+                "observation",
+                "add",
+                "50 rounds completed.",
+                "--source",
+                summary["items"][0]["source_id"].as_str().unwrap(),
+                "--lines",
+                "1",
+            ],
+        ));
+        let case = show(cwd, &observation)["case_id"].clone();
+        let command = json!({
+            "schema_version":"inv.command.v1","command_id":"judge-fixture-run","case_id":case,
+            "actor":ACTOR,"preconditions":[],"operations":[{"op":"measurement.assess","payload":{
+                "observation_ref":{"id":observation,"revision":1},"channel":null,"validity":"valid",
+                "verification":[{"kind":"equivalent","justification":"Counted the archived rounds.",
+                    "evidence_refs":[{"id":archive["artifact_id"],"revision":1}]}],
+                "rationale":"Assessed the summary against the archive.",
+                "limits":["Only one environment was recorded."]
+            }}]
+        });
+        let (code, stdout, stderr) = run(
+            cwd,
+            &["--workspace", "casework", "record", "--input", "-"],
+            Some(&command.to_string()),
+        );
+        assert_eq!(code, 0, "{stdout}\n{stderr}");
+    });
+    let case = &ids["case-2tz"];
+    let name = "pkg-cost.md";
+    write_sample(cwd, name, &ids);
+    let path = cwd.join(name);
+    let sample = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(
+        &path,
+        format!("{sample}\nThe summary recorded completed runs (`{observation}`).\n"),
+    )
+    .unwrap();
+    let (code, stdout, stderr) = submit(cwd, name, &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let viewer = Viewer::start(cwd);
+    let report = viewer.report_until(case, |report| report["present"] == true);
+    let route = format!(
+        "/case/{case}/report-evidence/{}@1/{observation}",
+        report["id"].as_str().unwrap()
+    );
+    let fetch = || {
+        let (status, _, bytes) = viewer.fetch(&format!("{route}@2"));
+        assert_eq!(status, 200);
+        serde_json::from_slice::<Value>(&bytes).unwrap()
+    };
+    let evidence = fetch();
+    let linked = &evidence["verification_artifacts"][0];
+    assert_eq!(linked["path"], json!([{"id":observation,"revision":2}]));
+    assert_eq!(
+        linked["artifact"],
+        json!({"id":archive["artifact_id"],"revision":1})
+    );
+    assert_eq!(linked["digest"], archive["digest"]);
+    assert_eq!(linked["qualification"], "assessor_justified");
+    assert_eq!(linked["first_range"], json!({"start":0,"end":1024}));
+    assert!(!linked["has_text_basis"].as_bool().unwrap());
+    assert!(linked.get("passages").is_none());
+    assert_eq!(viewer.fetch(&format!("{route}@1")).0, 404);
+
+    let export = |out: &str| {
+        json_as(
+            cwd,
+            ACTOR,
+            &[
+                "export",
+                "--kind",
+                "web",
+                "--audience",
+                "internal",
+                "--out",
+                out,
+            ],
+        );
+        std::fs::read_to_string(cwd.join(out).join("index.html")).unwrap()
+    };
+    let digest = archive["digest"].as_str().unwrap();
+    let artifact = archive["artifact_id"].as_str().unwrap();
+    let offline = export("offline");
+    assert!(offline.contains(&format!("href=\"#verification-{observation}\"")));
+    assert!(offline.contains(&format!("{artifact}@1")));
+    assert!(offline.contains(digest) && offline.contains("--bytes 0:1024"));
+    assert!(offline.contains("Only one environment was recorded."));
+
+    let hex = digest.strip_prefix("sha256:").unwrap();
+    std::fs::remove_file(cwd.join(format!("casework/state/blobs/sha256/{}/{hex}", &hex[..2])))
+        .unwrap();
+    let missing = fetch();
+    assert_eq!(
+        missing["verification_artifacts"][0]["bytes_state"],
+        "unavailable"
+    );
+    assert!(missing["verification_artifacts"][0]["command"].is_null());
+    let offline = export("missing");
+    assert!(offline.contains("No digest-checked bytes for this archive"));
+    assert!(!offline.contains("--bytes 0:1024"));
+
+    let command = json!({
+        "schema_version":"inv.command.v1","command_id":"restrict-run","case_id":case,
+        "actor":ACTOR,"preconditions":[],"operations":[{"op":"classification.raise","payload":{
+            "subject_ref":{"id":archive["source_id"],"revision":1},"level":"restricted",
+            "reason":"Raw trace is private."
+        }}]
+    });
+    let (code, stdout, stderr) = run(
+        cwd,
+        &["--workspace", "casework", "record", "--input", "-"],
+        Some(&command.to_string()),
+    );
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let evidence = fetch();
+    assert_eq!(evidence["verification_artifacts"], json!([]));
+    let offline = export("restricted");
+    assert!(!offline.contains(artifact) && !offline.contains(digest));
+}
+
+#[test]
 fn report_citation_routes_withhold_legacy_manual_quotes_after_source_restriction() {
     let dir = tempfile::tempdir().unwrap();
     let cwd = dir.path();

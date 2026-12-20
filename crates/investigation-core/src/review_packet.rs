@@ -27,8 +27,9 @@ use sha2::{Digest as _, Sha256};
 use crate::{
     basis::basis_digest,
     command::RevisionRef,
+    evidence::ArtifactBody,
     identity::{Id, Kind},
-    measurement_ops::{MEASUREMENT_ASSESSMENT_KEY, MeasurementLog, VerificationRequest},
+    measurement_ops::judgment_log,
     review_ops::required_read_set,
     state::{Record, State},
     wire::{Digest, ErrorCode, Failure},
@@ -340,39 +341,39 @@ fn verification_artifacts(
         if observation.id.kind() != Kind::Observation {
             continue;
         }
-        let Some(record) = state.revision(*observation) else {
-            continue;
-        };
-        let Some(log) = record
-            .body
-            .get(MEASUREMENT_ASSESSMENT_KEY)
-            .filter(|log| !log.is_null())
-            .and_then(|log| serde_json::from_value::<MeasurementLog>(log.clone()).ok())
+        let Some(record) = state
+            .revision(*observation)
+            .filter(|record| visible(record))
         else {
             continue;
         };
+        let Ok(log) = judgment_log(&record.body) else {
+            continue;
+        };
         for verification in log.judgments.iter().flat_map(|j| &j.verification) {
-            let (kind, refs): (&'static str, Vec<RevisionRef>) = match &verification.request {
-                VerificationRequest::InstrumentCheck { evidence_ref, .. } => {
-                    ("instrument_check", vec![*evidence_ref])
-                }
-                VerificationRequest::Equivalent { evidence_refs, .. } => {
-                    ("equivalent", evidence_refs.clone())
-                }
-                VerificationRequest::Control { .. } => continue,
-            };
-            for reference in refs {
+            let (kind, refs) = verification.request.evidence();
+            for &reference in refs {
                 if reference.id.kind() != Kind::Artifact
                     || found.iter().any(|item| {
-                        item.observation_ref == *observation && item.reference == reference
+                        item.observation_ref == *observation
+                            && item.reference == reference
+                            && item.verification_kind == kind
                     })
                 {
                     continue;
                 }
-                let Some(artifact) = state.revision(reference) else {
+                let Some(artifact) = state
+                    .revision(reference)
+                    .filter(|artifact| visible(artifact))
+                else {
                     continue;
                 };
-                let packed = pack(artifact, retained_fields(Kind::Artifact), visible(artifact));
+                if !ArtifactBody::from_stored(&artifact.body)
+                    .is_ok_and(|body| state.revision(body.source).is_some_and(visible))
+                {
+                    continue;
+                }
+                let packed = pack(artifact, retained_fields(Kind::Artifact), true);
                 found.push(VerificationArtifact {
                     observation_ref: *observation,
                     verification_kind: kind,

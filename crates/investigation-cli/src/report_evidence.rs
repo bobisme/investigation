@@ -6,26 +6,24 @@ use std::{
 };
 
 use investigation_core::{
-    classification::{AudiencePolicy, Classifier, Field},
     command::RevisionRef,
-    evidence::{ArtifactAvailability, ArtifactBody, ArtifactIntegrity},
+    evidence::{ArtifactBody, ArtifactIntegrity},
     freshness::{FreshnessIndex, dependency_edges},
     identity::{Id, Kind},
     input,
-    measurement_ops::{self, VerificationRequest},
-    retention_ops::bytes_withdrawn,
-    source_ops::{self, UseState},
+    measurement_ops::{self, Qualification},
+    source_ops::UseState,
     state::{Record, State},
     wire::{Digest, ErrorCode, Failure},
 };
 use investigation_render::{
-    citation::{EvidenceError, EvidenceResolver},
+    citation::{
+        EvidenceError, EvidenceResolver,
+        verification::{LinkedArtifact, VERIFICATION_LIMIT, VerificationContext},
+    },
     export::{ExportSnapshot, Pin},
 };
-use investigation_store::{
-    Store,
-    store::evidence_read::{MAX_EXCERPT_BYTES, recorded_text_derivative},
-};
+use investigation_store::{Store, store::evidence_read::recorded_text_derivative};
 use investigation_view::{
     account,
     citation::{BytesState, Citation, Style},
@@ -126,6 +124,8 @@ struct Entry {
     newer_revision: bool,
     evidence_state: Option<&'static str>,
     source: Option<Source>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    linked_artifact: Option<LinkedArtifact>,
 }
 
 struct Packet<'a> {
@@ -134,6 +134,7 @@ struct Packet<'a> {
     case_argv: Vec<String>,
     state: &'a State,
     today: &'a State,
+    store: &'a Store,
     freshness: FreshnessIndex,
     records: BTreeMap<Id, Vec<Entry>>,
     seen: BTreeSet<RevisionRef>,
@@ -182,6 +183,7 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         case_argv,
         state,
         today: snapshot.today().unwrap_or(state),
+        store,
         freshness: FreshnessIndex::build(state, case),
         records: BTreeMap::new(),
         seen: BTreeSet::new(),
@@ -266,8 +268,25 @@ impl Packet<'_> {
             return false;
         }
         let record = self.state.revision(reference).expect("checked");
-        let artifact = (reference.id.kind() == Kind::Artifact)
-            .then(|| ArtifactBody::from_stored(&record.body).ok())
+        let is_artifact = reference.id.kind() == Kind::Artifact;
+        let resolver = &self.resolver;
+        let verification = VerificationContext {
+            pinned: self.state,
+            today: self.today,
+            case: self.snapshot.case_id(),
+            visible: &|r| resolver.visible(r),
+        };
+        let linked_artifact = is_artifact
+            .then(|| {
+                let mut linked = verification.artifact(reference)?;
+                crate::source_text::check_linked_artifact(
+                    self.store,
+                    self.state,
+                    self.today,
+                    &mut linked,
+                );
+                Some(linked)
+            })
             .flatten();
         let resolution =
             (reference.id.kind() == Kind::Observation).then(|| self.resolver.resolve(reference));
@@ -278,10 +297,7 @@ impl Packet<'_> {
             self.unavailable = true;
             return false;
         }
-        if artifact
-            .as_ref()
-            .is_some_and(|art| self.visible(art.source).is_none())
-        {
+        if is_artifact && linked_artifact.is_none() {
             self.unavailable = true;
             return false;
         }
@@ -342,15 +358,24 @@ impl Packet<'_> {
             }
             Some(Err(EvidenceError::NoSource)) => evidence_state = Some("assertion"),
             Some(Err(_)) => evidence_state = Some("unavailable"),
-            None if reference.id.kind() == Kind::Artifact => {
-                source = artifact.and_then(|body| self.linked_artifact(record, body));
-                evidence_state = Some(
-                    if source.as_ref().is_some_and(|src| src.bytes_state.is_none()) {
-                        "linked_artifact"
-                    } else {
-                        "unavailable"
-                    },
-                );
+            None if let Some(linked) = &linked_artifact => {
+                source = linked.digest.clone().map(|digest| Source {
+                    source: linked.source,
+                    artifact: linked.artifact,
+                    digest,
+                    recorded_integrity: linked.recorded_integrity,
+                    use_state: linked.use_state,
+                    bytes_state: linked.bytes_state,
+                    passages: Vec::new(),
+                    read_argv: linked
+                        .read_args()
+                        .map(|args| [&self.case_argv[..], &args].concat()),
+                });
+                evidence_state = Some(if linked.bytes_state.is_none() {
+                    "linked_artifact"
+                } else {
+                    "unavailable"
+                });
             }
             None => {}
         }
@@ -363,13 +388,25 @@ impl Packet<'_> {
             for key in ["caveats", "limitations"] {
                 limits.extend(strings(&record.body[key]));
             }
+            if reference.id.kind() == Kind::Observation {
+                for limit in verification
+                    .archives(reference)
+                    .into_iter()
+                    .flat_map(|archive| archive.limits)
+                {
+                    if !limits.contains(&limit) {
+                        limits.push(limit);
+                    }
+                }
+            }
         }
         self.truncated |= limits.len() > MAX_LIMITS;
         limits.truncate(MAX_LIMITS);
         let mut short = |value: &str| bounded(value, MAX_TEXT_CHARS, &mut self.truncated);
         let entry = Entry {
             reference,
-            citation: (is_current && available).then(|| format!("`{}`", reference.id)),
+            citation: (is_current && available && !is_artifact)
+                .then(|| format!("`{}`", reference.id)),
             statement: show_text
                 .then(|| statement(record))
                 .flatten()
@@ -398,58 +435,10 @@ impl Packet<'_> {
                 != Some(reference),
             evidence_state,
             source,
+            linked_artifact,
         };
         self.records.entry(reference.id).or_default().push(entry);
         true
-    }
-
-    fn linked_artifact(&self, record: &Record, body: ArtifactBody) -> Option<Source> {
-        let artifact = record.reference();
-        let source = self.visible(body.source)?;
-        let use_state = source_ops::evidentiary_use(self.today, record).state;
-        let classifier = Classifier::new(self.today);
-        let can_read = |r| classifier.may_show(r, Field::Content, &AudiencePolicy::default());
-        let current = self.today.current(artifact.id)?;
-        let bytes_state = if use_state == UseState::Withdrawn {
-            Some(BytesState::Withdrawn)
-        } else if bytes_withdrawn(self.state, self.snapshot.today(), artifact.id)
-            || body.availability != ArtifactAvailability::Retained
-            || body.integrity != ArtifactIntegrity::Verified
-        {
-            Some(BytesState::Unavailable)
-        } else {
-            None
-        };
-        let size = body
-            .size_bytes
-            .unwrap_or_default()
-            .min(MAX_EXCERPT_BYTES as u64);
-        let read_argv = (current.reference() == artifact
-            && bytes_state.is_none()
-            && can_read(record)
-            && can_read(source)
-            && size > 0)
-            .then(|| {
-                let mut argv = self.case_argv.clone();
-                argv.extend([
-                    "source".into(),
-                    "read".into(),
-                    artifact.id.to_string(),
-                    "--bytes".into(),
-                    format!("0:{size}"),
-                ]);
-                argv
-            });
-        Some(Source {
-            source: body.source,
-            artifact,
-            digest: body.digest?,
-            recorded_integrity: body.integrity,
-            use_state,
-            bytes_state,
-            passages: Vec::new(),
-            read_argv,
-        })
     }
 
     fn connect(
@@ -655,7 +644,7 @@ impl Packet<'_> {
             Ok(edges) => edges
                 .into_iter()
                 .filter(|edge| matches!(edge.field, "evidence_refs" | "absence.opportunity.refs"))
-                .map(|edge| (edge.field, edge.target))
+                .map(|edge| (edge.field, edge.target, None))
                 .collect(),
             Err(_) => {
                 self.unavailable = true;
@@ -672,20 +661,21 @@ impl Packet<'_> {
                 Ok(log) => {
                     for judgment in log.judgments {
                         for verification in judgment.verification {
-                            match verification.request {
-                                VerificationRequest::Control {
-                                    observation_ref, ..
-                                } => children.push(("measurement_control", observation_ref)),
-                                VerificationRequest::InstrumentCheck { evidence_ref, .. } => {
-                                    children.push(("measurement_instrument_check", evidence_ref))
-                                }
-                                VerificationRequest::Equivalent { evidence_refs, .. } => children
-                                    .extend(
-                                        evidence_refs
-                                            .into_iter()
-                                            .map(|target| ("measurement_equivalent", target)),
-                                    ),
-                            }
+                            let (kind, refs) = verification.request.evidence();
+                            let field = match kind {
+                                "instrument_check" => "measurement_instrument_check",
+                                "equivalent" => "measurement_equivalent",
+                                _ => "measurement_control",
+                            };
+                            let qualification = match verification.qualification {
+                                Qualification::Qualified => "recorded as qualified",
+                                Qualification::AssessorJustified => "assessor-justified",
+                                Qualification::Unqualified => "recorded as unqualified",
+                            };
+                            children.extend(
+                                refs.iter()
+                                    .map(|&target| (field, target, Some(qualification))),
+                            );
                         }
                     }
                 }
@@ -698,9 +688,9 @@ impl Packet<'_> {
             self.truncated = true;
             return;
         }
-        for (field, child) in children {
+        for (field, child, reason) in children {
             let before = self.links.len();
-            if self.connect(group, reference, field, child, None) && self.links.len() != before {
+            if self.connect(group, reference, field, child, reason) && self.links.len() != before {
                 self.walk_evidence(group, child, depth + 1);
             }
         }
@@ -816,6 +806,25 @@ impl Entry {
         if let Some(state) = self.evidence_state {
             let _ = writeln!(out, "  Evidence: {state}");
         }
+        if let Some(linked) = &self.linked_artifact {
+            let _ = writeln!(out, "  {VERIFICATION_LIMIT}");
+            let _ = writeln!(
+                out,
+                "  Recorded availability: {:?}; size: {}.",
+                linked.recorded_availability,
+                linked
+                    .size_bytes
+                    .map_or_else(|| "unknown".into(), |size| format!("{size} bytes"))
+            );
+            if !linked.has_text_basis {
+                out.push_str(
+                    "  No disclosable text derivative; there are no lines to quote here.\n",
+                );
+            }
+            if let Some(limit) = linked.read_limit {
+                let _ = writeln!(out, "  {limit}");
+            }
+        }
         if let Some(previous) = same_source {
             let _ = writeln!(
                 out,
@@ -841,7 +850,13 @@ impl Entry {
                 let _ = writeln!(out, "    Bytes: {bytes_state:?}");
             }
             for passage in &source.passages {
-                let _ = writeln!(out, "  Passage: {}", passage.citation.cite(Style::Text));
+                let label = if passage.citation.quote.is_some() || passage.citation.lines.is_some()
+                {
+                    "Passage"
+                } else {
+                    "Selection"
+                };
+                let _ = writeln!(out, "  {label}: {}", passage.citation.cite(Style::Text));
                 if let Some(quote) = &passage.citation.quote {
                     let suffix = if passage.quote_truncated {
                         " [truncated]"

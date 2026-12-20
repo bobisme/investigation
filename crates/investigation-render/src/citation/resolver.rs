@@ -13,7 +13,7 @@ use investigation_core::{
     identity::Kind,
     input, observation_revision,
     source_ops::{self, UseState},
-    state::Record,
+    state::{Record, State},
     wire::Digest,
 };
 use investigation_store::store::evidence_read::{MAX_EXCERPT_BYTES, recorded_text_derivative};
@@ -127,6 +127,10 @@ impl<'a> EvidenceResolver<'a> {
     /// Whether this exact record may be shown at the pinned and current heads.
     pub fn visible(&self, record: &Record) -> bool {
         self.inclusion.includes(record) && self.today.may_show(record, Field::Content, &self.policy)
+    }
+
+    pub(crate) fn current_state(&self) -> &State {
+        self.today.state()
     }
 
     /// A restricted export cannot grant `source read` wider access.

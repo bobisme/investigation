@@ -6,6 +6,9 @@ use investigation_core::{
     review_packet::{PacketRecord, ReviewPacket, blinded_packet},
     wire::{ErrorCode, Failure},
 };
+use investigation_render::citation::verification::{
+    LinkedArtifact, VERIFICATION_LIMIT, VerificationContext,
+};
 use investigation_store::Store;
 use serde_json::{Value, json};
 
@@ -99,12 +102,16 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
         )
         .at("/id")
     })?;
-    // Disclosure follows today's classification, also for a historical read.
-    let classifier = Classifier::new(pinned.today().unwrap_or(&replay.state));
+    // A historical read must pass both the original and current policies.
+    let today = pinned.today().unwrap_or(&replay.state);
+    let classifier = Classifier::new(today);
+    let then = Classifier::new(&replay.state);
     let policy = AudiencePolicy::default();
-    let packet = blinded_packet(&replay.state, subject, &|record| {
-        classifier.may_show(record, Field::Content, &policy)
-    })?;
+    let visible = |record: &_| {
+        then.may_show(record, Field::Content, &policy)
+            && classifier.may_show(record, Field::Content, &policy)
+    };
+    let packet = blinded_packet(&replay.state, subject, &visible)?;
     let mut value = serde_json::to_value(&packet).expect("packet serializes");
     value["case_id"] = json!(case);
     value["snapshot"] = json!(replay.snapshot);
@@ -115,11 +122,25 @@ pub(crate) fn run(store: &mut Store, global: &Global, args: Args) -> Result<Outp
     let mut schema_argv = workspace_argv(store.workspace());
     schema_argv.extend(["schema", "review.submit", "--format", "json"].map(str::to_owned));
     value["next"] = json!([{"kind":"local_read","argv":schema_argv}]);
-    let reads = verification_reads(store, replay, case, &packet);
+    let context = VerificationContext {
+        pinned: &replay.state,
+        today,
+        case,
+        visible: &visible,
+    };
+    let reads = verification_reads(store, &context, &packet);
     if let Some(items) = value["verification_artifacts"].as_array_mut() {
         for (item, read) in items.iter_mut().zip(&reads) {
             if let Some(read) = read {
-                item["read"] = read.clone();
+                item["archive"] = json!(read.archive);
+                if let Some(argv) = &read.argv {
+                    item["read"] = json!({
+                        "argv": argv,
+                        "size_bytes": read.archive.size_bytes,
+                        "kind": if read.archive.has_text_basis { "byte_range" } else { "binary_byte_range" },
+                        "note": read.note,
+                    });
+                }
             }
         }
     }
@@ -170,50 +191,42 @@ fn headline(record: &PacketRecord) -> String {
     )
 }
 
-/// How to open each verification Artifact: the `source read` call that works
-/// for it (lines of a text Artifact, a digest-bound byte range of a binary
-/// one, which has no lines). None for a restricted or unreadable Artifact.
+struct VerificationRead {
+    archive: LinkedArtifact,
+    argv: Option<Vec<String>>,
+    note: &'static str,
+}
+
+/// Reuse the packet's exact links, without adding them to its review basis.
 fn verification_reads(
     store: &Store,
-    replay: &investigation_store::journal::CaseReplay,
-    case: investigation_core::identity::Id,
+    context: &VerificationContext<'_>,
     packet: &ReviewPacket,
-) -> Vec<Option<Value>> {
-    use investigation_store::store::evidence_read::MAX_EXCERPT_BYTES;
+) -> Vec<Option<VerificationRead>> {
+    let mut scope = workspace_argv(store.workspace());
+    scope.extend([
+        "--read-only".into(),
+        "--case".into(),
+        context.case.to_string(),
+    ]);
     packet
         .verification_artifacts
         .iter()
         .map(|item| {
-            if item.content_state != "included" {
-                return None;
-            }
-            let record = replay.state.revision(item.reference)?;
-            let size = crate::source_text::size_bytes(record)?;
-            let (argv, kind) = match crate::source_text::read_argv(store, replay, case, record) {
-                Some(argv) => (argv, "text"),
-                None => (
-                    crate::source_text::bytes_argv(
-                        store,
-                        case,
-                        record,
-                        0,
-                        size.min(MAX_EXCERPT_BYTES as u64),
-                    ),
-                    "binary_byte_range",
-                ),
+            let mut archive = context.artifact(item.reference)?;
+            crate::source_text::check_linked_artifact(store, context.pinned, context.today, &mut archive);
+            let argv = archive.read_args().map(|args| [&scope[..], &args].concat());
+            let note = if argv.is_some() {
+                "This range starts at byte 0. Read subsequent ranges with --bytes START:END (end excluded); compare the result with the recorded digest."
+            } else {
+                archive.read_limit.unwrap_or("No byte read is available for this link.")
             };
-            let note = match kind {
-                "text" => "Prints the text; later lines are read with --lines.".to_owned(),
-                _ => format!(
-                    "Binary content has no lines. Reads bytes from 0, at most {MAX_EXCERPT_BYTES} per read; read the rest with --bytes START:END (END not included). --format json returns the bytes as base64."
-                ),
-            };
-            Some(json!({"kind": kind, "size_bytes": size, "argv": argv, "note": note}))
+            Some(VerificationRead { archive, argv, note })
         })
         .collect()
 }
 
-fn render_text(packet: &ReviewPacket, reads: &[Option<Value>]) -> String {
+fn render_text(packet: &ReviewPacket, reads: &[Option<VerificationRead>]) -> String {
     let mut text = format!(
         "Blinded packet for {} ({})  digest {}\n",
         packet.subject.reference.id, packet.subject.kind, packet.packet_digest
@@ -253,30 +266,40 @@ fn render_text(packet: &ReviewPacket, reads: &[Option<Value>]) -> String {
     }
     if !packet.verification_artifacts.is_empty() {
         text.push_str(&format!(
-            "Verification artifacts: {} linked by a measurement's verification\n",
-            packet.verification_artifacts.len()
+            "Verification artifacts: {}\n{VERIFICATION_LIMIT}\n",
+            packet.verification_artifacts.len(),
         ));
         for (item, read) in packet.verification_artifacts.iter().zip(reads) {
             text.push_str(&format!(
-                "  {} for {} ({}, {})\n",
+                "  {}@{} for {}@{} ({}, {})\n",
                 item.reference.id,
+                item.reference.revision,
                 item.observation_ref.id,
+                item.observation_ref.revision,
                 item.verification_kind,
                 item.content_state
             ));
             if let Some(read) = read {
-                let argv: Vec<String> = read["argv"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|part| part.as_str().map(str::to_owned))
-                    .collect();
+                let archive = &read.archive;
                 text.push_str(&format!(
-                    "    read ({} bytes): {}\n    {}\n",
-                    read["size_bytes"],
-                    crate::display_argv(&argv),
-                    read["note"].as_str().unwrap_or_default()
+                    "    Recorded size: {}; digest: {}; availability: {:?}; use: {:?}.\n",
+                    archive
+                        .size_bytes
+                        .map_or_else(|| "unknown".into(), |size| format!("{size} bytes")),
+                    archive
+                        .digest
+                        .as_ref()
+                        .map_or("not recorded", |digest| digest.as_str()),
+                    archive.recorded_availability,
+                    archive.use_state,
                 ));
+                if !archive.has_text_basis {
+                    text.push_str("    No disclosable text derivative.\n");
+                }
+                if let Some(argv) = &read.argv {
+                    text.push_str(&format!("    Read: {}\n", crate::display_argv(argv)));
+                }
+                text.push_str(&format!("    {}\n", read.note));
             }
         }
     }

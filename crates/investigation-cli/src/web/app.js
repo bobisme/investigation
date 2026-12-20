@@ -850,11 +850,11 @@
     if (!entry.revision) return h('p', { text: entry.note });
     var source = entry.source;
     var facts = h('div', { 'class': 'evidence-facts' }, [
-      h('p', null, [h('strong', { text: 'Recorded statement: ' }), entry.statement]),
-      h('p', { 'class': 'secondary' }, [
+      entry.statement ? h('p', null, [h('strong', { text: 'Recorded statement: ' }), entry.statement]) : null,
+      entry.validity ? h('p', { 'class': 'secondary' }, [
         'Recorded observation validity: ', h('strong', { text: entry.validity }),
         entry.lifecycle ? ' · ' + st(entry.lifecycle)[0] : null,
-        source.freshness ? ' · ' + st(source.freshness)[0] + ' at the checked snapshot' : null]),
+        source.freshness ? ' · ' + st(source.freshness)[0] + ' at the checked snapshot' : null]) : null,
       source.use && source.use !== 'in_use' ? h('p', { 'class': 'secondary',
         text: 'Current evidentiary use: ' + st(source.use)[0] }) : null,
       source.note ? h('p', { text: source.note }) : null,
@@ -873,6 +873,37 @@
     if (entry.limits.length) add(facts, h('div', null, [
       h('p', { text: 'Recorded limitations' }),
       h('ul', null, entry.limits.map(function (limit) { return h('li', { text: limit }); }))]));
+    if ((entry.verification_artifacts || []).length) {
+      add(facts, h('section', null, [
+        h('h3', { text: 'Linked measurement artifacts' }),
+        h('p', { text: entry.verification_limit }),
+        h('ul', null, entry.verification_artifacts.map(function (archive) {
+          function exact(ref) { return ref.id + '@' + ref.revision; }
+          function words(state) { return state.replaceAll('_', ' '); }
+          return h('li', null, [
+            h('p', null, [h('code', { text: archive.path.map(exact).join(' → ') }),
+              ' · ' + words(archive.kind) + ' (' + words(archive.qualification) +
+              '), judged observation revision ' + archive.judged_revision]),
+            h('p', null, ['Artifact ', h('code', { text: exact(archive.artifact) }),
+              ' · source ', h('code', { text: exact(archive.source) }),
+              archive.size_bytes == null ? null : ' · ' + archive.size_bytes + ' bytes']),
+            h('p', null, ['Recorded availability: ' + words(archive.recorded_availability) +
+              ' · recorded integrity: ' + words(archive.recorded_integrity) +
+              ' · current use: ' + words(archive.use_state),
+              archive.digest ? [' · digest ', h('code', { text: archive.digest })] : null].flat()),
+            !archive.has_text_basis ? h('p', { text: 'No disclosable text derivative.' }) : null,
+            archive.bytes_state ? h('p', { text: 'Archive bytes: ' + words(archive.bytes_state) + '.' }) : null,
+            archive.read_limit ? h('p', { text: archive.read_limit }) : null,
+            ...archive.limits.map(function (limit) { return h('p', { text: 'Judgment limit: ' + limit }); }),
+            archive.command ? h('details', { 'class': 'more' }, [
+              h('summary', { text: 'Read a digest-bound byte range in the CLI' }),
+              copyLine(null, archive.command),
+              h('p', { text: 'Continue with the next byte range (end excluded).' })
+            ]) : null
+          ]);
+        }))
+      ]));
+    }
     return facts;
   }
   function currentEvidence(id, entry) {
@@ -929,7 +960,8 @@
           status.textContent = entry ? '' : 'Evidence unavailable.';
           if (entry) {
             add(detail, [evidenceText(entry), h('p', { 'class': 'evidence-links' }, h('a', {
-              id: 'report-record-' + key, href: '#' + route, text: 'Open full record · revision ' + revision
+              id: 'report-record-' + key, href: '#' + route,
+              text: (entry.kind === 'conclusion' ? 'Open linked evidence' : 'Open full record') + ' · revision ' + revision
             })), currentEvidence(id, entry)]);
           }
         });
@@ -955,10 +987,11 @@
   }
   function reportObservationView(route) {
     var result = h('div', { 'class': 'evidence-detail', 'aria-busy': 'true' });
-    var title = h('h2', { tabindex: '-1', text: 'Observation cited in the report' });
     var id = route.split('/')[2].split('@')[0];
+    var kind = id.startsWith('obs-') ? 'Observation' : 'Conclusion';
+    var title = h('h2', { tabindex: '-1', text: kind + ' cited in the report' });
     var node = h('article', { 'class': 'view record report-passage' }, [
-      crumbs('evidence', 'Observation'),
+      crumbs('evidence', kind),
       title, result
     ]);
     readReportEvidence(route).then(function (entry) {
@@ -1369,7 +1402,7 @@
     if (name === 'report' || name === 'report-warnings') { node = reportView(); title = 'Report'; section = 'report'; }
     else if (name === 'records') { node = recordsView(); title = 'Records'; section = 'records'; }
     else if (name === 'history') { node = historyView(); title = 'History'; section = 'history'; }
-    else if (/^report-evidence\/rpt-[a-z0-9]+@\d+\/obs-[a-z0-9]+@\d+$/.test(name)) {
+    else if (/^report-evidence\/rpt-[a-z0-9]+@\d+\/(?:obs|concl)-[a-z0-9]+@\d+$/.test(name)) {
       node = reportObservationView(name); title = 'Cited observation'; section = 'evidence';
     }
     else if (Object.hasOwn(R, name)) { node = recordView(name); title = R[name].short; section = R[name].section; }

@@ -69,6 +69,21 @@ pub enum VerificationRequest {
     },
 }
 
+impl VerificationRequest {
+    /// The kind and exact references recorded by this verification.
+    pub fn evidence(&self) -> (&'static str, &[RevisionRef]) {
+        match self {
+            Self::Control {
+                observation_ref, ..
+            } => ("control", std::slice::from_ref(observation_ref)),
+            Self::InstrumentCheck { evidence_ref, .. } => {
+                ("instrument_check", std::slice::from_ref(evidence_ref))
+            }
+            Self::Equivalent { evidence_refs, .. } => ("equivalent", evidence_refs),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Qualification {
