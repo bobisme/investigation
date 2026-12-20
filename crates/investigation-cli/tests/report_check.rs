@@ -4057,6 +4057,9 @@ fn verification_artifacts_in_live_and_offline_report_evidence_use_the_checked_re
     assert!(!offline.contains(artifact) && !offline.contains(digest));
 }
 
+#[path = "support/report_archive_limits.rs"]
+mod report_archive_limits;
+
 #[test]
 fn report_citation_routes_withhold_legacy_manual_quotes_after_source_restriction() {
     let dir = tempfile::tempdir().unwrap();

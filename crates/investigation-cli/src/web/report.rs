@@ -24,7 +24,7 @@ use investigation_render::{
     citation::{
         BytesState, Citation, EvidenceError, EvidenceResolver, ResolvedEvidence, Style,
         display_name, non_text_selection,
-        verification::{VERIFICATION_LIMIT, VerificationContext},
+        verification::{VERIFICATION_LIMIT, VERIFICATION_TRUNCATED, VerificationContext},
     },
     export::{
         ExportSnapshot, Inclusion, Pin,
@@ -164,8 +164,8 @@ impl<'a> Checked<'a> {
         })
     }
 
-    /// Direct observation pins and conclusions with a disclosed archive path
-    /// can open evidence in place. Other citations keep their ordinary links.
+    /// Direct observation pins and conclusions with archive results or a
+    /// discovery limit can open evidence in place.
     pub(super) fn view(
         &self,
         store: &Store,
@@ -213,7 +213,7 @@ impl<'a> Checked<'a> {
             .iter()
             .filter(|pin| {
                 pin.id.kind() == Kind::Observation
-                    || (pin.id.kind() == Kind::Conclusion && !context.archives(**pin).is_empty())
+                    || (pin.id.kind() == Kind::Conclusion && context.archives(**pin).has_content())
             })
             .map(|pin| pin.id)
             .collect();
@@ -296,8 +296,12 @@ impl<'a> Checked<'a> {
         };
         let mut scope = crate::selection::workspace_argv(store.workspace());
         scope.extend(["--read-only".into(), "--case".into(), case.to_string()]);
-        let archives: Vec<Value> = context
-            .archives(pin)
+        let discovered = context.archives(pin);
+        if !observation && !discovered.has_content() {
+            return None;
+        }
+        let archives: Vec<Value> = discovered
+            .artifacts
             .into_iter()
             .map(|mut link| {
                 crate::source_text::check_linked_artifact(
@@ -315,9 +319,6 @@ impl<'a> Checked<'a> {
                 item
             })
             .collect();
-        if !observation && archives.is_empty() {
-            return None;
-        }
         // A concurrent commit may revoke disclosure. Do not combine a stale
         // policy state with a freshly read passage or archive check.
         let (passages, statement, method, validity, limits) = if observation {
@@ -415,6 +416,7 @@ impl<'a> Checked<'a> {
             "command": crate::display_argv(&argv),
             "verification_artifacts": archives,
             "verification_limit": (!archives.is_empty()).then_some(VERIFICATION_LIMIT),
+            "verification_truncation": discovered.truncated.then_some(VERIFICATION_TRUNCATED),
         }))
     }
 

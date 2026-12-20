@@ -62,7 +62,6 @@ use std::{
 
 use investigation_core::{
     classification::Field,
-    command::RevisionRef,
     derivation,
     evidence::{ArtifactAvailability, ArtifactRole, ObservationBody},
     header::ClassificationLevel,
@@ -80,7 +79,9 @@ use super::{
 };
 use crate::{
     Audience, Phase, PlanBuilder, PlanPath, RenderError,
-    citation::verification::{VERIFICATION_LIMIT, VerificationArtifact, VerificationContext},
+    citation::verification::{
+        VERIFICATION_LIMIT, VERIFICATION_TRUNCATED, VerificationArchives, VerificationContext,
+    },
     layout,
     note::REVIEW_BANNER,
     records::reviews,
@@ -452,7 +453,7 @@ struct PageLinks<'s> {
     records: &'static str,
     section: String,
     external: bool,
-    archive_refs: Option<&'s BTreeMap<Id, Vec<VerificationArtifact>>>,
+    archive_refs: Option<&'s BTreeMap<Id, VerificationArchives>>,
 }
 
 impl Links for PageLinks<'_> {
@@ -569,7 +570,7 @@ fn case_page(
             body.push_str(&read_in_bundle(input, record, sources));
             if record.header.id.kind() == Kind::Observation {
                 let archives = context.archives(record.reference());
-                body.push_str(&archive_notes(input, record.reference(), &archives, ""));
+                body.push_str(&archive_notes(input, id, &archives, ""));
             }
         }
         body.push_str("</section>\n");
@@ -785,13 +786,8 @@ fn report_block(input: &ExportInput<'_>, site: &Site<'_>, record: &Record) -> St
         Some(&charts),
     ));
     html.push_str("</article>\n");
-    for artifacts in archives.values() {
-        html.push_str(&archive_notes(
-            input,
-            artifacts[0].path[0],
-            artifacts,
-            CASE_FILE,
-        ));
+    for (&id, artifacts) in &archives {
+        html.push_str(&archive_notes(input, id, artifacts, CASE_FILE));
     }
     if !warnings.is_empty() {
         html.push_str("<section id=\"warnings\">\n<h2>Warnings of the check</h2>\n<ul>\n");
@@ -814,7 +810,7 @@ fn report_block(input: &ExportInput<'_>, site: &Site<'_>, record: &Record) -> St
 fn checked_archives(
     input: &ExportInput<'_>,
     body: &serde_json::Value,
-) -> BTreeMap<Id, Vec<VerificationArtifact>> {
+) -> BTreeMap<Id, VerificationArchives> {
     let (Some(checked), Ok(report)) = (
         input.report_basis,
         investigation_core::input::decode::<ReportBody>(body),
@@ -842,33 +838,38 @@ fn checked_archives(
                 return None;
             }
             let archives = context.archives(pin);
-            (!archives.is_empty()).then_some((pin.id, archives))
+            archives.has_content().then_some((pin.id, archives))
         })
         .collect()
 }
 
 fn archive_notes(
     input: &ExportInput<'_>,
-    pin: RevisionRef,
-    archives: &[VerificationArtifact],
+    id: Id,
+    archives: &VerificationArchives,
     records: &str,
 ) -> String {
-    if archives.is_empty() {
+    if !archives.has_content() {
         return String::new();
     }
-    let mut html = format!(
-        "<section id=\"verification-{}\"><h2>Linked measurement artifacts</h2><p>{VERIFICATION_LIMIT}</p>\n",
-        pin.id
-    );
+    let mut html =
+        format!("<section id=\"verification-{id}\"><h2>Linked measurement artifacts</h2>\n");
+    if archives.truncated {
+        let _ = writeln!(html, "<p>{VERIFICATION_TRUNCATED}</p>");
+    }
     if !records.is_empty() {
         let _ = writeln!(
             html,
-            "<p><a href=\"{records}#{}\">Open the cited record in the case copy</a>.</p>",
-            pin.id
+            "<p><a href=\"{records}#{id}\">Open the cited record in the case copy</a>.</p>"
         );
     }
+    if archives.artifacts.is_empty() {
+        html.push_str("</section>\n");
+        return html;
+    }
+    let _ = writeln!(html, "<p>{VERIFICATION_LIMIT}</p>");
     html.push_str("<ul>\n");
-    for link in archives {
+    for link in &archives.artifacts {
         let archive = &link.archive;
         let path = link
             .path

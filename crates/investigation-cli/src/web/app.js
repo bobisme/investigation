@@ -922,11 +922,13 @@
     if (entry.limits.length) add(facts, h('div', null, [
       h('p', { text: 'Recorded limitations' }),
       h('ul', null, entry.limits.map(function (limit) { return h('li', { text: limit }); }))]));
-    if ((entry.verification_artifacts || []).length) {
+    var archives = entry.verification_artifacts || [];
+    if (archives.length || entry.verification_truncation) {
       add(facts, h('section', null, [
         h('h3', { text: 'Linked measurement artifacts' }),
-        h('p', { text: entry.verification_limit }),
-        h('ul', null, entry.verification_artifacts.map(function (archive) {
+        entry.verification_truncation ? h('p', { text: entry.verification_truncation }) : null,
+        entry.verification_limit ? h('p', { text: entry.verification_limit }) : null,
+        archives.length ? h('ul', null, archives.map(function (archive) {
           function exact(ref) { return ref.id + '@' + ref.revision; }
           function words(state) { return state.replaceAll('_', ' '); }
           return h('li', null, [
@@ -950,7 +952,7 @@
               h('p', { text: 'Continue with the next byte range (end excluded).' })
             ]) : null
           ]);
-        }))
+        })) : null
       ]));
     }
     return facts;

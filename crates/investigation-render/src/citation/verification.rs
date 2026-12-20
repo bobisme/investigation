@@ -24,6 +24,12 @@ use super::{BytesState, Span};
 
 pub const VERIFICATION_LIMIT: &str =
     "Linked by a recorded measurement judgment. Matching bytes establishes archive identity only.";
+pub const VERIFICATION_TRUNCATED: &str =
+    "Linked measurement artifact discovery reached a limit; the list may be incomplete.";
+
+const MAX_STEPS: usize = 128;
+const MAX_DEPTH: usize = 8;
+const MAX_ARCHIVES: usize = 32;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct LinkedArtifact {
@@ -81,6 +87,19 @@ pub struct VerificationArtifact {
     pub limits: Vec<String>,
     #[serde(flatten)]
     pub archive: LinkedArtifact,
+}
+
+#[derive(Default)]
+pub struct VerificationArchives {
+    pub artifacts: Vec<VerificationArtifact>,
+    /// A disclosable entry was omitted or a disclosable path was left unexplored.
+    pub truncated: bool,
+}
+
+impl VerificationArchives {
+    pub fn has_content(&self) -> bool {
+        self.truncated || !self.artifacts.is_empty()
+    }
 }
 
 pub struct VerificationContext<'a> {
@@ -171,27 +190,24 @@ impl VerificationContext<'_> {
 
     /// Follow support or counterevidence edges, never reverse links or a
     /// review's enlarged read set. The current policy applies at every step.
-    pub fn archives(&self, root: RevisionRef) -> Vec<VerificationArtifact> {
-        const MAX_STEPS: usize = 128;
-        const MAX_DEPTH: usize = 8;
-        const MAX_ARCHIVES: usize = 32;
-        let mut paths = vec![vec![root]];
-        let mut archives = Vec::new();
+    pub fn archives(&self, root: RevisionRef) -> VerificationArchives {
+        let mut result = VerificationArchives::default();
+        let Some(root_record) = self.record(root) else {
+            return result;
+        };
+        let mut paths = vec![(root_record, vec![root])];
         for _ in 0..MAX_STEPS {
-            let Some(path) = paths.pop() else { break };
-            let Some(record) = self.record(*path.last().expect("nonempty path")) else {
-                continue;
+            let Some((record, path)) = paths.pop() else {
+                return result;
             };
             if record.header.id.kind() == Kind::Observation {
-                self.observation_archives(record, &path, &mut archives, MAX_ARCHIVES);
-                if archives.len() == MAX_ARCHIVES {
-                    break;
+                if self.observation_archives(record, &path, &mut result.artifacts) {
+                    result.truncated = true;
+                    return result;
                 }
-            } else if path.len() < MAX_DEPTH
-                && let Ok(edges) = dependency_edges(record)
-            {
-                for edge in edges.into_iter().rev().filter(|edge| {
-                    matches!(
+            } else if let Ok(edges) = dependency_edges(record) {
+                let children = edges.into_iter().rev().filter_map(|edge| {
+                    let eligible = matches!(
                         edge.field,
                         "support_refs"
                             | "contradiction_refs"
@@ -203,26 +219,37 @@ impl VerificationContext<'_> {
                     ) && matches!(
                         edge.target.id.kind(),
                         Kind::Conclusion | Kind::Assessment | Kind::Comparison | Kind::Observation
-                    ) && !path.contains(&edge.target)
-                }) {
+                    ) && !path.contains(&edge.target);
+                    if eligible {
+                        self.record(edge.target)
+                    } else {
+                        None
+                    }
+                });
+                for record in children {
+                    if path.len() == MAX_DEPTH {
+                        result.truncated = true;
+                        break;
+                    }
                     let mut child = path.clone();
-                    child.push(edge.target);
-                    paths.push(child);
+                    child.push(record.reference());
+                    paths.push((record, child));
                 }
             }
         }
-        archives
+        result.truncated |= !paths.is_empty();
+        result
     }
 
+    /// Returns true on the first disclosable archive beyond the display cap.
     fn observation_archives(
         &self,
         observation: &Record,
         path: &[RevisionRef],
         archives: &mut Vec<VerificationArtifact>,
-        max: usize,
-    ) {
+    ) -> bool {
         let Ok(log) = judgment_log(&observation.body) else {
-            return;
+            return false;
         };
         for judgment in log.judgments {
             // A judgment can describe other materials used for its checks.
@@ -258,6 +285,9 @@ impl VerificationContext<'_> {
                 let (kind, refs) = verification.request.evidence();
                 for &pin in refs {
                     if let Some(archive) = self.artifact(pin) {
+                        if archives.len() == MAX_ARCHIVES {
+                            return true;
+                        }
                         archives.push(VerificationArtifact {
                             path: path.to_vec(),
                             kind,
@@ -267,12 +297,119 @@ impl VerificationContext<'_> {
                             limits: limits.clone(),
                             archive,
                         });
-                        if archives.len() == max {
-                            return;
-                        }
                     }
                 }
             }
         }
+        false
+    }
+}
+
+#[cfg(test)]
+mod archive_limits {
+    use investigation_core::{state::AcceptedTransaction, wire::RecordChange};
+    use serde_json::{Value, json};
+
+    use super::*;
+
+    fn pin(kind: &str, n: usize) -> RevisionRef {
+        RevisionRef {
+            id: format!("{kind}-{n:012x}").parse().unwrap(),
+            revision: 1,
+        }
+    }
+
+    fn discover(
+        graph: impl IntoIterator<Item = (RevisionRef, Vec<RevisionRef>)>,
+        root: RevisionRef,
+        hidden: Option<RevisionRef>,
+    ) -> VerificationArchives {
+        let case = pin("case", 1).id;
+        let record = |pin: RevisionRef, body: Value| {
+            serde_json::from_value::<Record>(json!({
+                "header": {
+                    "id": pin.id, "case_id": case, "schema_version": "inv.record.v0-alpha",
+                    "created_by": "agent:archive-limits", "recorded_by": "agent:archive-limits",
+                    "created_at": "2026-01-01T00:00:00.000Z",
+                    "recorded_at": "2026-01-01T00:00:00.000Z",
+                    "acceptance_sequence": 1, "revision": 1, "history": [], "extensions": {},
+                    "classification": {"level": "internal", "tags": []},
+                    "provenance": {"references": []}
+                },
+                "body": body
+            }))
+            .unwrap()
+        };
+        let records: Vec<_> = std::iter::once(record(pin("case", 1), json!({"title": "Limits"})))
+            .chain(
+                graph
+                    .into_iter()
+                    .map(|(pin, children)| record(pin, json!({"support_refs": children}))),
+            )
+            .collect();
+        let created = records
+            .iter()
+            .map(|r| RecordChange {
+                client_ref: None,
+                id: r.header.id,
+                revision: 1,
+            })
+            .collect();
+        let mut state = State::default();
+        state
+            .apply(&AcceptedTransaction {
+                case_id: case,
+                sequence: 1,
+                records,
+                created,
+                updated: Vec::new(),
+                warnings: Vec::new(),
+            })
+            .unwrap();
+        VerificationContext {
+            pinned: &state,
+            today: &state,
+            case,
+            visible: &|r| Some(r.reference()) != hidden,
+        }
+        .archives(root)
+    }
+
+    #[test]
+    fn archive_limits_depth_counts_only_an_unexplored_visible_path() {
+        let chain = |length| {
+            (1..=length).map(move |n| {
+                let next = if n < length { n + 1 } else { 1 };
+                (pin("concl", n), vec![pin("concl", next)])
+            })
+        };
+        let root = pin("concl", 1);
+        assert!(!discover(chain(MAX_DEPTH), root, None).truncated);
+        let overflow = discover(chain(MAX_DEPTH + 1), root, None);
+        assert!(overflow.truncated);
+        assert!(overflow.artifacts.is_empty());
+        assert!(
+            !discover(
+                chain(MAX_DEPTH + 1),
+                root,
+                Some(pin("concl", MAX_DEPTH + 1))
+            )
+            .truncated
+        );
+    }
+
+    #[test]
+    fn archive_limits_steps_counts_only_an_unexplored_visible_path() {
+        let root = pin("concl", 1);
+        let wide = |length| {
+            let leaves: Vec<_> = (2..=length).map(|n| pin("obs", n)).collect();
+            std::iter::once((root, leaves.clone()))
+                .chain(leaves.into_iter().map(|leaf| (leaf, vec![])))
+        };
+        assert!(!discover(wide(MAX_STEPS), root, None).truncated);
+        let overflow = discover(wide(MAX_STEPS + 1), root, None);
+        assert!(overflow.truncated);
+        assert!(overflow.artifacts.is_empty());
+        assert!(!discover(wide(MAX_STEPS + 1), root, Some(pin("obs", MAX_STEPS + 1))).truncated);
     }
 }
