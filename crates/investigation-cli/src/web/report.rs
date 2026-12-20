@@ -22,8 +22,8 @@ use investigation_core::{
 use investigation_render::{
     Audience,
     citation::{
-        BytesState, Citation, EvidenceError, EvidenceResolver, Style, display_name,
-        non_text_selection,
+        BytesState, Citation, EvidenceError, EvidenceResolver, ResolvedEvidence, Style,
+        display_name, non_text_selection,
         verification::{VERIFICATION_LIMIT, VerificationContext},
     },
     export::{
@@ -34,7 +34,7 @@ use investigation_render::{
 use investigation_store::{
     Store,
     journal::CaseReplay,
-    store::evidence_read::{Excerpt, recorded_text_derivative},
+    store::evidence_read::{Excerpt, MAX_EXCERPT_BYTES, recorded_text_derivative},
 };
 use investigation_view::{
     citation::{quote_words, selector_words},
@@ -43,6 +43,63 @@ use investigation_view::{
 use serde_json::{Value, json};
 
 pub(super) const LEVEL: ClassificationLevel = ClassificationLevel::Internal;
+
+const CONTEXT_LINES: usize = 48;
+const LEADING_LINES: u64 = 8;
+
+pub(super) enum ContextPage {
+    Around,
+    From(usize),
+    Before(usize),
+}
+
+impl ContextPage {
+    pub(super) fn parse(query: &str) -> Option<Self> {
+        if query.is_empty() {
+            return Some(Self::Around);
+        }
+        let (direction, line) = query.split_once('=')?;
+        let line = line.parse().ok().filter(|line| *line > 0)?;
+        match direction {
+            "from" => Some(Self::From(line)),
+            "before" => Some(Self::Before(line)),
+            _ => None,
+        }
+    }
+
+    /// One page of complete lines, bounded by both line count and byte count.
+    /// Work backwards for "Earlier lines" so the page meets the seam even
+    /// when the byte budget cuts it short.
+    fn bounds(self, cited_start: u64, ends: &[usize]) -> Option<(usize, usize)> {
+        let offset = |line: usize| ends[line - 1];
+        let before = |line: usize| if line == 1 { 0 } else { offset(line - 1) };
+        match self {
+            Self::Before(line) => {
+                let end = line
+                    .checked_sub(1)
+                    .filter(|end| *end > 0 && *end <= ends.len())?;
+                let start = (end.saturating_sub(CONTEXT_LINES - 1)..=end)
+                    .filter(|start| *start > 0)
+                    .find(|start| offset(end) - before(*start) <= MAX_EXCERPT_BYTES)?;
+                Some((start, end))
+            }
+            page => {
+                let start = match page {
+                    Self::From(line) => line,
+                    _ => usize::try_from(cited_start.saturating_sub(LEADING_LINES).max(1)).ok()?,
+                };
+                if start > ends.len() {
+                    return None;
+                }
+                let last = ends.len().min(start.saturating_add(CONTEXT_LINES - 1));
+                let end = (start..=last)
+                    .rev()
+                    .find(|end| offset(*end) - before(start) <= MAX_EXCERPT_BYTES)?;
+                Some((start, end))
+            }
+        }
+    }
+}
 
 /// A submitted report validated against the verified case journal. Both the
 /// viewer and the raw Markdown route go through this disclosure decision.
@@ -225,10 +282,7 @@ impl<'a> Checked<'a> {
         case: Id,
         pin: RevisionRef,
     ) -> Option<Value> {
-        if !matches!(pin.id.kind(), Kind::Observation | Kind::Conclusion)
-            || !self.body.cited_refs.contains(&pin)
-            || !viewer_has_citation(&self.body.text, pin.id)
-        {
+        if !matches!(pin.id.kind(), Kind::Observation | Kind::Conclusion) || !self.cites(pin) {
             return None;
         }
         let record = self.pinned.state.revision(pin)?;
@@ -267,23 +321,8 @@ impl<'a> Checked<'a> {
         // A concurrent commit may revoke disclosure. Do not combine a stale
         // policy state with a freshly read passage or archive check.
         let (passages, statement, method, validity, limits) = if observation {
-            let snapshot = ExportSnapshot::read_observation(
-                store,
-                case,
-                &Pin {
-                    sequence: Some(self.snapshot.sequence),
-                    head_hash: Some(self.snapshot.head_hash.clone()),
-                },
-                Audience::Internal,
-                pin.id,
-            )
-            .ok()?;
-            if *snapshot.latest() != today.snapshot {
-                return None;
-            }
-            let resolver = EvidenceResolver::new(&snapshot, Audience::Internal);
             let body = ObservationBody::from_stored(&record.body).ok()?;
-            let passages = match resolver.resolve(pin) {
+            let passages = match self.resolve_observation(store, today, pin)? {
                 Ok(resolved) => {
                     let artifact = self.pinned.state.revision(resolved.artifact)?;
                     let source = resolved.passages.first()?.source.as_ref()?;
@@ -292,7 +331,14 @@ impl<'a> Checked<'a> {
                         .iter()
                         .zip(body.basis.quotes())
                         .map(|(citation, (selector, _))| {
-                            passage(store, &self.pinned, artifact, citation, selector)
+                            passage(
+                                store,
+                                &self.pinned,
+                                artifact,
+                                citation,
+                                selector,
+                                resolved.evidentiary_use,
+                            )
                         })
                         .collect::<Vec<_>>();
                     json!({
@@ -371,6 +417,92 @@ impl<'a> Checked<'a> {
             "verification_limit": (!archives.is_empty()).then_some(VERIFICATION_LIMIT),
         }))
     }
+
+    fn cites(&self, pin: RevisionRef) -> bool {
+        self.body.cited_refs.contains(&pin) && viewer_has_citation(&self.body.text, pin.id)
+    }
+
+    fn resolve_observation(
+        &self,
+        store: &mut Store,
+        today: &CaseReplay,
+        pin: RevisionRef,
+    ) -> Option<Result<ResolvedEvidence, EvidenceError>> {
+        let snapshot = ExportSnapshot::read_observation(
+            store,
+            self.record.header.case_id,
+            &Pin {
+                sequence: Some(self.snapshot.sequence),
+                head_hash: Some(self.snapshot.head_hash.clone()),
+            },
+            Audience::Internal,
+            pin.id,
+        )
+        .ok()?;
+        (*snapshot.latest() == today.snapshot)
+            .then(|| EvidenceResolver::new(&snapshot, Audience::Internal).resolve(pin))
+    }
+
+    /// Additional lines are an on-demand read of the exact text used by the
+    /// cited passage. Never resolve a client-supplied source, artifact or title.
+    pub(super) fn source_context(
+        &self,
+        store: &mut Store,
+        today: &CaseReplay,
+        pin: RevisionRef,
+        index: usize,
+        page: ContextPage,
+    ) -> Option<Value> {
+        if pin.id.kind() != Kind::Observation || !self.cites(pin) {
+            return None;
+        }
+        let resolved = self.resolve_observation(store, today, pin)?.ok()?;
+        let citation = resolved.passages.get(index)?;
+        let observation = self.pinned.state.revision(pin)?;
+        let body = ObservationBody::from_stored(&observation.body).ok()?;
+        let (selector, _) = *body.basis.quotes().get(index)?;
+        let lines = context_start(citation, selector, resolved.evidentiary_use)?;
+        let artifact = today.state.current(resolved.artifact.id)?;
+        if artifact.reference() != resolved.artifact {
+            return None;
+        }
+        let derivative =
+            recorded_text_derivative(&self.pinned.state, artifact).map(Record::reference);
+        if recorded_text_derivative(&today.state, artifact).map(Record::reference) != derivative {
+            return None;
+        }
+        let (ends, through) = store.text_lines_of(today, artifact).ok()?;
+        if through != derivative {
+            return None;
+        }
+        let (start, end) = page.bounds(lines, &ends)?;
+        let read = store
+            .evidence_read(
+                today,
+                artifact,
+                crate::source_text::lines(artifact, start as u64, end as u64),
+            )
+            .ok()?;
+        if read.artifact != resolved.artifact
+            || read.source != resolved.source
+            || read.text_derivative != derivative
+            || store.case(self.record.header.case_id).ok()?.snapshot != today.snapshot
+        {
+            return None;
+        }
+        let Excerpt::Text { text, .. } = read.excerpt else {
+            return None;
+        };
+        Some(json!({
+            "artifact": read.artifact,
+            "text_derivative": read.text_derivative,
+            "start": start,
+            "end": end,
+            "earlier": start > 1,
+            "later": end < ends.len(),
+            "numbered": crate::source_text::numbered(&text, start as u64),
+        }))
+    }
 }
 
 fn policy() -> AudiencePolicy {
@@ -437,6 +569,7 @@ fn passage(
     artifact: &Record,
     citation: &Citation,
     selector: &EvidenceSelector,
+    usage: UseState,
 ) -> Value {
     let (text, note) = excerpt(store, pinned, artifact, citation, selector);
     let selection = match &selector.selector {
@@ -466,7 +599,25 @@ fn passage(
         "verification": verification,
         "excerpt": text,
         "note": note,
+        "context": text.is_some() && context_start(citation, selector, usage).is_some(),
     })
+}
+
+fn context_start(citation: &Citation, selector: &EvidenceSelector, usage: UseState) -> Option<u64> {
+    // A partial withdrawal is prose, not a selector we could exclude from
+    // a wider read. The recorded excerpt still follows its existing rules.
+    if usage != UseState::InUse
+        || citation.bytes_state.is_some()
+        || !matches!(citation.quote_state.as_str(), "verified" | "not_applicable")
+        || !matches!(
+            selector.selector,
+            SelectorKind::TextLines { .. } | SelectorKind::TextQuote { .. }
+        )
+    {
+        return None;
+    }
+    citation.read_id.as_ref()?;
+    Some(citation.lines?.start)
 }
 
 fn excerpt(

@@ -674,7 +674,7 @@ fn route(server: &Server, request: &Request) -> Response {
                 Some((case, "view.json")) => case_view(server, case),
                 Some((case, "report.md")) => report_markdown(server, case, &request.query),
                 Some((case, path)) if path.starts_with("report-evidence/") => {
-                    report_evidence(server, case, path)
+                    report_evidence(server, case, path, &request.query)
                 }
                 None => Response::redirect(&format!("{path}/")),
                 Some(_) => Response::text(404, "There is no such page."),
@@ -784,19 +784,29 @@ fn revision_pin(value: &str) -> Option<investigation_core::command::RevisionRef>
     })
 }
 
-fn report_evidence(server: &Server, case: &str, path: &str) -> Response {
+fn report_evidence(server: &Server, case: &str, path: &str, query: &str) -> Response {
     let read = || {
         let (report, observation) = path.strip_prefix("report-evidence/")?.split_once('/')?;
+        let (observation, context) = match observation.split_once("/context/") {
+            Some((observation, index)) => (observation, Some(index.parse::<usize>().ok()?)),
+            None if query.is_empty() => (observation, None),
+            None => return None,
+        };
         let (report, observation) = (revision_pin(report)?, revision_pin(observation)?);
         let case = known_case(server, case).ok()??;
         let mut store = open_store(server).ok()?;
         let replay = store.case(case).ok()?;
-        report::Checked::read(&replay, case, Some(report))?.evidence(
-            &mut store,
-            &replay,
-            case,
-            observation,
-        )
+        let checked = report::Checked::read(&replay, case, Some(report))?;
+        match context {
+            Some(index) => checked.source_context(
+                &mut store,
+                &replay,
+                observation,
+                index,
+                report::ContextPage::parse(query)?,
+            ),
+            None => checked.evidence(&mut store, &replay, case, observation),
+        }
     };
     read().map_or_else(
         || Response::json(404, &json!({"message": "Evidence unavailable."})),

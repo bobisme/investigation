@@ -3517,19 +3517,18 @@ fn report_citation_browser_return(width: u32, height: u32) {
         "<img alt=\"inert browser fixture\"><script>/* source data */</script> τ {}",
         "W".repeat(1700)
     );
-    let mut src = String::new();
+    let mut source = Value::Null;
     let mut observation = String::new();
+    let retained = format!(
+        "{excerpt}\r\nCorrected excerpt\r\n{}",
+        (3..=55)
+            .map(|n| format!("Source line {n}\n"))
+            .collect::<String>()
+    );
     let ids = pkg_cost_with(cwd, || {
-        std::fs::write(
-            cwd.join(file),
-            format!("{excerpt}\r\nCorrected excerpt\r\n"),
-        )
-        .unwrap();
-        src = json_as(cwd, ACTOR, &["source", "add", file])["items"][0]["source_id"]
-            .as_str()
-            .unwrap()
-            .to_owned();
-        observation = created(&json_as(
+        std::fs::write(cwd.join(file), &retained).unwrap();
+        source = json_as(cwd, ACTOR, &["source", "add", file])["items"][0].clone();
+        let mut command = json_as(
             cwd,
             ACTOR,
             &[
@@ -3537,15 +3536,35 @@ fn report_citation_browser_return(width: u32, height: u32) {
                 "add",
                 statement,
                 "--source",
-                &src,
+                source["source_id"].as_str().unwrap(),
                 "--lines",
                 "1",
                 "--validity",
                 "invalid",
                 "--caveat",
                 "Held on one host only",
+                "--print-envelope",
             ],
-        ));
+        );
+        // Pin the original explicitly; line reads must go through its
+        // checked text derivative rather than a later revision of it.
+        command["operations"][0]["payload"]["basis"]["artifact_ref"] =
+            json!({"id":source["artifact_id"],"revision":1});
+        let (code, stdout, stderr) = run(
+            cwd,
+            &[
+                "--workspace",
+                "casework",
+                "--format",
+                "json",
+                "record",
+                "--input",
+                "-",
+            ],
+            Some(&command.to_string()),
+        );
+        assert_eq!(code, 0, "{stdout}\n{stderr}");
+        observation = created(&serde_json::from_str(&stdout).unwrap());
     });
     let case = &ids["case-2tz"];
     let name = "pkg-cost.md";
@@ -3660,12 +3679,71 @@ fn report_citation_browser_return(width: u32, height: u32) {
     key(&mut page, " ", "Space", 32);
     let full = format!("{panel}?.querySelector('.evidence-links a')");
     assert!(page.wait(&full, timeout));
+    let route = page.eval(&format!("{full}.hash"));
+    let context = format!("{panel}.querySelector('.source-context')");
+    let summary = format!("{context}.querySelector('summary')");
+    let context_text = format!("{context}.querySelector('pre')");
+    let context_route = format!(
+        "{}/context/0",
+        route.as_str().unwrap().trim_start_matches('#')
+    );
+    let context_status = |page: &mut browser::Browser| {
+        page.eval(&format!(
+            "(async () => (await fetch('{context_route}')).status)()"
+        ))
+    };
+    assert_eq!(page.eval(&format!("{context_text}.textContent")), "");
     key(&mut page, "Tab", "Tab", 9);
+    key(&mut page, "Tab", "Tab", 9);
+    assert_eq!(page.eval(&format!("{cite} === {summary}")), true);
+    key(&mut page, "Enter", "Enter", 13);
+    assert!(page.wait(
+        &format!("{context_text}.textContent.includes('48 | Source line 48')"),
+        timeout
+    ));
+    assert_eq!(page.eval(&format!("{cite} === {summary}")), true);
+    assert_eq!(page.eval(&format!("{panel}.querySelector('figcaption').textContent.includes('matches the retained source')")), true);
+    let context_words = page.eval(&format!(
+        "{context}.querySelector('[role=status]').textContent"
+    ));
+    for expected in [
+        format!("{} rev 1", source["artifact_id"].as_str().unwrap()),
+        format!("via {} rev 1", source["derivative_id"].as_str().unwrap()),
+        "Only the excerpt above carries its recorded verification.".into(),
+    ] {
+        assert!(
+            context_words.as_str().unwrap().contains(&expected),
+            "{context_words}"
+        );
+    }
+    assert_eq!(page.eval(&expanded), json!(["false", "true"]));
+    assert_eq!(page.eval("history.length"), history_length);
+    assert_eq!(
+        page.eval("document.documentElement.scrollWidth <= innerWidth"),
+        true
+    );
+    // Earlier is the first control; it remains focusable and announces that
+    // it is unavailable at the start of the source.
+    key(&mut page, "Tab", "Tab", 9);
+    assert_eq!(
+        page.eval(&format!("{cite}.getAttribute('aria-disabled')")),
+        "true"
+    );
+    key(&mut page, "Tab", "Tab", 9);
+    assert_eq!(page.eval(&format!("{cite}.textContent")), "Later lines");
+    key(&mut page, " ", "Space", 32);
+    assert!(page.wait(&format!("{context_text}.textContent.startsWith('  49 |') && {context_text}.textContent.includes('55 | Source line 55')"), timeout));
+    assert_eq!(page.eval(&format!("{cite}.textContent")), "Later lines");
+    page.eval(&format!("{summary}.focus()"));
+    key(&mut page, " ", "Space", 32);
+    assert!(page.wait(
+        &format!("!{context}.open && {context_text}.textContent === ''"),
+        timeout
+    ));
     key(&mut page, "Tab", "Tab", 9);
     assert_eq!(page.eval(&format!("{cite} === {full}")), true);
     page.eval(&format!("{full}.scrollIntoView({{block:'center'}})"));
     assert!(page.eval(&top).as_f64().unwrap() < 0.0);
-    let route = page.eval(&format!("{full}.hash"));
     key(&mut page, "Enter", "Enter", 13);
     assert!(page.wait("document.querySelector('.record pre')", timeout));
     assert_eq!(
@@ -3755,6 +3833,7 @@ fn report_citation_browser_return(width: u32, height: u32) {
         excerpt
     );
     assert_eq!(page.eval(&format!("{full}.hash")), route);
+    assert_eq!(context_status(&mut page), 200);
     assert_eq!(
         page.eval("(async () => (await (await fetch(document.querySelector('a[href^=\"report.md?\"]').href)).text()))()"),
         authored
@@ -3762,8 +3841,16 @@ fn report_citation_browser_return(width: u32, height: u32) {
 
     // Leave the viewer and journal head unchanged: a new expansion checks
     // the actual blob again and cannot use the previous excerpt.
-    std::fs::remove_file(cwd.join(format!("casework/state/blobs/sha256/{}/{hex}", &hex[..2])))
-        .unwrap();
+    let blob = cwd.join(format!("casework/state/blobs/sha256/{}/{hex}", &hex[..2]));
+    std::fs::remove_file(&blob).unwrap();
+    // Reopen only context, leaving the old verified excerpt on-screen. A
+    // new context request must fail even when the previous panel still exists.
+    page.eval(&format!("{summary}.click()"));
+    assert!(page.wait(
+        &format!("{context}.textContent.includes('Source context unavailable.')"),
+        timeout
+    ));
+    assert_eq!(page.eval(&format!("{context_text}.textContent")), "");
     page.eval(&format!("{panel}.querySelector('button').click()"));
     page.eval(&format!("{candidates}[1].click()"));
     assert!(page.wait(
@@ -3774,11 +3861,31 @@ fn report_citation_browser_return(width: u32, height: u32) {
         page.eval(&format!("{panel}.querySelector('pre') === null")),
         true
     );
+    assert_eq!(context_status(&mut page), 404);
+    // A same-size replacement cannot be used, even if it is valid UTF-8.
+    std::fs::write(&blob, "x".repeat(retained.len())).unwrap();
+    assert_eq!(context_status(&mut page), 404);
+    std::fs::write(&blob, &retained).unwrap();
+    assert_eq!(context_status(&mut page), 200);
 
+    let command = json!({
+        "schema_version": "inv.command.v1", "command_id": "withdraw-browser-source-lines",
+        "case_id": case, "actor": ACTOR, "preconditions": [], "operations": [{"op": "artifact.withdraw",
+            "payload": {"artifact_ref": {"id":source["derivative_id"],"revision":1}, "reason":"collection_error",
+                "scope":{"extent":"partial","statement":"The context on line 55"},
+                "rationale":"The last line was appended erroneously.","evidence_refs":[]}}]
+    });
+    let (code, stdout, stderr) = run(
+        cwd,
+        &["--workspace", "casework", "record", "--input", "-"],
+        Some(&command.to_string()),
+    );
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    assert_eq!(context_status(&mut page), 404);
     let command = json!({
         "schema_version": "inv.command.v1", "command_id": "raise-browser-source", "case_id": case,
         "actor": ACTOR, "preconditions": [], "operations": [{"op": "classification.raise",
-            "payload": {"subject_ref": {"id": src, "revision": 1}, "level": "restricted",
+            "payload": {"subject_ref": {"id": source["source_id"], "revision": 1}, "level": "restricted",
                 "reason": "The test source is private"}}]
     });
     let (code, stdout, stderr) = run(
@@ -3790,9 +3897,11 @@ fn report_citation_browser_return(width: u32, height: u32) {
     let route = route.as_str().unwrap().trim_start_matches('#');
     let unavailable = page.eval(&format!(r#"(async () => {{
         const read = await fetch('{route}'), missing = await fetch('report-evidence/rpt-zzz@1/obs-zzz@1');
-        return [read.status, missing.status, await read.text() === await missing.text()];
+        const context = await fetch('{context_route}'), unknown = await fetch('report-evidence/rpt-zzz@1/obs-zzz@1/context/0');
+        return [read.status, missing.status, await read.text() === await missing.text(),
+          context.status, unknown.status, await context.text() === await unknown.text()];
     }})()"#));
-    assert_eq!(unavailable, json!([404, 404, true]));
+    assert_eq!(unavailable, json!([404, 404, true, 404, 404, true]));
     assert!(page.wait("!document.querySelector('#report-text')", timeout));
     let payload = page.eval("(async () => await (await fetch('view.json')).text())()");
     for protected in [

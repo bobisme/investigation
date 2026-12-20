@@ -846,7 +846,55 @@
       return response.ok ? response.json() : null;
     }).catch(function () { return null; });
   }
-  function evidenceText(entry) {
+  function sourceContext(route, index, passage) {
+    var summary = h('summary', null, [
+      'Read surrounding source lines', passage.place ? h('span', { 'class': 'sr', text: ' for ' + passage.place }) : null
+    ]);
+    var status = h('p', { role: 'status' });
+    var earlier = h('button', { type: 'button', text: 'Earlier lines', 'aria-disabled': 'true' });
+    var later = h('button', { type: 'button', text: 'Later lines', 'aria-disabled': 'true' });
+    var actions = h('div', { 'class': 'context-pages', hidden: '' }, [earlier, later]);
+    var lines = h('pre', { dir: 'auto', hidden: '' });
+    var read = h('details', { 'class': 'more source-context' }, [
+      summary, status, actions, lines
+    ]);
+    var page, request;
+    function load(query) {
+      page = null;
+      earlier.setAttribute('aria-disabled', 'true');
+      later.setAttribute('aria-disabled', 'true');
+      lines.hidden = true;
+      lines.textContent = '';
+      status.textContent = 'Reading source context…';
+      var pending = readReportEvidence(route + '/context/' + index + query).then(function (got) {
+        if (request !== pending || !read.isConnected || !read.open) return;
+        if (!got) { status.textContent = 'Source context unavailable.'; return; }
+        page = got;
+        var range = page.start === page.end ? 'line ' + page.start : 'lines ' + page.start + '–' + page.end;
+        var artifact = page.artifact.id + ' rev ' + page.artifact.revision;
+        var derivative = page.text_derivative;
+        status.textContent = 'Source context · ' + artifact +
+          (derivative ? ' via ' + derivative.id + ' rev ' + derivative.revision : '') +
+          ' · ' + range + '. Only the excerpt above carries its recorded verification.';
+        earlier.setAttribute('aria-disabled', String(!page.earlier));
+        later.setAttribute('aria-disabled', String(!page.later));
+        actions.hidden = !page.earlier && !page.later;
+        lines.textContent = page.numbered;
+        lines.hidden = false;
+      });
+      request = pending;
+    }
+    read.addEventListener('toggle', function () {
+      if (read.open) { load(''); return; }
+      request = page = null;
+      actions.hidden = lines.hidden = true;
+      status.textContent = lines.textContent = '';
+    });
+    earlier.addEventListener('click', function () { if (page?.earlier) load('?before=' + page.start); });
+    later.addEventListener('click', function () { if (page?.later) load('?from=' + (page.end + 1)); });
+    return read;
+  }
+  function evidenceText(entry, route) {
     if (!entry.revision) return h('p', { text: entry.note });
     var source = entry.source;
     var facts = h('div', { 'class': 'evidence-facts' }, [
@@ -863,12 +911,13 @@
         ' · ', h('code', { text: source.source_ref.id }), ' rev ' + source.source_ref.revision,
         ' · ', h('code', { text: source.artifact_ref.id }), ' rev ' + source.artifact_ref.revision]) : null
     ]);
-    (source.passages || []).forEach(function (passage) {
+    (source.passages || []).forEach(function (passage, index) {
       var caption = h('figcaption', null, [
         passage.excerpt !== null && passage.place ? h('strong', { text: 'Excerpt: ' + passage.place + ' · ' }) : null,
         passage.selection + ' · ' + passage.selector, h('br'), passage.verification, passage.note ? ' ' + passage.note : null]);
       add(facts, h('figure', null, [caption, passage.excerpt !== null ?
-        h('pre', { dir: 'auto', text: passage.excerpt }) : null]));
+        h('pre', { dir: 'auto', text: passage.excerpt }) : null,
+        passage.context ? sourceContext(route, index, passage) : null]));
     });
     if (entry.limits.length) add(facts, h('div', null, [
       h('p', { text: 'Recorded limitations' }),
@@ -962,7 +1011,7 @@
           panel.style.minHeight = '';
           status.textContent = entry ? '' : 'Evidence unavailable.';
           if (entry) {
-            add(detail, [evidenceText(entry), h('p', { 'class': 'evidence-links' }, h('a', {
+            add(detail, [evidenceText(entry, route), h('p', { 'class': 'evidence-links' }, h('a', {
               id: 'report-record-' + key, href: '#' + route, 'data-return-citation': button.id,
               text: (entry.kind === 'conclusion' ? 'Open linked evidence' : 'Open full record') + ' · revision ' + revision
             })), currentEvidence(id, entry)]);
@@ -1004,7 +1053,7 @@
       if (!entry) { add(result, h('p', { role: 'status', text: 'Evidence unavailable.' })); return; }
       title.before(h('p', { 'class': 'kicker', text: id + ' · revision ' + entry.revision + ' · checked at step ' + entry.snapshot }));
       add(result, [
-        evidenceText(entry),
+        evidenceText(entry, route),
         entry.method ? h('p', null, [h('strong', { text: 'How it was read: ' }), entry.method]) : null,
         entry.source.digest ? h('p', { 'class': 'secondary' }, ['Artifact digest: ', h('code', { text: entry.source.digest })]) : null,
         entry.source.source_ref ? h('p', null, link(entry.source.source_ref.id, 'View the source record')) : null,

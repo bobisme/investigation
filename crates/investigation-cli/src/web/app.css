@@ -422,6 +422,9 @@ body.is-stale #view,body.is-stale nav.side{opacity:.5;filter:grayscale(1)}
 .report-passage .evidence-source,.report-passage figcaption{font-size:.83rem;color:var(--muted)}
 .report-passage figure{margin:.65rem 0}
 .report-passage pre{margin:.3rem 0 .7rem;padding:.55rem .65rem;background:var(--bg);white-space:pre-wrap;overflow-wrap:anywhere}
+.source-context p{margin:.45rem 0;font-size:.83rem;color:var(--muted)}
+.context-pages:not([hidden]){display:flex;flex-wrap:wrap;gap:.35rem .6rem}
+.context-pages button[aria-disabled="true"]{color:var(--muted);cursor:default}
 .report-passage .evidence-update{margin-top:.5rem}
 .report-passage :last-child{margin-bottom:0}
 
