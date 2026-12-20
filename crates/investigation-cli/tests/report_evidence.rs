@@ -7,15 +7,21 @@ use std::{
     process::{Command, Stdio},
 };
 
+use investigation_render::export::Caveat;
 use serde_json::{Value, json};
 
 fn invoke(cwd: &Path, args: &[&str], stdin: Option<&str>) -> (i32, String) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_investigation"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_investigation"));
+    command
         .current_dir(cwd)
         .env_remove("AGENT")
         .env_remove("FORMAT")
         .env_remove("INVESTIGATION_SESSION")
-        .args(["--workspace", "casework", "--actor", "agent:writer"])
+        .args(["--workspace", "casework"]);
+    if !args.starts_with(&["--actor"]) {
+        command.args(["--actor", "agent:writer"]);
+    }
+    let mut child = command
         .args(args)
         .stdin(if stdin.is_some() {
             Stdio::piped()
@@ -94,6 +100,397 @@ conclusion amend @answer --keeps-open @rival --open-reason 'A smaller effect may
 
 fn id<'a>(ids: &'a Value, key: &str) -> &'a str {
     ids[key].as_str().unwrap()
+}
+
+fn pin(id: &str, revision: u64) -> Value {
+    json!({"id":id,"revision":revision})
+}
+
+fn record(cwd: &Path, case: &Value, command_id: &str, op: &str, payload: Value) -> Value {
+    ok(
+        cwd,
+        &["record", "--input", "-"],
+        Some(
+            &json!({
+                "schema_version":"inv.command.v1", "command_id":command_id, "case_id":case,
+                "actor":"agent:writer", "preconditions":[], "operations":[{"op":op,"payload":payload}]
+            })
+            .to_string(),
+        ),
+    )
+}
+
+fn historical_args(snapshot: &Value) -> [String; 4] {
+    [
+        "--snapshot".into(),
+        snapshot["sequence"].as_u64().unwrap().to_string(),
+        "--head-hash".into(),
+        id(snapshot, "head_hash").into(),
+    ]
+}
+
+fn validate(cwd: &Path, answer: &str, examined: &[&str]) -> String {
+    ok(cwd, &["conclusion", "request-review", answer], None);
+    let mut args = vec![
+        "--actor",
+        "agent:reviewer",
+        "review",
+        "submit",
+        answer,
+        "--verdict",
+        "supports",
+        "--method",
+        "Read the retained material",
+        "--isolation",
+        "fresh_context_unblinded",
+    ];
+    for material in examined {
+        args.extend(["--examined", *material]);
+    }
+    let result = ok(cwd, &args, None);
+    let review = id(&result["created"][0], "id");
+    ok(
+        cwd,
+        &["conclusion", "validate", answer, "--review", review],
+        None,
+    );
+    review.to_owned()
+}
+
+#[test]
+fn report_evidence_caveats_visible_answers_with_withheld_challenges() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = analogue(cwd);
+    let answer = id(&ids, "answer");
+    let args = ["report", "evidence", answer];
+    let objection = ok(
+        cwd,
+        &[
+            "objection",
+            "raise",
+            answer,
+            "PRIVATE OBJECTION STATEMENT",
+            "--scope",
+            "PRIVATE OBJECTION SCOPE",
+            "--severity",
+            "material",
+            "--would-settle",
+            "One independent check",
+        ],
+        None,
+    );
+    let objection = id(&objection["created"][0], "id");
+    let assessment = ok(
+        cwd,
+        &[
+            "assessment",
+            "add",
+            answer,
+            "--relation",
+            "contradicts",
+            "--evidence",
+            id(&ids, "whole"),
+            "--reason",
+            "PRIVATE ASSESSMENT RATIONALE",
+        ],
+        None,
+    );
+    let assessment = id(&assessment["created"][0], "id");
+    let initial = ok(cwd, &args, None);
+    let case = &initial["case_id"];
+    let caveat = Caveat::ChallengeWithheld;
+    let visible_answer = &initial["records"][answer][0];
+    assert!(visible_answer.get("audience_caveats").is_none());
+    let statement = id(visible_answer, "statement");
+    let check_withheld = |args: &[&str], forbidden: &[&str]| {
+        let json = ok(cwd, args, None);
+        assert_eq!(json["records"][answer][0]["statement"], statement);
+        assert_eq!(
+            json["records"][answer][0]["audience_caveats"],
+            json!([{"code":caveat.as_str(),"text":caveat.text()}])
+        );
+        assert_eq!(
+            json["omissions"],
+            json!({"unavailable":true,"truncated":false})
+        );
+        let (status, text) = invoke(cwd, args, None);
+        assert_eq!(status, 0);
+        let visible = text.split_once("\nSupport:\n").unwrap().0;
+        assert!(visible.contains(statement), "{text}");
+        assert!(visible.contains(caveat.text()), "{text}");
+        for output in [json.to_string(), text] {
+            for token in forbidden {
+                assert!(!output.contains(token), "{token}: {output}");
+            }
+        }
+        json
+    };
+    record(
+        cwd,
+        case,
+        "restrict-objection",
+        "classification.raise",
+        json!({"subject_ref":pin(objection, 1),"level":"restricted","reason":"private"}),
+    );
+    // Open objections are not emitted as packet links. The policy alone tells
+    // the writer why the answer needs a caveat in this view.
+    let objection_only = check_withheld(&args, &[objection, "PRIVATE OBJECTION"]);
+    assert!(objection_only["records"].get(assessment).is_some());
+    record(
+        cwd,
+        case,
+        "restrict-assessment",
+        "classification.raise",
+        json!({"subject_ref":pin(assessment, 1),"level":"restricted","reason":"private"}),
+    );
+    let forbidden = [
+        objection,
+        assessment,
+        "PRIVATE OBJECTION",
+        "PRIVATE ASSESSMENT",
+    ];
+    check_withheld(&args, &forbidden);
+    let historical = historical_args(&initial["snapshot"]);
+    let historical = [&args[..], &historical.each_ref().map(String::as_str)].concat();
+    let pinned = check_withheld(&historical, &forbidden);
+    assert_eq!(pinned["snapshot"], initial["snapshot"]);
+    assert_eq!(pinned["historical"], true);
+
+    let unrestricted = [&args[..], &["--audience", "restricted"]].concat();
+    let unrestricted_json = ok(cwd, &unrestricted, None);
+    assert!(
+        unrestricted_json["records"][answer][0]
+            .get("audience_caveats")
+            .is_none()
+    );
+    assert_eq!(
+        unrestricted_json["records"][assessment][0]["statement"],
+        "PRIVATE ASSESSMENT RATIONALE"
+    );
+    let (_, text) = invoke(cwd, &unrestricted, None);
+    assert!(!text.contains(caveat.text()), "{text}");
+}
+
+#[test]
+fn report_evidence_records_exact_assumption_and_review_bases_as_context() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    std::fs::write(
+        cwd.join("source.log"),
+        "Primary result\nExamined result\nPRIVATE REVIEW EXCERPT\n",
+    )
+    .unwrap();
+    let start = ok(
+        cwd,
+        &[
+            "start",
+            "What supports the answer?",
+            "--attach",
+            "source.log",
+        ],
+        None,
+    );
+    let source = id(&start["items"][0], "source_id");
+    let batch = ok(
+        cwd,
+        &["batch", "-"],
+        Some(&format!(
+            "\
+primary: observation add 'Primary result' --source {source} --lines 1
+examined: observation add 'Examined only by the reviewer' --source {source} --lines 2
+private: observation add 'PRIVATE REVIEW OBSERVATION' --source {source} --lines 3
+answer: conclusion add 'The retained result supports the answer' --scope 'One log' --support @primary --caveat 'A single reading'
+"
+        )),
+    );
+    let ids = &batch["items"];
+    let answer = id(ids, "answer");
+    let primary = id(ids, "primary");
+    let examined = id(ids, "examined");
+    let private = id(ids, "private");
+    let review = validate(cwd, answer, &[examined, private]);
+    let args = ["report", "evidence", answer];
+    let validated = ok(cwd, &args, None);
+    let case = &validated["case_id"];
+    let assumption = record(
+        cwd,
+        case,
+        "add-assumption",
+        "assumption.create",
+        json!({"claim":"This log is representative.","consequence":"The answer would narrow.","materiality":"material","affected_refs":[]}),
+    );
+    let assumption = id(&assumption["created"][0], "id");
+    let assessment = record(
+        cwd,
+        case,
+        "add-assessment",
+        "assessment.add",
+        json!({"subject_ref":validated["conclusion"],"relation":"non_diagnostic","evidence_refs":[],
+               "assumption_refs":[pin(assumption, 1)],"rationale":"This assessment is conditional."}),
+    );
+    let assessment = id(&assessment["created"][0], "id");
+    let initial = ok(cwd, &args, None);
+    assert_eq!(
+        initial["omissions"],
+        json!({"unavailable":false,"truncated":false})
+    );
+    record(
+        cwd,
+        case,
+        "assess-assumption",
+        "assumption.assess",
+        json!({"assumption_ref":pin(assumption, 1),"status":"challenged","rationale":"A later objection","evidence_refs":[]}),
+    );
+    ok(
+        cwd,
+        &[
+            "measurement",
+            "assess",
+            examined,
+            "--validity",
+            "valid",
+            "--reason",
+            "Later reading",
+            "--check",
+            "Verified independently",
+        ],
+        None,
+    );
+    record(
+        cwd,
+        case,
+        "restrict-review-material",
+        "classification.raise",
+        json!({"subject_ref":pin(private, 1),"level":"restricted","reason":"private"}),
+    );
+
+    let historical = historical_args(&initial["snapshot"]);
+    let historical = [&args[..], &historical.each_ref().map(String::as_str)].concat();
+    for args in [&args[..], &historical] {
+        let evidence = ok(cwd, args, None);
+        assert_eq!(
+            evidence["omissions"],
+            json!({"unavailable":true,"truncated":false})
+        );
+        let links = evidence["links"].as_array().unwrap();
+        let (status, text) = invoke(cwd, args, None);
+        assert_eq!(status, 0);
+        let (findings, context) = text.split_once("\nOther context:\n").unwrap();
+        let context = context.split_once("\nReferenced records:").unwrap().0;
+        for (from, field, to) in [
+            (assessment, "assumption_refs", assumption),
+            (review.as_str(), "materials_examined", examined),
+            (review.as_str(), "read_set", examined),
+            (review.as_str(), "read_set", primary),
+        ] {
+            assert!(
+                links.iter().any(|link| link["from"] == pin(from, 1)
+                    && link["relation"] == field
+                    && link["to"] == pin(to, 1)
+                    && link["group"] == "context"),
+                "{links:#?}"
+            );
+            let line = format!("{from}@1  {field}  {to}@1");
+            assert!(context.contains(&line), "{text}");
+            assert!(!findings.contains(&line), "{text}");
+        }
+        for (record, statement) in [
+            (assumption, "This log is representative."),
+            (examined, "Examined only by the reviewer"),
+        ] {
+            let entry = &evidence["records"][record][0];
+            assert_eq!(entry["reference"], pin(record, 1));
+            assert_eq!(entry["newer_revision"], true);
+            assert_eq!(entry["statement"], statement);
+            assert!(
+                text.contains(&format!("{record}@1")) && text.contains(statement),
+                "{text}"
+            );
+        }
+        for output in [evidence.to_string(), text] {
+            assert!(!output.contains(private), "{output}");
+            assert!(!output.contains("PRIVATE REVIEW"), "{output}");
+        }
+    }
+}
+
+#[test]
+fn report_evidence_caps_review_bases_after_primary_evidence() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    std::fs::write(cwd.join("source.log"), "Primary source passage\n").unwrap();
+    let start = ok(
+        cwd,
+        &[
+            "start",
+            "What can the primary log explain?",
+            "--attach",
+            "source.log",
+        ],
+        None,
+    );
+    let source = id(&start["items"][0], "source_id");
+    let mut batch = format!(
+        "\
+primary: observation add 'Primary evidence' --source {source} --lines 1
+answer: conclusion add 'The log establishes the point' --scope 'One log' --support @primary --caveat 'One reading'
+"
+    );
+    for i in 0..42 {
+        use std::fmt::Write as _;
+        writeln!(
+            batch,
+            "extra{i}: observation add 'Review context {i}' --source {source} --lines 1"
+        )
+        .unwrap();
+    }
+    let result = ok(cwd, &["batch", "-"], Some(&batch));
+    let ids = &result["items"];
+    let answer = id(ids, "answer");
+    let primary = id(ids, "primary");
+    let examined: Vec<_> = (0..42).map(|i| id(ids, &format!("extra{i}"))).collect();
+    let review = validate(cwd, answer, &examined);
+    let args = ["report", "evidence", answer];
+    let evidence = ok(cwd, &args, None);
+    assert_eq!(
+        evidence["omissions"],
+        json!({"unavailable":false,"truncated":true})
+    );
+    let links = evidence["links"].as_array().unwrap();
+    assert!(links.len() <= 64);
+    assert_eq!(
+        evidence["records"]
+            .as_object()
+            .unwrap()
+            .values()
+            .map(|revisions| revisions.as_array().unwrap().len())
+            .sum::<usize>(),
+        32
+    );
+    assert!(links.iter().any(|link| link["group"] == "support"
+        && link["relation"] == "support_refs"
+        && link["to"] == pin(primary, 1)));
+    assert_eq!(
+        evidence["records"][primary][0]["source"]["passages"][0]["quote"],
+        "Primary source passage"
+    );
+    let (status, text) = invoke(cwd, &args, None);
+    assert_eq!(status, 0);
+    assert!(
+        text.contains(&format!("support_refs  {primary}@1")),
+        "{text}"
+    );
+    assert!(text.contains("Primary source passage"), "{text}");
+    assert!(text.contains("Display truncated"), "{text}");
+    for target in [examined[0], examined[41]] {
+        let shown = target == examined[0];
+        assert_eq!(evidence["records"].get(target).is_some(), shown);
+        assert_eq!(
+            text.contains(&format!("{review}@1  materials_examined  {target}@1")),
+            shown
+        );
+    }
 }
 
 #[test]

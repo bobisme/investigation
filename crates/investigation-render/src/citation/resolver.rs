@@ -22,7 +22,7 @@ use serde::Serialize;
 use super::{BytesState, Citation};
 use crate::{
     Audience, ViewPolicy,
-    export::{ExportSnapshot, Inclusion},
+    export::{Caveat, ExportSnapshot, Inclusion},
 };
 
 /// Internal reasons only. Never emit the distinction between a missing and
@@ -127,6 +127,15 @@ impl<'a> EvidenceResolver<'a> {
     /// Whether this exact record may be shown at the pinned and current heads.
     pub fn visible(&self, record: &Record) -> bool {
         self.inclusion.includes(record) && self.today.may_show(record, Field::Content, &self.policy)
+    }
+
+    /// Fixed disclosure caveats for a record visible through this resolver.
+    pub fn caveats(&self, record: &Record) -> &[Caveat] {
+        if self.visible(record) {
+            self.inclusion.caveats(record)
+        } else {
+            &[]
+        }
     }
 
     pub(crate) fn current_state(&self) -> &State {
