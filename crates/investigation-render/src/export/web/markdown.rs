@@ -34,6 +34,11 @@ pub(super) trait Links {
     fn record(&self, code: &str) -> Option<String>;
     /// The `id` attribute of a block anchor of the current section.
     fn block(&self, anchor: &str) -> Option<String>;
+    /// Whether this inline code span names a checked observation in the
+    /// live report. Export links and generated chart links stay ordinary.
+    fn report_citation(&self, _code: &str) -> bool {
+        false
+    }
 }
 
 /// `text` with `&`, `<`, `>` and both quote marks escaped, for element text
@@ -90,8 +95,10 @@ pub(super) fn report(
     let mut in_head = false;
     let mut in_code = false;
     let mut in_image = 0usize;
-    let markdown = callouts(markdown);
-    for event in Parser::new_ext(&markdown, options) {
+    let (formatted, offsets) = callouts(markdown);
+    let mut ordinal = 0;
+    let newlines = std::cell::OnceCell::new();
+    for (event, span) in Parser::new_ext(&formatted, options).into_offset_iter() {
         match event {
             Event::Start(tag) => match tag {
                 Tag::Paragraph => out.push_str("<p>"),
@@ -229,12 +236,24 @@ pub(super) fn report(
                 .filter(|_| in_image == 0 && !open_links.contains(&true))
             {
                 Some(href) => {
-                    let _ = write!(
-                        out,
-                        "<a href=\"{}\"><code>{}</code></a>",
-                        escape(&href),
-                        escape(&code)
-                    );
+                    let _ = write!(out, "<a href=\"{}\"", escape(&href));
+                    if open_links.is_empty() && links.report_citation(&code) {
+                        let start = original_offset(&offsets, span.start);
+                        let end = original_offset(&offsets, span.end);
+                        let newlines = newlines.get_or_init(|| {
+                            markdown
+                                .match_indices('\n')
+                                .map(|(at, _)| at)
+                                .collect::<Vec<_>>()
+                        });
+                        let line = newlines.partition_point(|&at| at < start) + 1;
+                        ordinal += 1;
+                        let _ = write!(
+                            out,
+                            " data-report-cite=\"{ordinal}\" data-start=\"{start}\" data-end=\"{end}\" data-line=\"{line}\""
+                        );
+                    }
+                    let _ = write!(out, "><code>{}</code></a>", escape(&code));
                 }
                 None => {
                     let _ = write!(out, "<code>{}</code>", escape(&code));
@@ -255,8 +274,12 @@ pub(super) fn report(
 
 /// `markdown` with each callout marker line (`> [!warning] Title`) made a
 /// bold title (`> **Title**`), or an empty quote line when it has none.
-fn callouts(markdown: &str) -> String {
+fn callouts(markdown: &str) -> (String, Vec<(usize, usize)>) {
     let mut out = String::with_capacity(markdown.len());
+    // Only rewritten callout lines change offsets. Code in a callout title
+    // is copied verbatim, as is every byte from the next line onward.
+    let mut offsets = vec![(0, 0)];
+    let mut source = 0;
     for line in markdown.split_inclusive('\n') {
         let content = line.trim_end_matches('\n');
         let start = content
@@ -275,6 +298,8 @@ fn callouts(markdown: &str) -> String {
             Some((_, title)) if !title.trim().is_empty() => {
                 out.push_str(prefix);
                 out.push_str("**");
+                let title_start = content.len() - title.trim_start().len();
+                offsets.push((out.len(), source + title_start));
                 out.push_str(title.trim());
                 out.push_str("**");
             }
@@ -284,8 +309,17 @@ fn callouts(markdown: &str) -> String {
         if line.ends_with('\n') {
             out.push('\n');
         }
+        source += line.len();
+        if marker.is_some() {
+            offsets.push((out.len(), source));
+        }
     }
-    out
+    (out, offsets)
+}
+
+fn original_offset(offsets: &[(usize, usize)], at: usize) -> usize {
+    let (formatted, original) = offsets[offsets.partition_point(|&(start, _)| start <= at) - 1];
+    original + (at - formatted)
 }
 
 fn heading(level: HeadingLevel, shift: usize) -> usize {

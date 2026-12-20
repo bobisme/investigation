@@ -89,9 +89,11 @@ pub(crate) fn snapshot_citations<F: DurableFs>(
     state: &State,
     today: Option<&State>,
     policy: AudiencePolicy,
+    observation: Option<Id>,
 ) -> SnapshotCitations {
     let records = state
         .records_of_kind(Kind::Observation)
+        .filter(|record| observation.is_none_or(|id| id == record.header.id))
         .flat_map(|record| state.history(record.header.id));
     let mut facts = SnapshotCitations::default();
     for (pin, passages) in gather(store, state, today.unwrap_or(state), policy, records) {

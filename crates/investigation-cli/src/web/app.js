@@ -836,9 +836,149 @@
   }
 
   // ---- the written report (bn-25cg) ----------------------------------------
-  // The report is the agent-written, checked one (ADR 0035). Its HTML comes from the export's own
-  // renderer on the server, which escapes everything it was given; a record ID in it links to
-  // that record's screen. The exact submitted bytes are at report.md.
+  function reportKey(report) { return report.id + '@' + report.revision; }
+  function markdownUrl(report) { return 'report.md?at=' + reportKey(report); }
+  function evidenceRoute(report, id, revision) {
+    return 'report-evidence/' + reportKey(report) + '/' + id + '@' + revision;
+  }
+  function readReportEvidence(route) {
+    return fetch(route, { credentials: 'same-origin', cache: 'no-store' }).then(function (response) {
+      return response.ok ? response.json() : null;
+    }).catch(function () { return null; });
+  }
+  function evidenceText(entry) {
+    if (!entry.revision) return h('p', { text: entry.note });
+    var source = entry.source;
+    var facts = h('div', { 'class': 'evidence-facts' }, [
+      h('p', null, [h('strong', { text: 'Recorded statement: ' }), entry.statement]),
+      h('p', { 'class': 'secondary' }, [
+        'Recorded observation validity: ', h('strong', { text: entry.validity }),
+        entry.lifecycle ? ' · ' + st(entry.lifecycle)[0] : null,
+        source.freshness ? ' · ' + st(source.freshness)[0] + ' at the checked snapshot' : null]),
+      source.use && source.use !== 'in_use' ? h('p', { 'class': 'secondary',
+        text: 'Current evidentiary use: ' + st(source.use)[0] }) : null,
+      source.note ? h('p', { text: source.note }) : null,
+      source.source ? h('p', { 'class': 'evidence-source' }, [
+        h('strong', { text: 'Source: ' }), h('bdi', { text: source.source }),
+        ' · ', h('code', { text: source.source_ref.id }), ' rev ' + source.source_ref.revision,
+        ' · ', h('code', { text: source.artifact_ref.id }), ' rev ' + source.artifact_ref.revision]) : null
+    ]);
+    (source.passages || []).forEach(function (passage) {
+      var caption = h('figcaption', null, [
+        passage.excerpt !== null && passage.place ? h('strong', { text: 'Excerpt: ' + passage.place + ' · ' }) : null,
+        passage.selection + ' · ' + passage.selector, h('br'), passage.verification, passage.note ? ' ' + passage.note : null]);
+      add(facts, h('figure', null, [caption, passage.excerpt !== null ?
+        h('pre', { dir: 'auto', text: passage.excerpt }) : null]));
+    });
+    if (entry.limits.length) add(facts, h('div', null, [
+      h('p', { text: 'Recorded limitations' }),
+      h('ul', null, entry.limits.map(function (limit) { return h('li', { text: limit }); }))]));
+    return facts;
+  }
+  function currentEvidence(id, entry) {
+    var corrections = entry.source.corrections || [];
+    if (!entry.current && !corrections.length) return null;
+    return h('p', { 'class': 'evidence-update' }, [
+      h('strong', { text: 'Current update: ' }),
+      entry.current ? [link(id, 'Open revision ' + entry.current), corrections.length ? '. ' : null] : null,
+      corrections.length ? 'Correction records: ' : null
+    ].flat().concat(corrections.flatMap(function (ref, index) {
+      return [index ? ', ' : null, link(ref.id, ref.id)];
+    })));
+  }
+  function reportCitations(art, report) {
+    var positions = new Map();
+    art.querySelectorAll('a[data-report-cite]').forEach(function (anchor) {
+      var id = anchor.hash.slice(1), revision = report.citations[id];
+      if (!revision) return;
+      var key = reportKey(report) + ':' + anchor.dataset.start;
+      var panelId = 'report-passage-' + key;
+      // A block panel sits below the citation's paragraph, list item,
+      // heading, or table. The button can stay inside the authored sentence.
+      var block = anchor.closest('table') || anchor.closest('p, li, h2, h3, h4, h5, h6') || anchor;
+      var button = h('button', {
+        id: 'report-cite-' + key, type: 'button', 'class': 'report-cite',
+        'aria-label': 'Inspect evidence for ' + id + ' (citation ' + anchor.dataset.reportCite + ')',
+        'aria-expanded': 'false', 'aria-controls': panelId
+      }, [anchor.firstChild, h('span', { 'class': 'cite-arrow', 'aria-hidden': 'true', text: '▾' })]);
+      var close = h('button', { id: 'report-close-' + key, type: 'button', 'class': 'close-evidence', text: 'Close evidence',
+        'aria-label': 'Close evidence for ' + id });
+      var route = evidenceRoute(report, id, revision);
+      var status = h('p', { 'class': 'evidence-status', role: 'status' });
+      var detail = h('div', { 'class': 'evidence-detail' });
+      var panel = h('section', { id: panelId, 'class': 'report-passage', tabindex: '-1',
+        'aria-label': 'Evidence for ' + id, hidden: '' }, [
+        h('div', { 'class': 'evidence-head' }, [
+          h('strong', { text: id + ' · revision ' + revision }), close]),
+        status, detail
+      ]);
+      anchor.replaceWith(button);
+      var after = positions.get(block) || (block === anchor ? button : block);
+      after.after(panel);
+      positions.set(block, panel);
+      var request = null;
+      button.setCitationOpen = function (open) {
+        if (open === !panel.hidden) return request;
+        button.setAttribute('aria-expanded', String(open));
+        panel.hidden = !open;
+        detail.replaceChildren();
+        status.textContent = open ? 'Reading evidence…' : '';
+        if (!open) { request = null; return null; }
+        var pending = readReportEvidence(route).then(function (entry) {
+          if (request !== pending || !panel.isConnected) return;
+          status.textContent = entry ? '' : 'Evidence unavailable.';
+          if (entry) {
+            add(detail, [evidenceText(entry), h('p', { 'class': 'evidence-links' }, h('a', {
+              id: 'report-record-' + key, href: '#' + route, text: 'Open full record · revision ' + revision
+            })), currentEvidence(id, entry)]);
+          }
+        });
+        request = pending;
+        return pending;
+      };
+      function closePanel() {
+        button.setCitationOpen(false);
+        button.focus();
+      }
+      button.addEventListener('click', function () {
+        if (!panel.hidden) { closePanel(); return; }
+        button.setCitationOpen(true);
+        panel.focus();
+      });
+      close.addEventListener('click', closePanel);
+      function escapePanel(ev) {
+        if (ev.key === 'Escape' && !panel.hidden) { ev.preventDefault(); closePanel(); }
+      }
+      panel.addEventListener('keydown', escapePanel);
+      button.addEventListener('keydown', escapePanel);
+    });
+  }
+  function reportObservationView(route) {
+    var result = h('div', { 'class': 'evidence-detail', 'aria-busy': 'true' });
+    var title = h('h2', { tabindex: '-1', text: 'Observation cited in the report' });
+    var id = route.split('/')[2].split('@')[0];
+    var node = h('article', { 'class': 'view record report-passage' }, [
+      crumbs('evidence', 'Observation'),
+      title, result
+    ]);
+    readReportEvidence(route).then(function (entry) {
+      result.setAttribute('aria-busy', 'false');
+      if (!node.isConnected) return;
+      if (!entry) { add(result, h('p', { role: 'status', text: 'Evidence unavailable.' })); return; }
+      title.before(h('p', { 'class': 'kicker', text: id + ' · revision ' + entry.revision + ' · checked at step ' + entry.snapshot }));
+      add(result, [
+        evidenceText(entry),
+        entry.method ? h('p', null, [h('strong', { text: 'How it was read: ' }), entry.method]) : null,
+        entry.source.digest ? h('p', { 'class': 'secondary' }, ['Artifact digest: ', h('code', { text: entry.source.digest })]) : null,
+        entry.source.source_ref ? h('p', null, link(entry.source.source_ref.id, 'View the source record')) : null,
+        h('details', { 'class': 'more' }, [h('summary', { text: 'Read this revision in the CLI' }),
+          copyLine(null, entry.command)]),
+        currentEvidence(id, entry),
+        !entry.current ? h('p', null, link(id, 'View record in the current case')) : null
+      ]);
+    });
+    return node;
+  }
   function reportView() {
     var P = D.report || {};
     var v = h('section', { 'class': 'view report' });
@@ -868,11 +1008,11 @@
         h('ul', null, reasons.map(function (r) { return h('li', { text: r }); }))]) : null,
       (P.warnings && P.warnings.length) ? h('a', { href: '#report-warnings', 'class': 'jump-warnings', text: P.warnings.length + (P.warnings.length === 1 ? ' warning' : ' warnings') }) : null,
       h('details', { 'class': 'more' }, [h('summary', { text: 'Report details and Markdown' }),
-        h('p', { 'class': 'secondary', text: P.summary }),
+        P.summary ? h('p', { 'class': 'secondary', text: P.summary }) : null,
         P.needs_review ? h('p', { 'class': 'secondary', text: P.check }) : null,
         h('p', { 'class': 'secondary' }, [h('code', { text: P.id }), ' revision ' + P.revision + ', digest ', h('code', { text: P.digest || '' })]),
         h('p', { 'class': 'actions' }, [h('button', { type: 'button', 'class': 'copy-md', text: 'Copy as Markdown' }),
-          h('a', { href: 'report.md', text: 'Open the Markdown' })])])]));
+          h('a', { href: markdownUrl(P), text: 'Open the Markdown' })])])]));
     var art = h('article', { id: 'report-text' });
     // Parsed inertly (DOMParser runs no script and loads nothing), then moved in.
     // Importing clones nodes. Iterate the source once without waiting for it to empty.
@@ -887,6 +1027,7 @@
         h('a', { href: '#summary', text: 'Read the case summary' })]);
       return v;
     }
+    reportCitations(art, P);
     var first = art.querySelector('h2');
     if (first) {
       first.setAttribute('tabindex', '-1');
@@ -1228,6 +1369,9 @@
     if (name === 'report' || name === 'report-warnings') { node = reportView(); title = 'Report'; section = 'report'; }
     else if (name === 'records') { node = recordsView(); title = 'Records'; section = 'records'; }
     else if (name === 'history') { node = historyView(); title = 'History'; section = 'history'; }
+    else if (/^report-evidence\/rpt-[a-z0-9]+@\d+\/obs-[a-z0-9]+@\d+$/.test(name)) {
+      node = reportObservationView(name); title = 'Cited observation'; section = 'evidence';
+    }
     else if (Object.hasOwn(R, name)) { node = recordView(name); title = R[name].short; section = R[name].section; }
     else if (Object.hasOwn(S, name)) { node = sectionView(name); title = S[name].name; section = name; }
     else if (name === 'key') { node = keyView(); title = 'Status key'; section = 'key'; }
@@ -1269,10 +1413,11 @@
     var a = ev.target.closest('a[href^="#"]');
     if (!a || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
     var opened = [];
-    detailsKeys(function (d, key) { if (d.open) opened.push(key); });
+    disclosures(function (key, open) { if (open) opened.push(key); });
     // A source can appear both in the guide and under its finding. Return
     // keyboard focus to the exact link, only on the same version of the case.
-    var origin = { head: M.head, href: a.hash, index: Array.from(view.querySelectorAll('a')).indexOf(a) };
+    var origin = { head: M.head, href: a.hash, index: Array.from(view.querySelectorAll('a')).indexOf(a),
+      citation: a.id.startsWith('report-record-') ? a.id : null };
     history.replaceState({ depth: navCount, y: window.scrollY, opened: opened, query: query, origin: origin }, '');
   });
   window.addEventListener('hashchange', function () {
@@ -1282,12 +1427,21 @@
     query = searchInput.value = saved?.query || '';
     render(false);
     if (saved && saved.opened) {
-      detailsKeys(function (d, key) { d.open = saved.opened.includes(key); });
-      if (saved.origin && saved.origin.head === M.head) {
+      var pending = [];
+      var restored = view.firstChild;
+      disclosures(function (key, _, set) { pending.push(set(saved.opened.includes(key))); });
+      if (!saved.origin?.citation && saved.origin && saved.origin.head === M.head) {
         var origin = view.querySelectorAll('a')[saved.origin.index];
         if (origin && origin.hash === saved.origin.href) origin.focus({ preventScroll: true });
       }
       window.scrollTo(0, saved.y);
+      if (saved.origin?.citation) Promise.all(pending).then(function () {
+        if (!restored.isConnected) return;
+        var origin = document.getElementById(saved.origin.citation)
+          || document.getElementById(saved.origin.citation.replace('report-record-', 'report-cite-'));
+        origin?.focus({ preventScroll: true });
+        window.scrollTo(0, saved.y);
+      });
     }
   });
   render(true);
@@ -1300,7 +1454,7 @@
     var md = ev.target.closest('button.copy-md');
     if (md) {
       var say = function (word) { md.textContent = word; setTimeout(function () { md.textContent = 'Copy as Markdown'; }, 1500); };
-      fetch('report.md', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); }).then(function (text) {
+      fetch(markdownUrl(D.report), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); }).then(function (text) {
         var viaFallback = function () {
           var a = document.createElement('textarea'); a.value = text; document.body.appendChild(a); a.select();
           try { document.execCommand('copy'); say('Copied'); } catch (e) { say('Copy failed'); } a.remove();
@@ -1364,14 +1518,17 @@
   tick();
 
   // Disclosures by their summary's words (counts ignored) and their place among equals.
-  function detailsKeys(each) {
+  function disclosures(each) {
     var seen = {};
     Array.prototype.forEach.call(view.querySelectorAll('details'), function (d) {
       var s = d.querySelector('summary');
       var owner = d.closest('.basis');
       var k = d.dataset.key || ((owner ? owner.dataset.key + ':' : '') + (s ? s.textContent : '').replace(/[0-9]+/g, '#'));
       seen[k] = (seen[k] || 0) + 1;
-      each(d, k + '\u0000' + seen[k]);
+      each(k + '\u0000' + seen[k], d.open, function (open) { d.open = open; });
+    });
+    view.querySelectorAll('button.report-cite').forEach(function (button) {
+      each(button.id, button.getAttribute('aria-expanded') === 'true', button.setCitationOpen);
     });
   }
   function sig(r) { return [r.rev, (r.badges || []).join(','), r.title, r.subtitle].join('|'); }
@@ -1413,7 +1570,9 @@
   // Lay out a new version in place.
   function apply(got) {
     var oldR = R, counts = sideCounts(), y = window.scrollY, opened = {};
-    detailsKeys(function (d, k) { if (d.open) opened[k] = true; });
+    var focused = document.activeElement.closest('.report-cite, .report-passage')
+      && (document.activeElement.id || document.activeElement.closest('.report-passage')?.id);
+    disclosures(function (key, open) { if (open) opened[key] = true; });
     var oldReport = D.report && D.report.present ? D.report.id + '@' + D.report.revision : '';
     D = got.view; R = D.records; S = D.sections; M = D.meta;
     ST = {};
@@ -1427,8 +1586,20 @@
     SIDEBAR = Object.keys(S);
     side.replaceChild(sideList(), side.firstChild);
     render('keep');
-    detailsKeys(function (d, k) { if (opened[k]) d.open = true; });
+    var pending = [];
+    disclosures(function (key, _, set) { if (opened[key]) pending.push(set(true)); });
+    if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
     window.scrollTo(window.scrollX, y);
+    if (pending.some(Boolean)) {
+      var repainted = view.firstChild;
+      Promise.all(pending).then(function () {
+        if (!repainted.isConnected) return;
+        if (focused && document.activeElement === document.body) {
+          document.getElementById(focused)?.focus({ preventScroll: true });
+        }
+        window.scrollTo(window.scrollX, y);
+      });
+    }
     var fresh = {}, added = 0, changed = 0;
     Object.keys(R).forEach(function (id) {
       if (!oldR[id]) { fresh[id] = 'new'; added++; } else if (sig(oldR[id]) !== sig(R[id])) { fresh[id] = 'changed'; changed++; }

@@ -1089,6 +1089,17 @@ pub(crate) fn retained_text(store: &Store, artifact: Option<&Record>) -> Option<
         .and_then(|bytes| String::from_utf8(bytes).ok())
 }
 
+/// Legacy manual quotations need not name an observation in `cited_refs`.
+/// Use the checker's parsing to identify authored quotes by source name.
+pub(crate) fn quoted_source_names(text: &str, names: &[String]) -> BTreeSet<String> {
+    Report::read(text, names)
+        .line_cites
+        .into_iter()
+        .filter(LineCite::quoted)
+        .map(|cite| cite.file)
+        .collect()
+}
+
 /// Lines `start` to `end` (one-based) of `text`, without their line
 /// endings, as the check compares a quote with them.
 pub(crate) fn source_lines(text: &str, start: u64, end: u64) -> Vec<&str> {

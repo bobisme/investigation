@@ -164,7 +164,7 @@ impl Browser {
     }
 
     /// Call one DevTools method and return its result.
-    fn call(&mut self, method: &str, params: Value) -> Value {
+    pub(crate) fn call(&mut self, method: &str, params: Value) -> Value {
         self.next_id += 1;
         let id = self.next_id;
         self.send(&serde_json::json!({"id": id, "method": method, "params": params}).to_string());

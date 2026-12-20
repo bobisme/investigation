@@ -57,6 +57,28 @@ impl ExportSnapshot {
         pin: &Pin,
         audience: Audience,
     ) -> Result<Self, Failure> {
+        Self::read_selected(store, case_id, pin, audience, None)
+    }
+
+    /// Verify a snapshot for one observation without reading the retained
+    /// passages of every other observation in the case.
+    pub fn read_observation<F: DurableFs>(
+        store: &mut Store<F>,
+        case_id: Id,
+        pin: &Pin,
+        audience: Audience,
+        observation: Id,
+    ) -> Result<Self, Failure> {
+        Self::read_selected(store, case_id, pin, audience, Some(observation))
+    }
+
+    fn read_selected<F: DurableFs>(
+        store: &mut Store<F>,
+        case_id: Id,
+        pin: &Pin,
+        audience: Audience,
+        observation: Option<Id>,
+    ) -> Result<Self, Failure> {
         let policy = AudiencePolicy::strict(
             ViewPolicy::for_audience(audience)
                 .audience_policy()
@@ -66,7 +88,7 @@ impl ExportSnapshot {
         let head = store.case(case_id)?;
         let latest = head.snapshot.clone();
         let Some(sequence) = pin.sequence else {
-            let citations = snapshot_citations(store, &head.state, None, policy);
+            let citations = snapshot_citations(store, &head.state, None, policy, observation);
             return Ok(Self {
                 case_id,
                 long_citations: long_citations(&head.state, &citations.current),
@@ -97,7 +119,7 @@ impl ExportSnapshot {
             head_hash,
         };
         if snapshot == latest {
-            let citations = snapshot_citations(store, &head.state, None, policy);
+            let citations = snapshot_citations(store, &head.state, None, policy, observation);
             return Ok(Self {
                 case_id,
                 long_citations: long_citations(&head.state, &citations.current),
@@ -108,7 +130,8 @@ impl ExportSnapshot {
             });
         }
         let pinned = head.at_snapshot(&snapshot)?;
-        let citations = snapshot_citations(store, &pinned.state, Some(&head.state), policy);
+        let citations =
+            snapshot_citations(store, &pinned.state, Some(&head.state), policy, observation);
         Ok(Self {
             case_id,
             long_citations: long_citations(&pinned.state, &citations.current),

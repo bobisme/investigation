@@ -798,6 +798,18 @@ pub fn check_line(body: &serde_json::Value, with_snapshot: bool) -> String {
 /// stays a link; nothing else resolves.
 struct ViewerLinks<'s> {
     shown: &'s BTreeSet<Id>,
+    observations: Option<&'s BTreeSet<Id>>,
+    cited: std::cell::RefCell<BTreeSet<Id>>,
+}
+
+impl<'s> ViewerLinks<'s> {
+    fn new(shown: &'s BTreeSet<Id>) -> Self {
+        Self {
+            shown,
+            observations: None,
+            cited: Default::default(),
+        }
+    }
 }
 
 impl Links for ViewerLinks<'_> {
@@ -811,11 +823,32 @@ impl Links for ViewerLinks<'_> {
 
     fn record(&self, code: &str) -> Option<String> {
         let id: Id = code.trim().parse().ok()?;
+        if id.kind() == Kind::Observation
+            && self
+                .observations
+                .is_some_and(|observations| !observations.contains(&id))
+        {
+            return None;
+        }
         self.shown.contains(&id).then(|| format!("#{id}"))
     }
 
     fn block(&self, _anchor: &str) -> Option<String> {
         None
+    }
+
+    fn report_citation(&self, code: &str) -> bool {
+        let Ok(id) = code.trim().parse() else {
+            return false;
+        };
+        if !self
+            .observations
+            .is_some_and(|observations| observations.contains(&id))
+        {
+            return false;
+        }
+        self.cited.borrow_mut().insert(id);
+        true
     }
 }
 
@@ -824,7 +857,7 @@ impl Links for ViewerLinks<'_> {
 /// records the viewer has a screen for; `shift` moves the report's headings
 /// down so the page keeps one top heading.
 pub fn viewer_report_html(markdown: &str, shown: &BTreeSet<Id>, shift: usize) -> String {
-    render(markdown, &ViewerLinks { shown }, shift)
+    render(markdown, &ViewerLinks::new(shown), shift)
 }
 
 /// Render the checked report with its visible, revision-bound chart data.
@@ -833,7 +866,37 @@ pub fn viewer_charts_html(
     shown: &BTreeSet<Id>,
     charts: &chart::Evidence<'_>,
 ) -> String {
-    markdown::report(markdown, &ViewerLinks { shown }, 1, Some(charts))
+    let links = ViewerLinks::new(shown);
+    markdown::report(markdown, &links, 1, Some(charts))
+}
+
+/// Render the checked report and mark its inline observation citations.
+pub fn viewer_checked_report_html(
+    markdown: &str,
+    shown: &BTreeSet<Id>,
+    charts: &chart::Evidence<'_>,
+    observations: &BTreeSet<Id>,
+) -> (String, BTreeSet<Id>) {
+    let links = ViewerLinks {
+        shown,
+        observations: Some(observations),
+        cited: Default::default(),
+    };
+    let html = markdown::report(markdown, &links, 1, Some(charts));
+    (html, links.cited.into_inner())
+}
+
+/// A lazy viewer read must be for an observation actually cited in the
+/// report's inline code. Use the same parsing as the Report screen.
+pub fn viewer_has_citation(markdown: &str, observation: Id) -> bool {
+    let shown = BTreeSet::from([observation]);
+    let links = ViewerLinks {
+        shown: &shown,
+        observations: Some(&shown),
+        cited: Default::default(),
+    };
+    render(markdown, &links, 1);
+    links.cited.into_inner().contains(&observation)
 }
 
 /// The report's standing in words: its freshness, its reviews and its open
@@ -965,6 +1028,36 @@ mod viewer_tests {
         assert!(!html.contains("javascript:"), "{html}");
         assert!(html.contains("&lt;script&gt;"), "{html}");
         assert!(html.contains("<h2>"), "{html}");
+    }
+
+    #[test]
+    fn report_citation_markers_use_original_utf8_offsets_and_only_inline_code() {
+        let source = "# Title\r\n\r\n> [!note] α `obs-abc`\r\n\r\n\
+            Another τ `obs-abc`, [@obs-abc], {{quote:obs-abc}}, and an unbound `obs-def`.\r\n\
+            \r\n```\r\n`obs-abc`\r\n```\r\n";
+        let ids: BTreeSet<Id> = ["obs-abc".parse().unwrap()].into();
+        let shown: BTreeSet<Id> = ["obs-abc".parse().unwrap(), "obs-def".parse().unwrap()].into();
+        let links = ViewerLinks {
+            shown: &shown,
+            observations: Some(&ids),
+            cited: Default::default(),
+        };
+        let rendered = render(source, &links, 1);
+        for (ordinal, ((start, token), line)) in
+            source.match_indices("`obs-abc`").zip([3, 5]).enumerate()
+        {
+            let end = start + token.len();
+            let ordinal = ordinal + 1;
+            assert!(
+                rendered.contains(&format!(
+                    "data-report-cite=\"{ordinal}\" data-start=\"{start}\" data-end=\"{end}\" data-line=\"{line}\""
+                )),
+                "{rendered}"
+            );
+        }
+        assert_eq!(rendered.matches("data-report-cite=").count(), 2);
+        assert!(!rendered.contains("href=\"#obs-def\""), "{rendered}");
+        assert_eq!(links.cited.into_inner(), ids);
     }
 
     #[test]

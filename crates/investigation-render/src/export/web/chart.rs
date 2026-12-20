@@ -776,7 +776,7 @@ mod tests {
         let shown = BTreeSet::new();
         Chart::parse(spec, None)
             .unwrap()
-            .html(&ViewerLinks { shown: &shown })
+            .html(&ViewerLinks::new(&shown))
     }
 
     #[test]

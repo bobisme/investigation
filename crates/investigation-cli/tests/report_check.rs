@@ -3378,7 +3378,8 @@ fn the_viewer_shows_the_submitted_report_and_says_so_when_there_is_none() {
     assert!(cited.len() > 5, "{cited:?}");
     for id in &cited {
         assert!(
-            html.contains(&format!("<a href=\"#{id}\"><code>{id}</code></a>")),
+            html.contains(&format!("<a href=\"#{id}\""))
+                && html.contains(&format!("<code>{id}</code></a>")),
             "{id} is not a link to its screen"
         );
     }
@@ -3455,8 +3456,16 @@ fn a_browser_reads_a_report_once_follows_citations_and_receives_revisions() {
         const title = expected.querySelector('h2');
         title.setAttribute('tabindex', '-1');
         if (title.textContent.trim() === data.meta.title.trim()) title.classList.add('sr');
+        const original = art.cloneNode(true);
+        original.querySelectorAll('.report-passage').forEach(panel => panel.remove());
+        const anchors = [...expected.querySelectorAll('a[data-report-cite]')];
+        original.querySelectorAll('button.report-cite').forEach((button, i) => {
+            if (button.querySelector('code').textContent === anchors[i].querySelector('code').textContent) {
+                button.replaceWith(anchors[i].cloneNode(true));
+            }
+        });
         return expected.querySelectorAll('p').length > 1 &&
-            art.innerHTML === expected.innerHTML;
+            original.innerHTML === expected.innerHTML;
     })()"#;
     assert_eq!(page.eval(check), true);
     page.eval("document.querySelector('.jump-warnings').click()");
@@ -3472,6 +3481,325 @@ fn a_browser_reads_a_report_once_follows_citations_and_receives_revisions() {
         timeout
     ));
     assert_eq!(page.eval(check), true);
+}
+
+#[test]
+fn report_citation_browser_opens_the_pinned_passage_and_restores_the_exact_occurrence() {
+    use std::time::Duration;
+    let Some(chrome) = browser::chromium() else {
+        eprintln!("skipped: set INVESTIGATION_TEST_CHROME to run the browser tests");
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let file = "browser-restricted-canary.txt";
+    let statement = "The original observation statement";
+    let excerpt = format!(
+        "<img alt=\"inert browser fixture\"><script>/* source data */</script> τ {}",
+        "W".repeat(1700)
+    );
+    let mut src = String::new();
+    let mut observation = String::new();
+    let ids = pkg_cost_with(cwd, || {
+        std::fs::write(
+            cwd.join(file),
+            format!("{excerpt}\r\nCorrected excerpt\r\n"),
+        )
+        .unwrap();
+        src = json_as(cwd, ACTOR, &["source", "add", file])["items"][0]["source_id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        observation = created(&json_as(
+            cwd,
+            ACTOR,
+            &[
+                "observation",
+                "add",
+                statement,
+                "--source",
+                &src,
+                "--lines",
+                "1",
+                "--validity",
+                "invalid",
+                "--caveat",
+                "Held on one host only",
+            ],
+        ));
+    });
+    let case = &ids["case-2tz"];
+    let name = "pkg-cost.md";
+    write_sample(cwd, name, &ids);
+    let path = cwd.join(name);
+    let original = std::fs::read_to_string(&path).unwrap();
+    let authored = format!(
+        "{original}\n### Browser checks\n\nFirst τ occurrence (`{observation}`).\n\n\
+         A later paragraph repeats it (`{observation}`). Leave [@{observation}] literal.\n"
+    )
+    .replace('\n', "\r\n");
+    std::fs::write(&path, &authored).unwrap();
+    let before = show(cwd, &observation);
+    let blob_digest = before["record"]["body"]["basis"]["selector"]["artifact_digest"]
+        .as_str()
+        .unwrap();
+    let hex = blob_digest.strip_prefix("sha256:").unwrap();
+    let (code, stdout, stderr) = submit(cwd, name, &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+
+    let (viewer, token) = Viewer::spawn(cwd);
+    let mut page = browser::Browser::launch(&chrome, &cwd.join("profile"), 390, 844);
+    page.call(
+        "Emulation.setDeviceMetricsOverride",
+        json!({"width": 390, "height": 844, "deviceScaleFactor": 1, "mobile": true}),
+    );
+    page.open(&format!("http://127.0.0.1:{}/?token={token}", viewer.port));
+    let timeout = Duration::from_secs(30);
+    assert!(page.wait(
+        "document.querySelector('#report-text .report-cite')",
+        timeout
+    ));
+    let candidates = format!(
+        r#"Array.from(document.querySelectorAll('button.report-cite')).filter(b => b.querySelector('code').textContent === '{observation}')"#
+    );
+    assert_eq!(page.eval(&format!("{candidates}.length")), 2);
+    let first = page.eval(&format!("{candidates}[0].id"));
+    let second = page.eval(&format!("{candidates}[1].id"));
+    let history_length = page.eval("history.length");
+    assert_ne!(first, second);
+    let cite = "document.activeElement";
+    page.eval(&format!("{candidates}[1].focus()"));
+    let ax = page.call("Accessibility.getFullAXTree", json!({}));
+    assert!(ax["nodes"].as_array().unwrap().iter().any(|node| {
+        node["role"]["value"] == "button"
+            && node["name"]["value"].as_str().is_some_and(|name| {
+                name.starts_with(&format!("Inspect evidence for {observation}"))
+            })
+            && node["properties"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|property| {
+                    property["name"] == "expanded" && property["value"]["value"] == false
+                })
+    }));
+    let key = |page: &mut browser::Browser, key: &str, code: &str, virtual_code: u32| {
+        for kind in ["keyDown", "keyUp"] {
+            let mut event = json!({
+                "type": kind, "key": key, "code": code, "windowsVirtualKeyCode": virtual_code,
+            });
+            if kind == "keyDown" && key == "Enter" {
+                event["text"] = json!("\r");
+                event["unmodifiedText"] = json!("\r");
+            }
+            page.call("Input.dispatchKeyEvent", event);
+        }
+    };
+    key(&mut page, " ", "Space", 32);
+    let panel = format!("document.getElementById(({candidates}[1]).getAttribute('aria-controls'))");
+    assert!(page.wait(&format!("{panel}.querySelector('pre')"), timeout));
+    assert_eq!(
+        page.eval(&format!("{panel}.querySelector('pre').textContent")),
+        excerpt
+    );
+    assert_eq!(
+        page.eval(&format!("{panel}.querySelector('img, script') === null")),
+        true
+    );
+    assert_eq!(page.eval(&format!("{panel} === {cite}")), true);
+    let words = page.eval(&format!("{panel}.innerText"));
+    for text in [
+        statement,
+        file,
+        "line 1",
+        "validity: invalid",
+        "matches the retained source",
+        "Held on one host only",
+    ] {
+        assert!(words.as_str().unwrap().contains(text), "{text}: {words}");
+    }
+    assert_eq!(
+        page.eval("innerWidth === 390 && document.documentElement.scrollWidth <= innerWidth"),
+        true
+    );
+    let expanded = format!("{candidates}.map(b => b.getAttribute('aria-expanded'))");
+    assert_eq!(page.eval(&expanded), json!(["false", "true"]));
+    assert_eq!(page.eval("history.length"), history_length);
+    key(&mut page, "Escape", "Escape", 27);
+    assert_eq!(page.eval(&format!("{cite}.id")), second);
+    assert_eq!(page.eval(&expanded), json!(["false", "false"]));
+
+    key(&mut page, " ", "Space", 32);
+    let full = format!("{panel}.querySelector('.evidence-links a')");
+    assert!(page.wait(&full, timeout));
+    let position = page.eval(&format!(
+        "(() => {{ const full = {full}; full.focus(); full.scrollIntoView({{block:'center'}}); return [full.id, scrollY]; }})()"
+    ));
+    let route = page.eval(&format!("{full}.hash"));
+    key(&mut page, "Enter", "Enter", 13);
+    assert!(page.wait("document.querySelector('.record pre')", timeout));
+    assert_eq!(
+        page.eval("document.querySelector('.record pre').textContent"),
+        excerpt
+    );
+    page.eval("history.back()");
+    assert!(page.wait(
+        &format!(
+            "{cite}.id === {} && scrollY === {}",
+            position[0], position[1]
+        ),
+        timeout
+    ));
+    assert_eq!(page.eval(&expanded), json!(["false", "true"]));
+
+    json_as(
+        cwd,
+        ACTOR,
+        &[
+            "case",
+            "reopen",
+            "--reason",
+            "Check the browser fixture correction",
+        ],
+    );
+    json_as(
+        cwd,
+        ACTOR,
+        &[
+            "observation",
+            "correct",
+            &observation,
+            "Revised statement",
+            "--lines",
+            "2",
+            "--reason",
+            "Use the next line",
+        ],
+    );
+    assert!(page.wait(
+        &format!("{panel}.textContent.includes('Current update: Open revision 2')"),
+        timeout
+    ));
+    assert_eq!(
+        page.eval(&format!("{panel}.querySelector('pre').textContent")),
+        excerpt
+    );
+    assert_eq!(page.eval(&format!("{full}.hash")), route);
+    assert_eq!(
+        page.eval("(async () => (await (await fetch(document.querySelector('a[href^=\"report.md?\"]').href)).text()))()"),
+        authored
+    );
+
+    // Leave the viewer and journal head unchanged: a new expansion checks
+    // the actual blob again and cannot use the previous excerpt.
+    std::fs::remove_file(cwd.join(format!("casework/state/blobs/sha256/{}/{hex}", &hex[..2])))
+        .unwrap();
+    page.eval(&format!("{panel}.querySelector('button').click()"));
+    page.eval(&format!("{candidates}[1].click()"));
+    assert!(page.wait(
+        &format!("{panel}.textContent.includes('Source bytes are unavailable.')"),
+        timeout
+    ));
+    assert_eq!(
+        page.eval(&format!("{panel}.querySelector('pre') === null")),
+        true
+    );
+
+    let command = json!({
+        "schema_version": "inv.command.v1", "command_id": "raise-browser-source", "case_id": case,
+        "actor": ACTOR, "preconditions": [], "operations": [{"op": "classification.raise",
+            "payload": {"subject_ref": {"id": src, "revision": 1}, "level": "restricted",
+                "reason": "The test source is private"}}]
+    });
+    let (code, stdout, stderr) = run(
+        cwd,
+        &["--workspace", "casework", "record", "--input", "-"],
+        Some(&command.to_string()),
+    );
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let route = route.as_str().unwrap().trim_start_matches('#');
+    let unavailable = page.eval(&format!(r#"(async () => {{
+        const read = await fetch('{route}'), missing = await fetch('report-evidence/rpt-zzz@1/obs-zzz@1');
+        return [read.status, missing.status, await read.text() === await missing.text()];
+    }})()"#));
+    assert_eq!(unavailable, json!([404, 404, true]));
+    assert!(page.wait("!document.querySelector('#report-text')", timeout));
+    let payload = page.eval("(async () => await (await fetch('view.json')).text())()");
+    for protected in [
+        file,
+        statement,
+        blob_digest,
+        "Corrected excerpt",
+        "inert browser fixture",
+    ] {
+        assert!(
+            !payload.as_str().unwrap().contains(protected),
+            "{protected} leaked"
+        );
+    }
+    assert_eq!(
+        page.eval("(async () => (await fetch('report.md')).status)()"),
+        404
+    );
+}
+
+#[test]
+fn report_citation_routes_withhold_legacy_manual_quotes_after_source_restriction() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let mut source = String::new();
+    let ids = pkg_cost_with(cwd, || {
+        std::fs::write(cwd.join("manual.txt"), "legacy quotation canary\n").unwrap();
+        source = json_as(cwd, ACTOR, &["source", "add", "manual.txt"])["items"][0]["source_id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        json_as(
+            cwd,
+            ACTOR,
+            &[
+                "observation",
+                "add",
+                "A private fixture",
+                "--source",
+                &source,
+                "--lines",
+                "1",
+            ],
+        );
+    });
+    let case = &ids["case-2tz"];
+    let name = "pkg-cost.md";
+    write_sample(cwd, name, &ids);
+    let path = cwd.join(name);
+    let text = std::fs::read_to_string(&path).unwrap()
+        + "\nThe log (`manual.txt` line 1) reports \"legacy quotation canary\".\n";
+    std::fs::write(&path, &text).unwrap();
+    let (code, stdout, stderr) = submit(cwd, name, &[]);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    let viewer = Viewer::start(cwd);
+    let report = viewer.report_until(case, |report| report["present"] == true);
+    let route = format!(
+        "/case/{case}/report.md?at={}@1",
+        report["id"].as_str().unwrap()
+    );
+    assert_eq!(viewer.fetch(&route).2, text.as_bytes());
+    let command = json!({
+        "schema_version": "inv.command.v1", "command_id": "raise-manual-source", "case_id": case,
+        "actor": ACTOR, "preconditions": [], "operations": [{"op": "classification.raise",
+            "payload": {"subject_ref": {"id": source, "revision": 1}, "level": "restricted",
+                "reason": "The test source is private"}}]
+    });
+    let (code, stdout, stderr) = run(
+        cwd,
+        &["--workspace", "casework", "record", "--input", "-"],
+        Some(&command.to_string()),
+    );
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    assert_eq!(viewer.fetch(&route).0, 404);
+    let unavailable = viewer.report_until(case, |report| report["present"] == false);
+    assert!(unavailable.get("html").is_none(), "{unavailable}");
+    assert_eq!(viewer.fetch(&format!("/case/{case}/report.md")).0, 404);
 }
 
 #[test]
