@@ -409,8 +409,18 @@ body.is-stale #view,body.is-stale nav.side{opacity:.5;filter:grayscale(1)}
 .report .actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .report #report-text{max-width:46rem;overflow-wrap:anywhere}
 .report #report-text pre{overflow-x:auto}
-.report #report-text table{border-collapse:collapse;display:block;overflow-x:auto}
-.report #report-text td,.report #report-text th{border:1px solid currentColor;padding:2px 6px}
+.report #report-text table:not([class],.ig-figure *){
+ display:block;width:fit-content;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;
+ margin:1rem 0 1.25rem;background:transparent;font-variant-numeric:tabular-nums;overflow-wrap:normal}
+.report #report-text table:not([class],.ig-figure *) :is(th,td){border-width:0 0 1px;padding:.45rem .65rem;line-height:1.45;text-wrap:pretty}
+.report #report-text table:not([class],.ig-figure *) th{color:var(--ink);background:var(--sunken);font-size:.94em;letter-spacing:.015em}
+.report #report-text table:not([class],.ig-figure *) td:has(.report-cite){text-wrap:balance;min-width:16ch}
+.report #report-text table:not([class],.ig-figure *) td:has(>code){min-width:12ch}
+@media(max-width:36rem){
+ .report #report-text table:not([class],.ig-figure *) :is(th,td){padding:.45rem .35rem}
+}
+.report #report-text table:not([class],.ig-figure *) tr{background:var(--surface)}
+.report #report-text table:not([class],.ig-figure *) tr:is(:hover,:focus-within){background:color-mix(in srgb,var(--line) 33%,var(--surface))}
 .report #report-text blockquote{border-left:3px solid currentColor;margin-left:0;padding-left:12px}
 .report-cite{display:inline-flex;align-items:center;gap:.3em;vertical-align:baseline;min-height:1.4rem;padding:0 .3em;color:var(--accent);font:inherit;line-height:1.25;white-space:nowrap}
 .report-cite code{font-size:.8em}
