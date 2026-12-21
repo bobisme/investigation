@@ -130,7 +130,10 @@ Take the step, or keep the Draft and say why with --draft-reason STEP=TEXT
 status and recorded with the report. The suggested submit command carries
 the reasons you checked. A step only someone else can take, such
 as another reviewer's review or their answer to an objection, does not count,
-and the pass says how many finishing steps next still gives.
+and the pass says how many finishing steps next still gives. A reason for a
+step you cannot take now (it waits on a reviewer, or was taken since) is
+refused as obsolete, not ignored: the refusal says which, and gives one
+command that checks again without those reasons and keeps the rest.
 
 It does not check whether each sentence says no more than the records it
 cites; a review of the report does. Exit 0 on pass, with or without
@@ -1219,6 +1222,43 @@ fn parse_draft_reasons(given: &[String]) -> Result<Vec<(String, String)>, Failur
     Ok(reasons)
 }
 
+/// A `--draft-reason` whose step the actor cannot take now (bn-18no).
+struct Obsolete {
+    /// The step as the user gave it.
+    step: String,
+    /// `waiting` (someone else's turn), `not_pending` (taken, or no such
+    /// step) or `ambiguous` (several steps of that kind: name one by key).
+    state: &'static str,
+}
+
+/// This invocation again, word for word, without the `--draft-reason` of
+/// each obsolete step. `None` when an argument is not UTF-8.
+fn recheck_argv(obsolete: &[Obsolete]) -> Option<Vec<String>> {
+    let words = crate::first_use::invocation_words()?;
+    let dropped = |value: &str| {
+        let step = value.split_once('=').map_or(value, |(step, _)| step).trim();
+        obsolete.iter().any(|each| each.step == step)
+    };
+    let mut argv = vec![investigation_core::PROGRAM_NAME.to_owned()];
+    let mut rest = words.into_iter();
+    while let Some(word) = rest.next() {
+        if word == "--draft-reason" {
+            let Some(value) = rest.next() else {
+                argv.push(word);
+                break;
+            };
+            if !dropped(&value) {
+                argv.extend([word, value]);
+            }
+        } else if word.strip_prefix("--draft-reason=").is_some_and(&dropped) {
+            continue;
+        } else {
+            argv.push(word);
+        }
+    }
+    Some(argv)
+}
+
 /// What a passing check found, for `report submit` to record (bn-2gmb).
 pub(crate) struct Passed {
     /// The report, byte for byte.
@@ -1995,6 +2035,9 @@ the block as it is, and delete the block."
     let mut missing_reasons = Vec::new();
     // Those steps for JSON: each with its key, its commands and its reason.
     let mut takeable_values: Vec<Value> = Vec::new();
+    // The --draft-reason values the check no longer accepts, and the command
+    // that checks again without them (bn-18no).
+    let mut obsolete_value: Option<Value> = None;
     match report.status() {
         None => {
             status_words = "none".to_owned();
@@ -2173,22 +2216,94 @@ the block as it is, and delete the block."
                         argv: commands.into_iter().next(),
                     });
                 }
+                // A reason whose step is no longer one the actor can take
+                // is obsolete (bn-18no): a review was requested, an earlier
+                // step was taken. Refused as before, but the refusal says
+                // why and gives the check again without the obsolete ones.
+                let mut obsolete: Vec<Obsolete> = Vec::new();
+                let mut renamed = false;
                 for ((given, _), used) in given_reasons.iter().zip(&used) {
                     if *used {
                         continue;
                     }
+                    let waiting = finishing.steps.iter().find(|step| {
+                        (step.step.as_str() == given || step.gap_id.as_deref() == Some(given))
+                            && !takeable.iter().any(|other| std::ptr::eq(*other, *step))
+                    });
+                    let ambiguous = takeable.iter().any(|step| step.step.as_str() == given);
+                    let (state, fix) = if ambiguous {
+                        renamed = true;
+                        (
+                            "ambiguous",
+                            format!(
+                                "{given} names several steps you can take now: name one by its key, one of: {}.",
+                                keys.join(", ")
+                            ),
+                        )
+                    } else if let Some(step) = waiting {
+                        let on = if step.gap_status
+                            == Some(investigation_core::gap_rules::GapStatus::Deferred)
+                        {
+                            "a deferral that already records why".to_owned()
+                        } else if let Some(first) = step.waits_for {
+                            format!("the earlier step {} first", first.as_str())
+                        } else {
+                            "someone else, such as an external reviewer or the answer to an objection"
+                                .to_owned()
+                        };
+                        (
+                            "waiting",
+                            format!(
+                                "That step ({given}) is now waiting on {on}: there is nothing for you to do on it yet, so it needs no reason. Drop this --draft-reason."
+                            ),
+                        )
+                    } else {
+                        (
+                            "not_pending",
+                            if keys.is_empty() {
+                                "That step is not pending any more (it may be taken already), and no step you can take now is left. Drop this --draft-reason.".to_owned()
+                            } else {
+                                format!(
+                                    "That step is not pending any more (it may be taken already). Drop this --draft-reason; the steps you can take now are: {}.",
+                                    keys.join(", ")
+                                )
+                            },
+                        )
+                    };
+                    obsolete.push(Obsolete {
+                        step: given.clone(),
+                        state,
+                    });
                     problems.push(Problem {
                         line: None,
                         message: format!(
                             "--draft-reason {given} names no finishing step you can take now."
                         ),
-                        fix: if keys.is_empty() {
-                            "Leave it out: no step you can take now is left.".to_owned()
-                        } else {
-                            format!("Name one of: {}.", keys.join(", "))
-                        },
+                        fix,
                         argv: None,
                     });
+                }
+                // One command for all of them, on the last problem of the
+                // group, unless a reason needs renaming rather than dropping.
+                if !obsolete.is_empty() {
+                    let recheck = recheck_argv(&obsolete).filter(|_| !renamed);
+                    if let Some(recheck) = &recheck {
+                        let last = problems.len() - 1;
+                        let _ = write!(
+                            problems[last].fix,
+                            "\nTo check again without the obsolete --draft-reason{}, keeping everything else:\nRun: {}",
+                            if obsolete.len() == 1 { "" } else { "s" },
+                            shown(recheck)
+                        );
+                        problems[last].argv = Some(recheck.clone());
+                    }
+                    obsolete_value = Some(json!({
+                        "reasons": obsolete
+                            .iter()
+                            .map(|each| json!({"step": each.step, "state": each.state}))
+                            .collect::<Vec<_>>(),
+                        "argv": recheck,
+                    }));
                 }
                 status_words = format!(
                     "Draft: {case} is {}",
@@ -2809,6 +2924,9 @@ To say something else, change the case first (settle the objection, or amend or 
     });
     if !draft_reasons.is_empty() {
         value["draft_reasons"] = json!(draft_reasons);
+    }
+    if let Some(obsolete) = obsolete_value {
+        value["obsolete_draft_reasons"] = obsolete;
     }
     if let (Some(steps), Some(line)) = (remaining, &remaining_line) {
         value["finishing"] = json!({"remaining": steps, "argv": next_argv, "line": line});

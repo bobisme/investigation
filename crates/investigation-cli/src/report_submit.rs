@@ -75,7 +75,9 @@ before considering another submit. report publish is an alias for submit.
 
 A Draft of an unfinished case is refused, as the check refuses it, while
 next gives a finishing step you can take now; --draft-reason STEP=TEXT, once
-per step, keeps the Draft and records why with the report.
+per step, keeps the Draft and records why with the report. A reason for a
+step that is no longer one you can take is refused as obsolete, with the same
+command to run again without it.
 
 A later submit for the same audience is a new revision of the same record;
 --reason says why, such as the objection it answers. Submitting works on a

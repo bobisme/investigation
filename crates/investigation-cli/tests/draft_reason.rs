@@ -193,7 +193,7 @@ fn draft(cwd: &Path, file: &str, case: &str, ids: &BTreeMap<String, String>, ext
 }
 
 fn reports(cwd: &Path) -> usize {
-    json_ok(cwd, AUTHOR, &["report", "list"])["reports"]
+    json_ok(cwd, AUTHOR, &["report", "list"])["records"]
         .as_array()
         .map_or(0, Vec::len)
 }
@@ -464,7 +464,249 @@ fn a_draft_that_waits_only_on_another_reviewer_passes_as_before() {
     );
     assert_eq!(code, 5, "{stderr}");
     assert!(
-        stderr.contains("Leave it out: no step you can take now is left."),
+        stderr.contains("nothing for you to do on it yet"),
+        "{stderr}"
+    );
+}
+
+/// The pool case with a reviewer's open objection on the answer: the only
+/// step left waits on someone else.
+fn waiting_on_reviewer(cwd: &Path) -> (BTreeMap<String, String>, String) {
+    let (ids, case) = pool(cwd);
+    let c1 = &ids["c1"];
+    let objection = json_ok(
+        cwd,
+        REVIEWER,
+        &[
+            "objection",
+            "raise",
+            c1,
+            "One log cannot show the pool had no other holder",
+            "--scope",
+            "The pool",
+            "--severity",
+            "material",
+            "--would-settle",
+            "The pool log for the same minute",
+        ],
+    );
+    let objection = objection["created"][0]["id"].as_str().unwrap().to_owned();
+    ok(
+        cwd,
+        REVIEWER,
+        &[
+            "review",
+            "submit",
+            c1,
+            "--verdict",
+            "objects",
+            "--method",
+            "Re-read the log",
+            "--isolation",
+            "fresh_context_unblinded",
+            "--obtainable",
+            &format!("{objection}=yes"),
+        ],
+    );
+    draft(
+        cwd,
+        "draft.md",
+        &case,
+        &ids,
+        &format!(" `{objection}` is open."),
+    );
+    (ids, case)
+}
+
+/// The command the refusal gives to check again, from its JSON.
+fn recheck_words(refusal: &Value) -> Vec<String> {
+    let argv = &refusal["error"]["actual"]["obsolete_draft_reasons"]["argv"];
+    let words: Vec<String> = argv
+        .as_array()
+        .unwrap_or_else(|| panic!("no recheck argv: {refusal}"))
+        .iter()
+        .map(|word| word.as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(words[0], "investigation");
+    words[1..].to_vec()
+}
+
+#[test]
+fn obsolete_reasons_get_one_recheck_command_that_passes() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    waiting_on_reviewer(cwd);
+
+    // Two reasons for steps that are not the author's now: one waits on
+    // the reviewer, one was never pending. Still refused.
+    let given = [
+        "--draft-reason",
+        "answer_needs_review=Review is requested",
+        "--draft-reason",
+        "closed_long_ago=No longer pending",
+    ];
+    let words = [&["report", "check", "draft.md"], &given[..]].concat();
+    let (code, _, stderr) = as_actor(cwd, AUTHOR, &words);
+    assert_eq!(code, 5, "{stderr}");
+    assert!(
+        stderr.contains(
+            "--draft-reason answer_needs_review names no finishing step you can take now."
+        ),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("--draft-reason closed_long_ago names no finishing step you can take now."),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("is now waiting on someone else"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("is not pending any more"), "{stderr}");
+    // One command, with the user's own flags and neither reason.
+    let runs: Vec<&str> = stderr
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("Run: "))
+        .collect();
+    assert_eq!(runs.len(), 1, "{stderr}");
+    assert_eq!(
+        runs[0],
+        "investigation --workspace casework --actor agent:investigator report check draft.md",
+        "{stderr}"
+    );
+
+    // JSON: each reason's state, and the same argv; running it passes.
+    let json_words = [&words[..], &["--format", "json"][..]].concat();
+    let (code, stdout, _) = as_actor(cwd, AUTHOR, &json_words);
+    assert_eq!(code, 5);
+    let refusal: Value = serde_json::from_str(&stdout).unwrap();
+    let obsolete = &refusal["error"]["actual"]["obsolete_draft_reasons"]["reasons"];
+    assert_eq!(obsolete[0]["step"], "answer_needs_review");
+    assert_eq!(obsolete[0]["state"], "waiting");
+    assert_eq!(obsolete[1]["step"], "closed_long_ago");
+    assert_eq!(obsolete[1]["state"], "not_pending");
+    let recheck = recheck_words(&refusal);
+    assert!(!recheck.iter().any(|word| word == "--draft-reason"));
+    assert!(recheck.windows(2).any(|pair| pair == ["--format", "json"]));
+    let recheck: Vec<&str> = recheck.iter().map(String::as_str).collect();
+    let (code, stdout, stderr) = run(cwd, &recheck, None);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+
+    // Submit and publish refuse the same way, record nothing, and give a
+    // command that records.
+    for command in ["submit", "publish"] {
+        let words = [&["report", command, "draft.md"], &given[..]].concat();
+        let (code, _, stderr) = as_actor(cwd, AUTHOR, &words);
+        assert_eq!(code, 5, "{stderr}");
+        assert!(stderr.contains("nothing recorded"), "{stderr}");
+        assert!(
+            stderr.contains(&format!(
+                "Run: investigation --workspace casework --actor agent:investigator report {command} draft.md\n"
+            )),
+            "{stderr}"
+        );
+    }
+    assert_eq!(reports(cwd), 0);
+    let words = [
+        &["report", "submit", "draft.md", "--audience", "internal"][..],
+        &given[..],
+        &["--format", "json"][..],
+    ]
+    .concat();
+    let (_, stdout, _) = as_actor(cwd, AUTHOR, &words);
+    let refusal: Value = serde_json::from_str(&stdout).unwrap();
+    let recheck = recheck_words(&refusal);
+    // Everything else the user gave stays.
+    assert!(
+        recheck
+            .windows(2)
+            .any(|pair| pair == ["--audience", "internal"])
+    );
+    let recheck: Vec<&str> = recheck.iter().map(String::as_str).collect();
+    let (code, stdout, stderr) = run(cwd, &recheck, None);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+    assert_eq!(reports(cwd), 1);
+}
+
+#[test]
+fn the_recheck_keeps_a_valid_reason_and_drops_only_the_obsolete_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path();
+    let (ids, case) = pool(cwd);
+    let c1 = &ids["c1"];
+    ok(
+        cwd,
+        REVIEWER,
+        &[
+            "review",
+            "submit",
+            c1,
+            "--verdict",
+            "supports",
+            "--method",
+            "Re-read the log",
+            "--isolation",
+            "fresh_context_unblinded",
+        ],
+    );
+    draft(cwd, "draft.md", &case, &ids, "");
+    let words = [
+        "report",
+        "check",
+        "draft.md",
+        "--audience",
+        "internal",
+        "--draft-reason=question_open=Later",
+        "--draft-reason",
+        "answer_not_reviewed=The owner validates after reading the review",
+        "--format",
+        "json",
+    ];
+    let (code, stdout, stderr) = as_actor(cwd, AUTHOR, &words);
+    assert_eq!(code, 5, "{stdout}\n{stderr}");
+    let refusal: Value = serde_json::from_str(&stdout).unwrap();
+    let obsolete = &refusal["error"]["actual"]["obsolete_draft_reasons"]["reasons"];
+    assert_eq!(obsolete.as_array().unwrap().len(), 1, "{refusal}");
+    assert_eq!(obsolete[0]["step"], "question_open");
+    let recheck = recheck_words(&refusal);
+    assert_eq!(
+        recheck,
+        [
+            "--workspace",
+            "casework",
+            "--actor",
+            AUTHOR,
+            "report",
+            "check",
+            "draft.md",
+            "--audience",
+            "internal",
+            "--draft-reason",
+            "answer_not_reviewed=The owner validates after reading the review",
+            "--format",
+            "json",
+        ]
+    );
+    let recheck: Vec<&str> = recheck.iter().map(String::as_str).collect();
+    let (code, stdout, stderr) = run(cwd, &recheck, None);
+    assert_eq!(code, 0, "{stdout}\n{stderr}");
+
+    // The text form quotes what needs it, and keeps the valid reason.
+    let words = [
+        "report",
+        "check",
+        "draft.md",
+        "--draft-reason",
+        "question_open=Later",
+        "--draft-reason",
+        "answer_not_reviewed=It's the owner's call",
+    ];
+    let (code, _, stderr) = as_actor(cwd, AUTHOR, &words);
+    assert_eq!(code, 5, "{stderr}");
+    assert!(
+        stderr.contains(
+            "Run: investigation --workspace casework --actor agent:investigator report check draft.md --draft-reason 'answer_not_reviewed=It'\"'\"'s the owner'\"'\"'s call'\n"
+        ),
         "{stderr}"
     );
 }
@@ -710,7 +952,7 @@ fn a_self_review_that_would_settle_another_reviewers_objection_is_not_a_step_to_
     );
     assert_eq!(code, 5, "{stderr}");
     assert!(
-        stderr.contains("Leave it out: no step you can take now is left."),
+        stderr.contains("there is nothing for you to do on it yet"),
         "{stderr}"
     );
     // The raiser withdraws it: the self-review is the author's to take.
