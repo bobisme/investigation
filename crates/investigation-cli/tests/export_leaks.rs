@@ -2081,6 +2081,7 @@ fn a_remapped_export_never_copies_bytes_the_remap_would_alter() {
             let label = format!("W11.14 {name} {} remap={remap}", audience.as_str());
             let exported = export(&planted, name, audience, remap, None).unwrap();
             assert_copies_are_exact(&label, &exported, &retained);
+            assert_human_listing_matches_files(&label, &exported);
             let copied = exported
                 .files
                 .iter()
@@ -2337,11 +2338,12 @@ fn web_section(exported: &Exported, id: &str, restored: bool) -> Option<String> 
 
 /// bn-48uc: a web export lists the human-file snapshots its audience may
 /// see in its Human Files section and copies their captured bytes exactly;
-/// a withheld snapshot never appears; bytes that hold an identifier are
-/// listed but never copied, and reported; view tables carry the audience
-/// caveat as a column, and the public copy has neither caveats nor the
-/// column. Earlier workspaces hold such snapshots (the command that took
-/// them was removed with the vault projection, ADR 0043).
+/// a withheld snapshot never appears; view tables carry the audience caveat
+/// as a column, and the public copy has neither caveats nor the column.
+/// bn-2mzd: bytes that hold an identifier are copied, linked and not reported
+/// while IDs are canonical; a remapped export lists and reports them and
+/// copies them nowhere. Earlier workspaces hold such snapshots (the command
+/// that took them was removed with the vault projection, ADR 0043).
 #[test]
 fn a_web_export_shows_only_the_human_files_and_caveats_its_audience_may_see() {
     let planted = planted("hostile");
@@ -2387,35 +2389,45 @@ fn a_web_export_shows_only_the_human_files_and_caveats_its_audience_may_see() {
             .any(|copy| copy.contains(&Channel::NoteBytes.token(INTERNAL)))
     );
     assert!(internal.find(RESTRICTED).is_empty());
-    // The note quoting the case ID is listed and not copied, for every
-    // audience that sees it, and reported to the publisher alone.
-    let ids = listed
-        .lines()
-        .find(|line| line.contains("<code>Notes/ids.md</code>"))
-        .unwrap_or_else(|| panic!("{listed}"));
-    assert!(
-        ids.contains("not copied: the captured bytes hold identifiers"),
-        "{ids}"
-    );
-    // The generated case report the web export carries copies such bytes
-    // beside it, as `--kind case-report` does with canonical IDs; a remapped
-    // export copies none.
-    let remapped = export(&planted, "web", Audience::Internal, true, None).unwrap();
-    assert!(
-        remapped
-            .files
-            .iter()
-            .filter(|(path, _)| path.starts_with("human/sha256/"))
-            .all(|(_, bytes)| !String::from_utf8_lossy(bytes).contains("See case-"))
-    );
-    let omissions = &internal.receipt["publisher_receipt"]["omissions"];
-    assert!(
-        omissions.as_array().into_iter().flatten().any(|omission| {
-            omission["content"] == "human_file_bytes"
-                && omission["reason"] == "bytes_hold_identifiers"
-        }),
-        "{omissions:#}"
-    );
+    // The note quoting the case ID is copied for an audience that sees it
+    // while IDs are canonical: there is no remap for its bytes to survive.
+    let row = |listed: &str| -> String {
+        listed
+            .lines()
+            .find(|line| line.contains("<code>Notes/ids.md</code>"))
+            .unwrap_or_else(|| panic!("{listed}"))
+            .to_owned()
+    };
+    let digest = planted.id_note_digest.trim_start_matches("sha256:");
+    let member = format!("human/sha256/{digest}");
+    let note = format!("# Links\n\nSee {} for the plan.\n", planted.case);
+    for exported in [&restricted, &internal] {
+        let ids = row(&human_note(exported).unwrap());
+        assert!(
+            ids.contains(&format!(
+                "<a href=\"../{member}\"><code>{member}</code></a>"
+            )),
+            "{ids}"
+        );
+        assert_eq!(exported.files[&member], note.as_bytes());
+        assert!(human_omissions(exported).is_empty());
+        assert!(assert_human_listing_matches_files("web", exported) > 0);
+    }
+
+    // Remapping would have to rewrite those bytes, so a remapped export
+    // lists the note, reports it, and holds its text in no file at all.
+    for audience in [Audience::Restricted, Audience::Internal] {
+        let remapped = export(&planted, "web", audience, true, None).unwrap();
+        let ids = row(&web_section(&remapped, "human-files", false).unwrap());
+        assert!(
+            ids.contains("not copied: the captured bytes hold identifiers that this export remaps"),
+            "{ids}"
+        );
+        assert!(!remapped.files.contains_key(&member));
+        assert!(remapped.find("for the plan.").is_empty());
+        assert_eq!(human_omissions(&remapped), ["identifiers_remapped"]);
+        assert!(assert_human_listing_matches_files("web remapped", &remapped) > 0);
+    }
     // The contents link the section; Omitted Data says the live files never
     // come.
     let page = String::from_utf8(internal.files["case/index.html"].clone()).unwrap();
@@ -2435,7 +2447,165 @@ fn a_web_export_shows_only_the_human_files_and_caveats_its_audience_may_see() {
     let public = export(&planted, "web", Audience::Public, false, None).unwrap();
     assert!(human_note(&public).is_none());
     assert!(copies(&public).is_empty());
+    assert!(human_omissions(&public).is_empty());
     assert!(public.find("Audience caveat").is_empty());
+}
+
+/// The reasons of the publisher's `human_file_bytes` omissions.
+fn human_omissions(exported: &Exported) -> Vec<String> {
+    exported.receipt["publisher_receipt"]["omissions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|omission| omission["content"] == "human_file_bytes")
+        .map(|omission| omission["reason"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// Every human-file snapshot an export lists, in a web section or a report's
+/// appendix or table, reads "copied" exactly when its captured bytes are in
+/// the export, and the publisher is told of exactly as many as are not.
+/// Returns how many listings it checked.
+fn assert_human_listing_matches_files(label: &str, exported: &Exported) -> usize {
+    let holds = |digest: &str| {
+        let member = format!("human/sha256/{}", digest.trim_start_matches("sha256:"));
+        exported
+            .files
+            .get(&member)
+            .inspect(|bytes| {
+                assert_eq!(hash_bytes(bytes).as_str(), digest, "{label}: {member}");
+            })
+            .is_some()
+    };
+    let between = |line: &str, open: &str, close: &str| -> String {
+        line.split_once(open)
+            .and_then(|(_, rest)| rest.split_once(close))
+            .unwrap_or_else(|| panic!("{label}: no {open}…{close} in {line}"))
+            .0
+            .to_owned()
+    };
+    let mut checked = 0;
+    // Whether each listed path's bytes are present, to check report tables,
+    // which name no digest.
+    let mut present = BTreeMap::new();
+    // A remapped listing names remapped annotations and the receipt
+    // canonical ones, so only their number is compared.
+    let mut left_out = BTreeSet::new();
+    let section = web_section(exported, "human-files", false).unwrap_or_default();
+    for line in section
+        .lines()
+        .filter(|line| line.starts_with("<tr><td><code>"))
+    {
+        let cells: Vec<&str> = line.split("<td>").skip(1).collect();
+        let digest = between(cells[3], "<code>", "</code>");
+        let copy = cells[5].starts_with("<a href=\"../human/sha256/");
+        if copy {
+            let link = between(cells[5], "href=\"../", "\"");
+            assert!(exported.files.contains_key(&link), "{label}: {line}");
+        } else {
+            assert!(cells[5].starts_with("not copied"), "{label}: {line}");
+            left_out.insert(between(cells[6], "<code>", "</code>"));
+        }
+        assert_eq!(copy, holds(&digest), "{label}: {line}");
+        checked += 1;
+    }
+    let reports = exported.files.iter().filter(|(path, _)| {
+        Path::new(path)
+            .extension()
+            .is_some_and(|extension| extension == "md")
+    });
+    for (path, bytes) in reports {
+        let text = String::from_utf8_lossy(bytes);
+        for line in text
+            .lines()
+            .filter(|line| line.starts_with("- Human file `"))
+        {
+            let file = between(line, "- Human file `", "`");
+            let digest = between(line, "SHA-256 `", "`");
+            let copy = line.contains("; copy `human/sha256/");
+            assert_eq!(copy, holds(&digest), "{label}: {path}: {line}");
+            if !copy {
+                assert!(line.contains("; not copied"), "{label}: {path}: {line}");
+                left_out.insert(between(line, "annotation `", "`"));
+            }
+            present.insert(file, copy);
+            checked += 1;
+        }
+    }
+    for (path, bytes) in &exported.files {
+        let text = String::from_utf8_lossy(bytes);
+        let Some((_, rest)) =
+            text.split_once("\n## Human files relied on\n\n| File | Role | Owner | Copy |")
+        else {
+            continue;
+        };
+        for line in rest
+            .lines()
+            .skip(2)
+            .take_while(|line| line.starts_with('|'))
+        {
+            let file = between(line, "| `", "`");
+            let copy = line.contains("| copied beside this report |");
+            assert_eq!(present.get(&file), Some(&copy), "{label}: {path}: {line}");
+            checked += 1;
+        }
+    }
+    assert_eq!(
+        human_omissions(exported).len(),
+        left_out.len(),
+        "{label}: {left_out:?}"
+    );
+    checked
+}
+
+/// bn-2mzd: every public export remaps, so a public note holding an
+/// identifier is listed, reported and copied nowhere. A web export holding a
+/// note that names a record its audience may not see is still refused whole:
+/// copying identifier-holding bytes opens nothing that guard closed.
+#[test]
+fn a_web_export_keeps_the_remap_and_withheld_rules_for_identifier_notes() {
+    let planted = planted("hostile");
+    let wrap = |token: &str| token.to_owned();
+    let mut layer = Layer {
+        workspace: &planted.workspace,
+        inputs: planted.root.join("inputs"),
+        below_root: "",
+        case: planted.case.clone(),
+        wrap: &wrap,
+        keys: 100_000,
+        revisions: std::cell::RefCell::default(),
+    };
+    let note = format!("# Shared\n\nSee {} for the public plan.\n", planted.case);
+    layer.snapshot_note("Notes/shared.md", note.as_bytes(), PUBLIC_LEVEL);
+    let digest = hash_bytes(note.as_bytes());
+    let member = format!(
+        "human/sha256/{}",
+        digest.as_str().trim_start_matches("sha256:")
+    );
+
+    let public = export(&planted, "web", Audience::Public, false, None).unwrap();
+    let listed = web_section(&public, "human-files", false).expect("a public note is listed");
+    assert!(listed.contains("<code>Notes/shared.md</code>"), "{listed}");
+    assert!(listed.contains("not copied"), "{listed}");
+    assert!(public.files.keys().all(|path| !path.starts_with("human/")));
+    assert!(public.find("for the public plan.").is_empty());
+    assert_eq!(human_omissions(&public), ["identifiers_remapped"]);
+    assert!(assert_human_listing_matches_files("web public", &public) > 0);
+
+    // Canonical IDs: the same note is copied, by the web export and reports.
+    for name in ["web", "case-report", "decision-record"] {
+        let internal = export(&planted, name, Audience::Internal, false, None).unwrap();
+        assert_eq!(internal.files[&member], note.as_bytes(), "{name}");
+        assert!(assert_human_listing_matches_files(name, &internal) > 0);
+    }
+
+    let naming = format!("# Aside\n\nSee {}.\n", planted.withheld_observation);
+    layer.snapshot_note("Notes/aside.md", naming.as_bytes(), "internal");
+    let refused = export(&planted, "web", Audience::Internal, false, None)
+        .err()
+        .expect("a file naming a withheld record refuses the web export");
+    assert_eq!(refused["error"]["code"], "GATE_FAILED", "{refused:#}");
+    export(&planted, "web", Audience::Restricted, false, None).unwrap();
 }
 
 /// Filtering must not strengthen a recommendation (§16.3), here in the web

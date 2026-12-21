@@ -93,7 +93,10 @@ pub const KIND: &str = "web";
 /// Output format of this kind. It renders the review-vault notes, so a
 /// change to their bytes (`review_vault::VERSION`, the vault templates)
 /// changes the pages too.
-pub const VERSION: &str = "inv.export.web.v2";
+/// v3 (bn-2mzd): with canonical IDs, the Human Files section links the copy
+/// of a snapshot whose bytes hold identifiers instead of saying it was not
+/// copied, and the omission is gone.
+pub const VERSION: &str = "inv.export.web.v3";
 
 /// The first page.
 pub const INDEX_FILE: &str = "index.html";

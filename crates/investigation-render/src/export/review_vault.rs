@@ -57,12 +57,13 @@
 //! annotation, its Artifact and that Artifact's Source are all included
 //! ([`super::human_files`], as for a case report). `Human Files.md` lists
 //! each with its vault path, role, digest and size; the captured bytes, never
-//! the live file, are copied to `human/sha256/<hex>`. As for attachments,
-//! bytes that may hold an identifier are never copied, for every audience
-//! (the case report's rule copies them unless identifiers are remapped), so
-//! no copy can name a withheld record or be altered by a remap; each one
-//! left out is listed with the reason and reported as an
-//! [`super::Omission`]. Withdrawn or reclaimed bytes are never read.
+//! the live file, are copied to `human/sha256/<hex>`. They follow the case
+//! report's rule, not the attachments' (bn-2mzd): the web export carries
+//! both, so bytes that may hold an identifier are copied when IDs are
+//! canonical, and listed with the reason and reported as an
+//! [`super::Omission`] when a remap would have to rewrite them. A copy
+//! naming a withheld record is refused by the guard below like any other
+//! file. Withdrawn or reclaimed bytes are never read.
 //!
 //! **Caveat columns.** A view table whose rows include a caveated record
 //! gains an `Audience caveat` column holding the caveats word for word, as
@@ -123,7 +124,9 @@ use crate::{
 /// v6 (bn-18la): record times (recorded, acquired) follow the export's
 /// record-time policy: exact when canonical, the UTC day when remapped, none
 /// for public; acquisition times were shown exactly before.
-pub const VERSION: &str = "inv.export.review-vault.v6";
+/// v7 (bn-2mzd): a human-note snapshot whose bytes may hold an identifier is
+/// copied when IDs are canonical, as the case report copies it.
+pub const VERSION: &str = "inv.export.review-vault.v7";
 
 /// The vault renderer version whose templates this kind plans.
 pub const TEMPLATES: &str = crate::plan::RENDERER_VERSION;
@@ -219,7 +222,7 @@ impl ExportRenderer for ReviewVault {
         // completeness are planned.
         let attachments = attachments(input, case.state());
         let mut copies = PlanBuilder::new(generation.clone());
-        let human = human_files::plan_with(input, &mut copies, true)?;
+        let human = human_files::plan(input, &mut copies)?;
         if !human.is_empty() {
             plan.add(
                 Phase::Views,
