@@ -105,7 +105,7 @@ needs its citation line right above it;
 \"Final.\" only when the case is closed and each answer is validated and
 current with no open objection; every current conclusion is cited; every
 rival explanation is named with the words for its state (\"ruled out\",
-\"open\", \"set aside\"); no self-review is called independent; no draft slot
+\"open\", \"set aside\") in its own sentence; no self-review is called independent; no draft slot
 or ~~~material block is left. Those are refused, each with its report
 line and the fix.
 
@@ -158,6 +158,174 @@ impl Unit {
             .find(|(start, _)| *start <= offset)
             .map_or(self.line, |(_, line)| *line)
     }
+}
+
+/// The words of a unit that speak of one record, and the unit's first line.
+struct Claim {
+    line: usize,
+    text: String,
+}
+
+/// The words of the unit `text` that speak of the explanation `id` at its
+/// first mention (bn-384u): its sentence, and when that sentence names other
+/// explanations too, the part that belongs to `id`. A state word in another
+/// sentence, or beside another explanation, is not `id`'s.
+///
+/// Mentions joined only by "and", "or" or a comma ("`a` and `b` are ruled
+/// out") share their words. Between two explanations the part is cut at the
+/// last comma, semicolon or conjunction ("and", "but", "while", "whereas",
+/// "yet") of the words between them, or else halfway. A unit that does not
+/// name `id` in backticks is returned whole.
+fn claim_about(text: &str, id: &str) -> String {
+    let code = code_ranges(text);
+    let quoted = quoted_ranges(text, &code);
+    let ends = sentence_ends(text, &code, &quoted);
+    let hypotheses: Vec<(usize, usize, &str)> = code
+        .iter()
+        .map(|(start, open, close, end)| (*start, *end, text[*open..*close].trim()))
+        .filter(|(_, _, name)| record_form(name) && name.starts_with("hyp-"))
+        .collect();
+    let Some(first) = hypotheses.iter().find(|(_, _, name)| *name == id) else {
+        return text.to_owned();
+    };
+    let sentence_from = ends
+        .iter()
+        .copied()
+        .rev()
+        .find(|end| *end <= first.0)
+        .unwrap_or(0);
+    let sentence_to = ends
+        .iter()
+        .copied()
+        .find(|end| *end > first.0)
+        .unwrap_or(text.len());
+    // The explanations named in this sentence, grouped: a group is the
+    // mentions of one explanation or a plain list of them.
+    let mut groups: Vec<Vec<(usize, usize, &str)>> = Vec::new();
+    for mention in hypotheses
+        .iter()
+        .filter(|(start, end, _)| sentence_from <= *start && *end <= sentence_to)
+    {
+        let joined =
+            groups
+                .last()
+                .and_then(|group| group.last())
+                .is_some_and(|(_, previous_end, name)| {
+                    *name == mention.2
+                        || text[*previous_end..mention.0]
+                            .split(|c: char| !c.is_alphanumeric())
+                            .all(|word| matches!(word, "" | "and" | "or" | "nor"))
+                });
+        match groups.last_mut() {
+            Some(group) if joined => group.push(*mention),
+            _ => groups.push(vec![*mention]),
+        }
+    }
+    let Some(mine) = groups
+        .iter()
+        .position(|group| group.iter().any(|(start, ..)| *start == first.0))
+    else {
+        return text[sentence_from..sentence_to].to_owned();
+    };
+    // Where the words of two neighbouring groups part.
+    let cut = |from: usize, to: usize| -> usize {
+        let gap = &text[from..to];
+        [",", ";", " and ", " but ", " while ", " whereas ", " yet "]
+            .iter()
+            .filter_map(|word| gap.rfind(word))
+            .max()
+            .map_or_else(
+                || {
+                    let mut middle = from + gap.len() / 2;
+                    while !text.is_char_boundary(middle) {
+                        middle -= 1;
+                    }
+                    middle
+                },
+                |at| from + at,
+            )
+    };
+    let from = match mine.checked_sub(1) {
+        Some(before) => cut(groups[before].last().map_or(0, |m| m.1), groups[mine][0].0),
+        None => sentence_from,
+    };
+    let mut to = match groups.get(mine + 1) {
+        Some(after) => cut(groups[mine].last().map_or(0, |m| m.1), after[0].0),
+        None => sentence_to,
+    };
+    // The last explanation of a sentence also owns the sentences that
+    // follow, name no explanation and begin with a state ("Copying the root
+    // (`hyp-2pw`). Left open.") or with a word that refers back to it
+    // ("`hyp-x` is the rival. It is ruled out.").
+    if groups.get(mine + 1).is_none() {
+        while let Some(next) = ends.iter().copied().find(|end| *end > to) {
+            let words = &text[to..next];
+            if hypotheses
+                .iter()
+                .any(|(start, ..)| to <= *start && *start < next)
+                || !(leads_with_state(words) || leads_with_anaphor(words))
+            {
+                break;
+            }
+            to = next;
+        }
+    }
+    text[from..to].to_owned()
+}
+
+/// Whether a sentence of the words about a confirmed explanation says
+/// "ruled out" without saying "confirmed": "It is ruled out." after
+/// "`hyp-a` is confirmed." is a contradiction.
+fn calls_ruled_out(claim: &str) -> bool {
+    let code = code_ranges(claim);
+    let quoted = quoted_ranges(claim, &code);
+    let mut from = 0;
+    sentence_ends(claim, &code, &quoted).into_iter().any(|end| {
+        let sentence = &claim[from..end];
+        from = end;
+        says(sentence, "ruled out") && !says(sentence, "confirmed")
+    })
+}
+
+/// Whether a sentence begins with a word that refers back to the
+/// explanation before it: "It", "This", "That", or "This/That/The
+/// explanation/rival/hypothesis".
+fn leads_with_anaphor(sentence: &str) -> bool {
+    let lower = sentence.to_lowercase();
+    let words: Vec<&str> = lower
+        .split(|c: char| !(c.is_alphanumeric() || c == '\''))
+        .filter(|word| !word.is_empty())
+        .take(2)
+        .collect();
+    matches!(
+        words.as_slice(),
+        ["it" | "this" | "that", ..] | ["the", "explanation" | "rival" | "hypothesis"]
+    )
+}
+
+/// Whether a sentence begins with a state word, perhaps denied or led by a
+/// verb: "Open.", "Ruled out by this answer.", "Left open.", "Not ruled out."
+fn leads_with_state(sentence: &str) -> bool {
+    let lower = sentence.to_lowercase();
+    let mut rest = lower.trim_start_matches(|c: char| !c.is_alphanumeric());
+    while let Some((word, tail)) = rest.split_once(' ') {
+        if !matches!(
+            word,
+            "left" | "stays" | "stay" | "still" | "kept" | "remains" | "not" | "never" | "no"
+        ) {
+            break;
+        }
+        rest = tail;
+    }
+    ["open", "ruled out", "set aside", "confirmed"]
+        .iter()
+        .any(|state| {
+            rest.starts_with(state)
+                && !rest[state.len()..]
+                    .chars()
+                    .next()
+                    .is_some_and(char::is_alphanumeric)
+        })
 }
 
 /// One backticked record ID.
@@ -694,13 +862,18 @@ impl Report {
         }
     }
 
-    /// The first unit that cites `id`.
-    fn first_unit(&self, id: &str) -> Option<&Unit> {
+    /// Where the report first names `id`: the line of its unit and the
+    /// words of that unit that speak of it (see [`claim_about`]).
+    fn first_claim(&self, id: &str) -> Option<Claim> {
         self.cites
             .iter()
             .find(|cite| cite.id == id)
             .and_then(|cite| cite.unit)
             .map(|unit| &self.units[unit])
+            .map(|unit| Claim {
+                line: unit.line,
+                text: claim_about(&unit.text, id),
+            })
     }
 
     fn cited(&self, id: &str) -> bool {
@@ -2367,9 +2540,8 @@ the block as it is, and delete the block."
         }
         // A confirmed explanation called "ruled out".
         for confirmed in &account.confirmed {
-            if let Some(unit) = report.first_unit(&confirmed.id)
-                && says(&unit.text, "ruled out")
-                && !says(&unit.text, "confirmed")
+            if let Some(unit) = report.first_claim(&confirmed.id)
+                && calls_ruled_out(&unit.text)
             {
                 problems.push(Problem {
                     line: Some(unit.line),
@@ -2508,7 +2680,7 @@ the block as it is, and delete the block."
     for rival in &all_rivals {
         rival_count += 1;
         let words = rival.state.words();
-        let Some(unit) = report.first_unit(&rival.id) else {
+        let Some(unit) = report.first_claim(&rival.id) else {
             problems.push(Problem {
                 line: None,
                 message: format!("{}, {}, is not named.", rival.id, rival.role),
@@ -3407,5 +3579,102 @@ mod tests {
             "stays open"
         );
         assert_eq!(phrase("Ruled out. The two", "ruled out"), "Ruled out");
+    }
+
+    #[test]
+    fn a_state_word_belongs_to_the_explanation_of_its_sentence() {
+        // bn-384u: two sentences, two explanations, either order.
+        let confirmed_first = "The answer confirms `hyp-jqg`. `hyp-3gg` was ruled out.";
+        assert!(!says(&claim_about(confirmed_first, "hyp-jqg"), "ruled out"));
+        assert!(says(&claim_about(confirmed_first, "hyp-3gg"), "ruled out"));
+        let ruled_out_first = "`hyp-3gg` was ruled out. The answer confirms `hyp-jqg`.";
+        assert!(says(&claim_about(ruled_out_first, "hyp-3gg"), "ruled out"));
+        assert!(!says(&claim_about(ruled_out_first, "hyp-jqg"), "ruled out"));
+        assert!(says(&claim_about(ruled_out_first, "hyp-jqg"), "confirms"));
+        // A genuine misstatement in the sentence of the explanation stays.
+        assert!(says(
+            &claim_about("`hyp-a` is open. `hyp-b` is ruled out.", "hyp-b"),
+            "ruled out"
+        ));
+        assert!(!says(
+            &claim_about("`hyp-a` is open. `hyp-b` is ruled out.", "hyp-a"),
+            "ruled out"
+        ));
+        // A negation stays with its sentence.
+        assert!(!says(
+            &claim_about("`hyp-a` is not ruled out. `hyp-b` was.", "hyp-a"),
+            "ruled out"
+        ));
+    }
+
+    #[test]
+    fn one_sentence_with_two_explanations_is_cut_between_them() {
+        let text = "`hyp-a` is ruled out, but `hyp-b` stays open.";
+        assert!(says(&claim_about(text, "hyp-a"), "ruled out"));
+        assert!(!says(&claim_about(text, "hyp-a"), "open"));
+        assert!(says(&claim_about(text, "hyp-b"), "open"));
+        assert!(!says(&claim_about(text, "hyp-b"), "ruled out"));
+        let text = "`hyp-a` (open) and `hyp-b` (ruled out) differ.";
+        assert!(!says(&claim_about(text, "hyp-a"), "ruled out"));
+        assert!(says(&claim_about(text, "hyp-b"), "ruled out"));
+        let text = "`hyp-a`: open; `hyp-b`: ruled out";
+        assert!(says(&claim_about(text, "hyp-a"), "open"));
+        assert!(!says(&claim_about(text, "hyp-a"), "ruled out"));
+        // A plain list shares its state.
+        let text = "`hyp-a`, `hyp-b` and `hyp-c` are ruled out.";
+        for id in ["hyp-a", "hyp-b", "hyp-c"] {
+            assert!(says(&claim_about(text, id), "ruled out"), "{id}");
+        }
+        // Other records in the sentence do not cut it.
+        let text = "`hyp-a` is ruled out by `concl-2ho`; `obj-me4` contests this (open).";
+        assert!(says(&claim_about(text, "hyp-a"), "ruled out"));
+        assert!(says(&claim_about(text, "hyp-a"), "open"));
+        // A verbless sentence that begins with a state belongs to the
+        // explanation just before it; another sentence does not.
+        let text = "- More calls cancelled it (`hyp-a`). Open. `hyp-b`. Ruled out by this answer.";
+        assert!(says(&claim_about(text, "hyp-a"), "open"));
+        assert!(!says(&claim_about(text, "hyp-a"), "ruled out"));
+        assert!(says(&claim_about(text, "hyp-b"), "ruled out"));
+        let text = "The answer confirms `hyp-a`. The pool was ruled out.";
+        assert!(!says(&claim_about(text, "hyp-a"), "ruled out"));
+        let text = "`hyp-a` is the rival. Not ruled out.";
+        assert!(!says(&claim_about(text, "hyp-a"), "ruled out"));
+        // A sentence that refers back to the explanation belongs to it.
+        for text in [
+            "`hyp-x` is the rival. It is ruled out.",
+            "`hyp-x` is the rival. This explanation is ruled out.",
+            "`hyp-x` is the rival. That rival is ruled out.",
+            "`hyp-x` is the rival. The explanation is ruled out.",
+            "`hyp-x` is the rival. It fits. This is ruled out.",
+        ] {
+            assert!(says(&claim_about(text, "hyp-x"), "ruled out"), "{text}");
+        }
+        let text = "`hyp-x` is confirmed. It was not ruled out.";
+        assert!(!says(&claim_about(text, "hyp-x"), "ruled out"));
+        // It stops at a sentence that names another explanation or begins
+        // with anything else.
+        let text = "`hyp-a` is open. It fits. `hyp-b` is ruled out. It is open.";
+        assert!(!says(&claim_about(text, "hyp-a"), "ruled out"));
+        assert!(says(&claim_about(text, "hyp-b"), "ruled out"));
+        assert!(says(&claim_about(text, "hyp-b"), "open"));
+        let text = "`hyp-a` is the rival. The pool was ruled out.";
+        assert!(!says(&claim_about(text, "hyp-a"), "ruled out"));
+        // After a sentence of two explanations, it binds to the last only.
+        let text = "`hyp-a` is open, and `hyp-b` is the rival. It is ruled out.";
+        assert!(!says(&claim_about(text, "hyp-a"), "ruled out"));
+        assert!(says(&claim_about(text, "hyp-b"), "ruled out"));
+        // A confirmed explanation called "ruled out" in a later sentence.
+        assert!(calls_ruled_out("`hyp-a` is confirmed. It is ruled out."));
+        assert!(!calls_ruled_out(
+            "`hyp-a` is confirmed. It was not ruled out."
+        ));
+        assert!(!calls_ruled_out(
+            "`hyp-a` is confirmed. It is not the pool."
+        ));
+        assert!(!leads_with_anaphor("Its cost rose."));
+        assert!(leads_with_state("**Ruled out by this answer.**"));
+        assert!(!leads_with_state("Opened a ticket."));
+        // An explanation that is not named leaves the unit whole.
+        assert_eq!(claim_about("It is open.", "hyp-a"), "It is open.");
     }
 }

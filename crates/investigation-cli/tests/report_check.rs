@@ -1070,6 +1070,117 @@ fn each_refusal_names_its_line_and_fix() {
     assert_eq!(code, 0, "{stdout}\n{stderr}");
 }
 
+/// A state word binds to the explanation of its own sentence (bn-384u): a
+/// paragraph that confirms one explanation and, in another sentence, says a
+/// rival is ruled out passes in either order; a sentence that misstates its
+/// own explanation is still refused.
+#[test]
+fn a_state_word_binds_to_the_explanation_of_its_sentence() {
+    let temp = tempfile::tempdir().unwrap();
+    let cwd = temp.path();
+    let ids = pool_case(cwd);
+    let [case, o1, h1, h2, c1] = ["case", "o1", "h1", "h2", "c1"].map(|label| ids[label].clone());
+    let report = |name: &str, paragraph: &str| {
+        let draft = format!(
+            "# What held the connection\n\
+             \n\
+             **Draft.** Case `{case}`. Answer `{c1}`, with the caveat: one log of one night.\n\
+             \n\
+             `pool.log` line 1 (`{o1}`):\n\
+             ```text\n\
+             12:00:01 pool: checkout conn-7 for job 41\n\
+             ```\n\
+             \n\
+             {paragraph}\n"
+        );
+        std::fs::write(cwd.join(name), draft).unwrap();
+        check_json(cwd, name, &[])
+    };
+    // Two sentences, two explanations, either order.
+    for (name, paragraph) in [
+        (
+            "confirmed-first.md",
+            format!("The answer confirms `{h1}`. `{h2}` was ruled out."),
+        ),
+        (
+            "ruled-out-first.md",
+            format!("`{h2}` was ruled out. The answer confirms `{h1}`."),
+        ),
+        (
+            "one-sentence.md",
+            format!("`{h1}` is confirmed, but `{h2}` is ruled out."),
+        ),
+        (
+            "swapped-one-sentence.md",
+            format!("`{h2}` is ruled out, but `{h1}` is confirmed."),
+        ),
+        // A sentence that refers back to its explanation is its words.
+        (
+            "pronoun.md",
+            format!("`{h2}` is the rival. It is ruled out. `{h1}` is confirmed."),
+        ),
+        (
+            "pronoun-negated.md",
+            format!("`{h2}` is ruled out. `{h1}` is confirmed. It was not ruled out."),
+        ),
+        (
+            "pronoun-after-two.md",
+            format!("`{h1}` is confirmed, and `{h2}` is the rival. It is ruled out."),
+        ),
+    ] {
+        let (code, value) = report(name, &paragraph);
+        assert_eq!(code, 0, "{name}: {value}");
+    }
+    // Real misstatements are still refused, each at the explanation it
+    // belongs to.
+    let wrong = |name: &str, paragraph: String, problem: String| {
+        let (code, value) = report(name, &paragraph);
+        assert_eq!(code, 5, "{name}: {value}");
+        let problems = value["error"]["actual"]["problems"].as_array().unwrap();
+        assert_eq!(problems.len(), 1, "{name}: {value}");
+        let said = problems[0]["problem"].as_str().unwrap();
+        assert!(
+            said.contains(&problem),
+            "{name}: {said:?} lacks {problem:?}"
+        );
+    };
+    wrong(
+        "confirmed-called-ruled-out.md",
+        format!("`{h1}` is ruled out. `{h2}` is ruled out."),
+        format!("{h1} is called \"ruled out\", but {c1} confirms it."),
+    );
+    wrong(
+        "rival-called-open.md",
+        format!("`{h1}` is confirmed. `{h2}` is open."),
+        format!("{h2} is called \"open\""),
+    );
+    wrong(
+        "rival-called-confirmed.md",
+        format!("`{h2}` is confirmed, and `{h1}` is confirmed."),
+        format!("{h2} is called \"confirmed\""),
+    );
+    wrong(
+        "rival-not-ruled-out.md",
+        format!("`{h1}` is confirmed. `{h2}` is not ruled out."),
+        format!("{h2} is named without its state"),
+    );
+    wrong(
+        "confirmed-then-it-is-ruled-out.md",
+        format!("`{h2}` is ruled out. `{h1}` is confirmed. It is ruled out."),
+        format!("{h1} is called \"ruled out\", but {c1} confirms it."),
+    );
+    wrong(
+        "pronoun-binds-to-the-last-of-two.md",
+        format!("`{h2}` is ruled out, and `{h1}` is confirmed. It is ruled out."),
+        format!("{h1} is called \"ruled out\", but {c1} confirms it."),
+    );
+    wrong(
+        "rival-state-in-another-sentence.md",
+        format!("`{h2}` is a rival. The pool was ruled out. `{h1}` is confirmed."),
+        format!("{h2} is named without its state"),
+    );
+}
+
 /// A rival the answer rules out keeps the case's words while an open
 /// objection contests the ruling: "not ruled out" is refused, and the
 /// refusal shows the form that names the objection beside the state, which
